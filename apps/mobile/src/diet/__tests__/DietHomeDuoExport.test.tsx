@@ -61,9 +61,9 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-    // #3317: "내보내기" keeps the header button's hint; "+" has none, as before.
+    // Keep the existing export hint beside the photo action.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
-      undefined,
+      t('diet.addPhotoHint'),
       t('diet.export.selectHint'),
     ]);
     expect(screen.queryByTestId('diet-export-select')).toBeNull();
@@ -190,8 +190,14 @@ test.each(['left', 'right'] as const)(
     const view = await render(page(572));
     await screen.findByTestId('diet-meals');
     expect(screen.queryByTestId('diet-export-select')).not.toBeNull();
-    await pressRail('diet-export-select');
     const dock = () => screen.getByTestId('navigation-page-action-surface');
+    expect(dock().props.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'page:diet-add',
+        accessibilityHint: '카메라로 찍거나 앨범에서 사진을 골라요.',
+      }),
+    );
+    await pressRail('diet-export-select');
     expect(dock().props.layoutMode).toBe(railSide);
     expect(dock().props.actions).toEqual([
       expect.objectContaining({ id: 'page:diet-export-cancel' }),

@@ -106,7 +106,7 @@ function withDiet(children: React.ReactNode) {
   );
 }
 
-test('loads the current local day and preserves zero, unknown, partial and estimated totals across real edits and deletion', async () => {
+test('loads the current local day and preserves zero, unknown and estimated totals without coverage notes across real edits and deletion', async () => {
   const first = await saveMeal('a', known);
   const second = await saveMeal('b', {
     ...known,
@@ -121,7 +121,7 @@ test('loads the current local day and preserves zero, unknown, partial and estim
   expect(await amount('carbohydrateG').findByText('20 g')).toBeVisible();
   expect(amount('carbohydrateG').getByText('추정 포함')).toBeVisible();
   expect(amount('proteinG').getByText('0 g')).toBeVisible();
-  expect(amount('proteinG').getByText('음식 2개 중 1개 기준')).toBeVisible();
+  expect(amount('proteinG').queryByText(/음식 2개 중 1개 기준/)).toBeNull();
   expect(amount('proteinG').queryByText('일부 기록')).toBeNull();
   expect(amount('fatG').getByText('- g')).toBeVisible();
   expect(amount('sugarsG').getByText('2 g')).toBeVisible();
@@ -214,7 +214,7 @@ test('fit the pill for narrow or wide layouts, open the correct Diet date, and h
   expect(await fixture.repository.readMeal(id)).not.toBeNull();
 });
 
-test('renders the same committed menu nutrients in the list, editor and today', async () => {
+test('uses meal totals in the list and retains per-menu values in the editor', async () => {
   const meal = await saveMeal('a', { ...known, portion: 1.5 });
   const stored = await fixture.repository.readMeal(meal.id);
   if (!stored) throw new Error('Expected a persisted meal');
@@ -237,13 +237,12 @@ test('renders the same committed menu nutrients in the list, editor and today', 
     ['fatG', '지방', '- g'],
     ['sugarsG', '당류', '3 g'],
   ]) {
-    const list = within(screen.getByTestId('diet-list-menu-nutrition-0'));
-    expect(
-      list.getByText(`${label} ${value === '- g' ? '—' : value}`),
-    ).toBeVisible();
+    const total = screen.getByTestId(`diet-meal-total-macro-${key}`);
+    expect(within(total).getByText(label)).toBeVisible();
+    expect(within(total).getByText(value)).toBeVisible();
     const cell = screen.getByTestId(`diet-detail-menu-nutrition-0-${key}`);
     expect(within(cell).getByText(value)).toBeVisible();
   }
-  expect(screen.getByTestId('diet-nutrition-meal')).toBeVisible();
+  expect(screen.queryByTestId('diet-list-menu-nutrition-0')).toBeNull();
   expect(await amount('carbohydrateG').findByText('18 g')).toBeVisible();
 });

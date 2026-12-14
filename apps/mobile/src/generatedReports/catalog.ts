@@ -32,7 +32,7 @@ export type CatalogCursor = Pick<GeneratedReportRow, 'createdAt' | 'key'>;
  * their unavailable flag never authorizes opening prose. Incomplete session fences opt out.
  * The (date,key) cursor is stable even when several outputs share one timestamp. */
 export async function listGeneratedReports(
-  database: SqlDatabase,
+  database: SqlExecutor,
   before?: CatalogCursor,
   forRemoval = false,
   current?: () => boolean,

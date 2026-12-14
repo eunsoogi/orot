@@ -13,6 +13,7 @@ export const dietKo = {
   'diet.overview.estimated': '추정 포함',
 
   'diet.addPhoto': '사진 추가',
+  'diet.addPhotoHint': '카메라로 찍거나 앨범에서 사진을 골라요.',
   'diet.addPhotoLabel': '새 식단 사진 추가',
   'diet.takePhoto': '사진 찍기',
   'diet.pickFromAlbum': '앨범에서 고르기',
@@ -196,6 +197,7 @@ export const dietKo = {
   'diet.detail.party': '함께 먹은 인원',
   'diet.detail.menu': '메뉴',
   'diet.detail.registeredMenu': '등록한 메뉴',
+  'diet.detail.menuEditName': '메뉴 이름 수정',
   'diet.detail.menuPlaceholder': '메뉴 이름',
   'diet.detail.menuAdd': '메뉴 추가',
   'diet.detail.menuRemove': '{name} 빼기',
@@ -210,9 +212,12 @@ export const dietKo = {
   'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
+  'diet.detail.photoMenuByAssistant': '{subject} 분석',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
-  'diet.detail.photoMenuUnavailable':
+  'diet.detail.photoMenuUnsupported':
     '현재 모델은 사진 분석을 지원하지 않아요.',
+  'diet.detail.photoMenuUnavailable':
+    '지금은 선택한 모델로 사진을 분석할 수 없어요.',
   'diet.detail.photoMenuPickModel': '사진을 분석할 모델을 선택해 주세요.',
   'diet.detail.photoMenuChangeModel': '모델 바꾸기',
   'diet.detail.photoMenuNeedsPhoto': '분석할 식사 사진을 먼저 추가해 주세요.',
@@ -224,6 +229,7 @@ export const dietKo = {
   'diet.detail.removePhoto': '이 사진 빼기',
   'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',
+  'diet.detail.deleteHint': '확인 창을 연 뒤 이 식사 기록을 삭제해요.',
   'diet.detail.deleteConfirm': '이 식사 기록을 삭제할까요?',
   'diet.detail.deleteConfirmMessage':
     '사진도 함께 지워져요. 바로 다음 화면에서 되돌릴 수 있어요.',

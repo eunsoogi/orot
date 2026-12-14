@@ -4,21 +4,25 @@ import type { DietFoodSearchRail } from './useDietFoodSearchRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import { NavigationGlassSurface } from '../navigation/NavigationGlassSurface';
 
-const closeAction = 'page:close-food-search';
-
 export function DietFoodSearchClose({
   close,
   disabled,
   testID,
   rail,
+  back = false,
 }: {
   close: () => void;
   disabled?: boolean;
   testID: string;
   rail?: DietFoodSearchRail;
+  back?: boolean;
 }) {
   const dark = useColorScheme() === 'dark';
-  const { label, accessibilityLabel } = navigationText.close;
+  const { label, accessibilityLabel } = back
+    ? navigationText.back
+    : navigationText.close;
+  const closeAction = back ? 'page:back-food-search' : 'page:close-food-search';
+  const symbol = back ? 'chevron.backward' : 'xmark';
   const dismiss = () => {
     if (!disabled) close();
   };
@@ -30,7 +34,7 @@ export function DietFoodSearchClose({
           label,
           accessibilityLabel,
           disabled,
-          systemImageName: 'xmark',
+          systemImageName: symbol,
           railAnchor: 'top',
           testID,
         },
@@ -67,7 +71,7 @@ export function DietFoodSearchClose({
           disabled={Boolean(disabled)}
           isDarkAppearance={dark}
           onPress={dismiss}
-          symbol="xmark"
+          symbol={symbol}
           circular={!rail}
           rail={Boolean(rail)}
           testID={testID}

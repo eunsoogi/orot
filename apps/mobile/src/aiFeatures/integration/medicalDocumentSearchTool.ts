@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import type {
   EvidenceReference,
   EvidenceSearchOutcome,
@@ -18,7 +19,7 @@ import {
 } from './featureEvidenceSnapshot';
 import type { AiFeatureLocalData } from './localData';
 
-export const MEDICAL_DOCUMENT_TOOL_ID = 'local-medical-documents';
+export const MEDICAL_DOCUMENT_TOOL_ID = appDataReads.documents;
 
 const PERIOD_NOT_SET =
   'No documents were searched because the summary period is not set yet. Call local-health-context first, then search documents again.';

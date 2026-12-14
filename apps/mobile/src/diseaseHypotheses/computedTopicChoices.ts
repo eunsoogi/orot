@@ -68,7 +68,8 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
     return [
       {
         key: `m${index}`,
-        description: `Choose status or dose-history emphasis for medications[${index}]. Both preserve its supplied status and dose counts; neither infers unrecorded use.`,
+        // Shared status/dose-count preservation rules live once in the selection prompt.
+        description: `medications[${index}] status or dose history`,
         ...(registrationOnly
           ? { displayGroup: { label: status, member: medication.name } }
           : {}),

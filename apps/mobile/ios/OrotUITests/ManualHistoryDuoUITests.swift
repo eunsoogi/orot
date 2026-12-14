@@ -26,6 +26,13 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
         guard replace(app, "manual-history-title-input", with: "Synthetic Duo history") else { return }
         let title = UITestConditions.element(app, "manual-history-title-input")
         try NavigationPageActionUITestConditions.assertBackBeforePageActions(app, pageIDs: ["manual-history-save", "manual-history-form-close", "navigation-page-action-overflow"], sampledAfter: formOpenedAt, testCase: self)
+        let canonicalActions = ["manual-history-save", "manual-history-form-close", "navigation-page-action-overflow"]
+        let pageAction = try XCTUnwrap(canonicalActions.map { UITestConditions.element(app, $0) }.first { $0.exists && $0.isHittable })
+        let pageCenter = pageAction.frame.midX
+        XCTAssertGreaterThan(abs(pageCenter - app.frame.midX), 44, "The reference control must be in a physical side rail.")
+        tap(app, "manual-history-date-unknown")
+        ManualHistoryDateSheetUITestSupport.verifyDuoActionCenter(app, pageCenter: pageCenter)
+        tap(app, "manual-history-date-unknown")
         tap(app, "manual-history-form-close")
         let reopenedFormAt = Date().timeIntervalSince1970 * 1000
         tap(app, "manual-history-correct")

@@ -122,7 +122,7 @@ export function NavigationActionBarPresentation({
   const displayedNavigation = keyboardSuspended
     ? compactRail.actions
     : singleRow
-      ? hasRootTabs && row.overflow
+      ? hasRootTabs && !row.plan?.centeredRoot && row.overflow
         ? [
             ...row.directNavigation,
             { ...row.more, disabled: pageActionsDisabled },
@@ -150,13 +150,12 @@ export function NavigationActionBarPresentation({
     : styles.safeArea;
   // Keep transiently occluded controls out of native hit testing and VoiceOver.
   const pageDock = keyboardSuspended ? null : managedBottom ? (
-    singleRow &&
-    (row.directPage.length > 0 || (!hasRootTabs && row.overflow)) ? (
+    singleRow && (row.directPage.length > 0 || row.includePageMore) ? (
       <NavigationBottomPageActions
         actions={row.directPage}
         disabled={pageActionsDisabled}
         height={row.bottomHeight}
-        includeMore={!hasRootTabs && row.overflow}
+        includeMore={row.includePageMore}
         isDarkAppearance={isDarkAppearance}
         onMore={showMore}
         pageWidths={row.pageWidths}
@@ -192,7 +191,11 @@ export function NavigationActionBarPresentation({
   ) : null;
   const surfacePosition = (
     <NavigationSurfacePosition
-      reclaimRootTabInset={reclaimRootTabInset && !isRightRail && !pageDock}
+      reclaimRootTabInset={
+        reclaimRootTabInset &&
+        !isRightRail &&
+        (!pageDock || Boolean(row.plan?.centeredRoot))
+      }
       style={
         isRightRail ? styles.fill : singleRow ? { width: navWidth } : undefined
       }
@@ -206,7 +209,7 @@ export function NavigationActionBarPresentation({
         }
         testID={isRightRail ? 'navigation-right-rail' : surfaceTestID}
         style={nativeSurfaceStyle}
-        bottomHeight={managedBottom ? row.bottomHeight : undefined}
+        bottomHeight={managedBottom ? row.navigationHeight : undefined}
         pageMetricsRequest={row.measurement}
         onPageMetrics={managedBottom ? row.onMetrics : undefined}
         {...railProps}
@@ -227,6 +230,7 @@ export function NavigationActionBarPresentation({
   return (
     <NavigationBarHost
       hasRootTabs={hasRootTabs}
+      centeredRoot={row.plan?.centeredRoot}
       pageLeft={pageLeft}
       hostStyle={hostStyle}
       isRightRail={isRightRail}

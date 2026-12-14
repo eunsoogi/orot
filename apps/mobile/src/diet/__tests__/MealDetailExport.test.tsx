@@ -157,3 +157,50 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
   expect(button()).toBeEnabled();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 });
+
+test('preview stays in a sheet, gates export on failure, and recovers on retry', async () => {
+  jest
+    .mocked(fixture.native.previewStampedPhotos)
+    .mockRejectedValueOnce(new Error('preview failed'));
+  await renderDetail(1);
+  expect(screen.queryByTestId('diet-rendered-preview')).toBeNull();
+  await waitFor(() =>
+    expect(fixture.native.previewStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  expect(button()).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('diet-meal-share-preview'));
+  const retry = await screen.findByText('다시 시도');
+  await fireEvent.press(retry);
+  const previewImage = await screen.findByTestId('diet-rendered-preview');
+  expect(previewImage.props.accessibilityLabel).toBe(
+    '내보내기 미리보기 사진 1 / 1',
+  );
+  await waitFor(() => expect(button()).toBeEnabled());
+});
+
+test('retry uses only the caption still visible after withdrawing party size', async () => {
+  await renderDetail(1);
+  await waitFor(() => expect(button()).toBeEnabled());
+  await fireEvent.press(screen.getByTestId('diet-meal-party-2'));
+  await fireEvent.press(screen.getByTestId('diet-meal-share-preview'));
+  const toggle = () => screen.getByLabelText('인원 표시');
+  await waitFor(() => expect(toggle()).toBeEnabled());
+  await fireEvent(toggle(), 'valueChange', true);
+  await screen.findByText('2명 · 오롯');
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockRejectedValueOnce(new Error());
+  await fireEvent.press(screen.getByTestId('diet-meal-preview-export'));
+  const retry = await screen.findByText('다시 시도');
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  await fireEvent(toggle(), 'valueChange', false);
+  expect(screen.getByText('오롯')).toBeVisible();
+  expect(screen.queryByText('2명 · 오롯')).toBeNull();
+  await fireEvent.press(retry);
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  expect(
+    jest.mocked(fixture.native.exportStampedPhotos).mock.calls[0]![0],
+  ).toMatchObject([{ caption: '오롯' }]);
+});

@@ -1,4 +1,5 @@
 import { withPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { withConversationA2UIScopedAction } from './conversationA2UIScopedActionTask';
 import { withObservedRecordAnswers } from './observedRecordConversationTask';
 import { recentConversationLayoutTasks } from './recentConversationLayoutTasks';
 import { withPublicWebConversationLayout } from './conversationA2UIPublicWebLayout';
@@ -240,6 +241,10 @@ export function versionedConversationMemoryTasks(
         ),
       ),
     },
-    ragConversationTask: withPossibilityClinicalRelevance(v70),
+    ragConversationTask: withPossibilityClinicalRelevance(
+      withConversationA2UIScopedAction(v70),
+      undefined,
+      '73',
+    ),
   };
 }

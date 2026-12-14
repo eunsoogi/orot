@@ -28,6 +28,7 @@ export interface PreparationContext {
   readonly now: string;
   readonly deviceOffsetMinutes: number;
   /** Set for in-app camera shots: the instant the shutter was pressed. */
+  readonly asset?: { assetAt: string; assetLocalId: string };
   readonly cameraAt?: string | null;
 }
 
@@ -48,6 +49,7 @@ export function prepareImportedPhotos(
       continue;
     }
     const time = resolveMealPhotoTime({
+      assetAt: context.asset?.assetAt ?? null,
       cameraAt: context.cameraAt ?? null,
       exif: result.capturedLocalDateTime
         ? {
@@ -62,7 +64,7 @@ export function prepareImportedPhotos(
     stored.push({
       id: result.id,
       contentHash: result.contentHash,
-      assetLocalId: null,
+      assetLocalId: context.asset?.assetLocalId ?? null,
       width: result.width,
       height: result.height,
       ...time,

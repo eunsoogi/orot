@@ -65,6 +65,7 @@ test('conversation workflow carries previous research into a free-form result an
         if (!local || !web) throw new Error('Missing production tools');
         await local.search({
           ...run.request,
+          operationRunId: options.workflow.execution.operationRunId,
           input: { query: 'synthetic publication' },
           allowedScope: { sourceKinds: ['generated_artifact'] },
         });

@@ -65,6 +65,9 @@ export function fakeNative(
     return results;
   };
   const native: MealPhotoNative = {
+    dayPhotos: jest.fn(async () => ({ access: 'denied' as const })),
+    dayPhoto: jest.fn(async () => null),
+    extendDayAccess: jest.fn(async () => undefined),
     cameraStatus: jest.fn(async () => overrides.camera ?? 'authorized'),
     requestCameraAccess: jest.fn(async () => true),
     pickPhotos: jest.fn(async () => keep(queue.shift() ?? [])),
@@ -91,6 +94,14 @@ export function fakeNative(
             ];
           }),
         ),
+    ),
+    previewStampedPhotos: jest.fn(
+      async (items: readonly MealPhotoExportItem[]) =>
+        (items[0]?.heading ? items.slice(0, 1) : items).map(({ name }, i) => ({
+          name,
+          jpeg: '/9j/2Q==',
+          digest: hashOf(String(i % 10)),
+        })),
     ),
     exportStampedPhotos: jest.fn(
       async (items: readonly MealPhotoExportItem[]) => {

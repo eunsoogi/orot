@@ -11,6 +11,7 @@ import {
   pressRail,
   railActions,
   railIds,
+  renderDietPageActions,
   saveDuoMeal,
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
@@ -55,7 +56,11 @@ describe('식단 목록', () => {
     'Duo puts "+" in the %s rail, drops the header "+" and keeps the empty-state add',
     async side => {
       await render(
-        <DuoHost fixture={fixture} layout={{ ...duo, railSide: side }}>
+        <DuoHost
+          fixture={fixture}
+          layout={{ ...duo, railSide: side }}
+          renderActions={renderDietPageActions}
+        >
           <DietHomeRoute actions={fixture.actions} />
         </DuoHost>,
       );
@@ -70,7 +75,11 @@ describe('식단 목록', () => {
           navigationPriority: 'primary',
         }),
       );
-      expect(screen.queryByTestId('diet-add')).toBeNull();
+      expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
+      expect(screen.getByTestId('diet-add')).toHaveProp(
+        'accessibilityHint',
+        '카메라로 찍거나 앨범에서 사진을 골라요.',
+      );
       expect(screen.getByTestId('diet-empty-add')).toBeVisible();
     },
   );

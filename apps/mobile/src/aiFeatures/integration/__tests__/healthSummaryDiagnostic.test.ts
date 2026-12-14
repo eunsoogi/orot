@@ -1,9 +1,10 @@
 import { NativeModules } from 'react-native';
-import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { apple } from '../featureServiceFixtures';
 import { createHealthSummaryDiagnostic } from '../healthSummaryDiagnostic';
+import { localOnlyHealthSummaryTask } from '../localOnlyHealthSummaryTask';
 
 const selection = { providerId: apple.provider.id, modelId: apple.modelId };
 const local = {
@@ -106,6 +107,72 @@ test('admits only the matched existing explicit Apple local or PCC selection', (
         'completed',
       ]),
     );
+  } finally {
+    NativeModules.OrotProviderDiagnostics = initial;
+  }
+});
+
+test('attributes task_summary validation diagnostics to health_summary when explicit diagnostic scope is active', () => {
+  const initial = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
+  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  try {
+    const task = localOnlyHealthSummaryTask(
+      APPLE_PROVIDER_ID,
+      undefined,
+      () => 'health_summary',
+    );
+    const input = {
+      request: '건강 기록 요약',
+      evidence: {
+        items: [
+          {
+            sourceKind: 'personal_record' as const,
+            sourceId: 'hc-1',
+            sourceRevision: 'rev-1',
+            evidenceId: 'hc-1',
+            evidenceRevision: 'rev-1',
+            locator: { kind: 'health_context_period' },
+            reviewState: 'unreviewed' as const,
+            content:
+              'health_context: ' +
+              JSON.stringify({
+                topic: 'measurements',
+                calendarDays: 7,
+                quantities: [
+                  {
+                    concept: 'heart_rate',
+                    unit: 'count/min',
+                    sensorSeries: 1,
+                    meanOfRecordedDailyMeans: 72,
+                    recordedDays: 5,
+                    sampleCount: 10,
+                  },
+                ],
+              }),
+            effectiveTime: '2026-12-01T00:00:00Z',
+          },
+        ],
+        coverage: [],
+        conflicts: [],
+      },
+    };
+    expect(task.validateResult({ recordSummaries: {} }, input).status).toBe(
+      'invalid',
+    );
+    expect(
+      task.validateResult(
+        {
+          recordSummaries: { 'hc-1': { q0: 'mean' } },
+          coverageNotes: ['unsupported_note'],
+        },
+        input,
+      ).status,
+    ).toBe('invalid');
+    expect(report.mock.calls).toEqual([
+      ['health_summary', 'validation', 'task_summary_fields'],
+      ['health_summary', 'validation', 'task_summary_coverage'],
+    ]);
   } finally {
     NativeModules.OrotProviderDiagnostics = initial;
   }

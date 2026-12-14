@@ -3,6 +3,8 @@ import {
   type ConversationPhotoInput,
 } from '../aiFeatures/integration/conversationModelPhotoInput';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
+import { appleFoundationModelsProvider } from '../providers/apple';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../providers/selection/options';
 import {
   resolveMealMenuAutoAnalysis,
   type MealMenuAutoAnalysisStore,
@@ -22,7 +24,7 @@ export type SupportedPhotoInput = Extract<
  * 1. automatic analysis is off (registration only) -> `disabled`, silently;
  * 2. no conversation model chosen -> `unselected`;
  * 3. the chosen model cannot receive photos -> `unsupported` (`unavailable` when the
- *    saved choice cannot be resolved right now, such as a signed-out account);
+ *    saved choice or its Diet photo integration is not currently available);
  * 4. no internet connection -> `offline`;
  * 5. no consent for this account and model -> `consent_required`.
  * Only `ready` may send. No other AI is picked or switched on automatically.
@@ -75,6 +77,21 @@ export async function checkMealMenuRecognition(input: {
     selected = { status: 'unavailable' };
   }
   const photoInput = conversationModelPhotoInput(selected);
+  // The generic direct-photo port is Plan-only. Its unsupported response
+  // cannot establish what the exact Apple on-device model can actually see.
+  if (
+    photoInput.status === 'unsupported' &&
+    selected.status === 'ready' &&
+    selected.provider === appleFoundationModelsProvider &&
+    selected.option.provider === selected.provider &&
+    selected.selection.providerId === selected.provider.id &&
+    selected.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
+    selected.option.modelId === selected.modelId &&
+    selected.selection.modelId === selected.modelId &&
+    !selected.remoteProcessing &&
+    selected.option.privacyBoundary === 'on-device'
+  )
+    return { status: 'unavailable' };
   if (photoInput.status !== 'supported') return { status: photoInput.status };
   if (await input.isOffline?.().catch(() => false))
     return { status: 'offline' };

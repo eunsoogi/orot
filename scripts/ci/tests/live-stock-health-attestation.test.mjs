@@ -16,6 +16,7 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
+const catalog = 'apps/mobile/src/conversationTools/appDataReads.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const searchDefinitions = 'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts';
@@ -36,6 +37,7 @@ test('the build uses the exact regenerated stock declaration and attestation', (
     'utf8',
   );
   assert.match(project, /Verify generated Chat health descriptor[^]*?Sources/);
+  assert.ok(project.includes(catalog.replace('apps/mobile/', '$(SRCROOT)/../')));
   assert.match(project, /verify-live-stock-health-attestation\.sh/);
   assert.match(project, /liveConversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
 });
@@ -55,10 +57,14 @@ test('the v4 read catalog is the exact regenerated declaration list, in policy o
 test('a stock schema edit invalidates the checked native artifact until regeneration', () => {
   const fixture = mkdtempSync(join(tmpdir(), 'live-stock-attestation-'));
   try {
-    for (const path of [stock, topics, guide, native, searchDefinitions, publicTopics]) {
+    for (const path of [stock, catalog, topics, guide, native, searchDefinitions, publicTopics]) {
       mkdirSync(dirname(join(fixture, path)), { recursive: true });
       cpSync(join(root, path), join(fixture, path));
     }
+    const identities = readFileSync(join(fixture, catalog), 'utf8');
+    writeFileSync(join(fixture, catalog), identities.replace('local-health-context', 'other'));
+    assert.throws(() => expectedNativeFile(fixture), /changed identity or scope/);
+    writeFileSync(join(fixture, catalog), identities);
     const original = readFileSync(join(fixture, stock), 'utf8');
     const changed = original.replace(
       'Positive local calendar days',

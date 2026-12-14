@@ -144,6 +144,7 @@ export function createHealthSummaryService(input: {
       const task = summary.localOnlyHealthSummaryTask(
         selected.provider.id,
         input.registry,
+        feature,
       );
       const outcome = await input.runner(
         {

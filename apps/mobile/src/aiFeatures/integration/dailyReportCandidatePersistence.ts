@@ -112,12 +112,17 @@ export async function persistDailyReportCandidate(
   const current = () => proof.current() && owner?.isCurrent() !== false;
   let saved = await save(candidate, signal, {
     current,
-    ...(proof.refresh && owner?.isCurrent() === true
+    ...(!input.links?.consulted && proof.refresh && owner?.isCurrent() === true
       ? { mutationReproof: true as const }
       : {}),
   });
   let reproved = false;
-  if (saved.status === 'stale' && saved.mutationOnly && owner) {
+  if (
+    saved.status === 'stale' &&
+    saved.mutationOnly &&
+    owner &&
+    !input.links?.consulted
+  ) {
     const retry = new AbortController();
     const abort = () => retry.abort();
     const checkSelection = () => {
@@ -177,7 +182,12 @@ export async function persistDailyReportCandidate(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );
-  if (saved.status === 'error' && !signal.aborted && !reproved) {
+  if (
+    saved.status === 'error' &&
+    !signal.aborted &&
+    !reproved &&
+    !input.links?.consulted
+  ) {
     // Metadata is discovered later by an explicit local-save UI. Failure here
     // never claims recoverability or hides the original persistence error.
     try {

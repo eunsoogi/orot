@@ -1,4 +1,5 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
+import { calendarClassificationRequest } from '@orot/domain';
 import {
   calendarDecisionValues,
   validateCalendarDecisionCandidates,
@@ -24,8 +25,7 @@ export function calendarCandidatesFromRequest(
   if (
     !record(body) ||
     Object.keys(body).length !== 2 ||
-    body.request !==
-      'Classify every Calendar candidate in this batch for medical appointment relevance.' ||
+    body.request !== calendarClassificationRequest ||
     !validateCalendarDecisionCandidates(body.candidates)
   )
     throw new Error('Unsupported calendar request');

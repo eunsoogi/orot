@@ -12,8 +12,9 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
+import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import { formatMealTimestamp } from './dietFormat';
-import { DietEditorSheetSurface } from './DietEditorSheetSurface';
+import { MealTimeSheetSurface } from './MealTimeSheetSurface';
 import { MealDetailPill } from './MealDetailPill';
 import {
   canRestoreTime,
@@ -43,6 +44,8 @@ export function MealTimeSection({
 }) {
   const { meal, photos } = stored;
   const mealTime = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
+  const presentingRail = usePhotoViewerRail({ top: 0, bottom: 0 });
+  const [fullWindow, setFullWindow] = useState(false);
   const [value, setValue] = useState<Date | null>(null);
   const open = value !== null;
   useEffect(() => onPickerOpenChange?.(open), [onPickerOpenChange, open]);
@@ -77,6 +80,9 @@ export function MealTimeSection({
         disabled={disabled}
         onPress={() => {
           setError(null);
+          // Freeze UIKit presentation for this opening. The modal still
+          // re-proves its own physical viewport before placing a rail.
+          setFullWindow(Boolean(presentingRail));
           setValue(pickerValueFor(meal));
         }}
         testID="diet-meal-time-edit"
@@ -86,22 +92,25 @@ export function MealTimeSection({
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
-        presentationStyle="pageSheet"
+        presentationStyle={fullWindow ? 'fullScreen' : 'pageSheet'}
+        supportedOrientations={
+          fullWindow
+            ? [
+                'portrait',
+                'portrait-upside-down',
+                'landscape-left',
+                'landscape-right',
+              ]
+            : undefined
+        }
         visible={value !== null}
       >
-        <DietEditorSheetSurface
-          cancelTestID="diet-meal-time-cancel"
+        <MealTimeSheetSurface
+          saveDisabled={disabled || !value}
           onCancel={() => setValue(null)}
-          title={t('diet.time.edit')}
-          trailingAction={
-            <AppButton
-              disabled={disabled}
-              onPress={() => save().catch(() => undefined)}
-              size="compact"
-              testID="diet-meal-time-save"
-              title={t('diet.time.save')}
-            />
-          }
+          onSave={() => {
+            save().catch(() => undefined);
+          }}
         >
           <ScrollView
             contentContainerStyle={styles.sheet}
@@ -147,7 +156,7 @@ export function MealTimeSection({
               />
             ) : null}
           </ScrollView>
-        </DietEditorSheetSurface>
+        </MealTimeSheetSurface>
       </NavigationModal>
     </View>
   );

@@ -38,6 +38,15 @@ jest.mock('../visitQuestionPeriods', () => {
 });
 
 export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
+  let result!: ReturnType<typeof secureDatabaseOpenFixture>;
+  jest.isolateModules(() => {
+    result = secureDatabaseOpenFixture(failPostOpen);
+  });
+  return result;
+}
+
+/** Load the same driver controls inside a caller-owned module isolation. */
+export function secureDatabaseOpenFixture(failPostOpen = false) {
   let result!: {
     storage: typeof import('../secureDatabase');
     health: typeof import('../workoutStepAnchorContract');
@@ -57,28 +66,25 @@ export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
     >;
   };
   mockFailPostOpen = failPostOpen;
-  jest.isolateModules(() => {
-    const driver =
-      require('@op-engineering/op-sqlite') as typeof import('@op-engineering/op-sqlite');
-    result = {
-      storage:
-        require('../secureDatabase') as typeof import('../secureDatabase'),
-      health:
-        require('../workoutStepAnchorContract') as typeof import('../workoutStepAnchorContract'),
-      backup:
-        require('../../backup/backupSupport') as typeof import('../../backup/backupSupport'),
-      fileState: jest.mocked(
-        require('../../backup/nativeBackupMigration').getDatabaseFileState,
-      ),
-      readKeychain: jest.mocked(
-        require('react-native-keychain').getGenericPassword,
-      ),
-      writeKeychain: jest.mocked(
-        require('react-native-keychain').setGenericPassword,
-      ),
-      open: jest.mocked(driver.open),
-      openNative: jest.mocked(driver.openAppCanonicalDatabase),
-    };
-  });
+  const driver =
+    require('@op-engineering/op-sqlite') as typeof import('@op-engineering/op-sqlite');
+  result = {
+    storage: require('../secureDatabase') as typeof import('../secureDatabase'),
+    health:
+      require('../workoutStepAnchorContract') as typeof import('../workoutStepAnchorContract'),
+    backup:
+      require('../../backup/backupSupport') as typeof import('../../backup/backupSupport'),
+    fileState: jest.mocked(
+      require('../../backup/nativeBackupMigration').getDatabaseFileState,
+    ),
+    readKeychain: jest.mocked(
+      require('react-native-keychain').getGenericPassword,
+    ),
+    writeKeychain: jest.mocked(
+      require('react-native-keychain').setGenericPassword,
+    ),
+    open: jest.mocked(driver.open),
+    openNative: jest.mocked(driver.openAppCanonicalDatabase),
+  };
   return result;
 }

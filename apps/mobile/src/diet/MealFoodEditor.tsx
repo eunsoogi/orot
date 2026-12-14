@@ -1,14 +1,14 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Keyboard, ScrollView, type TextInput, View } from 'react-native';
+import { Keyboard, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { appTypography } from '../layout/appTypography';
 import { appSpacing } from '../layout/appSpacing';
 import type { MealFoodDestination } from './localMealFoodWrites';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { DietEditorSheetSurface } from './DietEditorSheetSurface';
 import { MealFoodSearchPanel } from './MealFoodSearchPanel';
 import {
@@ -24,6 +24,7 @@ import {
 } from './MealFoodEditorSheet';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealFoodSave } from './useMealFoodSave';
+import { useDietFoodSearchPresentation } from './useDietFoodSearchRail';
 
 export function MealFoodEditor({
   meal,
@@ -42,6 +43,8 @@ export function MealFoodEditor({
   const queryInput = useRef<ComponentRef<typeof TextInput>>(null);
   const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   const [panel, setPanel] = useState<Panel | null>(null);
+  const open = searchOpen || panel !== null;
+  const presentation = useDietFoodSearchPresentation(open);
   const { error, setError, saving, pending, persist, manage, write } =
     useMealFoodSave({
       mealId: meal.id,
@@ -50,7 +53,13 @@ export function MealFoodEditor({
       onChanged,
     });
 
+  function dismissSheet() {
+    if (pending.current) return;
+    if (panel && searchOpen) show(null);
+    else finish();
+  }
   function show(next: Panel | null) {
+    if (next) presentation.prepare();
     setError(null);
     setPanel(next);
   }
@@ -98,16 +107,28 @@ export function MealFoodEditor({
     <MealFoodEditorSheet
       panel={panel}
       partySize={meal.partySize}
-      fromSearch={searchOpen}
       error={error}
       saving={saving}
       manage={manage}
       persist={persist}
-      close={() => show(null)}
       show={show}
       editNutrition={editNutrition}
     />
   ) : null;
+
+  const searchAction = (
+    <AppButton
+      disabled={disabled || saving || full || panel !== null}
+      onPress={() => {
+        setError(null);
+        presentation.prepare();
+        setSearchOpen(true);
+      }}
+      testID="diet-meal-food-search"
+      title={t('diet.food.search')}
+      variant="secondary"
+    />
+  );
 
   return (
     <View style={{ gap: appSpacing.lg }}>
@@ -133,56 +154,43 @@ export function MealFoodEditor({
           }
         />
       </View>
-      <View
-        style={[styles.wrap, styles.menuActions]}
-        testID="diet-meal-menu-add-actions"
-      >
-        <AppButton
-          disabled={disabled || saving || full || panel !== null}
-          onPress={() => {
-            setError(null);
-            setSearchOpen(true);
-          }}
-          testID="diet-meal-food-search"
-          title={t('diet.food.search')}
-          variant="primary"
+      {photoOption ? (
+        <MealDetailPhotoMenuAction
+          {...photoOption}
+          searchAction={searchAction}
+          disabled={disabled || photoOption.disabled || full || panel !== null}
         />
-        {photoOption ? (
-          <MealDetailPhotoMenuAction
-            {...photoOption}
-            disabled={
-              disabled || photoOption.disabled || full || panel !== null
-            }
-          />
-        ) : null}
-      </View>
-      {searchOpen || panel ? (
+      ) : (
+        <View
+          style={[styles.wrap, styles.menuActions]}
+          testID="diet-meal-menu-add-actions"
+        >
+          {searchAction}
+        </View>
+      )}
+      {open ? (
         <NavigationModal
           visible
-          onRequestClose={() => {
-            if (pending.current) return;
-            if (panel && searchOpen) show(null);
-            else finish();
-          }}
+          onRequestClose={dismissSheet}
           onShow={() => {
             if (searchOpen && !disabled) queryInput.current?.focus();
           }}
-          presentationStyle="pageSheet"
+          presentationStyle={presentation.style}
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
-          {searchOpen ? (
-            <DietEditorSheetSurface
-              title={t('diet.food.search')}
-              glassClose
-              onCancel={() => {
-                if (!pending.current) finish();
-              }}
-              cancelTestID="diet-food-search-close"
-              testID="diet-food-search-surface"
-              cancelDisabled={saving}
-              hideHeader={panel !== null}
-            >
-              <ScrollView
+          <DietEditorSheetSurface
+            edgeScrollIndicators
+            glassClose
+            glassBack={panel !== null && searchOpen}
+            onCancel={dismissSheet}
+            cancelTestID={
+              panel ? 'diet-food-editor-back' : 'diet-food-search-close'
+            }
+            testID="diet-food-search-surface"
+            cancelDisabled={saving}
+          >
+            {searchOpen ? (
+              <DietEditorEdgeScrollView
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
                 style={[
@@ -231,14 +239,10 @@ export function MealFoodEditor({
                     });
                   }}
                 />
-              </ScrollView>
-              {editorSheet}
-            </DietEditorSheetSurface>
-          ) : (
-            <SafeAreaView style={styles.searchScreen}>
-              {editorSheet}
-            </SafeAreaView>
-          )}
+              </DietEditorEdgeScrollView>
+            ) : null}
+            {editorSheet}
+          </DietEditorSheetSurface>
         </NavigationModal>
       ) : null}
     </View>

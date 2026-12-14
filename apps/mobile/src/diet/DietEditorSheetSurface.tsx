@@ -12,11 +12,13 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
+import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
 
 type Props = {
-  readonly title: string;
+  readonly title?: string;
+  readonly glassBack?: boolean;
   readonly onCancel: () => void;
   readonly cancelTestID: string;
   readonly cancelDisabled?: boolean;
@@ -25,6 +27,7 @@ type Props = {
   readonly testID?: string;
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
+  readonly edgeScrollIndicators?: boolean;
   readonly children: ReactNode;
 };
 
@@ -53,6 +56,8 @@ function DietEditorSheetStage({
   testID,
   trailingAction,
   glassClose = false,
+  glassBack = false,
+  edgeScrollIndicators = false,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
@@ -61,8 +66,27 @@ function DietEditorSheetStage({
   const insets = useSafeAreaInsets();
   const observedRail = useDietFoodSearchRail(frame, insets);
   const rail = glassClose && !hideHeader ? observedRail : undefined;
+  const leftInset = Math.max(
+    insets.left,
+    rail?.side === 'left' ? rail.laneWidth : 0,
+  );
+  const rightInset = Math.max(
+    insets.right,
+    rail?.side === 'right' ? rail.laneWidth : 0,
+  );
+  const remaining = (frame?.width ?? 0) - leftInset - rightInset;
+  const centeredGutter = Math.max(0, (remaining - maxWidth) / 2);
+  const scrollInsets = edgeScrollIndicators
+    ? {
+        left: remaining > 0 ? leftInset + centeredGutter : 0,
+        right: remaining > 0 ? rightInset + centeredGutter : 0,
+        mirrorIndicator: remaining > 0 && rail?.side === 'left',
+      }
+    : undefined;
+
   const close = glassClose ? (
     <DietFoodSearchClose
+      back={glassBack}
       close={onCancel}
       disabled={cancelDisabled}
       testID={cancelTestID}
@@ -72,14 +96,14 @@ function DietEditorSheetStage({
   // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
-  const heading = (
+  const heading = title ? (
     <AppText
       accessibilityRole="header"
       style={[styles.title, !stacked && styles.titleInline]}
     >
       {title}
     </AppText>
-  );
+  ) : null;
   const cancel = (
     <AppButton
       disabled={cancelDisabled}
@@ -135,14 +159,14 @@ function DietEditorSheetStage({
               }
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (
+              {!hideHeader && (!rail || heading || trailingAction) && (
                 <View style={styles.header}>
                   {stacked && heading}
                   <View style={styles.actions}>
                     {glassClose ? (rail ? null : close) : cancel}
                     {!stacked && heading}
                     {trailingAction ??
-                      (!stacked && !rail && (
+                      (heading && !stacked && !rail && (
                         <View
                           style={
                             glassClose ? styles.glassSpacer : styles.spacer
@@ -152,7 +176,9 @@ function DietEditorSheetStage({
                   </View>
                 </View>
               )}
-              {children}
+              <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
+                {children}
+              </DietEditorScrollInsetsContext.Provider>
             </View>
           </View>
         </SafeAreaView>

@@ -8,7 +8,11 @@ import {
 } from '../storage/localDataClearEvents';
 import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
-import { planMealExport, type MealExportChoice } from './mealPhotoExport';
+import {
+  planMealExport,
+  type MealExportPlan,
+  type MealExportChoice,
+} from './mealPhotoExport';
 import { mealPhotoNative, type MealPhotoExportItem } from './mealPhotoNative';
 
 /** How long preparing may take before the progress banner appears (DESIGN_SPEC 6.1). */
@@ -65,6 +69,8 @@ export function useMealPhotoExport(
     onCompleted?: () => void,
     isAdmitted: () => boolean = () => true,
     subscribeOwner?: (onChange: () => void) => () => void,
+    preview?: () => MealExportPlan,
+    onRetryPreview?: () => void,
   ): Promise<MealExportRunResult> => {
     // A second press while the first one runs does nothing (SPEC 4.6).
     if (running.current || !isAdmitted()) return 'skipped';
@@ -88,7 +94,7 @@ export function useMealPhotoExport(
       )
         return 'skipped';
       show(null);
-      const plan = planMealExport(choices);
+      const plan = preview?.() ?? planMealExport(choices);
       if (!plan.items.length) {
         show({ message: t('diet.export.allMissing'), tone: 'danger' });
         return 'failed';
@@ -120,21 +126,35 @@ export function useMealPhotoExport(
       const notice = exportFailureNotice(error);
       if (!notice) return 'skipped';
       show(
-        'retry' in notice
+        'retryPreview' in notice
           ? {
-              message: notice.retry,
+              message: notice.retryPreview,
               tone: 'danger',
-              onRetry: () => {
-                run(
-                  choices,
-                  anchor,
-                  onCompleted,
-                  isAdmitted,
-                  subscribeOwner,
-                ).catch(() => undefined);
-              },
+              // Re-render the failed preview instead of re-entering export with the same stale state.
+              onRetry: onRetryPreview
+                ? () => {
+                    show(null);
+                    onRetryPreview();
+                  }
+                : undefined,
             }
-          : notice,
+          : 'retry' in notice
+            ? {
+                message: notice.retry,
+                tone: 'danger',
+                onRetry: () => {
+                  run(
+                    choices,
+                    anchor,
+                    onCompleted,
+                    isAdmitted,
+                    subscribeOwner,
+                    preview,
+                    onRetryPreview,
+                  ).catch(() => undefined);
+                },
+              }
+            : notice,
       );
       return 'failed';
     } finally {
@@ -177,8 +197,10 @@ async function prepareStampedCopies(
 /** Closed native codes to words; a cancelled or concurrent export says nothing. */
 function exportFailureNotice(
   error: unknown,
-): DietNoticeContent | { retry: string } | null {
+): DietNoticeContent | { retry: string } | { retryPreview: string } | null {
   switch ((error as { code?: unknown } | null)?.code) {
+    case 'MEAL_PHOTO_PREVIEW_UNAVAILABLE':
+      return { retryPreview: t('diet.export.stampFailed') };
     // Native code removes the copies again on the next export after a failed cleanup.
     case 'MEAL_PHOTO_EXPORT_CANCELLED':
     case 'MEAL_PHOTO_EXPORT_BUSY':

@@ -8,6 +8,7 @@ export interface DietHomeExportRail {
   readonly onSelect: () => void;
   readonly meals: number;
   readonly photos: number;
+  readonly previewReady?: boolean;
   readonly exporting: boolean;
   readonly onExport: () => void;
   readonly onCancel: () => void;
@@ -45,7 +46,8 @@ export function homeExportActions(
       systemImageName: 'square.and.arrow.up',
       navigationPriority: 'primary',
       emphasis: 'primary',
-      disabled: photos === 0 || exporting || deleting,
+      disabled:
+        photos === 0 || exporting || deleting || rail.previewReady === false,
       busy: exporting,
       onPress: rail.onExport,
     },

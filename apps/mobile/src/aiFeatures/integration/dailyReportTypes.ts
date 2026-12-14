@@ -50,7 +50,8 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
-  /** Optional private native continuation. The default production entry does not register it. */
+  readonly askDailyLink?: typeof import('./dailyLinkConsent').askDailyLink;
+  /** Private continuation scoped to the production database and current day. */
   readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;
   readonly consent: ExecutionConsentPort;
@@ -67,6 +68,7 @@ export interface DailyReportServiceInput {
 
 /** Prepared dependencies shared by the lookup and generation stages. */
 export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
+  readonly links?: import('./dailyLinkSession').DailyLinkAccess;
   readonly pauseBeforeOpening?: (
     request: DailyReportServiceRequest,
     selected: Extract<SelectedAiResolution, { status: 'ready' }>,
@@ -122,6 +124,8 @@ export type DailyReportModelFailureCode = Extract<
  * can positively bind the exact route and send an on-device-only request. */
 export interface DailyReportNativeDocumentOwner {
   current(): boolean;
+  /** Retained through persistence after the callback has closed. */
+  sourceCurrent?(): boolean;
   retire(): void;
   dispatch(
     request: LanguageModelRequest,

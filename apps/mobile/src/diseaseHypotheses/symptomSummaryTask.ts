@@ -25,7 +25,11 @@ import {
   type DiseaseHypothesisAnalysis,
 } from './types';
 import { providerDiagnostic } from '../providers/diagnostics';
-import { reportSummaryEmptySection } from './summaryEmptySectionDiagnostic';
+import {
+  reportSummaryEmptySection,
+  resolveSummaryDiagnosticFeature,
+  type SummaryDiagnosticFeature,
+} from './summaryEmptySectionDiagnostic';
 import {
   summaryLanguageIssue,
   SUMMARY_LANGUAGE_REASONS,
@@ -44,8 +48,14 @@ import { summaryCorrection } from './summaryCorrection';
 import { MEDICAL_DOCUMENT_SUMMARY_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
 
 /** A separately selected factual summary never retries or disguises a refused disease assessment. */
-export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis> =
-  {
+export function createSymptomSummaryTask(
+  diagnosticFeature?: SummaryDiagnosticFeature,
+): TaskResponderContract<DiseaseHypothesisAnalysis> {
+  const feature = () => resolveSummaryDiagnosticFeature(diagnosticFeature);
+  const reportValidation = (
+    outcome: Parameters<typeof providerDiagnostic>[2],
+  ) => providerDiagnostic(feature(), 'validation', outcome);
+  return {
     taskType: 'symptom_record_summary',
     taskVersion: '8',
     requiredToolEvidenceKinds: ['personal_record', 'external_medical'],
@@ -128,7 +138,7 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
           key => !['sections', 'coverageNotes'].includes(key),
         )
       ) {
-        providerDiagnostic('disease', 'validation', 'task_summary_fields');
+        reportValidation('task_summary_fields');
         return { status: 'invalid', reason: 'Expected summary sections.' };
       }
       // Reuse exact-current-reference and uncertainty validation; the app sets the presentation mode.
@@ -136,11 +146,7 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
         (value as Record<string, JsonValue>).sections,
       );
       if (prepared.status === 'invalid') {
-        providerDiagnostic(
-          'disease',
-          'validation',
-          'task_summary_uncertainty_notes',
-        );
+        reportValidation('task_summary_uncertainty_notes');
         return { status: 'invalid', reason: SUMMARY_UNCERTAINTY_REASON };
       }
       const partial = discardUnsupportedSummarySections(
@@ -156,25 +162,20 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
           allowEmptyUncertainty: true,
           maxSections: MAX_SYMPTOM_SUMMARY_SECTIONS,
           // Only closed categories reach the opt-in native sink, never raw validation reasons.
-          onInvalid: code =>
-            providerDiagnostic('disease', 'validation', `task_summary_${code}`),
+          onInvalid: code => reportValidation(`task_summary_${code}`),
         },
       );
       if (validated.status === 'valid') {
         const presentationIssue = summaryPresentationIssue(validated.value);
         if (presentationIssue) {
-          providerDiagnostic(
-            'disease',
-            'validation',
-            `task_summary_${presentationIssue}`,
-          );
+          reportValidation(`task_summary_${presentationIssue}`);
           return {
             status: 'invalid',
             reason: SUMMARY_PRESENTATION_REASONS[presentationIssue],
           };
         }
         if (hasMixedSummarySources(validated.value)) {
-          providerDiagnostic('disease', 'validation', 'task_summary_sources');
+          reportValidation('task_summary_sources');
           return {
             status: 'invalid',
             reason: 'Keep record facts and medical context separate.',
@@ -183,18 +184,11 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
         const factIssue = summaryFactIssue(
           validated.value,
           input.evidence.items,
-          issue =>
-            providerDiagnostic(
-              'disease',
-              'validation',
-              `task_summary_medication_${issue}`,
-            ),
-          reportSummaryEmptySection,
+          issue => reportValidation(`task_summary_medication_${issue}`),
+          index => reportSummaryEmptySection(index, feature()),
         );
         if (factIssue) {
-          providerDiagnostic(
-            'disease',
-            'validation',
+          reportValidation(
             factIssue === 'missing'
               ? 'task_summary_medication'
               : `task_summary_${factIssue}`,
@@ -211,16 +205,8 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
           ? summaryLanguageIssue(validated.value)
           : undefined;
       if (languageIssue) {
-        providerDiagnostic(
-          'disease',
-          'validation',
-          `task_summary_language_${languageIssue.field}`,
-        );
-        providerDiagnostic(
-          'disease',
-          'validation',
-          `task_summary_language_${languageIssue.shape}`,
-        );
+        reportValidation(`task_summary_language_${languageIssue.field}`);
+        reportValidation(`task_summary_language_${languageIssue.shape}`);
         return {
           status: 'invalid',
           reason: SUMMARY_LANGUAGE_REASONS[languageIssue.field],
@@ -236,7 +222,7 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
         input.evidence.items,
       );
       if (covered.status !== 'valid') {
-        providerDiagnostic('disease', 'validation', 'task_summary_coverage');
+        reportValidation('task_summary_coverage');
         return covered;
       }
       if (partial.omitted || prepared.omitted)
@@ -247,3 +233,7 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
       };
     },
   };
+}
+
+export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis> =
+  createSymptomSummaryTask();
