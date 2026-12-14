@@ -76,7 +76,7 @@ test.each(['on-device', 'remote'] as const)(
     const offers: boolean[] = [];
     const run = await runHealthSummaryGeneration({
       withDocument: true,
-      provider: 'on-device',
+      provider,
       reply: (schema, allowed) => {
         offers.push(noteOffered(schema));
         const reply = healthSummarySelections(schema, allowed);
@@ -152,9 +152,11 @@ test.each([
       APPLE_PROVIDER_ID,
       APPLE_PCC_PROVIDER_ID,
       chatGPT!.provider.id,
-    ].map(provider =>
-      localOnlyHealthSummaryTask(provider).createResultSchema(input),
-    );
+    ].map(provider => {
+      const task = localOnlyHealthSummaryTask(provider);
+      if (!task.createResultSchema) throw new Error('Missing result schema.');
+      return task.createResultSchema(input);
+    });
     expect(schemas[0]?.properties).toHaveProperty(key);
     expect(schemas[1]).toEqual(schemas[0]);
     expect(schemas[2]).toEqual(schemas[0]);
