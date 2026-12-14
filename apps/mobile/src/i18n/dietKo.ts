@@ -197,6 +197,7 @@ export const dietKo = {
   'diet.detail.party': '함께 먹은 인원',
   'diet.detail.menu': '메뉴',
   'diet.detail.registeredMenu': '등록한 메뉴',
+  'diet.detail.menuEditName': '메뉴 이름 수정',
   'diet.detail.menuPlaceholder': '메뉴 이름',
   'diet.detail.menuAdd': '메뉴 추가',
   'diet.detail.menuRemove': '{name} 빼기',
@@ -211,6 +212,7 @@ export const dietKo = {
   'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
+  'diet.detail.photoMenuByAssistant': '{subject} 사진을 분석해요',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
   'diet.detail.photoMenuUnavailable':
     '현재 모델은 사진 분석을 지원하지 않아요.',

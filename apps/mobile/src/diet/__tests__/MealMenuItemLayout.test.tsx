@@ -36,7 +36,10 @@ test.each([320, 760])(
         [preparedPhoto('synthetic-photo')],
         '2026-12-07T03:00:00.000Z',
       ),
-      menuItems: [menu, manualMenuItem('두 번째 메뉴')],
+      menuItems: [
+        menu,
+        manualMenuItem('길어도 편집할 수 있는 두 번째 합성 메뉴 이름'),
+      ],
     };
     const component = (disabled: boolean) => (
       <View style={{ width }}>
@@ -49,10 +52,19 @@ test.each([320, 760])(
       </View>
     );
     const view = await render(component(false));
+    expect(screen.getByTestId('diet-meal-menu-item-1')).toHaveDisplayValue(
+      '길어도 편집할 수 있는 두 번째 합성 메뉴 이름',
+    );
+    expect(screen.getByTestId('diet-meal-menu-item-1')).toBeVisible();
+    expect(screen.getByTestId('diet-meal-menu-item-1')).toBeEnabled();
     const row = within(screen.getByTestId('diet-meal-menu-row-0'));
     expect(row.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
       menu.name,
     );
+    expect(row.getByTestId('diet-meal-menu-item-0')).toHaveAccessibleName(
+      '메뉴 이름 수정',
+    );
+    expect(screen.getAllByTestId('diet-meal-menu-separator')).toHaveLength(1);
     const amount = row.getByTestId('diet-meal-menu-serving-0');
     expect(within(amount).getByText('1.5인분')).toBeVisible();
     expect(within(amount).queryByText('15 kcal')).toBeNull();
@@ -69,6 +81,12 @@ test.each([320, 760])(
     ).toBeVisible();
     expect(metric('sugarsG')).toHaveTextContent(/당류\s*4\.5 g/);
 
+    expect(
+      within(metric('sodiumMg')).getByLabelText('영양 정보 없음'),
+    ).toBeVisible();
+    expect(
+      screen.getByTestId('diet-detail-menu-nutrition-1-sodiumMg'),
+    ).toBeVisible();
     const remove = row.getByTestId('diet-meal-menu-remove-0');
     expect(remove).toHaveAccessibleName(/합성 메뉴/);
     expect(remove).toHaveStyle({ width: 44, height: 44 });
@@ -85,7 +103,11 @@ test.each([320, 760])(
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        menuItems: [expect.objectContaining({ name: '두 번째 메뉴' })],
+        menuItems: [
+          expect.objectContaining({
+            name: '길어도 편집할 수 있는 두 번째 합성 메뉴 이름',
+          }),
+        ],
       }),
     );
   },

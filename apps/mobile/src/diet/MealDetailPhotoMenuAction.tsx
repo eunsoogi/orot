@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
-import { AppSymbol } from '../layout/AppSymbol';
+import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
+import { defaultAssistantName } from '../assistantAppearance/appearance';
+import { koreanSubjectName } from '../i18n/koreanSubjectName';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { AppText as Text } from '../layout/AppText';
@@ -25,6 +27,10 @@ export function MealDetailPhotoMenuAction({
   onFind,
   onSettings,
 }: MealFoodPhotoOption) {
+  const name = useAssistantAppearance()?.value.name ?? defaultAssistantName;
+  const title = t('diet.detail.photoMenuByAssistant', {
+    subject: koreanSubjectName(name),
+  });
   const [showReason, setShowReason] = useState(false);
   const usable = hasPhotos && state.status === 'available';
   return (
@@ -37,12 +43,9 @@ export function MealDetailPhotoMenuAction({
           else setShowReason(value => !value);
         }}
         testID="diet-meal-ai-menu"
-        title={t('diet.detail.photoMenuOptions')}
+        title={title}
         size="compact"
-        leadingContent={
-          <AppSymbol name="camera" size={16} color={appColors.secondary} />
-        }
-        variant="text"
+        variant="primary"
       />
       {showReason && !usable ? (
         <View style={styles.help}>

@@ -38,6 +38,7 @@ export function dietNutrientPresentation(
       t('diet.nutrition.missingMeals', { count: mealsWithoutMenu }),
     );
   return {
+    knownOnly: coverage.length > 0,
     amount:
       total?.value == null
         ? null
@@ -60,4 +61,15 @@ export function dietNutrientSummary(
     ...data.coverage,
     ...(data.estimated ? [t('diet.nutrition.estimated')] : []),
   ].join(' · ');
+}
+
+/** Same short qualifiers for the visible list cell and its grouped spoken label. */
+export function dietCompactNutrientNotes(
+  nutrient: ReturnType<typeof dietNutrientPresentation>,
+) {
+  if (nutrient.amount === null) return [];
+  return [
+    ...(nutrient.knownOnly ? [t('diet.nutrition.knownSubtotal')] : []),
+    ...(nutrient.estimated ? [t('diet.overview.estimated')] : []),
+  ];
 }

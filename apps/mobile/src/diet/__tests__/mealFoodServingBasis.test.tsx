@@ -91,10 +91,11 @@ test.each([
     );
     const inputUnit = unit === 'ml' ? 'mL' : 'g';
     const otherUnit = unit === 'ml' ? 'g' : 'mL';
-    expect(screen.queryByLabelText(`먹은 양 (${inputUnit})`)).toBeNull();
-    await fireEvent.press(
-      screen.getByRole('button', { name: '먹은 양 직접 입력' }),
+    expect(screen.getByLabelText(`먹은 양 (${inputUnit})`)).toHaveDisplayValue(
+      '100',
     );
+    expect(screen.getByLabelText('전체 양 (인분)')).toBeVisible();
+    expect(screen.getByLabelText('사람 수')).toBeVisible();
     expect(screen.getByText(basis)).toBeTruthy();
     expect(screen.queryByText(/공공 DB/)).toBeNull();
     expect(screen.queryByLabelText(`먹은 양 (${otherUnit})`)).toBeNull();
@@ -109,6 +110,7 @@ test.each([
       screen.getByText(`${eaten} kcal`, { includeHiddenElements: true }),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ ...item, portion });
     expect(item).toMatchObject({
       servingAmount: 100,
