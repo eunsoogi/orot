@@ -197,13 +197,7 @@ export function bindFeatureEvidenceRevalidation(
     if (hasTypedHeartRateSource(local, input.registry)) {
       const dispatch = input.typedHeartRateDispatch;
       if (!dispatch) return Promise.resolve(false);
-      const current = () => dispatch.revalidate(input.registry, local, signal);
-      return current().then(
-        async active =>
-          active &&
-          (await input.registry.revalidateEvidence(local, signal)) &&
-          (await current()),
-      );
+      return dispatch.revalidatePublication(input.registry, local, signal);
     }
     return local.length
       ? input.registry.revalidateEvidence(local, signal)

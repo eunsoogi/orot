@@ -62,6 +62,13 @@ class PublicLiteratureNativeWorker final {
                 continuation.reset();
             else
                 [selection_ retire];
+            // A verified stop already deleted the original receiver. Release the
+            // slot before the callback can enqueue a successor. Unconfirmed
+            // cleanup still owns the physical supplier until it drains.
+            const bool verifiedReleased =
+                outcome == PublicLiteratureWorkerOutcome::kVerifiedStop && !quarantine;
+            if (verifiedReleased)
+                worker_slot.store(false, std::memory_order_release);
             // Report at most once. This callback stages the result; only
             // the exact runtime owner may present it. It must never block.
             try {
@@ -70,6 +77,8 @@ class PublicLiteratureNativeWorker final {
             }
             finished_ = {};
             offer_ = {};
+            if (verifiedReleased)
+                return; // A successor may already own the slot.
             auto retryDelay = 1s;
             while (!CleanupOriginal(continuation, quarantine)) {
                 // A supplier with unconfirmed drain retains its callback and

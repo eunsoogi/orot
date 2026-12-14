@@ -3,6 +3,11 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { bindFeatureEvidenceRevalidation } from '../featureServiceExecution';
 import { overviewHeartRateComparisonView } from '../overviewStepChangeFact';
 import { createTypedHeartRateDispatch } from '../typedHeartRateReusePolicy';
+import {
+  acquireIndependentReadEpoch,
+  guardedNativeDatabase,
+} from '../../../storage/protectedReadEpoch';
+import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',
@@ -98,7 +103,7 @@ test('typed evidence needs the current turn grant before and after registry vali
     () => active,
     async () => true,
     {
-      acquire: () => undefined,
+      acquire: () => ({ current: () => true, dispose() {} }),
       reprove: async () => true,
     },
   );
@@ -108,4 +113,43 @@ test('typed evidence needs the current turn grant before and after registry vali
     return true;
   });
   await expect(revalidate([local.item], signal)).resolves.toBe(false);
+});
+
+test('a committed canonical write during the last recipient check retires a previously proved citation', async () => {
+  const fixture = openSqliteTestDatabase(':memory:');
+  try {
+    const database = guardedNativeDatabase(fixture.database);
+    await database.execute('CREATE TABLE result_revision (value INTEGER)');
+    await database.execute('INSERT INTO result_revision (value) VALUES (1)');
+    const registry = new LocalEvidenceReferenceRegistry();
+    const local = source(registry, { kind: overviewHeartRateComparisonView });
+    local.validate.mockImplementation(async () => {
+      const result = await database.execute(
+        'SELECT value FROM result_revision',
+      );
+      return Number(result.rows[0]?.value) === 1;
+    });
+    const dispatch = createTypedHeartRateDispatch();
+    const recheck = jest.fn(async () => true);
+    dispatch.bind(local.item, () => true, recheck, {
+      acquire: () => acquireIndependentReadEpoch(database),
+      reprove: async () => true,
+    });
+    const revalidate = bindFeatureEvidenceRevalidation({
+      registry,
+      typedHeartRateDispatch: dispatch,
+    });
+    const signal = new AbortController().signal;
+    await expect(revalidate([local.item], signal)).resolves.toBe(true);
+    recheck
+      .mockImplementationOnce(async () => true)
+      .mockImplementationOnce(async () => {
+        await database.execute('UPDATE result_revision SET value = 2');
+        return true;
+      });
+    await expect(revalidate([local.item], signal)).resolves.toBe(false);
+    expect(local.validate).toHaveBeenCalledTimes(2);
+  } finally {
+    fixture.close();
+  }
 });

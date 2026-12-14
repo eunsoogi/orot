@@ -49,6 +49,31 @@ type DispatchGrant = {
 /** Owned by the current bundle rather than the shared registry; no later turn can reuse the grant. */
 export function createTypedHeartRateDispatch() {
   let grant: DispatchGrant | undefined;
+  async function revalidate(
+    registry: LocalEvidenceReferenceRegistry,
+    references: readonly EvidenceReference[],
+    signal: AbortSignal,
+  ) {
+    if (
+      !grant ||
+      !grant.current() ||
+      signal.aborted ||
+      references.some(
+        reference =>
+          hasTypedHeartRateSource([reference], registry) &&
+          stableEvidenceReference(reference) !== grant?.referenceKey,
+      )
+    )
+      return false;
+    return (
+      (await grant.recheck()) &&
+      !signal.aborted &&
+      grant.current() &&
+      (await grant.source.confirmRevalidation?.()) !== false &&
+      !signal.aborted &&
+      grant.current()
+    );
+  }
   return {
     active: () => grant,
     bind(
@@ -67,30 +92,32 @@ export function createTypedHeartRateDispatch() {
         spent: false,
       };
     },
-    async revalidate(
+    revalidate,
+    async revalidatePublication(
       registry: LocalEvidenceReferenceRegistry,
       references: readonly EvidenceReference[],
       signal: AbortSignal,
     ) {
-      if (
-        !grant ||
-        !grant.current() ||
-        signal.aborted ||
-        references.some(
-          reference =>
-            hasTypedHeartRateSource([reference], registry) &&
-            stableEvidenceReference(reference) !== grant?.referenceKey,
-        )
-      )
-        return false;
-      return (
-        (await grant.recheck()) &&
-        !signal.aborted &&
-        grant.current() &&
-        (await grant.source.confirmRevalidation?.()) !== false &&
-        !signal.aborted &&
-        grant.current()
-      );
+      if (signal.aborted || !grant?.current()) return false;
+      const witness = grant.source.acquire();
+      if (!witness) return false;
+      try {
+        // The last recipient check can await after the source SQL has proved
+        // the citation. Keep one canonical epoch over both to reject a
+        // committed write in that otherwise unguarded interval.
+        return (
+          (await revalidate(registry, references, signal)) &&
+          witness.current() &&
+          (await registry.revalidateEvidence(references, signal)) &&
+          witness.current() &&
+          (await revalidate(registry, references, signal)) &&
+          !signal.aborted &&
+          grant.current() &&
+          witness.current()
+        );
+      } finally {
+        witness.dispose();
+      }
     },
   };
 }
