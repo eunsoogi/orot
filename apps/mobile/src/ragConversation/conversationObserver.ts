@@ -83,7 +83,9 @@ export type RagConversationObserver = Pick<
     | undefined
   >;
   /** Pre-dispatch capability advertisement only; the protected writer separately rechecks. */
-  readonly hasStandingAuthoredNote?: () => Promise<boolean>;
+  readonly hasStandingAuthoredNote?: (
+    allowMixedLocalNote?: boolean,
+  ) => Promise<boolean>;
   readonly bindOrdinaryMemorySidecar?: (
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
@@ -100,6 +102,7 @@ export type RagConversationObserver = Pick<
   readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
+  readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */
   readonly protectedLocalInput?: true;
   /** Exact live composer capability to ask the selected model for a presentation hint. */
