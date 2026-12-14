@@ -4,7 +4,10 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { priorDialogue } from './priorDialogue';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
-import { freshConversationTask } from './freshConversationTask';
+import {
+  freshConversationTask,
+  freshPossibilityEvidenceProseTask,
+} from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
 // Project only whole recent dialogue entries. This is a deterministic wire-size
@@ -96,6 +99,14 @@ export const freshCompactOrdinaryConversationTask = compactOrdinaryTask(
 );
 
 export function conversationTaskForRequest(options: RagConversationRunOptions) {
+  if (
+    options.entryIntent === 'possibilities' &&
+    !options.photoEvidence?.length &&
+    (options.explicitPossibilityChoice === true ||
+      (options.authoredCurrentRequest === true &&
+        options.typedPossibilityReport === true))
+  )
+    return freshPossibilityEvidenceProseTask;
   return options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true &&
     options.workflow.execution.remoteProcessing === false &&

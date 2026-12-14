@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "pnpm --filter @orot/mobile exec eslint --config .eslintrc.js ../../packages/eval/src ../../packages/eval/__tests__ --ext .ts",
     "typecheck": "pnpm --filter @orot/mobile exec tsc --noEmit --project ../../packages/eval/tsconfig.json",
-    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/eval/jest.config.js --runInBand"
+    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/eval/jest.config.js"
   },
   "dependencies": {
     "@orot/domain": "workspace:*"

@@ -108,6 +108,11 @@ test('a known time with a failed stamp does not expose the clean image', async (
   } as Record<string, MealPhotoStampResult>);
   await renderDetail(stamped());
   await screen.findByText('시각이 표시된 사진을 불러오지 못했어요.');
+  const unavailable = screen.getByTestId(`diet-meal-photo-open-${photoId}`);
+  expect(unavailable.props.accessibilityLabel).toContain(
+    '시각이 표시된 사진을 불러오지 못했어요.',
+  );
+  expect(unavailable.props.accessibilityActions).toBeUndefined();
   await open();
   expect(screen.queryByTestId(viewerImage)).toBeNull();
 });

@@ -86,6 +86,7 @@ it('prioritizes selectable conversation-memory text and shows a focused confirma
   await render(<SavedMemoryDetail memoryId={memoryId} load={load} />);
   const content = await screen.findByTestId('history-memory-body');
   expect(content.props.selectable).toBe(true);
+  expect(content).toHaveStyle({ fontSize: 16, lineHeight: 24 });
   expect(content.props.children).toBe(body);
   expect(screen.queryByText('상세 내용')).toBeNull();
   expect(screen.getByTestId('manual-history-date-detail')).toBeTruthy();

@@ -1,4 +1,5 @@
 import type { AppointmentRepository } from '@orot/storage';
+import { wrapAppointmentMutations } from './wrapAppointmentMutations';
 
 const listeners = new Set<(repository: AppointmentRepository) => void>();
 const observed = new WeakSet<AppointmentRepository>();
@@ -19,8 +20,7 @@ export function withAppointmentChangeEvents(
   repository: AppointmentRepository,
 ): AppointmentRepository {
   if (observed.has(repository)) return repository;
-  async function committed<T>(mutation: () => Promise<T>): Promise<T> {
-    const result = await mutation();
+  const wrapper = wrapAppointmentMutations(repository, () => {
     for (const listener of [...listeners]) {
       try {
         listener(wrapper);
@@ -28,19 +28,7 @@ export function withAppointmentChangeEvents(
         // Presentation failure cannot turn a committed appointment into a failed mutation.
       }
     }
-    return result;
-  }
-  const wrapper: AppointmentRepository = {
-    classificationCache: repository.classificationCache,
-    list: () => repository.list(),
-    create: input => committed(() => repository.create(input)),
-    confirmCalendarEvent: input =>
-      committed(() => repository.confirmCalendarEvent(input)),
-    reconfirmCalendarEvent: (id, input) =>
-      committed(() => repository.reconfirmCalendarEvent(id, input)),
-    update: (id, changes) => committed(() => repository.update(id, changes)),
-    cancel: id => committed(() => repository.cancel(id)),
-  };
+  });
   observed.add(wrapper);
   return wrapper;
 }

@@ -87,6 +87,14 @@ export interface MealPhotoNative {
     day: string,
     saveHash: string,
   ): Promise<MealPhotoImportResult | null>;
+  /**
+   * Prepares 512px metadata-free classification previews for a batch of asset IDs
+   * on a bounded concurrent native queue, preserving input order and omitting
+   * assets that cannot be read.
+   */
+  dayPhotoPreviews?(ids: readonly string[], day: string): Promise<DayPhoto[]>;
+  /** Cancels any in-flight `dayPhotoPreviews` native batch preparation. */
+  cancelDayPhotoPreviews?(): Promise<void>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;

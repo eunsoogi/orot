@@ -39,7 +39,8 @@ export function useReduceTransparency(): boolean {
 
 /**
  * White text in a dark capsule over a photo (DESIGN_SPEC area 3): the time overlay and
- * the page badge. With Reduce Transparency the capsule is opaque `#101318`.
+ * the page badge. Rounded minimum contrast is 7.47:1 over white photo pixels,
+ * and 18.61:1 with Reduce Transparency's opaque fill.
  */
 export function MealPhotoCapsule({
   text,
@@ -61,20 +62,21 @@ export function MealPhotoCapsule({
   );
 }
 
-/* eslint-disable orot-design/no-raw-color-literals -- The capsule always sits on a photo, not on an app surface, so its fixed dark fill and white text (DESIGN_SPEC area 3, 9.5:1 or more) do not follow the appearance. */
 const styles = StyleSheet.create({
   capsule: {
+    // eslint-disable-next-line orot-design/no-raw-color-literals -- Fixed scrim over photo pixels.
     backgroundColor: 'rgba(16,19,24,0.72)',
     borderRadius: appRadii.full,
     paddingHorizontal: appSpacing.sm,
     paddingVertical: appSpacing.micro,
     position: 'absolute',
   },
+  // eslint-disable-next-line orot-design/no-raw-color-literals -- Opaque equivalent for Reduce Transparency.
   opaque: { backgroundColor: '#101318' },
   text: {
+    // eslint-disable-next-line orot-design/no-raw-color-literals -- Fixed white over the dark scrim.
     color: '#ffffff',
     fontSize: appFontSizes.footnote,
     fontVariant: ['tabular-nums'],
   },
 });
-/* eslint-enable orot-design/no-raw-color-literals */

@@ -72,6 +72,19 @@ export async function listLocalHealthRecordMedicationData(
   return listHealthRecordMedicationData(await openLocalStorage(), request);
 }
 
+const monthOwners = new WeakMap<
+  HealthRecordsMedicationData,
+  {
+    owner: SqlDatabase;
+    current: () => boolean;
+  }
+>();
+
+/** Only a result issued by the protected month reader may receive import wakes. */
+export function medicationMonthOwner(page: HealthRecordsMedicationData) {
+  return monthOwners.get(page);
+}
+
 /** Only the monthly view checks its owner; medication Details is unchanged.
  * Unrelated writes, such as Conversation tool events, neither refuse nor
  * discard the read. Only a replaced database retires it; deletions arrive as
@@ -88,6 +101,7 @@ export async function readProtectedMedicationMonth(
   );
   if (!ownerCurrent(owner))
     throw new Error('Protected medication records were replaced.');
+  monthOwners.set(result, { owner, current: () => ownerCurrent(owner) });
   return result;
 }
 

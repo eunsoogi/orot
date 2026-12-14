@@ -16,6 +16,23 @@ export type HealthContextToolDefinition = Pick<
   | 'nativeToolIntegerMinimum'
 >;
 
+export function healthContextToolDescription(
+  feature: 'disease' | 'rag' | 'visit',
+  periodShape: 'top-level' | 'tagged' = 'top-level',
+): string {
+  return (
+    'Read longitudinal health context across all available imported history by default. ' +
+    (periodShape === 'tagged'
+      ? 'Omit period for all available imported history. For a requested narrower period use period {mode:"relative",days:7} or period {mode:"explicit",window:{fromInclusive,toExclusive,timeZone}}. Never send days or window at the top level. '
+      : 'Specify positive calendar days or an explicit window only when the requested clinical period is narrower. ') +
+    'For broad summaries choose topics and summary, weekly, or daily detail. Step sensor sums are separate, not merged totals. Measurements include heart-rate sample ranges grouped by time overlap with already imported workout intervals, not proof of exercise, rest or causation. No new HealthKit reads are performed.' +
+    ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
+    (feature === 'rag'
+      ? ' Medication doseHistory supports an exact medicationName and nonnegative page with pageSize 1-20. Follow hasMore. Registration and scheduled times are not intake; absent events are unknown.'
+      : '')
+  );
+}
+
 /** Describe the same tool for Conversation and Live without opening a protected reader.
  * Each call returns a fresh schema so consumers cannot mutate shared state. */
 export function healthContextToolDefinition(
@@ -26,12 +43,7 @@ export function healthContextToolDefinition(
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     ...(feature === 'visit' ? { nativeToolIntegerMinimum: true } : {}),
-    description:
-      'Read longitudinal health context across all available imported history by default. Specify positive calendar days or an explicit window only when the requested clinical period is narrower. For broad summaries choose topics and summary, weekly, or daily detail. Step sensor sums are separate, not merged totals. Measurements include heart-rate sample ranges grouped by time overlap with already imported workout intervals, not proof of exercise, rest or causation. No new HealthKit reads are performed.' +
-      ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
-      (feature === 'rag'
-        ? ' Medication doseHistory supports an exact medicationName and nonnegative page with pageSize 1-20. Follow hasMore. Registration and scheduled times are not intake; absent events are unknown.'
-        : ''),
+    description: healthContextToolDescription(feature),
     inputSchema: {
       type: 'object',
       properties: {

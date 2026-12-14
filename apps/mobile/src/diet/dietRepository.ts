@@ -1,7 +1,6 @@
 import { newMealFromPhotos, type MealEntry } from '@orot/domain';
 import {
   addMealPhotos,
-  commitMealDeletion,
   commitMealDeletionsMarkedBefore,
   findRegisteredMealPhotos,
   insertMeal,
@@ -10,11 +9,11 @@ import {
   MealPhotoAlreadyRegisteredError,
   readMeal,
   removeMealPhoto,
-  undoMealDeletion,
   updateMeal,
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
+import { createDietUndoStorage } from './dietUndoStorage';
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
@@ -90,7 +89,12 @@ export function createDietRepository(
   native: MealPhotoNative,
   deletionAuthority?: Parameters<typeof createSelectedMealDeletion>[1],
 ): DietRepository {
-  const selection = createSelectedMealDeletion(native, deletionAuthority);
+  const undo = createDietUndoStorage(openDatabase, native, deletionAuthority);
+  const selection = createSelectedMealDeletion(
+    native,
+    deletionAuthority,
+    undo.record,
+  );
   /**
    * Discards new files that no database row owns. A photo id with a row (a saved meal,
    * or one whose deletion can still be undone) is never discarded here: a repeated save
@@ -220,21 +224,13 @@ export function createDietRepository(
       const database = await openDatabase();
       const stored = await readMeal(database, mealId);
       await markMealDeleted(database, mealId, now);
+      undo.record(mealId, database);
       const ids = stored?.photos.map(photo => photo.id) ?? [];
       // Hidden files come back on undo; reconciliation restores them if the app stops first.
       if (ids.length) await native.stagePhotoDeletion(ids);
     },
-    async undoDelete(mealId) {
-      const database = await openDatabase();
-      await undoMealDeletion(database, mealId);
-      const stored = await readMeal(database, mealId);
-      const ids = stored?.photos.map(photo => photo.id) ?? [];
-      if (ids.length) await native.restorePhotoDeletion(ids);
-    },
-    async commitDelete(mealId) {
-      const ids = await commitMealDeletion(await openDatabase(), mealId);
-      if (ids.length) await native.commitPhotoDeletion(ids);
-    },
+    undoDelete: undo.restore,
+    commitDelete: undo.commit,
     async recover(now) {
       const database = await openDatabase();
       await commitMealDeletionsMarkedBefore(database, now);

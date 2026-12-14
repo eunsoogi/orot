@@ -1,10 +1,10 @@
 import type { MeasureHealthSyncOperation } from '../syncTimingDiagnostic';
 import type { RecordMap, RecordRepository } from '@orot/storage';
 import type {
-  HealthKitAuthorizationResult,
   HealthKitNativeModule,
   HealthKitSampleChangesResult,
 } from '../types';
+import type { HealthKitSampleChangeAuthorizationOptions } from '../syncRecordSupport';
 
 export const bloodPressureSampleTypeIdentifiers = {
   correlation: 'HKCorrelationTypeIdentifierBloodPressure',
@@ -41,26 +41,7 @@ interface BloodPressureSyncSharedOptions {
 
 /** A selected batch may pass its result; standalone screens still request one feature. */
 export type BloodPressureSyncOptions = BloodPressureSyncSharedOptions &
-  (
-    | {
-        readonly authorization: HealthKitAuthorizationResult;
-        readonly permissionPreviouslyRequested?: never;
-        readonly rememberForAutoSync?: true;
-        readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
-      }
-    | {
-        readonly authorization?: undefined;
-        readonly permissionPreviouslyRequested: true;
-        readonly rememberForAutoSync?: never;
-        readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
-      }
-    | {
-        readonly authorization?: undefined;
-        readonly permissionPreviouslyRequested?: false;
-        readonly rememberForAutoSync?: true;
-        readonly healthKit: BloodPressureHealthKitClient;
-      }
-  );
+  HealthKitSampleChangeAuthorizationOptions;
 
 export interface BloodPressureSyncResult {
   readonly status: 'completed' | 'notRun' | 'partial';

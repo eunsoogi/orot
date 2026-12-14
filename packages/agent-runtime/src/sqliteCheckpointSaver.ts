@@ -43,6 +43,8 @@ interface StoredWrite {
   replaceExisting: boolean;
 }
 
+// Intentional duplicate: @orot/agent-runtime stays decoupled from @orot/storage via a structural checkpoint contract.
+/* jscpd:ignore-start */
 interface CheckpointStorage {
   ensureSchema(): Promise<void>;
   saveCheckpoint(threadId: string, namespace: string, checkpoint: CheckpointRecord): Promise<void>;
@@ -65,6 +67,7 @@ interface CheckpointStorage {
   ): Promise<CheckpointBundle[]>;
   deleteThread(threadId: string): Promise<void>;
 }
+/* jscpd:ignore-end */
 
 // These are LangGraph's reserved write slots from WRITES_IDX_MAP.
 const SPECIAL_WRITE_INDEX = new Map<string, number>([

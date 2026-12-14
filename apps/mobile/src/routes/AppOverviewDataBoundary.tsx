@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   type Context,
   type ReactNode,
@@ -19,6 +20,11 @@ import {
 import { loadRecordingSummaries } from '../recording/loadRecordingSummaries';
 import { RecordsSourcePaging } from './RecordsSourcePagingContext';
 import { useOverviewActivity } from './useOverviewActivity';
+import {
+  createOverviewRecentChangesRegistration,
+  OverviewRecentChangesRegistration,
+} from './overview/overviewRecentChangesRegistration';
+import { OverviewRecentChangesRoute } from './overview/OverviewRecentChangesRoute';
 import { OverviewMetricSelectionRoute } from './overview/OverviewMetricSelectionRoute';
 
 type OwnerData = ReturnType<typeof useAppOverviewData>;
@@ -92,6 +98,11 @@ export function AppOverviewDataBoundary({
     [recordings, recordingState, refreshRecordings],
   );
   const visitSelection = useMemo(createOverviewVisitSelection, []);
+  const recentChanges = useMemo(
+    () => createOverviewRecentChangesRegistration(controller),
+    [controller],
+  );
+  useEffect(() => () => recentChanges.clear(), [recentChanges]);
   return (
     <OverviewVisitSelectionContext.Provider
       value={active.overview ? visitSelection : null}
@@ -99,7 +110,9 @@ export function AppOverviewDataBoundary({
       <Appointments.Provider value={appointmentData}>
         <Recordings.Provider value={recordingData}>
           <RecordsSourcePaging.Provider value={useIndexForRecords}>
-            {children}
+            <OverviewRecentChangesRegistration.Provider value={recentChanges}>
+              {children}
+            </OverviewRecentChangesRegistration.Provider>
           </RecordsSourcePaging.Provider>
         </Recordings.Provider>
       </Appointments.Provider>
@@ -123,6 +136,8 @@ const idleRecordings: RecordingData = {
 /** Subscribe only to the independently owned data actually rendered by each route. */
 export function AppOverviewDataRouteContent(props: RouteProps) {
   const route = props.actions.route.name;
+  if (route === 'overview-recent-changes')
+    return <OverviewRecentChangesRoute route={props.actions.route} />;
   if (route === 'overview-metric-selection')
     return <OverviewMetricSelectionRoute actions={props.actions} />;
   const root = route === 'root' ? props.activeTab : undefined;

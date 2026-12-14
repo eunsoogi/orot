@@ -3,7 +3,10 @@ import {
   fingerprint,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
-import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
+import {
+  isPeriodSummarySource,
+  projectSavedSymptomSummaryAnalysis,
+} from '../diseaseHypotheses/savedSummaries';
 import {
   healthSummaryEvidenceCount,
   type HealthSummaryResult,
@@ -120,40 +123,15 @@ async function readSelected(
   // Read once and show it as saved; the protected-data witness is access.
   const confirmed = await read();
   if (!confirmed || !(await confirmProtected()) || !current()) return null;
-  const {
-    analysis,
-    id: summaryId,
-    createdAt,
-    modelName,
-  } = confirmed.body.saved;
+  const { analysis } = confirmed.body.saved;
   return {
     reference: confirmed.reference,
     historicalSnapshot: true,
     archivedSectionEvidenceCounts: analysis.hypotheses.map(
       healthSummaryEvidenceCount,
     ),
-    analysis: {
-      presentation: 'symptom_summary',
-      ...(analysis.omittedUnsupportedContent === true
-        ? { omittedUnsupportedContent: true }
-        : {}),
-      ...(analysis.incompleteEvidence === true
-        ? { incompleteEvidence: true }
-        : {}),
-      hypotheses: analysis.hypotheses.map(section => ({
-        title: section.title,
-        summary: section.summary,
-        missingData: section.missingData,
-        uncertainty: section.uncertainty,
-        supportingEvidence: [],
-        contraryEvidence: [],
-      })),
-      savedSummary: {
-        status: 'saved',
-        id: summaryId,
-        createdAt,
-        modelName,
-      },
-    },
+    analysis: projectSavedSymptomSummaryAnalysis(confirmed.body.saved, {
+      includeEvidence: false,
+    }),
   };
 }

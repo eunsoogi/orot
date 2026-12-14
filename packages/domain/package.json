@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "pnpm --filter @orot/mobile exec eslint --config .eslintrc.js ../../packages/domain/src ../../packages/domain/__tests__ --ext .ts",
     "typecheck": "pnpm --filter @orot/mobile exec tsc --noEmit --project ../../packages/domain/tsconfig.json",
-    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/domain/jest.config.js --runInBand"
+    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/domain/jest.config.js"
   },
   "dependencies": {
     "zod": "4.6.5"
