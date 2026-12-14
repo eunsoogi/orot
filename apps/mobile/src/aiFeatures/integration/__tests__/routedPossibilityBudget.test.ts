@@ -1,4 +1,4 @@
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import {
   fitsAnalysisContext,
   nativeAnalysisWindow,
@@ -45,12 +45,13 @@ test.each([explicit, typed])(
   },
 );
 
-test.each([
+const deniedContexts: readonly JsonObject[] = [
   { intent: 'conversation', explicitPossibilityChoice: true },
   { intent: 'possibilities' },
   { intent: 'possibilities', typedPossibilityReport: true },
   { ...typed, photoAttachment: true },
-])(
+];
+test.each(deniedContexts)(
   'does not grant restored plain follow-up, unapproved text or photos an analysis budget',
   context => {
     expect(routedPossibilityBudget(original, context, selected)).toBe(original);
