@@ -113,7 +113,12 @@ export async function isReadyToFinalize(response: LanguageModelResponse, state: 
   try {
     const value = await parseJsonOutput(response);
     return Boolean(
-      value && Object.keys(value).length === 1 && value.decision === 'ready_to_finalize',
+      value &&
+      typeof value === 'object' &&
+      Object.keys(value).length === 1 &&
+      Object.keys(value)[0] === 'decision' &&
+      'decision' in value &&
+      value.decision === 'ready_to_finalize',
     );
   } catch {
     return false;

@@ -1,6 +1,7 @@
 import {
   providerSuccess,
   type LanguageModelRequest,
+  type LanguageModelResponse,
   type JsonValue,
 } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -13,16 +14,15 @@ import { selectedOption } from '../testing/workflowFixtures';
 import { workflowOptions } from '../../../diseaseHypotheses/taskTestSupport';
 
 function complete(structuredOutput: JsonValue) {
-  return providerSuccess({
+  return providerSuccess<LanguageModelResponse>({
     text: '',
     structuredOutput,
     toolCalls: [],
     finishReason: 'complete',
   });
 }
-
 function lookup(id: string, topic: string) {
-  return providerSuccess({
+  return providerSuccess<LanguageModelResponse>({
     text: '',
     toolCalls: [
       {
@@ -52,9 +52,9 @@ test.each([
 ] as const)('Visit exercises exact portable phases: %s', async mode => {
   const f = await visitHealthFixture();
   const controller = new AbortController();
-  let retired = false;
-  let postAnswerChecks = 0;
-  const events: { status: string; toolName?: string }[] = [];
+  let retired = false,
+    postAnswerChecks = 0;
+  const events: { status: string }[] = [];
   try {
     const requests: LanguageModelRequest[] = [];
     const { provider } = workflowOptions();

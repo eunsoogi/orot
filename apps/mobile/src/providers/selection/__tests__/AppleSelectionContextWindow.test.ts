@@ -21,9 +21,15 @@ it('carries the authenticated local capacity without replacing the exact selecte
 });
 
 it('uses a conservative legacy window only for an available local route', () => {
-  expect(createAppleSelectionOption('available').contextWindowTokens).toBe(
-    4096,
-  );
+  expect(createAppleSelectionOption('available')).toMatchObject({
+    contextWindowTokens: 4096,
+  });
+  expect(
+    createAppleSelectionOption('available').nativeContextAdmission,
+  ).toBeUndefined();
+  expect(
+    createAppleSelectionOption('available', 4096).nativeContextAdmission,
+  ).toBeUndefined();
   expect(createAppleSelectionOption('available', 1.5).contextWindowTokens).toBe(
     4096,
   );
@@ -35,10 +41,16 @@ it('uses a conservative legacy window only for an available local route', () => 
   ).toBeUndefined();
 });
 
-it('does not issue native admission from a missing or unavailable capacity', () => {
-  expect(
-    createAppleSelectionOption('available', 0, true).nativeContextAdmission,
-  ).toBeUndefined();
+it.each([undefined, 0, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+  'does not issue native admission from malformed capacity %s even with a claim',
+  capacity => {
+    const option = createAppleSelectionOption('available', capacity, true);
+    expect(option.contextWindowTokens).toBe(4096);
+    expect(option.nativeContextAdmission).toBeUndefined();
+  },
+);
+
+it('does not issue native admission for an unavailable route', () => {
   expect(
     createAppleSelectionOption('disabled', 8192, true).nativeContextAdmission,
   ).toBeUndefined();

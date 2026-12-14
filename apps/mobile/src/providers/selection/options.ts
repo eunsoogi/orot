@@ -41,15 +41,10 @@ export function createAppleSelectionOption(
     privacyBoundary: 'on-device',
     ...(status === 'available'
       ? {
-          ...(nativeContextAdmission === true
+          ...(nativeContextAdmission === true && contextWindow !== undefined
             ? { nativeContextAdmission: true as const }
             : {}),
-          contextWindowTokens:
-            typeof nativeContextWindow === 'number' &&
-            Number.isSafeInteger(nativeContextWindow) &&
-            nativeContextWindow > 0
-              ? nativeContextWindow
-              : LEGACY_APPLE_CONTEXT_WINDOW,
+          contextWindowTokens: contextWindow ?? LEGACY_APPLE_CONTEXT_WINDOW,
         }
       : {}),
     availability:
