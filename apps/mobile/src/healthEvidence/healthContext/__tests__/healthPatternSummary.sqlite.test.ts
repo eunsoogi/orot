@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlExecutor,
-} from '@orot/storage';
+import { createRecordRepository, runMigrations } from '@orot/storage';
+import { supportsSelectedHealthPatternPlan } from '../../../aiFeatures/integration/selectedPatternQuantityReader';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
 import { healthPatternPlanFor } from '../healthPatternCatalog';
@@ -70,6 +67,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
       window,
       current: () => owner,
       protectedDataAvailable: async () => protectedData,
+      canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
       signal: new AbortController().signal,
     };
     const read = () => readCommittedHealthPatternRecommendations(reader, input);

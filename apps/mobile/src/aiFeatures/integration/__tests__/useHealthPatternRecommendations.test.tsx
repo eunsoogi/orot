@@ -19,6 +19,7 @@ const summary: HealthPatternRecommendationSummary = {
     {
       planId: catalog.id,
       comparablePairs: 8,
+      selectedReferenceCount: 16,
       lowerCount: 4,
       upperCount: 4,
       coverage: 'comparable',

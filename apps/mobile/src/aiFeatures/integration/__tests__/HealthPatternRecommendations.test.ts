@@ -110,6 +110,7 @@ function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
           {
             planId: deterministic.id,
             comparablePairs: 8,
+            selectedReferenceCount: 16,
             lowerCount: 4,
             upperCount: 4,
             coverage: 'comparable',
@@ -117,6 +118,7 @@ function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
           {
             planId: novel.id,
             comparablePairs: 10,
+            selectedReferenceCount: 20,
             lowerCount: 5,
             upperCount: 5,
             coverage: 'comparable',
