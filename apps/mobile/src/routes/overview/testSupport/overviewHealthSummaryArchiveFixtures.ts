@@ -85,8 +85,11 @@ export async function expectPatternFinderAndSavedSummary(
   await fireEvent.press(
     await screen.findByTestId('conversation-composer-history'),
   );
+  const transcript = within(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  );
   await fireEvent.press(
-    await screen.findByTestId('conversation-saved-analysis'),
+    await transcript.findByTestId('conversation-saved-analysis'),
   );
   const archive = within(await screen.findByTestId('summary-history-screen'));
   await fireEvent.press(

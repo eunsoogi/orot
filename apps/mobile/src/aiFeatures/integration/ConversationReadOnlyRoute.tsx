@@ -4,6 +4,7 @@ import { QuestionCard } from '../../nextVisitQuestions/QuestionCard';
 import { VisitQuestionTemplate } from '../../nextVisitQuestions/VisitQuestionTemplate';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
 import { ConversationHistory } from '../../ragConversation/ConversationHistory';
+import { ConversationSavedOutputActions } from '../../ragConversation/ConversationHistoryHeader';
 import { ConversationQuickChoices } from '../../ragConversation/ConversationQuickChoices';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
 import { createConversationScreenHeader } from '../../ragConversation/ConversationScreenHeader';
@@ -30,6 +31,7 @@ export function ConversationReadOnlyRoute({
   historyBehindOwnSource,
   navigationRouteKey,
   onBack,
+  onOpenSavedAnalysis,
   onOpenSource,
   services,
 }: Pick<
@@ -39,6 +41,7 @@ export function ConversationReadOnlyRoute({
   | 'historyBehindOwnSource'
   | 'navigationRouteKey'
   | 'onBack'
+  | 'onOpenSavedAnalysis'
   | 'onOpenSource'
   | 'services'
 >) {
@@ -215,31 +218,49 @@ export function ConversationReadOnlyRoute({
                 ) : null
               }
               footer={
-                canPaint &&
-                services.dailyReport &&
-                session.taskCards?.map(({ task, id: cardId }) => {
-                  if (task.kind !== 'daily_report' || !task.report) return null;
-                  const { report } = task;
-                  if (
-                    messages.some(
-                      message =>
-                        message.dailyReport?.identity.key ===
-                          report.identity.key &&
-                        message.dailyReport.runId === report.runId &&
-                        message.dailyReport.revision === report.revision,
-                    )
-                  )
-                    return null;
-                  return (
-                    <Fragment key={cardId}>
-                      <ConversationSavedReportMessage
-                        target={report}
-                        services={services}
-                        onOpenSource={sources.onOpenSource}
+                <>
+                  {canPaint &&
+                    services.dailyReport &&
+                    session.taskCards?.map(({ task, id: cardId }) => {
+                      if (task.kind !== 'daily_report' || !task.report)
+                        return null;
+                      const { report } = task;
+                      if (
+                        messages.some(
+                          message =>
+                            message.dailyReport?.identity.key ===
+                              report.identity.key &&
+                            message.dailyReport.runId === report.runId &&
+                            message.dailyReport.revision === report.revision,
+                        )
+                      )
+                        return null;
+                      return (
+                        <Fragment key={cardId}>
+                          <ConversationSavedReportMessage
+                            target={report}
+                            services={services}
+                            onOpenSource={sources.onOpenSource}
+                          />
+                        </Fragment>
+                      );
+                    })}
+                  {canPaint &&
+                  services.summaryHistory &&
+                  onOpenSavedAnalysis ? (
+                    <View style={styles.header}>
+                      <ConversationSavedOutputActions
+                        onOpenSavedAnalysis={() => {
+                          if (
+                            ownsCurrentSession() &&
+                            ownsConversationPresentation?.() !== false
+                          )
+                            onOpenSavedAnalysis();
+                        }}
                       />
-                    </Fragment>
-                  );
-                })
+                    </View>
+                  ) : null}
+                </>
               }
             />
           </ConversationWorkspace>
