@@ -72,7 +72,10 @@ export function bindApiDocument(
       Number.isSafeInteger(document.byteCount) &&
       document.byteCount > 0 &&
       document.byteCount <= CONVERSATION_API_DOCUMENT_MAX_BYTES &&
-      Boolean(document.base64);
+      Boolean(document.base64) &&
+      (document.mediaType !== 'text/plain' ||
+        (typeof document.utf8Text === 'string' &&
+          document.utf8Text.length > 0));
     if (!validMedia || !validBytes || text.length > 4000 || !current()) {
       return null;
     }

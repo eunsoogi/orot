@@ -195,8 +195,7 @@ export function ConversationRecordingComposer({
         }
         onSend={() => {
           if (fileAttachment.blocksSend) {
-            if (fileAttachment.selected)
-              fileAttachment.reportUnsupportedModel();
+            fileAttachment.dispatch();
             return;
           }
           if (

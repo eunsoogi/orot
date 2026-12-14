@@ -128,6 +128,22 @@ enum ConversationFilePickerHostRegression {
         precondition(draft.receipt == nil)
         precondition(!draft.blocksTextOnlySend)
         precondition(!draft.matchesOriginal(receipt, bytes: payload))
+
+        // Re-stage and verify one-time consumption decodes exact UTF-8 text and blocks reuse.
+        var secondOutcomes = [ConversationFilePicker.Outcome]()
+        let secondPicker = ConversationFilePicker(draft: draft) { secondOutcomes.append($0) }!
+        secondPicker.documentPicker(secondPicker.controller, didPickDocumentsAt: [file])
+        waitForOutcome { secondOutcomes }
+        guard case let .selected(secondReceipt) = secondOutcomes.first else {
+            preconditionFailure("Expected second .selected outcome for synthetic UTF-8 file")
+        }
+        guard let consumed = draft.consumeVerifiedOriginal(secondReceipt),
+              String(data: consumed, encoding: .utf8) == "hello!"
+        else {
+            preconditionFailure("Expected verified UTF-8 text from one-time original consumption")
+        }
+        precondition(draft.consumeVerifiedOriginal(secondReceipt) == nil)
+        precondition(draft.receipt == nil)
     }
 
     private static func checkInvalidContentRejected() throws {

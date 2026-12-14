@@ -108,6 +108,7 @@ export function ConversationAttachmentChooser({
         active.current = null;
         const editor = sheet.editor;
         if (
+          outcome !== 'files' &&
           outcome !== 'recordings' &&
           outcome !== 'materials' &&
           editor &&

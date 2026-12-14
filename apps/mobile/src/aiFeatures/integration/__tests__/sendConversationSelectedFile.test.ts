@@ -169,4 +169,22 @@ test('refuses unsupported model, unsupported format, denied consent, and unverif
     confirm: async () => true,
   });
   await expect(mismatchedBytes()).resolves.toEqual({ status: 'unavailable' });
+
+  const missingUtf8Text = createConversationSelectedFileSend({
+    selected: claudeSelection(),
+    fileExtension: 'txt',
+    mediaType: 'text/plain',
+    byteCount: 3,
+    prompt: 'Hi',
+    signal: new AbortController().signal,
+    isCurrent: () => true,
+    readVerifiedOriginal: async () => ({
+      mediaType: 'text/plain',
+      base64: 'YWJj',
+      byteCount: 3,
+    }),
+    subscribeInvalidation: () => () => {},
+    confirm: async () => true,
+  });
+  await expect(missingUtf8Text()).resolves.toEqual({ status: 'unavailable' });
 });

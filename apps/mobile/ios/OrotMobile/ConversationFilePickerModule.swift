@@ -127,12 +127,21 @@ public final class ConversationFilePickerModule: NSObject {
                 reject("UNAVAILABLE", "The staged file no longer matches the live draft receipt.", nil)
                 return
             }
-            invalidateOnMain(draftKey)
-            resolve([
+            var payload: [String: Any] = [
                 "base64": bytes.base64EncodedString(),
                 "mediaType": receipt.mediaType,
                 "byteCount": bytes.count,
-            ])
+            ]
+            if receipt.mediaType == "text/plain" {
+                guard let utf8Text = String(data: bytes, encoding: .utf8), !utf8Text.isEmpty else {
+                    invalidateOnMain(draftKey)
+                    reject("INVALID_CONTENT", "The staged text file could not be decoded as UTF-8.", nil)
+                    return
+                }
+                payload["utf8Text"] = utf8Text
+            }
+            invalidateOnMain(draftKey)
+            resolve(payload)
         }
     }
 

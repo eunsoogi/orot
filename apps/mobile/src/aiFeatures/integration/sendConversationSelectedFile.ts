@@ -159,7 +159,10 @@ export function createConversationSelectedFileSend(input: {
           document &&
           document.mediaType === precheck.format.mediaType &&
           document.byteCount === byteCount &&
-          document.base64,
+          document.base64 &&
+          (document.mediaType !== 'text/plain' ||
+            (typeof document.utf8Text === 'string' &&
+              document.utf8Text.length > 0)),
         ),
       });
       if (!finalCheck.allowed || !document) return { status: 'unavailable' };

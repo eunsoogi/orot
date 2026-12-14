@@ -10,6 +10,7 @@ export interface VerifiedConversationFilePayload {
   readonly base64: string;
   readonly mediaType: 'application/pdf' | 'text/plain';
   readonly byteCount: number;
+  readonly utf8Text?: string;
 }
 
 export type ConversationFilePickerErrorCode =
@@ -91,11 +92,15 @@ export async function consumeVerifiedConversationFile(
       receipt.mediaType,
       receipt.byteCount,
     );
+    const hasValidText =
+      receipt.mediaType !== 'text/plain' ||
+      (typeof payload.utf8Text === 'string' && payload.utf8Text.length > 0);
     if (
       typeof payload.base64 !== 'string' ||
       !payload.base64 ||
       payload.mediaType !== receipt.mediaType ||
-      payload.byteCount !== receipt.byteCount
+      payload.byteCount !== receipt.byteCount ||
+      !hasValidText
     ) {
       return null;
     }
@@ -103,6 +108,9 @@ export async function consumeVerifiedConversationFile(
       base64: payload.base64,
       mediaType: payload.mediaType,
       byteCount: payload.byteCount,
+      ...(receipt.mediaType === 'text/plain'
+        ? { utf8Text: payload.utf8Text }
+        : {}),
     });
   } catch {
     return null;

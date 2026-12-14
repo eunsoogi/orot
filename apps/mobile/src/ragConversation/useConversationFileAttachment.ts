@@ -13,6 +13,7 @@ import {
   type ConversationFileReceipt,
 } from './conversationFileNativeModule';
 import { shouldBlockTextOnlySendForFileDraft } from './conversationFileTransferPolicy';
+import { dispatchConversationFileSend } from './dispatchConversationFileSend';
 import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessionTypes';
 
@@ -50,16 +51,16 @@ export function useConversationFileAttachment(input: {
 }) {
   const { store, id, enabled, routeKey, modelRevision, isEntryCurrent } = input;
   const subscribeRoot = useRootConversationVisibilitySubscription();
-  const draftKeyRef = useRef(
-    `conversation-file:${id}:${routeKey ?? 'root'}:${modelRevision ?? 0}`,
-  );
+  const draftKey = `conversation-file:${id}:${routeKey ?? 'root'}:${modelRevision ?? 0}`;
   const [selected, setSelected] = useState<ConversationFileReceipt | null>(
     null,
   );
   const [picking, setPicking] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const mounted = useRef(false);
   const tokenRef = useRef(0);
+  const sendControllerRef = useRef<AbortController | null>(null);
   const entryRef = useRef(isEntryCurrent);
   entryRef.current = isEntryCurrent;
 
@@ -71,8 +72,8 @@ export function useConversationFileAttachment(input: {
       enabled &&
       snapshot.activeId === id &&
       session &&
-      !session.busy &&
-      !session.preparingSend &&
+      (Boolean(sendControllerRef.current) ||
+        (!session.busy && !session.preparingSend)) &&
       !session.restoreFailed &&
       !session.quarantined &&
       !store.directPhotoDrafts.paused() &&
@@ -84,11 +85,14 @@ export function useConversationFileAttachment(input: {
 
   const clear = useCallback(() => {
     tokenRef.current += 1;
+    sendControllerRef.current?.abort();
+    sendControllerRef.current = null;
     setPicking(false);
+    setSending(false);
     setSelected(null);
     setError(undefined);
-    invalidateConversationFileDraft(draftKeyRef.current).catch(() => {});
-  }, []);
+    invalidateConversationFileDraft(draftKey).catch(() => {});
+  }, [draftKey]);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -115,19 +119,19 @@ export function useConversationFileAttachment(input: {
   }, [store, isCurrent, clear, subscribeRoot]);
 
   const pick = useCallback(async () => {
-    if (!isCurrent() || picking || selected) return;
+    if (!isCurrent() || picking || sending || selected) return;
     const token = tokenRef.current + 1;
     tokenRef.current = token;
     setPicking(true);
     setError(undefined);
     try {
       const receipt = await pickConversationFile(
-        draftKeyRef.current,
+        draftKey,
         CONVERSATION_API_DOCUMENT_MAX_BYTES,
       );
       if (tokenRef.current !== token || !isCurrent()) {
         if (receipt) {
-          invalidateConversationFileDraft(draftKeyRef.current).catch(() => {});
+          invalidateConversationFileDraft(draftKey).catch(() => {});
         }
         return;
       }
@@ -138,18 +142,21 @@ export function useConversationFileAttachment(input: {
     } finally {
       if (tokenRef.current === token && mounted.current) setPicking(false);
     }
-  }, [isCurrent, picking, selected]);
+  }, [draftKey, isCurrent, picking, sending, selected]);
 
   const remove = useCallback(() => {
     const current = selected;
     tokenRef.current += 1;
+    sendControllerRef.current?.abort();
+    sendControllerRef.current = null;
     setPicking(false);
+    setSending(false);
     setSelected(null);
     setError(undefined);
     if (current) {
-      removeConversationFile(draftKeyRef.current, current.id).catch(() => {});
+      removeConversationFile(draftKey, current.id).catch(() => {});
     }
-  }, [selected]);
+  }, [draftKey, selected]);
 
   const selectedLabel = selected
     ? `${
@@ -159,24 +166,78 @@ export function useConversationFileAttachment(input: {
       } · ${formatByteSize(selected.byteCount)}`
     : '';
 
+  const dispatch = useCallback(async () => {
+    if (!selected || picking || sending || sendControllerRef.current) return;
+    if (!isCurrent()) return;
+    const controller = new AbortController();
+    sendControllerRef.current = controller;
+    setSending(true);
+    setError(undefined);
+    const owns = () =>
+      sendControllerRef.current === controller &&
+      !controller.signal.aborted &&
+      isCurrent();
+    try {
+      const result = await dispatchConversationFileSend({
+        store,
+        id,
+        draftKey,
+        receipt: selected,
+        selectedLabel,
+        signal: controller.signal,
+        isCurrent: owns,
+        onConsumed: () => {
+          if (mounted.current) setSelected(null);
+        },
+      });
+      if (!owns()) return;
+      if (result.status === 'unsupported_model') {
+        setError(t('ragConversation.file.unsupportedModel'));
+      } else if (result.status === 'missing_settings_consent') {
+        setError(t('ragConversation.file.settingsConsentRequired'));
+      } else if (result.status === 'unsupported_format') {
+        setError(t('ragConversation.file.unsupportedFormat'));
+      } else if (result.status === 'size_exceeded') {
+        setError(t('ragConversation.file.invalidSize'));
+      } else if (result.status === 'unavailable') {
+        setError(t('ragConversation.file.unavailable'));
+      }
+    } finally {
+      if (sendControllerRef.current === controller) {
+        sendControllerRef.current = null;
+        if (mounted.current) setSending(false);
+      }
+    }
+  }, [
+    draftKey,
+    id,
+    isCurrent,
+    picking,
+    selected,
+    selectedLabel,
+    sending,
+    store,
+  ]);
+
   return {
     available: hasConversationFilePicker(),
-    draftKey: draftKeyRef.current,
+    draftKey,
     selected,
     selectedLabel,
     picking,
+    sending,
     error,
     blocksSend: shouldBlockTextOnlySendForFileDraft({
-      pending: picking,
+      pending: picking || sending,
       staged: Boolean(selected),
     }),
     pick: () => {
       pick().catch(() => {});
     },
+    dispatch: () => {
+      dispatch().catch(() => {});
+    },
     remove,
     clear,
-    reportUnsupportedModel: () => {
-      setError(t('ragConversation.file.unsupportedModel'));
-    },
   };
 }
