@@ -15,6 +15,7 @@ import {
   syntheticCheckupDocument,
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
+import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createDailyReportService } from '../dailyReportService';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
@@ -82,6 +83,9 @@ test.each([
       ) => {
         if (!(await reprove()))
           throw new Error('Retired synthetic native handoff.');
+        const wire = serializeAppleRequest(request);
+        expect(wire.nativeResponseSchema?.kind).toBe('object');
+        expect(wire.nativeToolChoice).toBe('auto');
         requests.push(request);
         if (mode === 'health-only') {
           if (requests.length === 2) return final;
@@ -97,7 +101,8 @@ test.each([
         if (requests.length === 2)
           return {
             ...final,
-            text: JSON.stringify({ indexes: [selectedIndex] }),
+            text: '',
+            structuredOutput: { indexes: [selectedIndex!] },
           };
         const admitted = request.messages.find(
           message => message.role === 'user',
