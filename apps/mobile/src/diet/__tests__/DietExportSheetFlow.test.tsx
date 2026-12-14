@@ -193,7 +193,7 @@ test('leaving the tab drops the selection', async () => {
   expect(screen.getByTestId('diet-export-select')).toBeVisible();
 });
 
-test('three meals preview one collage and cancellation allows four individual stamped photos', async () => {
+test('selection shares four stamped photo files directly; cancellation keeps the exact selection', async () => {
   const meals = [];
   for (const [hour, count] of [
     [1, 1],
@@ -209,41 +209,26 @@ test('three meals preview one collage and cancellation allows four individual st
     );
   const send = jest
     .mocked(fixture.native.exportStampedPhotos)
-    .mockResolvedValue({ status: 'cancelled', missing: 0 });
+    .mockResolvedValue({
+      status: 'cancelled',
+      missing: 0,
+    });
   await renderHome();
   await startSelection();
   for (const meal of meals) await fireEvent.press(card(meal.mealId));
-  expect(await screen.findByText(/하루 콜라주 1장/)).toBeVisible();
-  expect(await screen.findAllByTestId('diet-rendered-preview')).toHaveLength(1);
+  expect(screen.queryByTestId('diet-share-preview-slot')).toBeNull();
+  expect(screen.queryByTestId('diet-rendered-preview')).toBeNull();
+  expect(execute()).toBeEnabled();
+  expect(send).not.toHaveBeenCalled();
   await fireEvent.press(execute());
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-  const first = send.mock.calls[0]![0];
-  expect(first).toHaveLength(4);
-  expect(
-    first.every(item => item.previewDigest === 'sha256:' + '0'.repeat(64)),
-  ).toBe(true);
-  expect(first.every(item => item.heading && item.text)).toBe(true);
-  await fireEvent(screen.getByLabelText('하루 콜라주'), 'valueChange', false);
-  expect(await screen.findByText(/사진별 4장/)).toBeVisible();
-  expect(await screen.findAllByTestId('diet-rendered-preview')).toHaveLength(4);
+  const first = send.mock.calls[0]!;
+  expect(first[1]).toBe('diet-export-execute');
+  expect(first[0]).toHaveLength(4);
+  for (const item of first[0])
+    expect(Object.keys(item).sort()).toEqual(['id', 'key', 'name', 'text']);
+  await waitFor(() => expect(execute()).toBeEnabled());
   await fireEvent.press(execute());
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-  expect(
-    send.mock.calls[1]![0].map(item => [item.id, item.text, item.heading]),
-  ).toEqual(first.map(item => [item.id, item.text, '']));
-});
-
-test('home export stays disabled when preview fails and recovers via retry', async () => {
-  const meal = await saveExportMeal(fixture, '2026-12-07T01:00:00.000Z', 1);
-  jest
-    .mocked(fixture.native.previewStampedPhotos)
-    .mockRejectedValueOnce(new Error('preview failed'));
-  await renderHome();
-  await startSelection();
-  await fireEvent.press(card(meal.mealId));
-  const retry = await screen.findByText('다시 시도');
-  expect(execute()).toBeDisabled();
-  await fireEvent.press(retry);
-  await screen.findByTestId('diet-rendered-preview');
-  await waitFor(() => expect(execute()).toBeEnabled());
+  expect(send.mock.calls[1]).toEqual(first);
 });

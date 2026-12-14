@@ -1,4 +1,3 @@
-import { useShareLayout } from './MealSharePreview';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { StoredMeal } from '@orot/storage';
 import { useRef } from 'react';
@@ -79,7 +78,7 @@ export function useDietHomeExport({
       selection.choices,
       () =>
         selecting &&
-        selection.deletionCurrent() &&
+        selection.selectionCurrent() &&
         eligibleToDelete() &&
         !exporter.isRunning() &&
         routeOwner?.isCurrent() !== false,
@@ -117,24 +116,23 @@ export function useDietHomeExport({
     );
   };
   const busy = exporter.busy || deletion.busy;
-  const preview = useShareLayout(selecting ? selection.choices : [], busy);
   const onExport = () => {
     let retired = false;
     const isAdmitted = () =>
       !retired &&
       !deletion.pending.current &&
       admission.current &&
+      selection.selectionCurrent() &&
       actionCurrent?.() !== false &&
-      (!actionCurrent || routeOwner?.isCurrent() !== false);
-    if (!selecting || !isAdmitted() || !preview.ready) return;
-    const subscribeOwner =
-      actionCurrent && routeOwner
-        ? (notify: () => void) =>
-            routeOwner.subscribe(() => {
-              if (routeOwner.isCurrent() === false) retired = true;
-              notify();
-            })
-        : undefined;
+      routeOwner?.isCurrent() !== false;
+    if (!selecting || !selection.photos || !isAdmitted()) return;
+    const subscribeOwner = routeOwner
+      ? (notify: () => void) =>
+          routeOwner.subscribe(() => {
+            if (routeOwner.isCurrent() === false) retired = true;
+            notify();
+          })
+      : undefined;
     exporter
       .run(
         selection.choices,
@@ -146,8 +144,6 @@ export function useDietHomeExport({
         },
         isAdmitted,
         subscribeOwner,
-        preview.readLayout,
-        preview.retryPreview,
       )
       .catch(() => undefined);
   };
@@ -159,7 +155,6 @@ export function useDietHomeExport({
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
-    previewReady: preview.ready,
     exporting: busy,
     onExport,
     deleting: deletion.busy,
@@ -195,7 +190,6 @@ export function useDietHomeExport({
   return {
     selecting,
     busy,
-    preview,
     preparing: selecting && exporter.preparing,
     rail,
     cardProps,

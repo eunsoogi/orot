@@ -35,31 +35,17 @@ extension MealPhotoModule {
         }
     }
 
-    @objc(previewStampedPhotos:resolver:rejecter:)
-    func previewStampedPhotos(
-        _ items: [[String: Any]],
-        resolver resolve: @escaping RCTPromiseResolveBlock,
-        rejecter reject: @escaping RCTPromiseRejectBlock,
-    ) {
-        renderMealPhotos(items, request: nil, ownedAnchor: nil, resolve: resolve, reject: reject)
-    }
-
     private func renderMealPhotos(
         _ items: [[String: Any]],
-        request: MealPhotoExportFiles.Request?,
-        ownedAnchor: (@MainActor () -> WindowPresentationAnchor?)?,
+        request: MealPhotoExportFiles.Request,
+        ownedAnchor: @escaping @MainActor () -> WindowPresentationAnchor?,
         resolve: @escaping RCTPromiseResolveBlock,
         reject: @escaping RCTPromiseRejectBlock,
     ) {
         work.async {
             do {
-                if let request {
-                    try MealPhotoExportFiles.throwIfCancelled(request)
-                }
+                try MealPhotoExportFiles.throwIfCancelled(request)
                 var sources: [(source: URL, name: String)] = []
-                var digests: [URL: String] = [:]
-                var captions: [URL: String] = [:]
-                let heading = items.first?["heading"] as? String ?? ""
                 var missing = 0
                 for item in items {
                     guard let id = item["id"] as? String, let text = item["text"] as? String,
@@ -68,49 +54,19 @@ extension MealPhotoModule {
                     switch self.store.ensureStamped(id, text: text, key: key) {
                     case let .ready(url):
                         sources.append((url, name))
-                        digests[url] = item["previewDigest"] as? String
-                        captions[url] = item["caption"] as? String ?? ""
                     case .missing: missing += 1
                     case let .failed(reason):
                         let code = reason == .storageFull ? "MEAL_PHOTO_STORAGE_FULL" : "MEAL_PHOTO_EXPORT_STAMP_FAILED"
                         reject(code, "A meal photo could not be stamped for export.", nil)
                         return
                     }
-                    if let request {
-                        try MealPhotoExportFiles.throwIfCancelled(request)
-                    }
+                    try MealPhotoExportFiles.throwIfCancelled(request)
                 }
                 guard !sources.isEmpty else {
                     reject("MEAL_PHOTO_MISSING", "No meal photo file is available to export.", nil)
                     return
                 }
-                let collage = !heading.isEmpty
-                if collage {
-                    let days = Set(sources.map { String($0.name.prefix(18)) })
-                    guard days.count == 1, (2 ... 9).contains(sources.count), missing == 0 else {
-                        throw MealPhotoExportFailure.invalidName
-                    }
-                }
-                let output = collage ? [sources[0]] : sources
-                func render(_ url: URL) throws -> Data {
-                    try MealPhotoExportFiles.compose(collage ? sources.map(\.source) : [url], captions, heading)
-                }
-                guard let request, let ownedAnchor else {
-                    let images = try output.map { file in
-                        try autoreleasepool {
-                            var image = try MealPhotoExportFiles.preview(render(file.source))
-                            image["name"] = file.name
-                            return image
-                        }
-                    }
-                    resolve(images)
-                    return
-                }
-                let copy = try MealPhotoExportFiles.copy(output, request: request) { url in
-                    let data = try render(url)
-                    let needsDigest = collage || !(captions[url]?.isEmpty ?? true) || digests[url] != nil
-                    return needsDigest ? try MealPhotoExportFiles.verified(data, digest: digests[url]) : data
-                }
+                let copy = try MealPhotoExportFiles.copy(sources, request: request)
                 do {
                     try MealPhotoExportFiles.throwIfCancelled(request)
                 } catch {
