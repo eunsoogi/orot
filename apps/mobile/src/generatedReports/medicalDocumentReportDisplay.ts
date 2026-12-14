@@ -8,6 +8,39 @@ export type SavedMedicalDocument = {
   readonly examDate: string | null;
 };
 
+/** Only positive evidence of a proper subset of distinct searchable pages. */
+export type MedicalDocumentPageCoverage = {
+  readonly admittedPages: number;
+  readonly indexedPages: number;
+};
+
+export function medicalDocumentPageCoverage(
+  admittedPages: unknown,
+  indexedPages: unknown,
+): MedicalDocumentPageCoverage | undefined {
+  if (
+    typeof admittedPages !== 'number' ||
+    typeof indexedPages !== 'number' ||
+    !Number.isSafeInteger(admittedPages) ||
+    !Number.isSafeInteger(indexedPages) ||
+    admittedPages < 1 ||
+    indexedPages <= admittedPages
+  )
+    return;
+  return { admittedPages, indexedPages };
+}
+
+type SavedMedicalDocumentNotice =
+  | {
+      readonly reason: 'not_read' | 'outside_period';
+      readonly documents: readonly SavedMedicalDocument[];
+    }
+  | {
+      readonly reason: 'partially_read';
+      readonly documents: readonly (SavedMedicalDocument &
+        MedicalDocumentPageCoverage)[];
+    };
+
 /** Fixed when the report is saved and stored with it; never re-read later. */
 export type SavedMedicalDocumentContext = {
   /** Cited imported-document excerpts, keyed by their saved reference. */
@@ -15,10 +48,7 @@ export type SavedMedicalDocumentContext = {
     Record<string, SavedMedicalDocument & { readonly page: number | null }>
   >;
   /** Current documents the report did not reflect at save, with the reason. */
-  readonly notices: readonly {
-    readonly reason: 'not_read' | 'outside_period';
-    readonly documents: readonly SavedMedicalDocument[];
-  }[];
+  readonly notices: readonly SavedMedicalDocumentNotice[];
 };
 
 const MAX_NAMED = 3;
@@ -56,11 +86,22 @@ export function parseSavedMedicalDocumentContext(
           : [];
       }),
     ),
-    notices: saved.notices.flatMap(entry => {
+    notices: saved.notices.flatMap<SavedMedicalDocumentNotice>(entry => {
       const notice = object(entry);
-      const documents = Array.isArray(notice?.documents)
-        ? notice.documents.flatMap(item => document(item) ?? [])
-        : [];
+      if (!Array.isArray(notice?.documents)) return [];
+      if (notice.reason === 'partially_read') {
+        const documents = notice.documents.flatMap(item => {
+          const named = document(item);
+          const row = object(item);
+          const coverage = medicalDocumentPageCoverage(
+            row?.admittedPages,
+            row?.indexedPages,
+          );
+          return named && coverage ? [{ ...named, ...coverage }] : [];
+        });
+        return documents.length ? [{ reason: notice.reason, documents }] : [];
+      }
+      const documents = notice.documents.flatMap(item => document(item) ?? []);
       return (notice?.reason === 'not_read' ||
         notice?.reason === 'outside_period') &&
         documents.length
@@ -114,7 +155,17 @@ export function savedMedicalDocumentNotices(
   // Judged from the saved copy alone: a report saved without document
   // information (before this field, or when its save-time read failed).
   if (!context) return [t('medicalDocument.notice.notSaved')];
-  return context.notices.map(({ reason, documents }) => {
+  return context.notices.flatMap(notice => {
+    if (notice.reason === 'partially_read')
+      return notice.documents.map(item =>
+        t('medicalDocument.notice.partiallyRead', {
+          title: item.title,
+          date: dated(item.examDate),
+          admitted: item.admittedPages,
+          indexed: item.indexedPages,
+        }),
+      );
+    const { reason, documents } = notice;
     const named = documents
       .slice(0, MAX_NAMED)
       .map(item =>

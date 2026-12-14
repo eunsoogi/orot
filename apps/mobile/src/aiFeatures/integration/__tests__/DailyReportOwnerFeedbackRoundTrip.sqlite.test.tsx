@@ -135,11 +135,15 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
             ],
       );
       expect(all).not.toMatch(/122|78 mmHg|mmHg/);
-      expect(all.match(/혈압/g)).toHaveLength(day === 'quiet' ? 2 : 1); // lead or brief line, plus the quiet day's action
+      expect(all.match(/혈압/g)).toHaveLength(2); // One comparison and one evidence-tied action.
       // No internal source wording; heart rate and sleep carry a meaning.
       expect(all).not.toMatch(/출처 1|UTC|보고서 구간/);
-      expect(all).toContain('64~92 회/분 범위였어요. 쉬는 중인지');
-      expect(all).toContain('4시간 12분이에요. 수면으로 기록된 구간만');
+      expect(all).toContain('64~92 회/분 범위였어요.');
+      expect(all).toContain('4시간 12분이에요.');
+      expect(all).not.toMatch(
+        /쉬는 중인지|수면으로 기록된 구간만|실제보다 짧게/,
+      );
+      expect(ids('observation')).toEqual([['hr-1', 'hr-2'], ['sleep']]);
       // Actions: 1-3, tied to same-day records, no visit or dose boilerplate.
       const follow = ids('follow_up');
       expect(follow.length).toBeGreaterThanOrEqual(1);
@@ -149,16 +153,12 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
       expect(all).not.toMatch(/정상이에요|건강해요|용량을 늘|용량을 줄/);
       if (day === 'quiet') {
         expect(texts[0]).toMatch(
-          /^확인한 기록에서 먼저 살펴볼 변화는 찾지 못했어요\. 오늘 혈압 기록은 .+ 심박수, 수면 기록은 평소와 비교하는 지표가 아니어서/,
+          /^확인한 기록에서 먼저 살펴볼 변화는 찾지 못했어요\. 오늘 혈압 기록은 .+평소 흐름과 비슷해 보여요\.$/,
         );
         expect(ids('takeaway')[0]).toEqual(
-          expect.arrayContaining(['sys-0', 'dia-0', 'hr-1', 'hr-2', 'sleep']),
-        );
-        expect(follow).toEqual([
-          ['hr-1', 'hr-2'],
-          ['sleep'],
           expect.arrayContaining(['sys-0', 'dia-0']),
-        ]);
+        );
+        expect(follow).toEqual([expect.arrayContaining(['sys-0', 'dia-0'])]);
         expect(texts.at(-1)).toContain('같은 기기로 혈압 측정을 기록');
         expect(actions).not.toContain('복약');
       } else {
