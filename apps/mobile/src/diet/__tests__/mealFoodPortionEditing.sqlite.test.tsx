@@ -241,6 +241,6 @@ test('search root and standalone editing both return to the meal using Close', a
   await fireEvent.press(screen.getByTestId('diet-meal-food-search'));
   await dismissFoodEditor('diet-food-search-close');
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
-  await pressFoodBack('diet-food-editor-back');
+  await dismissFoodEditor('diet-food-editor-back');
   expect(screen.getByTestId('diet-meal-food-search')).toBeVisible();
 });
