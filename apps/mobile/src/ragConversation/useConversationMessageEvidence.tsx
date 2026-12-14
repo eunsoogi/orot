@@ -1,4 +1,7 @@
-import { useArchivedCitationOpen } from './useArchivedCitationOpen';
+import {
+  ResolveArchivedCitationContext,
+  useArchivedCitationOpen,
+} from './useArchivedCitationOpen';
 import { useContext, useMemo, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { DailyReportSourceResolverContext } from '../aiFeatures/integration/DailyReportSourceLinks';
@@ -28,6 +31,7 @@ export function useConversationMessageEvidence({
   readonly onLinkError: () => void;
 }) {
   const resolveDailyReport = useContext(DailyReportSourceResolverContext);
+  const resolveArchivedCitation = useContext(ResolveArchivedCitationContext);
   const [unavailableReportKey, setUnavailableReportKey] = useState<string>();
   const target = suppliedMessage.dailyReport;
   const reportKey = target
@@ -144,7 +148,13 @@ export function useConversationMessageEvidence({
     message,
     openSource,
     citations,
-    openArchivedSummary,
+    // Saved source labels only become controls under the exact archive binding.
+    openArchivedSummary:
+      summary?.archivedSummaryRevision &&
+      summaryTarget &&
+      resolveArchivedCitation
+        ? openArchivedSummary
+        : undefined,
     passageEvidence,
   };
 }
