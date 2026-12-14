@@ -91,11 +91,13 @@ export interface AiFeatureLocalData
   >;
 }
 let opening: Promise<AiFeatureLocalData> | null = null;
+let openedData: AiFeatureLocalData | null = null;
 /** Shares one SQLCipher-backed local data surface across record, transcript, and reviewed-memory reads. */
 export function openAiFeatureLocalData(): Promise<AiFeatureLocalData> {
+  if (openedData?.isCurrentDatabase?.() === false) opening = openedData = null;
   if (!opening) {
     opening = openDefault().catch(error => {
-      opening = null;
+      opening = openedData = null;
       throw error;
     });
   }
@@ -243,5 +245,6 @@ async function openDefault(): Promise<AiFeatureLocalData> {
     },
   };
   registerConversationReadOperation(data, summaryDiscovery);
+  openedData = data;
   return data;
 }
