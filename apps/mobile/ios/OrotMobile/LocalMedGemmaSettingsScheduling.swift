@@ -68,6 +68,7 @@ final class LocalMedGemmaInventorySchedule {
     private var inventory: Task<LocalPreparationState, Never>?
     private var generation = UUID()
     private var observers: [NSObjectProtocol] = []
+    let foreground = LocalMedGemmaInventoryForeground()
 
     static func lookup(directory: URL) -> Task<LocalPreparationState, Never> {
         Task.detached(priority: .utility) { () -> LocalPreparationState in
@@ -100,6 +101,7 @@ final class LocalMedGemmaInventorySchedule {
         onInterrupted: @escaping @MainActor @Sendable () -> Void,
         deliver: @escaping @MainActor (LocalPreparationState) -> Void,
     ) {
+        foreground.needsInventory = false
         let issued = generation
         inventory = lookup
         let center = NotificationCenter.default
@@ -113,6 +115,7 @@ final class LocalMedGemmaInventorySchedule {
                 MainActor.assumeIsolated {
                     guard let self, self.generation == issued else { return }
                     self.stop()
+                    self.foreground.needsInventory = true
                     onInterrupted()
                 }
             })
@@ -179,5 +182,37 @@ enum LocalMedGemmaSettingsLifecycle {
         if let window, window.windowScene === scene {
             LocalMedGemmaSettingsRetirement.shared.retire(scene: scene, window: window)
         }
+    }
+}
+
+/// A one-shot retry for a mounted control that could not perform its initial
+/// read, or whose in-flight read was interrupted. Completed states stay cached.
+@MainActor
+final class LocalMedGemmaInventoryForeground: NSObject {
+    private weak var window: UIWindow?
+    private var refresh: (() -> Void)?
+    var needsInventory = false
+
+    func bind(window: UIWindow?, refresh: @escaping () -> Void) {
+        NotificationCenter.default.removeObserver(self)
+        needsInventory = false
+        self.window = window
+        self.refresh = refresh
+        guard let window, let scene = window.windowScene else { return }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(resume(_:)), name: UIScene.didActivateNotification, object: scene)
+        center.addObserver(self, selector: #selector(resume(_:)), name: UIWindow.didBecomeKeyNotification, object: window)
+        center.addObserver(self, selector: #selector(resume(_:)), name: UIApplication.protectedDataDidBecomeAvailableNotification, object: UIApplication.shared)
+        center.addObserver(self, selector: #selector(resume(_:)), name: UIApplication.didBecomeActiveNotification, object: UIApplication.shared)
+    }
+
+    @objc private func resume(_: Notification) {
+        guard needsInventory, let window, window.isKeyWindow,
+              window.windowScene?.activationState == .foregroundActive,
+              UIApplication.shared.applicationState == .active,
+              UIApplication.shared.isProtectedDataAvailable
+        else { return }
+        needsInventory = false
+        refresh?()
     }
 }

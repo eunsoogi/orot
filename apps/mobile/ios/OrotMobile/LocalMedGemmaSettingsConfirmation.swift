@@ -77,18 +77,20 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        inventory.foreground.bind(window: window) { [weak self] in self?.refreshPreparationState() }
         refreshPreparationState()
     }
 
     private func refreshPreparationState() {
         inventory.stop()
+        guard pending == nil, accepted.active == nil, accepted.preparing == nil else { return }
         guard let window, let scene = window.windowScene, let root = window.rootViewController,
-              UIApplication.shared.isProtectedDataAvailable, scene.activationState == .foregroundActive,
-              window.isKeyWindow, let directory = try? LocalMedGemmaReceivedInventory.appDirectory()
-        else { display(.unavailable); return }
+              UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .active,
+              scene.activationState == .foregroundActive, window.isKeyWindow
+        else { inventory.foreground.needsInventory = true; display(.unavailable); return }
+        guard let directory = try? LocalMedGemmaReceivedInventory.appDirectory() else { display(.unavailable); return }
         display(.checking)
-        let lookup = LocalMedGemmaInventorySchedule.lookup(directory: directory)
-        inventory.observe(lookup, window: window, scene: scene, onInterrupted: { [weak self] in
+        inventory.observe(LocalMedGemmaInventorySchedule.lookup(directory: directory), window: window, scene: scene, onInterrupted: { [weak self] in
             self?.display(.unavailable)
         }) {
             [weak self, weak window, weak scene, weak root] found in
@@ -100,8 +102,7 @@ final class LocalMedGemmaSettingsControl: UIView {
         }
     }
 
-    /// Mounting the view cannot start review: only this native target action
-    /// reaches the fixed UIKit confirmation and it can finish only once.
+    /// Only this native action can reach the fixed, single-use UIKit confirmation.
     @objc private func reviewSetup() {
         if let active = accepted.active {
             accepted.cancelTransfer(active.review.context.id); return
