@@ -29,31 +29,31 @@ export async function liveResponsesActivePolicy(
     return;
   const policy = liveResponsesPermissionVersion(grant.permissions);
   if (!policy) return;
-  if (isLiveCommonPolicy(policy)) {
-    const version =
-      policy === 'common-tools-v5'
-        ? 'v5'
-        : policy === 'common-tools-v4'
-          ? 'v4'
-          : 'v3';
-    if (
-      !voiceGeneration ||
-      !(await liveConversationToolsDeviceWitnessMatches(
-        identity,
-        voiceGeneration,
-        version,
-      ))
-    )
-      return;
-  }
+  const needsCommonWitness = isLiveCommonPolicy(policy);
+  if (needsCommonWitness && !voiceGeneration) return;
   // v4 and v5 have no heart-rate aggregate rule. The old witness still
   // applies to v2/v3 until those policies retire (#1131 PR 5).
-  if (
+  const needsAggregateWitness =
     policy !== 'interactive-v1' &&
     policy !== 'common-tools-v4' &&
-    policy !== 'common-tools-v5' &&
-    !(await liveAggregateDeviceWitnessMatches(identity))
-  )
-    return;
+    policy !== 'common-tools-v5';
+  const version =
+    policy === 'common-tools-v5'
+      ? 'v5'
+      : policy === 'common-tools-v4'
+        ? 'v4'
+        : 'v3';
+  // Overlap independent device-witness Keychain reads when both apply (v3).
+  const [commonOk, aggregateOk] = await Promise.all([
+    needsCommonWitness && voiceGeneration
+      ? liveConversationToolsDeviceWitnessMatches(
+          identity,
+          voiceGeneration,
+          version,
+        )
+      : true,
+    needsAggregateWitness ? liveAggregateDeviceWitnessMatches(identity) : true,
+  ]);
+  if (!commonOk || !aggregateOk) return;
   return policy;
 }

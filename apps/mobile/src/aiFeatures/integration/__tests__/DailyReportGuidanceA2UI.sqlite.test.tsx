@@ -189,7 +189,12 @@ test.each([
               connection.database,
               native.read,
             ).lookup(completed.context.identity)) as Saved
-          ).report.supportedContext.some(item => item.focus === 'gap'),
+          ).report.supportedContext.some(
+            item =>
+              item.focus === 'takeaway' &&
+              item.text.includes('체중') &&
+              !item.text.includes('기록이 부족'),
+          ),
         ).toBe(true);
     } finally {
       connection.close();
