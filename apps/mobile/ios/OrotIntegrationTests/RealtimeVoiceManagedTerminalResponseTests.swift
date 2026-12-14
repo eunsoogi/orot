@@ -202,10 +202,10 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertFalse(LiveCommonToolCatalog.validResult(tool, result(item, "false", #","private":"row""#)))
         XCTAssertFalse(LiveCommonToolCatalog.validResult(tool, result(item + "," + item)))
         XCTAssertFalse(LiveCommonToolCatalog.validResult(tool, result(
-            #"{"evidenceId":"e1","evidenceRevision":"r1","content":"Synthetic","sourceId":"private"}"#
+            #"{"evidenceId":"e1","evidenceRevision":"r1","content":"Synthetic","sourceId":"private"}"#,
         )))
         XCTAssertFalse(LiveCommonToolCatalog.validResult(tool, result(
-            #"{"evidenceId":"e1","evidenceRevision":"r1","content":""}"#
+            #"{"evidenceId":"e1","evidenceRevision":"r1","content":""}"#,
         )))
         let oversized = (1 ... 9).map { item.replacingOccurrences(of: "e1", with: "e\($0)") }
         XCTAssertFalse(LiveCommonToolCatalog.validResult(tool, result(oversized.joined(separator: ","))))
