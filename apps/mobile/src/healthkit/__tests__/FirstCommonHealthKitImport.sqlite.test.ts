@@ -159,7 +159,7 @@ test('one native-maximum page of 500 inserts atomically and a later mixed page p
         cursorToCommit: 'mixed',
       }),
     ).resolves.toEqual({ upserted: 2, deleted: 0 });
-    expect(inserts).toBe(3);
+    expect(inserts).toBe(2); // mixed page batches its two new rows in one insert
     const stored = await repository.get('health_observation', initial[0]!.id);
     expect(stored?.ingestedAt).toBe(observedAt);
 

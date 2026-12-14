@@ -23,26 +23,16 @@ import {
 } from './autoSyncCheckpoint';
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 
-const pendingLocalRuns = new Map<
-  'automatic' | 'manual',
-  Promise<HealthKitAutoSyncResult>
->();
+type SyncMode = 'automatic' | 'manual';
+type LocalRuns = Map<SyncMode, Promise<HealthKitAutoSyncResult>>;
+const pendingLocalRuns = new WeakMap<object, LocalRuns>();
 
 /** An explicit sync can replay already-requested visible workouts, but never
  * request HealthKit authorization. Launch/foreground stays incremental. */
 export function syncLocalPreviouslyRequestedHealthKit(
-  mode: 'automatic' | 'manual' = 'automatic',
+  mode: SyncMode = 'automatic',
 ): Promise<HealthKitAutoSyncResult> {
-  const pending = pendingLocalRuns.get(mode);
-  if (pending) return pending;
-
-  const run = syncLocalHealthKit(mode);
-  pendingLocalRuns.set(mode, run);
-  const clear = () => {
-    if (pendingLocalRuns.get(mode) === run) pendingLocalRuns.delete(mode);
-  };
-  run.then(clear, clear);
-  return run;
+  return syncLocalHealthKit(mode);
 }
 
 /** Loads saved opt-ins without exposing HealthKit's unobservable read grants. */
@@ -215,7 +205,7 @@ export async function configureLocalHealthKitAutoSync(
 }
 
 async function syncLocalHealthKit(
-  mode: 'automatic' | 'manual',
+  mode: SyncMode,
 ): Promise<HealthKitAutoSyncResult> {
   try {
     const [
@@ -223,14 +213,30 @@ async function syncLocalHealthKit(
       { openLocalStorage, isCurrentLocalRecordRepository },
     ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
     const repository = await openLocalStorage();
-    const options = {
-      repository,
-      healthKit,
-      now: () => new Date().toISOString(),
-      progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
-    };
-    // Await inside the try so a rejected run still settles as retryable.
-    return await runPreviouslyRequestedHealthKit(options, mode);
+    const owns = () => isCurrentLocalRecordRepository(repository);
+    if (!owns()) return { status: 'retryable', attemptedFeatures: [] };
+    // An older database can still be draining its native query. It cannot
+    // absorb an explicit or startup attempt for the newly adopted repository.
+    const ownerRuns: LocalRuns = pendingLocalRuns.get(repository) ?? new Map();
+    const pending = ownerRuns.get(mode);
+    if (pending) return await pending;
+    const run = runPreviouslyRequestedHealthKit(
+      {
+        repository,
+        healthKit,
+        now: () => new Date().toISOString(),
+        progressOwnerCurrent: owns,
+      },
+      mode,
+    );
+    ownerRuns.set(mode, run);
+    pendingLocalRuns.set(repository, ownerRuns);
+    try {
+      return await run;
+    } finally {
+      if (ownerRuns.get(mode) === run) ownerRuns.delete(mode);
+      if (!ownerRuns.size) pendingLocalRuns.delete(repository);
+    }
   } catch {
     return { status: 'retryable', attemptedFeatures: [] };
   }

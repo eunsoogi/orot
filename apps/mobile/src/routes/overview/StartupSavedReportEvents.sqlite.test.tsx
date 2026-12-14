@@ -63,6 +63,7 @@ test.each([
   );
   const checks: string[] = [];
   let checking = false;
+  const shownBeforeToolAppend: { sessionId: string; artifactId: string }[] = [];
   const seeded = await seedStartupSavedReport(mode, controller.signal, sql => {
     if (!checking || !presenceCheck.test(sql)) return;
     checks.push(sql);
@@ -79,17 +80,39 @@ test.each([
     summaryReads.mockClear();
     possibilityReads.mockClear();
     if (event === 'tool event during read') {
-      // Another conversation's tool call commits after the predecessor edge
-      // was found and while that report is being read.
+      // The unstamped one-pass read starts with the active lease. Let it
+      // identify the earlier report, then commit the unrelated event before
+      // the pending preview can publish. Do not write inside the report transaction.
       const generation = await storage.currentGeneration();
       await storage.createSession(syntheticTurn.sessionId, generation);
       possibilityReads.mockImplementation(async (...args) => {
-        if (args[1].id === 'selected')
-          await storage.appendToolEvent({
-            ...syntheticTurn,
-            event: startedToolEvent,
-          });
-        return actualPossibilityRead(...args);
+        const newest = args[7];
+        if (!newest) return actualPossibilityRead(...args);
+        let chosen: (typeof shownBeforeToolAppend)[number] | undefined;
+        const detail = await actualPossibilityRead(
+          args[0],
+          args[1],
+          args[2],
+          args[3],
+          args[4],
+          args[5],
+          args[6],
+          {
+            ...newest,
+            observeShown(owner, stamp) {
+              chosen = { sessionId: owner.id, artifactId: stamp.artifactId };
+              newest.observeShown?.(owner, stamp);
+            },
+          },
+        );
+        if (!detail || !chosen || chosen.sessionId !== 'selected')
+          throw new Error('The exact earlier preview was not selected.');
+        shownBeforeToolAppend.push(chosen);
+        await storage.appendToolEvent({
+          ...syntheticTurn,
+          event: startedToolEvent,
+        });
+        return detail;
       });
     }
     if (event === 'cited HealthKit deletion') {
@@ -178,8 +201,12 @@ test.each([
         );
         expect(Number(rows[0]?.n)).toBe(1);
         expect(shown()).toBeVisible();
-        // #3150: the latest report's own conversation is located first and
-        // read once; the empty current conversation is not read.
+        const completions = await storage.listCompletionIdentities();
+        expect(completions).toHaveLength(1);
+        expect(shownBeforeToolAppend).toEqual([
+          { sessionId: 'selected', artifactId: completions[0]!.messageId },
+        ]);
+        // The exact earlier body was selected and read once under the active lease.
         expect(possibilityReads).toHaveBeenCalledTimes(1);
       }
       expect(screen.queryByText(summaryError)).toBeNull();

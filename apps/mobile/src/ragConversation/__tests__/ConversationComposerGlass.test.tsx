@@ -5,6 +5,8 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { OverviewComposerOmitsFooter } from '../ConversationOverviewContent';
 import { ConversationComposer } from '../ConversationComposer';
 import { ConversationScreen } from '../ConversationScreen';
 
@@ -22,7 +24,17 @@ test('keeps the borderless Glass field and one native action for Send and Stop',
     onSend: jest.fn(),
     onCancel: jest.fn(),
   };
-  const view = await render(<ConversationComposer {...props} busy={false} />);
+  const composer = (busy: boolean, value: string, cancelling = false) => (
+    <OverviewComposerOmitsFooter.Provider value={true}>
+      <ConversationComposer
+        {...props}
+        busy={busy}
+        value={value}
+        cancelling={cancelling}
+      />
+    </OverviewComposerOmitsFooter.Provider>
+  );
+  const view = await render(composer(false, props.value));
   const field = screen.getByTestId('rag-conversation-composer-field');
   expect(StyleSheet.flatten(field.props.style)).toMatchObject({
     borderWidth: 0,
@@ -41,22 +53,32 @@ test('keeps the borderless Glass field and one native action for Send and Stop',
     busy: false,
     disabled: false,
     actionTestID: 'rag-conversation-send',
+    sendBackgroundColor: appColors.primaryAction,
+    sendForegroundColor: appColors.onPrimary,
   });
   await fireEvent(send, 'composerPress');
   expect(props.onSend).toHaveBeenCalledTimes(1);
-  await view.rerender(<ConversationComposer {...props} value="" busy />);
+  await view.rerender(composer(true, ''));
   expect(screen.getByTestId('rag-conversation-cancel').props).toMatchObject({
     busy: true,
     disabled: false,
+    sendBackgroundColor: send.props.sendBackgroundColor,
+    sendForegroundColor: send.props.sendForegroundColor,
   });
   await fireEvent(
     screen.getByTestId('rag-conversation-cancel'),
     'composerPress',
   );
   expect(props.onCancel).toHaveBeenCalledTimes(1);
-  await view.rerender(
-    <ConversationComposer {...props} value="" busy={false} />,
-  );
+  await view.rerender(composer(true, '', true));
+  const cancelling = screen.getByTestId('rag-conversation-cancel');
+  expect(cancelling.props).toMatchObject({
+    disabled: true,
+    sendBackgroundColor: appColors.primaryAction,
+  });
+  await fireEvent(cancelling, 'composerPress');
+  expect(props.onCancel).toHaveBeenCalledTimes(1);
+  await view.rerender(composer(false, ''));
   expect(screen.getByTestId('rag-conversation-send').props.disabled).toBe(true);
 });
 
