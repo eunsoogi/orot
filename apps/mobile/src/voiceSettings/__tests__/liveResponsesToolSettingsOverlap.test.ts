@@ -1,6 +1,8 @@
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
+import { liveResponsesActivePolicy } from '../liveResponsesActivePolicy';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import {
+  liveResponsesCommonToolsPermissions,
   liveResponsesPermissions,
   liveResponsesProviderId,
   liveResponsesRecipient,
@@ -44,7 +46,7 @@ jest.mock('../../storage/settingsConsentRepository', () => ({
   }),
 }));
 jest.mock('react-native-keychain', () => ({
-  getGenericPassword: () => mockReadBinding(),
+  getGenericPassword: (options?: unknown) => mockReadBinding(options),
   setGenericPassword: () => mockWrite(),
 }));
 
@@ -92,13 +94,18 @@ it.each([
     const pair = hold<typeof paired>();
     const state = hold<typeof review>();
     const reviewEntered = hold<void>();
+    const audio = hold<{ generation: string }>();
+    const audioEntered = hold<void>();
     mockPair.mockReturnValue(pair.promise);
     mockReview.mockImplementation(() => {
       reviewEntered.release(undefined);
       return state.promise;
     });
     mockCapture.mockReturnValue(() => owner);
-    mockAudio.mockResolvedValue({ generation: voiceGeneration });
+    mockAudio.mockImplementation(() => {
+      audioEntered.release(undefined);
+      return audio.promise;
+    });
     mockAudioWitness.mockReturnValue(() => authority);
     mockCredential.mockResolvedValue({ credentialEpoch: epoch });
     mockReadGrant.mockResolvedValue({
@@ -127,14 +134,21 @@ it.each([
     pair.release(paired);
     await reviewEntered.promise;
     state.release(review);
+    if (mode === 'alias' || mode === 'startup') {
+      await audioEntered.promise;
+      expect(mockAudio).toHaveBeenCalledTimes(1);
+      expect(mockCredential).toHaveBeenCalledTimes(mode === 'startup' ? 0 : 1);
+      expect(mockReadGrant).not.toHaveBeenCalled();
+      audio.release({ generation: voiceGeneration });
+    }
     const result = await pending;
     expect(mockReadBinding).not.toHaveBeenCalled();
     expect(mockWrite).not.toHaveBeenCalled();
     if (mode !== 'alias' && mode !== 'startup') {
       expect(result).toEqual({ kind: 'unavailable' });
+      expect(mockAudio).not.toHaveBeenCalled();
+      expect(mockCredential).not.toHaveBeenCalled();
       expect(mockReadGrant).not.toHaveBeenCalled();
-      if (mode !== 'generation-mismatch')
-        expect(mockCredential).not.toHaveBeenCalled();
       return;
     }
     expect(result).toMatchObject({
@@ -154,5 +168,74 @@ it.each([
     expect(result.current()).toBe(true);
     authority = false;
     expect(result.current()).toBe(false);
+  },
+);
+
+it.each(['allow', 'deny-common', 'deny-aggregate'] as const)(
+  'overlaps v3 device witness reads without relaxing either check: %s',
+  async mode => {
+    jest.resetAllMocks();
+    const commonRead = hold<unknown>();
+    const aggregateRead = hold<unknown>();
+    mockReadBinding.mockImplementation(
+      (options?: { readonly service?: string }) =>
+        options?.service?.includes('live-conversation-tools-policy')
+          ? commonRead.promise
+          : aggregateRead.promise,
+    );
+    const identity = {
+      backendModel,
+      credentialEpoch: epoch,
+      generation: responsesGeneration,
+      grantID: responsesGeneration + '-model',
+    };
+    const pending = liveResponsesActivePolicy(
+      {
+        version: 1,
+        catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+        identity: {
+          providerId: liveResponsesProviderId,
+          modelId: backendModel,
+          recipient: liveResponsesRecipient,
+          authorityGeneration: responsesGeneration,
+          credentialEpoch: epoch,
+        },
+        permissions: liveResponsesCommonToolsPermissions,
+      },
+      identity,
+      voiceGeneration,
+    );
+    // Both Keychain witness reads start before either resolves.
+    expect(mockReadBinding).toHaveBeenCalledTimes(2);
+    commonRead.release(
+      mode === 'deny-common'
+        ? false
+        : {
+            username: 'live-conversation-tools-policy',
+            password: JSON.stringify({
+              scope: 'selected-live-conversation-local-tools-v3',
+              providerId: liveResponsesProviderId,
+              recipient: liveResponsesRecipient,
+              ...identity,
+              voiceGeneration,
+            }),
+          },
+    );
+    aggregateRead.release(
+      mode === 'deny-aggregate'
+        ? false
+        : {
+            username: 'live-aggregate-policy',
+            password: JSON.stringify({
+              scope: 'selected-live-heart-rate-aggregate-v2',
+              providerId: liveResponsesProviderId,
+              recipient: liveResponsesRecipient,
+              ...identity,
+            }),
+          },
+    );
+    expect(await pending).toBe(
+      mode === 'allow' ? 'common-tools-v3' : undefined,
+    );
   },
 );
