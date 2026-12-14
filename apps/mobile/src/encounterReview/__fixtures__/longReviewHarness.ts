@@ -35,7 +35,14 @@ const dataText = 'Synthetic ninth line only.';
 
 export async function harness(
   count = 9,
-  lane: 'local' | 'pcc' | 'plan' | 'plan-no-owner' | 'unsupported' = 'local',
+  lane:
+    | 'local'
+    | 'pcc'
+    | 'plan'
+    | 'plan-no-owner'
+    | 'claude'
+    | 'gemini'
+    | 'unsupported' = 'local',
   invalidFinalEvidence?: 'wrong-quote' | 'locked',
   beforeFirstModelReply?: () => Promise<void>,
 ) {
@@ -44,14 +51,19 @@ export async function harness(
   const choice =
     lane === 'pcc'
       ? { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID }
-      : {
-          providerId: remote
-            ? selectedPlan
-              ? 'chatgpt-plan:synthetic:synthetic-remote'
-              : 'chatgpt-plan:synthetic:choice'
-            : APPLE_PROVIDER_ID,
-          modelId: remote ? 'synthetic-remote' : 'synthetic-local',
-        };
+      : lane === 'claude' || lane === 'gemini'
+        ? {
+            providerId: lane === 'claude' ? 'anthropic-api' : 'gemini-api',
+            modelId: 'synthetic-remote',
+          }
+        : {
+            providerId: remote
+              ? selectedPlan
+                ? 'chatgpt-plan:synthetic:synthetic-remote'
+                : 'chatgpt-plan:synthetic:choice'
+              : APPLE_PROVIDER_ID,
+            modelId: remote ? 'synthetic-remote' : 'synthetic-local',
+          };
   const repository = fixture.repository();
   const recording = await repository.get('source_record', sourceId);
   const [first] = await repository.transcripts.listForRecording(sourceId);
