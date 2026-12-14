@@ -41,7 +41,8 @@ test('runs the CLI guard through a symbolic link', (context) => {
   mkdirSync(bundle);
   const alias = join(root, 'guard.mjs');
   symlinkSync(fileURLToPath(new URL('../local-model-artifact-policy.mjs', import.meta.url)), alias);
-  const run = () => spawnSync(process.execPath, [alias, '--app-bundle', bundle], { encoding: 'utf8' });
+  const run = () =>
+    spawnSync(process.execPath, [alias, '--app-bundle', bundle], { encoding: 'utf8' });
   assert.equal(run().status, 0);
   writeFileSync(join(bundle, 'empty.litertlm'), '');
   const rejected = run();

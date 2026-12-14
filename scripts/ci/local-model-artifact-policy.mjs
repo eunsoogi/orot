@@ -29,11 +29,16 @@ export function hasBundledLocalModelPayload(bundlePath) {
 
 export function assertAppHasNoLocalModelPayload(bundlePath) {
   if (hasBundledLocalModelPayload(bundlePath)) {
-    throw new Error('Local model payload bundled; models must be downloaded by users after install');
+    throw new Error(
+      'Local model payload bundled; models must be downloaded by users after install',
+    );
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   const args = process.argv.slice(2);
   if (args.length === 0) {
     const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0');
