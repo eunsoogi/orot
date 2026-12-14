@@ -13,6 +13,7 @@ import { undoMealDelete } from './dietUndo';
 import { useDietUndoBarFocus } from './dietUndoRemovalFocus';
 
 type Target = {
+  owner: DietSession;
   key: string;
   origin: string;
   mealId: string | null;
@@ -38,14 +39,23 @@ export function useDietUndoFocus({
   readonly onFailed: () => void;
 }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const shown = useRef<{ mealId: string; epoch: number } | null>(null);
-  const restoring = useRef<string | null>(null);
+  const shown = useRef<{
+    owner: DietSession;
+    mealId: string;
+    epoch: number;
+  } | null>(null);
+  const restoring = useRef(new WeakSet<DietSession>());
   const consumed = useRef<number>(-1);
   const expired = useRef<number>(-1);
   const currentSession = useRef(session);
-  currentSession.current = session;
   const moves = useRef(0);
   const offerEpoch = useRef(0);
+  if (currentSession.current !== session) {
+    // A remounted owner's offer can reuse the same meal ID and date without
+    // inheriting the prior owner's shown/consumed callback generation.
+    currentSession.current = session;
+    offerEpoch.current++;
+  }
   const renderedEpoch = offerEpoch.current;
   useLayoutEffect(() => {
     let previous = session.getState();
@@ -62,13 +72,15 @@ export function useDietUndoFocus({
       previous = next;
     });
   }, [session]);
-  const admitted = useDietUndoBarFocus(session, target?.origin ?? null);
+  const ownedTarget = target?.owner === session ? target : null;
+  const admitted = useDietUndoBarFocus(session, ownedTarget?.origin ?? null);
 
   const focusExpired = useCallback(
-    (mealId: string, epoch: number, originDate: string) => {
+    (owner: DietSession, mealId: string, epoch: number, originDate: string) => {
       if (expired.current === epoch) return;
       expired.current = epoch;
       setTarget({
+        owner,
         key: `expired:${++moves.current}`,
         origin: mealId,
         mealId: null,
@@ -82,27 +94,28 @@ export function useDietUndoFocus({
   useEffect(() => {
     const gone = shown.current;
     shown.current = pendingUndo
-      ? { mealId: pendingUndo, epoch: renderedEpoch }
+      ? { owner: session, mealId: pendingUndo, epoch: renderedEpoch }
       : null;
     if (pendingUndo) {
       setTarget(null);
-    } else if (gone && consumed.current !== gone.epoch)
-      focusExpired(gone.mealId, gone.epoch, date);
-  }, [date, focusExpired, pendingUndo, renderedEpoch]);
-  useEffect(() => setTarget(null), [date]);
+    } else if (gone?.owner === session && consumed.current !== gone.epoch)
+      focusExpired(session, gone.mealId, gone.epoch, date);
+  }, [date, focusExpired, pendingUndo, renderedEpoch, session]);
+  useEffect(() => setTarget(null), [date, session]);
 
   const undo = async (focusCurrent: () => boolean = () => true) => {
     const mealId = session.getState().pendingUndoMealId;
     if (
       !mealId ||
       mealId !== pendingUndo ||
-      restoring.current ||
+      currentSession.current !== session ||
+      restoring.current.has(session) ||
       renderedEpoch !== offerEpoch.current
     )
       return;
     const originDate = date;
     const epoch = offerEpoch.current;
-    restoring.current = mealId;
+    restoring.current.add(session);
     consumed.current = epoch;
     try {
       if (!(await undoMealDelete(session, repository))) {
@@ -117,7 +130,7 @@ export function useDietUndoFocus({
         // already removed the bar, the expiry effect may have skipped it.
         consumed.current = -1;
         if (remaining.pendingUndoMealId === null)
-          focusExpired(mealId, epoch, originDate);
+          focusExpired(session, mealId, epoch, originDate);
         if (focusCurrent()) onFailed();
         return;
       }
@@ -138,6 +151,7 @@ export function useDietUndoFocus({
         mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) ===
           originDate;
       setTarget({
+        owner: session,
         key: `restored:${++moves.current}`,
         origin: mealId,
         mealId: onDay ? mealId : null,
@@ -145,12 +159,12 @@ export function useDietUndoFocus({
         revision,
       });
     } finally {
-      restoring.current = null;
+      restoring.current.delete(session);
     }
   };
 
   const eligible =
-    admitted && !pendingUndo && target?.date === date ? target : null;
+    admitted && !pendingUndo && ownedTarget?.date === date ? ownedTarget : null;
   const stable =
     eligible &&
     (!eligible.mealId ||
