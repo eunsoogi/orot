@@ -1,6 +1,6 @@
 import { optionalConversationExecutionModule } from '../ragConversation/conversationExecutionNativeModule';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { AppState, NativeEventEmitter } from 'react-native';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { isOverviewKeychainTemporarilyLocked } from '../storage/overviewKeychainReadiness';
 
