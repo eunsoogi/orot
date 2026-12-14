@@ -1,6 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import type { ModalProps, ViewStyle } from 'react-native';
+import { useContext, useState, type ReactNode } from 'react';
 import {
+  useWindowDimensions,
+  type ModalProps,
+  type ViewStyle,
+} from 'react-native';
+import {
+  SafeAreaInsetsContext,
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
@@ -20,8 +25,19 @@ export function MeasuredModalGeometry({
 }: {
   readonly children: ReactNode;
 }) {
+  const parentInsets = useContext(SafeAreaInsetsContext);
+  const { width, height } = useWindowDimensions();
+  // A standalone modal must mount its inline contents before its first native
+  // safe-area event. This initial view layout cannot admit a physical rail.
+  const initialMetrics =
+    parentInsets == null
+      ? {
+          frame: { x: 0, y: 0, width, height },
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+        }
+      : undefined;
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialMetrics}>
       <NavigationGeometryProvider>{children}</NavigationGeometryProvider>
     </SafeAreaProvider>
   );
