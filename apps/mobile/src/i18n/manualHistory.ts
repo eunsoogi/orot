@@ -76,6 +76,33 @@ export const manualHistoryKo = {
     '자동 저장이 켜졌는지 확인할 수 없어요.',
   'settings.authoredNoteMemory.disableError':
     '자동 저장이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
+  'settings.visitQuestionsLinkMemory.title': '진료 질문 링크 자동 보관',
+  'settings.visitQuestionsLinkMemory.description':
+    '켜면 대화에서 직접 요청해 새로 만든 진료 질문 목록의 원본 링크만 이 기기의 보호된 기억에 추가 확인 창 없이 보관해요. 생성된 질문 문장을 사용자 사실로 복사하거나 AI에 다시 보내지 않아요.',
+  'settings.visitQuestionsLinkMemory.retention':
+    '끄면 새 링크를 자동으로 보관하지 않아요. 이미 보관한 링크와 원본 진료 질문은 남으며, 연결된 예약이나 대화를 삭제하면 접근이 함께 회수돼요.',
+  'settings.visitQuestionsLinkMemory.backup':
+    '보관한 링크 목록은 암호화된 기기 백업에 포함될 수 있지만 이 허가는 다른 기기로 옮겨지지 않아요.',
+  'settings.visitQuestionsLinkMemory.recovery':
+    '복원 후 상태를 확인할 수 없으면 이 설정을 끈 다음 이 기기에서 다시 켤 수 있어요.',
+  'settings.visitQuestionsLinkMemory.off': '진료 질문 링크 자동 보관 꺼짐',
+  'settings.visitQuestionsLinkMemory.on': '진료 질문 링크 자동 보관 켜짐',
+  'settings.visitQuestionsLinkMemory.checking':
+    '진료 질문 링크 보관 설정을 확인하는 중…',
+  'settings.visitQuestionsLinkMemory.enabling':
+    '진료 질문 링크 자동 보관을 켜는 중…',
+  'settings.visitQuestionsLinkMemory.disabling':
+    '진료 질문 링크 자동 보관을 끄는 중…',
+  'settings.visitQuestionsLinkMemory.enable': '진료 질문 링크 자동 보관 켜기',
+  'settings.visitQuestionsLinkMemory.disable': '진료 질문 링크 자동 보관 끄기',
+  'settings.visitQuestionsLinkMemory.retry':
+    '진료 질문 링크 보관 설정 다시 확인',
+  'settings.visitQuestionsLinkMemory.unavailable':
+    '진료 질문 링크 보관 설정을 확인할 수 없어요.',
+  'settings.visitQuestionsLinkMemory.enableError':
+    '진료 질문 링크 자동 보관이 켜졌는지 확인할 수 없어요.',
+  'settings.visitQuestionsLinkMemory.disableError':
+    '진료 질문 링크 자동 보관이 꺼졌는지 확인할 수 없어요. 다시 꺼 주세요.',
   'manualHistory.title': '과거 건강 기록',
   'manualHistory.subtitle':
     '진단, 시술, 복용 관련 내용과 건강 정보를 이 기기에 기록해요.',

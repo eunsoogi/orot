@@ -22,6 +22,8 @@ export const computedTopicKo = {
   'computedTopic.confirmedMedication': '직접 확인한 현재 복용약',
   'computedTopic.prescription': '처방 기록',
   'computedTopic.registeredMedication': '건강 앱에 등록된 약',
+  'computedTopic.catalogNamesInEvidence':
+    '{label} {count}개 · 이름은 근거에서 확인할 수 있어요.',
   'computedTopic.noDoseRecords': '개별 복약 기록 미제공',
   'computedTopic.noTime': '시각 미제공',
   'computedTopic.taken': '복용 완료 {count}건',

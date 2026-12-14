@@ -169,10 +169,10 @@ export function renderRecordTopic(
   value: unknown,
   topic: NonNullable<ReturnType<typeof sourceBoundRecordTopics>>[number],
 ): string | undefined {
-  const rendered = renderStatisticChoices(value, topic.choices);
-  if (!rendered) return;
   const period = statisticSourcePeriod(topic.source);
   const available = maxSummaryCharacters - (period ? period.length + 1 : 0);
+  const rendered = renderStatisticChoices(value, topic.choices, available);
+  if (!rendered) return;
   const text =
     topic.source.topic === 'symptoms' && rendered.length > available
       ? renderComputedSymptomSummary(topic.source, available)

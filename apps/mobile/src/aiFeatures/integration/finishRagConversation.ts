@@ -10,8 +10,9 @@ import {
 /** Preserve the displayed limitations with the validated retained answer. */
 export async function finishRagConversation(input: {
   outcome: RagConversationOutcome;
-  publicSearch:
-    DefaultPublicSearchResult | Pick<DefaultPublicSearchResult, 'status'>;
+  publicSearch: (
+    DefaultPublicSearchResult | Pick<DefaultPublicSearchResult, 'status'>
+  ) & { readonly keySearchUnavailable?: boolean };
   retention: ReturnType<typeof createConversationRetentionBridge>;
   signal: AbortSignal;
   continuation: boolean;
@@ -26,7 +27,10 @@ export async function finishRagConversation(input: {
     input.publicSearch.status !== 'success'
       ? appendConversationAppNotice(
           input.outcome,
-          publicSearchNotice(input.publicSearch.status),
+          input.publicSearch.status === 'unavailable' &&
+            input.publicSearch.keySearchUnavailable
+            ? t('externalMedicalEvidence.publicSearchKeyUnavailable')
+            : publicSearchNotice(input.publicSearch.status),
         )
       : input.outcome;
   const finished = await input.retention.finish(annotated);

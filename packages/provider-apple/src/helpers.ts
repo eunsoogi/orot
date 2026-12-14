@@ -50,6 +50,14 @@ export function nativeFailure(error: unknown): ProviderError {
   if (code === 'APPLE_MODEL_UNAVAILABLE' && isAvailabilityStatus(status)) {
     return unavailableFailure(status);
   }
+  // The native tag, not the SDK's free-form details, proves this failure.
+  if (code === 'CONTEXT_LIMIT_EXCEEDED') {
+    return {
+      code: 'context_limit',
+      message: 'The selected Apple model context was exceeded.',
+      retryable: false,
+    };
+  }
   if (code === 'PCC_QUOTA_EXCEEDED') return { code: 'rate_limited', message, retryable: false };
   if (code === 'PCC_NETWORK_UNAVAILABLE' || code === 'PCC_SERVICE_UNAVAILABLE') {
     return { code: 'provider_unavailable', message, retryable: true };

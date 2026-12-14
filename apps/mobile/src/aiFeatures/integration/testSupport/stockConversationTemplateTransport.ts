@@ -29,7 +29,7 @@ export function stockConversationTemplateTransport(
   /** The router double sees the user text and the router's system guidance. */
   intent: (prompt: string, guidance: string) => string,
   workflow: (
-    request: Pick<LanguageModelRequest, 'messages'> & {
+    request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
       tools?: readonly { name: string }[];
     },
   ) => LanguageModelResponse = () => ({

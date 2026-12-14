@@ -26,6 +26,7 @@ export function conversationTabAuthority(
   controller: NavigationController<AppNavigationRoute>,
   route: RouteActions['route'],
   isConversationSelected: () => boolean,
+  ownsHistoryCover?: (routes: readonly RouteActions['route'][]) => boolean,
 ) {
   return {
     isOwnOverviewAnalysisCover: () => {
@@ -39,11 +40,11 @@ export function conversationTabAuthority(
         report?.name !== 'overview-daily-summary'
       )
         return false;
-      // Keep the read owner only under its report or that report's own citation.
+      // Only its report, the registered History child or its own citation.
       return (
         currentRoute.key === report.key ||
-        (currentRoute.name === 'source-detail' &&
-          routes.at(-2)?.key === report.key)
+        ownsHistoryCover?.([route, report, currentRoute]) === true ||
+        (currentRoute.name === 'source-detail' && routes.at(-2) === report)
       );
     },
     isOwnHistorySourceCover: () => {

@@ -8,13 +8,12 @@ import type {
   SqlExecutor,
 } from '@orot/storage';
 import {
-  chunkEvidenceSpan,
   chunkStructuredRecord,
   chunkTranscriptSegment,
   STRUCTURED_RECORD_KINDS,
 } from '@orot/rag';
 import type { EvidenceChunk, StructuredRecordKind } from '@orot/rag';
-import { readMedicalDocumentContext } from './medicalDocumentChunkContext';
+import { readDocumentEvidencePage } from './documentEvidencePage';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import {
   checkHealthEvidenceAbort,
@@ -83,6 +82,8 @@ export async function readCurrentEvidenceChunks(
   const seen = new Set<string>();
   await database.transaction(async transaction => {
     let observationEnd = 0;
+    let documentEnd = 0;
+    let documentChunks = new Map<string, EvidenceChunk>();
     let observationRows: Awaited<
       ReturnType<typeof readObservationPayloadBatch>
     >;
@@ -99,6 +100,27 @@ export async function readCurrentEvidenceChunks(
       )
         continue;
       checkHealthEvidenceAbort(signal);
+      if (kind === 'evidence_span') {
+        if (position >= documentEnd) {
+          documentEnd = position + 1;
+          const ids = new Set([id]);
+          while (
+            documentEnd < position + 8 &&
+            identities[documentEnd]?.kind === 'evidence_span'
+          ) {
+            const next = identities[documentEnd++]!.id;
+            if (!seen.has(`evidence_span\u0000${next}`)) ids.add(next);
+          }
+          documentChunks = await readDocumentEvidencePage(
+            transaction,
+            [...ids],
+            signal,
+          );
+        }
+        const chunk = documentChunks.get(id);
+        if (chunk) chunks.push(chunk);
+        continue;
+      }
       if (
         batchInitialObservationPayloads &&
         kind === observationKind &&
@@ -148,16 +170,6 @@ export async function readCurrentEvidenceChunks(
         if (revision.rows[0]?.total !== 1)
           throw new Error('A transcript revision is ambiguous.');
         chunks.push(chunkTranscriptSegment(entry.record));
-      } else if (entry.kind === 'evidence_span') {
-        chunks.push(
-          chunkEvidenceSpan(
-            entry.record,
-            await readMedicalDocumentContext(
-              transaction,
-              entry.record.sourceRecordId,
-            ),
-          ),
-        );
       } else {
         chunks.push(
           chunkStructuredRecord(

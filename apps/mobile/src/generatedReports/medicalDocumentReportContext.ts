@@ -1,5 +1,6 @@
 import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
+import { assertConversationNotCancelled } from '../storage/conversationArtifactCancellation';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type {
   SavedMedicalDocument,
@@ -40,8 +41,7 @@ export async function readMedicalDocumentReportContext(
   report: {
     readonly sources: readonly SavedSource[];
     readonly window?: Window;
-    /** List every unread current document, even when the report read others. */
-    readonly listUnreadWhenPartial?: boolean;
+    readonly signal?: AbortSignal;
   },
 ): Promise<SavedMedicalDocumentContext> {
   const spans = new Map<string, string>();
@@ -56,6 +56,7 @@ export async function readMedicalDocumentReportContext(
   } = { citations: {}, documents: [] };
   // Plain reads before the save transaction; the report's own write still
   // checks every source is current.
+  assertConversationNotCancelled(report.signal);
   const read = await database.execute(
     `SELECT span.id AS id, span.payload_json AS span_json,
          json_extract(parent.payload_json, '$.title') AS title
@@ -66,6 +67,9 @@ export async function readMedicalDocumentReportContext(
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'`,
     [JSON.stringify([...spans.keys()])],
   );
+  // A started SQL operation may finish, but a retired owner cannot read the
+  // next source category or receive data from a completed late operation.
+  assertConversationNotCancelled(report.signal);
   for (const row of read.rows) {
     const span = object(JSON.parse(String(row.span_json)));
     const key = spans.get(String(row.id));
@@ -78,6 +82,7 @@ export async function readMedicalDocumentReportContext(
       page: typeof page === 'number' ? page : null,
     };
   }
+  assertConversationNotCancelled(report.signal);
   const all = await database.execute(
     `SELECT json_extract(parent.payload_json, '$.title') AS title,
          json_extract(parent.payload_json, '$.effectiveAt') AS effective_at,
@@ -91,6 +96,7 @@ export async function readMedicalDocumentReportContext(
        ORDER BY json_extract(parent.payload_json, '$.ingestedAt'), parent.id`,
     [JSON.stringify([...spans.keys()])],
   );
+  assertConversationNotCancelled(report.signal);
   for (const row of all.rows) {
     const title = typeof row.title === 'string' ? row.title.trim() : '';
     if (!title) continue;
@@ -114,14 +120,9 @@ export async function readMedicalDocumentReportContext(
             exam >= time(window.toExclusive)),
       )
     : [];
-  // A report that read no document at all does not reflect any of them. A
-  // report whose document read is bounded (Disease Possibility) may read some
-  // documents and not others, so it lists every unread one; a summary that
-  // searches documents by topic keeps naming them only when it read none.
-  const notRead =
-    report.listUnreadWhenPartial || !context.documents.some(d => d.read)
-      ? unread.filter(document => !outside.includes(document))
-      : [];
+  // Every unread current document that is not outside the report window is
+  // listed as not_read, even when the report read other documents.
+  const notRead = unread.filter(document => !outside.includes(document));
   const strip = ({ title, examDate: date }: SavedMedicalDocument) => ({
     title,
     examDate: date,
@@ -148,7 +149,7 @@ export async function withMedicalDocumentContext<
   database: SqlDatabase,
   value: T,
   window?: Window,
-  options: { readonly listUnreadWhenPartial?: boolean } = {},
+  options: { readonly signal?: AbortSignal } = {},
 ): Promise<T> {
   try {
     const context = await readMedicalDocumentReportContext(database, {
@@ -156,8 +157,12 @@ export async function withMedicalDocumentContext<
       window,
       ...options,
     });
+    assertConversationNotCancelled(options.signal);
     return { ...value, medicalDocuments: context };
   } catch {
+    // Only ordinary source absence/errors may use the existing metadata
+    // fallback; cancellation cannot turn into an admitted bare save.
+    assertConversationNotCancelled(options.signal);
     return value;
   }
 }

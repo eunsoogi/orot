@@ -16,7 +16,6 @@ interface Props {
   readonly selected: boolean;
   readonly disabled?: boolean;
   readonly onPress: () => void;
-  readonly variant: 'preset' | 'sharing';
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }
@@ -29,7 +28,6 @@ export function MealFoodPortionChoice({
   selected,
   disabled = false,
   onPress,
-  variant,
   style,
   testID,
 }: Props) {
@@ -43,7 +41,6 @@ export function MealFoodPortionChoice({
       style={({ pressed }) => [
         style,
         styles.choice,
-        styles[variant],
         selected && styles.selected,
         disabled ? styles.disabled : pressed && styles.pressed,
       ]}
@@ -65,9 +62,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.sm,
     paddingVertical: appSpacing.xs,
     backgroundColor: appColors.background,
+    borderRadius: appRadii.full,
   },
-  preset: { borderRadius: appRadii.xxl },
-  sharing: { borderRadius: appRadii.control },
   selected: { backgroundColor: appColors.primarySoft },
   label: {
     ...appTypography.subheadStrong,

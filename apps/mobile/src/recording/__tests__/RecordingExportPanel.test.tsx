@@ -220,24 +220,23 @@ test('saved detail registers just one dock action for original audio and current
     const actions = () => register.mock.lastCall?.[0].actions ?? [];
     expect(screen.queryByTestId('recording-export-audio')).toBeNull();
     expect(screen.queryByTestId('recording-export-transcript')).toBeNull();
-    expect(actions().map(item => item.id)).toEqual(['recording-export-menu']);
-    await act(async () => {
-      await actions()[0]?.onPress();
-    });
+    expect(actions().map(i => [i.id, i.accessibilityHint])).toEqual([
+      [
+        'recording-export-menu',
+        '원본 음성이나 최신 전사 내보내기 메뉴를 열어요.',
+      ],
+    ]);
+    await act(() => actions()[0]?.onPress());
     expect(sheet).toHaveBeenCalledTimes(1);
     const [menu, confirm] = sheet.mock.lastCall!;
     expect(menu.options).toHaveLength(3);
     expect(exportService.shareAudio).not.toHaveBeenCalled();
     await act(async () => confirm(0));
     expect(exportService.shareAudio).toHaveBeenCalledWith(source.id);
-    await act(async () => {
-      await actions()[0]?.onPress();
-    });
+    await act(() => actions()[0]?.onPress());
     await act(async () => sheet.mock.lastCall![1](1));
     expect(exportService.shareTranscript).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      await actions()[0]?.onPress();
-    });
+    await act(() => actions()[0]?.onPress());
     const retired = sheet.mock.lastCall![1];
     await view.unmount();
     await act(async () => retired(0));

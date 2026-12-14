@@ -63,5 +63,12 @@ export async function openSavedGeneratedReportReferences(
         ...input,
         current: owned(input.current),
       }),
+    bookmarkAutomaticVisitQuestions: (
+      input: Parameters<typeof storage.bookmarkAutomaticVisitQuestions>[0],
+    ) =>
+      storage.bookmarkAutomaticVisitQuestions({
+        ...input,
+        current: owned(input.current),
+      }),
   };
 }

@@ -41,12 +41,15 @@ interface AppButtonProps extends ButtonProps {
   readonly summary?: string;
   /** Optional visual truncation only; the accessible name retains the whole title. */
   readonly titleNumberOfLines?: number;
+  /** Optional text styling such as tabular numerals for live progress labels. */
+  readonly titleStyle?: StyleProp<TextStyle>;
   /** Optional visual chevron or other non-interactive content for a list row. */
   readonly trailingContent?: ReactNode;
   /** Optional caller framing for a feature-specific control state. */
   readonly style?: StyleProp<ViewStyle>;
   /** `link` for an action that opens another screen in place, such as "등록한 식사 보기". */
   readonly accessibilityRole?: 'button' | 'link';
+  readonly accessibilityValue?: PressableProps['accessibilityValue'];
   readonly accessibilityActions?: PressableProps['accessibilityActions'];
   readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
   /** The pressable host, such as for moving VoiceOver to it. */
@@ -69,6 +72,7 @@ export function AppButton({
   accessibilityHint,
   accessibilityState,
   accessibilityRole = 'button',
+  accessibilityValue,
   accessibilityActions,
   onAccessibilityAction,
   variant = 'primary',
@@ -78,6 +82,7 @@ export function AppButton({
   leadingContent,
   summary,
   titleNumberOfLines,
+  titleStyle,
   trailingContent,
   ref,
 }: AppButtonProps) {
@@ -106,6 +111,7 @@ export function AppButton({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
+      accessibilityValue={accessibilityValue}
       accessibilityActions={isDisabled ? undefined : accessibilityActions}
       onAccessibilityAction={isDisabled ? undefined : onAccessibilityAction}
       accessibilityState={{
@@ -135,6 +141,7 @@ export function AppButton({
             styles.label,
             labelStyles[variant],
             styles.listContentTitle,
+            titleStyle,
           ]}
           trailingContent={trailingContent}
         />
@@ -143,7 +150,7 @@ export function AppButton({
           allowFontScaling
           numberOfLines={titleNumberOfLines}
           ellipsizeMode="tail"
-          style={[styles.label, labelStyles[variant]]}
+          style={[styles.label, labelStyles[variant], titleStyle]}
         >
           {title}
         </Text>
@@ -192,14 +199,9 @@ const styles = StyleSheet.create({
   },
   primaryLabel: { color: appColors.onPrimary },
   disabled: { opacity: 0.45 },
-  // Filled surfaces and labels define ordinary actions without decorative outlines.
-  surface: {
-    backgroundColor: appColors.surface,
-    borderWidth: 0,
-  },
+  surface: { backgroundColor: appColors.surface, borderWidth: 0 },
   secondaryLabel: { color: appColors.primaryText },
   neutralLabel: { color: appColors.text },
-  // List actions occupy their caller's row while leaving its layout ownership intact.
   list: {
     alignSelf: 'stretch',
     alignItems: 'center',
@@ -210,7 +212,6 @@ const styles = StyleSheet.create({
     paddingVertical: appSpacing.sm,
   },
   listLabel: { color: appColors.text, textAlign: 'left' },
-  // Keep medium titles local to rich Settings rows so existing list actions retain their typography.
   listContentTitle: { fontWeight: '500' },
   text: {
     backgroundColor: 'transparent',
@@ -228,7 +229,6 @@ const styles = StyleSheet.create({
   cancel: { backgroundColor: 'transparent', borderWidth: 0 },
   cancelLabel: { color: appColors.secondary },
 });
-
 const variantStyles: Record<AppButtonVariant, ViewStyle> = {
   primary: styles.primary,
   secondary: styles.surface,
@@ -238,7 +238,6 @@ const variantStyles: Record<AppButtonVariant, ViewStyle> = {
   destructive: styles.destructive,
   cancel: styles.cancel,
 };
-
 const labelStyles: Record<AppButtonVariant, TextStyle> = {
   primary: styles.primaryLabel,
   secondary: styles.secondaryLabel,

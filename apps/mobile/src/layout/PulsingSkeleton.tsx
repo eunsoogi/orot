@@ -6,15 +6,17 @@ import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 export function PulsingSkeleton({
   children,
   testID,
+  animate = true,
 }: {
   readonly children: ReactNode;
   readonly testID?: string;
+  readonly animate?: boolean;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (reduceMotion) return undefined;
+    if (reduceMotion || !animate) return undefined;
     // Native opacity avoids frame-by-frame JS work while local sources are loading.
     const pulse = Animated.loop(
       Animated.sequence([
@@ -37,7 +39,7 @@ export function PulsingSkeleton({
       pulse.stop();
       opacity.setValue(1);
     };
-  }, [opacity, reduceMotion]);
+  }, [animate, opacity, reduceMotion]);
 
   const visibility = {
     accessibilityElementsHidden: true,
@@ -45,7 +47,7 @@ export function PulsingSkeleton({
     pointerEvents: 'none' as const,
     testID,
   };
-  return reduceMotion ? (
+  return reduceMotion || !animate ? (
     <View {...visibility}>{children}</View>
   ) : (
     <Animated.View {...visibility} style={{ opacity }}>

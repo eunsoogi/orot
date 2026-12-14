@@ -22,6 +22,7 @@ import type { ConversationColdResumeDescriptor } from '../storage/conversationCo
 import { createConversationActionRecoveryClaim } from '../storage/conversationActionRecoveryClaim';
 import type { CommittedActionRecoveryDescriptor } from '../storage/validateCommittedActionRecovery';
 import type { ConversationProcessIdentity } from './conversationProcessIdentity';
+import { journalVerifiedConversationDecisions } from './journalVerifiedConversationDecisions';
 
 /** Dedicated committed-action recovery. A different verified native process and an
  * atomic domain receipt are mandatory; the interrupted mutation adapter is replaced
@@ -91,6 +92,10 @@ export async function runCommittedActionConversationWorkflow<T>(input: {
       ...cache,
       checkpointer,
       operationJournal,
+      // Committed-action cold recovery continues the same workflow thread and must
+      // keep unverified API-key reply prose out of durable journal and tool history.
+      journalVerifiedModelDecisions:
+        journalVerifiedConversationDecisions(options),
       beforeLocalAction: coldConversationActionCapture({
         database,
         descriptor: d,

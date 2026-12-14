@@ -166,39 +166,20 @@ function QuestionCards({
   readonly questions: readonly RestoredVisitQuestion[];
   readonly numbered: boolean;
 }) {
-  if (!numbered)
-    return (
-      <GeneratedVisitQuestions
-        questions={questions.map(
-          ({ identity, questionText, rationale, priority }) => ({
-            id: identity.id,
-            questionText,
-            rationale,
-            priority,
-          }),
-        )}
-        presentation="overview-widget"
-        savedQuestionTestIDPrefix="visit-day-question"
-      />
-    );
-  return questions.map((question, index) => (
-    <View key={question.identity.id} style={[styles.surface, styles.withIcon]}>
-      <AppText accessibilityElementsHidden style={styles.number}>
-        {index + 1}
-      </AppText>
-      <View style={styles.copy}>
-        <AppText
-          style={styles.question}
-          testID={`visit-day-question-${question.identity.id}`}
-        >
-          {question.questionText}
-        </AppText>
-        {question.rationale ? (
-          <AppText style={styles.supporting}>{question.rationale}</AppText>
-        ) : null}
-      </View>
-    </View>
-  ));
+  return (
+    <GeneratedVisitQuestions
+      questions={questions.map(
+        ({ identity, questionText, rationale, priority }) => ({
+          id: identity.id,
+          questionText,
+          rationale,
+          priority,
+        }),
+      )}
+      presentation={numbered ? 'visit-day' : 'overview-widget'}
+      savedQuestionTestIDPrefix="visit-day-question"
+    />
+  );
 }
 const styles = StyleSheet.create({
   group: { gap: appSpacing.compact },
@@ -236,12 +217,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: appLineHeights.callout,
   },
-  question: {
-    fontSize: appFontSizes.body,
-    fontWeight: '600',
-    lineHeight: appLineHeights.body,
-  },
-  number: { color: appColors.primaryText, fontWeight: '700' },
   supporting: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,

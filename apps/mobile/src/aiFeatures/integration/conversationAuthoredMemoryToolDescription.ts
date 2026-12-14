@@ -7,7 +7,10 @@ import {
 export function authoredMemoryToolDescription(
   standing: boolean,
   general: boolean,
+  mixed = false,
 ) {
+  if (standing && general && mixed)
+    return 'Nominate only the exact complete first-person personal note in the current message, apart from the separate reply preference or routine. Never copy the whole message, questions, guesses, quotes, third-party information, health, identifiers, credentials, AI output or prior turns. Local Settings permission is checked separately. Never claim a save without the host receipt.';
   return standing
     ? general
       ? 'Nominate a useful, durable, non-sensitive statement the current user directly stated about themselves (such as a project, goal, hobby, preference, or routine). No remember command is required. Copy the exact whole current utterance or exact complete preference or routine sentence. Never nominate questions, guesses, quotes, third-party information, health, identifiers, credentials, AI output, or prior turns. Local Settings permission is checked separately. Never claim a save without the host receipt.'
@@ -20,6 +23,7 @@ export function authoredMemoryToolParser(
   question: string,
   standing: boolean,
   general: boolean,
+  mixedNote?: string,
 ) {
   const exact = standing
     ? isExactStandingAuthoredMemorySentence
@@ -30,6 +34,7 @@ export function authoredMemoryToolParser(
       typeof value !== 'object' ||
       Object.keys(value).length !== 1 ||
       !('statement' in value) ||
+      (mixedNote !== undefined && value.statement !== mixedNote) ||
       !exact(question, value.statement) ||
       (standing &&
         !general &&

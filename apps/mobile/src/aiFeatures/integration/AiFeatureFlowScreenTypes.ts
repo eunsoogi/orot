@@ -46,8 +46,8 @@ export interface VisitQuestionsRouteState {
 
 export interface AiFeatureFlowScreenProps {
   readonly dailyDetail?: ReturnType<
-    typeof import('../../routes/overview/dailyShellRegistration').useDailyShellSlot
-  >;
+    typeof import('../../routes/overview/dailyShellRegistration').useDailyShellRoute
+  >['dailyDetail'];
   readonly pushDailySource?: (
     reference: EvidenceReference,
   ) =>

@@ -37,7 +37,7 @@ export async function restoreRetainedSources(
   sources: readonly SavedSummarySource[],
   registry: LocalEvidenceReferenceRegistry,
   data: AiFeatureLocalData,
-  review: 'project' | 'omit' = 'project',
+  review: 'project' | 'omit' | 'medication-period' = 'project',
   initial?: ReadonlyMap<SavedSummarySource, EvidenceSourceReadResult>,
   ownerSignal?: AbortSignal,
 ) {
@@ -107,7 +107,13 @@ export async function restoreRetainedSources(
               validate: async () => false,
               readSource: async () => ({ status: 'unavailable' }),
             });
-      if (review === 'project' && report && matches)
+      if (
+        report &&
+        matches &&
+        (review === 'project' ||
+          (review === 'medication-period' &&
+            source.scope.topic === 'medications'))
+      )
         reviewEvidence.push({
           ...source.reference,
           content: healthContextContent(source.scope, report),

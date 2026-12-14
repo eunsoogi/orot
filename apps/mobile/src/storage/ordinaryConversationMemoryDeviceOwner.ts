@@ -9,14 +9,16 @@ import { createConsentGeneration } from '../agent/execution/consentGeneration';
 import { createOrdinaryConversationMemoryOwner } from './ordinaryConversationMemoryAuthority';
 import { openLocalAgentMemoryDatabase } from './secureDatabase';
 
-import type { LocalConversationMemoryScope } from './ordinaryConversationMemoryEnrollment';
+import type { DeviceMemoryEnrollmentScope } from './ordinaryConversationMemoryEnrollment';
 
-type Owner = ReturnType<typeof createOrdinaryConversationMemoryOwner>;
+type Owner = ReturnType<
+  typeof createOrdinaryConversationMemoryOwner<DeviceMemoryEnrollmentScope>
+>;
 type SettingsStatus = 'on' | 'off' | 'unavailable';
 
 /** Each disclosed local policy has an independent device witness and revision. */
-function createDeviceMemoryOwner(
-  scope: LocalConversationMemoryScope,
+function createDeviceMemoryOwner<S extends DeviceMemoryEnrollmentScope>(
+  scope: S,
   service: string,
   account: string,
 ) {
@@ -50,7 +52,7 @@ function createDeviceMemoryOwner(
   );
   const owners = new WeakMap<
     SqlDatabase,
-    ReturnType<typeof createOrdinaryConversationMemoryOwner>
+    ReturnType<typeof createOrdinaryConversationMemoryOwner<S>>
   >();
 
   /** Reuse the existing protected connection without caching permission decisions.
@@ -82,7 +84,14 @@ function createDeviceMemoryOwner(
     const captured = await owner.capture();
     const isCurrent = () =>
       started === mutationRevision && captured?.isCurrent() === true;
-    return captured && isCurrent() ? { ...captured, isCurrent } : undefined;
+    return captured && isCurrent()
+      ? {
+          ...captured,
+          isCurrent,
+          confirmDevice: async () =>
+            isCurrent() && (await captured.confirmDevice()) && isCurrent(),
+        }
+      : undefined;
   }
 
   /** Settings must not present an unreadable/mismatched owner as confirmed OFF.
@@ -141,4 +150,11 @@ export const authoredNoteMemoryDeviceOwner = createDeviceMemoryOwner(
   'authored-note',
   'com.orot.mobile.authored-note-memory-authority.v1',
   'authored-note-memory-authority',
+);
+
+// Visit Questions links require an explicit, device-only permission separate from authored notes and Daily Report links.
+export const visitQuestionsLinkMemoryDeviceOwner = createDeviceMemoryOwner(
+  'visit-questions-link',
+  'com.orot.mobile.visit-questions-link-memory-authority.v1',
+  'visit-questions-link-memory-authority',
 );

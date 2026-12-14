@@ -10,7 +10,26 @@ import type {
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { restoreSymptomSummary } from './symptomSummarySources';
+import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
+import {
+  parseSavedMedicalDocumentContext,
+  savedMedicalDocumentNotices,
+} from '../../generatedReports/medicalDocumentReportDisplay';
 import { fingerprint, stableJson } from './evidenceUtils';
+
+/** Project notices for UI only, after the exact saved result is admitted. */
+export function withSavedSummaryDocumentNotices(
+  analysis: DiseaseHypothesisAnalysis,
+  value: unknown,
+): DiseaseHypothesisAnalysis {
+  const saved = analysis.savedSummary;
+  const context = parseSavedMedicalDocumentContext(value);
+  if (saved?.status !== 'saved' || !context) return analysis;
+  const documentNotices = savedMedicalDocumentNotices(context);
+  return documentNotices.length
+    ? { ...analysis, savedSummary: { ...saved, documentNotices } }
+    : analysis;
+}
 
 /** Restore only a real summary whose admitted period sources agree with the stored reference. */
 export async function restoreHealthSummary(input: {
@@ -39,6 +58,7 @@ export async function restoreHealthSummary(input: {
     saved,
     input.registry,
     input.data,
+    true,
   );
   const latest = await input.storage.readWithStatus(saved.id);
   if (
@@ -49,12 +69,14 @@ export async function restoreHealthSummary(input: {
     return null;
   return {
     reference: input.reference,
-    analysis:
+    analysis: withSavedSummaryDocumentNotices(
       latest.sourceChanged && analysis.savedSummary?.status === 'saved'
         ? {
             ...analysis,
             savedSummary: { ...analysis.savedSummary, sourceChanged: true },
           }
         : analysis,
+      latest.summary.medicalDocuments,
+    ),
   };
 }

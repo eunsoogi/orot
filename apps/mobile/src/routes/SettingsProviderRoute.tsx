@@ -1,8 +1,8 @@
 import { useOptionalAiFeatureSharedNavigationState } from '../aiFeatures/integration/AiFeatureSharedNavigationState';
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ProviderSelectionFlow from '../providers/selection/ProviderSelectionFlow';
+import { subscribeChatGPTAccountChanges } from '../providers/selection/chatGPTServices';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -32,6 +32,9 @@ export function SettingsProviderRoute({
   const sharedAi = useOptionalAiFeatureSharedNavigationState();
   const isFocused = useIsFocused();
   const wasFocused = useRef(isFocused);
+  const focusedRef = useRef(isFocused);
+  focusedRef.current = isFocused;
+  const pendingAccountRefresh = useRef(false);
   const [accountRefreshKey, setAccountRefreshKey] = useState(0);
   const [state, setState] = useState<ProviderSelectionNavigationState>({
     hasPendingSelection: false,
@@ -41,9 +44,17 @@ export function SettingsProviderRoute({
     inputRevision: 0,
   });
   const [returnAfterSelection, setReturnAfterSelection] = useState(false);
+  useEffect(
+    () =>
+      subscribeChatGPTAccountChanges(() => {
+        // Refresh on return only when a child account screen actually ran sign-in or sign-out.
+        if (!focusedRef.current) pendingAccountRefresh.current = true;
+      }),
+    [],
+  );
   useEffect(() => {
-    // The provider route is retained under Connected Accounts, so refresh its cache when it regains focus.
-    if (isFocused && !wasFocused.current) {
+    if (isFocused && !wasFocused.current && pendingAccountRefresh.current) {
+      pendingAccountRefresh.current = false;
       setAccountRefreshKey(key => key + 1);
     }
     wasFocused.current = isFocused;

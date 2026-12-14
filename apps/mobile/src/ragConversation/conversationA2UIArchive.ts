@@ -1,5 +1,6 @@
 import { isAdmittedConversationA2UIFolder } from './conversationA2UIFolder';
 import { hasConversationA2UIComposedControls } from './conversationA2UIComposedControlState';
+import { hasConversationA2UIScopedActions } from './conversationA2UIScopedAction';
 import type { ConversationA2UINode } from './conversationA2UI';
 import { isConversationA2UIRowWeight } from './conversationA2UIRowWeight';
 import {
@@ -24,7 +25,11 @@ export function storeConversationA2UILayout(
   root: ConversationA2UINode,
   answer: string,
 ): ArchivedA2UILayout | undefined {
-  if (answer.length > 8_192 || hasConversationA2UIComposedControls(root))
+  if (
+    answer.length > 8_192 ||
+    hasConversationA2UIComposedControls(root) ||
+    hasConversationA2UIScopedActions(root)
+  )
     return undefined;
   const legacy = conversationA2UIProse(answer);
   const paragraphs = legacy ?? conversationA2UIFrameProse(answer);
@@ -129,13 +134,8 @@ export function storeConversationA2UILayout(
         return ['HorizontalList', ...children];
       }
       raise(list ? 7 : 4);
-      return [
-        'Aligned',
-        kind,
-        layout.align ?? null,
-        layout.justify ?? null,
-        ...children,
-      ];
+      const { align = null, justify = null } = layout;
+      return ['Aligned', kind, align, justify, ...children];
     }
     if (horizontal) raise(6);
     return [horizontal ? 'HorizontalList' : value.component, ...children];
@@ -158,10 +158,9 @@ export function restoreConversationA2UILayout(
   )
     return undefined;
   const version = value.version;
-  const paragraphs =
-    version === 1
-      ? conversationA2UIProse(answer)
-      : conversationA2UIFrameProse(answer);
+  const paragraphs = (
+    version === 1 ? conversationA2UIProse : conversationA2UIFrameProse
+  )(answer);
   if (!paragraphs) return undefined;
   let visited = 0;
   let position = 0;
@@ -235,14 +234,13 @@ export function restoreConversationA2UILayout(
     )
       return undefined;
     const children = readChildren(shape.slice(1), depth, component === 'Row');
-    return children
-      ? {
-          id,
-          component,
-          children,
-          ...(horizontal ? { direction: 'horizontal' as const } : {}),
-        }
-      : undefined;
+    if (!children) return undefined;
+    return {
+      id,
+      component,
+      children,
+      ...(horizontal ? { direction: 'horizontal' as const } : {}),
+    };
   }
   const root = visit(value.tree, 1);
   return position === paragraphs.length ? root : undefined;

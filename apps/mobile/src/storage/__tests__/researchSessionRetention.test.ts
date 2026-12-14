@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -7,9 +6,7 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 test.each(['source_deletion_tombstones', 'agent_memory_removed_sources'])(
   'a %s marker with the same ID does not remove a generated research parent',
   async table => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const conversations = createConversationArtifactStorage(db.database);
       await conversations.createSession(
         'session',
@@ -76,16 +73,12 @@ test.each(['source_deletion_tombstones', 'agent_memory_removed_sources'])(
       expect(await conversations.read('dependent')).toBeNull();
       expect(await conversations.read('after-marker')).toBeNull();
       expect(await research.read(2)).toBeNull();
-    } finally {
-      db.close();
-    }
+    });
   },
 );
 
 test('session removal hides research immediately, fences late writes and permanently removes it on finalize', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const conversations = createConversationArtifactStorage(db.database);
     await conversations.createSession(
       'session',
@@ -167,7 +160,5 @@ test('session removal hides research immediately, fences late writes and permane
         )
       ).rows,
     ).toHaveLength(0);
-  } finally {
-    db.close();
-  }
+  });
 });

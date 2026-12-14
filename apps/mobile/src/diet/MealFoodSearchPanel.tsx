@@ -140,6 +140,39 @@ export function MealFoodSearchPanel({
       {!inline && !nonEmpty ? (
         <Text style={styles.secondary}>{t('diet.food.searchStartHint')}</Text>
       ) : null}
+      {nonEmpty || !inline || showUtilities ? (
+        <View
+          style={searchStyles.alternatives}
+          testID="diet-food-alternative-actions"
+        >
+          {!inline ? (
+            <Text style={styles.secondary}>
+              {t('diet.food.manualAlternative')}
+            </Text>
+          ) : null}
+          <View style={searchStyles.filters}>
+            {nonEmpty ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => onNameOnly(query.trim())}
+                size="compact"
+                title={t('diet.food.addAsNamed', { name: query.trim() })}
+                variant="text"
+              />
+            ) : null}
+            {!inline || showUtilities ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => onDirect(query.trim())}
+                size="compact"
+                testID="diet-food-search-direct"
+                title={t('diet.food.direct')}
+                variant="secondary"
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {nonEmpty && current === undefined ? (
         <Text style={styles.secondary}>{t('diet.food.searching')}</Text>
       ) : null}
@@ -198,38 +231,6 @@ export function MealFoodSearchPanel({
           </View>
         );
       })}
-      {nonEmpty || !inline || showUtilities ? (
-        <View
-          style={searchStyles.alternatives}
-          testID="diet-food-alternative-actions"
-        >
-          {!inline ? (
-            <Text style={styles.secondary}>
-              {t('diet.food.manualAlternative')}
-            </Text>
-          ) : null}
-          <View style={searchStyles.filters}>
-            {nonEmpty ? (
-              <AppButton
-                disabled={disabled}
-                onPress={() => onNameOnly(query.trim())}
-                size="compact"
-                title={t('diet.food.addAsNamed', { name: query.trim() })}
-                variant="text"
-              />
-            ) : null}
-            {!inline || showUtilities ? (
-              <AppButton
-                disabled={disabled}
-                onPress={() => onDirect(query.trim())}
-                size="compact"
-                title={t('diet.food.direct')}
-                variant="text"
-              />
-            ) : null}
-          </View>
-        </View>
-      ) : null}
     </>
   );
 }

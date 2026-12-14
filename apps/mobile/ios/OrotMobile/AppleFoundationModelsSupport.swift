@@ -49,6 +49,8 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
         }
         if #available(iOS 27.0, *), let modelError = error as? LanguageModelError {
             switch modelError {
+            case .contextSizeExceeded:
+                return appleContextLimitFailure()
             case .refusal, .guardrailViolation:
                 return appleFoundationModelsFailure("SAFETY_REFUSAL", "The selected model declined this request.", nil)
             default: break
@@ -56,6 +58,8 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
         }
         if #available(iOS 26.0, *), let modelError = error as? LanguageModelSession.GenerationError {
             switch modelError {
+            case .exceededContextWindowSize:
+                return appleContextLimitFailure()
             case .refusal, .guardrailViolation:
                 return appleFoundationModelsFailure("SAFETY_REFUSAL", "The selected model declined this request.", nil)
             case .assetsUnavailable:
@@ -72,6 +76,11 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
 }
 
 #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
+    /// Share one closed failure without retaining SDK debug data or token counts.
+    private func appleContextLimitFailure() -> NSError {
+        appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
+    }
+
     /// Preflight is not durable: local assets can disappear during generation.
     /// Do not guess whether this was a download, disablement or storage condition.
     private func appleModelAssetsUnavailable() -> NSError {
