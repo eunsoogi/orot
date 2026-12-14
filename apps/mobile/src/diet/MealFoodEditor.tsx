@@ -24,6 +24,7 @@ import {
 } from './MealFoodEditorSheet';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealFoodSave } from './useMealFoodSave';
+import { useDietFoodSearchPresentation } from './useDietFoodSearchRail';
 
 export function MealFoodEditor({
   meal,
@@ -42,6 +43,8 @@ export function MealFoodEditor({
   const queryInput = useRef<ComponentRef<typeof TextInput>>(null);
   const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   const [panel, setPanel] = useState<Panel | null>(null);
+  const open = searchOpen || panel !== null;
+  const presentation = useDietFoodSearchPresentation(open);
   const { error, setError, saving, pending, persist, manage, write } =
     useMealFoodSave({
       mealId: meal.id,
@@ -50,7 +53,13 @@ export function MealFoodEditor({
       onChanged,
     });
 
+  function dismissSheet() {
+    if (pending.current) return;
+    if (panel && searchOpen) show(null);
+    else finish();
+  }
   function show(next: Panel | null) {
+    if (next) presentation.prepare();
     setError(null);
     setPanel(next);
   }
@@ -112,6 +121,7 @@ export function MealFoodEditor({
       disabled={disabled || saving || full || panel !== null}
       onPress={() => {
         setError(null);
+        presentation.prepare();
         setSearchOpen(true);
       }}
       testID="diet-meal-food-search"
@@ -158,29 +168,21 @@ export function MealFoodEditor({
           {searchAction}
         </View>
       )}
-      {searchOpen || panel ? (
+      {open ? (
         <NavigationModal
           visible
-          onRequestClose={() => {
-            if (pending.current) return;
-            if (panel && searchOpen) show(null);
-            else finish();
-          }}
+          onRequestClose={dismissSheet}
           onShow={() => {
             if (searchOpen && !disabled) queryInput.current?.focus();
           }}
-          presentationStyle="pageSheet"
+          presentationStyle={presentation.style}
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
           <DietEditorSheetSurface
             edgeScrollIndicators
             glassClose
-            glassBack
-            onCancel={() => {
-              if (pending.current) return;
-              if (panel && searchOpen) show(null);
-              else finish();
-            }}
+            glassBack={panel !== null && searchOpen}
+            onCancel={dismissSheet}
             cancelTestID={
               panel ? 'diet-food-editor-back' : 'diet-food-search-close'
             }
