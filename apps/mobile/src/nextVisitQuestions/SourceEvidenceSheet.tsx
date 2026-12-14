@@ -22,12 +22,6 @@ export function SourceEvidenceSheet<
   TReference extends NextVisitEvidenceReference,
 >({ reference, theme, onClose }: SourceEvidenceSheetProps<TReference>) {
   const styles = createEvidenceStyles(theme);
-  const time = reference?.effectiveTime
-    ? formatEvidenceTime(reference.effectiveTime)
-    : copy.evidence.noDate;
-  const documentLabel = reference
-    ? documentCitationLabel(reference)
-    : undefined;
 
   return (
     <NavigationModal
@@ -46,11 +40,9 @@ export function SourceEvidenceSheet<
                 {copy.evidence.heading}
               </Text>
               <Text style={textStyle(theme)}>
-                {sourceLabel(reference.sourceKind)} · {time}
+                {documentCitationLabel(reference) ??
+                  genericSourceLabel(reference)}
               </Text>
-              {documentLabel ? (
-                <Text style={textStyle(theme)}>{documentLabel}</Text>
-              ) : null}
               <Text style={textStyle(theme)}>
                 {reviewStateLabel(reference.reviewState)}
               </Text>
@@ -119,6 +111,13 @@ function textStyle(theme: NextVisitQuestionsTheme, heading = false) {
       : theme.tokens.typography.weights.regular,
     lineHeight: theme.tokens.typography.sizes.body * 1.45,
   } as const;
+}
+
+function genericSourceLabel(reference: NextVisitEvidenceReference): string {
+  const time = reference.effectiveTime
+    ? formatEvidenceTime(reference.effectiveTime)
+    : copy.evidence.noDate;
+  return `${sourceLabel(reference.sourceKind)} · ${time}`;
 }
 
 function sourceLabel(kind: NextVisitEvidenceReference['sourceKind']): string {
