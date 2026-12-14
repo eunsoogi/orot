@@ -1,48 +1,18 @@
-import {
-  providerSuccess,
-  type LanguageModelRequest,
-  type LanguageModelResponse,
-  type JsonValue,
-} from '@orot/model-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { runVisitQuestionWorkflow } from '../workflow';
-import {
-  periodWindow,
-  visitHealthFixture,
-} from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testing/healthContextFixture';
 import { selectedOption } from '../testing/workflowFixtures';
+import { complete, lookup } from '../testing/portableRevisionReplies';
 import { workflowOptions } from '../../../diseaseHypotheses/taskTestSupport';
 
-function complete(structuredOutput: JsonValue) {
-  return providerSuccess<LanguageModelResponse>({
-    text: '',
-    structuredOutput,
-    toolCalls: [],
-    finishReason: 'complete',
-  });
-}
-function lookup(id: string, topic: string) {
-  return providerSuccess<LanguageModelResponse>({
-    text: '',
-    toolCalls: [
-      {
-        id,
-        name: 'local-health-context',
-        arguments: {
-          topics: [topic],
-          period: { mode: 'explicit', window: periodWindow },
-        },
-      },
-    ],
-    finishReason: 'tool_calls',
-  });
-}
 test.each([
   'ready',
   'bad-decision',
   'cancel',
   'stale',
   'next-lookup',
+  'next-lookup-fits',
   'known-small-context',
   'correction',
   'repeated-malformed',
@@ -65,7 +35,7 @@ test.each([
         capabilities: {
           ...provider.capabilities,
           ...(mode === 'known-small-context'
-            ? { contextWindowTokens: 7000 }
+            ? { contextWindowTokens: 6100 }
             : {}),
           toolCalling: true,
           structuredOutput: true,
@@ -106,8 +76,16 @@ test.each([
                 decision: 'ready_to_finalize',
                 extra: 'unknown',
               });
-            if (mode === 'next-lookup' && requests.length === 2)
-              return lookup('second-period', 'sleep');
+            if (
+              (mode === 'next-lookup' || mode === 'next-lookup-fits') &&
+              requests.length === 2
+            )
+              return lookup(
+                mode === 'next-lookup'
+                  ? 'second-period-' + 'r'.repeat(700)
+                  : 'second-period',
+                'sleep',
+              );
             return complete({ decision: 'ready_to_finalize' });
           }
           expect(request.tools).toBeUndefined();
@@ -124,11 +102,11 @@ test.each([
               type: 'result',
               citations: null,
               ...(mode === 'correction-over-budget'
-                ? { value: '!'.repeat(900) }
+                ? { value: '!'.repeat(1700) }
                 : {}),
             });
           }
-          if (requests.length === 4)
+          if (requests.length === 4 && mode.startsWith('correction'))
             expect(
               request.messages.some(
                 message =>
@@ -197,8 +175,14 @@ test.each([
       providerOptions: [selected.option],
       observer: { onToolEvent: event => events.push(event) },
     });
-    if (mode === 'ready' || mode === 'correction') {
+    if (
+      mode === 'ready' ||
+      mode === 'correction' ||
+      mode === 'next-lookup-fits'
+    ) {
       expect(requests).toHaveLength(mode === 'ready' ? 3 : 4);
+      if (mode === 'next-lookup-fits')
+        expect(events.filter(e => e.status === 'completed')).toHaveLength(2);
       if (result.status !== 'ready')
         throw new Error('Expected scoped questions');
       expect(result.questions).toHaveLength(2);

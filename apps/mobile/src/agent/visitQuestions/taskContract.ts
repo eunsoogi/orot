@@ -1,3 +1,4 @@
+import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
 import { QUESTION_DECISION_RELEVANCE_REASON } from './questionDecisionRelevance';
 import type { JsonValue, LanguageModelMessage } from '@orot/model-runtime';
 import { hasUnsupportedDateOrValue } from './questionFacts';
@@ -128,7 +129,7 @@ export function createVisitQuestionTaskResponder() {
         asQuestionObject(value)?.status === 'suggestions'
       );
     },
-    systemPrompt: visitQuestionSystemPrompt,
+    systemPrompt: `${visitQuestionSystemPrompt} ${observedRecordAnswerPolicy}`,
     resultSchema: visitQuestionResultSchema,
     createResultSchema: createVisitSelectionResultSchema,
     /** Streams only evidence-supported, clinically safe copy without exposing the evidence envelope. */
