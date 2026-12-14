@@ -7,7 +7,7 @@ final class LiveResponsesToolBridge {
 
     private let admission: LiveResponsesAdmission
     private let registry: LiveNativeToolRegistry
-    private let discard: () -> Void
+    private let discard: () -> Void; private let attribution: LiveContinuationAudioAttribution?
     private let sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)?
     private var owner: Owner?
     private var delegation: (id: String, response: String, offset: Int, timestamp: DispatchTime?)?
@@ -23,9 +23,10 @@ final class LiveResponsesToolBridge {
     private var emptyTerminal = false, approvalSettled = false, retired = false
     private var cancel: (() -> Void)?
     init(admission: LiveResponsesAdmission, registry: LiveNativeToolRegistry,
+         attribution: LiveContinuationAudioAttribution? = nil,
          sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, discard: @escaping () -> Void)
     {
-        self.admission = admission; self.registry = registry; self.sendBatch = sendBatch; self.discard = discard
+        self.admission = admission; self.registry = registry; self.attribution = attribution; self.sendBatch = sendBatch; self.discard = discard
         indexed = admission.serialV3 != nil && admission.canQueueProofBatch && sendBatch != nil ? .init() : nil
     }
 
@@ -41,8 +42,7 @@ final class LiveResponsesToolBridge {
         received.removeAll(); indexed = nil
         let stop = cancel
         cancel = nil
-        stop?()
-        discard()
+        stop?(); discard(); attribution?.retire()
     }
 
     /// Keep the admitted V3 session only for a clean round or an exactly unsent challenge.
@@ -53,7 +53,7 @@ final class LiveResponsesToolBridge {
             guard serial.allowsFreshSpeech(emptyTerminal) ||
                 pending.first.map({ admission.supersedeUnsentRound?($0) == true }) == true else { return false }
             interruptedRounds.mutedDelegationID = delegation.id
-            self.delegation = nil; incomingContinuation = nil; cancel = nil
+            self.delegation = nil; incomingContinuation = nil; cancel = nil; attribution?.retire()
             resetRound()
             emptyTerminal = true
         }
@@ -117,7 +117,7 @@ final class LiveResponsesToolBridge {
         {
             if let request = pending.first, admission.supersedeUnsentRound?(request) == true {
                 interruptedRounds.retiredBySpeech = (delegation.id, delegation.response)
-                self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true
+                self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true; attribution?.retire()
             } else {
                 retire()
             }
@@ -133,7 +133,7 @@ final class LiveResponsesToolBridge {
             guard serial.resume(owner, delegation.id, response)
             else { retire(); return }
             self.delegation = (delegation.id, response, delegation.offset, LiveManagedToolLatency.start())
-            incomingContinuation = issuedContinuation
+            incomingContinuation = issuedContinuation; attribution?.observeResponseCreated(delegationID: delegation.id, continuationID: issuedContinuation, responseID: response)
             resetRound()
             created = true
             return
@@ -216,8 +216,8 @@ final class LiveResponsesToolBridge {
                 return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current() && cycle == expectedCycle && pending == expected
             }
             guard permitted() else { retire(); return }
-            let continuation = UUID().uuidString
-            issuedContinuation = admission.serialV3 == nil ? nil : continuation
+            let continuation = UUID().uuidString; issuedContinuation = admission.serialV3 == nil ? nil : continuation
+            attribution?.beginContinuationIfPresent(delegationID: pending.first?.delegationID, continuationID: issuedContinuation)
             if results.count != 1 {
                 guard admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation,
                                                 current: permitted, send: sendBatch) else { retire(); return }

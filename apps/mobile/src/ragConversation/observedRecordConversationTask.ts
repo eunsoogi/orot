@@ -1,4 +1,4 @@
-import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
+import { historicalObservedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
 
@@ -19,6 +19,6 @@ export function withObservedRecordAnswers(
         'Keep exact evidence and citation requirements. ',
       ) +
       ' ' +
-      observedRecordAnswerPolicy,
+      historicalObservedRecordAnswerPolicy,
   };
 }
