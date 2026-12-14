@@ -74,7 +74,11 @@ export function useMealPhotoFiles(
 }
 
 export type MealPhotoDisplayStamp =
-  | { readonly status: 'ready'; readonly stamped: string }
+  | {
+      readonly status: 'ready';
+      readonly stamped: string;
+      readonly version?: string;
+    }
   | { readonly status: 'preparing' | 'missing' | 'failed' };
 
 /**
@@ -106,9 +110,15 @@ export function MealPhotoView({
       ? stamp.stamped
       : undefined
     : files?.[variant];
-  // A load failure belongs to one URI; a new lookup result gets a fresh attempt.
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const failed = uri !== undefined && failedUri === uri;
+  // Native stamped variants can keep the same URI when the saved meal time changes.
+  const imageRevision =
+    uri &&
+    JSON.stringify([uri, stamp?.status === 'ready' ? stamp.version : null]);
+  const currentImageRevision = useRef(imageRevision);
+  currentImageRevision.current = imageRevision;
+  const [failedRevision, setFailedRevision] = useState<string | null>(null);
+  const failed =
+    imageRevision !== undefined && failedRevision === imageRevision;
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
@@ -129,8 +139,10 @@ export function MealPhotoView({
     <View style={[styles.frame, style]} testID={testID}>
       <Image
         accessibilityIgnoresInvertColors
+        key={imageRevision}
         onError={() => {
-          setFailedUri(uri);
+          if (currentImageRevision.current !== imageRevision) return;
+          setFailedRevision(imageRevision ?? null);
           onError?.();
         }}
         resizeMode={resizeMode}
