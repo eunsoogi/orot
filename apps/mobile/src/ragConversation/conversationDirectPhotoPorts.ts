@@ -7,7 +7,7 @@ import { optionalMedicalDocumentImportModule } from '../medicalDocuments/medical
 import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
-import { readChatGPTConsentCredential } from '../providers/chatGPTConsentIdentity';
+import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';
 
 /** The dedicated system picker returns only normalized JPEG data for the selected image. */
 export const conversationDirectPhotoPorts = {
@@ -40,15 +40,17 @@ export const conversationDirectPhotoPorts = {
     const selection = providerSelectionStore.liveWitness();
     const revision = consentRevision();
     if (!selection || !canReuseConsent()) return null;
-    const credential = await readChatGPTConsentCredential();
+    const selected = await resolveSelectedAiProvider();
+    if (!selection() || selected.status !== 'ready') return null;
+    // Observe only the recipient selected for this photo.
+    const credential = await settingsConsentCredential(selected.provider.id);
     if (!credential || !selection()) return null;
     const current = () =>
       selection() &&
       credential.isCurrent() &&
       canReuseConsent() &&
       consentRevision() === revision;
-    const selected = await resolveSelectedAiProvider();
-    if (!current() || selected.status !== 'ready') return null;
+    if (!current()) return null;
     return {
       selected,
       current,

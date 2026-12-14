@@ -19,7 +19,10 @@ import {
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
 import { conversationSettingsPermissions } from './conversationSettingsPermissions';
-import { providerSupportsApiKeyFeature } from '../../providers/apiKey/apiKeyProviderRegistry';
+import {
+  apiKeyProviderDescriptor,
+  providerSupportsApiKeyFeature,
+} from '../../providers/apiKey/apiKeyProviderRegistry';
 
 /** Changing a declared boundary requires explicit settings consent again. This catalog
  * describes possible permissions; it does not enable a recipient or create a grant. */
@@ -96,7 +99,10 @@ export function settingsPermissionsForFeature(
 ): readonly SettingsConsentPermission[] {
   const values =
     feature === 'conversation'
-      ? reviewedDirectPhoto && providerId?.startsWith('chatgpt-plan:')
+      ? reviewedDirectPhoto &&
+        providerId &&
+        (providerId.startsWith('chatgpt-plan:') ||
+          apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
         ? [...conversationSettingsPermissions, directPhotoPermission]
         : conversationSettingsPermissions
       : feature === 'calendar'

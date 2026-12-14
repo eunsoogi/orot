@@ -42,7 +42,10 @@ function valid(reference: EvidenceReference, destination: Destination) {
       sequence > 0 &&
       typeof at === 'string' &&
       Number.isFinite(Date.parse(at)) &&
-      locator.provider === 'ChatGPT web search' &&
+      // Accept any non-empty recorded search provider name, including legacy ChatGPT snapshots.
+      typeof locator.provider === 'string' &&
+      locator.provider.trim().length > 0 &&
+      locator.provider.length <= 256 &&
       locator.revisionBasis === 'retrieval_snapshot' &&
       reference.sourceRevision === `retrieved:${at}` &&
       reference.evidenceRevision === `snapshot:${at}:${sequence}`

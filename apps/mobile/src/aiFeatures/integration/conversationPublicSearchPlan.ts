@@ -81,7 +81,12 @@ export async function conversationPublicSearchPlan(input: {
         ? { toolId: lookup.tool.id, input: lookup.input(input.question) }
         : undefined,
     get currentSearch() {
-      return { status };
+      return {
+        status,
+        ...(status === 'unavailable' && input.external.keySearchUnavailable
+          ? { keySearchUnavailable: true }
+          : {}),
+      };
     },
     // This display-only status never authorizes a query or substitutes for its retained evidence.
     onInitialSearchStatus(
