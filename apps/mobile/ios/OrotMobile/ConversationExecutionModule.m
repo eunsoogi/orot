@@ -6,6 +6,10 @@
 #if (defined(OROT_LITERT_PRODUCT_SETUP) && defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) &&            \
      defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||                                                  \
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
+RCT_EXTERN_METHOD(isPreparedOrdinaryLocalModel : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(selectPreparedOrdinaryLocalModel : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(openOrdinaryLocalText : (NSString *)correlation resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSString *)token text : (

@@ -15,7 +15,7 @@ final class LocalMedGemmaSettingsStatus: NSObject {
         private var literatureSender: LocalMedGemmaLiteratureConsentSender?
     #endif
 
-    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
         private let ordinaryChoiceButton = UIButton(type: .system)
         private var ordinarySelection: LocalMedGemmaOrdinarySettingsSelection?
     #endif
@@ -36,7 +36,7 @@ final class LocalMedGemmaSettingsStatus: NSObject {
         button.configuration = configuration
         configureAction(button)
         let stack = UIStackView(arrangedSubviews: [status, button])
-        #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+        #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
             #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
                 let title = String(localized: "Select MedGemma 2 for literature search")
                 let selectedTitle = String(localized: "MedGemma 2 selected for literature search")
@@ -135,7 +135,7 @@ final class LocalMedGemmaSettingsStatus: NSObject {
     }
 
     func display(_ state: LocalPreparationState) {
-        #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+        #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
             let selectable: Bool = if case .prepared = state {
                 LocalMedGemmaOrdinaryRuntime.explicitSelectionLinkageVerified
             } else {
@@ -191,7 +191,7 @@ final class LocalMedGemmaSettingsStatus: NSObject {
             status.text = String(localized: "Model prepared on this device. Your selected model has not changed.")
             button.configuration?.title = String(localized: "Prepared")
             button.isEnabled = false
-            #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+            #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
                 ordinarySelection?.refreshSelection()
             #endif
         }

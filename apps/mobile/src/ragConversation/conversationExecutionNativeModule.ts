@@ -3,6 +3,8 @@ import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 type NativeExecution = {
+  isPreparedOrdinaryLocalModel?(): Promise<boolean>;
+  selectPreparedOrdinaryLocalModel?(): Promise<boolean>;
   openOrdinaryLocalText?(correlation: string): Promise<unknown>;
   runOrdinaryLocalText?(
     correlation: string,

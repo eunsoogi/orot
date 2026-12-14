@@ -28,10 +28,10 @@ final class ConversationExecutionModule: RCTEventEmitter {
     override func supportedEvents() -> [String]! {
         ["ConversationExecutionChanged"]
     }
-
     override func startObserving() {
         listening = true
         let center = NotificationCenter.default
+        observers.append(observeLocalMedGemmaPreparation { [weak self] in self?.publish(["kind": "ordinaryLocalPreparationChanged"]) })
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, !requests.isEmpty else { return }
             pauseWarnings.removeAll()

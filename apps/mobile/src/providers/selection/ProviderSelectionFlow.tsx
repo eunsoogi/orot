@@ -1,3 +1,7 @@
+import {
+  ordinarySettingsRequirements,
+  usePreparedMedGemmaSettingsOption,
+} from './usePreparedMedGemmaSettingsOption';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadPrivateCloudComputeOption } from './privateCloudCompute';
@@ -24,7 +28,6 @@ import type {
   ProviderSelectionPresentation,
   ProviderSelectionStore,
 } from './types';
-
 interface ProviderSelectionFlowProps {
   readonly localModelPreparation?: ReactNode;
   readonly presentation?: ProviderSelectionPresentation;
@@ -211,9 +214,12 @@ export default function ProviderSelectionFlow({
     onOpenAccounts,
   };
 
+  const localModel = usePreparedMedGemmaSettingsOption(
+    presentation === 'settings-provider' && localModelPreparation != null,
+  );
   const screenOptions = useMemo(
-    () => [...options, ...(pccOption ? [pccOption] : []), ...apiKeyOptions],
-    [options, pccOption, apiKeyOptions],
+    () => [options, localModel ?? [], pccOption ?? [], apiKeyOptions].flat(),
+    [options, localModel, pccOption, apiKeyOptions],
   );
   return (
     <ProviderSelectionFlowShell
@@ -232,7 +238,11 @@ export default function ProviderSelectionFlow({
         onSelectionCommitted={onSelectionCommitted}
         cachedOptions={cachedOptions}
         options={screenOptions}
-        requirements={visitRecommendationRequirements}
+        requirements={
+          presentation === 'settings-provider'
+            ? ordinarySettingsRequirements
+            : visitRecommendationRequirements
+        }
         selectionStore={selectionStore}
       />
     </ProviderSelectionFlowShell>

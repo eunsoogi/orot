@@ -1,3 +1,4 @@
+import { RetainedSettingsPreparation } from './RetainedSettingsPreparation';
 import { t } from '../../i18n';
 import { ProviderSelectionHeading } from './ProviderSelectionHeading';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
@@ -231,15 +232,16 @@ export default function ProviderSelectionScreen({
             />
           ) : null}
         </ModelSelectionTabs>
-        {presentation === 'settings-provider' && !pendingOption && !saving
-          ? localModelPreparation
-          : null}
+        {presentation === 'settings-provider' && (
+          <RetainedSettingsPreparation
+            content={localModelPreparation}
+            suspended={!!pendingOption || saving}
+          />
+        )}
       </ScrollView>
       {disclosureSheet}
     </View>
   );
-  // Select the same native usable region as the Settings tab before measuring
-  // whether this page can borrow the full-width scroll-indicator lane.
   return isSettings ? (
     <AdaptiveColumns primary={screen} testID="settings-provider-columns" />
   ) : (

@@ -8,6 +8,7 @@ final class LocalMedGemmaSettingsControl: UIView {
     private let presentation = LocalMedGemmaSettingsStatus()
     private let inventory = LocalMedGemmaInventorySchedule()
     private var state: LocalPreparationState = .unavailable
+    var preparedForStandardChoice: Bool { if case .prepared = state { true } else { false } }
     private var pending: Review?
     private lazy var accepted = LocalMedGemmaSettingsAcceptedWork<Review>(hooks: .init(
         id: { $0.context.id }, isRetired: { $0.context.binding.isRetired },
@@ -23,27 +24,7 @@ final class LocalMedGemmaSettingsControl: UIView {
         setStatus: { [weak self] in self?.presentation.setStatus($0) },
         setActionTitle: { [weak self] in self?.presentation.setActionTitle($0) },
     ))
-    @MainActor
-    private final class Review {
-        struct Context {
-            let id: UUID
-            let intent: SetupIntent
-            let anchor: WindowPresentationAnchor
-            let scene: UIWindowScene
-            let root: UIViewController
-            let sheet: LocalMedGemmaReviewSheetHandle
-            let binding: LocalMedGemmaSettingsRetirement.Binding
-            let deadline: TimeInterval
-        }
-
-        let context: Context
-        var presented = false
-        let schedule = LocalMedGemmaReviewSchedule()
-
-        init(_ context: Context) {
-            self.context = context
-        }
-    }
+    private typealias Review = LocalMedGemmaSettingsReview
 
     init(bridge: LocalMedGemmaSettingsRetirement.Bridge) {
         self.bridge = bridge
@@ -77,6 +58,7 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        if window != nil { LocalMedGemmaStandardSettingsHost.mount(self) }
         inventory.foreground.bind(window: window) { [weak self] in self?.refreshPreparationState() }
         refreshPreparationState()
     }
@@ -225,8 +207,11 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private func display(_ state: LocalPreparationState) {
+        let wasPrepared: Bool = if case .prepared = self.state { true } else { false }
         self.state = state
         presentation.display(state)
+        let isPrepared: Bool = if case .prepared = state { true } else { false }
+        if wasPrepared != isPrepared { LocalMedGemmaStandardSettingsHost.changed(self) }
     }
 
     @objc func bindLiteratureConsentSender(_ sender: LocalMedGemmaLiteratureConsentSender?) {
@@ -234,6 +219,7 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private func cancelCurrent() {
+        LocalMedGemmaStandardSettingsHost.retire(self)
         inventory.stop()
         presentation.retireLiteratureReview()
         if let id = pending?.context.id {
