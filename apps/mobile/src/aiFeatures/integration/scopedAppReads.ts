@@ -1,4 +1,5 @@
 import type {
+  EvidenceSearchRequest,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
@@ -20,6 +21,35 @@ const policies = new Map<string, Kind>([
   [appDataReads.personalSource, 'personal_record'],
   [appDataReads.memorySource, 'reviewed_memory'],
 ]);
+
+function withinSourceIds(
+  requested: EvidenceSearchRequest['allowedScope']['sourceIds'],
+  allowed: EvidenceSearchRequest['allowedScope']['sourceIds'],
+) {
+  return (
+    !allowed ||
+    (Array.isArray(requested) && requested.every(id => allowed.includes(id)))
+  );
+}
+
+function withinTimeRange(
+  requested: EvidenceSearchRequest['allowedScope']['timeRange'],
+  allowed: EvidenceSearchRequest['allowedScope']['timeRange'],
+) {
+  if (!requested) return !allowed;
+  const from = Date.parse(requested.fromInclusive);
+  const to = Date.parse(requested.toExclusive);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) return false;
+  if (!allowed) return true;
+  const allowedFrom = Date.parse(allowed.fromInclusive);
+  const allowedTo = Date.parse(allowed.toExclusive);
+  return (
+    Number.isFinite(allowedFrom) &&
+    Number.isFinite(allowedTo) &&
+    from >= allowedFrom &&
+    to <= allowedTo
+  );
+}
 
 // A parent result and its underlying record are separate capabilities.
 // This is an upper bound on local retrieval, never approval to transmit it.
@@ -124,10 +154,16 @@ export function bindScopedAppReads(
           request.allowedScope.sourceKinds.every(source =>
             execution.allowedScope.sourceKinds.includes(source),
           ) &&
-          stableJson(request.allowedScope.sourceIds) ===
-            stableJson(execution.allowedScope.sourceIds) &&
-          stableJson(request.allowedScope.timeRange) ===
-            stableJson(execution.allowedScope.timeRange) &&
+          // Narrowing sourceIds/timeRange inside execution.allowedScope is allowed;
+          // omitting or widening an execution bound is rejected.
+          withinSourceIds(
+            request.allowedScope.sourceIds,
+            execution.allowedScope.sourceIds,
+          ) &&
+          withinTimeRange(
+            request.allowedScope.timeRange,
+            execution.allowedScope.timeRange,
+          ) &&
           tool.id === name &&
           tool.search === search &&
           admitted(owner, tool, kind, needsParent);

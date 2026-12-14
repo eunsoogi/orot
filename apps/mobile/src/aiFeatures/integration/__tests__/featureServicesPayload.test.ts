@@ -36,7 +36,7 @@ it('keeps oversized local evidence out of disease, RAG, and tool payloads', asyn
     ) => {
       const signal = invocation.signal ?? new AbortController().signal;
       ragToolResult = await options.workflow.tools[1]!.search({
-        operationRunId: 'oversize-test',
+        operationRunId: options.workflow.execution.operationRunId,
         operationKey: 'tool-1',
         input: { query: options.question },
         allowedScope: { sourceKinds: ['reviewed_memory'] },
@@ -77,7 +77,7 @@ it('keeps oversized local evidence out of disease, RAG, and tool payloads', asyn
   if (!memoryTool)
     throw new Error('Expected the local reviewed-memory search.');
   const toolResult = await memoryTool.search({
-    operationRunId: 'tool-run',
+    operationRunId: diseaseOptions!.execution.operationRunId,
     operationKey: 'oversized-memory-query',
     input: { query: '기억 내용' },
     allowedScope: { sourceKinds: ['reviewed_memory'] },

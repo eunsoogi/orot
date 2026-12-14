@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../../ui/confirmDialog';
 import { appDataReads as r } from '../../conversationTools/appDataReads';
 import { t } from '../../i18n';
 import type { DailyLinkName } from './dailyLinkedSource';
@@ -22,26 +22,19 @@ const labels = {
   [r.personalSource]: 'dailyReport.link.personalSource',
   [r.memorySource]: 'dailyReport.link.memorySource',
 } as const;
-export function askDailyLink(
+export async function askDailyLink(
   name: DailyLinkName,
   signal: AbortSignal,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    if (signal.aborted) return resolve(false);
-    const finish = (ok: boolean) => {
-      signal.removeEventListener('abort', deny);
-      resolve(ok && !signal.aborted);
-    };
-    const deny = () => finish(false);
-    signal.addEventListener('abort', deny, { once: true });
-    Alert.alert(
-      t('dailyReport.link.title'),
-      t('dailyReport.link.detail', { source: t(labels[name]) }),
-      [
-        { text: t('dailyReport.link.deny'), style: 'cancel', onPress: deny },
-        { text: t('dailyReport.link.allow'), onPress: () => finish(true) },
-      ],
-      { cancelable: true, onDismiss: deny },
-    );
-  });
+  try {
+    return await confirmDialog({
+      title: t('dailyReport.link.title'),
+      message: t('dailyReport.link.detail', { source: t(labels[name]) }),
+      cancelLabel: t('dailyReport.link.deny'),
+      confirmLabel: t('dailyReport.link.allow'),
+      signal,
+    });
+  } catch {
+    return false;
+  }
 }

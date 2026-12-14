@@ -103,21 +103,42 @@ describe.each(cases)('%s', (id, kind) => {
       fromInclusive: '2030-01-01T00:00:00Z',
       toExclusive: '2030-01-02T00:00:00Z',
     };
-    const [limited] = bindScopedAppReads({
-      ...owner,
-      execution: {
-        ...owner.execution,
-        allowedScope: { ...owner.execution.allowedScope, timeRange: range },
-      },
-    });
-    await expect(limited!.search(request)).rejects.toThrow();
+    const withScope = (extra: Partial<EvidenceSearchRequest['allowedScope']>) =>
+      bindScopedAppReads({
+        ...owner,
+        execution: {
+          ...owner.execution,
+          allowedScope: { ...owner.execution.allowedScope, ...extra },
+        },
+      })[0]!;
+    const limited = withScope({ timeRange: range });
+    const scopedSources = withScope({ sourceIds: ['a', 'b'] });
+    const subRange = {
+      fromInclusive: '2030-01-01T01:00:00Z',
+      toExclusive: '2030-01-01T02:00:00Z',
+    };
+    await expect(limited.search(request)).rejects.toThrow();
     expect(search).not.toHaveBeenCalled();
     await expect(
-      limited!.search({
+      limited.search({
         ...request,
         allowedScope: { ...request.allowedScope, timeRange: range },
       }),
     ).rejects.toThrow('references retired');
+    await expect(scopedSources.search(request)).rejects.toThrow('unavailable');
+    await expect(
+      scopedSources.search({
+        ...request,
+        allowedScope: { ...request.allowedScope, sourceIds: ['a', 'c'] },
+      }),
+    ).rejects.toThrow('unavailable');
+    batch.items[0]!.effectiveTime = '2030-01-01T01:30:00Z';
+    await expect(
+      limited.search({
+        ...request,
+        allowedScope: { ...request.allowedScope, timeRange: subRange },
+      }),
+    ).resolves.toEqual(batch);
     batch.items[0]!.sourceKind = 'external_medical';
     await expect(read().search(request)).rejects.toThrow('references retired');
   });
