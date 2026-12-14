@@ -5,21 +5,70 @@
     /// Identity is this exact native object, not a model call label or JS Boolean.
     @MainActor
     final class ComposerLocalHeartRateOffer {
-        let period: DateInterval
+        struct LocalQueryBound {
+            let key: String
+            let offsetSeconds: Int64
+            let fraction: String
+
+            init?(_ key: String) {
+                let bytes = Array(key.utf8)
+                // The storage format sorts exact decimal fractions without
+                // rounding them through Foundation Date or floating point.
+                guard (14 ... 38).contains(bytes.count), bytes[12] == 46, bytes.last == 33,
+                      bytes.prefix(12).allSatisfy({ (48 ... 57).contains($0) }),
+                      let seconds = Int64(String(decoding: bytes.prefix(12), as: UTF8.self))
+                else { return nil }
+                let fraction = bytes[13 ..< (bytes.count - 1)]
+                guard fraction.allSatisfy({ (48 ... 57).contains($0) }), fraction.last != 48
+                else { return nil }
+                self.key = key
+                offsetSeconds = seconds
+                self.fraction = String(decoding: fraction, as: UTF8.self)
+            }
+
+            var displaySecond: Date {
+                Date(timeIntervalSince1970: TimeInterval(offsetSeconds - 100_000_000_000))
+            }
+        }
+
+        let lower: LocalQueryBound
+        let upper: LocalQueryBound
         let timeZone: TimeZone
         private let current: @MainActor () -> Bool
 
-        init?(period: DateInterval, timeZone: TimeZone, current: @escaping @MainActor () -> Bool) {
-            guard period.duration.isFinite, period.duration > 0,
-                  period.start.timeIntervalSince1970.isFinite,
-                  period.end.timeIntervalSince1970.isFinite
+        init?(lowerKey: String, upperKey: String, timeZone: TimeZone, current: @escaping @MainActor () -> Bool) {
+            guard let lower = LocalQueryBound(lowerKey), let upper = LocalQueryBound(upperKey),
+                  lower.key < upper.key,
+                  upper.offsetSeconds - lower.offsetSeconds <= 31 * 86400,
+                  upper.offsetSeconds - lower.offsetSeconds != 31 * 86400 ||
+                  upper.fraction <= lower.fraction
             else { return nil }
-            self.period = period
+            self.lower = lower
+            self.upper = upper
             self.timeZone = timeZone
             self.current = current
         }
 
         func isCurrent() -> Bool { current() }
+
+        func displayRange() -> String {
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .medium
+            formatter.timeZone = timeZone
+            func render(_ bound: LocalQueryBound) -> String {
+                let date = bound.displaySecond
+                let whole = formatter.string(from: date)
+                let offset = timeZone.secondsFromGMT(for: date)
+                let magnitude = abs(offset)
+                let zone = String(format: "UTC%@%02d:%02d:%02d",
+                                  offset < 0 ? "-" : "+", magnitude / 3600,
+                                  magnitude / 60 % 60, magnitude % 60)
+                let fraction = bound.fraction.isEmpty ? "" : " (+0." + bound.fraction + " s)"
+                return whole + fraction + " " + zone
+            }
+            return render(lower) + " → " + render(upper) + " (" + timeZone.identifier + ")"
+        }
     }
 
     /// Created only by the owned UIKit approval action. This is permission
@@ -30,18 +79,27 @@
         private let originalIsCurrent: @MainActor () -> Bool
         private let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         private var consumed = false
+        private var revoked = false
+        private let didConsume: @MainActor () -> Void
 
-        fileprivate init(offer: ComposerLocalHeartRateOffer, originalIsCurrent: @escaping @MainActor () -> Bool) {
+        fileprivate init(offer: ComposerLocalHeartRateOffer,
+                         originalIsCurrent: @escaping @MainActor () -> Bool,
+                         didConsume: @escaping @MainActor () -> Void)
+        {
             self.offer = offer
             self.originalIsCurrent = originalIsCurrent
+            self.didConsume = didConsume
         }
 
+        fileprivate func revoke() { revoked = true }
+
         func consume(for exactOffer: ComposerLocalHeartRateOffer) -> Bool {
-            guard !consumed, exactOffer === offer, ContinuousClock.now < deadline,
+            guard !consumed, !revoked, exactOffer === offer, ContinuousClock.now < deadline,
                   UIApplication.shared.isProtectedDataAvailable,
                   originalIsCurrent(), offer.isCurrent()
             else { return false }
             consumed = true
+            didConsume()
             return true
         }
     }
@@ -57,6 +115,7 @@
         private var observers: [NSObjectProtocol] = []
         private var expiry: Task<Void, Never>?
         private weak var alert: UIAlertController?
+        private weak var issued: ComposerApprovedHeartRateRead?
 
         init(offer: ComposerLocalHeartRateOffer, anchor: WindowPresentationAnchor,
              originalIsCurrent: @escaping @MainActor () -> Bool,
@@ -67,6 +126,8 @@
             self.originalIsCurrent = originalIsCurrent
             self.completion = completion
         }
+
+        deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
 
         var ownedController: UIViewController? {
             guard let alert,
@@ -80,11 +141,7 @@
                   UIApplication.shared.isProtectedDataAvailable, offer.isCurrent()
             else { retire(); return }
 
-            let formatter = DateIntervalFormatter()
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-            formatter.timeZone = offer.timeZone
-            let period = formatter.string(from: offer.period.start, to: offer.period.end)
+            let period = offer.displayRange()
             let controller = UIAlertController(
                 title: String(localized: "Allow this heart rate lookup?"),
                 message: String(localized: "MedGemma will read your average heart rate on this device for this request.") + "\n\n" + period,
@@ -100,7 +157,12 @@
                       UIApplication.shared.isProtectedDataAvailable,
                       self.originalIsCurrent(), self.offer.isCurrent()
                 else { self?.retire(); return }
-                let approved = ComposerApprovedHeartRateRead(offer: self.offer, originalIsCurrent: self.originalIsCurrent)
+                let approved = ComposerApprovedHeartRateRead(
+                    offer: self.offer,
+                    originalIsCurrent: self.originalIsCurrent,
+                    didConsume: { [weak self] in self?.stopObserving() },
+                )
+                self.issued = approved
                 self.finish(approved, dismiss: false)
             })
             for name in [UIApplication.willResignActiveNotification,
@@ -119,15 +181,25 @@
             }
         }
 
-        func retire() { finish(nil, dismiss: true) }
+        func retire() {
+            // Approval can precede the native read. A lock or background/foreground
+            // transition in that gap invalidates it, even when the scene returns.
+            issued?.revoke()
+            stopObserving()
+            finish(nil, dismiss: true)
+        }
 
-        private func finish(_ outcome: ComposerApprovedHeartRateRead?, dismiss: Bool) {
-            guard let complete = completion else { return }
-            completion = nil
+        private func stopObserving() {
             expiry?.cancel()
             expiry = nil
             observers.forEach { NotificationCenter.default.removeObserver($0) }
             observers.removeAll()
+        }
+
+        private func finish(_ outcome: ComposerApprovedHeartRateRead?, dismiss: Bool) {
+            guard let complete = completion else { return }
+            completion = nil
+            if outcome == nil { stopObserving() }
             if dismiss, let alert, anchor.presentationRelationshipMatches(alert) {
                 alert.dismiss(animated: false)
             }
