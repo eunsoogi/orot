@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -6,6 +7,10 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Button, Text, View } from 'react-native';
 import { t } from '../../i18n';
+import {
+  assertCompletedReviewFocus,
+  assertPendingReviewStatus,
+} from '../testSupport/liveConsentStatusAssertions';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';
 import * as liveSettings from '../liveResponsesSettings';
@@ -19,6 +24,25 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+// RNTL has no iOS Pressable handle. Keep the real control and substitute
+// that native handle only, by the rendered button's test ID.
+jest.mock('../../layout/AppButton', () => {
+  const React = require('react') as typeof import('react');
+  const actual = jest.requireActual<typeof import('../../layout/AppButton')>(
+    '../../layout/AppButton',
+  );
+  return {
+    ...actual,
+    AppButton({ ref, ...props }: Parameters<typeof actual.AppButton>[0]) {
+      React.useImperativeHandle(
+        ref,
+        () => ({ testID: props.testID }) as never,
+        [props.testID],
+      );
+      return React.createElement(actual.AppButton, props);
+    },
+  };
+});
 jest.mock('../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));
@@ -160,7 +184,9 @@ test('turning tools off confirms, revokes, announces and keeps the pair', async 
     expect(screen.queryByTestId('live-tools-consent-required')).toBeNull();
     const [title, , buttons] = alert.mock.calls[0]!;
     expect(title).toBe(t('modelSettings.liveResponsesDisableConfirmTitle'));
-    await buttons!.find(button => button.style !== 'cancel')!.onPress!();
+    await act(async () =>
+      buttons!.find(button => button.style !== 'cancel')!.onPress!(),
+    );
     expect(
       await screen.findByTestId('live-tools-consent-required'),
     ).toBeVisible();
@@ -190,3 +216,12 @@ test('turning tools off confirms, revokes, announces and keeps the pair', async 
     f.db.close();
   }
 });
+
+test('only a completed review focuses the remaining turn-off control', async () => {
+  await assertCompletedReviewFocus(Route, saveThrough);
+});
+
+test(
+  'reserves a hidden status slot while the exact settings read is pending',
+  assertPendingReviewStatus,
+);

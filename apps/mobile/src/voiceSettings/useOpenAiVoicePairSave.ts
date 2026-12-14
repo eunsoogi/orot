@@ -15,6 +15,7 @@ export function useOpenAiVoicePairSave(input: {
   pair?: OpenAiVoicePair;
   commit?: typeof saveReviewedOpenAiVoicePair;
   preferences?: Preferences;
+  onStarted?: () => void;
   onSaved: (pair: OpenAiVoicePair) => void;
   onUnavailable: () => void;
 }) {
@@ -83,6 +84,7 @@ export function useOpenAiVoicePairSave(input: {
       setError('');
       setDeclined(false);
       try {
+        live.current.onStarted?.();
         let presented: () => boolean = () => false;
         let refused = false;
         const saved = await reviewOpenAiVoicePair({
