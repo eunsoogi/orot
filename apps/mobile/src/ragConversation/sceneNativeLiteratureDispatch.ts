@@ -1,4 +1,5 @@
-import { useCallback, useContext, useRef } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { SelectedNativeLiteraturePress } from '../aiFeatures/integration/sceneNativeLiteratureEntry';
 import { TypedConversationRootOwner } from '../aiFeatures/integration/typedConversationRootContext';
 import type { RagConversationOutcome } from './service';
@@ -14,7 +15,7 @@ export interface MountedNativeLiteraturePress extends Pick<
   'pressedDraft' | 'isCurrent' | 'retire'
 > {
   /** The private native peer proves its issued selection and accepts Graph ownership. */
-  beginGraphOwnership(): Promise<boolean>;
+  beginGraphOwnership(signal: AbortSignal): Promise<boolean>;
   runSignedGraph(signal: AbortSignal): Promise<RagConversationOutcome>;
 }
 
@@ -59,35 +60,69 @@ export function useNativeLiteratureReceiver(
   const typedRoot = useContext(TypedConversationRootOwner) !== undefined;
   const latest = useRef(ownsEntry);
   latest.current = ownsEntry;
+  const admitting = useRef<
+    | {
+        controller: AbortController;
+        current: () => boolean;
+      }
+    | undefined
+  >(undefined);
+  useLayoutEffect(() => {
+    // A retained composer can lose its entry or draft without unmounting.
+    const pending = admitting.current;
+    if (pending && !pending.current()) pending.controller.abort();
+  });
+  useLayoutEffect(
+    () => () => admitting.current?.controller.abort(),
+    [id, store, typedRoot],
+  );
   const receive = useCallback<NativeLiteratureReceiver>(
     async press => {
-      if (!typedRoot) {
+      if (!typedRoot || admitting.current) {
         press.retire();
         return;
       }
-      await store.sendSelectedNativeLiterature(id, async owner => {
-        const expected = press.pressedDraft;
-        const exact = () =>
-          owner.current() &&
-          latest.current() &&
-          owner.noPhoto() &&
-          press.isCurrent();
-        const draftCurrent = () => {
-          const session = owner.session();
-          return (
-            exact() &&
-            session?.draft === expected &&
-            !session.busy &&
-            !session.preparingSend
-          );
-        };
-        try {
+      const admission = {
+        controller: new AbortController(),
+        current: () => latest.current(),
+      };
+      admitting.current = admission;
+      const foreground = subscribeToAppStateChanges(status => {
+        if (status !== 'active') admission.controller.abort();
+      });
+      const settledAdmission = () => {
+        if (admitting.current !== admission) return;
+        admitting.current = undefined;
+        foreground.remove();
+      };
+      try {
+        await store.sendSelectedNativeLiterature(id, async owner => {
+          const expected = press.pressedDraft;
+          const exact = () =>
+            owner.current() &&
+            latest.current() &&
+            owner.noPhoto() &&
+            press.isCurrent();
+          const draftCurrent = () => {
+            const session = owner.session();
+            return (
+              exact() &&
+              session?.draft === expected &&
+              !session.busy &&
+              !session.preparingSend
+            );
+          };
+          admission.current = draftCurrent;
+          const { signal } = admission.controller;
           if (
             !draftCurrent() ||
-            !(await press.beginGraphOwnership()) ||
+            !(await press.beginGraphOwnership(signal)) ||
+            signal.aborted ||
             !draftCurrent()
           )
             return;
+          // After admission the existing shared request owns Stop and completion.
+          settledAdmission();
           await owner.send(async (question, _history, signal) => {
             if (
               !signal ||
@@ -98,10 +133,11 @@ export function useNativeLiteratureReceiver(
               return { status: 'failure', kind: 'cancelled' };
             return press.runSignedGraph(signal);
           });
-        } finally {
-          press.retire();
-        }
-      });
+        });
+      } finally {
+        settledAdmission();
+        press.retire();
+      }
     },
     [id, typedRoot, store],
   );

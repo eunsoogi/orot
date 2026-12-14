@@ -19,9 +19,21 @@ export function adaptMountedNativeLiteratureLifecycle(
     pressedDraft: native.pressedDraft,
     isCurrent: () => native.current(),
     retire: () => native.retire(),
-    beginGraphOwnership: () =>
+    beginGraphOwnership: signal =>
       new Promise(resolve => {
-        if (!native.current() || !native.begin(resolve)) resolve(false);
+        const finish = (accepted: boolean) => {
+          signal.removeEventListener('abort', abort);
+          resolve(accepted === true && !signal.aborted);
+        };
+        const abort = () => finish(false);
+        signal.addEventListener('abort', abort, { once: true });
+        // A retired surface deliberately does not deliver its old callback.
+        try {
+          if (signal.aborted || !native.current() || !native.begin(finish))
+            finish(false);
+        } catch {
+          finish(false);
+        }
       }),
     async runSignedGraph(signal) {
       if (!native.current() || signal.aborted)

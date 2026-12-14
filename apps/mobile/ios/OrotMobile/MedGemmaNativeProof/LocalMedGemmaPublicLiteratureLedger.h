@@ -2,6 +2,7 @@
 
 // Included only by the typed installed native worker; never exported to RN.
 #include "LocalMedGemmaTypedRetainedOffer.h"
+#include "LocalMedGemmaTypedResultRecipient.h"
 
 #include <atomic>
 #include <cstddef>
@@ -45,9 +46,10 @@ class PublicLiteratureReplayLedger final {
     bool Issue(OrotToolReceiverV2 *receiver, uint64_t call, uint64_t generation,
                std::string_view tool, std::string_view args,
                NativePublicLiteratureCompletion approved, TypedNativeReplayPermit &out) noexcept {
-        if (!OnOriginalWorker() || issued_ || !receiver || !call ||
-            generation != owner_.generation || tool != kPublicLiteratureTool || args.empty() ||
-            args.size() > 16384 || !Current() || !approved.Current() || !approved.take)
+        const TypedResultRecipient recipient{receiver, generation, call, tool, args};
+        if (!OnOriginalWorker() || issued_ || !recipient.Valid() ||
+            generation != owner_.generation || tool != kPublicLiteratureTool || !Current() ||
+            !approved.Current() || !approved.take)
             return false;
 
         // Once this exact operation attempts to acquire its native completion,
@@ -155,9 +157,11 @@ class PublicLiteratureReplayLedger final {
         *size = 0;
         auto &self = *static_cast<PublicLiteratureReplayLedger *>(context);
         if (!self.OnOriginalWorker() || !self.issued_ || self.consumed_ ||
-            permit != &self.permit_ || !receiver || receiver != self.receiver_ ||
-            generation != self.owner_.generation || call != self.call_ || !tool || !args ||
-            tool != kPublicLiteratureTool || args != self.arguments_ || !self.Current() ||
+            permit != &self.permit_ || !tool || !args)
+            return false;
+        const TypedResultRecipient expected{self.receiver_, self.owner_.generation, self.call_,
+                                            kPublicLiteratureTool, self.arguments_};
+        if (!expected.Matches({receiver, generation, call, tool, args}) || !self.Current() ||
             !self.approved_.Current())
             return false;
         self.consumed_ = true;
