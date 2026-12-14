@@ -147,6 +147,41 @@ final class HealthIntegrationTests: OrotFailFastTestCase {
         XCTAssertEqual(medicationFailure?.bridgeCode, "HEALTHKIT_AUTHORIZATION_MEDICATION_REQUEST_FAILED")
     }
 
+    /// Page-local ISO-8601 formatter and cached units preserve exact sample serialization and order.
+    func testBatchSampleSnapshotMatchesPerSampleSerialization() throws {
+        XCTAssertTrue(try HealthKitBoundary.snapshotsWithDerivedShape([], feature: "heartRate", phase: .anchoredPage).isEmpty)
+        let hrType = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .heartRate))
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let base = Date(timeIntervalSince1970: 1_704_067_200.125)
+        let hrSamples: [HKSample] = (0 ..< 200).map { index in
+            let at = base.addingTimeInterval(Double(index) * 60)
+            return HKQuantitySample(type: hrType, quantity: HKQuantity(unit: bpm, doubleValue: Double(60 + (index % 40))), start: at, end: at)
+        }
+        let batch = try HealthKitBoundary.snapshotsWithDerivedShape(hrSamples, feature: "heartRate", phase: .anchoredPage)
+        XCTAssertEqual(batch.count, hrSamples.count)
+        for index in [0, 1, 99, 199] {
+            let expected = try HealthKitBoundary.snapshot(hrSamples[index])
+            XCTAssertEqual(batch[index]["id"] as? String, expected["id"] as? String)
+            XCTAssertEqual(batch[index]["startDate"] as? String, expected["startDate"] as? String)
+            XCTAssertEqual(batch[index]["endDate"] as? String, expected["endDate"] as? String)
+            XCTAssertEqual(batch[index]["value"] as? Double, expected["value"] as? Double)
+            XCTAssertEqual(batch[index]["unit"] as? String, expected["unit"] as? String)
+        }
+        let sysType = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .bloodPressureSystolic))
+        let diaType = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .bloodPressureDiastolic))
+        let bpType = try XCTUnwrap(HKObjectType.correlationType(forIdentifier: .bloodPressure))
+        let mmHg = HKUnit.millimeterOfMercury()
+        let correlation = HKCorrelation(type: bpType, start: base, end: base, objects: [
+            HKQuantitySample(type: sysType, quantity: HKQuantity(unit: mmHg, doubleValue: 120), start: base, end: base),
+            HKQuantitySample(type: diaType, quantity: HKQuantity(unit: mmHg, doubleValue: 80), start: base, end: base),
+        ])
+        let bpBatch = try HealthKitBoundary.snapshotsWithDerivedShape([correlation], feature: "bloodPressure", phase: .anchoredPage)
+        let bpExpected = try HealthKitBoundary.snapshot(correlation)
+        XCTAssertEqual(bpBatch.count, 1)
+        XCTAssertEqual(bpBatch[0]["startDate"] as? String, bpExpected["startDate"] as? String)
+        XCTAssertEqual((bpBatch[0]["components"] as? [[String: Any]])?.count, 2)
+    }
+
     func testSyntheticSleepNormalizationAndAnchorResume() async throws {
         let summary = try await run("sleep-import")
         for field in ["stage=asleepUnspecified", "category=1", "interval=preserved", "anchorResume=passed", "anchoredNormalization=passed", "readAuthorization=notObservable", "source=synthetic", "realSamples=unverified"] {

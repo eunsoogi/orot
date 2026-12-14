@@ -241,5 +241,7 @@ export function removedRecordReferencePredicate(
       );
     }
   }
-  return `(${references.join(' OR ')})`;
+  // Short-circuit per-row JSON reference scans when no deletion tombstones exist,
+  // preserving identical rejection semantics whenever any tombstone is present.
+  return `(EXISTS (SELECT 1 FROM ${SOURCE_DELETION_TOMBSTONES_TABLE} LIMIT 1) AND (${references.join(' OR ')}))`;
 }
