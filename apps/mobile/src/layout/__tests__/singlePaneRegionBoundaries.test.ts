@@ -44,6 +44,24 @@ test.each([
   expect(pick(top, other)).toBe(expected);
 });
 
+test.each([
+  [552, 'first'],
+  [556, 'second'],
+] as const)('area threshold with a lower pane of %ipt', (height, expected) => {
+  // Both are over a row taller; the area gaps are 9.42% and 10.07%
+  // of the larger pane, respectively.
+  expect(pick(rect(0, 0, 720, 500), rect(0, 534, 720, height))).toBe(expected);
+});
+
+test.each([
+  [540, 'first'],
+  [539.5, 'first'],
+  [539.49, 'second'],
+] as const)('stacking tolerance with a lower pane at y=%f', (y, expected) => {
+  // The lower pane is 1pt wider, enough to win if the panes are not stacked.
+  expect(pick(rect(0, 0, 719, 540), rect(0, y, 720, 540))).toBe(expected);
+});
+
 const divided = (occlusion: Rect, topInset = 0) =>
   createNavigationGeometrySnapshot({
     windowBounds: rect(0, 0, 720, 1114),
@@ -67,8 +85,12 @@ const divided = (occlusion: Rect, topInset = 0) =>
       },
     ],
   });
-const chosen = (occlusion: Rect, topInset?: number) =>
-  singlePaneRegion(divided(occlusion, topInset)!.usableRegions);
+const chosen = (occlusion: Rect, topInset?: number) => {
+  const { usableRegions } = divided(occlusion, topInset)!;
+  const pane = singlePaneRegion(usableRegions);
+  expect(singlePaneRegion(usableRegions.slice().reverse())).toBe(pane);
+  return pane;
+};
 
 test('case 15: a 37×58 cutout atop the top pane loses more than a row', () => {
   expect(chosen(rect(341.5, 0, 37, 58))).toEqual(bottom);

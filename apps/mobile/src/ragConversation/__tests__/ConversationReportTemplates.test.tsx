@@ -31,7 +31,7 @@ test('complete explicit possibility sections render identically live and after r
   const view = await render(renderMessage(message));
   expect(
     screen.getAllByRole('header').map(node => node.props.children),
-  ).toEqual([template.title, ...template.sections]);
+  ).toEqual(['질병 가능성', ...template.sections]);
   for (const body of bodies) expect(screen.getByText(body)).toBeTruthy();
   const restored = conversationRestoredMessages(
     [

@@ -2,6 +2,7 @@ import { NativeModules } from 'react-native';
 import {
   MedicalDocumentImportError,
   medicalDocumentNativeBridge,
+  serializeFileOperation,
 } from '../medicalDocumentNativeBridge';
 import type { StoredMedicalDocumentPhoto } from '../medicalDocumentNativeBridge';
 
@@ -87,5 +88,36 @@ test('preserves distinct missing-original failures from native storage', async (
     } else {
       NativeModules.MedicalDocumentImportModule = previousNativeModule;
     }
+  }
+});
+
+test('retiring a selected document while queued prevents the native original-file read', async () => {
+  const previous = NativeModules.MedicalDocumentImportModule;
+  const readOriginal = jest.fn();
+  NativeModules.MedicalDocumentImportModule = {
+    loadMedicalDocumentOriginalPhoto: readOriginal,
+  };
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const queued = serializeFileOperation(() => hold);
+  try {
+    let owner = true;
+    const read = medicalDocumentNativeBridge.loadOriginalPhoto(
+      'same-source',
+      `sha256:${'d'.repeat(64)}`,
+      () => owner,
+    );
+    owner = false;
+    release();
+    await queued;
+    await expect(read).rejects.toMatchObject({ code: 'STALE_DOCUMENT' });
+    expect(readOriginal).not.toHaveBeenCalled();
+  } finally {
+    release();
+    if (previous === undefined)
+      delete NativeModules.MedicalDocumentImportModule;
+    else NativeModules.MedicalDocumentImportModule = previous;
   }
 });

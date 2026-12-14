@@ -1,4 +1,5 @@
 import type { HealthObservation } from '@orot/domain';
+import { isCanonicalWorkoutDisplayRecord } from '@orot/storage';
 import type { ChartSeries } from '../ui/charts';
 import {
   dateKey,
@@ -23,6 +24,7 @@ export function workoutDurationPreviewSeries(
   const formatter = dayFormatter(timeZone);
   const buckets = new Map<string, { value: number; sources: Set<string> }>();
   const sessions = new Set<string>();
+  const admitted = new Map(records.map(record => [record.id, record]));
   for (const observation of records) {
     const { value } = observation;
     const time = Date.parse(observation.effectiveAt);
@@ -32,7 +34,8 @@ export function workoutDurationPreviewSeries(
       value.unit !== workoutDurationUnit ||
       !isWorkoutDurationAmount(value.amount) ||
       !Number.isFinite(time) ||
-      sessions.has(observation.id)
+      sessions.has(observation.id) ||
+      !isCanonicalWorkoutDisplayRecord(observation, admitted)
     )
       continue;
     const date = dateKey(formatter, time);

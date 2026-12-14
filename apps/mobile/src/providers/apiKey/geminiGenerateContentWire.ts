@@ -180,7 +180,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
               : 'complete',
         ...(usage ? { usage } : {}),
       },
-      Boolean(request.responseFormat),
+      request,
     );
   },
   classifyFailure(status, json) {

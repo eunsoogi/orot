@@ -1,10 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import { t } from '../../i18n';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import {
   directPhotoComposerFixture,
   onPickOCR,
+  onSendText,
 } from '../testSupport/directPhotoComposerFixture';
 
 jest.mock('../conversationDirectPhotoPorts', () => ({
@@ -98,3 +101,69 @@ test('only one attachment owns the composer and removing it restores other actio
     fixture.close();
   }
 });
+
+test.each([
+  'cancel',
+  'switch then cancel',
+  'switch then select',
+  'switch then fail',
+  'round trip then select',
+] as const)(
+  'preserves the owning drafts during a pending photo choice: %s',
+  async mode => {
+    jest.clearAllMocks();
+    const f = await directPhotoComposerFixture();
+    const original = f.session().id;
+    const input = () => screen.getByTestId('rag-conversation-input');
+    let finish!: (value: string | null) => void;
+    let fail!: (error: Error) => void;
+    const pending = new Promise<string | null>((resolve, reject) => {
+      finish = resolve;
+      fail = reject;
+    });
+    jest.mocked(ports.pick).mockReturnValueOnce(pending);
+    try {
+      f.store.setDraft(original, '첫 초안');
+      await render(f.view);
+      await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
+      expect(ports.pick).toHaveBeenCalledTimes(1);
+      if (mode !== 'cancel') {
+        await act(() => {
+          f.store.create();
+          f.store.setDraft(f.session().id, '둘째 초안');
+          if (mode === 'round trip then select') f.store.select(original);
+        });
+      }
+      const active = f.session().id;
+      const switched = mode.startsWith('switch');
+      expect(active === original).toBe(!switched);
+      const drafts = () =>
+        f.store.getSnapshot().sessions.map(item => [item.id, item.draft]);
+      const before = drafts();
+      expect(before.map(row => row[1])).toEqual(
+        mode === 'cancel' ? ['', '첫 초안'] : ['', '첫 초안', '둘째 초안'],
+      );
+      await act(async () => {
+        if (mode === 'switch then fail') fail(new Error('Synthetic failure'));
+        else finish(mode.endsWith('cancel') ? null : syntheticDirectJPEG);
+        await pending.catch(() => undefined);
+      });
+      expect(f.session().id).toBe(active);
+      expect(drafts()).toEqual(before);
+      expect(input().props.value).toBe(switched ? '둘째 초안' : '첫 초안');
+      expect(screen.queryByTestId('conversation-photo-preview')).toBeNull();
+      expect(
+        screen.queryByText(t('ragConversation.photo.imageInvalid')),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: '사진 첨부' })).toBeEnabled();
+      expect(ports.authorization).not.toHaveBeenCalled();
+      expect(ports.grant).not.toHaveBeenCalled();
+      expect(onPickOCR).not.toHaveBeenCalled();
+      expect(onSendText).not.toHaveBeenCalled();
+      expect(f.start).not.toHaveBeenCalled();
+      expect(f.ordinary).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../ui/confirmDialog';
 import { ActionSheetIOS, Alert, Linking } from 'react-native';
 import { t } from '../i18n';
 import type { AddPhotoSource } from './mealPhotoAdd';
@@ -25,20 +26,11 @@ export function chooseAddPhotoSource(
 }
 
 export function askForAnotherShot(taken: number): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      t('diet.camera.takenTitle'),
-      t('diet.camera.takenMessage', { count: taken }),
-      [
-        {
-          text: t('diet.camera.done'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.camera.more'), onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title: t('diet.camera.takenTitle'),
+    message: t('diet.camera.takenMessage', { count: taken }),
+    cancelLabel: t('diet.camera.done'),
+    confirmLabel: t('diet.camera.more'),
   });
 }
 
@@ -76,74 +68,74 @@ export function askToRetrySave(
   message: string,
   source: AddPhotoSource,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      message,
-      source === 'camera' ? t('diet.retry.cameraDiscard') : undefined,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.retry'), onPress: () => resolve(true) },
-      ],
-      // Only a button answers: dismissing must not discard a photo by accident.
-      { cancelable: false },
-    );
+  // Only a button answers: dismissing must not discard a photo by accident.
+  return confirmDialog({
+    title: message,
+    message: source === 'camera' ? t('diet.retry.cameraDiscard') : undefined,
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.retry'),
+    dismissible: false,
   });
 }
 
 export function confirmMealDeletion(): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      t('diet.detail.deleteConfirm'),
-      t('diet.detail.deleteConfirmMessage'),
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        {
-          text: t('diet.detail.deleteAction'),
-          style: 'destructive',
-          onPress: () => resolve(true),
-        },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDestructiveMealAction(
+    t('diet.detail.deleteConfirm'),
+    t('diet.detail.deleteConfirmMessage'),
+  );
+}
+
+export function confirmMealPhotoRemoval(): Promise<boolean> {
+  return confirmDestructiveMealAction(t('diet.detail.removePhotoConfirm'));
+}
+
+/** A count is part of the approval; a multi-delete is final unlike the single-meal undo slot. */
+export function confirmSelectedMealDeletion(count: number): Promise<boolean> {
+  return confirmDestructiveMealAction(
+    t('diet.export.deleteConfirm', { count }),
+    t(
+      count === 1
+        ? 'diet.detail.deleteConfirmMessage'
+        : 'diet.export.deleteConfirmFinal',
+    ),
+  );
+}
+
+function confirmDestructiveMealAction(
+  title: string,
+  message?: string,
+): Promise<boolean> {
+  return confirmDialog({
+    title,
+    message,
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.detail.deleteAction'),
+    tone: 'destructive',
   });
 }
 
 /** The once-only notice before the first export (SPEC 4.4). Resolves true for "계속". */
 export function confirmFirstExport(): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      t('diet.export.firstNotice'),
-      undefined,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.export.continue'), onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title: t('diet.export.firstNotice'),
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.export.continue'),
   });
 }
 
 /**
- * Tells the person the reviewed meals are stored. Resolves when the alert closes, so the caller
- * returns to the 식단 list only after the person has seen the result.
+ * Tells the person the meals are stored, with one line about the menu analysis when it ran
+ * (SPEC 7.2). Resolves when the alert closes, so the caller returns to the 식단 list only
+ * after the person has seen the result.
  */
-export function announceMealsSaved(): Promise<void> {
+export function announceMealsSaved(
+  count: number,
+  summary?: string,
+): Promise<void> {
   return new Promise(resolve => {
     Alert.alert(
-      t('diet.review.savedTitle'),
-      t('diet.review.savedMessage'),
+      t('diet.review.savedCountTitle', { count }),
+      summary,
       [{ text: t('diet.review.savedConfirm'), onPress: () => resolve() }],
       { cancelable: true, onDismiss: () => resolve() },
     );

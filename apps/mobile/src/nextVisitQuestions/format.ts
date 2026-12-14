@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import type { Appointment } from '@orot/domain';
 
 export interface FormattedAppointmentTime {
@@ -33,7 +34,7 @@ export function formatNextVisitTime(
 }
 
 function formatInZone(value: Date, timeZone?: string): string {
-  return new Intl.DateTimeFormat('ko-KR', {
+  return dateDisplayFormatter('ko-KR', {
     ...(timeZone ? { timeZone } : {}),
     year: 'numeric',
     month: 'long',

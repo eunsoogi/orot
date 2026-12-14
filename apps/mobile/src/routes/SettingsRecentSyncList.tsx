@@ -17,10 +17,8 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
 import { SettingsRecentSyncRow } from './SettingsRecentSyncRow';
-import {
-  SettingsSubsection,
-  settingsSubsectionStyles,
-} from './SettingsSubsection';
+import { SettingsSubsection } from './SettingsSubsection';
+import { settingsInsetListSurface } from './settingsListColors';
 
 type SyncState = HealthKitSyncFeatureState;
 
@@ -67,10 +65,7 @@ export function SettingsRecentSyncList({
       testID="settings-recent-sync"
       title={t('settings.healthData.lastSync')}
     >
-      <View
-        style={settingsSubsectionStyles.card}
-        testID="settings-recent-sync-card"
-      >
+      <View style={settingsInsetListSurface} testID="settings-recent-sync-card">
         {healthKitAutoSyncFeatures.map(feature => (
           <SettingsRecentSyncRow
             key={feature}

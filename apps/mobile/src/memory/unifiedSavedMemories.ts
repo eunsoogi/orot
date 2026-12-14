@@ -92,12 +92,20 @@ export function unifySavedMemories(
 }
 
 /** A protected local read only: no projection migration, provider dispatch or record rewrite. */
-export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
+export async function loadUnifiedLocalMemories(
+  selected = () => true,
+): Promise<SavedMemory[]> {
+  if (!selected()) throw new Error('Saved memory list owner retired.');
   const secure = await import('../storage/secureDatabase');
+  if (!selected()) throw new Error('Saved memory list owner retired.');
   const database = await secure.openLocalAgentMemoryDatabase();
   const current = () => secure.isCurrentLocalAgentMemoryDatabase(database);
+  const requireCurrent = () => {
+    if (!current() || !selected())
+      throw new Error('Saved memory list owner retired.');
+  };
   const [
-    { loadSavedLocalMemories },
+    { readSavedLocalMemoryDatabase },
     { openLocalManualHistoryRepository },
     { openSavedGeneratedReportReferences },
   ] = await Promise.all([
@@ -105,25 +113,32 @@ export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
     import('../manualHistory/localRepository'),
     import('./openSavedGeneratedReportReferences'),
   ]);
+  requireCurrent();
   const [memories, repository, { generated, answers }] = await Promise.all([
-    loadSavedLocalMemories(),
+    readSavedLocalMemoryDatabase(database, current, selected),
     openLocalManualHistoryRepository(),
-    openSavedGeneratedReportReferences().then(
-      storage =>
-        storage.listSavedBookmarkRemovalCatalog?.() ??
-        Promise.all([
-          storage.listSavedGeneratedReportReferences(),
-          storage.listSavedConversationAnswers(),
-        ]).then(([legacyReports, legacyAnswers]) => ({
-          generated: legacyReports.map(row => ({
-            ...row,
-            unlinkBookmark: undefined,
-          })),
-          answers: legacyAnswers.map(row => ({
-            ...row,
-            unlinkBookmark: undefined,
-          })),
-        })),
+    openSavedGeneratedReportReferences(() => current() && selected()).then(
+      storage => {
+        requireCurrent();
+        return (
+          storage.listSavedBookmarkRemovalCatalog?.(
+            () => current() && selected(),
+          ) ??
+          Promise.all([
+            storage.listSavedGeneratedReportReferences(),
+            storage.listSavedConversationAnswers(),
+          ]).then(([legacyReports, legacyAnswers]) => ({
+            generated: legacyReports.map(row => ({
+              ...row,
+              unlinkBookmark: undefined,
+            })),
+            answers: legacyAnswers.map(row => ({
+              ...row,
+              unlinkBookmark: undefined,
+            })),
+          }))
+        );
+      },
     ),
   ]);
   const reportReferences: GeneratedReportSavedMemory[] = generated.map(row => {
@@ -158,8 +173,11 @@ export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
     bindSavedBookmarkRemoval(result, row.unlinkBookmark);
     return result;
   });
+  requireCurrent();
+  const history = await repository.list();
+  requireCurrent();
   const rows = [
-    ...unifySavedMemories(memories, await repository.list()),
+    ...unifySavedMemories(memories, history),
     ...reportReferences,
     ...answers.map(row => {
       const result: ConversationAnswerSavedMemory = {

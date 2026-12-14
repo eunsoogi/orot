@@ -5,7 +5,7 @@ import { splitRailAnchors } from './navigationRailAnchorLayout';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 /**
- * React page-action controls. On a split right rail, top anchors follow the dock top and the
+ * React page-action controls. On a split rail, top anchors follow the dock top and the
  * rest hold the dock bottom, mirroring the native flexible spacer between the two groups.
  */
 export function NavigationPageActionButtons({
@@ -19,7 +19,7 @@ export function NavigationPageActionButtons({
   disabled: boolean;
   isDarkAppearance: boolean;
   onPress: (id: string) => void;
-  rail?: { top?: number; bottom?: number; right?: number };
+  rail?: { top?: number; bottom?: number; right?: number; left?: number };
 }) {
   const button = (action: NavigationRouteAction) => (
     <NavigationActionButton
@@ -39,9 +39,10 @@ export function NavigationPageActionButtons({
   );
   if (!rail) return <View style={styles.actions}>{actions.map(button)}</View>;
   const { top, bottom } = splitRailAnchors(actions);
+  const edge = { left: rail.left, right: rail.right };
   if (top.length === 0 || rail.bottom === undefined)
     return (
-      <View style={[styles.railActions, { top: rail.top, right: rail.right }]}>
+      <View style={[styles.railActions, { top: rail.top, ...edge }]}>
         {[...top, ...bottom].map(button)}
       </View>
     );
@@ -50,9 +51,7 @@ export function NavigationPageActionButtons({
       <View style={[styles.railActions, { top: rail.top, right: rail.right }]}>
         {top.map(button)}
       </View>
-      <View
-        style={[styles.railActions, { bottom: rail.bottom, right: rail.right }]}
-      >
+      <View style={[styles.railActions, { bottom: rail.bottom, ...edge }]}>
         {bottom.map(button)}
       </View>
     </>

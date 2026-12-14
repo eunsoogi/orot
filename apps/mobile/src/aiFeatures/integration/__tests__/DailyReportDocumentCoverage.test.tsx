@@ -39,7 +39,7 @@ test('a partial document card lists every reason once', async () => {
   );
   expect(view.getByText('가져온 문서')).toBeTruthy();
   expect(view.queryByText('기타 자료')).toBeNull();
-  expect(view.getByText('일부만 포함')).toBeTruthy();
+  expect(view.queryByText('일부만 포함')).toBeNull();
   await fireEvent.press(
     view.getByRole('button', { name: '가져온 문서: 제한과 확인 시각 보기' }),
   );

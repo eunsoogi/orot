@@ -1,3 +1,4 @@
+import { dateDisplayFormatter, formatLocaleDate } from '../i18n/dateDisplay';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useConversationSessions } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessions';
@@ -26,7 +27,7 @@ function dayLabel(value: string) {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  const key = (item: Date) => item.toLocaleDateString('ko-KR');
+  const key = (item: Date) => formatLocaleDate(item, 'ko-KR');
   return key(date) === key(today)
     ? t('ragConversation.history.today')
     : key(date) === key(yesterday)
@@ -80,7 +81,7 @@ export function ConversationHistoryContent({
       id: session.id,
       title: session.title,
       selected: session.id === state.activeId,
-      time: new Intl.DateTimeFormat('ko-KR', {
+      time: dateDisplayFormatter('ko-KR', {
         hour: 'numeric',
         minute: '2-digit',
       }).format(new Date(session.createdAt)),
@@ -96,7 +97,7 @@ export function ConversationHistoryContent({
     deleted?.handle !== undefined
       ? t('ragConversation.history.pendingDeleteTarget', {
           number: String(deleted.session.id),
-          time: new Intl.DateTimeFormat('ko-KR', {
+          time: dateDisplayFormatter('ko-KR', {
             dateStyle: 'short',
             timeStyle: 'medium',
           }).format(new Date(deleted.session.createdAt)),

@@ -141,9 +141,7 @@ test('retry after list failure is deliberate; later source invalidation reopens 
   await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));
   expect(await screen.findByTestId('generated-report-recovered')).toBeVisible();
   await act(() => notifyLocalSourceDeleted());
-  expect(
-    await screen.findByText('저장된 보고서나 진료 질문이 없어요.'),
-  ).toBeVisible();
+  expect(await screen.findByText('저장된 자료가 없어요.')).toBeVisible();
   expect(list).toHaveBeenCalledTimes(3);
   expect(read).not.toHaveBeenCalled();
   expect(screen.queryByTestId('generated-report-open')).toBeNull();

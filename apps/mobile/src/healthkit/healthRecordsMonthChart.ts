@@ -1,3 +1,4 @@
+import { deviceLocalDateKey } from '@orot/domain';
 import {
   isAppleDerivedHeartRateCategory,
   type HealthObservationMonthChart,
@@ -47,15 +48,6 @@ function recordSource(source: string) {
 
 function measuredSource(sources: readonly string[]) {
   return [...new Set(sources.map(recordSource))].sort().join(', ');
-}
-
-function localDay(instant: string) {
-  const date = new Date(instant);
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
 }
 
 /** The encrypted store emits observed summaries only; chart axes carry the
@@ -118,7 +110,7 @@ export function buildHealthRecordsMonthChart(
       // Derived estimates and Steps keep their existing local day keys on the line.
       x:
         kind !== 'line' || derived || category === 'steps'
-          ? localDay(row.effectiveAt)
+          ? deviceLocalDateKey(new Date(row.effectiveAt))
           : row.effectiveAt,
       value: 'minutes' in row ? row.minutes : total ? row.sum : row.mean,
       source:
@@ -164,7 +156,9 @@ export function buildHealthRecordsMonthChart(
           ? formatRecordedAt(xWindow.fromInclusive) +
             ' – ' +
             formatRecordedAt(xWindow.toInclusive)
-          : t(`chart.state.${status}`),
+          : status === 'partial'
+            ? ''
+            : t(`chart.state.${status}`),
         status,
       },
       series: disambiguateHeartUnits

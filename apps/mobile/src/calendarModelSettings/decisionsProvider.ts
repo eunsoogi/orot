@@ -1,9 +1,9 @@
+import { optionalNativeModule } from '../native/requireNativeModule';
 import {
   calendarDecisionsModelLabel,
   calendarDecisionsProviderLabel,
 } from './calendarDecisionsPresentation';
 import { t } from '../i18n';
-import { NativeModules } from 'react-native';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import {
   calendarDecisionsModel,
@@ -24,8 +24,9 @@ export function createCalendarDecisionsOption(
   modelId: string,
   expectedAccountRevision: number,
 ): ProviderSelectionOption {
-  const transport = NativeModules.CalendarDecisionsTransport as
-    NativeDecisionsTransport | undefined;
+  const transport = optionalNativeModule<NativeDecisionsTransport>(
+    'CalendarDecisionsTransport',
+  );
   const available =
     modelId === calendarDecisionsModel &&
     Number.isSafeInteger(expectedAccountRevision) &&

@@ -1,3 +1,7 @@
+import {
+  calendarDateKeyFromFormattedParts,
+  normalizedCalendarDateKey as calendarDateKey,
+} from '@orot/domain';
 import { calendarDisplayFormats } from './calendarDisplayFormats';
 import type { CalendarEvent, CalendarQueryCoverage } from './types';
 
@@ -21,20 +25,7 @@ const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const FLOATING_DATE_TIME_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$/u;
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-export function calendarDateKey(
-  year: number,
-  month: number,
-  day: number,
-): string {
-  const date = new Date(Date.UTC(year, month, day));
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
-    date.getUTCDate(),
-  )}`;
-}
+export { calendarDateKey };
 
 function dateKeyFromDate(date: Date): string {
   return calendarDateKey(
@@ -101,7 +92,11 @@ function dateKeyInZone(date: Date, formatter: Intl.DateTimeFormat): string {
   const parts = formatter.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find(value => value.type === type)?.value ?? '';
-  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
+  return calendarDateKeyFromFormattedParts(
+    part('year'),
+    part('month'),
+    part('day'),
+  );
 }
 
 /**

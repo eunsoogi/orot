@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from './autoSyncCheckpoint';
@@ -74,7 +75,7 @@ export function observeForegroundWorkoutChanges() {
   };
   selectionListeners.add(selectionChanged);
   let phaseNow = AppState.currentState;
-  const phase = AppState.addEventListener('change', state => {
+  const phase = subscribeToAppStateChanges(state => {
     if (state === phaseNow) return;
     phaseNow = state;
     if (state === 'active') refresh();

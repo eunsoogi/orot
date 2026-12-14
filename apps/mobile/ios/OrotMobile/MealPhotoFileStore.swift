@@ -4,33 +4,35 @@ import Foundation
 ///
 /// Each photo identifier (a lowercase UUID that is also the database row id) owns the
 /// clean display copy `<id>.jpg`, the thumbnail `<id>.thumb.jpg`, and, once stamped, the
-/// derived copy `<id>.stamped.jpg` with the meal time drawn on it (`MealPhotoStampStore`).
+/// derived copy `<id>.capture-v2.jpg` with the photo time drawn on it (`MealPhotoStampStore`).
 /// Unlike medical documents, the display copy and thumbnail are deliberately eligible for
 /// device backup, like recordings, so a restored device keeps the user's meal history; the
 /// stamped copy is excluded because it is always rebuilt from the display copy. Every file
 /// still requires `FileProtectionType.complete`, verified by reading the attribute back.
 /// Deletion is two-phase (stage, then commit or restore) so the app can offer undo, and
 /// `reconcile` removes files left without a database row after an interrupted save. All
-/// three variants follow every phase, and only the files of the given identifier are ever
+/// variants follow every phase, and only the files of the given identifier are ever
 /// touched. Paths and file names are never logged.
 struct MealPhotoFileStore {
     enum Variant: CaseIterable {
         case display
         case thumbnail
-        /// Derived copy with the meal time drawn on it; it may be absent at any time.
+        /// Derived copies are excluded from backup and may be absent at any time.
         case stamped
+        case legacyStamp
 
         var suffix: String {
             switch self {
             case .display: ".jpg"
             case .thumbnail: ".thumb.jpg"
-            case .stamped: ".stamped.jpg"
+            case .stamped: ".capture-v2.jpg"
+            case .legacyStamp: ".stamped.jpg"
             }
         }
 
         /// Only the rebuildable stamped copy stays out of device backup.
         var isExcludedFromBackup: Bool {
-            self == .stamped
+            self == .stamped || self == .legacyStamp
         }
     }
 
@@ -86,7 +88,7 @@ struct MealPhotoFileStore {
         } catch {
             for item in moved.reversed() {
                 try? fileManager.moveItem(at: item.pending, to: item.original)
-                try? protect(item.original, excludedFromBackup: item.original.lastPathComponent.hasSuffix(Variant.stamped.suffix))
+                try? protect(item.original, excludedFromBackup: Variant.allCases.contains { $0.isExcludedFromBackup && item.original.lastPathComponent.hasSuffix($0.suffix) })
             }
             throw error is MealPhotoFileStoreFailure ? error : MealPhotoFileStoreFailure.cleanupFailed
         }
@@ -100,7 +102,7 @@ struct MealPhotoFileStore {
             let pending = try pendingURL(id, variant)
             guard fileManager.fileExists(atPath: pending.path) else { continue }
             let original = try fileURL(id, variant)
-            if variant == .stamped, fileManager.fileExists(atPath: original.path) {
+            if variant.isExcludedFromBackup, fileManager.fileExists(atPath: original.path) {
                 try removeIfPresent(pending)
                 continue
             }
@@ -210,7 +212,7 @@ struct MealPhotoFileStore {
     /// Recognizes only `<uuid>.stamped.jpg`, `<uuid>.thumb.jpg`, and `<uuid>.jpg`. The longer
     /// suffixes are checked first, so `<uuid>.stamped.jpg` never reads as an unknown `.jpg` name.
     static func identity(_ name: String) -> String? {
-        for variant in [Variant.stamped, .thumbnail, .display] where name.hasSuffix(variant.suffix) {
+        for variant in [Variant.stamped, .legacyStamp, .thumbnail, .display] where name.hasSuffix(variant.suffix) {
             return UUID(uuidString: String(name.dropLast(variant.suffix.count)))?.uuidString.lowercased()
         }
         return nil

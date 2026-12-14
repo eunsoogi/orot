@@ -10,6 +10,7 @@ import type { AppNavigationRoute } from './appNavigationRoute';
 /** Connect the dashboard to the existing stack and its independent actions. */
 export function AppOverviewRoute({
   active,
+  ownsHomeEntry,
   onOpenDiet,
   actions,
   appointmentState,
@@ -19,6 +20,7 @@ export function AppOverviewRoute({
 }: Pick<
   AppRouteContentProps,
   | 'actions'
+  | 'ownsHomeEntry'
   | 'onOpenDiet'
   | 'appointmentState'
   | 'nextAppointment'
@@ -39,6 +41,7 @@ export function AppOverviewRoute({
   const compactMealAction = fontScale < 1.45 && canFitCompactMealAction;
   const canOpenFromOverview = () =>
     active && actions.ownership?.isCurrent() !== false;
+  // Recheck ownership at press time, even for the empty visit link.
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
@@ -64,7 +67,9 @@ export function AppOverviewRoute({
         appointment={nextAppointment}
         appointmentState={appointmentState}
         onConnectHealthData={onOpenHealthData}
-        onOpenSchedule={() => actions.push('schedule')}
+        onOpenSchedule={() => {
+          if (ownsHomeEntry?.() !== false) pushFromOverview('schedule');
+        }}
         onEditMetricSelection={() =>
           pushFromOverview('overview-metric-selection')
         }

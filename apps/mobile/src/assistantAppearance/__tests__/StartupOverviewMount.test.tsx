@@ -52,7 +52,9 @@ const snapshot = (steps: number): SelectedOverviewSnapshot => ({
 function MountedOverview() {
   const { metrics, retry } = useOverviewMetrics();
   return (
-    <Text onPress={retry}>{metrics.steps?.latest.value ?? 'waiting'}</Text>
+    <Text onPress={() => retry()}>
+      {metrics.steps?.latest.value ?? 'waiting'}
+    </Text>
   );
 }
 

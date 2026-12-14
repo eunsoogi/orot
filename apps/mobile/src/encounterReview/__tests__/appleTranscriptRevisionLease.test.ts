@@ -229,7 +229,7 @@ test('controller drops a pending response when the owner retires before publicat
             candidates: [],
           },
           retireSignal: lease.signal,
-          canPresent: lease.confirm,
+          protectedReceipt: { confirm: lease.confirm, retire: lease.dispose },
         };
         host.replaceOwner();
         return result;

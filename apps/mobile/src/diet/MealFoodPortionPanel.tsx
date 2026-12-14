@@ -1,204 +1,237 @@
-import type { MealMenuItem } from '@orot/domain';
+import { effectiveMealPortion, type MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { t } from '../i18n';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
+import { mealFoodUnitLabel } from './mealFoodDisplay';
+import { MealFoodPortionChoice } from './MealFoodPortionChoice';
+import { MealFoodUnitDial } from './MealFoodUnitDial';
+import { MealFoodSharingChoices } from './MealFoodSharingChoices';
 import {
-  mealFoodEnergyLabel,
-  mealFoodServingLabel,
-  mealFoodSourceLabel,
-  mealFoodUnitLabel,
-} from './mealFoodDisplay';
-import {
-  directMealPortion,
-  measuredMealPortion,
-  sharedMealPortion,
+  calculateMealFoodAmount,
+  displayMealFoodAmount,
+  mealFoodAmountUnits,
+  measuredMealFoodPresets,
+  type MealFoodAmountDraft,
+  type MealFoodAmountUnit,
 } from './mealFoodPortion';
-import { mealFoodStyles as styles } from './mealFoodStyles';
-import { MealFoodSourceDetail } from './MealFoodSourceDetail';
+import { MealFoodInlineNumber } from './MealFoodInlineNumber';
+import {
+  MealFoodPortionFooter,
+  MealFoodPortionNutritionPreview,
+} from './MealFoodPortionFooter';
 
-const presets = [
+const servingPresets = [
   [0.25, '¼'],
   [0.5, '½'],
   [1, '1'],
   [1.5, '1½'],
   [2, '2'],
 ] as const;
-type DirectMode = 'portion' | 'measured';
 
 export function MealFoodPortionPanel({
   item,
-  partySize,
-  sourceDetail,
   onSave,
   onEditNutrition,
   saving,
 }: {
   item: MealMenuItem;
   partySize: number | null;
-  sourceDetail?: string;
   onSave(item: MealMenuItem): void;
   onEditNutrition?(): void;
   saving: boolean;
 }) {
-  // Keep the last non-shared method so closing the calculation restores it.
-  const [directMode, setDirectMode] = useState<DirectMode>('portion');
-  const [sharing, setSharing] = useState(item.sharePeople !== null);
-  const [portion, setPortion] = useState(String(item.portion));
-  const [amount, setAmount] = useState('');
-  const [total, setTotal] = useState(String(item.shareTotal ?? 1));
-  const [people, setPeople] = useState(
-    String(item.sharePeople ?? partySize ?? ''),
-  );
+  const { fontScale } = useWindowDimensions();
+  const [unit, setUnit] = useState<MealFoodAmountUnit>('servings');
+  const [amount, setAmount] = useState<MealFoodAmountDraft>(() => ({
+    text: String(
+      item.sharePeople && item.sharePeople > 1
+        ? (item.shareTotal ?? item.portion)
+        : item.portion,
+    ),
+    unit: 'servings',
+  }));
+  const [people, setPeople] = useState(item.sharePeople ?? 1);
   const [attempted, setAttempted] = useState(false);
-  const unit = item.servingAmount === null ? null : item.servingUnit;
-  const measured = directMode === 'measured' && unit !== null;
-  const next = sharing
-    ? sharedMealPortion(Number(total), Number(people))
-    : measured
-      ? measuredMealPortion(item, Number(amount), unit)
-      : directMealPortion(Number(portion));
-  const method = sharing
-    ? t('diet.food.share')
-    : measured
-      ? t('diet.food.methodMeasured')
-      : t('diet.food.methodPortion');
-  const activeMethod = t('diet.food.activeMethod', { method });
-  const preview = (spoken: boolean) => {
-    if (!next) return activeMethod;
-    const count = t('diet.food.portionCount', { portion: next.portion });
-    const energy = mealFoodEnergyLabel({ ...item, ...next }, spoken);
-    const summary = t('diet.food.savedPortion', { count });
-    if (sharing || !measured) return `${activeMethod} · ${summary} · ${energy}`;
-    const amountUnit = spoken
-      ? t(unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams')
-      : mealFoodUnitLabel(unit);
-    const eaten = t('diet.food.eatenAmount', { amount, unit: amountUnit });
-    return `${activeMethod} · ${eaten} · ${count} · ${energy}`;
+  const [editedQuantity, setEditedQuantity] = useState(false);
+  const changeAmount = (value: MealFoodAmountDraft) => {
+    setEditedQuantity(true);
+    setAmount(value);
   };
-
-  function input(
-    value: string,
-    onChangeText: (text: string) => void,
-    label: string,
-    numeric = false,
-  ) {
-    return (
-      <View>
-        <Text style={styles.secondary}>{label}</Text>
-        <TextInput
-          accessibilityLabel={label}
-          editable={!saving}
-          keyboardType={numeric ? 'number-pad' : 'decimal-pad'}
-          maxLength={12}
-          onChangeText={onChangeText}
-          placeholderTextColor={appColors.secondary}
-          style={styles.input}
-          value={value}
-        />
-      </View>
+  const changePeople = (value: number) => {
+    setEditedQuantity(true);
+    setPeople(value);
+  };
+  const units = mealFoodAmountUnits(item);
+  const unitLabel = (value: MealFoodAmountUnit) =>
+    value === 'servings'
+      ? t('diet.food.unitServings')
+      : mealFoodUnitLabel(value);
+  const sharing = people > 1;
+  const sharedWith = people === 1 ? null : people;
+  // A unit switch is presentation only. Legacy rows need not agree with
+  // today's calculator; preserve their exact saved tuple until an actual edit.
+  const next = editedQuantity
+    ? calculateMealFoodAmount(item, amount, sharedWith)
+    : {
+        portion: item.portion,
+        sharePeople: item.sharePeople,
+        shareTotal: item.shareTotal,
+      };
+  const amountText = (portion: number) =>
+    displayMealFoodAmount(
+      item,
+      { text: String(portion), unit: 'servings' },
+      unit,
     );
-  }
-
+  // A shared item's stored portion is rounded, but its measured amount uses
+  // the same unrounded share that is used to calculate nutrients.
+  const measuredPersonal =
+    next && unit !== 'servings' ? amountText(effectiveMealPortion(next)) : '';
+  const personal = next
+    ? unit === 'servings'
+      ? t('diet.food.portionCount', { portion: next.portion })
+      : `${measuredPersonal} ${unitLabel(unit)}`
+    : '—';
+  const amountLabel = t('diet.food.amountSection');
+  const spokenUnit =
+    unit === 'servings'
+      ? unitLabel(unit)
+      : t(unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams');
+  const entered = displayMealFoodAmount(item, amount, unit);
+  // Presets edit the currently displayed unit, not an approximated serving.
+  const presets =
+    unit === 'servings'
+      ? servingPresets.map(([value, label]) => ({
+          value,
+          label,
+          accessibilityLabel: t('diet.food.portionCount', { portion: value }),
+        }))
+      : measuredMealFoodPresets(item, unit, sharedWith).map(value => ({
+          value,
+          label: `${value} ${unitLabel(unit)}`,
+          accessibilityLabel: `${value} ${spokenUnit}`,
+        }));
+  const selectedPreset = Number(entered.replace(',', '.'));
+  const preview = [
+    sharing ? t('diet.food.peopleCount', { people }) : t('diet.food.eatAlone'),
+    next
+      ? t('diet.food.savedPortion', {
+          count:
+            unit === 'servings'
+              ? personal
+              : `${measuredPersonal} ${spokenUnit}`,
+        })
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <>
-      <Text accessibilityRole="header" style={appTypography.title3}>
-        {item.name}
-      </Text>
-      <Text
-        style={styles.secondary}
-      >{`${mealFoodServingLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}</Text>
-      {sourceDetail ? (
-        <Text style={styles.secondary}>{sourceDetail}</Text>
-      ) : (
-        <MealFoodSourceDetail item={item} />
-      )}
-      <Text accessibilityRole="header" style={appTypography.subheadStrong}>
-        {t('diet.food.portion')}
-      </Text>
-      <View style={styles.wrap}>
-        {presets.map(([value, label]) => (
-          <AppButton
-            key={value}
-            disabled={saving}
-            title={label}
-            accessibilityLabel={t('diet.food.portionCount', { portion: value })}
-            accessibilityState={{
-              selected: !sharing && !measured && Number(portion) === value,
-            }}
-            onPress={() => {
-              setSharing(false);
-              setDirectMode('portion');
-              setPortion(String(value));
-            }}
-            variant="secondary"
-          />
-        ))}
-      </View>
-      {input(
-        !sharing && !measured ? portion : '',
-        text => {
-          setSharing(false);
-          setDirectMode('portion');
-          setPortion(text);
-        },
-        t('diet.food.portionRange'),
-      )}
-      {unit
-        ? input(
-            !sharing && measured ? amount : '',
-            text => {
-              setSharing(false);
-              setDirectMode('measured');
-              setAmount(text);
-            },
-            t('diet.food.measuredAmount', { unit: mealFoodUnitLabel(unit) }),
-          )
-        : null}
-      <AppButton
-        disabled={saving}
-        title={t('diet.food.share')}
-        variant="secondary"
-        accessibilityState={{ expanded: sharing }}
-        onPress={() => setSharing(current => !current)}
-      />
-      {sharing ? (
-        <>
-          {input(total, setTotal, t('diet.food.shareTotal'))}
-          {input(people, setPeople, t('diet.food.sharePeople'), true)}
-        </>
-      ) : null}
-      <Text
-        accessibilityLabel={preview(true)}
-        accessibilityLiveRegion="polite"
-        style={appTypography.body}
+    <KeyboardAvoidingView
+      style={portionStyles.surface}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <DietEditorEdgeScrollView
+        keyboardShouldPersistTaps="handled"
+        style={portionStyles.scroll}
+        contentContainerStyle={portionStyles.content}
       >
-        {preview(false)}
-      </Text>
-      {!next && attempted ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {t('diet.food.portionInvalid')}
-        </Text>
-      ) : null}
-      <AppButton
-        busy={saving}
-        onPress={() => {
-          setAttempted(true);
-          if (next) onSave({ ...item, ...next });
-        }}
-        title={t('diet.food.save')}
-      />
-      {onEditNutrition ? (
-        <AppButton
-          disabled={saving}
-          onPress={onEditNutrition}
-          title={t('diet.food.editNutrition')}
-          variant="secondary"
+        <View style={portionStyles.group}>
+          <Text accessibilityRole="header" style={appTypography.title3}>
+            {item.name}
+          </Text>
+        </View>
+        <View style={portionStyles.card} testID="diet-food-quantity-controls">
+          <Text accessibilityRole="header" style={appTypography.headline}>
+            {amountLabel}
+          </Text>
+          <View style={portionStyles.amountLine} testID="diet-food-amount-bar">
+            <View style={portionStyles.amountInput}>
+              <MealFoodInlineNumber
+                label={t('diet.food.portion')}
+                value={entered}
+                saving={saving}
+                onChangeText={text => changeAmount({ text, unit })}
+              />
+            </View>
+            <MealFoodUnitDial
+              disabled={saving}
+              value={unit === 'servings' ? 'portion' : unit}
+              options={units.map(id => ({
+                value: id === 'servings' ? 'portion' : id,
+                label: unitLabel(id),
+              }))}
+              onChange={value =>
+                setUnit(value === 'portion' ? 'servings' : value)
+              }
+            />
+          </View>
+          <View style={portionStyles.presets}>
+            {presets.map(({ value, label, accessibilityLabel }) => {
+              const selected = selectedPreset === value;
+              return (
+                <MealFoodPortionChoice
+                  key={value}
+                  accessibilityLabel={accessibilityLabel}
+                  selected={selected}
+                  disabled={
+                    saving ||
+                    !calculateMealFoodAmount(
+                      item,
+                      { text: String(value), unit },
+                      sharedWith,
+                    )
+                  }
+                  onPress={() => changeAmount({ text: String(value), unit })}
+                  label={label}
+                  variant="preset"
+                  style={[
+                    portionStyles.choice,
+                    unit !== 'servings' && portionStyles.measuredChoice,
+                    fontScale >= 1.5 && portionStyles.largeChoice,
+                  ]}
+                />
+              );
+            })}
+          </View>
+        </View>
+        <MealFoodSharingChoices
+          people={people}
+          saving={saving}
+          changePeople={changePeople}
         />
-      ) : null}
-    </>
+        <MealFoodPortionNutritionPreview
+          previewItem={next ? { ...item, ...next } : null}
+        />
+        {onEditNutrition ? (
+          <AppButton
+            disabled={saving}
+            onPress={onEditNutrition}
+            title={t('diet.food.editNutrition')}
+            size="compact"
+            variant="text"
+          />
+        ) : null}
+        <MealFoodPortionFooter
+          personal={personal}
+          spoken={preview}
+          invalid={!next && attempted}
+          saving={saving}
+          onSave={() => {
+            setAttempted(true);
+            if (next) onSave({ ...item, ...next });
+          }}
+        />
+      </DietEditorEdgeScrollView>
+    </KeyboardAvoidingView>
   );
 }

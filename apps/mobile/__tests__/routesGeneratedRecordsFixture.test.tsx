@@ -1,3 +1,7 @@
+import { render, screen, within } from '@testing-library/react-native';
+import { GeneratedReportDetailPresentation } from '../src/generatedReports/GeneratedReportDetailPresentation';
+import { GeneratedReportRows } from '../src/generatedReports/GeneratedReportRows';
+import { formatDateTime } from '../src/i18n';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -49,14 +53,59 @@ test('real writers retain four readable generated outputs and a source-backed ap
       'possibilities',
       'visit_questions',
     ]);
-    for (const [kind, text] of [
-      ['possibilities', ids.possibilitiesText],
-      ['health_summary', ids.summaryText],
-      ['daily_report', ids.dailyText],
-      ['visit_questions', ids.questionText],
-    ]) {
+    function List() {
+      return (
+        <GeneratedReportRows
+          rows={rows}
+          pagination="idle"
+          onOpen={() => {}}
+          onMore={() => {}}
+        />
+      );
+    }
+    const view = await render(<List />);
+    const expected = [
+      ['possibilities', ids.possibilitiesText, '질병 가능성'],
+      ['health_summary', ids.summaryText, '건강 기록 요약'],
+      ['daily_report', ids.dailyText, '일일 요약'],
+      ['visit_questions', ids.questionText, '진료 질문'],
+    ] as const;
+    for (const [kind, _, name] of expected) {
+      const row = rows.find(item => item.kind === kind)!;
+      const button = screen.getByTestId(`generated-report-${row.key}`);
+      expect(within(button).getByText(name)).toBeVisible();
+      expect(button.props.accessibilityLabel).toMatch(
+        new RegExp(`^${name}(?:,|$)`),
+      );
+    }
+    for (const [kind, text, name] of expected) {
       const row = rows.find(item => item.kind === kind)!;
       const detail = await reader.read(row, new AbortController().signal);
+      if (!detail) throw new Error('Missing synthetic detail');
+      const stable = JSON.stringify(detail);
+      await view.rerender(
+        <GeneratedReportDetailPresentation
+          row={row}
+          state={{ status: 'ready', detail, generation: 1 }}
+          isCurrent={() => true}
+          onRetry={() => {}}
+        />,
+      );
+      const route = within(screen.getByTestId('generated-material-detail'));
+      expect(route.getByRole('header', { name })).toBeVisible();
+      expect(route.queryByRole('header', { name: '저장된 내용' })).toBeNull();
+      expect(route.getByText(text)).toBeVisible();
+      const instant =
+        kind === 'visit_questions'
+          ? detail.savedReportCreatedAt
+          : row.createdAt;
+      expect(instant).toBeTruthy();
+      expect(
+        route.getAllByText(`기록 시각: ${formatDateTime(new Date(instant!))}`),
+      ).toHaveLength(1);
+      expect(
+        JSON.stringify(await reader.read(row, new AbortController().signal)),
+      ).toBe(stable);
       if (kind === 'daily_report') {
         // A saved Daily Report renders its typed sections rather than a second flat body.
         expect(
@@ -78,6 +127,7 @@ test('real writers retain four readable generated outputs and a source-backed ap
         expect(detail?.paragraphs.join('\n')).toContain(text);
       }
     }
+    await view.unmount();
     expect((await records.list('appointment'))[0]?.id).toBe(ids.appointmentId);
     expect((await records.list('visit_question'))[0]?.appointmentId).toBe(
       ids.appointmentId,

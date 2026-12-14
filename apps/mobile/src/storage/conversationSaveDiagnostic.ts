@@ -1,5 +1,7 @@
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 
 type Phase =
   'prepare' | 'admission' | 'authority' | 'lineage' | 'persist' | 'settlement';
@@ -26,8 +28,7 @@ function report(phase: Phase, status: 'started' | End) {
  * in memory and emit one classification, rather than counting nested spans as extra time. */
 export function beginConversationSave() {
   try {
-    if (NativeModules.OrotProviderDiagnostics?.enabled !== true)
-      return undefined;
+    if (!readProviderDiagnosticsBridge()) return undefined;
   } catch {
     return undefined;
   }

@@ -1,5 +1,6 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
 import type { EmitterSubscription } from 'react-native';
+import { optionalEventKitCalendarModule } from './calendarNativeModule';
 import type {
   CalendarAccessState,
   CalendarBridge,
@@ -47,7 +48,8 @@ function unavailable<T>(): Promise<T> {
 
 export function createCalendarBridge(
   nativeModule:
-    NativeCalendarModule | undefined = NativeModules.EventKitCalendarModule,
+    | NativeCalendarModule
+    | undefined = optionalEventKitCalendarModule<NativeCalendarModule>(),
 ): EventKitCalendarBridge & CalendarRangeBridge {
   const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
   const reproveSchedule =

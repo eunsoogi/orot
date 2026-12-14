@@ -6,6 +6,10 @@ import { EvidenceCaveats } from './EvidenceCaveats';
 import { ActionButton } from './NextVisitComponents';
 import { QuestionCard } from './QuestionCard';
 import { createNextVisitStyles } from './styles';
+import {
+  recoveryForSavedQuestionReadFailure,
+  type SavedQuestionReadFailureReason,
+} from './savedQuestionRecovery';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,
@@ -19,6 +23,7 @@ export function SavedQuestionsSection<
 >({
   caveats,
   errorMessage,
+  failureReason,
   isReviewing,
   hasSharedAction = false,
   onEdit,
@@ -31,6 +36,7 @@ export function SavedQuestionsSection<
 }: {
   readonly caveats: readonly EvidenceCaveat[];
   readonly errorMessage?: string;
+  readonly failureReason?: SavedQuestionReadFailureReason;
   readonly isReviewing: boolean;
   readonly hasSharedAction?: boolean;
   readonly onEdit: () => void;
@@ -42,6 +48,11 @@ export function SavedQuestionsSection<
   readonly theme: NextVisitQuestionsTheme;
 }) {
   const styles = createNextVisitStyles(theme);
+  // Updating the reader, not retrying it, is the recovery for this format.
+  const showsRetry =
+    failureReason === undefined ||
+    recoveryForSavedQuestionReadFailure(failureReason).status !==
+      'unsupported_saved_format';
 
   return (
     <>
@@ -72,13 +83,15 @@ export function SavedQuestionsSection<
           >
             {errorMessage ?? copy.saved.error}
           </Text>
-          <ActionButton
-            label={copy.saved.retry}
-            onPress={onRetry}
-            theme={theme}
-            variant="secondary"
-            testID="next-visit-saved-retry"
-          />
+          {showsRetry ? (
+            <ActionButton
+              label={copy.saved.retry}
+              onPress={onRetry}
+              theme={theme}
+              variant="secondary"
+              testID="next-visit-saved-retry"
+            />
+          ) : null}
         </View>
       ) : questions.length > 0 && !isReviewing ? (
         <View style={styles.section} testID="next-visit-saved-list">

@@ -4,6 +4,7 @@ import { GlassIconButton } from '../layout/GlassIconButton';
 import { PageHeading } from '../layout/PageHeading';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 
 /** "식단" with "내보내기" left of "+" when the Duo rail does not carry them (DESIGN_SPEC 5.1). */
 export function DietHomeHeader({
@@ -11,6 +12,7 @@ export function DietHomeHeader({
   showsAdd,
   onAdd,
   showsExport,
+  selectionActions,
   canExport,
   onExport,
   focusKey,
@@ -19,13 +21,14 @@ export function DietHomeHeader({
   readonly showsAdd: boolean;
   readonly onAdd: () => void;
   readonly showsExport: boolean;
+  readonly selectionActions?: readonly NavigationRouteAction[];
   readonly canExport: boolean;
   readonly onExport: () => void;
   /** Moves VoiceOver to "식단" when the undo bar leaves (#3388). */
   readonly focusKey?: string | null;
 }) {
   return (
-    <View style={styles.header}>
+    <View style={styles.header} testID="diet-home-title-row">
       <PageHeading
         accessibilityFocusKey={focusKey}
         style={styles.title}
@@ -34,6 +37,23 @@ export function DietHomeHeader({
         {t('diet.title')}
       </PageHeading>
       <View style={styles.actions}>
+        {selectionActions?.map(action => (
+          <GlassIconButton
+            key={action.id}
+            accessibilityHint={action.accessibilityHint}
+            accessibilityLabel={action.accessibilityLabel ?? action.label}
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: action.disabled,
+              busy: action.busy,
+            }}
+            disabled={action.disabled}
+            onPress={action.onPress}
+            style={styles.button}
+            symbolName={action.systemImageName ?? 'xmark'}
+            testID={action.testID}
+          />
+        ))}
         {showsExport ? (
           <GlassIconButton
             accessibilityHint={t('diet.export.selectHint')}
@@ -66,14 +86,22 @@ export function DietHomeHeader({
 }
 
 const styles = StyleSheet.create({
+  // Identical title width and 44-point minimum in normal and export modes.
+  // Text may wrap and grow naturally; transient controls never change that measure.
   header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-    justifyContent: 'space-between',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingEnd: 132 + 3 * appSpacing.sm,
   },
   title: { flexShrink: 1 },
-  actions: { flexDirection: 'row', gap: appSpacing.sm },
+  actions: {
+    position: 'absolute',
+    end: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.sm,
+  },
   button: { borderRadius: appRadii.full, height: 44, width: 44 },
 });

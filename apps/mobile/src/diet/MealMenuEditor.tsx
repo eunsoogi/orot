@@ -1,22 +1,27 @@
-import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import {
+  MEAL_LIMITS,
+  mealNutritionTotals,
+  type MealEntry,
+  type MealMenuItem,
+} from '@orot/domain';
+import { Fragment, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
+import { SettingsNotificationDivider } from '../routes/SettingsNotificationDivider';
 import { appColors } from '../layout/appColors';
 import {
-  addMenuName,
   removeMenuItem,
   renameMenuItem,
   type MenuEditError,
 } from './mealEdits';
+import { DietMacroTotals } from './DietMacroTotals';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
-import { mealFoodEnergyLabel, mealFoodSourceLabel } from './mealFoodDisplay';
+import { appFontSizes, appTypography } from '../layout/appTypography';
+import { mealFoodEnergyLabel } from './mealFoodDisplay';
 
-function menuErrorMessage(error: MenuEditError): string {
+export function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
     case 'limit':
       return t('diet.detail.menuLimit');
@@ -28,7 +33,7 @@ function menuErrorMessage(error: MenuEditError): string {
 }
 
 /**
- * Menu names typed by the person (SPEC 6): up to 12 items of up to 60 characters. Edits
+ * Manual and photo-derived menu names (SPEC 6): up to 12 items of up to 60 characters. Edits
  * save when a field ends editing. The nutrition action opens the saved item's snapshot.
  */
 export function MealMenuEditor({
@@ -42,7 +47,6 @@ export function MealMenuEditor({
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   readonly onEditFood?: (item: MealMenuItem, index: number) => void;
 }) {
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   // A refused rename remounts the fields so they show the stored names again.
   const [resets, setResets] = useState(0);
@@ -58,89 +62,115 @@ export function MealMenuEditor({
     return next === meal ? true : onSave(next);
   };
 
-  const addDraft = async () => {
-    if (!draft.trim()) return;
-    if (await apply(addMenuName(meal, draft, now()))) setDraft('');
-  };
-
   return (
     <View style={styles.section} testID="diet-meal-menu">
-      <Text accessibilityRole="header" style={styles.heading}>
-        {t('diet.detail.menu')}
-      </Text>
       {meal.menuItems.length === 0 ? (
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
-      {meal.menuItems.map((item, index) => (
-        <View key={`${index}-${item.name}-${resets}`} style={styles.row}>
-          <TextInput
-            accessibilityLabel={t('diet.detail.menuPlaceholder')}
-            defaultValue={item.name}
-            editable={!disabled}
-            maxLength={MEAL_LIMITS.menuNameLength}
-            onEndEditing={event =>
-              apply(renameMenuItem(meal, index, event.nativeEvent.text, now()))
-                .then(saved => saved || setResets(count => count + 1))
-                .catch(() => setResets(count => count + 1))
-            }
-            style={styles.input}
-            testID={`diet-meal-menu-item-${index}`}
-          />
-          <AppButton
-            accessibilityLabel={t('diet.detail.menuRemove', {
-              name: item.name,
-            })}
-            disabled={disabled}
-            onPress={() =>
-              apply(removeMenuItem(meal, index, now())).catch(() => undefined)
-            }
-            size="compact"
-            testID={`diet-meal-menu-remove-${index}`}
-            title="✕"
-            variant="text"
-          />
-          {onEditFood ? (
-            <AppButton
-              disabled={disabled}
-              onPress={() => onEditFood(item, index)}
-              size="compact"
-              variant="text"
-              accessibilityLabel={t('diet.food.editPortionLabel', {
-                name: item.name,
-                portion: t('diet.food.portionCount', { portion: item.portion }),
-                energy: mealFoodEnergyLabel(item, true),
-                source: item.nutritionSource
-                  ? mealFoodSourceLabel(item.nutritionSource)
-                  : t('diet.food.sourceMissing'),
-              })}
-              title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
-            />
-          ) : null}
-        </View>
-      ))}
-      <View style={styles.row}>
-        <TextInput
-          accessibilityLabel={t('diet.detail.menuPlaceholder')}
-          editable={!disabled && !full}
-          maxLength={MEAL_LIMITS.menuNameLength}
-          onChangeText={setDraft}
-          onSubmitEditing={() => addDraft().catch(() => undefined)}
-          placeholder={t('diet.detail.menuPlaceholder')}
-          placeholderTextColor={appColors.secondary}
-          returnKeyType="done"
-          style={styles.input}
-          testID="diet-meal-menu-input"
-          value={draft}
-        />
-        <AppButton
-          disabled={disabled || full || !draft.trim()}
-          onPress={() => addDraft().catch(() => undefined)}
-          size="compact"
-          testID="diet-meal-menu-add"
-          title={t('diet.detail.menuAdd')}
-          variant="secondary"
-        />
-      </View>
+      {meal.menuItems.map((item, index) => {
+        const totals = mealNutritionTotals([item]);
+        return (
+          <Fragment key={`${index}-${item.name}-${resets}`}>
+            {index > 0 ? (
+              <SettingsNotificationDivider testID="diet-meal-menu-separator" />
+            ) : null}
+            <View style={styles.item} testID={`diet-meal-menu-row-${index}`}>
+              <Text style={styles.servingValue}>
+                {t('diet.detail.menuEditName')}
+              </Text>
+              <View style={styles.row}>
+                <View style={styles.copy}>
+                  <TextInput
+                    accessibilityLabel={t('diet.detail.menuEditName')}
+                    accessibilityState={{ disabled }}
+                    defaultValue={item.name}
+                    editable={!disabled}
+                    maxLength={MEAL_LIMITS.menuNameLength}
+                    onEndEditing={event =>
+                      apply(
+                        renameMenuItem(
+                          meal,
+                          index,
+                          event.nativeEvent.text,
+                          now(),
+                        ),
+                      )
+                        .then(saved => saved || setResets(count => count + 1))
+                        .catch(() => setResets(count => count + 1))
+                    }
+                    style={styles.input}
+                    testID={`diet-meal-menu-item-${index}`}
+                  />
+                  {onEditFood ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled }}
+                      accessibilityLabel={t('diet.food.editPortionLabel', {
+                        name: item.name,
+                        portion: t('diet.food.portionCount', {
+                          portion: item.portion,
+                        }),
+                        energy: mealFoodEnergyLabel(item, true),
+                      })}
+                      disabled={disabled}
+                      onPress={() => onEditFood(item, index)}
+                      style={({ pressed }) => [
+                        styles.serving,
+                        (pressed || disabled) && styles.dimmed,
+                      ]}
+                      testID={`diet-meal-menu-serving-${index}`}
+                    >
+                      <Text style={styles.servingValue}>
+                        {t('diet.food.portionCount', { portion: item.portion })}
+                      </Text>
+                      <View pointerEvents="none" accessibilityElementsHidden>
+                        <AppSymbol
+                          name="chevron.forward"
+                          color={appColors.secondary}
+                          size={12}
+                        />
+                      </View>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Pressable
+                  accessibilityLabel={t('diet.detail.menuRemove', {
+                    name: item.name,
+                  })}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() =>
+                    apply(removeMenuItem(meal, index, now())).catch(
+                      () => undefined,
+                    )
+                  }
+                  style={({ pressed }) => [
+                    styles.remove,
+                    (pressed || disabled) && styles.dimmed,
+                  ]}
+                  testID={`diet-meal-menu-remove-${index}`}
+                >
+                  <View pointerEvents="none" accessibilityElementsHidden>
+                    <AppSymbol
+                      name="trash"
+                      color={appColors.secondary}
+                      size={16}
+                    />
+                  </View>
+                </Pressable>
+              </View>
+              <DietMacroTotals
+                totals={totals}
+                testIDPrefix={`diet-detail-menu-nutrition-${index}`}
+                describeMissing
+                showEnergy
+                showSodium
+              />
+            </View>
+          </Fragment>
+        );
+      })}
       {full ? (
         <Text style={styles.hint}>{t('diet.detail.menuLimit')}</Text>
       ) : null}
@@ -154,30 +184,49 @@ export function MealMenuEditor({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: appSpacing.sm },
-  heading: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    fontWeight: '600',
-  },
+  section: { gap: appSpacing.md },
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
+  item: { gap: appSpacing.xs, paddingVertical: appSpacing.xs },
   row: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: appSpacing.sm,
   },
+  copy: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: appSpacing.xs,
+  },
   input: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.md,
     color: appColors.text,
-    flexBasis: 160,
+    borderBottomColor: appColors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexBasis: 136,
     flexGrow: 1,
     flexShrink: 1,
-    fontSize: appFontSizes.body,
+    minWidth: 0,
+    ...appTypography.title3,
     minHeight: 44,
-    paddingHorizontal: appSpacing.md,
   },
+  remove: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serving: {
+    minHeight: 44,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: appSpacing.xs,
+    gap: appSpacing.micro,
+  },
+  servingValue: { ...appTypography.subhead, color: appColors.secondary },
+  dimmed: { opacity: 0.7 },
   hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

@@ -2,6 +2,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { invokeProductionRequest } from '@orot/agent-runtime';
 import { commitRecordingTitle } from './recordingTitleCommit';
 import { TranscriptEvidenceSegmentSchema } from '@orot/domain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -167,10 +168,19 @@ export function createRecordingTitleGeneration({
         maxOutputTokens: 96,
       };
       if (!current()) return;
-      const reply = await selected.provider.generate(request, {
-        signal: protection.signal,
-      });
-      const title = reply.ok ? responseTitle(reply.value) : undefined;
+      // Keep the local owner check at provider handoff after LangChain conversion.
+      const reply = await invokeProductionRequest(
+        {
+          ...selected.provider,
+          generate(wire, options) {
+            if (!current()) throw new Error('Recording title owner retired.');
+            return selected.provider.generate(wire, options);
+          },
+        },
+        request,
+        protection.signal,
+      );
+      const title = responseTitle(reply);
       if (
         !title ||
         !(await confirm()) ||

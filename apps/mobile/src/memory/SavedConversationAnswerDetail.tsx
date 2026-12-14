@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { appTypography } from '../layout/appTypography';
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { AppText as Text } from '../layout/AppText';
 import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import { t } from '../i18n';
@@ -31,9 +34,16 @@ export function SavedConversationAnswerDetail({
       settled.current = true;
       setValue({ artifactId, answer });
     };
-    openSavedGeneratedReportReferences()
-      .then(storage => storage.readSavedConversationAnswer(artifactId, current))
-      .then(publish, () => publish(null));
+    if (current())
+      openSavedGeneratedReportReferences(current)
+        .then(storage => {
+          const owns = () =>
+            current() && storage.isCurrentDatabase?.() !== false;
+          return owns()
+            ? storage.readSavedConversationAnswer(artifactId, owns)
+            : null;
+        })
+        .then(publish, () => publish(null));
     return () => {
       mounted = false;
     };
@@ -42,11 +52,13 @@ export function SavedConversationAnswerDetail({
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;
   return (
-    <>
-      <Text accessibilityRole="header">
+    <View style={reportReadingLayout.sections}>
+      <Text accessibilityRole="header" style={appTypography.title3}>
         {t('historyDisplay.answerMemoryTitle')}
       </Text>
-      <Text selectable>{value.answer ?? t('savedMemory.notFound')}</Text>
-    </>
+      <Text selectable style={appTypography.body}>
+        {value.answer ?? t('savedMemory.notFound')}
+      </Text>
+    </View>
   );
 }

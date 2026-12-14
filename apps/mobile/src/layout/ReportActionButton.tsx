@@ -16,7 +16,9 @@ export function ReportActionButton({
   testID,
   accessibilityHint,
   forward = false,
+  stretch = false,
   outlined = false,
+  borderlessWhenInactive = false,
   compactSource = false,
 }: {
   readonly label: string;
@@ -29,6 +31,9 @@ export function ReportActionButton({
   readonly compactSource?: boolean;
   /** Keep the capsule distinct against the saved report reader. */
   readonly outlined?: boolean;
+  readonly borderlessWhenInactive?: boolean;
+  /** Stack related actions at the same width even when one label wraps. */
+  readonly stretch?: boolean;
 }) {
   const inactive = disabled || busy;
   const muted = disabled && !busy;
@@ -40,7 +45,7 @@ export function ReportActionButton({
       accessibilityState={{ busy, disabled: inactive }}
       disabled={inactive}
       onPress={inactive ? undefined : onPress}
-      style={styles.target}
+      style={stretch ? [styles.target, styles.stretch] : styles.target}
       testID={testID}
     >
       {({ pressed }) => (
@@ -50,8 +55,10 @@ export function ReportActionButton({
             styles.capsule,
             compactSource && styles.sourceCapsule,
             outlined && styles.outlined,
+            stretch && styles.fluid,
             inactive && (!outlined || muted) && styles.inactiveCapsule,
             outlined && muted && styles.outlinedMuted,
+            inactive && borderlessWhenInactive && styles.borderless,
             pressed && !inactive && styles.pressed,
           ]}
         >
@@ -100,6 +107,8 @@ const styles = StyleSheet.create({
     minHeight: minimumHitHeight,
     justifyContent: 'center',
   },
+  stretch: { alignSelf: 'stretch' },
+  fluid: { minWidth: 0, borderColor: appColors.secondary },
   capsule: {
     minWidth: reportActionWidth,
     minHeight: appSpacing.xxxl,
@@ -127,6 +136,7 @@ const styles = StyleSheet.create({
     borderColor: appColors.secondary,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  borderless: { borderWidth: 0 },
   // Preserve the report reader's outline while generation is busy.
   outlinedMuted: {
     borderWidth: 1,

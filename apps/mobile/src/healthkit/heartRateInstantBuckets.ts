@@ -1,3 +1,4 @@
+import { deviceLocalDateKey } from '@orot/domain';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { ChartPoint } from '../ui/charts/types';
 
@@ -15,14 +16,7 @@ export function heartRateDayBuckets(
 ): ChartPoint[] {
   return combineHeartRateBuckets(
     measurements,
-    value => {
-      const date = new Date(value);
-      return [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, '0'),
-        String(date.getDate()).padStart(2, '0'),
-      ].join('-');
-    },
+    value => deviceLocalDateKey(new Date(value)),
     true,
   );
 }

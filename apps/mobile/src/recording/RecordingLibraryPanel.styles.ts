@@ -21,7 +21,7 @@ export const recordingLibraryStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.sm,
   },
   swipeDelete: {
-    borderRadius: appRadii.md,
+    borderRadius: appRadii.full,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',

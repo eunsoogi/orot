@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalConversationStoredPhotoModule } from '../ragConversation/conversationStoredPhotoNativeModule';
 import { serializeFileOperation } from './medicalDocumentNativeBridge';
 import {
   canUseMedicalDocumentGeneration,
@@ -13,8 +13,7 @@ export function discardConfirmedConversationPhoto(
   const generation = currentMedicalDocumentGeneration();
   return serializeFileOperation(async () => {
     if (!canUseMedicalDocumentGeneration(generation)) return false;
-    const cleanup = NativeModules.ConversationStoredPhotoModule as
-      { discardConfirmedSource?(id: string): Promise<unknown> } | undefined;
+    const cleanup = optionalConversationStoredPhotoModule();
     if ((await cleanup?.discardConfirmedSource?.(sourceId)) !== true)
       return false;
     discardMedicalDocumentFromLifecycle(sourceId);

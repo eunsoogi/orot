@@ -6,6 +6,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
+import { selectedSavedMemoryExecutor } from '../storage/savedMemoryReadScope';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
 import type {
   ManualHistoryScreenRecord,
@@ -150,8 +151,23 @@ async function openHistoryActions(
       );
       return toScreenRecord(entry);
     },
-    async history(id) {
-      return (await repository.history(id)).map(toScreenRecord);
+    async history(id, selected) {
+      if (!selected) return (await repository.history(id)).map(toScreenRecord);
+      const current = () => currentOwner() && selected();
+      const entries: StoredManualHistoryEntry[] = [];
+      if (!current()) return [];
+      // The ordinary history reader already holds one transaction. Check the
+      // existing selection inside that transaction instead of starting more reads.
+      await database.transaction(async transaction => {
+        if (current())
+          entries.push(
+            ...(await repository.history(
+              id,
+              selectedSavedMemoryExecutor(transaction, current),
+            )),
+          );
+      });
+      return current() ? entries.map(toScreenRecord) : [];
     },
     delete: id => deleteCurrent(id),
     deleteCurrent,

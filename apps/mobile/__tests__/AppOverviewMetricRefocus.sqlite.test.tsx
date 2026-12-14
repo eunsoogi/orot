@@ -107,12 +107,16 @@ test.each([
   const f = await fixture();
   const finish = f.holdChart();
   const settled = Promise.withResolvers<void>();
+  // The first mounted read now owns a separate cold projection port. Observe
+  // the exact SQLite operation regardless of which route admission took it.
+  const observe =
+    (read: typeof f.read.readInitial) =>
+    (...args: Parameters<typeof read>) =>
+      read(...args).finally(() => settled.resolve());
   setOverviewRefocusReader(
-    Object.assign(
-      (...args: Parameters<typeof f.read>) =>
-        f.read(...args).finally(() => settled.resolve()),
-      f.read,
-    ),
+    Object.assign(observe(f.read), f.read, {
+      readInitial: observe(f.read.readInitial),
+    }),
   );
   const workouts = jest.mocked(readOverviewHeartWorkout);
   workouts.mockClear();

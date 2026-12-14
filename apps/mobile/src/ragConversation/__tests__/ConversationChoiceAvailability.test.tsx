@@ -43,9 +43,9 @@ test('entry-specific visit preparation stays in the canonical slot without dropp
       .getAllByRole('button')
       .map(button => button.props.accessibilityLabel),
   ).toEqual([
-    '질병 가능성 보고서 요청하기',
+    '질병 가능성 요청하기',
     '진료 질문 준비하기',
-    '내 건강 정보 요약하기',
+    '건강 기록 요약하기',
   ]);
   expect(store.getSnapshot().sessions).toHaveLength(1);
 });

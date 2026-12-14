@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheetIOS, AppState } from 'react-native';
 import { AppButton } from '../layout/AppButton';
@@ -47,7 +48,7 @@ export function RecordingDetailActionMenu({
       if (!owner.isCurrent()) retire();
     });
     const phase = foregroundOnly
-      ? AppState.addEventListener('change', value => {
+      ? subscribeToAppStateChanges(value => {
           if (value !== 'active') retire();
         })
       : undefined;

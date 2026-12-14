@@ -48,15 +48,27 @@ export function NavigationSurfacePosition({
 /** Use the same measured safe inset when a rail renders React controls. */
 export function NavigationRailBackPosition({
   insets,
+  showBack,
   children,
 }: {
-  readonly insets: { railBackTopInset?: number; railRightInset?: number };
+  readonly insets: {
+    layoutMode?: 'left' | 'right' | 'bottom';
+    railBackTopInset?: number;
+    railTopInset?: number;
+    railRightInset?: number;
+  };
+  readonly showBack: boolean;
   readonly children: ReactNode;
 }) {
-  const { railBackTopInset: top, railRightInset: right } = insets;
-  if (top === undefined || !children) return null;
+  const { layoutMode, railBackTopInset, railTopInset, railRightInset } = insets;
+  const top = railBackTopInset ?? railTopInset;
+  if (!showBack || top === undefined || !children) return null;
+  const edge =
+    layoutMode === 'left'
+      ? { left: railRightInset }
+      : { right: railRightInset };
   return (
-    <View pointerEvents="box-none" style={[styles.railBack, { top, right }]}>
+    <View pointerEvents="box-none" style={[styles.railBack, { top, ...edge }]}>
       {children}
     </View>
   );

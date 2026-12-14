@@ -1,8 +1,7 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
-import {
-  conversationA2UIFrameLimit,
-  type ConversationA2UINode,
-} from './conversationA2UI';
+import type { ConversationA2UINode } from './conversationA2UI';
+import { parseSingleConversationA2UISurface } from './conversationA2UISingleSurface';
 import { markFinalConversationCaption } from './conversationA2UICaptionTask';
 import {
   allowsOrdinaryA2UI,
@@ -26,19 +25,11 @@ const staticComponents = new Set([
 /** Lower a typography hint only. The ordinary closed graph validator still
  * checks catalog/owner, every reference, title and unchanged prose in order. */
 function lower(value: unknown) {
-  if (!Array.isArray(value) || value.length !== 1) return;
-  const raw: unknown = value[0];
-  if (typeof raw !== 'string' || raw.length > conversationA2UIFrameLimit)
-    return;
+  const surface = parseSingleConversationA2UISurface(value);
+  if (!surface) return;
+  const { message, frame } = surface;
   try {
-    const message: unknown = JSON.parse(raw);
-    if (!isObject(message)) return;
-    const frame = message.createSurface;
-    if (
-      !isObject(frame) ||
-      Object.hasOwn(frame, 'dataModel') ||
-      !Array.isArray(frame.components)
-    )
+    if (Object.hasOwn(frame, 'dataModel') || !Array.isArray(frame.components))
       return;
     const captions = new Map<string, string>();
     let hasBody = false;
@@ -107,23 +98,13 @@ export function withConversationA2UIPanelCaptions(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!allowsOrdinaryA2UI(input) || !isObject(schema.properties))
-        return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' For one static read-only createSurface without data bindings or controls, up to four short literal Text leaves may use variant "caption" for grouped context, including in separate Cards or Tabs. Keep at least one body Text and retain all answer lines in original order. Do not weight captions.',
-          },
-        },
-      };
+      if (!allowsOrdinaryA2UI(input)) return schema;
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' For one static read-only createSurface without data bindings or controls, up to four short literal Text leaves may use variant "caption" for grouped context, including in separate Cards or Tabs. Keep at least one body Text and retain all answer lines in original order. Do not weight captions.',
+      );
     },
     validateResult(value, input) {
       const ordinary = previous.validateResult(value, input);

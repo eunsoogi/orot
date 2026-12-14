@@ -2,13 +2,19 @@ import { StyleSheet, View } from 'react-native';
 import { appColors } from '../layout/appColors';
 
 /** Decorative full-row separation; never an extra accessibility or touch target. */
-export function SettingsNotificationDivider({ inset = 0 }: { inset?: number }) {
+export function SettingsNotificationDivider({
+  inset = 0,
+  testID = 'settings-notification-divider',
+}: {
+  inset?: number;
+  testID?: string;
+}) {
   return (
     <View
       accessible={false}
       pointerEvents="none"
       importantForAccessibility="no"
-      testID="settings-notification-divider"
+      testID={testID}
       style={[styles.horizontal, { marginHorizontal: inset }]}
     />
   );

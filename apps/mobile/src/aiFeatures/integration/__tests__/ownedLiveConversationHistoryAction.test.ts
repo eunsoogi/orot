@@ -6,6 +6,13 @@ import { ragConversationTask } from '../../../ragConversation/task';
 import { executionOptions } from '../featureServiceExecution';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { conversationHistoryActionFixture as fixture } from '../testSupport/conversationHistoryActionFixture';
+import { owner as liveOwner } from '../testSupport/ownedLiveRuntimeToolParityFixture';
+
+const owner = {
+  ...liveOwner,
+  socketEpoch: 'socket',
+  inputId: 'confirmed-input',
+};
 
 test.each([
   'current',
@@ -16,14 +23,6 @@ test.each([
 ] as const)(
   'finalized Live input is issued only for the captured active request: %s',
   mode => {
-    const owner = {
-      callId: 'call',
-      sessionId: 'live',
-      delegationId: 'round',
-      responseId: 'response',
-      socketEpoch: 'socket',
-      inputId: 'confirmed-input',
-    };
     const request = '  이 문장을 기록해 주세요.  ';
     const active = { ...owner };
     const controller = new AbortController();
@@ -54,6 +53,10 @@ test.each([
 
 test.each([
   'confirmed',
+  'wrong-saved-source',
+  'cancelled-during-save',
+  'replaced-during-save',
+  'uncertain-save',
   'caption',
   'matching-transcript-delta',
   'unissued',
@@ -83,17 +86,18 @@ test.each([
       capabilities: { ...selected.provider.capabilities, toolCalling: true },
     };
     const controller = new AbortController();
-    const owner = {
-      callId: 'call',
-      sessionId: 'live',
-      delegationId: 'round',
-      responseId: 'response',
-      socketEpoch: 'socket',
-      inputId: 'confirmed-input',
-    };
     let active: typeof owner | undefined = owner;
     const action = f.action!;
     const execute = jest.fn(action.execute);
+    // A dispatched write can outlive its call. Never retry it to find out
+    // whether it committed, or hand a different record back to the graph.
+    if (mode === 'wrong-saved-source') f.entry.sourceEntryId = 'other';
+    f.saveConversationHistory.mockImplementation(async () => {
+      if (mode === 'cancelled-during-save') controller.abort();
+      if (mode === 'replaced-during-save') active = undefined;
+      if (mode === 'uncertain-save') throw new Error('Lost acknowledgement');
+      return 'saved';
+    });
     f.confirmHistorySave.mockImplementation(async () => {
       if (mode === 'replaced-during-approval')
         active = { ...owner, responseId: 'replacement' };
@@ -112,7 +116,7 @@ test.each([
     }
     const submission = Object.freeze({
       kind: kind as 'confirmed-user-request',
-      owner: Object.freeze(owner),
+      owner,
       request: question,
     });
     const issue = () =>
@@ -216,30 +220,29 @@ test.each([
     if (beforeApproval || mode === 'replaced-before-issuance')
       expect(select).not.toHaveBeenCalled();
     const saved = mode === 'confirmed' || mismatchedField !== undefined;
+    const dispatched =
+      saved || mode === 'wrong-saved-source' || mode.endsWith('-save');
     const eligible =
-      saved ||
-      [
-        'confirmed',
-        'denied',
-        'replaced-during-approval',
-        'cancelled-during-approval',
-        'cancelled-after-approval',
-        'socket-replaced-after-approval',
-      ].includes(mode);
+      dispatched ||
+      mode === 'denied' ||
+      mode.endsWith('-during-approval') ||
+      mode.endsWith('-after-approval');
     expect(f.confirmHistorySave).toHaveBeenCalledTimes(eligible ? 1 : 0);
     if (eligible)
       expect(f.confirmHistorySave).toHaveBeenCalledWith(
         question,
         expect.anything(),
       );
-    expect(execute).toHaveBeenCalledTimes(saved ? 1 : 0);
-    expect(f.saveConversationHistory).toHaveBeenCalledTimes(saved ? 1 : 0);
+    expect(execute).toHaveBeenCalledTimes(dispatched ? 1 : 0);
     if (saved) expect(result).toEqual({ status: 'local_action', call });
     else expect(result).toBeUndefined();
     if (eligible) {
       expect(await runOwnedLiveGraphTool(options)).toBeUndefined();
       expect(f.confirmHistorySave).toHaveBeenCalledTimes(1);
     }
+    if (mode === 'cancelled-during-save')
+      expect(f.getEvidence).not.toHaveBeenCalled();
+    expect(f.saveConversationHistory).toHaveBeenCalledTimes(dispatched ? 1 : 0);
     expect(generate).not.toHaveBeenCalled();
   },
 );

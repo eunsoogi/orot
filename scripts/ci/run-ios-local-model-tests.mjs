@@ -1,6 +1,14 @@
+import {
+  readIosTestOwner,
+  readIosTestRun,
+  iosTestApplication,
+  createIosEvidenceDirectory,
+  readIosTestReport,
+  exportIosTestAttachments,
+} from './lib/iosTestRunner.mjs';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { iosTestConfig } from './ios-test-config.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
@@ -15,11 +23,9 @@ if (!output || !existsSync(runFile) || existsSync(output))
   );
 const profile = 'local-model';
 const spec = iosTestConfig(profile);
-const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
-const app = join(dirname(resolve(runFile)), spec.configuration + '-iphonesimulator', spec.appName);
-const runData = JSON.parse(
-  execFileSync('plutil', ['-convert', 'json', '-o', '-', runFile], { encoding: 'utf8' }),
-);
+const owner = readIosTestOwner(ownerFile);
+const app = iosTestApplication(runFile, spec);
+const runData = readIosTestRun(runFile);
 verifyTestRunContract(runData, spec);
 if (!existsSync(app)) throw new Error('The verified local model application is missing');
 function verifyOwner() {
@@ -27,8 +33,7 @@ function verifyOwner() {
     throw new Error('Local model execution requires its booted dedicated destination');
 }
 verifyOwner();
-const directory = resolve(output);
-mkdirSync(directory, { recursive: true });
+const directory = createIosEvidenceDirectory(output);
 let phase = 0;
 const observations = [];
 const started = Date.now();
@@ -57,24 +62,10 @@ const results = await executeLocalModelPhases({
       ],
       { stdio: 'inherit' },
     );
-    const report = JSON.parse(
-      execFileSync(
-        'xcrun',
-        ['xcresulttool', 'get', 'test-results', 'tests', '--path', resultBundle, '--compact'],
-        { encoding: 'utf8' },
-      ),
-    );
+    const report = readIosTestReport(resultBundle);
     observations.push(...verifyIosTestResults(report, [identifier]));
     const attachments = join(directory, name + '-attachments');
-    execFileSync('xcrun', [
-      'xcresulttool',
-      'export',
-      'attachments',
-      '--path',
-      resultBundle,
-      '--output-path',
-      attachments,
-    ]);
+    exportIosTestAttachments(resultBundle, attachments);
     return readLocalModelAttachment(attachments, identifier, owner.udid);
   },
 });

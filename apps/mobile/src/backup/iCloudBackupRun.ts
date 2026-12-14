@@ -1,5 +1,8 @@
 import { open } from '@op-engineering/op-sqlite';
-import { NativeModules } from 'react-native';
+import {
+  optionalICloudBackupModule,
+  type ICloudBackupRunNativeModule,
+} from './iCloudBackupNativeModule';
 import type { SqlDatabase } from '@orot/storage';
 import type { ExclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
 import {
@@ -38,16 +41,6 @@ export type ICloudBackupRunResult =
       cleanup: 'done' | 'partial' | 'failed';
     }
   | { status: 'failed'; code: ICloudBackupFailureCode };
-
-interface ICloudBackupRunNativeModule {
-  prepareBackup(options: object): Promise<unknown>;
-  runBackup(
-    token: string,
-    schemaVersion: number,
-    options: object,
-  ): Promise<unknown>;
-  discardBackup(token: string): Promise<unknown>;
-}
 
 export interface ICloudBackupRunDependencies {
   native: ICloudBackupRunNativeModule | undefined;
@@ -162,8 +155,7 @@ export function runICloudBackup(
 
 function defaultDependencies(): ICloudBackupRunDependencies {
   return {
-    native: NativeModules.ICloudBackupModule as
-      ICloudBackupRunNativeModule | undefined,
+    native: optionalICloudBackupModule(),
     // The connection facade exposes execute and transaction only, never the
     // device database key, close or delete. Without its exclusive section the
     // export is refused rather than run beside other writers.

@@ -1,5 +1,9 @@
 import { readSelected } from './readSelectedGeneratedReport';
-import { bindCatalogRowOwner, selectedRecentSummary } from './catalogRowOwner';
+import {
+  bindCatalogRowOwner,
+  catalogRowOwner,
+  selectedRecentSummary,
+} from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -23,6 +27,10 @@ export function createGeneratedReportReader(
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
+  const checkCatalog = (current?: () => boolean) => {
+    if (current?.() === false || (owns && !owns(database)))
+      throw new Error('Report catalog owner retired.');
+  };
   return {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
@@ -37,7 +45,7 @@ export function createGeneratedReportReader(
       );
       if (!revision || !current()) return null;
       // Shown as saved: one read, no source restore, review or re-read.
-      const saved = await readSavedPossibilityDisplay(database, id);
+      const saved = await readSavedPossibilityDisplay(database, id, current);
       return saved &&
         !('status' in saved) &&
         saved.revision === revision &&
@@ -52,8 +60,16 @@ export function createGeneratedReportReader(
         owns,
       ),
     }),
-    async list(before) {
-      const rows = await listGeneratedReports(database, before, Boolean(owns));
+    async list(before, selected) {
+      const current = () => selected?.() !== false && (!owns || owns(database));
+      checkCatalog(current);
+      const rows = await listGeneratedReports(
+        database,
+        before,
+        Boolean(owns),
+        current,
+      );
+      checkCatalog(current);
       if (owns)
         for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
       return rows;
@@ -65,7 +81,13 @@ export function createGeneratedReportReader(
       parkSettledBody,
       retainedDisplay,
     ) {
-      if (signal.aborted) return null;
+      // Direct selections can outlive both the listing and the original reader.
+      const listedBy = catalogRowOwner(row);
+      const admitted = () =>
+        !signal.aborted &&
+        (!owns || owns(database)) &&
+        (!listedBy || listedBy());
+      if (!admitted()) return null;
       const recent = selectedRecentSummary(row);
       const current = () => !signal.aborted && Boolean(owns?.(database));
       if (
@@ -80,7 +102,7 @@ export function createGeneratedReportReader(
         row.kind === 'health_summary';
       if (prepareHistorical)
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
-      if (signal.aborted) return null;
+      if (!admitted()) return null;
       // A retained detail is owned by its exact database owner and request
       // only. No display-time writer epoch is held, so an unrelated write
       // (such as a Conversation tool event) cannot retire a displayed body.
@@ -111,12 +133,12 @@ export function createGeneratedReportReader(
               }
             : undefined,
           prepareHistorical,
+          admitted,
         );
         displayed =
-          !signal.aborted &&
           result !== null &&
-          dataOwner?.current() !== false &&
-          (!recent || (await recent.verify(current)));
+          (!recent || (await recent.verify(current))) &&
+          admitted();
         return displayed ? result : null;
       } finally {
         if (!displayed) {
@@ -127,9 +149,10 @@ export function createGeneratedReportReader(
   };
 }
 /** Storage opens lazily when the Records browser is used, not during application import. */
-export async function openGeneratedReportReader() {
+export async function openGeneratedReportReader(current = () => true) {
   const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     await import('../storage/secureDatabase');
+  if (!current()) throw new Error('Report selection owner retired.');
   return createGeneratedReportReader(
     await openLocalAgentMemoryDatabase(),
     undefined,

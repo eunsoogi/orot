@@ -118,6 +118,8 @@ test('the meal link opens the other meal as a link, focuses its title, and Back 
   const first = within(screen.getByTestId('stack-0'));
   await first.findByTestId(`diet-meal-photo-${b.photo.id}-display`);
   expect(focus).toHaveBeenCalledTimes(1);
+  if (!first.queryByTestId('diet-meal-add-photo')) {
+  }
   await fireEvent.press(first.getByTestId('diet-meal-add-photo'));
 
   const link = await first.findByTestId('diet-notice-open-existing');
@@ -169,6 +171,8 @@ test('a link to the meal right below goes back instead of stacking it again', as
   );
   const first = within(screen.getByTestId('stack-0'));
   await first.findByTestId(`diet-meal-photo-${b.photo.id}-display`);
+  if (!first.queryByTestId('diet-meal-add-photo')) {
+  }
   await fireEvent.press(first.getByTestId('diet-meal-add-photo'));
   await fireEvent.press(await first.findByTestId('diet-notice-open-existing'));
   const second = within(screen.getByTestId('stack-1'));
@@ -178,6 +182,8 @@ test('a link to the meal right below goes back instead of stacking it again', as
   fixture.files.delete(b.photo.id);
   const againB = storedResult('b', '2026-12-07T09:20:00');
   fixture.enqueue([againB]);
+  if (!second.queryByTestId('diet-meal-add-photo')) {
+  }
   await fireEvent.press(second.getByTestId('diet-meal-add-photo'));
   await fireEvent.press(await second.findByTestId('diet-notice-open-existing'));
   expect(screen.queryByTestId('stack-1')).toBeNull();

@@ -1,5 +1,5 @@
 import { open } from '@op-engineering/op-sqlite';
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import {
   createNutritionReferenceSearch,
   type NutritionReferenceSearch,
@@ -19,8 +19,9 @@ export function openBundledNutritionReference(): Promise<NutritionReferenceSearc
 }
 
 async function connect(): Promise<NutritionReferenceSearch> {
-  const location = NativeModules.NutritionReferenceLocationModule as
-    NutritionReferenceLocation | undefined;
+  const location = optionalNativeModule<NutritionReferenceLocation>(
+    'NutritionReferenceLocationModule',
+  );
   if (!location)
     throw new Error('The nutrition reference location is unavailable.');
 

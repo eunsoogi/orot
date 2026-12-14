@@ -11,6 +11,7 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import { t } from '../i18n';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import RecordingDeletionConfirmation from './RecordingDeletionConfirmation';
+import { recordingDeletionFailure } from './recordingDeletionFailure';
 import { recordingLibraryService } from './recordingLibraryService';
 import type { RecordingSourceRecord } from './recordingTypes';
 
@@ -46,7 +47,10 @@ export function SavedRecordingDeleteAction(props: Props) {
   const awaitingBack = useRef<Approval | undefined>(undefined);
   const [target, setTarget] = useState<Approval>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<{
+    approval: Approval;
+    key: ReturnType<typeof recordingDeletionFailure>;
+  }>();
   const [committed, setCommitted] = useState<Completion>();
 
   useLayoutEffect(() => {
@@ -141,7 +145,7 @@ export function SavedRecordingDeleteAction(props: Props) {
       retired: false,
     };
     pending.current = entry;
-    setError(false);
+    setError(undefined);
     setTarget(entry);
   }
 
@@ -172,8 +176,9 @@ export function SavedRecordingDeleteAction(props: Props) {
         awaitingBack.current = entry;
         setCommitted({ approval: entry, audioCleanupPending });
       }
-    } catch {
-      if (owned(entry)) setError(true);
+    } catch (failure) {
+      if (owned(entry))
+        setError({ approval: entry, key: recordingDeletionFailure(failure) });
     } finally {
       running.current = undefined;
       if (mounted.current) {
@@ -216,12 +221,15 @@ export function SavedRecordingDeleteAction(props: Props) {
         }}
         onConfirm={() => target && confirm(target)}
       />
-      {error ? (
+      {error &&
+      error.approval.owner === owner &&
+      error.approval.source.id === sourceId &&
+      props.active ? (
         <AppText
           accessibilityRole="alert"
           testID="saved-recording-delete-error"
         >
-          {t('recording.library.deleteError')}
+          {t(error.key)}
         </AppText>
       ) : null}
     </>

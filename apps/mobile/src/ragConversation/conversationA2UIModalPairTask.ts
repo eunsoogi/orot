@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { conversationA2UIFrameLimit } from './conversationA2UI';
 import { bindConversationA2UIModalPair } from './conversationA2UIModalWire';
@@ -75,22 +76,12 @@ export function withConversationA2UIModalPair(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' One ordinary completed surface may also contain exactly two independent read-only Modals as direct sibling children of its root Column, in a single static createSurface frame. Each Modal has a distinct Text trigger and distinct fully verified content; no shared node or binding, actions, additional calls, or external data. Include both titles and both panels in the exact accepted answer order.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' One ordinary completed surface may also contain exactly two independent read-only Modals as direct sibling children of its root Column, in a single static createSurface frame. Each Modal has a distinct Text trigger and distinct fully verified content; no shared node or binding, actions, additional calls, or external data. Include both titles and both panels in the exact accepted answer order.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

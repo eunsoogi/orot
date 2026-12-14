@@ -120,6 +120,7 @@ export type {
   HealthObservationMonthChartLoader,
 } from './healthObservationMonthChart';
 export type { HealthObservationMonthWindow } from './healthObservationMonthQuantity';
+export { healthObservationSensorIdentitySql } from './healthObservationSensorIdentity';
 
 export { isCalendarClassificationWitness } from './calendarClassificationCache';
 export type {
@@ -137,6 +138,11 @@ export {
   singletonProvenanceValue,
 } from './periodProvenanceIndexes';
 export { isRecordRepositoryForDatabase } from './recordRepositoryOwner';
+
+export {
+  isCanonicalWorkoutDisplayRecord,
+  isCanonicalWorkoutDisplayRowSql,
+} from './healthWorkoutDisplayIdentity';
 
 export { selectDisplayStepPackets, type DisplayStepPacket } from './healthStepDisplayPackets';
 

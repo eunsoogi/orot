@@ -169,13 +169,7 @@ export function pendingVisitReports(): RecentMaterialRow[] {
   }));
 }
 
-export function holdRecentTestPage<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(finish => {
-    resolve = finish;
-  });
-  return { promise, resolve };
-}
+export { holdRecentTestPage } from './recentTestPageGate';
 
 /** Persist actual mixed source metadata; this test never opens file or audio content. */
 export async function seedIndexedRecentSources(
