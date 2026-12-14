@@ -41,6 +41,7 @@ export function useArchivedCitationOpen(
     owner?: ColdConversationSourceOwner,
   ) => void,
   onLinkError: () => void,
+  current: () => boolean = () => true,
 ) {
   const resolve = useContext(ResolveArchivedCitationContext);
   const flight = useRef<AbortController | undefined>(undefined);
@@ -60,6 +61,7 @@ export function useArchivedCitationOpen(
   return async (
     citation: SavedArchivedCitation & { readonly publicOrdinal?: number },
   ) => {
+    if (!current()) return;
     if (!resolve || !target) return onLinkError();
     flight.current?.abort();
     const controller = new AbortController();
@@ -67,7 +69,9 @@ export function useArchivedCitationOpen(
     const { signal } = controller;
     try {
       const selected = await resolve(target, citation.ordinal, signal);
-      if (signal.aborted) return;
+      // The retained body may still be visible after its action owner retires.
+      // Recheck the press owner before either local navigation or an external URL.
+      if (signal.aborted || !current()) return;
       if (!selected) return onLinkError();
       if (selected.kind === 'detail') {
         onOpenSource(selected.reference, selected.owner);
@@ -77,7 +81,7 @@ export function useArchivedCitationOpen(
       if (!url) return onLinkError();
       await Linking.openURL(url);
     } catch {
-      if (!signal.aborted) onLinkError();
+      if (!signal.aborted && current()) onLinkError();
     }
   };
 }
