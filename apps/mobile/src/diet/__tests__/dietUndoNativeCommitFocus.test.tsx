@@ -27,7 +27,11 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-async function setup() {
+async function setup(
+  onFailed = () => {
+    throw new Error('Unexpected synthetic Undo failure');
+  },
+) {
   const mealId = await saveDuoMeal(fixture);
   const { repository, session } = fixture;
   await repository.deleteMeal(mealId, '2026-12-07T05:00:00.000Z');
@@ -36,7 +40,7 @@ async function setup() {
   const native = { keys: [home.key, child.key] };
   const navigationRef = {
     getRootState: () => ({
-      routes: native.keys.map(routeKey => ({ params: { routeKey } })),
+      routes: native.keys.map((routeKey) => ({ params: { routeKey } })),
     }),
     dispatch: jest.fn(),
   } as unknown as NavigationContainerRefWithCurrent<NativeRouteParamList>;
@@ -71,9 +75,7 @@ async function setup() {
       date: state.date,
       settledRevision,
       meals: hasCard ? [{ meal: { id: mealId } }] : [],
-      onFailed: () => {
-        throw new Error('Unexpected synthetic Undo failure');
-      },
+      onFailed,
     });
     const card = focus.cardFocusKey(mealId);
     return (
@@ -126,7 +128,7 @@ async function setup() {
 
 test.each([true, false])(
   'expired Undo waits for committed pop (closing side %s)',
-  async closing => {
+  async (closing) => {
     const host = await setup();
     await host.logicalPop();
     await act(async () => {
@@ -135,9 +137,7 @@ test.each([true, false])(
     });
     expect(screen.queryByTestId('title-focus-request')).toBeNull();
     await act(async () =>
-      host
-        .removal()
-        .markNativeTransitionComplete(closing ? child.key : home.key, closing),
+      host.removal().markNativeTransitionComplete(closing ? child.key : home.key, closing),
     );
     expect(screen.queryByTestId('title-focus-request')).toBeNull();
     await host.commit();
@@ -147,12 +147,10 @@ test.each([true, false])(
 
 test.each([true, false])(
   'Undo waits for its settled list and focuses the card only if present (%s)',
-  async hasCard => {
+  async (hasCard) => {
     const host = await setup();
     await host.logicalPop();
-    await act(async () =>
-      host.removal().markNativeTransitionComplete(child.key, true),
-    );
+    await act(async () => host.removal().markNativeTransitionComplete(child.key, true));
     await host.commit();
     const undo = host.focus().undo;
     const dbUndo = jest.spyOn(fixture.repository, 'undoDelete');
@@ -166,9 +164,7 @@ test.each([true, false])(
     const revision = fixture.session.getState().revision;
     await host.mounted.rerender(host.draw(true, true, revision, hasCard));
     expect(
-      screen.getByTestId(
-        hasCard ? 'card-focus-request' : 'title-focus-request',
-      ),
+      screen.getByTestId(hasCard ? 'card-focus-request' : 'title-focus-request'),
     ).toBeVisible();
     if (!hasCard) {
       await host.mounted.rerender(host.draw(true, true, revision + 1, true));
@@ -197,9 +193,7 @@ test('a superseded callback cannot undo a new offer for the same meal', async ()
 test('a second deletion of the same restored meal has its own expiry focus', async () => {
   const host = await setup();
   await host.logicalPop();
-  await act(async () =>
-    host.removal().markNativeTransitionComplete(child.key, true),
-  );
+  await act(async () => host.removal().markNativeTransitionComplete(child.key, true));
   await host.commit();
   await act(async () => host.focus().undo());
   expect(await fixture.repository.readMeal(host.mealId)).not.toBeNull();
@@ -213,5 +207,33 @@ test('a second deletion of the same restored meal has its own expiry focus', asy
   await act(async () => jest.advanceTimersByTime(DIET_UNDO_MS));
   expect(screen.queryByTestId('title-focus-request')).toBeNull();
   await act(async () => host.view.complete('second-deleted-instance'));
+  expect(screen.getByTestId('title-focus-request')).toBeVisible();
+});
+
+test('expired failed Undo waits for the original committed pop before focusing title', async () => {
+  const onFailed = jest.fn();
+  const host = await setup(onFailed);
+  let rejectRestore!: (reason: Error) => void;
+  const restore = new Promise<void>((_, reject) => {
+    rejectRestore = reject;
+  });
+  const dbUndo = jest.spyOn(fixture.repository, 'undoDelete').mockReturnValueOnce(restore);
+  await host.logicalPop();
+  let attempted!: Promise<void>;
+  await act(async () => {
+    attempted = host.focus().undo();
+    jest.advanceTimersByTime(DIET_UNDO_MS);
+  });
+  expect(dbUndo).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('title-focus-request')).toBeNull();
+  await act(async () => {
+    rejectRestore(new Error('Synthetic Undo write failed'));
+    await attempted;
+  });
+  expect(onFailed).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('title-focus-request')).toBeNull();
+  await act(async () => host.removal().markNativeTransitionComplete(child.key, true));
+  expect(screen.queryByTestId('title-focus-request')).toBeNull();
+  await host.commit();
   expect(screen.getByTestId('title-focus-request')).toBeVisible();
 });
