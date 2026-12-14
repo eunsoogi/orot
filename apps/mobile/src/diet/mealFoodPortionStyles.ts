@@ -1,4 +1,6 @@
 import { StyleSheet } from 'react-native';
+import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 
 export const portionStyles = StyleSheet.create({
@@ -12,6 +14,12 @@ export const portionStyles = StyleSheet.create({
     gap: appSpacing.lg,
   },
   group: { gap: appSpacing.sm },
+  amountCard: {
+    backgroundColor: appColors.surface,
+    borderRadius: appRadii.card,
+    padding: appSpacing.md,
+    gap: appSpacing.sm,
+  },
   amountLine: {
     flexDirection: 'row',
     flexWrap: 'wrap',

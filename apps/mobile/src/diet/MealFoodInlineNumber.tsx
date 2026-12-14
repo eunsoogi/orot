@@ -8,6 +8,7 @@ import { appTypography } from '../layout/appTypography';
 export function MealFoodInlineNumber({
   label,
   hideLabel,
+  emphasis,
   value,
   saving,
   paired,
@@ -16,6 +17,7 @@ export function MealFoodInlineNumber({
 }: {
   label: string;
   hideLabel?: boolean;
+  emphasis?: boolean;
   value: string;
   saving: boolean;
   paired?: boolean;
@@ -39,7 +41,11 @@ export function MealFoodInlineNumber({
         keyboardType={integer ? 'number-pad' : 'decimal-pad'}
         maxLength={12}
         onChangeText={onChangeText}
-        style={[styles.value, large && styles.largeValue]}
+        style={[
+          styles.value,
+          emphasis && styles.emphasis,
+          large && styles.largeValue,
+        ]}
         value={value}
       />
     </View>
@@ -78,5 +84,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.sm,
     textAlign: 'center',
   },
+  emphasis: { backgroundColor: appColors.background },
   largeValue: { width: 132 },
 });

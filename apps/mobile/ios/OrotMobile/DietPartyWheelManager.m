@@ -7,8 +7,10 @@
 @property(nonatomic, copy) NSArray<NSString *> *labels;
 @property(nonatomic, copy) NSString *wheelLabel;
 @property(nonatomic, assign) NSInteger initialIndex;
+@property(nonatomic, assign) BOOL inlineDisplay;
 @property(nonatomic, assign) BOOL confirmationRequested;
 @property(nonatomic, copy) RCTDirectEventBlock onConfirmSelection;
+@property(nonatomic, copy) RCTDirectEventBlock onChangeSelection;
 @end
 
 @implementation DietPartyWheelView {
@@ -38,6 +40,20 @@
     _labels = [labels copy];
     [_picker reloadAllComponents];
     [self selectInitialRow];
+}
+
+- (void)setInlineDisplay:(BOOL)inlineDisplay {
+    if (_inlineDisplay == inlineDisplay) {
+        return;
+    }
+    _inlineDisplay = inlineDisplay;
+    self.clipsToBounds = inlineDisplay;
+    [_picker reloadAllComponents];
+    [self selectInitialRow];
+}
+
+- (UIFontTextStyle)wheelTextStyle {
+    return self.inlineDisplay ? UIFontTextStyleSubheadline : UIFontTextStyleTitle2;
 }
 
 - (void)setInitialIndex:(NSInteger)initialIndex {
@@ -83,7 +99,8 @@
 }
 
 - (CGFloat)pickerView:(UIPickerView *)pickerView rowHeightForComponent:(NSInteger)component {
-    return MAX(36, [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2].lineHeight + 8);
+    return MAX(self.inlineDisplay ? 44 : 36,
+               [UIFont preferredFontForTextStyle:[self wheelTextStyle]].lineHeight + 8);
 }
 
 - (UIView *)pickerView:(UIPickerView *)pickerView
@@ -91,12 +108,22 @@
           forComponent:(NSInteger)component
            reusingView:(UIView *)view {
     UILabel *label = [view isKindOfClass:UILabel.class] ? (UILabel *)view : [[UILabel alloc] init];
-    label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
+    label.font = [UIFont preferredFontForTextStyle:[self wheelTextStyle]];
     label.adjustsFontForContentSizeCategory = YES;
     label.textAlignment = NSTextAlignmentCenter;
     label.textColor = UIColor.labelColor;
     label.text = self.labels[(NSUInteger)row];
     return label;
+}
+
+// Unit suffix callers opt into immediate changes; party callers still confirm.
+- (void)pickerView:(UIPickerView *)pickerView
+      didSelectRow:(NSInteger)row
+       inComponent:(NSInteger)component {
+    if (component == 0 && self.window != nil && row >= 0 && row < (NSInteger)self.labels.count &&
+        self.onChangeSelection != nil) {
+        self.onChangeSelection(@{@"index" : @(row)});
+    }
 }
 
 - (NSString *)pickerView:(UIPickerView *)pickerView
@@ -114,9 +141,11 @@
 RCT_EXPORT_MODULE(DietPartyWheel)
 RCT_EXPORT_VIEW_PROPERTY(labels, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(initialIndex, NSInteger)
+RCT_EXPORT_VIEW_PROPERTY(inlineDisplay, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(wheelLabel, NSString)
 RCT_EXPORT_VIEW_PROPERTY(confirmationRequested, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(onConfirmSelection, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(onChangeSelection, RCTDirectEventBlock)
 
 - (UIView *)view {
     return [DietPartyWheelView new];

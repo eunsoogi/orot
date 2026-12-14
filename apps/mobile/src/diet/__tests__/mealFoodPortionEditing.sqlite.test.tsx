@@ -92,14 +92,19 @@ async function seedEditor(menuItems: readonly MealMenuItem[]) {
 const portionLabel = '내가 먹은 양';
 const measure = () => screen.getByLabelText(portionLabel);
 const halfButton = () => screen.getByRole('button', { name: '0.5인분' });
-const sharedTotal = () => screen.getByLabelText('나눌 전체 양');
-const sharedPeople = () => screen.getByLabelText('사람 수');
-const personalAmount = (portion: number) =>
+const personalAmount = (portion: string) =>
   expect(
     screen.getByTestId('diet-food-personal-amount', {
       includeHiddenElements: true,
     }),
-  ).toHaveTextContent(`${portion}인분`);
+  ).toHaveTextContent(portion);
+async function changeUnit(actionName: 'increment' | 'decrement') {
+  await fireEvent(
+    screen.getByTestId('diet-food-unit-dial'),
+    'accessibilityAction',
+    { nativeEvent: { actionName } },
+  );
+}
 async function openAmount(label: string) {
   await fireEvent.press(screen.getByRole('button', { name: label }));
   await screen.findByRole('button', { name: '저장' });
@@ -108,20 +113,15 @@ test('one amount stays equivalent across units and invalid edits do not restore 
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
   expect(measure()).toHaveDisplayValue('1');
-  expect(screen.queryByLabelText('나눌 전체 양')).toBeNull();
-  expect(sharedPeople()).toHaveProp('keyboardType', 'number-pad');
-  expect(sharedPeople()).toHaveDisplayValue('1');
-  expect(screen.queryByRole('button', { name: '나눠 먹었어요' })).toBeNull();
-  const unit = (name: string) => screen.getByRole('radio', { name });
-  expect(screen.queryByRole('radio', { name: 'g' })).toBeNull();
-
-  await fireEvent.press(unit('mL'));
+  expect(screen.queryByLabelText('사람 수')).toBeNull();
+  expect(screen.getByRole('button', { name: '혼자' })).toBeSelected();
+  await changeUnit('increment');
   expect(measure()).toHaveDisplayValue('100');
   await fireEvent(measure(), 'focus');
-  personalAmount(1);
+  personalAmount('100 mL');
   await fireEvent.changeText(measure(), '150');
-  personalAmount(1.5);
-  await fireEvent.press(unit('인분'));
+  personalAmount('150 mL');
+  await changeUnit('decrement');
   expect(measure()).toHaveDisplayValue('1.5');
   await fireEvent.changeText(measure(), 'not numeric');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
@@ -131,8 +131,8 @@ test('one amount stays equivalent across units and invalid edits do not restore 
   ).toBe(1);
 
   await fireEvent.press(halfButton());
-  personalAmount(0.5);
-  await fireEvent.press(unit('mL'));
+  personalAmount('0.5인분');
+  await changeUnit('increment');
   expect(measure()).toHaveDisplayValue('50');
   await fireEvent.changeText(measure(), '125');
   expect(await editor.saveAndRefresh()).toMatchObject({
@@ -143,26 +143,26 @@ test('one amount stays equivalent across units and invalid edits do not restore 
     shareTotal: null,
   });
 });
-test('sharing divides the same measured amount and reopens canonical serving inputs', async () => {
+test('400 mL shared by two previews and saves the same personal 200 mL', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
-  await fireEvent.press(screen.getByRole('radio', { name: 'mL' }));
-  await fireEvent.changeText(measure(), '300');
-  await fireEvent.changeText(sharedPeople(), '');
-  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-  expect(screen.getByRole('alert')).toBeVisible();
+  await changeUnit('increment');
+  await fireEvent.changeText(measure(), '400');
   await fireEvent.press(screen.getByRole('button', { name: '2명' }));
-  expect(sharedTotal()).toHaveDisplayValue('300');
-  expect(screen.queryByLabelText(portionLabel)).toBeNull();
+  expect(measure()).toHaveDisplayValue('400');
+  personalAmount('200 mL');
+  expect(
+    screen.getByTestId('diet-food-portion-macro-energyKcal'),
+  ).toHaveTextContent('4 kcal');
   expect(await editor.saveAndRefresh()).toMatchObject({
-    portion: 1.5,
+    portion: 2,
     sharePeople: 2,
-    shareTotal: 3,
+    shareTotal: 4,
   });
-  await openAmount('녹차 추출, 1.5인분, 3킬로칼로리');
-  expect(sharedTotal()).toHaveDisplayValue('3');
-  expect(sharedPeople()).toHaveDisplayValue('2');
-  personalAmount(1.5);
+  await openAmount('녹차 추출, 2인분, 4킬로칼로리');
+  expect(measure()).toHaveDisplayValue('4');
+  expect(screen.getByRole('button', { name: '2명' })).toBeSelected();
+  personalAmount('2인분');
 });
 
 test('meal food edit buttons name the individual portions and energy without sources', async () => {
