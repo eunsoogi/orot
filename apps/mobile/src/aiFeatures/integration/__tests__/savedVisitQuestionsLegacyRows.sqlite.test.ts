@@ -69,3 +69,48 @@ test('a legacy period whose policy check throws is shown as saved, untrusted', (
     const state = await load(f);
     expect(state.status).toBe('ready');
   }));
+
+test.each([
+  ['a'.repeat(64), 'unsupported_saved_question_format'],
+  ['invalid digest', 'invalid_question'],
+] as const)(
+  'an unrecognized generation-source field does not admit the stored question (%s)',
+  (sourceDigest, failureReason) =>
+    withSaved(async f => {
+      const stored = {
+        version: 1,
+        caveats: [],
+        sources: [
+          {
+            sourceKind: 'personal_record',
+            sourceId: 'synthetic-reference',
+            evidenceId: 'synthetic-evidence',
+            sourceDigest,
+            evidenceDigest: 'b'.repeat(64),
+            futureDisplayMark: true,
+          },
+        ],
+      };
+      await f.database.execute(
+        "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.generation', json(?))",
+        [JSON.stringify(stored)],
+      );
+      const before = await f.database.execute(
+        'SELECT payload_json FROM visit_questions',
+      );
+
+      const state = await load(f);
+      expect(state).toMatchObject({
+        status: 'error',
+        failureReason,
+        questions: [],
+      });
+      if (failureReason === 'unsupported_saved_question_format')
+        expect(state.status === 'error' && state.message).toContain(
+          '오롯을 업데이트',
+        );
+      expect(
+        await f.database.execute('SELECT payload_json FROM visit_questions'),
+      ).toEqual(before);
+    }),
+);
