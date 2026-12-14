@@ -317,6 +317,7 @@
 		5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E040000000000001002 /* MealPhotoExport.swift */; };
 		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
+		4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
 		6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD20A460001000000000002 /* DietPartyWheelManager.m */; };
@@ -957,6 +958,7 @@
 		5A7E5E040000000000001002 /* MealPhotoExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoExport.swift; path = OrotMobile/MealPhotoExport.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
+		4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoDayPreview.swift; path = OrotMobile/MealPhotoDayPreview.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
 		6FD20A460001000000000002 /* DietPartyWheelManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DietPartyWheelManager.m; path = OrotMobile/DietPartyWheelManager.m; sourceTree = "<group>"; };
@@ -1446,6 +1448,7 @@
 				5A7E5E040000000000001002 /* MealPhotoExport.swift */,
 				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
+				4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
 				6FD20A460001000000000002 /* DietPartyWheelManager.m */,
@@ -2469,6 +2472,7 @@
 				5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */,
 				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
+				4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
 				6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */,
