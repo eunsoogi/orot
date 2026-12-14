@@ -193,7 +193,8 @@ final class DateSelectionSheetActionHost: UIView {
 
         // A panel-local left/right edge is not a physical window edge.
         let safeEdge = rail.side == .left ? safe.minX - hostBounds.minX : hostBounds.maxX - safe.maxX
-        let edge = max(rail.edge, safeEdge + railGap)
+        let edge = rail.edge
+        guard edge >= safeEdge + railGap else { return nil }
         let consumed = max(rail.laneWidth, edge + NavigationRootGlassBar.exteriorWidth + railGap)
         let reserved = max(0, consumed - safeEdge)
         let top = max(safe.minY + grabberClearance, windowFrame.minY + rail.top - hostFrame.minY)

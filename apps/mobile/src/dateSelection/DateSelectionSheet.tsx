@@ -85,15 +85,20 @@ export function DateSelectionSheet({
     const layout = resolveNavigationRootLayout(geometry);
     const side =
       layout.placement === 'right' ? (layout.railSide ?? 'right') : null;
+    const lane = geometry && side ? navigationSideLane(geometry, side) : null;
     return {
       ...request,
       locale,
       rail:
-        geometry && side && layout.placement === 'right'
+        geometry && side && lane && layout.placement === 'right'
           ? {
               side,
-              laneWidth: navigationSideLane(geometry, side).laneWidth,
-              edge: layout.railRightInset,
+              laneWidth: lane.laneWidth,
+              // The root inset starts at the lane's left side on both rails.
+              edge:
+                side === 'left'
+                  ? layout.railRightInset
+                  : lane.laneWidth - lane.width - layout.railRightInset,
               top: layout.railTopInset,
               bottom: layout.railBottomInset,
               windowWidth: geometry.windowBounds.width,
