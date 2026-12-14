@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createConversationSessions } from '../src/ragConversation/conversationSessions';
+import type { ConversationSessions } from '../src/ragConversation/conversationSessions';
 import {
   createRecordRepository,
   runMigrations,
@@ -26,26 +26,29 @@ import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelect
 import { useOverviewMetrics } from '../src/routes/overview/useOverviewMetrics';
 
 jest.mock('../src/routes/overview/useOverviewMetrics');
-jest.mock('../src/ragConversation/conversationSessions', () => {
-  const actual = jest.requireActual(
-    '../src/ragConversation/conversationSessions',
-  );
-  return {
-    ...actual,
-    createConversationSessions: jest.fn(actual.createConversationSessions),
-  };
-});
+const mockConversationOwners: ConversationSessions[] = [];
 jest.mock('../src/routes/overview/useOverviewDailyReportArtifact', () => ({
   useOverviewDailyReportArtifact: () => {
+    const { useConversationSessions } = jest.requireActual<
+      typeof import('../src/ragConversation/ConversationSessionsContext')
+    >('../src/ragConversation/ConversationSessionsContext');
+    function OwnerProbe() {
+      mockConversationOwners.push(useConversationSessions());
+      return null;
+    }
     const {
       OverviewArtifactWidget,
     } = require('../src/routes/overview/OverviewArtifactWidget');
     return (
-      <OverviewArtifactWidget
-        intent="daily-report"
-        state={{ status: 'empty' }}
-        onCreate={jest.fn()}
-      />
+      <>
+        <OwnerProbe />
+        <OwnerProbe />
+        <OverviewArtifactWidget
+          intent="daily-report"
+          state={{ status: 'empty' }}
+          onCreate={jest.fn()}
+        />
+      </>
     );
   },
 }));
@@ -111,6 +114,7 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
   async mode => {
     const finishTrace = captureColdOverviewHostTrace('app-' + mode);
     jest.clearAllMocks();
+    mockConversationOwners.length = 0;
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const { database, close } = openSqliteTestDatabase(':memory:');
@@ -212,9 +216,8 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
         );
         expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1);
         expect(rootURLBridge.acknowledge).not.toHaveBeenCalled();
-        const stores = jest.mocked(createConversationSessions).mock.calls
-          .length;
-        expect(stores).toBeGreaterThan(0);
+        const startupOwner = mockConversationOwners[0];
+        expect(mockConversationOwners.length).toBeGreaterThanOrEqual(2);
         const initialOwnerReads = jest.mocked(appearanceStore.load).mock.calls
           .length;
         await fireEvent.press(
@@ -231,7 +234,7 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
           'none',
         );
         expect(appearanceStore.load).toHaveBeenCalledTimes(initialOwnerReads);
-        expect(createConversationSessions).toHaveBeenCalledTimes(stores);
+        expect([...new Set(mockConversationOwners)]).toEqual([startupOwner]);
         expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1);
       } finally {
         await app.unmount();
