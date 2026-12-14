@@ -1,12 +1,9 @@
+import { NativeEventEmitter } from 'react-native';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 type NativeExecution = {
   openOrdinaryLocalText?(correlation: string): Promise<unknown>;
-  runOrdinaryLocalText?(
-    correlation: string,
-    token: string,
-    text: string,
-  ): Promise<unknown>;
+  runOrdinaryLocalText?(correlation: string, token: string, text: string): Promise<unknown>;
   cancelOrdinaryLocalText?(correlation: string): void;
   ordinaryStockFallbackAllowed?(): Promise<boolean>;
   retireOrdinaryLocalModel?(overrideCommitted: boolean): Promise<void>;
@@ -20,9 +17,7 @@ type NativeExecution = {
   answered?(requestId: string): void;
   reportStatus?(
     requestId: string,
-    stage:
-      | import('./conversationBackgroundStatus').ConversationBackgroundStage
-      | 'answered',
+    stage: import('./conversationBackgroundStatus').ConversationBackgroundStage | 'answered',
   ): void;
   committed?(requestId: string): void;
   isActive(requestId: string): Promise<boolean>;
@@ -35,4 +30,66 @@ type NativeExecution = {
 
 export function optionalConversationExecutionModule() {
   return optionalNativeModule<NativeExecution>('ConversationExecutionModule');
+}
+
+// Existing native ordinary selection is a veto only; stock still authorizes its own send.
+export function observeOrdinaryStockAttachment() {
+  const bridge = optionalConversationExecutionModule();
+  if (!bridge?.openOrdinaryLocalText && !bridge?.ordinaryStockFallbackAllowed) return undefined;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  let observe: { remove(): void } | undefined;
+  if (bridge.ordinaryStockFallbackAllowed) {
+    try {
+      observe = new NativeEventEmitter(bridge).addListener(
+        'ConversationExecutionChanged',
+        (event: { kind?: unknown } | null) => {
+          if (event?.kind === 'ordinaryLocalChoiceChanged') stop();
+        },
+      );
+    } catch {
+      stop();
+    }
+  }
+  return {
+    signal: controller.signal,
+    async allowed() {
+      try {
+        return (
+          !controller.signal.aborted &&
+          (await bridge.ordinaryStockFallbackAllowed?.()) === true &&
+          !controller.signal.aborted
+        );
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      observe?.remove();
+    },
+  };
+}
+
+export function runWithOrdinaryStockAttachment(
+  current: () => boolean,
+  onUnsupported: (() => void) | undefined,
+  run: (veto?: AbortSignal) => void | Promise<unknown>,
+) {
+  const fence = onUnsupported ? observeOrdinaryStockAttachment() : undefined;
+  if (!fence) {
+    if (current()) void run();
+    return;
+  }
+  void fence
+    .allowed()
+    .then((allowed) => {
+      if (!current()) return;
+      if (!allowed || fence.signal.aborted) {
+        onUnsupported?.();
+        return;
+      }
+      return run(fence.signal);
+    })
+    .finally(fence.dispose)
+    .catch(() => {});
 }

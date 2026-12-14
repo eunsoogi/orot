@@ -1,7 +1,7 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
-import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -43,6 +43,8 @@ export function ConversationRecordingComposer({
 }: Props) {
   const { session, store, photo } = composer;
   const { id } = session;
+  const [unsupportedAttachment, setUnsupportedAttachment] = useState<number>();
+  const rejectAttachment = ordinaryEntry ? () => setUnsupportedAttachment(id) : undefined;
   const attachment = useConversationRecordingAttachment({
     store,
     id,
@@ -51,17 +53,9 @@ export function ConversationRecordingComposer({
     isEntryCurrent,
     ordinary: ordinaryEntry,
   });
-  const materials = useGeneratedMaterialPicker(
-    store,
-    id,
-    unified,
-    isEntryCurrent,
-  );
+  const materials = useGeneratedMaterialPicker(store, id, unified, isEntryCurrent);
   const blocked =
-    !!attachment.selected ||
-    attachment.open ||
-    !!materials.selected ||
-    materials.busy;
+    !!attachment.selected || attachment.open || !!materials.selected || materials.busy;
   const ownsUnattachedEntry = () =>
     ordinaryEntry &&
     isEntryCurrent?.() === true &&
@@ -77,11 +71,7 @@ export function ConversationRecordingComposer({
     session.draft,
     () => ownsUnattachedEntry() && !session.busy && !session.preparingSend,
   );
-  const receiveNativeLiterature = useNativeLiteratureReceiver(
-    store,
-    id,
-    ownsUnattachedEntry,
-  );
+  const receiveNativeLiterature = useNativeLiteratureReceiver(store, id, ownsUnattachedEntry);
   const canOpen =
     unified &&
     attachment.enabled &&
@@ -100,11 +90,7 @@ export function ConversationRecordingComposer({
     };
   }, [canOpen]);
   const choose = (open: () => void) => {
-    if (
-      !live.current ||
-      store.directPhotoDrafts.paused() ||
-      store.directPhotoDrafts.read(id)
-    )
+    if (!live.current || store.directPhotoDrafts.paused() || store.directPhotoDrafts.read(id))
       return;
     live.current = false;
     open();
@@ -132,21 +118,14 @@ export function ConversationRecordingComposer({
     >
       {materials.surface}
       {localOrdinary.answer ? (
-        <AppText accessibilityLiveRegion="polite">
-          {localOrdinary.answer}
-        </AppText>
+        <AppText accessibilityLiveRegion="polite">{localOrdinary.answer}</AppText>
       ) : null}
       {localOrdinary.failed ? (
-        <AppText accessibilityLiveRegion="polite">
-          {t('ragConversation.preflight.failed')}
-        </AppText>
+        <AppText accessibilityLiveRegion="polite">{t('ragConversation.preflight.failed')}</AppText>
       ) : null}
       {attachment.selected ? (
         <View style={styles.selected} testID="conversation-recording-selection">
-          <AppText
-            accessibilityLabel={attachment.selectedName}
-            style={styles.title}
-          >
+          <AppText accessibilityLabel={attachment.selectedName} style={styles.title}>
             {attachment.selectedName}
           </AppText>
           <ComposerInlineAction
@@ -159,6 +138,12 @@ export function ConversationRecordingComposer({
       ) : null}
       <ConversationSteeringComposer
         {...composer}
+        respectOrdinaryLocalSelection={ordinaryEntry}
+        preflightError={
+          unsupportedAttachment === id && blocked
+            ? t('ragConversation.preflight.localAttachmentsUnsupported')
+            : composer.preflightError
+        }
         ownsUnattachedTypedEntry={ownsUnattachedEntry}
         receiveNativeLiterature={receiveNativeLiterature}
         session={localOrdinary.pending ? { ...session, busy: true } : session}
@@ -168,7 +153,7 @@ export function ConversationRecordingComposer({
             pickerDisabled: photo.pickerDisabled || blocked,
           }
         }
-        renderTrailingAction={directPhotoOwned =>
+        renderTrailingAction={(directPhotoOwned) =>
           unified ? (
             blocked ? (
               <></>
@@ -198,16 +183,10 @@ export function ConversationRecordingComposer({
           )
         }
         onSend={() => {
-          if (
-            materials.intercept(send) ||
-            materials.selected ||
-            materials.busy ||
-            attachment.open
-          )
+          if (materials.intercept(send) || materials.selected || materials.busy || attachment.open)
             return;
-          if (!attachment.dispatch(send) && !attachment.selected) {
-            if (!localOrdinary.send(session.draft, ordinarySend))
-              ordinarySend();
+          if (!attachment.dispatch(send, rejectAttachment) && !attachment.selected) {
+            if (!localOrdinary.send(session.draft, ordinarySend)) ordinarySend();
           }
         }}
         onCancel={() => {
@@ -217,9 +196,7 @@ export function ConversationRecordingComposer({
           store.cancel(id);
         }}
       />
-      {attachment.open ? (
-        <ConversationRecordingPicker attachment={attachment} />
-      ) : null}
+      {attachment.open ? <ConversationRecordingPicker attachment={attachment} /> : null}
     </ConversationReferenceActions.Provider>
   );
 }

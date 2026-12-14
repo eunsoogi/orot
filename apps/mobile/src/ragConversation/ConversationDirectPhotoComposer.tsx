@@ -7,10 +7,7 @@ import {
 import { useContext, useMemo, type ComponentProps } from 'react';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationDirectPhoto } from './useConversationDirectPhoto';
-import type {
-  ConversationSession,
-  ConversationSessions,
-} from './conversationSessionTypes';
+import type { ConversationSession, ConversationSessions } from './conversationSessionTypes';
 
 type Props = ComponentProps<typeof ConversationComposer>;
 
@@ -21,23 +18,29 @@ export function ConversationDirectPhotoComposer({
   session,
   store,
   isEntryCurrent,
+  respectOrdinaryLocalSelection,
   renderTrailingAction,
 }: {
   readonly composer: Props;
   readonly session: ConversationSession;
   readonly store: ConversationSessions;
   readonly isEntryCurrent?: () => boolean;
-  readonly renderTrailingAction?: (
-    photoOwned: boolean,
-  ) => Props['trailingAction'];
+  readonly respectOrdinaryLocalSelection?: boolean;
+  readonly renderTrailingAction?: (photoOwned: boolean) => Props['trailingAction'];
 }) {
   const chooser = useContext(AttachmentChooserEnabled);
   const references = useContext(ConversationReferenceActions);
-  const direct = useConversationDirectPhoto(session, store, isEntryCurrent);
+  const direct = useConversationDirectPhoto(
+    session,
+    store,
+    isEntryCurrent,
+    undefined,
+    respectOrdinaryLocalSelection,
+  );
   const { photo } = composer;
   const { images, picking, sending, message } = direct.state;
   const previews = useMemo(
-    () => images?.map(value => 'data:image/jpeg;base64,' + value),
+    () => images?.map((value) => 'data:image/jpeg;base64,' + value),
     [images],
   );
   const image = images?.[0];
@@ -45,16 +48,13 @@ export function ConversationDirectPhotoComposer({
     return (
       <ConversationComposer
         {...composer}
-        trailingAction={
-          renderTrailingAction?.(false) ?? composer.trailingAction
-        }
+        trailingAction={renderTrailingAction?.(false) ?? composer.trailingAction}
       />
     );
   const selected = Boolean(image || picking || sending || message);
   const photoOverride: Props['photo'] = {
     ...photo,
-    pickerDisabled:
-      photo.pickerDisabled || (!direct.available && !(chooser && references)),
+    pickerDisabled: photo.pickerDisabled || (!direct.available && !(chooser && references)),
     onSelect: () => {
       if (direct.available && !photo.pickerDisabled) direct.pick();
     },
@@ -67,13 +67,7 @@ export function ConversationDirectPhotoComposer({
     ...(selected
       ? {
           // During a mounted Send, history owns the preview, not the composer.
-          status: sending
-            ? 'transferring'
-            : image
-              ? 'ready'
-              : picking
-                ? 'preparing'
-                : 'error',
+          status: sending ? 'transferring' : image ? 'ready' : picking ? 'preparing' : 'error',
           previewData: image ? 'data:image/jpeg;base64,' + image : undefined,
           previewGroup: previews,
           onRemoveAt: direct.removeAt,

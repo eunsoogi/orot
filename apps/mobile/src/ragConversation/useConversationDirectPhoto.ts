@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { observeOrdinaryStockAttachment } from './conversationExecutionNativeModule';
 import { pickDirectPhotoGroup } from './pickDirectPhotoGroup';
 import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import { performDirectPhotoSend } from './performDirectPhotoSend';
@@ -7,16 +8,14 @@ import { t } from '../i18n';
 import { conversationDirectPhotoPorts as native } from './conversationDirectPhotoPorts';
 import { useDirectPhotoDraftLifecycle } from './useDirectPhotoDraftLifecycle';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
-import type {
-  ConversationSession,
-  ConversationSessions,
-} from './conversationSessionTypes';
+import type { ConversationSession, ConversationSessions } from './conversationSessionTypes';
 /** Idle pixels and an already-admitted outgoing photo have distinct app owners. */
 export function useConversationDirectPhoto(
   session: ConversationSession,
   store: ConversationSessions,
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean },
   ports = native,
+  respectOrdinaryLocalSelection = false,
 ) {
   const publish = useDirectPhotoPublisher();
   const active = useRef<AbortController | null>(null);
@@ -24,15 +23,9 @@ export function useConversationDirectPhoto(
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
   const accepted = acceptedPhotoPresentation(store.directPhotoDrafts);
-  const outgoing = useSyncExternalStore(
-    accepted.subscribe,
-    accepted.getSnapshot,
-  );
+  const outgoing = useSyncExternalStore(accepted.subscribe, accepted.getSnapshot);
   const acceptedHere = outgoing?.sessionId === sessionId;
-  const interruption = useSyncExternalStore(
-    accepted.subscribe,
-    accepted.getInterruption,
-  );
+  const interruption = useSyncExternalStore(accepted.subscribe, accepted.getInterruption);
   const ownsDraftRoute = isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent;
   const clear = useCallback(
     (sceneLeaving: boolean) => {
@@ -68,7 +61,7 @@ export function useConversationDirectPhoto(
   });
   const current = () => {
     const snapshot = store.getSnapshot();
-    const live = snapshot.sessions.find(item => item.id === sessionId);
+    const live = snapshot.sessions.find((item) => item.id === sessionId);
     return (
       !accepted.getSnapshot() &&
       visible.current &&
@@ -91,8 +84,7 @@ export function useConversationDirectPhoto(
     if (active.current || !current()) return null;
     const controller = new AbortController();
     active.current = controller;
-    const owns = () =>
-      active.current === controller && !controller.signal.aborted && current();
+    const owns = () => active.current === controller && !controller.signal.aborted && current();
     return { controller, owns };
   };
   const pick = async () => {
@@ -118,23 +110,42 @@ export function useConversationDirectPhoto(
     if (!state.images) return;
     const action = begin();
     if (!action) return;
-    await performDirectPhotoSend({
-      action,
-      images: state.images,
-      publish,
-      sessionId,
-      ports,
-      store,
-      current,
-      visible: () => visible.current && active.current === action.controller,
-      setState: next => {
-        if (visible.current && active.current === action.controller)
-          setState(next);
-      },
-      retired: controller => {
-        if (active.current === controller) active.current = null;
-      },
-    });
+    const veto = respectOrdinaryLocalSelection ? observeOrdinaryStockAttachment() : undefined;
+    const invalidate = () => action.controller.abort();
+    try {
+      if (veto) {
+        veto.signal.addEventListener('abort', invalidate, { once: true });
+        if (!(await veto.allowed())) {
+          if (action.owns())
+            setState({
+              images: state.images,
+              message: t('ragConversation.photo.imageUnsupported'),
+            });
+          return;
+        }
+        if (!action.owns()) return;
+      }
+      await performDirectPhotoSend({
+        action,
+        images: state.images,
+        publish,
+        sessionId,
+        ports,
+        store,
+        current,
+        visible: () => visible.current && active.current === action.controller,
+        setState: (next) => {
+          if (visible.current && active.current === action.controller) setState(next);
+        },
+        retired: (controller) => {
+          if (active.current === controller) active.current = null;
+        },
+      });
+    } finally {
+      veto?.signal.removeEventListener('abort', invalidate);
+      veto?.dispose();
+      if (active.current === action.controller) active.current = null;
+    }
   };
   const display: typeof state = acceptedHere
     ? { sending: true }

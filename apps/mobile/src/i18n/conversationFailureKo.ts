@@ -1,5 +1,7 @@
 /** Static recovery for closed Conversation failure codes. */
 export const conversationFailureKo = {
+  'ragConversation.preflight.localAttachmentsUnsupported':
+    '선택한 모델로 첨부를 보낼 수 없어요. 첨부를 빼거나 지원하는 모델을 직접 선택해 주세요.',
   'ragConversation.failureAuthentication':
     '선택한 AI 서비스의 계정 연결을 확인한 뒤 다시 시도해 주세요.',
   'ragConversation.failureRateLimited':
