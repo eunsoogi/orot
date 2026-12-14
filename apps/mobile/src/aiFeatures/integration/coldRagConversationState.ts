@@ -83,7 +83,9 @@ export async function captureColdRagConversationState(input: {
   const task = input.options.task;
   const clinicalVersion = routedPossibilityAnalysisBaseVersion({
     taskVersion: task.taskVersion,
-    ...('analysisClinicalVersion' in task ? { analysisClinicalVersion: task.analysisClinicalVersion } : {}),
+    ...('analysisClinicalVersion' in task
+      ? { analysisClinicalVersion: task.analysisClinicalVersion }
+      : {}),
   });
   return JSON.parse(
     JSON.stringify({
@@ -97,7 +99,9 @@ export async function captureColdRagConversationState(input: {
         task: {
           taskType: input.options.task.taskType,
           taskVersion: task.taskVersion,
-          ...(clinicalVersion ? { analysisClinicalVersion: clinicalVersion } : {}),
+          ...(clinicalVersion
+            ? { analysisClinicalVersion: clinicalVersion }
+            : {}),
         },
         photo: input.options.photoInput
           ? { evidenceIds: [...input.options.photoInput.evidenceIds] }

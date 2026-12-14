@@ -1,3 +1,5 @@
+import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import {
   providerSuccess,
@@ -17,7 +19,7 @@ import {
 export function prepareGeneratedVisitProductionProvider(
   database: SqlDatabase,
   guided: boolean,
-  sixth?: 'ready' | 'needs_read' | 'unsolicited_tool',
+  sixth?: 'ready' | 'needs_read' | 'unsolicited_tool' | 'selected_health',
 ) {
   const health = createHealthContextTool(
     createHealthContextReader(database),
@@ -89,6 +91,29 @@ export function prepareGeneratedVisitProductionProvider(
     },
     async generate(request) {
       requests.push(request);
+      if (
+        sixth === 'selected_health' &&
+        request.tools?.length === 1 &&
+        request.tools[0]?.name === 'local-health-context'
+      )
+        return providerSuccess({
+          text: '',
+          finishReason: 'tool_calls',
+          toolCalls: [
+            {
+              id: 'health-second',
+              name: 'local-health-context',
+              arguments: {
+                window: {
+                  fromInclusive: '2026-10-01T00:00:00Z',
+                  toExclusive: '2026-10-05T00:00:00Z',
+                  timeZone: 'UTC',
+                },
+                topics: ['measurements'],
+              },
+            },
+          ],
+        });
       // Middleware may ask for a bounded tool decision after the completed read.
       // The final reply still comes from the existing result fixture.
       if (
@@ -115,9 +140,16 @@ export function prepareGeneratedVisitProductionProvider(
           });
         return providerSuccess({
           text:
-            sixth === 'needs_read'
-              ? '{"decision":"needs_another_read"}'
-              : '{"decision":"ready_to_finalize"}',
+            sixth === 'selected_health' &&
+            !requests.some(
+              r =>
+                r.tools?.length === 1 &&
+                r.tools[0]?.name === 'local-health-context',
+            )
+              ? '{"decision":"needs_another_read","tool":"local-health-context"}'
+              : sixth === 'needs_read'
+                ? '{"decision":"needs_another_read"}'
+                : '{"decision":"ready_to_finalize"}',
           toolCalls: [],
           finishReason: 'complete',
         });
@@ -127,3 +159,43 @@ export function prepareGeneratedVisitProductionProvider(
   };
   return { healthRead, prepared, provider, requests };
 }
+
+export async function seedChosenHealthRead(database: SqlDatabase) {
+  await createRecordRepository(database).put(
+    'health_observation',
+    healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z'),
+  );
+}
+
+export function expectChosenHealthRead(
+  requests: readonly LanguageModelRequest[],
+  healthRead: unknown,
+) {
+  expect(healthRead).toHaveBeenCalledTimes(1);
+  expect(requests).toHaveLength(5);
+  for (const phase of [1, 3, 4]) expect(requests[phase]?.tools).toBeUndefined();
+  expect(requests[2]?.tools?.map(tool => tool.name)).toEqual([
+    'local-health-context',
+  ]);
+  expect(requests.map(request => request.maxOutputTokens)).toEqual([
+    1024, 1024, 1024, 1024, 1024,
+  ]);
+  expect(JSON.stringify(requests[4]?.messages)).toContain('count/min');
+  expect(JSON.stringify(requests[4]?.messages)).toContain(
+    '2026-10-01T01:00:00Z',
+  );
+}
+
+export const generatedVisitModes = [
+  ['selected-context-remote', 4096, false, true, 'selected_health'],
+  ['on-device', undefined, false, true, undefined],
+  ['selected-context-remote', undefined, false, true, undefined],
+  ['selected-context-remote', 8192, false, true, undefined],
+  ['on-device', 4096, false, true, undefined],
+  ['selected-context-remote', 4096, false, true, undefined],
+  ['selected-context-remote', 4096, true, true, undefined],
+  ['selected-context-remote', 4096, false, false, undefined],
+  ['selected-context-remote', 4096, false, true, 'ready'],
+  ['selected-context-remote', 4096, false, true, 'needs_read'],
+  ['selected-context-remote', 4096, false, true, 'unsolicited_tool'],
+] as const;

@@ -64,12 +64,11 @@ export function withRoutedPossibilityAnalysisTask<T>(
           !payload.reportRelevance
         )
           return message;
-        const {
-          answerRequirements,
-          temporalRequirements,
-          reportRelevance,
-          ...retained
-        } = payload;
+        // Copy first; stripping these fields preserves the remaining JSON key order.
+        const retained = { ...payload };
+        delete retained.answerRequirements;
+        delete retained.temporalRequirements;
+        delete retained.reportRelevance;
         for (const key of [
           'previousConversation',
           'priorDialogue',

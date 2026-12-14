@@ -80,10 +80,7 @@ export function dailyLinkSession(
             {
               name,
               description:
-                descriptions[name] +
-                ' Original index: ' +
-                indexes.join(', ') +
-                '.',
+                descriptions[name] + ' Index: ' + indexes.join(', ') + '.',
               inputSchema: {
                 type: 'object',
                 required: ['index'],

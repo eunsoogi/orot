@@ -6,17 +6,13 @@ import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { observeModelStage } from './modelStageDiagnostics';
 import { consumeResponderResponse } from './responses';
-import {
-  canceled,
-  completeState,
-  reportTaskStreamEvent,
-  stop,
-} from './runtimeContext';
+import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
 import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
+import { planScopedFollowupRead } from './scopedFollowupRead';
 import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { createTaskTextObserver } from './taskTextObserver';
@@ -49,6 +45,21 @@ export async function consumeTaskModelResponse<TResult>(
     if (!staged.outcome) return completeState();
     if (staged.outcome.status !== 'response') return finishModelFailure(context, staged.outcome);
     const readinessOnly = 'readinessOnly' in staged && staged.readinessOnly;
+    if (
+      'decisionRequest' in staged &&
+      staged.decisionRequest &&
+      staged.offeredTools &&
+      readinessOnly
+    ) {
+      const followup = await planScopedFollowupRead(
+        context,
+        state,
+        staged.outcome.response,
+        staged.decisionRequest,
+        staged.offeredTools,
+      );
+      if (followup) return followup;
+    }
     if (
       readinessOnly &&
       (await isReadyToFinalize(staged.outcome.response, state, 'needs_another_read'))

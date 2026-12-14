@@ -34,13 +34,11 @@ describe('conflicting search results', () => {
         type: 'result',
         value: {
           status: 'suggestions',
-          questions: clarificationKeys
-            .slice(0, 3)
-            .map(clarificationId => ({
-              kind: 'clarification',
-              clarificationId,
-              priority: 'routine',
-            })),
+          questions: clarificationKeys.slice(0, 3).map(clarificationId => ({
+            kind: 'clarification',
+            clarificationId,
+            priority: 'routine',
+          })),
         },
         citations: [],
       }),

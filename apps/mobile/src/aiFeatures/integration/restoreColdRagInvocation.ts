@@ -1,0 +1,74 @@
+import type {
+  EvidenceBatch,
+  MultiAgentWorkflowOptions,
+} from '@orot/agent-runtime';
+import type { JsonObject } from '@orot/model-runtime';
+import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
+import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
+import {
+  routedPossibilityAnalysisBaseVersion,
+  routedPossibilityAnalysisVersion,
+} from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
+import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
+import {
+  assertColdRagFactoryState,
+  COLD_RAG_FACTORY_VERSION,
+} from './coldRagConversationState';
+import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import { readColdPhotoBinding } from './coldPhotoBinding';
+
+export interface ColdRagInput {
+  descriptor: ConversationColdResumeDescriptor;
+  dependencies: RagConversationServiceDependencies;
+  observer?: RagConversationObserver;
+  signal: AbortSignal;
+  readKnownCallIds(): Promise<readonly string[]>;
+}
+
+/** Admit only the exact saved invocation before resolving provider, source or execution adapters. */
+export function restoreColdRagInvocation({
+  descriptor: d,
+  signal,
+  observer,
+}: Pick<ColdRagInput, 'descriptor' | 'signal' | 'observer'>) {
+  const saved = d.reconstruction;
+  if (signal.aborted || saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
+    throw new Error('Unsupported cold conversation factory.');
+  assertColdRagFactoryState(saved);
+  const original = saved.invocation as unknown as {
+    request: string;
+    context: JsonObject;
+    initialEvidence: EvidenceBatch;
+    initialSearch: MultiAgentWorkflowOptions['initialSearch'];
+    photo: null;
+    task: {
+      taskType: string;
+      taskVersion: string;
+      analysisClinicalVersion?: unknown;
+    };
+  };
+  if (!original || typeof original !== 'object' || !original.task)
+    throw new Error('Cold invocation snapshot missing.');
+  const routedAnalysis =
+    original.task.taskVersion === routedPossibilityAnalysisVersion;
+  const clinicalVersion = routedPossibilityAnalysisBaseVersion(original.task);
+  if (
+    routedAnalysis &&
+    (!clinicalVersion ||
+      !requestsRoutedPossibilityReport({ context: original.context }))
+  )
+    throw new Error('Unsupported cold analysis identity.');
+  const task = restoreConversationTask(
+    clinicalVersion
+      ? { taskType: original.task.taskType, taskVersion: clinicalVersion }
+      : original.task,
+    d.exactInput,
+  );
+  if (!task || original.request !== d.request)
+    throw new Error('Unsupported cold task or photo.');
+  const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
+  if (routedAnalysis && photo)
+    throw new Error('Unsupported cold analysis photo.');
+  return { saved, original, routedAnalysis, task, photo };
+}

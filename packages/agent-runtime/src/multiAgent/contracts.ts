@@ -85,6 +85,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   scopedFinalPartition?(input: TaskResponderInput):
     | {
         readonly ids: readonly string[];
+        /** Exact authorized sources observed but not eligible for a result section. */
+        readonly coverageOnlyIds?: readonly string[];
         mergeValues(values: readonly JsonValue[]): JsonValue;
       }
     | undefined;
@@ -125,6 +127,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly compactPortableResultInstructions?: string;
   /** Permit the existing local-read/decision stage before as well as after the first evidence search. */
   readonly allowInitialPortableFinalization?: boolean;
+  /** The verified closed evidence view already lists every citation ID next to its fact. */
+  readonly portableFinalEmbedsCitationIds?: true;
   /** Versioned task presentation only; offers and admission still use the original tool. */
   readonly nativeToolDescriptions?: Readonly<Partial<Record<string, string>>>;
   /** Opt in only for results whose source groups can be merged without another model synthesis.

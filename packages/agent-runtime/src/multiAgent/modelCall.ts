@@ -22,7 +22,6 @@ import type {
 import { authorizeModelCall, type ModelAuthorizationGrant } from './modelAuthorization';
 import { observeUntilAbort } from './operationObservation';
 export { observeUntilAbort, type ObservedOperation } from './operationObservation';
-
 export type ModelCallOutcome =
   | {
       readonly status: 'response';

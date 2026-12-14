@@ -2,10 +2,7 @@ import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 // Bounded private Summary runs through the production graph and only a synthetic model/SQLite fixture.
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
-import {
-  currentHarnessRecords,
-  runHealthSummaryGeneration,
-} from '../testSupport/healthSummaryGenerationHarness';
+import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalStorage: async () =>
@@ -29,15 +26,28 @@ function sections(
 
 const providers = ['on-device'] as const;
 
-async function seedAdditionalRecords(database: Parameters<NonNullable<Parameters<typeof runHealthSummaryGeneration>[0]['seedAdditionalRecords']>>[0]) {
-        const at = '2026-11-25T02:00:00Z';
-        await createRecordRepository(database).transaction(writer =>
-          writer.put('health_observation', {
-            ...healthObservation('synthetic-analysis-sleep','HKCategoryTypeIdentifierSleepAnalysis',at,'healthkit','imported','2026-11-25T09:00:00Z'),
-            ingestedAt: at,
-          }),
-        );
-      }
+async function seedAdditionalRecords(
+  database: Parameters<
+    NonNullable<
+      Parameters<typeof runHealthSummaryGeneration>[0]['seedAdditionalRecords']
+    >
+  >[0],
+) {
+  const at = '2026-11-25T02:00:00Z';
+  await createRecordRepository(database).transaction(writer =>
+    writer.put('health_observation', {
+      ...healthObservation(
+        'synthetic-analysis-sleep',
+        'HKCategoryTypeIdentifierSleepAnalysis',
+        at,
+        'healthkit',
+        'imported',
+        '2026-11-25T09:00:00Z',
+      ),
+      ingestedAt: at,
+    }),
+  );
+}
 
 test.each(providers)(
   'legacy 4096 saves both typed local sources and restores exact citations (%s)',
@@ -46,7 +56,7 @@ test.each(providers)(
       provider,
       withDocument: false,
       extraDocuments: { count: 0 },
-      topics: ['activity','sleep'],
+      topics: ['activity', 'sleep'],
       reopen: true,
       seedAdditionalRecords,
       reply: selections,
@@ -62,30 +72,37 @@ test.each(providers)(
   },
 );
 
-test.each(['foreign','cancelled'] as const)('legacy 4096 rejects an incomplete %s group (on-device)', async mode => {
-  const cancelled = new AbortController();
-  const prior: string[] = [];
-  let modelGroups = 0;
-  const run = await runHealthSummaryGeneration({
-    provider: 'on-device',
-    withDocument: false,
-    topics: ['activity','sleep'],
-    seedAdditionalRecords,
-    scenario: {
-      invoke: service => service({question: '걸음 수와 수면 기록을 요약해 줘'}, cancelled.signal),
-    },
-    reply: (schema, allowed) => {
-      const reply = selections(schema, allowed);
-      if (modelGroups++ === 0) {
-        prior.push(...reply.citations);
-        return reply;
-      }
-      if (mode === 'cancelled') cancelled.abort();
-      return mode === 'foreign' ? { ...reply, citations: prior } : reply;
-    },
-  });
-  expect(modelGroups).toBe(2);
-  expect('failure' in run.outcome).toBe(true);
-  expect(run.saved).toHaveLength(0);
-  expect(run.reopened).toBeNull();
-});
+test.each(['foreign', 'cancelled'] as const)(
+  'legacy 4096 rejects an incomplete %s group (on-device)',
+  async mode => {
+    const cancelled = new AbortController();
+    const prior: string[] = [];
+    let modelGroups = 0;
+    const run = await runHealthSummaryGeneration({
+      provider: 'on-device',
+      withDocument: false,
+      topics: ['activity', 'sleep'],
+      seedAdditionalRecords,
+      scenario: {
+        invoke: service =>
+          service(
+            { question: '걸음 수와 수면 기록을 요약해 줘' },
+            cancelled.signal,
+          ),
+      },
+      reply: (schema, allowed) => {
+        const reply = selections(schema, allowed);
+        if (modelGroups++ === 0) {
+          prior.push(...reply.citations);
+          return reply;
+        }
+        if (mode === 'cancelled') cancelled.abort();
+        return mode === 'foreign' ? { ...reply, citations: prior } : reply;
+      },
+    });
+    expect(modelGroups).toBe(2);
+    expect('failure' in run.outcome).toBe(true);
+    expect(run.saved).toHaveLength(0);
+    expect(run.reopened).toBeNull();
+  },
+);

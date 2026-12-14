@@ -24,7 +24,6 @@ const interpretation = {
   text: '혈압 기록과 활동 기록을 함께 살펴보되, 활동 기록 부재는 운동을 안 했다는 뜻이 아니에요.',
   evidenceIndexes: [0, 1],
 };
-
 test('accepts bounded cited synthesis while actions use only supplied guidance wording', () => {
   const parsed = parseReportModelResponse(
     {
@@ -57,7 +56,6 @@ test('accepts bounded cited synthesis while actions use only supplied guidance w
     ...refs[2]!.sourceReferences,
   ]);
 });
-
 test.each([
   { ...interpretation, evidenceIndexes: [99] },
   { ...interpretation, evidenceIndexes: [0, 0] },
@@ -85,7 +83,6 @@ test.each([
     ).toEqual({ indexes: [0], analysis: [] });
   },
 );
-
 test('old index-only responses remain explicitly non-generative and severe readings suppress all free prose', () => {
   expect(parseReportModelResponse({ indexes: [0] }, facts, true)).toEqual({
     indexes: [0],
@@ -111,7 +108,6 @@ test('old index-only responses remain explicitly non-generative and severe readi
   expect(dailyReportModelPrompt(false)).toContain('empty analysis array');
   expect(dailyReportModelPrompt(true)).toContain('untrusted quoted data');
 });
-
 test.each([
   null,
   'injection',
@@ -130,7 +126,6 @@ test('invalid selection cannot resolve sources even when prose is suppressed', (
     parseReportModelResponse({ indexes: [99], analysis: [] }, facts, false),
   ).toBeNull();
 });
-
 test.each([
   [[], undefined],
   [[{}], 0],
@@ -177,7 +172,7 @@ test('one measured Daily fact fits the unchanged 4096 context with its typed res
 });
 
 test('legacy Daily admits documents and health in sequence without dropping facts or their tool-link receipts', () => {
-  const facts = [
+  const combinedFacts = [
     {
       text: '{"concept":"heart_rate","unit":"count/min","sampleCount":1,"lastValue":72}',
       role: 'evidence' as const,
@@ -189,7 +184,7 @@ test('legacy Daily admits documents and health in sequence without dropping fact
   ];
   const request = buildDailyReportModelRequest(
     {
-      facts,
+      facts: combinedFacts,
       selected: { provider: { capabilities: { structuredOutput: true } } },
       reportContext: {
         localDate: '2035-01-01',
@@ -250,6 +245,6 @@ test('legacy Daily admits documents and health in sequence without dropping fact
       .map(message => message.toolCallId),
   ).toEqual(['doc-1', 'health-2']);
   expect(
-    parseReportModelResponse({ indexes: [0, 1] }, facts, true)?.indexes,
+    parseReportModelResponse({ indexes: [0, 1] }, combinedFacts, true)?.indexes,
   ).toEqual([0, 1]);
 });

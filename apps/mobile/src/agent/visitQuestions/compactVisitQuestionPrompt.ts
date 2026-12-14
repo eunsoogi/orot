@@ -1,9 +1,15 @@
+import {
+  analysisWorkflowBudget,
+  EVIDENCE_WORKFLOW_BUDGET,
+} from '../evidenceWorkflowBudget';
+import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import type {
   MultiAgentBudget,
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { VisitQuestionTaskResult } from './taskContract';
+import { boundedVisitQuestionTask } from './boundedVisitQuestionTask';
 import { visitClarificationIds } from './clarificationSelection';
 
 const writingPolicy = [
@@ -12,9 +18,17 @@ const writingPolicy = [
   'Prior AI is historical, not fact. Ranked reads do not prove absence or completion. Keep narrow periods. Medication registration, prescription and actual administered events differ; schedule absence is not nonuse. Infer no missed or future doses. Workout overlap is not exercise, rest or cause; lone heart-rate peaks are not persistent. Respect sleep sensors and computed durations; no coding values. Ask about explicit reliability concerns.',
 ].join(' ');
 
+const closedWritingPolicy =
+  'Ask 1–5 distinct Korean visit questions: symptoms, evaluation, care options, monitoring, follow-up. No filler, record audits, drug lists, unrelated tests. Unsupported: one visit-goal clarification, no missing-record or unnecessary-care claims. Cite exact dates/values/full units; no calculations, rounding, unsupported comparisons, trends or thresholds. No diagnoses, prescriptions, dose changes or assumed normality. Mention material conflicts/documented errors, not routine variation, guessed devices or generic caveats. Unknown ≠ zero. Prior AI is history, not fact; ranked reads prove neither absence nor completion. Use narrow periods. Distinguish registration, prescription, administration; infer no nonuse or missed/future doses. Workout overlap proves timing only, not exercise, rest or cause; peaks ≠ persistence. Respect sleep sensors/durations; no codes. Ask about explicit reliability concerns.';
 const legacyResult =
-  'Only JSON: type=result, value, citations. Value: status=suggestions and 1–5 questions, or status=needs_clarification and message. For confirmed_fact include kind, questionText, rationale, priority, and 1–3 exact evidenceIds. For clarification include only kind, priority and an offered clarificationId. Priority is routine or important. Citations are the unique used ID union. No extra fields or IDs in prose.';
-function visitMessages(input: TaskResponderInput, decision: boolean) {
+  'JSON only: {type:"result",value,citations}. Value: {status:"suggestions",questions} (1–5) or {status:"needs_clarification",message}. Confirmed_fact: kind="confirmed_fact",questionText,rationale,priority,evidenceIds (1–3 IDs from rows). Clarification: kind="clarification",priority,offered clarificationId. Priority: routine|important. Citations = unique used IDs. No extras or IDs in prose.';
+function visitMessages(
+  input: TaskResponderInput,
+  decision: boolean,
+  isCanonicalHealth: (
+    item: TaskResponderInput['evidence']['items'][number],
+  ) => boolean,
+) {
   const items = input.evidence.items.map(item => [
     item.evidenceId,
     item.sourceKind,
@@ -22,18 +36,24 @@ function visitMessages(input: TaskResponderInput, decision: boolean) {
     item.reviewState,
     item.content,
   ]);
+  const compact = compactVisitEvidence(
+    items,
+    input.research?.canRequestEvidence === false,
+    index => isCanonicalHealth(input.evidence.items[index]!),
+  );
+  const outputOnly = input.research?.canRequestEvidence === false;
   const keys = [
     ...new Set(input.evidence.coverage.flatMap(record => Object.keys(record))),
-  ];
+  ].filter(
+    key => !outputOnly || !['searchedSourceIds', 'resultLimit'].includes(key),
+  );
   return [
     {
       role: 'user' as const,
       content: [
         input.request,
         input.context == null ? '' : 'Visit ' + JSON.stringify(input.context),
-        items.length
-          ? 'Evidence [id,kind,time,review,text] ' + JSON.stringify(items)
-          : '',
+        items.length ? 'Evidence [id,kind,time,review,text] ' + compact : '',
         input.evidence.conflicts.length
           ? 'Conflicts ' + JSON.stringify(input.evidence.conflicts)
           : '',
@@ -77,25 +97,51 @@ export function withCompactVisitQuestionPrompt(
   task: TaskResponderContract<VisitQuestionTaskResult>,
   budget: MultiAgentBudget,
   providerWindow?: number,
+  isCanonicalHealth: (
+    item: TaskResponderInput['evidence']['items'][number],
+  ) => boolean = () => false,
 ): TaskResponderContract<VisitQuestionTaskResult> {
   const window = Math.min(
     budget.contextWindowTokens ?? Infinity,
     providerWindow ?? Infinity,
   );
-  if (!Number.isSafeInteger(window) || window <= 0 || window > 4096)
+  if (
+    budget.contextProfile !== 'analysis_8k' ||
+    !Number.isSafeInteger(window) ||
+    window <= 0
+  )
     return task;
+  const bounded = boundedVisitQuestionTask(task);
+  if (window > 4096) return bounded;
   return {
-    ...task,
+    ...bounded,
     taskVersion: '3',
     systemPrompt: writingPolicy,
     nativeToolDescriptions: descriptions,
     compactPortableResultInstructions: legacyResult,
     allowInitialPortableFinalization: true,
+    portableFinalEmbedsCitationIds: true,
     createMessages(input) {
-      return visitMessages(input, false);
+      return visitMessages(input, false, isCanonicalHealth);
+    },
+    scopedFinalSystemPrompt(input) {
+      return input.research?.canRequestEvidence === false
+        ? closedWritingPolicy
+        : writingPolicy;
     },
     scopedFinalizationMessages(input) {
-      return visitMessages(input, true);
+      return visitMessages(input, true, isCanonicalHealth);
     },
   };
+}
+
+/** Persisted and uncapped legacy tasks retain v1; every advertised cap uses validated admission. */
+export function visitTaskBudget(
+  option: Parameters<typeof analysisWorkflowBudget>[0],
+  providerWindow: number | undefined,
+) {
+  return option.contextWindowTokens !== undefined ||
+    providerWindow !== undefined
+    ? analysisWorkflowBudget(option)
+    : EVIDENCE_WORKFLOW_BUDGET;
 }

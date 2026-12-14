@@ -27,7 +27,6 @@ import {
   taskResponseSchema,
 } from './protocol';
 import { formatRequestMessages } from './prompts';
-
 export type TaskRequestBuild =
   | { readonly status: 'ready'; readonly request: LanguageModelRequest }
   | { readonly status: 'invalid' | 'unsupported_input' };
@@ -77,6 +76,8 @@ export async function buildTaskRequest<TResult>(
       compact && (nativeResearch || compactFinal)
         ? contract.compactPortableResultInstructions
         : undefined;
+    const closedPortable =
+      compactFinal && !!portableInstructions && contract.portableFinalEmbedsCitationIds;
     const nativeResponseFormat = provider.capabilities.structuredOutput && !portableInstructions;
     const taskMessages = buildTaskMessages(
       contract,
@@ -84,6 +85,7 @@ export async function buildTaskRequest<TResult>(
       provider.capabilities.structuredOutput ||
         compactFinal ||
         (compact && nativeResearch && contract.nativeToolResultMode === 'evidence_references'),
+      Boolean(closedPortable),
     );
     // Providers without a schema channel still need the same envelope and task fields.
     // Local parsing, citation binding and task validation remain authoritative.
@@ -96,13 +98,18 @@ export async function buildTaskRequest<TResult>(
               content: portableInstructions
                 ? portableInstructions + (nativeResearch ? ' Use native tools for evidence.' : '')
                 : JSON.stringify({
-                outputRequirements:
-                  'For a final task response, return only a JSON object matching responseSchema. Do not add Markdown fences or prose outside the object. ' +
-                  (nativeResearch
-                    ? 'Use native tools for permitted evidence requests.'
-                    : 'Use request_evidence only when the response schema and research scope permit it.'),
-                responseSchema: taskResponseSchema(contract, effectiveInput, nativeResearch, true),
-              }),
+                    outputRequirements:
+                      'For a final task response, return only a JSON object matching responseSchema. Do not add Markdown fences or prose outside the object. ' +
+                      (nativeResearch
+                        ? 'Use native tools for permitted evidence requests.'
+                        : 'Use request_evidence only when the response schema and research scope permit it.'),
+                    responseSchema: taskResponseSchema(
+                      contract,
+                      effectiveInput,
+                      nativeResearch,
+                      true,
+                    ),
+                  }),
             },
           ]
         : taskMessages;
@@ -139,42 +146,47 @@ export async function buildTaskRequest<TResult>(
             remainingResearchCycles: research.remainingResearchCycles,
           }
         : research;
-    const systemPrompt = [
-      contract.scopedFinalSystemPrompt?.(effectiveInput) ?? contract.systemPrompt,
-      compact
-        ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
-        : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',
-      nativeResearch
-        ? 'Call an available tool when a specific missing fact prevents a supported result.'
-        : 'Use type=request_evidence only if the task permits more research and a specific missing fact prevents a supported result.',
-      compact
-        ? 'Preserve task uncertainty or clarification. Uncertainty alone does not warrant another read.'
-        : 'Preserve task-defined uncertainty and clarification outcomes. Do not request evidence merely because a result is uncertain.',
-      ...(contract.isEvidenceIndependentResult
-        ? [
-            'A task-defined non-factual conversation response needs no evidence or tool call. Substantive factual claims still require supporting evidence.',
-          ]
-        : []),
-      ...(effectiveInput.research
-        ? [
-            compact
-              ? 'Tools require their own scope and consent; external reads need the approved destination, purpose and data scope.'
-              : 'Candidate tools remain subject to their adapter scope and consent checks. Planning capacity is not permission; an external search must be covered by the user-approved destination, purpose and data scope.',
-            compact
-              ? 'No initial evidence does not mean that search ran or found no records.'
-              : nativeResearch
-                ? 'Empty initial evidence is not a completed search. Obtain missing facts through the supplied tools before answering.'
-                : 'Empty initial evidence does not mean a search returned no results. When the task permits research and supporting facts are missing, use type=request_evidence if canRequestEvidence is true instead of claiming a search failed or returning an unsupported answer.',
-            compact
-              ? 'When canRequestEvidence is false, do not search again. Never invent evidence.'
-              : 'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
-            // Keep stable policy before turn-varying context for exact-prefix reuse.
-            ...(compactFinal
-              ? []
-              : [`Research planning capacity for this response: ${JSON.stringify(planning)}`]),
-          ]
-        : []),
-    ].join('\n');
+    const systemPrompt = closedPortable
+      ? [
+          contract.scopedFinalSystemPrompt?.(effectiveInput) ?? contract.systemPrompt,
+          'Final only: no tools, no invented evidence; preserve uncertainty.',
+        ].join('\n')
+      : [
+          contract.scopedFinalSystemPrompt?.(effectiveInput) ?? contract.systemPrompt,
+          compact
+            ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
+            : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',
+          nativeResearch
+            ? 'Call an available tool when a specific missing fact prevents a supported result.'
+            : 'Use type=request_evidence only if the task permits more research and a specific missing fact prevents a supported result.',
+          compact
+            ? 'Preserve task uncertainty or clarification. Uncertainty alone does not warrant another read.'
+            : 'Preserve task-defined uncertainty and clarification outcomes. Do not request evidence merely because a result is uncertain.',
+          ...(contract.isEvidenceIndependentResult
+            ? [
+                'A task-defined non-factual conversation response needs no evidence or tool call. Substantive factual claims still require supporting evidence.',
+              ]
+            : []),
+          ...(effectiveInput.research
+            ? [
+                compact
+                  ? 'Tools require their own scope and consent; external reads need the approved destination, purpose and data scope.'
+                  : 'Candidate tools remain subject to their adapter scope and consent checks. Planning capacity is not permission; an external search must be covered by the user-approved destination, purpose and data scope.',
+                compact
+                  ? 'No initial evidence does not mean that search ran or found no records.'
+                  : nativeResearch
+                    ? 'Empty initial evidence is not a completed search. Obtain missing facts through the supplied tools before answering.'
+                    : 'Empty initial evidence does not mean a search returned no results. When the task permits research and supporting facts are missing, use type=request_evidence if canRequestEvidence is true instead of claiming a search failed or returning an unsupported answer.',
+                compact
+                  ? 'When canRequestEvidence is false, do not search again. Never invent evidence.'
+                  : 'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
+                // Keep stable policy before turn-varying context for exact-prefix reuse.
+                ...(compactFinal
+                  ? []
+                  : [`Research planning capacity for this response: ${JSON.stringify(planning)}`]),
+              ]
+            : []),
+        ].join('\n');
     const messages = await formatRequestMessages(systemPrompt, bodyMessages);
     const supportsMessages = messages.every((message) => {
       if (message.role === 'tool') return false;
@@ -201,9 +213,7 @@ export async function buildTaskRequest<TResult>(
     return { status: 'invalid' };
   }
 }
-
 export { responderResearchAvailability } from './researchAvailability';
-
 export async function buildResearchRequest(
   provider: LanguageModelProvider,
   request: string,

@@ -18,7 +18,6 @@ jest.mock('../visitQuestionsContextLoader', () => ({
 jest.mock('../../../agent/visitQuestions/workflow', () => ({
   runVisitQuestionWorkflow: jest.fn(),
 }));
-
 test('retains an actual period coverage gap in the review screen instead of losing it at the route boundary', async () => {
   const context = preparedContext();
   const tool = {
@@ -90,7 +89,6 @@ test('retains an actual period coverage gap in the review screen instead of losi
     ]),
   });
 });
-
 test.each([
   ['measurements', 'complete_sensor_catalog', undefined, false],
   ['medications', 'complete_medication_catalog', undefined, false],
@@ -148,7 +146,6 @@ test.each([
         expect(report.quantities).toHaveLength(14);
       if (scenario === 'complete_medication_catalog')
         expect(report.medications).toHaveLength(34);
-
       jest.mocked(loadVisitQuestionsContext).mockResolvedValue({
         prepareUpcomingVisitQuestionContext: async () => ({
           ...f.prepared,
@@ -192,7 +189,6 @@ test.each([
           expect(
             facts.medications.length + (facts.omittedCatalogOnlyProfiles ?? 0),
           ).toBe(34);
-
         if (
           scenario === 'complete_sensor_catalog' ||
           scenario === 'complete_medication_catalog'
@@ -212,7 +208,6 @@ test.each([
           else expect(full.medications).toHaveLength(34);
           expect(detail.coverage[0]?.truncated).toBe(false);
         }
-
         return {
           status: 'ready',
           questions: [],

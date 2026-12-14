@@ -112,7 +112,6 @@ export function createHealthSummaryService(input: {
         ),
         consentPurpose: 'symptom_summary',
       });
-      // This workflow cannot read or request consent for reviewed memory.
       const execution = {
         ...baseExecution,
         provider: coverage?.provider ?? baseExecution.provider,

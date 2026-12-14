@@ -1,3 +1,5 @@
+import type { HealthSummaryGenerationInput } from './healthSummaryGenerationInput';
+export type { FinalReply } from './healthSummaryGenerationInput';
 import {
   healthSummaryGenerationStageTimes,
   fixtureNow,
@@ -30,12 +32,6 @@ import {
   responseSchema,
   selectProvider,
 } from './healthSummaryGenerationProviders';
-/** What the scripted final model response contains. `schema` is the full
- * response envelope; the task's value schema is `properties.value`. */
-export type FinalReply = (
-  schema: JsonObject,
-  allowed: readonly string[],
-) => { value: unknown; citations: readonly string[] };
 let records: ReturnType<typeof createRecordRepository> | undefined;
 /** The workflow's deletion guard opens protected local storage lazily. Tests
  * mock that module with this repository over the same synthetic database. */
@@ -51,36 +47,9 @@ const ALL_TOPICS = [
   'medications',
 ];
 /** Runs one synthetic generation with the requested tool and reply fixtures. */
-export async function runHealthSummaryGeneration(input: {
-  scenario?: {
-    replaceDefaultRecords?: typeof seedRecords;
-    now?: string;
-    timeZone?: string;
-    historicalWindow?: JsonObject;
-    stockSelection?: boolean;
-    acquireStorage?: (
-      database: Parameters<typeof createSymptomSummaryStorage>[0],
-    ) => Promise<ReturnType<typeof createSymptomSummaryStorage>>;
-    read?: (
-      read: NonNullable<AiFeatureLocalData['readHealthContext']>,
-    ) => NonNullable<AiFeatureLocalData['readHealthContext']>;
-    invoke?: (
-      service: ReturnType<typeof createHealthSummaryService>,
-    ) => ReturnType<ReturnType<typeof createHealthSummaryService>>;
-  };
-  withDocument: boolean;
-  extraDocuments?: { count: number; examAt?: string };
-  cancelBeforeSave?: boolean;
-  /** Extends the initialized fixture without changing the ordinary default records. */
-  seedAdditionalRecords?: typeof seedRecords;
-  reopen?: boolean;
-  topics?: readonly string[];
-  provider?: 'on-device' | 'remote';
-  reply: FinalReply;
-  modelMs?: number;
-  retireDocumentBeforeReply?: boolean;
-  requestUnavailableMemory?: boolean;
-}) {
+export async function runHealthSummaryGeneration(
+  input: HealthSummaryGenerationInput,
+) {
   const { database, close } = createHealthEvidenceTestDatabase();
   const diagnostics: string[] = [];
   const previous = NativeModules.OrotProviderDiagnostics;
@@ -147,11 +116,16 @@ export async function runHealthSummaryGeneration(input: {
       else if (
         request.messages[0]?.role === 'system' &&
         typeof request.messages[0].content === 'string' &&
-        request.messages[0].content.startsWith('Decide if the supplied evidence supports a bounded answer')
+        request.messages[0].content.startsWith(
+          'Decide if the supplied evidence supports a bounded answer',
+        )
       ) {
-        response = { text: '{"decision":"ready_to_finalize"}', toolCalls: [], finishReason: 'complete' };
-      }
-      else if (responseSchema(request)) {
+        response = {
+          text: '{"decision":"ready_to_finalize"}',
+          toolCalls: [],
+          finishReason: 'complete',
+        };
+      } else if (responseSchema(request)) {
         // Providers with research turns get the result branch of a union.
         const schema = responseSchema(request)!;
         const result = Array.isArray(schema.anyOf)

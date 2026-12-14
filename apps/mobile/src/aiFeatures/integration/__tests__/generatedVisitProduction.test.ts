@@ -1,5 +1,10 @@
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
-import { prepareGeneratedVisitProductionProvider } from '../testSupport/generatedVisitProductionProvider';
+import {
+  expectChosenHealthRead,
+  generatedVisitModes,
+  seedChosenHealthRead,
+  prepareGeneratedVisitProductionProvider,
+} from '../testSupport/generatedVisitProductionProvider';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -12,23 +17,14 @@ import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persis
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { selectedOption } from '../../../agent/visitQuestions/testing/workflowFixtures';
-
-test.each([
-  ['on-device', undefined, false, true, undefined],
-  ['selected-context-remote', undefined, false, true, undefined],
-  ['on-device', 4096, false, true, undefined],
-  ['selected-context-remote', 4096, false, true, undefined],
-  ['selected-context-remote', 4096, true, true, undefined],
-  ['selected-context-remote', 4096, false, false, undefined],
-  ['selected-context-remote', 4096, false, true, 'ready'],
-  ['selected-context-remote', 4096, false, true, 'needs_read'],
-  ['selected-context-remote', 4096, false, true, 'unsolicited_tool'],
-] as const)(
+test.each(generatedVisitModes)(
   'visit production preserves generated lineage (%s, window %s, guided %s, consent %s, health %s)',
   async (privacy, contextWindowTokens, guided, consentAllowed, sixth) => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(connection.database);
+      if (sixth === 'selected_health')
+        await seedChosenHealthRead(connection.database);
       const storage = createConversationArtifactStorage(connection.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.append({
@@ -120,11 +116,13 @@ test.each([
         return;
       }
       expect(result.status).toBe('ready');
-      if (sixth) {
+      if (sixth === 'selected_health') {
+        expectChosenHealthRead(requests, healthRead);
+      } else if (sixth) {
         expect(requests[1]?.tools).toBeUndefined();
         expect(healthRead).not.toHaveBeenCalled();
       }
-      if (contextWindowTokens === 4096) {
+      if (contextWindowTokens === 4096 && sixth !== 'selected_health') {
         expect(requests).toHaveLength(3);
         expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
           ...(sixth ? ['local-health-context'] : []),

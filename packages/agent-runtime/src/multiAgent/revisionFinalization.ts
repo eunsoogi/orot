@@ -25,7 +25,8 @@ export async function prepareRevisionFinalization<TResult>(
 ) {
   const { options } = context;
   const research = input.research;
-  const firstPortable = state.phase === 'task_response' && options.task.allowInitialPortableFinalization;
+  const firstPortable =
+    state.phase === 'task_response' && options.task.allowInitialPortableFinalization;
   if (
     (!options.task.scopedFinalizationMessages && !options.task.allowPortableRevisionFinalization) ||
     options.operationJournal ||
@@ -80,17 +81,21 @@ export async function prepareRevisionFinalization<TResult>(
   const final = await buildTaskRequest(options.provider, options.task, finalInput, state.budget);
   const partition = scopedMessages && options.task.scopedFinalPartition?.(finalInput);
   const ids = partition?.ids;
+  const coverageOnlyIds = partition?.coverageOnlyIds ?? [];
+  const accounted = new Set([...(ids ?? []), ...coverageOnlyIds]);
   const items = finalInput.evidence.items;
   if (
     ids &&
-    (ids.length !== items.length ||
-      new Set(ids).size !== ids.length ||
-      items.some((item) => !ids.includes(item.evidenceId)) ||
+    (ids.length === 0 ||
+      ids.length + coverageOnlyIds.length !== items.length ||
+      accounted.size !== items.length ||
+      new Set(items.map((item) => item.evidenceId)).size !== items.length ||
+      items.some((item) => !accounted.has(item.evidenceId)) ||
       state.modelCalls + ids.length > executionLimit(state.budget, 'maxModelCalls'))
   )
     return;
   const groups =
-    ids && ids.length > 1
+    ids && (ids.length > 1 || coverageOnlyIds.length > 0)
       ? ids.map((id, index) => ({
           ...finalInput,
           resultPartition: {
@@ -127,7 +132,8 @@ export async function prepareRevisionFinalization<TResult>(
       },
       ...nativeToolMessagesForRequest(context.nativeToolMessages),
     ],
-    ...(options.provider.capabilities.structuredOutput && !options.task.allowInitialPortableFinalization
+    ...(options.provider.capabilities.structuredOutput &&
+    !options.task.allowInitialPortableFinalization
       ? { responseFormat: { name: 'revision_finalization_decision', schema } }
       : {}),
   };
@@ -152,7 +158,7 @@ export async function prepareRevisionFinalization<TResult>(
         {
           role: 'system',
           content:
-            'From current evidence, decide whether another in-scope read is necessary. Only JSON {"decision":"ready_to_finalize"} or {"decision":"needs_another_read"}. Do not answer or call tools.',
+            'From current evidence, decide whether another in-scope read is necessary. Only JSON {"decision":"ready_to_finalize"} or {"decision":"needs_another_read","tool":"exact offered name"}. Do not answer or call tools.',
         },
         ...(scopedMessages ?? options.task.createMessages(input)),
         {
@@ -169,7 +175,14 @@ export async function prepareRevisionFinalization<TResult>(
   return groups && partition
     ? { outcome, groups, mergeValues: partition.mergeValues, finalInput }
     : final.status === 'ready'
-      ? { outcome, final: final.request, finalInput, readinessOnly }
+      ? {
+          outcome,
+          final: final.request,
+          finalInput,
+          readinessOnly,
+          decisionRequest,
+          offeredTools: original.tools,
+        }
       : undefined;
 }
 

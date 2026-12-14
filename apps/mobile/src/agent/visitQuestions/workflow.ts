@@ -1,10 +1,12 @@
-import { withCompactVisitQuestionPrompt } from './compactVisitQuestionPrompt';
+import {
+  visitTaskBudget,
+  withCompactVisitQuestionPrompt,
+} from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { visitConsentScope } from '../execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
 import type {
   MultiAgentWorkflowOptions,
   OutboundProcessingRequest,
@@ -36,9 +38,7 @@ import {
 } from '../../providers/diagnostics';
 import { appleVisitPeriodTool } from './appleVisitPeriodTool';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
-
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
-
 /** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
 export async function runVisitQuestionWorkflow(input: {
   readonly prepared: ReadyContext;
@@ -86,7 +86,6 @@ export async function runVisitQuestionWorkflow(input: {
   }
   if (!selectedOption)
     return { status: 'provider_selection_required' } as const;
-
   const remoteProcessing =
     selectedOption.privacyBoundary === 'selected-context-remote';
   const requestedRecipient = input.recipient?.trim();
@@ -100,13 +99,12 @@ export async function runVisitQuestionWorkflow(input: {
     } as const;
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
-
-  // Searches and answers share cancellation and consent, not a fixed call allowance.
-  const budget = analysisWorkflowBudget(selectedOption);
-
+  const providerWindow = resolution.provider.capabilities.contextWindowTokens;
+  const budget = visitTaskBudget(selectedOption, providerWindow);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
   );
+  const periodContent = new Map<string, string>();
   const mapToolEvent = input.registerToolSource
     ? createVisitToolEventMapper({
         aliases,
@@ -136,6 +134,8 @@ export async function runVisitQuestionWorkflow(input: {
       ? appleVisitPeriodTool(input.prepared.healthContextTool)
       : input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
+    notePeriodEvidence: item =>
+      periodContent.set(item.evidenceId, item.content),
   });
   // Durable tool events need a fresh identity even after the app process restarts.
   const operationRunId = createQuestionIdentity();
@@ -186,7 +186,8 @@ export async function runVisitQuestionWorkflow(input: {
     task: withCompactVisitQuestionPrompt(
       createVisitQuestionTaskResponder(),
       budget,
-      resolution.provider.capabilities.contextWindowTokens,
+      providerWindow,
+      item => periodContent.get(item.evidenceId) === item.content,
     ),
     initialEvidence: aliases.batch,
     tools,
@@ -206,7 +207,6 @@ export async function runVisitQuestionWorkflow(input: {
         : input.prepared.revalidateEvidence(current, { allowEmpty: true });
     },
   };
-
   try {
     providerDiagnostic('visit', 'workflow', 'started');
     const result = await runMultiAgentWorkflow(

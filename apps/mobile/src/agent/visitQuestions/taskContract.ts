@@ -1,22 +1,22 @@
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
-import { QUESTION_DECISION_RELEVANCE_REASON } from './questionDecisionRelevance';
+import {
+  QUESTION_DECISION_RELEVANCE_REASON,
+  clarificationQuestionsForContext,
+  validateQuestionDecisionRelevance,
+} from './questionDecisionRelevance';
 import type { JsonValue, LanguageModelMessage } from '@orot/model-runtime';
 import { hasUnsupportedDateOrValue } from './questionFacts';
-import {
-  visitClarificationIds as clarificationIds,
-  validateVisitClarificationResult,
-  createVisitSelectionResultSchema,
-} from './clarificationSelection';
+import { reportVisitQuestionValidation } from './validationDiagnostics';
 import { asQuestionObject } from './questionShape';
 import {
   appointmentDateFromContext,
   hasUnsafeClinicalAdvice,
   UNSUPPORTED_QUESTION_FACTS_REASON,
+  validateVisitQuestionTaskResult,
 } from './taskValidation';
 import {
   visitQuestionResultSchema,
   visitQuestionSystemPrompt,
-  visitEvidenceLookupMessages,
 } from './taskPrompt';
 
 export {
@@ -112,9 +112,7 @@ export type VisitQuestionTaskValidation<TResult> =
 export function createVisitQuestionTaskResponder() {
   return {
     taskType: 'visit-question-recommendation',
-    taskVersion: '2',
-    allowPortableRevisionFinalization: true as const,
-    requiredEvidenceLookupMessages: visitEvidenceLookupMessages,
+    taskVersion: '1',
     // Full current evidence already appears in createMessages; avoid replaying it in tool results.
     nativeToolResultMode: 'evidence_references' as const,
     allowRankedLocalEvidence: true,
@@ -131,7 +129,6 @@ export function createVisitQuestionTaskResponder() {
     },
     systemPrompt: `${visitQuestionSystemPrompt} ${observedRecordAnswerPolicy}`,
     resultSchema: visitQuestionResultSchema,
-    createResultSchema: createVisitSelectionResultSchema,
     /** Streams only evidence-supported, clinically safe copy without exposing the evidence envelope. */
     projectStreamedText(rawOutput: string, input: VisitQuestionResponderInput) {
       let decoded: unknown;
@@ -186,7 +183,7 @@ export function createVisitQuestionTaskResponder() {
             `Available evidence: ${JSON.stringify(evidence)}`,
             `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
             `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
-            `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
+            `App-owned clarification questions: ${JSON.stringify(clarificationQuestionsForContext(input))}`,
           ].join('\n'),
         },
       ];
@@ -208,23 +205,43 @@ export function createVisitQuestionTaskResponder() {
       // Keep each measurement and unit from the same cited item; validation never converts units.
       // Unsafe copy and invalid citation bindings remain terminal; incomplete evidence may request safe wording.
       if (reason === 'An uncited clarification must use app-owned wording.')
-        return 'Rewrite the response. For each clarification, select a distinct offered clarificationId without prose or evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
+        return 'Rewrite the response. For each clarification, copy a distinct questionText and rationale pair exactly from the app-owned list in the user message, with no evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
       if (
         reason ===
         'Partial evidence requires both supported and clarification questions.'
       )
-        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarifications selected by offered clarificationId. Do not assume missing personal information.';
+        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarification questions copied exactly from the app-owned list. Do not assume missing personal information.';
       if (
         reason ===
         'Conflicting or absent evidence requires clarification-only questions.'
       )
-        return 'Rewrite with only useful clarifications selected by offered clarificationId, without a minimum count; if none is useful, return needs_clarification. Do not assert or cite either side of a conflict; return an empty citations array.';
+        return 'Rewrite with only useful clarification questions copied exactly from the app-owned list, without a minimum count; if none is useful, return needs_clarification. Do not assert or cite either side of a conflict; return an empty citations array.';
       if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
-        return 'Correct date, value or unit errors using the same evidence. Copy exact dates from appointment context or cited evidence and each number with its complete unit verbatim from the same cited item; preserve the unit spelling and symbol. Do not round, convert, calculate or invent thresholds. Omit unnecessary or unsupported numbers. Keep concise Korean questions, uncertainty, citations and clinical safety. Return only the requested JSON.';
+        return [
+          'The previous questions failed exact date, value or unit validation against their cited evidence.',
+          'Rewrite the entire structured response using only the same current evidence and task constraints.',
+          'Copy a date only when that exact date is present in the appointment context or cited evidence.',
+          'For each question, copy any measured number and its complete unit verbatim from a cited evidence item for that question; preserve the unit spelling and symbol.',
+          'Do not round, convert units, calculate new quantities or invent normal ranges or thresholds.',
+          'If an amount or unit cannot be copied exactly, or the number is not needed, describe the specific supported item or change without a number or unit; retain the clinical discussion purpose and actual evidence limits.',
+          'Keep each questionText a concise Korean interrogative, preserve uncertainty and all citation and safety constraints, and return only the requested JSON.',
+        ].join('\n');
       if (reason !== 'A visit question must end with a question mark.')
         return undefined;
-      return 'Rewrite each questionText as one concise Korean question ending with exactly one question mark. Preserve exact evidenceIds, uncertainty and clinical safety. Return only the requested JSON.';
+      return [
+        'The previous response failed local question-field validation.',
+        'Rewrite the entire structured response using the same evidence and task constraints.',
+        'Write each questionText as one concise Korean interrogative ending with exactly one question mark.',
+        'Use only facts supported by evidenceIds, preserve uncertainty and safety constraints, and return only the requested JSON.',
+      ].join('\n');
     },
-    validateResult: validateVisitClarificationResult,
+    validateResult(value: JsonValue, input: VisitQuestionResponderInput) {
+      const result = validateQuestionDecisionRelevance(
+        validateVisitQuestionTaskResult(value, input),
+        input,
+      );
+      reportVisitQuestionValidation(result, input.evidence);
+      return result;
+    },
   };
 }

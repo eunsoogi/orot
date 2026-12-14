@@ -103,11 +103,7 @@ export function dailyReadDefinition(
   }[dailyReadPolicy[name]];
   return {
     name,
-    description:
-      purpose +
-      ' Use one exact Daily fact index from: ' +
-      indexes.join(', ') +
-      '.',
+    description: purpose + ' Index: ' + indexes.join(', ') + '.',
     inputSchema: {
       type: 'object',
       required: ['index'],

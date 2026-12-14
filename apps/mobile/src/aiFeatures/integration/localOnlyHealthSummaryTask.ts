@@ -1,5 +1,6 @@
 import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import { t } from '../../i18n';
+import { isObject } from '../../ragConversation/taskHistory';
 import {
   compactOwnedSummaryFacts,
   deferBoundSymptomDescriptions,
@@ -16,6 +17,10 @@ import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEmptySectionDiagnostic';
+
+// The workflow already provides JSON values; narrow the readonly array union.
+const isJsonObject = (value: JsonValue | undefined): value is JsonObject =>
+  isObject(value);
 
 // The private Summary service offers only its two local tools, regardless of
 // the selected adapter. Keep policy here once; standalone/public summaries
@@ -44,7 +49,6 @@ export function localOnlyHealthSummaryTask(
     readonly nativeContextAdmission?: true;
   },
 ) {
-  // Keep larger windows and native SDK admission on the existing policy.
   const limit = context?.contextWindowTokens;
   const useScopedPhases =
     context?.nativeContextAdmission !== true &&
@@ -80,7 +84,6 @@ export function localOnlyHealthSummaryTask(
         delete properties.coverageNotes;
         return { ...schema, properties };
       },
-      // Keep the existing result validator and bound sources.
       systemPrompt: privateSummaryPrompt,
       requiredToolEvidenceKinds: ['personal_record' as const],
       allowBoundedExternalEvidence: false,
@@ -137,36 +140,57 @@ export function localOnlyHealthSummaryTask(
             scopedFinalPartition(input: TaskResponderInput) {
               const properties = original.createResultSchema(input)
                 .properties as JsonObject | undefined;
-              const summaries = properties?.recordSummaries as
-                JsonObject | undefined;
+              const summaries = properties?.recordSummaries;
               if (
                 !registry ||
-                !summaries ||
+                !isJsonObject(summaries) ||
+                !isJsonObject(summaries.properties) ||
                 properties?.sections ||
-                input.evidence.items.length !==
-                  Object.keys(summaries.properties ?? {}).length ||
+                properties?.documentSummaries ||
+                input.evidence.conflicts.length ||
+                input.evidence.coverage.some(
+                  item =>
+                    item.unavailable || item.truncated || item.gaps.length,
+                ) ||
                 !input.evidence.items.every(item =>
                   ownsCanonicalHealthPromptEvidence(registry, item),
                 )
               )
                 return undefined;
+              // The typed schema omits checked-empty health topics. Retain
+              // them on the full run for freshness, consent and final validation.
+              const required = summaries.properties;
+              const ids = input.evidence.items
+                .map(item => item.evidenceId)
+                .filter(id => Object.hasOwn(required, id));
+              if (!ids.length || ids.length !== Object.keys(required).length)
+                return undefined;
+              const coverageOnly = input.evidence.items.filter(
+                item => !Object.hasOwn(required, item.evidenceId),
+              );
+              if (
+                coverageOnly.some(
+                  item =>
+                    !input.evidence.coverage.some(
+                      row =>
+                        row.sourceKind === item.sourceKind &&
+                        row.searchedSourceIds.includes(item.sourceId),
+                    ),
+                )
+              )
+                return undefined;
               return {
-                ids: input.evidence.items.map(item => item.evidenceId),
+                ids,
+                coverageOnlyIds: coverageOnly.map(item => item.evidenceId),
                 mergeValues(values: readonly JsonValue[]) {
                   const entries = values.flatMap((value, index) => {
-                    if (
-                      !value ||
-                      typeof value !== 'object' ||
-                      Array.isArray(value)
-                    )
+                    if (!isJsonObject(value))
                       throw new Error('Invalid scoped Summary value.');
-                    const allowed = input.evidence.items[index]?.evidenceId;
+                    const allowed = ids[index];
                     const recordSummaries = value.recordSummaries;
                     if (
                       !allowed ||
-                      !recordSummaries ||
-                      typeof recordSummaries !== 'object' ||
-                      Array.isArray(recordSummaries) ||
+                      !isJsonObject(recordSummaries) ||
                       Object.keys(recordSummaries).length !== 1 ||
                       !Object.hasOwn(recordSummaries, allowed) ||
                       value.coverageNotes !== undefined
@@ -192,7 +216,7 @@ export function localOnlyHealthSummaryTask(
               const properties = original.createResultSchema(input)
                 .properties as JsonObject | undefined;
               return properties?.recordSummaries && !properties.sections
-                ? 'Select required statistics and cite exact source IDs. The app renders Korean amounts, units, dates and limits. No new claims, diagnosis, or treatment advice.'
+                ? 'Select schema values, cite exact IDs. No claims or advice.'
                 : undefined;
             },
           }

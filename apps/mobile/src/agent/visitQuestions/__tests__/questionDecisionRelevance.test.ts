@@ -1,10 +1,11 @@
+import { boundedVisitQuestionTask } from '../boundedVisitQuestionTask';
 import { createVisitQuestionTaskResponder } from '../taskContract';
 import type { VisitQuestionResponderInput } from '../taskContract';
 import { validateVisitQuestionTaskResult } from '../taskValidation';
 import { QUESTION_DECISION_RELEVANCE_REASON } from '../questionDecisionRelevance';
 import { t } from '../../../i18n';
-
 const responder = createVisitQuestionTaskResponder();
+const bounded = boundedVisitQuestionTask(responder);
 const input: VisitQuestionResponderInput = {
   request: '합성 진료에서 상의할 질문만 준비해 줘',
   evidence: {
@@ -111,9 +112,9 @@ test('does not accept unrelated generic testing but retains the safe pair and ac
       },
     ],
   };
-  expect(responder.validateResult(selection, input).status).toBe('invalid');
+  expect(bounded.validateResult(selection, input).status).toBe('invalid');
   expect(
-    responder.validateResult(selection, {
+    bounded.validateResult(selection, {
       ...input,
       request: '다음 방문에서 추가 검사 여부를 상의하고 싶어요',
     }).status,
@@ -157,18 +158,16 @@ test('the quality guard cannot override unsafe advice or invalid citation reject
     reason: 'A question cited evidence outside the current result set.',
   });
 });
-
 test('omits unrelated testing from the first prompt instead of relying on a retry', () => {
-  expect(JSON.stringify(responder.createMessages(input))).not.toContain(
+  expect(JSON.stringify(bounded.createMessages(input))).not.toContain(
     'testingPurpose',
   );
   expect(
     JSON.stringify(
-      responder.createMessages({ ...input, request: '검사 여부가 궁금해요' }),
+      bounded.createMessages({ ...input, request: '검사 여부가 궁금해요' }),
     ),
   ).toContain('testingPurpose');
 });
-
 test.each([
   '이 합성 기록을 믿어도 되나요?',
   '이 수치가 실제 변화인지 확인하고 싶어요',
@@ -229,13 +228,12 @@ test('preserves a real conflict as an app-owned clarification', () => {
     ],
   };
   expect(
-    responder.validateResult(value, {
+    bounded.validateResult(value, {
       ...input,
       evidence: { ...input.evidence, conflicts: ['synthetic disagreement'] },
     }).status,
   ).toBe('valid');
 });
-
 test('does not treat a negated faulty measurement as a recorded concern', () => {
   const evidence = {
     ...input.evidence,

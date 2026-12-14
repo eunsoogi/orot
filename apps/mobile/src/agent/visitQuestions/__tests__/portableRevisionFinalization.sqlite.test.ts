@@ -172,7 +172,12 @@ test.each([
       },
       selection: selected.selection,
       signal: controller.signal,
-      providerOptions: [selected.option],
+      providerOptions: [
+        {
+          ...selected.option,
+          contextWindowTokens: mode === 'known-small-context' ? 6100 : 8192,
+        },
+      ],
       observer: { onToolEvent: event => events.push(event) },
     });
     if (
