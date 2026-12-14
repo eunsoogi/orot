@@ -1,4 +1,5 @@
 import type { AppointmentRepository } from '@orot/storage';
+import { appointmentMutationRepository } from './appointmentMutationRepository';
 
 const listeners = new Set<() => void>();
 const observed = new WeakSet<AppointmentRepository>();
@@ -28,17 +29,7 @@ export function withAppointmentChangeEvents(
     }
     return result;
   }
-  const wrapper: AppointmentRepository = {
-    classificationCache: repository.classificationCache,
-    list: () => repository.list(),
-    create: input => committed(() => repository.create(input)),
-    confirmCalendarEvent: input =>
-      committed(() => repository.confirmCalendarEvent(input)),
-    reconfirmCalendarEvent: (id, input) =>
-      committed(() => repository.reconfirmCalendarEvent(id, input)),
-    update: (id, changes) => committed(() => repository.update(id, changes)),
-    cancel: id => committed(() => repository.cancel(id)),
-  };
+  const wrapper = appointmentMutationRepository(repository, committed);
   observed.add(wrapper);
   return wrapper;
 }

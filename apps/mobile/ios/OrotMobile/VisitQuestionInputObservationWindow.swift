@@ -108,21 +108,10 @@
 
         /// Keep only scalar state and a weakly tracked identity; ambiguity or traversal truncation has no range.
         func snapshot() -> EncounterInputTrace.Target {
-            var stack: [UIView] = [self]
-            var inputs: [UITextView] = []
-            var visited = 0
-            while !stack.isEmpty, visited < 2048 {
-                let next = stack.removeLast()
-                visited += 1
-                if let input = next as? UITextView, owns(input) {
-                    inputs.append(input)
-                }
-                stack.append(contentsOf: next.subviews)
-            }
-            let truncated = !stack.isEmpty
-            let input = !truncated && inputs.count == 1 ? inputs.first : nil
+            let sample = SyntheticInputObservationTraversal.sample(in: self, owns: owns)
+            let input = sample.input
             let range = input?.selectedRange
-            return .init(matches: inputs.count, truncated: truncated, length: input?.text.utf16.count,
+            return .init(matches: sample.matches, truncated: sample.truncated, length: input?.text.utf16.count,
                          location: range?.location, selectionLength: range?.length, focused: input?.isFirstResponder,
                          keyWindow: isKeyWindow, inputIdentity: identity(for: input), windowID: windowID)
         }

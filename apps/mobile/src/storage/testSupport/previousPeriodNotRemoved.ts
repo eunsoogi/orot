@@ -24,6 +24,8 @@ const topicTables: Record<HealthContextTopic, readonly string[]> = {
   ],
 };
 
+// Intentional duplicate: The pre-batching period removal oracle must stay independent of the production batching code used in synthetic differential tests.
+/* jscpd:ignore-start */
 /** Existing markers must also fence a period captured after a logical removal. */
 export async function previousPeriodNotRemoved(
   tx: SqlExecutor,
@@ -75,3 +77,4 @@ export async function previousPeriodNotRemoved(
     }
   }
 }
+/* jscpd:ignore-end */

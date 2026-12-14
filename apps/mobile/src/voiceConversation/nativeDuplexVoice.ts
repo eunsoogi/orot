@@ -3,6 +3,8 @@ import {
   type CaptureVoiceEndReceipt,
 } from './voiceStopReceipts';
 import type { NativeEventEmitter } from 'react-native';
+import { isVoiceSystemCallEvent } from './voiceSystemCallEvent';
+import { createVoiceRecordSubscriber } from './nativeVoiceRecordEvents';
 
 export interface DuplexTranscript {
   callId: string;
@@ -50,16 +52,7 @@ export function nativeDuplexVoice(
   events: NativeEventEmitter,
   captureEnd?: CaptureVoiceEndReceipt,
 ): NativeDuplexVoice {
-  const subscribe = (
-    name: string,
-    listener: (event: Record<string, unknown>) => void,
-  ) => {
-    const sub = events.addListener(name, (event: unknown) => {
-      if (event && typeof event === 'object')
-        listener(event as Record<string, unknown>);
-    });
-    return () => sub.remove();
-  };
+  const subscribe = createVoiceRecordSubscriber(events);
   const valid = (event: Record<string, unknown>) =>
     typeof event.callId === 'string' &&
     Number.isSafeInteger(event.generation) &&
@@ -92,11 +85,7 @@ export function nativeDuplexVoice(
       }),
     onSystemCall: listener =>
       subscribe('VoiceCallSystemCall', event => {
-        if (
-          typeof event.callId === 'string' &&
-          typeof event.active === 'boolean'
-        )
-          listener(event.callId, event.active);
+        if (isVoiceSystemCallEvent(event)) listener(event.callId, event.active);
       }),
     onInterrupted: listener =>
       subscribe('VoiceCallInterrupted', event => {

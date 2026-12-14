@@ -15,6 +15,8 @@ import {
   splitLiveVoiceClose,
 } from './observedVoiceCaptions';
 import type { VoicePhase } from './voiceTurn';
+import { isVoiceSystemCallEvent } from './voiceSystemCallEvent';
+import { createVoiceRecordSubscriber } from './nativeVoiceRecordEvents';
 import { traceVoiceCaptionClose } from './voiceCaptionCloseDiagnostics';
 import {
   hasLiveVoiceRuntime,
@@ -50,16 +52,7 @@ function nativeOwnedVoice(
   const module = optionalVoiceRealtimeModule();
   if (!(live ? hasLiveVoiceRuntime() : hasRealtimeVoiceRuntime())) return null;
   const events = new NativeEventEmitter(module);
-  const subscribe = (
-    name: string,
-    listener: (event: Record<string, unknown>) => void,
-  ) => {
-    const sub = events.addListener(name, (event: unknown) => {
-      if (event && typeof event === 'object')
-        listener(event as Record<string, unknown>);
-    });
-    return () => sub.remove();
-  };
+  const subscribe = createVoiceRecordSubscriber(events);
   let voiceEnd:
     | {
         id: string;
@@ -198,11 +191,7 @@ function nativeOwnedVoice(
       }),
     onSystemCall: listener =>
       subscribe('VoiceRealtimeSystemCall', event => {
-        if (
-          typeof event.callId === 'string' &&
-          typeof event.active === 'boolean'
-        )
-          listener(event.callId, event.active);
+        if (isVoiceSystemCallEvent(event)) listener(event.callId, event.active);
       }),
     ...(live
       ? {
