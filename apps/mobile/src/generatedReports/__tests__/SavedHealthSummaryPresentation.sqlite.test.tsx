@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import {
@@ -34,12 +34,22 @@ test('a validated saved Health Summary opens through Records with shared section
       />,
     );
     try {
-      const title = await screen.findByRole('header', { name: '심박 기록' });
-      expect(title).toBeVisible();
+      const detail = within(
+        await screen.findByTestId('generated-material-detail'),
+      );
       expect(
-        screen.getByText('심박수 128 count/min 기록이 있어요.'),
+        detail.getByRole('header', { name: '건강 기록 요약' }),
       ).toBeVisible();
-      expect(screen.queryByTestId('generated-report-paragraph-0')).toBeNull();
+      const content = within(
+        await detail.findByTestId('generated-report-detail'),
+      );
+      expect(content.getByRole('header', { name: '심박 기록' })).toBeVisible();
+      expect(
+        content.getByText('심박수 128 count/min 기록이 있어요.', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(content.queryByTestId(/^generated-report-paragraph-/)).toBeNull();
       expect(screen.queryByRole('link')).toBeNull();
       expect(screen.queryByTestId('health-summary-period')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
