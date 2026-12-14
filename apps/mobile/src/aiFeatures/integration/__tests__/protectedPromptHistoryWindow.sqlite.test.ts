@@ -107,3 +107,117 @@ test('marks only an omitted eligible same-session turn without sending its text'
     fixture.close();
   }
 });
+
+test('excludes retained Overview heart-rate locator kinds from prompt history and currentness checks', async () => {
+  const fixture = await healthContextFixture();
+  try {
+    const storage = createConversationArtifactStorage(fixture.database);
+    const session = { id: 'synthetic-hr-history', version: 0 };
+    const generation = await storage.currentGeneration();
+    await storage.createSession(session.id, generation);
+    const revision = 'sha256:' + 'a'.repeat(64);
+    const kinds = [
+      'overview_workout_heart_rate',
+      'overview_heart_rate',
+      'overview_heart_rate_comparison',
+    ] as const;
+    async function appendTurn(
+      id: string,
+      second: number,
+      sources: Parameters<typeof storage.append>[0]['sources'],
+    ) {
+      const createdAt = `2026-11-24T00:00:0${second}.000Z`;
+      const row = {
+        id,
+        sessionId: session.id,
+        createdAt,
+        question: `Synthetic question ${id}`,
+      };
+      await storage.startRequest({ ...row, sessionVersion: 0 });
+      await storage.append({
+        ...row,
+        providerId: apple.provider.id,
+        modelId: apple.modelId,
+        status: 'complete',
+        answer: `Synthetic answer ${id}`,
+        sources,
+      });
+      return { id, createdAt };
+    }
+    const ordinary = await appendTurn('ordinary-turn', 1, []);
+    const protectedTurns = [];
+    for (let i = 0; i < kinds.length; i++) {
+      const kind = kinds[i]!;
+      const locator =
+        kind === 'overview_workout_heart_rate'
+          ? { kind, version: 1 as const, revision }
+          : {
+              kind,
+              version: 1 as const,
+              asOf: '2026-11-24T00:00:00.000Z',
+              revision,
+            };
+      const id = `${kind.replaceAll('_', '-')}:${revision}`;
+      protectedTurns.push(
+        await appendTurn(`hr-turn-${i}`, i + 2, [
+          {
+            reference: {
+              sourceKind: 'personal_record',
+              sourceId: id,
+              evidenceId: id,
+              sourceRevision: revision,
+              evidenceRevision: revision,
+              locator,
+              unit: 'count/min',
+              effectiveTime: null,
+              reviewState: 'unknown',
+            },
+            records: [
+              {
+                kind: 'health_observation',
+                id: `obs-${i}`,
+                revision: 'rev-1',
+              },
+            ],
+          },
+        ]),
+      );
+    }
+    const signal = new AbortController().signal;
+    const implicit = await storage.readProtectedPromptHistoryWindow(
+      session.id,
+      session.version,
+      [],
+      signal,
+    );
+    expect(implicit?.turns.map(turn => turn.id)).toEqual([ordinary.id]);
+    const explicit = await storage.readProtectedPromptHistoryWindow(
+      session.id,
+      session.version,
+      [ordinary.id, ...protectedTurns.map(turn => turn.id)],
+      signal,
+      false,
+    );
+    expect(explicit?.turns.map(turn => turn.id)).toEqual([ordinary.id]);
+    expect(
+      await storage.protectedPromptHistoryIsCurrent(
+        session.id,
+        session.version,
+        [ordinary],
+        signal,
+      ),
+    ).toBe(true);
+    for (const turn of protectedTurns) {
+      expect(
+        await storage.protectedPromptHistoryIsCurrent(
+          session.id,
+          session.version,
+          [turn],
+          signal,
+        ),
+      ).toBe(false);
+    }
+  } finally {
+    fixture.close();
+  }
+});

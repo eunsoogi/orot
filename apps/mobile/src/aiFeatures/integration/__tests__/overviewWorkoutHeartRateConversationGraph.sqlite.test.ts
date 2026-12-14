@@ -76,8 +76,7 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
         require('node:crypto').createHash('sha256').update(value).digest('hex'),
     };
     NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: async () =>
-        '00000000-0000-0000-0000-000000000001',
+      encounterProtectedDataGeneration: async () => '00000000-0000-0000-0000-000000000001',
     };
     const registry = new LocalEvidenceReferenceRegistry();
     const fake = publicEvidenceFixture();
@@ -86,19 +85,12 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     const scope = {
       category: 'workout_heart_rate',
       fromInclusive: period.fromInclusive,
-      toExclusive: new Date(
-        Date.parse(period.toExclusive) + 60_000,
-      ).toISOString(),
+      toExclusive: new Date(Date.parse(period.toExclusive) + 60_000).toISOString(),
       view: 'overview_heart_rate',
     };
-    lane.queryWorkoutPeriodHeartRate.mockImplementation(async request =>
-      resultFor(request),
-    );
+    lane.queryWorkoutPeriodHeartRate.mockImplementation(async req => resultFor(req));
     const readOverview = jest.fn(
-      createProtectedOverviewWorkoutHeartRateSource(
-        database,
-        isCurrentLocalAgentMemoryDatabase,
-      ),
+      createProtectedOverviewWorkoutHeartRateSource(database, isCurrentLocalAgentMemoryDatabase),
     );
     Object.assign(data, {
       readHealthContext: local.readHealthContext,
@@ -112,6 +104,14 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       if (following) {
         expect(serialized).not.toContain('overview_workout_heart_rate: {');
         expect(serialized).not.toContain(groundedAnswer);
+        if (mode === 'approved')
+          return providerSuccess({
+            text: '',
+            toolCalls: [
+              { id: 'followup-proposal', name: 'local-typed-heart-rate', arguments: scope },
+            ],
+            finishReason: 'tool_calls' as const,
+          });
         return reply('conversation', '다시 확인해 주세요.', []);
       }
       if (!serialized.includes('overview_workout_heart_rate: {')) {
@@ -172,24 +172,40 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       ragRunner: runRagConversationTurn,
     });
     try {
-      const confirm = jest.fn(async () => true);
-      const retain = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+      const confirm = jest.fn(async () => !following);
+      const sessionVersion = (await f.storage.activeSessionVersion('session'))!;
+      type Candidate = Parameters<
+        NonNullable<NonNullable<Parameters<typeof send>[3]>['onRetentionCandidate']>
+      >[0];
+      const retain = jest.fn(async (candidate: Candidate) => {
+        const meta = {
+          id: 'retained-workout-turn',
+          sessionId: 'session',
+          createdAt: '2026-11-25T00:00:00.000Z',
+          question: candidate.question,
+        };
+        await f.storage.startRequest({ ...meta, sessionVersion });
+        await f.storage.append({
+          ...meta,
+          providerId: candidate.providerId,
+          modelId: candidate.modelId,
+          status: 'complete',
+          answer: candidate.answer,
+          sources: candidate.sources,
+          citations: candidate.citations,
+        });
+      });
+      const retentionFailed = jest.fn();
       const observer: NonNullable<Parameters<typeof send>[3]> = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
         confirmTypedHeartRate: confirm,
-        retentionSession: {
-          id: 'session',
-          version: (await f.storage.activeSessionVersion('session'))!,
-        },
+        retentionSession: { id: 'session', version: sessionVersion },
         onRetentionCandidate: retain,
+        onRetentionFailure: retentionFailed,
       };
-      const result = await send(
-        'Overview의 운동 중 평균 심박수를 알려 주세요.',
-        [],
-        operation.signal,
-        observer,
-      );
+      const question = 'Overview의 운동 중 평균 심박수를 알려 주세요.';
+      const result = await send(question, [], operation.signal, observer);
       expect(observedBatch).toBe(true);
       expect(confirm).toHaveBeenCalledTimes(1);
       if (mode === 'approved') {
@@ -197,24 +213,26 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
           status: 'answer',
           answer: expect.stringContaining(groundedAnswer),
         });
-        return;
+        expect(retain).toHaveBeenCalledTimes(1);
+        expect(retentionFailed).not.toHaveBeenCalled();
+      } else {
+        expect(result).toMatchObject({
+          status: 'failure',
+          kind: mode === 'deleted' ? 'stale_evidence' : 'cancelled',
+        });
+        expect(JSON.stringify(result)).not.toContain(groundedAnswer);
+        expect(retain).not.toHaveBeenCalled();
       }
-      expect(result).toMatchObject({
-        status: 'failure',
-        kind: mode === 'deleted' ? 'stale_evidence' : 'cancelled',
-      });
-      expect(JSON.stringify(result)).not.toContain(groundedAnswer);
-      expect(retain).not.toHaveBeenCalled();
       following = true;
-      const next = await send(
-        '방금 확인한 값을 다시 알려 주세요.',
-        [],
-        new AbortController().signal,
-        observer,
+      const followUp = '방금 확인한 값을 다시 알려 주세요.';
+      const next = await send(followUp, [], new AbortController().signal, observer);
+      expect(next).toMatchObject(
+        mode === 'approved'
+          ? { status: 'failure', kind: 'consent_required' }
+          : { status: 'answer' },
       );
-      expect(next.status).toBe('answer');
       expect(JSON.stringify(next)).not.toContain(groundedAnswer);
-      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(confirm).toHaveBeenCalledTimes(mode === 'approved' ? 2 : 1);
       expect(readOverview).toHaveBeenCalledTimes(1);
     } finally {
       NativeModules.OrotConsentFingerprint = originalFingerprint;

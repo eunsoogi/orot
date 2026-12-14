@@ -199,22 +199,18 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       await f.repository.put('health_observation', metric);
       const confirm = jest.fn(async () => true);
       const retain = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+      const retentionFailed = jest.fn();
+      const sessionVersion = (await f.storage.activeSessionVersion('session'))!;
       const observer: NonNullable<Parameters<typeof send>[3]> = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
         confirmTypedHeartRate: confirm,
-        retentionSession: {
-          id: 'session',
-          version: (await f.storage.activeSessionVersion('session'))!,
-        },
+        retentionSession: { id: 'session', version: sessionVersion },
         onRetentionCandidate: retain,
+        onRetentionFailure: retentionFailed,
       };
-      const result = await send(
-        'Overview의 걷기 평균 심박수를 알려 주세요.',
-        [],
-        operation.signal,
-        observer,
-      );
+      const question = 'Overview의 걷기 평균 심박수를 알려 주세요.';
+      const result = await send(question, [], operation.signal, observer);
       expect(observedBatch).toBe(true);
       expect(confirm).toHaveBeenCalledTimes(1);
       if (mode === 'approved') {
@@ -222,6 +218,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
           status: 'answer',
           answer: expect.stringContaining(groundedAnswer),
         });
+        expect(retain).toHaveBeenCalledTimes(1);
+        expect(retentionFailed).not.toHaveBeenCalled();
         return;
       }
       expect(result).toMatchObject({
