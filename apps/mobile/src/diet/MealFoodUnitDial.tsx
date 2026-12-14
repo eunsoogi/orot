@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ComponentRef } from 'react';
 import {
   ActionSheetIOS,
   Alert,
@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  type View,
 } from 'react-native';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -35,7 +34,7 @@ export function MealFoodUnitDial({
   disabled = false,
   onChange,
 }: Props) {
-  const anchor = useRef<View>(null);
+  const anchor = useRef<ComponentRef<typeof Pressable>>(null);
   const generation = useRef(0);
   const select = useRef(onChange);
   select.current = onChange;
