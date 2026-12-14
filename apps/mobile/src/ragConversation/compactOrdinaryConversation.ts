@@ -1,0 +1,97 @@
+import type { JsonValue } from '@orot/model-runtime';
+import type { TaskResponderContract } from '@orot/agent-runtime';
+import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { priorDialogue } from './priorDialogue';
+import { isObject, priorMessages } from './taskHistory';
+import { ragConversationTask, type GroundedRagAnswer } from './task';
+import type { RagConversationRunOptions } from './service';
+
+// Project only whole recent dialogue entries. This is a deterministic wire-size
+// bound, not a model tokenizer or a cap on stored history or source validation.
+const dialogueBytes = 1536;
+
+function recent<T>(items: readonly T[]): readonly T[] {
+  let start = items.length;
+  let remaining = dialogueBytes;
+  while (start > 0) {
+    const size = utf8ByteLength(JSON.stringify(items[start - 1])) + 1;
+    if (size > remaining) break;
+    remaining -= size;
+    start--;
+  }
+  return items.slice(start);
+}
+
+function compactDialogue(
+  context: JsonValue | undefined,
+): JsonValue | undefined {
+  if (!isObject(context)) return context;
+  const history = priorMessages(context as JsonValue);
+  const dialogue = priorDialogue(context as JsonValue);
+  const recentHistory = recent(history);
+  const recentDialogue = recent(dialogue);
+  return {
+    ...(context as { readonly [key: string]: JsonValue }),
+    history: recentHistory.map(message => ({
+      role: message.role,
+      content: message.content,
+    })),
+    priorDialogue: recentDialogue.map(turn => ({
+      question: turn.question,
+      answer: turn.answer,
+    })),
+    priorDialogueOmitted:
+      context.priorDialogueOmitted === true ||
+      recentHistory.length < history.length ||
+      recentDialogue.length < dialogue.length,
+  };
+}
+
+// Only the optional presentation instructions are shorter. The response
+// schema, admitted frames, validators, tool catalog and evidence are unchanged.
+const compactFrameDescription =
+  'Optional A2UI 1.0 presentation. Use [] when plain prose is best. Otherwise return an ordered array of JSON message strings, with version 1.0 and the same surfaceId orot:response:draft; create the surface before updating it. Use the basic catalog at https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Preserve the accepted answer verbatim and in reading order. Keep only app-supported frames, components and data bindings. An action must match the app-supplied action scope; never invent permissions, values or actions. If unsure, return [].';
+
+export const compactOrdinaryConversationTask: TaskResponderContract<GroundedRagAnswer> =
+  {
+    ...ragConversationTask,
+    // The previous task and its persisted exact requests remain restorable.
+    taskVersion: '74',
+    createMessages(input) {
+      return ragConversationTask.createMessages({
+        ...input,
+        context: compactDialogue(input.context),
+      });
+    },
+    createResultSchema(input, jsonPrompt) {
+      const schema =
+        ragConversationTask.createResultSchema?.(input, jsonPrompt) ??
+        ragConversationTask.resultSchema;
+      const properties = schema.properties;
+      if (!isObject(properties)) return schema;
+      const frames = properties.a2uiFrames;
+      if (!isObject(frames) || typeof frames.description !== 'string')
+        return schema;
+      return {
+        ...schema,
+        properties: {
+          ...properties,
+          a2uiFrames: { ...frames, description: compactFrameDescription },
+        },
+      };
+    },
+  };
+
+export function conversationTaskForRequest(options: RagConversationRunOptions) {
+  return options.entryIntent === 'conversation' &&
+    options.authoredCurrentRequest === true &&
+    options.workflow.execution.remoteProcessing === false &&
+    !options.photoEvidence?.length &&
+    !options.targetVisitEvidence &&
+    !options.dailyReportEvidence?.length &&
+    !options.typedPossibilityReport &&
+    !options.explicitPossibilityChoice &&
+    !options.suppressA2UIPresentation
+    ? compactOrdinaryConversationTask
+    : ragConversationTask;
+}
