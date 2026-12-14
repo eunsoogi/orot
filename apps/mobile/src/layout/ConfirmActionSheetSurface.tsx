@@ -162,7 +162,10 @@ function ConfirmActionSheetBody({
     <View
       accessibilityViewIsModal
       onAccessibilityEscape={onCancel}
-      style={[styles.window, backgroundColor && { backgroundColor }]}
+      style={[
+        styles.window,
+        { backgroundColor: backgroundColor ?? appColors.background },
+      ]}
       testID={windowTestID}
     >
       <SafeAreaView style={styles.body}>
@@ -196,7 +199,7 @@ function ConfirmActionSheetBody({
 }
 
 const styles = StyleSheet.create({
-  window: { flex: 1, backgroundColor: appColors.background },
+  window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
