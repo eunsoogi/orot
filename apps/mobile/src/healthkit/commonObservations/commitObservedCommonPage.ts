@@ -1,4 +1,8 @@
-import { insertAbsentHealthObservations, type RecordMap } from '@orot/storage';
+import {
+  insertAbsentHealthObservations,
+  readStoredRecordsByIds,
+  type RecordMap,
+} from '@orot/storage';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { notifyOverviewHeartRateImportCommitted } from '../workoutImportEvents';
 import { preserveIngestedAt } from './syncIdentity';
@@ -35,8 +39,14 @@ export async function commitObservedCommonPage(input: {
         input.assertCurrent();
       }
       let count = 0;
-      // The first import usually contains only absent IDs. Match the normal
-      // writer semantics for mixed/replayed pages, deletes, and their reports.
+      // The first import usually contains only absent IDs. Mixed, replayed, or
+      // delete-bearing pages batch-load existing rows in one query so unchanged
+      // replays skip per-row reads and absent subsets still batch-insert.
+      const guardBatchInsert = async () => {
+        input.assertCurrent();
+        await beforeBatchInsert!();
+        input.assertCurrent();
+      };
       const inserted =
         !input.deletedIds.size &&
         sql &&
@@ -44,14 +54,57 @@ export async function commitObservedCommonPage(input: {
         (await insertAbsentHealthObservations(
           sql,
           input.candidates,
-          async () => {
-            input.assertCurrent();
-            await beforeBatchInsert();
-            input.assertCurrent();
-          },
+          guardBatchInsert,
         ));
       if (inserted) upserted = input.candidates.length;
-      else {
+      else if (
+        sql &&
+        beforeBatchInsert &&
+        input.candidates.length >= 2 &&
+        new Set(input.candidates.map(candidate => candidate.id)).size ===
+          input.candidates.length &&
+        input.candidates.every(candidate => !input.deletedIds.has(candidate.id))
+      ) {
+        const existingById = await readStoredRecordsByIds(
+          sql,
+          'health_observation',
+          input.candidates.map(candidate => candidate.id),
+        );
+        const absent: RecordMap['health_observation'][] = [];
+        const changed: RecordMap['health_observation'][] = [];
+        for (const candidate of input.candidates) {
+          const existing = existingById.get(candidate.id) ?? null;
+          if (!existing) {
+            absent.push(candidate);
+            continue;
+          }
+          const next = preserveIngestedAt(existing, candidate);
+          if (next !== existing) changed.push(next);
+        }
+        if (absent.length >= 2) {
+          const batchInserted = await insertAbsentHealthObservations(
+            sql,
+            absent,
+            guardBatchInsert,
+          );
+          if (!batchInserted) {
+            for (const candidate of absent) {
+              await writer.put('health_observation', candidate);
+            }
+          }
+          upserted += absent.length;
+        } else if (absent.length === 1) {
+          await writer.put('health_observation', absent[0]!);
+          upserted += 1;
+        }
+        // Modified existing rows still flow through writer.get + writer.put so
+        // commitHealthKitChanges captures exact pre/post period facts.
+        for (const next of changed) {
+          await writer.get('health_observation', next.id);
+          await writer.put('health_observation', next);
+          upserted++;
+        }
+      } else {
         for (const candidate of input.candidates) {
           const existing = await writer.get('health_observation', candidate.id);
           const next = preserveIngestedAt(existing, candidate);
