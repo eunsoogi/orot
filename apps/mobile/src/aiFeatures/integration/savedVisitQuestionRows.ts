@@ -3,20 +3,15 @@ import type { AppointmentQuestionRecord } from './savedVisitQuestionValidation';
 import type { ReadableRecordRepository } from '../../storage/readableRecordList';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
-/** An otherwise valid generation-source DTO with fields this reader does not
- * understand must not be admitted or reinterpreted as a known record. */
-function hasUnsupportedGenerationSourceFields(raw: unknown): boolean {
+/** Report a same-schema DTO mismatch only when the strict reader found no
+ * error other than unknown keys. We never substitute a permissive parse:
+ * unsupported fields may change the meaning of evidence or retention. */
+function hasUnsupportedSavedQuestionFields(raw: unknown): boolean {
   const parsed = VisitQuestionSchema.safeParse(raw);
   return (
     !parsed.success &&
-    parsed.error.issues.every(
-      issue =>
-        issue.code === 'unrecognized_keys' &&
-        issue.path.length === 3 &&
-        issue.path[0] === 'generation' &&
-        issue.path[1] === 'sources' &&
-        typeof issue.path[2] === 'number',
-    )
+    parsed.error.issues.length > 0 &&
+    parsed.error.issues.every(issue => issue.code === 'unrecognized_keys')
   );
 }
 
@@ -39,7 +34,7 @@ export async function listAppointmentQuestionRows(
           );
           if (ownUnreadable.length > 0) {
             throw new SavedVisitQuestionsReadError(
-              ownUnreadable.every(hasUnsupportedGenerationSourceFields)
+              ownUnreadable.every(hasUnsupportedSavedQuestionFields)
                 ? 'unsupported_saved_question_format'
                 : 'invalid_question',
             );

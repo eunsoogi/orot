@@ -47,10 +47,10 @@ test('a row another appointment’s older build wrote does not fail this list', 
     );
   }));
 
-test('an unparseable row of this appointment is invalid, not a retryable storage failure', () =>
+test('an extra field on a malformed row is invalid, not a retryable storage failure', () =>
   withSaved(async f => {
     await f.database.execute(
-      "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.legacyField', 1)",
+      "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.legacyField', 1, '$.priority', 'synthetic-invalid-priority')",
     );
     const state = await load(f);
     expect(state.status === 'error' && state.failureReason).toBe(
@@ -109,6 +109,55 @@ test.each([
         expect(state.status === 'error' && state.message).toContain(
           '오롯을 업데이트',
         );
+      expect(
+        await f.database.execute('SELECT payload_json FROM visit_questions'),
+      ).toEqual(before);
+    }),
+);
+
+test.each([
+  ['the question', '$.futureQuestionField'],
+  ['generation metadata', '$.generation.futureGenerationNote'],
+  ['a generation source', '$.generation.sources[0].futureSourceMark'],
+] as const)(
+  'an otherwise valid saved DTO with an extra field in %s asks for an update without opening records',
+  (_scope, extraPath) =>
+    withSaved(async f => {
+      const generation = {
+        version: 1,
+        caveats: [],
+        sources: [
+          {
+            sourceKind: 'personal_record',
+            sourceId: 'synthetic-reference',
+            evidenceId: 'synthetic-evidence',
+            sourceDigest: 'a'.repeat(64),
+            evidenceDigest: 'b'.repeat(64),
+          },
+        ],
+      };
+      await f.database.execute(
+        "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.generation', json(?))",
+        [JSON.stringify(generation)],
+      );
+      expect((await load(f)).status).toBe('ready');
+      await f.database.execute(
+        'UPDATE visit_questions SET payload_json = json_set(payload_json, ?, 1)',
+        [extraPath],
+      );
+      const before = await f.database.execute(
+        'SELECT payload_json FROM visit_questions',
+      );
+
+      const state = await load(f);
+      expect(state).toMatchObject({
+        status: 'error',
+        failureReason: 'unsupported_saved_question_format',
+        questions: [],
+      });
+      expect(state.status === 'error' && state.message).toContain(
+        '오롯을 업데이트',
+      );
       expect(
         await f.database.execute('SELECT payload_json FROM visit_questions'),
       ).toEqual(before);
