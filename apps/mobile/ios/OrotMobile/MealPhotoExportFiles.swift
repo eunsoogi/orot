@@ -91,6 +91,13 @@ enum MealPhotoExportFiles {
         }
     }
 
+    /// Preserve the share sheet's outcome when removal fails. Finish releases the
+    /// slot, and the next export sweeps any directory still on disk.
+    static func finishAfterPresentation(_ directory: URL) -> Bool {
+        try? finish(directory)
+        return true
+    }
+
     /// Bind all asynchronous phases to one request; a later request cannot revive an earlier one.
     @discardableResult
     static func beginRequest() -> Request {

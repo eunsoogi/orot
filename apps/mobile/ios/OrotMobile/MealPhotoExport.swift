@@ -77,12 +77,7 @@ extension MealPhotoModule {
                     errorPrefix: "MEAL_PHOTO_EXPORT",
                     anchorIdentifier: nil,
                     simulateCancellationAfterPresentation: false,
-                    // A failed removal frees the slot and the next export sweeps the folder, so
-                    // the sheet's own result still settles the export (#3315).
-                    cleanup: {
-                        try? MealPhotoExportFiles.finish(copy.directory)
-                        return true
-                    },
+                    cleanup: { MealPhotoExportFiles.finishAfterPresentation(copy.directory) },
                 )
                 presentation.ownedAnchor = ownedAnchor
                 ProtectedExportShare.present(
