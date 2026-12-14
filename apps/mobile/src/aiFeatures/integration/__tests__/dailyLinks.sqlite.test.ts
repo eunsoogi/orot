@@ -94,9 +94,8 @@ test.each([
     let workoutIndex = -1;
     jest.spyOn(bridge, 'generate').mockImplementation(async request => {
       if (declined && !payloads.length) {
-        const content = request.messages.find(
-          message => message.role === 'user',
-        )?.content;
+        const message = request.messages.find(item => item.role === 'user');
+        const content = message?.role === 'user' ? message.content : undefined;
         if (typeof content !== 'string') throw new Error('Missing Daily input');
         const facts = JSON.parse(content).facts as { text: string }[];
         heartIndex = facts.findIndex(fact => fact.text.includes('heart_rate'));
