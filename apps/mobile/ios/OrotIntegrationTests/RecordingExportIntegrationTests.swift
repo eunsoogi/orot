@@ -143,6 +143,65 @@ final class RecordingExportIntegrationTests: OrotFailFastTestCase {
     }
 
     @MainActor
+    func testMealExportCopiesCurrentCaptureJPEGAndRetiredQueueDiscardsIt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let id = UUID().uuidString.lowercased()
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 240)).image { ctx in
+            UIColor(white: 0.92, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+        }
+        let original = try XCTUnwrap(image.jpegData(compressionQuality: 0.85))
+        try store.store(display: original, thumbnail: original, id: id)
+        let legacy = try store.fileURL(id, .legacyStamp)
+        try original.write(to: legacy)
+        let currentText = "09:05\n2026년 12월 14일"
+        let currentKey = "synthetic-v2-key"
+        guard case let .ready(variant) = store.ensureStamped(id, text: currentText, key: currentKey)
+        else { return XCTFail("The clean synthetic photo must admit the new stamped variant.") }
+        XCTAssertEqual(variant.lastPathComponent, id + ".capture-v2.jpg")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path))
+        XCTAssertNil(try store.freshStampedFileURL(id, key: "synthetic-v1-key"))
+        XCTAssertEqual(store.ensureStamped(id, text: currentText, key: currentKey), .ready(variant))
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(id, .display)), original)
+        let request = MealPhotoExportFiles.beginRequest()
+        let staged = try MealPhotoExportFiles.copy([(variant, "orot-meal-20261214-0905-1.jpg")], request: request)
+        let file = try XCTUnwrap(staged.files.first)
+        XCTAssertEqual(try Data(contentsOf: file), try Data(contentsOf: variant))
+        XCTAssertNotEqual(try Data(contentsOf: file), original)
+        let rejection = expectation(description: "Retired export denies before UIKit activity creation")
+        var cleaned = 0
+        var presentation = ProtectedExportShareRequest(
+            files: staged.files,
+            errorPrefix: "MEAL_PHOTO_EXPORT",
+            anchorIdentifier: nil,
+            simulateCancellationAfterPresentation: false,
+            cleanup: {
+                cleaned += 1
+                try? MealPhotoExportFiles.finish(staged.directory)
+                return true
+            },
+        )
+        presentation.ownedAnchor = {
+            XCTAssertFalse(MealPhotoExportFiles.isCurrent(request))
+            return nil
+        }
+        ProtectedExportShare.present(presentation, resolve: { _ in
+            XCTFail("A retired export must never complete a UIKit share.")
+        }, reject: { code, _, _ in
+            XCTAssertEqual(code, "MEAL_PHOTO_EXPORT_UNAVAILABLE")
+            rejection.fulfill()
+        })
+        MealPhotoExportFiles.cancel()
+        _ = MealPhotoExportFiles.beginRequest() // A successor must not revive the queued old request.
+        await fulfillment(of: [rejection], timeout: 2)
+        XCTAssertEqual(cleaned, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.directory.path))
+        XCTAssertFalse(MealPhotoExportFiles.isCurrent(request))
+    }
+
+    @MainActor
     private func foregroundKeyWindow() throws -> UIWindow {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }

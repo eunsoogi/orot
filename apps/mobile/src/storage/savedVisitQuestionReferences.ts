@@ -164,8 +164,7 @@ export function createSavedVisitQuestionReferences(
             : [input.artifactId],
         )
       ).rows[0];
-      // Protection may await after staging. Recheck the exact pinned bytes
-      // and their sources again before committing; a replacement cannot win.
+      // After protection awaits, recheck the pinned bytes and their sources.
       const unchanged =
         !archived ||
         (pin?.result_json === archived.serialized &&
@@ -223,7 +222,8 @@ export function createSavedVisitQuestionReferences(
     async readSavedVisitQuestionReference(
       artifactId: string,
       current: Current,
-    ) {
+      onRevision?: (value: string) => void,
+    ): Promise<readonly VisitBookmarkQuestion[] | null> {
       if (!current() || !(await exists())) return null;
       let result: readonly VisitBookmarkQuestion[] | null = null;
       await database.transaction(async tx => {
@@ -235,14 +235,14 @@ export function createSavedVisitQuestionReferences(
           )
         ).rows[0];
         const resolved = await resolve(tx, row, artifactId, current, true);
-        if (resolved && resolved.revision === row?.revision && current())
-          result = resolved.questions.map(
-            ({ id, questionText, rationale }) => ({
-              id,
-              questionText,
-              rationale,
-            }),
-          );
+        if (!resolved || resolved.revision !== row?.revision || !current())
+          return;
+        onRevision?.(resolved.revision);
+        result = resolved.questions.map(q => ({
+          id: q.id,
+          questionText: q.questionText,
+          rationale: q.rationale,
+        }));
       });
       return current() ? result : null;
     },

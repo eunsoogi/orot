@@ -78,8 +78,11 @@ export class EncounterReviewController {
         result,
         this.sourceId,
         () => {
-          if (!this.busy && this.state.pending === pending)
-            this.set({ status: 'unavailable', candidates: [], selected: [] });
+          if (this.busy || this.state.pending !== pending) return;
+          this.retirePending?.();
+          this.retirePending = undefined;
+          this.confirmPending = undefined;
+          this.set({ status: 'unavailable', candidates: [], selected: [] });
         },
         () => {
           if (!this.busy && this.state.pending === pending)
@@ -101,6 +104,7 @@ export class EncounterReviewController {
       if (!presentation.canPresent() || !presentation.canAct()) {
         this.retirePending?.();
         this.retirePending = undefined;
+        this.confirmPending = undefined;
         this.set({ status: 'unavailable', candidates: [], selected: [] });
       } else {
         this.set(next);
@@ -137,13 +141,14 @@ export class EncounterReviewController {
   }
   /** Candidate IDs repeat across generations. A rendered gesture may only
    * target the exact presented snapshot, even if a checkpoint is reread. */
-  private ownsPending(expected: EncounterPending | undefined) {
+  ownsPending(expected: EncounterPending | undefined) {
     return (
+      !this.disposed &&
       !this.busy &&
       this.state.status === 'pending' &&
       this.state.pending === expected &&
       !this.state.approvalRetired &&
-      this.confirmPending?.() !== false
+      this.confirmPending?.() === true
     );
   }
   edit(

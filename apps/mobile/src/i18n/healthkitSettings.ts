@@ -88,8 +88,6 @@ export const healthkitSettingsKo = {
   'dailyReport.preparing': '기록과 저장된 보고서를 확인하고 있어요.',
   'dailyReport.preview': '{time}까지 확인한 기록 {count}건',
   'dailyReport.latest': '가장 최근 기록 시각: {time}',
-  'dailyReport.partial':
-    '오늘이 끝나기 전까지의 기록이에요. 이후 기록은 포함되지 않아요.',
   'dailyReport.coverage':
     '자료의 동기화 상태와 누락 여부는 확인되지 않았어요. 확인된 기록만 사용해요.',
   'dailyReport.source.health': '건강 측정',
@@ -101,16 +99,12 @@ export const healthkitSettingsKo = {
   'dailyReport.source.other': '기타 자료',
   'dailyReport.status.available': '확인됨',
   'dailyReport.status.empty': '확인된 기록 없음',
-  'dailyReport.status.partial': '일부만 포함',
   'dailyReport.status.stale': '최신 상태 확인 필요',
   'dailyReport.status.failed': '확인 실패',
   'dailyReport.status.unknown': '동기화 상태 미확인',
   ...dailyReportCoverageKo,
-  'dailyReport.limit.partial':
-    '자료가 많거나 범위가 제한되어 일부 기록만 포함됐을 수 있어요.',
   'dailyReport.limit.sync': '원본 자료가 최신인지 확인되지 않았어요.',
   'dailyReport.limit.medication': '복약 기록의 약 이름은 확인하지 않았어요.',
-  'dailyReport.limit.selection': '확인된 기록 중 일부를 골랐어요.',
   'dailyReport.limit.conflict':
     '같은 시각에 서로 다른 기록이나 비교할 수 없는 단위가 있어요.',
   'dailyReport.limit.other': '자료에 추가 제한이 있어요.',

@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t, type TranslationKey } from '../i18n';
 import { readConditions } from './iCloudBackupControllerTypes';
 import { formatBackupTime } from './iCloudBackupDisplay';
@@ -87,24 +87,15 @@ export async function chooseRestoreNetwork(
   if (!native.conditions || network === 'wifi')
     return { allowsCellularAccess: false };
   if (network === 'none') return 'offline';
-  return new Promise(resolve => {
-    Alert.alert(
-      t('restore.cellular.title'),
-      t('restore.cellular.body', {
-        size: formatBackupSize(offer.totalCipherSize),
-      }),
-      [
-        {
-          text: t('restore.cellular.cancel'),
-          style: 'cancel',
-          onPress: () => resolve('cancelled'),
-        },
-        {
-          text: t('restore.cellular.confirm'),
-          onPress: () => resolve({ allowsCellularAccess: true }),
-        },
-      ],
-      { cancelable: false },
-    );
-  });
+  return confirmDialog({
+    title: t('restore.cellular.title'),
+    message: t('restore.cellular.body', {
+      size: formatBackupSize(offer.totalCipherSize),
+    }),
+    cancelLabel: t('restore.cellular.cancel'),
+    confirmLabel: t('restore.cellular.confirm'),
+    dismissible: false,
+  }).then(approved =>
+    approved ? { allowsCellularAccess: true } : 'cancelled',
+  );
 }

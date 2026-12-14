@@ -21,6 +21,7 @@ import {
 } from './useDeferredOverviewSteps';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const retiredWorkout: OverviewHeartWorkoutSnapshot = {
@@ -42,6 +43,8 @@ export function useOverviewDisplayState(
     bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
   }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
+  const [settledSteps, setSettledSteps] =
+    useState<SelectedOverviewSnapshot['settledSteps']>();
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -71,6 +74,7 @@ export function useOverviewDisplayState(
     mergedSteps?.metric === 'partial-empty'
       ? ('partial-empty' as const)
       : (mergedSteps?.status ??
+        settledSteps ??
         (unconfirmedSteps ? ('partial-empty' as const) : undefined));
   const publishChart = useCallback(
     (
@@ -78,6 +82,7 @@ export function useOverviewDisplayState(
       revision: number,
       prove?: OverviewReadContinuity,
       attempt?: number,
+      retainVerifiedSteps = false,
     ) => {
       const plan = snapshot.chart.deferredSteps;
       const read = plan && prove ? { plan, confirm: prove } : undefined;
@@ -103,11 +108,17 @@ export function useOverviewDisplayState(
       const nextMetrics = { ...snapshot.chart.metrics };
       if (plan) delete nextMetrics.steps;
       setUnconfirmedSteps(Boolean(plan));
-      setChart({
-        metrics: nextMetrics,
+      setSettledSteps(snapshot.settledSteps);
+      setChart(previous => ({
+        metrics:
+          retainVerifiedSteps &&
+          snapshot.settledSteps === 'unavailable' &&
+          previous.metrics.steps
+            ? { ...nextMetrics, steps: previous.metrics.steps }
+            : nextMetrics,
         traceAttempt: attempt,
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
-      });
+      }));
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
@@ -144,6 +155,7 @@ export function useOverviewDisplayState(
       setChart({ metrics: {} });
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
+      setSettledSteps(undefined);
       setQuantityTruncated(false);
       setState('loading');
     },
@@ -173,7 +185,18 @@ export function useOverviewDisplayState(
     setStepRequest(request => (request ? { ...request, revision } : request));
     setSelection(next);
   }, []);
+  const workoutRecovery: {
+    workoutRetry?: () => boolean;
+    workoutRetryPending?: boolean;
+  } = useOverviewWorkoutSectionRetry(
+    heart,
+    heartReceipt,
+    selectionGeneration,
+    focused,
+    publishWorkout,
+  );
   return {
+    workoutRecovery,
     selection,
     widgets,
     save,

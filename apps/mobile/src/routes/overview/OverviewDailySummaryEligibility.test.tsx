@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../i18n';
 import {
   fireEvent,
   render,
@@ -127,7 +128,8 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
       'overview-artifact-daily-report-heading',
     );
     const title = within(titleLane).getByText('일일 요약');
-    const badge = within(titleLane).getByText('11/9');
+    const date = formatDateTime(new Date(populated.value.report.generatedAt));
+    const badge = within(titleLane).getByText(date);
     expect(StyleSheet.flatten(titleLane.props.style)).toMatchObject({
       flexGrow: 1,
       flexShrink: 1,
@@ -146,9 +148,7 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     );
     const detail = await screen.findByTestId('overview-daily-report-detail');
     expect(within(detail).getByText('합성 내일 할 일')).toBeVisible();
-    expect(
-      within(detail).getByText('2026년 11월 9일 · 비서의 분석'),
-    ).toBeVisible();
+    expect(within(detail).getByText(`${date} · 비서의 분석`)).toBeVisible();
     expect(
       within(detail).getByRole('button', { name: '‹ 한눈에' }),
     ).toBeVisible();

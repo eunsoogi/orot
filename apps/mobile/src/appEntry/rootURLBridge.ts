@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 type RootURLModule = {
   peek(): Promise<unknown>;
@@ -8,7 +9,7 @@ type RootURLModule = {
 };
 
 function native(): RootURLModule {
-  const module = NativeModules.RootURLModule as RootURLModule | undefined;
+  const module = optionalNativeModule<RootURLModule>('RootURLModule');
   if (!module) throw new Error('Root URL inbox is unavailable');
   return module;
 }

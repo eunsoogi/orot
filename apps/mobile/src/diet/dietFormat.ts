@@ -1,4 +1,5 @@
-import type { MealEntry, MealSlot } from '@orot/domain';
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
+import type { MealEntry, MealPhoto, MealSlot } from '@orot/domain';
 import { appLocaleTag, t } from '../i18n';
 
 /**
@@ -14,7 +15,7 @@ export function formatMealTimestamp(
   instant: string,
   utcOffsetMinutes: number,
 ): string {
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
@@ -26,12 +27,38 @@ export function formatMealTimestamp(
   }).format(shifted(instant, utcOffsetMinutes));
 }
 
+/** Use the stored offset, never the current device zone or the meal's edited offset. */
+export function formatMealPhotoTime(photo: MealPhoto): string | null {
+  if (
+    !/(?:Z|[+-]\d{2}:\d{2})$/u.test(photo.capturedAt) ||
+    !Number.isFinite(Date.parse(photo.capturedAt)) ||
+    !Number.isInteger(photo.utcOffsetMinutes) ||
+    Math.abs(photo.utcOffsetMinutes) > 14 * 60 ||
+    (photo.timeSource !== 'camera' &&
+      photo.timeSource !== 'exif' &&
+      photo.timeSource !== 'asset' &&
+      photo.timeSource !== 'imported')
+  )
+    return null;
+  const minutes = Math.abs(photo.utcOffsetMinutes);
+  const sign = photo.utcOffsetMinutes < 0 ? '-' : '+';
+  const hours = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const part = String(minutes % 60).padStart(2, '0');
+  const time = formatMealTimestamp(photo.capturedAt, photo.utcOffsetMinutes);
+  return t(
+    photo.timeSource === 'imported'
+      ? 'diet.detail.photoImportedTime'
+      : 'diet.detail.photoCaptureTime',
+    { time: `${time} (UTC${sign}${hours}:${part})` },
+  );
+}
+
 /** `오후 12:34`, for card and spoken summaries. */
 export function formatMealClock(
   instant: string,
   utcOffsetMinutes: number,
 ): string {
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -49,7 +76,7 @@ export function mealDetailTitleLabel(
   today: string,
 ): string {
   const day = shifted(meal.occurredAt, meal.utcOffsetMinutes);
-  const date = new Intl.DateTimeFormat(appLocaleTag(), {
+  const date = dateDisplayFormatter(appLocaleTag(), {
     year:
       String(day.getUTCFullYear()) === today.slice(0, 4)
         ? undefined
@@ -71,7 +98,7 @@ export function formatDayHeading(localDate: string): string {
     number,
     number,
   ];
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

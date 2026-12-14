@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import {
@@ -85,7 +86,7 @@ function ActiveAssistantHeader({
     AppState.currentState === 'active',
   );
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state =>
+    const subscription = subscribeToAppStateChanges(state =>
       setForeground(state === 'active'),
     );
     return () => subscription.remove();

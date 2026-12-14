@@ -1,4 +1,6 @@
-import type { SqlExecutor } from '@orot/storage';
+import { rememberSavedReport } from './savedReportIdentity';
+import { summaryCatalogRevisions } from './summaryCatalogRevisions';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type {
   HealthSummaryReference,
   HealthSummaryResult,
@@ -49,16 +51,18 @@ async function readOwnedArchivedSummaries(
 ) {
   const results = new Map<
     string,
-    { summary: SavedSymptomSummary; sourceChanged: boolean }
+    { summary: SavedSymptomSummary; sourceChanged: boolean; revision?: number }
   >();
   if (!owners.length) return results;
   const schema = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'summary_period_policy'",
+    `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='${summaryCatalogRevisions}') AS versioned
+     FROM sqlite_master WHERE type = 'table' AND name = 'summary_period_policy'`,
   );
   // Do not start summary migration or a legacy recheck merely to draw chat.
   if (!schema.rows.length) return results;
   const { rows } = await tx.execute(
     `SELECT r.id, r.result_json,
+     ${schema.rows[0]?.versioned === 1 ? `COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=r.id),0)` : 'NULL'} AS revision,
      EXISTS (SELECT 1 FROM conversation_invalid_summaries x WHERE x.id = r.id) AS source_changed
      FROM symptom_summary_runs r
      JOIN summary_period_policy p ON p.summary_id = r.id AND p.status = 'current'
@@ -75,6 +79,7 @@ async function readOwnedArchivedSummaries(
       row.id,
       {
         summary: decodeSavedSymptomSummary(row.result_json),
+        revision: typeof row.revision === 'number' ? row.revision : undefined,
         sourceChanged: row.source_changed === 1,
       },
     ]),
@@ -102,6 +107,7 @@ async function readOwnedArchivedSummaries(
     results.set(owner.conversationId, {
       summary,
       sourceChanged: record.sourceChanged,
+      revision: record.revision,
     });
   }
   return results;
@@ -115,6 +121,7 @@ const sectionReferences = (
 export async function readArchivedHealthSummaryPresentation(
   tx: SqlExecutor,
   owners: readonly ArchivedHealthSummaryOwner[],
+  database?: SqlDatabase,
 ) {
   const saved = await readOwnedArchivedSummaries(tx, owners);
   const results = new Map<string, HealthSummaryResult>();
@@ -139,7 +146,7 @@ export async function readArchivedHealthSummaryPresentation(
       offset += refs.length;
       return metadata;
     });
-    results.set(conversationId, {
+    const body: HealthSummaryResult = {
       reference,
       archivedSectionCitations,
       archivedSectionEvidenceCounts: analysis.hypotheses.map(
@@ -171,7 +178,16 @@ export async function readArchivedHealthSummaryPresentation(
           ...(documentNotices.length ? { documentNotices } : {}),
         },
       },
-    });
+    };
+    if (database && record.revision !== undefined)
+      rememberSavedReport(body, {
+        database,
+        id: summary.id,
+        createdAt: summary.createdAt,
+        kind: 'health_summary',
+        version: String(record.revision),
+      });
+    results.set(conversationId, body);
   }
   return results;
 }

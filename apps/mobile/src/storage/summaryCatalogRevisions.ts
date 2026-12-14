@@ -40,3 +40,34 @@ export async function setupSummaryCatalogRevisions(tx: SqlExecutor) {
   for (const trigger of summaryCatalogRevisionTriggers)
     await tx.execute(trigger.sql);
 }
+
+/** The untouched legacy row has *no* ledger entry. That is meaningful only
+ * for the lifetime of the verified canonical table and all mutation triggers. */
+export async function readCanonicalSummaryClock(tx: SqlExecutor) {
+  const expected = new Map([
+    [summaryCatalogRevisions, summaryCatalogRevisionTableSql],
+    ...summaryCatalogRevisionTriggers.map(
+      ({ name, sql }) => [name, sql] as const,
+    ),
+  ]);
+  const { rows } = await tx.execute(
+    `SELECT schema_version, name, sql FROM pragma_schema_version
+     CROSS JOIN main.sqlite_master WHERE name IN (?,?,?,?)`,
+    [...expected.keys()],
+  );
+  const schema = rows[0]?.schema_version;
+  if (
+    rows.length !== expected.size ||
+    typeof schema !== 'number' ||
+    !Number.isSafeInteger(schema) ||
+    schema <= 0 ||
+    !rows.every(
+      row =>
+        row.schema_version === schema &&
+        typeof row.name === 'string' &&
+        expected.get(row.name) === row.sql,
+    )
+  )
+    return;
+  return schema;
+}

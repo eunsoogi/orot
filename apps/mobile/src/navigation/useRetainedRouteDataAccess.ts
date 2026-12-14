@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
 import type {
@@ -106,7 +107,7 @@ export function useRetainedRouteDataAccess(
     // (for example a database replaced while away) apply on return. Settled
     // data is never re-read; only a display whose owner reports it unsettled
     // reloads, because its data actually changed.
-    const phase = AppState.addEventListener('change', () => {
+    const phase = subscribeToAppStateChanges(() => {
       sync();
       if (
         !keepPending &&

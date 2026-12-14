@@ -1,8 +1,8 @@
 import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import {
-  providerDiagnostic,
   readProviderDiagnosticsBridge,
+  providerDiagnostic,
 } from '../providers/diagnostics';
 
 type EntryFailure =
@@ -92,9 +92,5 @@ async function observe(
 }
 
 function diagnosticsEnabled() {
-  try {
-    return readProviderDiagnosticsBridge()?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }

@@ -1,6 +1,6 @@
 /** Recording transcripts in the Daily Summary's facts and source cards. */
 export const dailyReportTranscriptKo = {
-  'dailyReport.transcript': '녹음 전사 (녹음 {range} 구간): {text}',
+  'dailyReport.transcript': '녹음 전사 (녹음 {range}): {text}',
   'dailyReport.source.transcript': '녹음 전사',
   'dailyReport.transcript.source': '녹음',
   'dailyReport.status.notIncluded': '반영 안 됨',

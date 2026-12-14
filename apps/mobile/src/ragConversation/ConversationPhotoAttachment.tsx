@@ -32,7 +32,7 @@ export interface ConversationPhotoAttachmentProps {
   readonly disabled?: boolean;
   readonly compact?: boolean;
   readonly pickerDisabled?: boolean;
-  readonly groupedPicker?: boolean;
+  readonly pickerCopy?: { label: string; hint?: string };
   readonly sendingInTranscript?: boolean;
   readonly onSelect: () => void;
   readonly onRemove: () => void;
@@ -56,7 +56,10 @@ export function ConversationPhotoAttachment({
   disabled = false,
   compact = false,
   pickerDisabled = false,
-  groupedPicker = false,
+  pickerCopy = {
+    label: t('ragConversation.photo.select'),
+    hint: t('ragConversation.photo.selectHint'),
+  },
   sendingInTranscript = false,
   onSelect,
   onRemove,
@@ -176,12 +179,8 @@ export function ConversationPhotoAttachment({
       <View style={composerStyles.composerRow}>
         <ComposerInlineAction
           accessibilityRole="button"
-          accessibilityLabel={t('ragConversation.photo.select')}
-          accessibilityHint={t(
-            groupedPicker
-              ? 'ragConversation.photo.groupSelectHint'
-              : 'ragConversation.photo.selectHint',
-          )}
+          accessibilityLabel={pickerCopy.label}
+          accessibilityHint={pickerCopy.hint}
           accessibilityState={{ disabled: selectDisabled }}
           disabled={selectDisabled}
           onPress={onSelect}

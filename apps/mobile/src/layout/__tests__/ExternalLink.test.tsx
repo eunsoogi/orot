@@ -8,6 +8,18 @@ const link = <ExternalLink url={url} label="Keys" hint="Opens outside" />;
 // Mock the OS handoff: these assertions do not claim Safari runtime coverage.
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.restoreAllMocks());
+it('shows an external marker without changing the accessible link name or opening it', async () => {
+  const open = jest.spyOn(Linking, 'openURL');
+  const view = await render(link);
+  expect(view.getByRole('link', { name: 'Keys' })).toHaveProp(
+    'accessibilityHint',
+    'Opens outside',
+  );
+  expect(JSON.stringify(view.toJSON())).toContain(
+    '"symbolName":"arrow.up.right"',
+  );
+  expect(open).not.toHaveBeenCalled();
+});
 it('opens only the given public HTTPS destination and permits retry', async () => {
   const open = jest
     .spyOn(Linking, 'openURL')

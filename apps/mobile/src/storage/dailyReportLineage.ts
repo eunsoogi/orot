@@ -64,7 +64,11 @@ export function retainedDailyReportRecords(
 
 /** Validate the saved output and its complete local/native source binding together. */
 export function validateDailyReportSave(input: DailyReportSave) {
-  const checked = validateDailyReportCompletion(input.context, input.result);
+  const checked = validateDailyReportCompletion(
+    input.context,
+    input.result,
+    'publication',
+  );
   return checked &&
     input.runId.trim() &&
     parseDailyReportLineage(checked.context, input.lineage)

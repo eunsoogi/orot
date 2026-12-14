@@ -1,7 +1,14 @@
-import { execFileSync } from 'node:child_process';
+import {
+  readIosTestOwner,
+  readIosTestRun,
+  iosTestApplication,
+  createIosEvidenceDirectory,
+  readIosTestReport,
+  exportIosTestAttachments,
+} from './lib/iosTestRunner.mjs';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { iosTestConfig } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
@@ -47,17 +54,14 @@ if (
   selected.some((identifier) => !inventory.includes(identifier))
 )
   throw new Error('Unknown or repeated fresh fixture selection');
-const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
+const owner = readIosTestOwner(ownerFile);
 if (verifyIosTestSimulator(owner, profile).state !== 'Booted')
   throw new Error('Fresh fixtures require their booted owned destination');
-const runData = JSON.parse(
-  execFileSync('plutil', ['-convert', 'json', '-o', '-', runFile], { encoding: 'utf8' }),
-);
+const runData = readIosTestRun(runFile);
 verifyTestRunContract(runData, spec);
-const app = join(dirname(resolve(runFile)), spec.configuration + '-iphonesimulator', spec.appName);
+const app = iosTestApplication(runFile, spec);
 if (!existsSync(app)) throw new Error('The verified fixture application is missing');
-const directory = resolve(output);
-mkdirSync(directory, { recursive: true });
+const directory = createIosEvidenceDirectory(output);
 const diagnostic = reminderDiagnostics.fixtureRun(profile, expected, owner, directory);
 const observations = [];
 const failures = [];
@@ -185,13 +189,7 @@ let rawObservations = [];
 let resultVerificationError;
 try {
   if (!existsSync(bundle)) throw new Error('Fixture runner produced no original xcresult');
-  const report = JSON.parse(
-    execFileSync(
-      'xcrun',
-      ['xcresulttool', 'get', 'test-results', 'tests', '--path', bundle, '--compact'],
-      { encoding: 'utf8' },
-    ),
-  );
+  const report = readIosTestReport(bundle);
   writeFileSync(join(directory, 'original-tests.json'), JSON.stringify(report, null, 2) + '\n');
   rawObservations = readIosTestObservations(report);
   observations.push(...rawObservations.filter((item) => item.result === 'Passed'));
@@ -202,15 +200,7 @@ try {
 }
 if (existsSync(bundle)) {
   try {
-    execFileSync('xcrun', [
-      'xcresulttool',
-      'export',
-      'attachments',
-      '--path',
-      bundle,
-      '--output-path',
-      join(directory, 'attachments'),
-    ]);
+    exportIosTestAttachments(bundle, join(directory, 'attachments'));
   } catch (error) {
     failures.push({ stage: 'attachments', error: String(error) });
   }

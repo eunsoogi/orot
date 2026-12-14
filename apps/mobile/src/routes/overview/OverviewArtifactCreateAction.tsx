@@ -49,6 +49,7 @@ export function OverviewArtifactCreateAction({
   const action =
     capsule || reportDetail ? (
       <ReportActionButton
+        borderlessWhenInactive={reportDetail}
         testID={testID}
         label={
           reportDetail

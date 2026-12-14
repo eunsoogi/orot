@@ -1,3 +1,4 @@
+import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -26,7 +27,7 @@ jest.mock('../readers', () => ({
   openGeneratedReportReader: jest.fn(),
 }));
 
-const action = '원본 질병 가능성 보고서를 기억에 보관하기';
+const action = '원본 질병 가능성을 기억에 보관하기';
 const narrative = 'Synthetic comparison of supported possibilities.';
 const selectReport = async (key: string) =>
   fireEvent.press(await screen.findByTestId(`generated-report-${key}`));
@@ -137,9 +138,7 @@ test('only the selected committed possibilities original is explicitly pinnable 
         />,
       );
       try {
-        expect(
-          await screen.findByText('AI가 만든 질병 가능성 보고서'),
-        ).toBeTruthy();
+        expect(await screen.findByText('AI가 만든 질병 가능성')).toBeTruthy();
         expect(await screen.findByText(narrative)).toBeTruthy();
         expect(
           await screen.findByText('Synthetic uncertainty, not a diagnosis.'),
@@ -186,6 +185,7 @@ test('a lookalike, uncommitted selection, wrong kind, and invalidated source nev
     await expect(
       f.storage.readSavedDiseasePossibilitiesReference('original', current),
     ).resolves.not.toBeNull();
+    await expectSelectedMaterial(f.db, 'disease_possibilities');
     await f.repository.put('health_observation', {
       ...f.inside,
       id: 'new-typed-source',

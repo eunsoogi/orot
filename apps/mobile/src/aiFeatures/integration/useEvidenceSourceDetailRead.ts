@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -80,7 +80,7 @@ export function useEvidenceSourceDetailRead({
     // synchronously on return; this neither re-reads nor shows loading.
     let settled: EvidenceSourceReadResult | undefined;
     const owner = archived
-      ? AppState.addEventListener('change', phase => {
+      ? subscribeToAppStateChanges(phase => {
           if (
             phase === 'active' &&
             settled?.status === 'available' &&

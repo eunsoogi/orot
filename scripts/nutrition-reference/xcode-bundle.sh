@@ -20,5 +20,7 @@ if ! "$NODE_BINARY" -e 'const [major, minor] = process.versions.node.split(".").
 fi
 root=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
 # --no-warnings keeps Node notices (node:sqlite is still marked experimental) out of the warning gate.
-exec "$NODE_BINARY" --no-warnings "$root/scripts/nutrition-reference/bundle.mjs" \
-  --out "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/nutrition-reference.sqlite"
+out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/nutrition-reference.sqlite"
+"$NODE_BINARY" --no-warnings "$root/scripts/nutrition-reference/bundle.mjs" --out "$out"
+# A nominally successful CLI exit must not let Xcode ship without the resource.
+[ -s "$out" ] || fail "the resource was not written: $out"

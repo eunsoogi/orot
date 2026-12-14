@@ -112,3 +112,22 @@ test('accepts a live plain final only while its exact identity is not dismissed'
   ).toBeUndefined();
   expect(overviewProfileReply(input, false)).toBeUndefined();
 });
+
+test('analysis acknowledgement respects presentation and protected pending text', () => {
+  const pending = { ...pendingMessage, initialResponse: undefined };
+  const running = { ...live, pendingMessage: pending };
+  expect(overviewProfileReply(live, true, 'health-summary')?.text).toBe(
+    initialResponse.text,
+  );
+  expect(overviewProfileReply(running, false, 'possibilities')).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      { ...running, pendingMessage: { ...pending, withholdHealthBody: true } },
+      true,
+      'health-summary',
+    ),
+  ).toBeUndefined();
+  expect(
+    overviewProfileReply({ ...running, busy: false }, true, 'possibilities'),
+  ).toBeUndefined();
+});

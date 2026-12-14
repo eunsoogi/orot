@@ -9,7 +9,7 @@ import { AppState, NativeModules, Platform } from 'react-native';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
-import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
+import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
 import { LiveEntryWithStockVisibility } from '../testSupport/LiveEntryWithStockVisibility';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
@@ -37,11 +37,9 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: (...args: unknown[]) => mockSettings(...args),
 }));
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
-  liveConversationToolsAuthorization: (
-    _settings: unknown,
-    current: () => boolean,
-  ) => ({
+  liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: mockAuthorize,
+    reviewRead: mockProtected.mockAllowedLiveRead,
     isAuthorizationCurrent: current,
   }),
 }));
@@ -77,7 +75,7 @@ test.each([
   'shared Live tool ownership follows audio and protection: %s',
   async mode => {
     const audio = openLiveAudioSettingsFixture();
-    const storage = await protectedFixture();
+    const storage = await mockProtected.fixture();
     const previousState = AppState.currentState;
     const previousNative = NativeModules.VoiceRealtimeModule;
     const os = Object.getOwnPropertyDescriptor(Platform, 'OS')!;

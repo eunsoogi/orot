@@ -1,4 +1,5 @@
 import type { AggregateSyncStatusOrder } from './aggregateSyncStatusOrder';
+import { commitAutoSyncSelection } from './autoSyncSelectionRevision';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
@@ -50,15 +51,17 @@ export async function saveHealthKitAutoSyncSelection(
   now: () => string,
 ): Promise<void> {
   const selection = new Set(selected);
-  await repository.transaction(async writer => {
-    for (const feature of healthKitAutoSyncFeatures) {
-      await writer.putSyncCheckpoint({
-        key: healthKitAutoSyncCheckpointKey(feature),
-        value: selection.has(feature) ? 'requested' : 'disabled',
-        updatedAt: now(),
-      });
-    }
-  });
+  await commitAutoSyncSelection(repository, () =>
+    repository.transaction(async writer => {
+      for (const feature of healthKitAutoSyncFeatures) {
+        await writer.putSyncCheckpoint({
+          key: healthKitAutoSyncCheckpointKey(feature),
+          value: selection.has(feature) ? 'requested' : 'disabled',
+          updatedAt: now(),
+        });
+      }
+    }),
+  );
 }
 
 /** Keeps the latest aggregate refresh state for Settings without storing record data. */
@@ -112,11 +115,13 @@ export async function rememberHealthKitAutoSyncRequest(
   feature: HealthKitAutoSyncFeature,
   now: () => string,
 ): Promise<void> {
-  await repository.transaction(writer =>
-    writer.putSyncCheckpoint({
-      key: healthKitAutoSyncCheckpointKey(feature),
-      value: 'requested',
-      updatedAt: now(),
-    }),
+  await commitAutoSyncSelection(repository, () =>
+    repository.transaction(writer =>
+      writer.putSyncCheckpoint({
+        key: healthKitAutoSyncCheckpointKey(feature),
+        value: 'requested',
+        updatedAt: now(),
+      }),
+    ),
   );
 }

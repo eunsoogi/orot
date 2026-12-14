@@ -42,7 +42,9 @@ export function dailyReportVisibleSourceErrors(
         )
         .map(limitationLabel),
     ];
-    return [`${sourceLabel(item.source)}: ${[...new Set(details)].join('. ')}`];
+    return [
+      `${sourceLabel(item.source)}: ${[...new Set(details.filter(Boolean))].join('. ')}`,
+    ];
   });
 }
 

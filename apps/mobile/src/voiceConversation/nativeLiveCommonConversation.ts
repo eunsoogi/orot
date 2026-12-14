@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 import type { LiveToolBatch, LiveToolCall } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type {
@@ -55,8 +56,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
   };
 }
 function liveCommonNativeModule() {
-  const module =
-    Platform.OS === 'ios' ? NativeModules.VoiceRealtimeModule : null;
+  const module = optionalVoiceRealtimeModule();
   if (
     module?.supportsLiveCommonConversationToolsV3 !== true ||
     typeof module.readLiveCommonConversationToolsWitness !== 'function' ||

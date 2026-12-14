@@ -8,10 +8,10 @@ import { conversationChoiceActions } from '../selectConversationChoice';
 import type { RagConversationOutcome } from '../service';
 
 const labels = [
-  '질병 가능성 보고서 요청하기',
+  '질병 가능성 요청하기',
   '진료 질문 준비하기',
-  '내 건강 정보 요약하기',
-  '오늘의 보고서 요청하기',
+  '건강 기록 요약하기',
+  '일일 요약 요청하기',
 ];
 
 /** The same four actions survive entry selection, pending work and a remounted presentation. */

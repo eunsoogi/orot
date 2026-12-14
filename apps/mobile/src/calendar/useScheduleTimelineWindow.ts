@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   readScheduleTimelineWindow,
   type ScheduleTimelineWindow,
@@ -70,7 +71,7 @@ export function useScheduleTimelineWindow(
         },
       });
     };
-    const phase = AppState.addEventListener('change', synchronize);
+    const phase = subscribeToAppStateChanges(synchronize);
     reconcile.current = synchronize;
     synchronize();
     return () => {

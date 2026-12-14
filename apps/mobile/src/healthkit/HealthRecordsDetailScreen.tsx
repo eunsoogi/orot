@@ -137,25 +137,9 @@ export function HealthRecordsDetailScreen({
   const title = t('healthRecords.categoryDetailTitle', {
     category: healthRecordCategoryTitle(selection.category),
   });
-  const controlsPanel = (
-    <HealthRecordsDetailHeader
-      title={title}
-      hasSharedNavigation={hasSharedNavigation}
-      onBack={onBack}
-      selection={selection}
-      onSelectionChange={onSelectionChange}
-      recordCount={rows.length}
-      observationCount={observations.length}
-      loadState={loadState}
-      onRetry={() => {
-        reload(null);
-      }}
-      hasMore={cursor !== null}
-    />
-  );
   const recordsPanel = (
     <HealthRecordsDetailScrollLane>
-      {({ edge, navigationInset }) => (
+      {({ menu, edge, navigationInset }) => (
         <FlatList
           {...edge.indicatorProps}
           data={rows}
@@ -167,7 +151,23 @@ export function HealthRecordsDetailScreen({
             navigationInset,
             edge.contentStyle,
           ]}
-          ListHeaderComponent={controlsPanel}
+          ListHeaderComponent={
+            <HealthRecordsDetailHeader
+              menu={menu}
+              title={title}
+              hasSharedNavigation={hasSharedNavigation}
+              onBack={onBack}
+              selection={selection}
+              onSelectionChange={onSelectionChange}
+              recordCount={rows.length}
+              observationCount={observations.length}
+              loadState={loadState}
+              onRetry={() => {
+                reload(null);
+              }}
+              hasMore={cursor !== null}
+            />
+          }
           ListEmptyComponent={
             loadState === 'ready' && !cursor ? (
               <Text testID="health-records-detail-empty">

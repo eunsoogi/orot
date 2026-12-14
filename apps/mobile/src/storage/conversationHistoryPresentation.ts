@@ -1,3 +1,4 @@
+import { applyVerifiedWindow } from './recoverSummaryCompletion';
 import { mergeDisplayOnlyHistoryRows } from './removedMaterialQuestion';
 import * as steeringHistory from './conversationSteeringHistory';
 import * as archiveRow from './conversationArchivePresentationRow';
@@ -18,10 +19,7 @@ import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
 type ConversationHistoryPresentation =
   archiveRow.ConversationHistoryPresentation;
-/** Read verified-at-save text, not whether sources are still openable. The
- * protected artifact is the commit for legacy answers; any existing checkpoint must agree.
- * An interrupted request without a committed answer may display only its authored
- * question and a separately verified, current reviewed opening. */
+/** Read verified-at-save text. Existing checkpoints must agree. */
 function createOwnedArchiveReader<T>(
   database: SqlDatabase,
   ensure: () => Promise<void>,
@@ -127,6 +125,8 @@ function createOwnedArchiveReader<T>(
           if (projected !== null) pending.set(id, projected);
           continue;
         }
+        if (value.healthSummary)
+          await applyVerifiedWindow(tx, id, sessionId, version, value);
         const owner = readSavedSummaryCards
           ? archivedHealthSummaryOwner(id, value)
           : undefined;
@@ -143,6 +143,7 @@ function createOwnedArchiveReader<T>(
           [...summaryRows.values()]
             .filter(item => pending.has(item.row.id))
             .map(item => item.owner),
+          database,
         );
         for (const [id, healthSummary] of summaries) {
           const item = summaryRows.get(id);

@@ -1,3 +1,5 @@
+import { isoCalendarDateKeyFromParts } from '@orot/domain';
+
 const dayMilliseconds = 86_400_000;
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const starts = new WeakMap<Intl.DateTimeFormat, Map<string, number>>();
@@ -67,11 +69,7 @@ export function dateKey(
   instant: number,
 ): string {
   const { year, month, day } = localDateParts(formatter, instant);
-  const isoYear =
-    year >= 0 && year <= 9999
-      ? String(year).padStart(4, '0')
-      : `${year < 0 ? '-' : '+'}${String(Math.abs(year)).padStart(6, '0')}`;
-  return `${isoYear}-${month}-${day}`;
+  return isoCalendarDateKeyFromParts(year, month, day);
 }
 
 /** Numeric civil ordering also works across ISO expanded-year and era boundaries. */

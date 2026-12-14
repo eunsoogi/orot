@@ -1,3 +1,13 @@
+import { expectMaterialArchive } from '../../ragConversation/testSupport/expectMaterialArchive';
+import {
+  savedVisitQuestionFixture,
+  artifactId,
+  questionText,
+  rationale,
+} from '../testSupport/savedVisitQuestionFixture';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { generatedMaterialSelection } from '../../ragConversation/generatedMaterialSelection';
+import { displayedVisitQuestionsBookmarkTarget } from '../../ragConversation/visitQuestionsBookmarkTarget';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   act,
@@ -7,9 +17,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
-import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   GeneratedReportBookmark,
@@ -18,7 +26,6 @@ import {
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { savedHistoryTranscript } from '../../ragConversation/conversationSavedHistoryDisplay';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
-import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 import type { SavedMemory } from '../unifiedSavedMemories';
@@ -27,66 +34,10 @@ jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/ConversationSessionsContext');
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-const questionText = '생성한 합성 진료 질문';
-const rationale = '이 질문의 합성 근거';
 const current = () => true;
-const artifactId = 'visit-artifact';
 
 async function fixture() {
-  const f = await setup();
-  await f.repository.put('appointment', appointment);
-  // The stored appointment reference matches the original repository revision rather than a UI draft.
-  const original = (await f.repository.get('appointment', appointment.id))!;
-  const revision = fingerprint(original);
-  const reference = {
-    ...f.personal.reference,
-    sourceId: appointment.id,
-    evidenceId: appointment.id,
-    sourceRevision: revision,
-    evidenceRevision: revision,
-  };
-  const generated = {
-    identity: { id: 'generated' },
-    questionText,
-    rationale,
-    priority: 'important' as const,
-    citations: [],
-  };
-  const saved = {
-    ...generated,
-    identity: { id: 'editable', expectedRevision: 'later' },
-    questionText: '편집된 목록의 다른 질문',
-  };
-  const value = await f.save(artifactId, {
-    sources: [
-      {
-        reference,
-        records: [{ kind: 'appointment', id: appointment.id, revision }],
-      },
-    ],
-    visitQuestions: {
-      appointmentId: appointment.id,
-      source: reference,
-      candidates: [generated],
-    },
-  });
-  const message: DisplayMessage = {
-    id: 1,
-    role: 'assistant',
-    content: value.answer,
-    retainedTurnId: artifactId,
-    visitQuestions: {
-      appointment: original,
-      review: createInlineVisitReview(
-        'live',
-        [saved],
-        [generated],
-        [],
-        () => generated.identity.id,
-      ),
-      validateSource: async () => true,
-    },
-  };
+  const f = await savedVisitQuestionFixture();
   const model = { providerId: 'synthetic', modelId: 'test' };
   const store = {
     getSnapshot: () => ({
@@ -104,7 +55,7 @@ async function fixture() {
   jest
     .mocked(openSavedGeneratedReportReferences)
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
-  return { ...f, original, value, message };
+  return f;
 }
 
 function makeNative() {
@@ -228,3 +179,70 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     f.close();
   }
 });
+
+test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
+  'a generated attachment keeps only its visible saved question reference until %s',
+  async state => {
+    const f = await fixture();
+    const native = makeNative();
+    let live = true;
+    try {
+      expect(
+        await f.storage.bookmarkVisitQuestions({
+          artifactId,
+          displayed: displayedVisitQuestionsBookmarkTarget(f.message)!,
+          lease: { id: 'selected', version: 0 },
+          current,
+        }),
+      ).toBe(true);
+      const db = guardedNativeDatabase(f.db);
+      const catalog = await generatedMaterialSelection(db, () => live);
+      expect(catalog?.rows).toEqual([
+        { kind: 'visit_questions', savedAt: expect.any(String) },
+      ]);
+      const row = catalog!.rows[0]!;
+      expect(await catalog!.pick({ ...row })).toBeUndefined();
+      const staged = await catalog!.pick(row);
+      expect(staged?.preview).toBe(row);
+      expect(JSON.stringify(staged)).not.toContain(questionText);
+      expect(await staged?.recheck()).toBe(true);
+      const body = (await staged?.read())?.content;
+      expect(body).toContain(questionText);
+      expect(body).not.toContain(artifactId);
+      expect(body).not.toContain(appointment.id);
+      if (state === 'remove')
+        await expectMaterialArchive(f.db, staged!, catalog!.remove);
+      if (state === 'restore') {
+        // No intermediate recheck. Restore identical bytes in one transaction.
+        await db.transaction(async tx => {
+          await tx.execute(
+            'CREATE TEMP TABLE saved_copy AS SELECT * FROM saved_visit_question_refs',
+          );
+          await tx.execute('DELETE FROM saved_visit_question_refs');
+          await tx.execute(
+            'INSERT INTO saved_visit_question_refs SELECT * FROM saved_copy',
+          );
+          await tx.execute('DROP TABLE saved_copy');
+        });
+      }
+      if (state === 'replace')
+        await db.execute(
+          'UPDATE saved_visit_question_refs SET saved_at=saved_at WHERE artifact_id=?',
+          [artifactId],
+        );
+      if (state === 'lock') native.confirm.mockResolvedValueOnce(false);
+      if (state === 'owner') live = false;
+      if (state === 'dependency')
+        await db.execute(
+          'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
+          [appointment.id],
+        );
+      expect(await staged?.recheck()).toBe(false);
+      live = true;
+      expect(await staged?.read()).toBeUndefined();
+      expect(await staged?.recheck()).toBe(false);
+    } finally {
+      f.close();
+    }
+  },
+);

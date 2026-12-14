@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
+import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { AppText as Text } from '../layout/AppText';
+import { appTypography } from '../layout/appTypography';
+import { t } from '../i18n';
+import type { DietMenuFindState } from './useDietMenuFind';
+
+export interface MealFoodPhotoOption {
+  disabled: boolean;
+  hasPhotos: boolean;
+  state: DietMenuFindState;
+  onFind(): void;
+  onSettings(): void;
+}
+
+/** Explicitly request photo analysis; contextual guidance never selects a model. */
+export function MealDetailPhotoMenuAction({
+  disabled,
+  hasPhotos,
+  state,
+  onFind,
+  onSettings,
+}: MealFoodPhotoOption) {
+  const [showReason, setShowReason] = useState(false);
+  const usable = hasPhotos && state.status === 'available';
+  return (
+    <View style={styles.root} testID="diet-meal-photo-ai">
+      <AppButton
+        accessibilityState={usable ? undefined : { expanded: showReason }}
+        disabled={disabled}
+        onPress={() => {
+          if (usable) onFind();
+          else setShowReason(value => !value);
+        }}
+        testID="diet-meal-ai-menu"
+        title={t('diet.detail.photoMenuOptions')}
+        size="compact"
+        leadingContent={
+          <AppSymbol name="camera" size={16} color={appColors.secondary} />
+        }
+        variant="text"
+      />
+      {showReason && !usable ? (
+        <View style={styles.help}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={styles.reason}
+            testID="diet-menu-find-hint"
+          >
+            {t(
+              !hasPhotos
+                ? 'diet.detail.photoMenuNeedsPhoto'
+                : state.status === 'checking'
+                  ? 'diet.detail.photoMenuChecking'
+                  : state.status === 'unselected'
+                    ? 'diet.detail.photoMenuPickModel'
+                    : 'diet.detail.photoMenuUnavailable',
+            )}
+          </Text>
+          {hasPhotos && state.status !== 'checking' ? (
+            <AppButton
+              disabled={disabled}
+              onPress={onSettings}
+              testID="diet-menu-open-model-settings"
+              title={t('diet.detail.photoMenuChangeModel')}
+              size="compact"
+              variant="text"
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { alignItems: 'flex-start' },
+  help: {
+    alignItems: 'center',
+    columnGap: appSpacing.sm,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: 408,
+  },
+  reason: {
+    ...appTypography.footnote,
+    color: appColors.secondary,
+    flexShrink: 1,
+  },
+});

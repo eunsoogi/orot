@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import { createMetric } from './overviewMetricLayoutFixtures';
@@ -96,58 +90,29 @@ test('a shown pending row stays for the minimum before its value', async () => {
   expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
 });
 
-test('a workout read open past the time-out fails once with a working re-read', async () => {
-  const retry = jest.fn();
+test('a pending workout shows a quiet failure without a separate action at timeout', async () => {
   const view = await render(
+    <OverviewHeartPanel width={304} state="ready" metrics={{ heartRate }} />,
+  );
+  await act(async () => jest.advanceTimersByTime(9_999));
+  expect(panel().queryByText(t('chart.state.error'))).toBeNull();
+  await act(async () => jest.advanceTimersByTime(1));
+  expect(workoutRow()).toHaveTextContent('—');
+  expect(panel().queryAllByRole('alert')).toHaveLength(0);
+  expect(screen.queryByTestId(reload)).toBeNull();
+  await view.rerender(
     <OverviewHeartPanel
       width={304}
       state="ready"
       metrics={{ heartRate }}
-      onRetry={retry}
+      workout={workout}
     />,
   );
-  await act(async () => jest.advanceTimersByTime(9_999));
-  expect(panel().queryAllByRole('alert')).toHaveLength(0);
-  expect(screen.queryByTestId(reload)).toBeNull();
-
-  await act(async () => jest.advanceTimersByTime(1));
-  expect(panel().getAllByRole('alert')).toHaveLength(1);
-  expect(workoutRow()).toHaveTextContent(
-    '운동 심박수 기록을 불러오지 못했어요.',
-  );
-
-  await fireEvent.press(screen.getByTestId(reload));
-  expect(retry).toHaveBeenCalledTimes(1);
-  // The explicit re-read restarts the shared timing.
-  expect(panel().queryAllByRole('alert')).toHaveLength(0);
-  expect(screen.queryByTestId(reload)).toBeNull();
-
-  await act(async () =>
-    view.rerender(
-      <OverviewHeartPanel
-        width={304}
-        state="ready"
-        metrics={{ heartRate }}
-        workout={workout}
-        onRetry={retry}
-      />,
-    ),
-  );
   expect(workoutRow()).toHaveTextContent('120 BPM');
-  await act(async () => jest.advanceTimersByTime(10_000));
-  expect(panel().queryAllByRole('alert')).toHaveLength(0);
-  expect(screen.queryByTestId(reload)).toBeNull();
 });
 
 test('rows waiting on the section read fail quietly; the section owns that alert', async () => {
-  await render(
-    <OverviewHeartPanel
-      width={304}
-      state="loading"
-      metrics={{}}
-      onRetry={jest.fn()}
-    />,
-  );
+  await render(<OverviewHeartPanel width={304} state="loading" metrics={{}} />);
   await act(async () => jest.advanceTimersByTime(10_000));
   // Every row failed together: the panel folds to one quiet line.
   expect(panel().getAllByText(t('chart.state.error'))).toHaveLength(1);
@@ -155,21 +120,6 @@ test('rows waiting on the section read fail quietly; the section owns that alert
   expect(screen.queryByTestId('overview-heart-subrows')).toBeNull();
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
-});
-
-test('the workout row alert names its row, not the whole section', async () => {
-  await render(
-    <OverviewHeartPanel
-      width={304}
-      state="ready"
-      metrics={{ heartRate }}
-      onRetry={jest.fn()}
-    />,
-  );
-  await act(async () => jest.advanceTimersByTime(10_000));
-  const [alert] = panel().getAllByRole('alert');
-  expect(alert).toHaveTextContent('운동 심박수 기록을 불러오지 못했어요.');
-  expect(alert).not.toHaveTextContent(t('overview.metricError'));
 });
 
 test('a display-only section time-out leaves the workout receipt to the read', async () => {

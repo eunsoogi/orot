@@ -1,4 +1,8 @@
-import { NativeModules } from 'react-native';
+import {
+  optionalICloudBackupModule,
+  type ICloudBackupRestoreNativeModule,
+} from './iCloudBackupNativeModule';
+export type { ICloudBackupRestoreNativeModule } from './iCloudBackupNativeModule';
 import { ICLOUD_BACKUP_AVAILABILITY } from './iCloudBackupAvailability';
 import type { ICloudBackupFailureCode } from './iCloudBackupRun';
 
@@ -43,19 +47,8 @@ export interface ICloudBackupTransferOptions {
   allowsCellularAccess: boolean;
 }
 
-export interface ICloudBackupRestoreNativeModule {
-  restoreOffers(options: object): Promise<unknown>;
-  hasRestoreKey(keyID: string): Promise<unknown>;
-  prepareRestore(snapshotID: string, options: object): Promise<unknown>;
-  installRestore(token: string): Promise<unknown>;
-  discardRestore(token: string): Promise<unknown>;
-  /** Stops a running download; missing from builds before #3343. */
-  cancelRestore?(): Promise<unknown>;
-  conditions?(): Promise<unknown>;
-}
-
 export const restoreNativeModule = () =>
-  NativeModules.ICloudBackupModule as
+  optionalICloudBackupModule() as
     Partial<ICloudBackupRestoreNativeModule> | undefined;
 
 /** The restore bridge, or undefined in a binary built without it. */

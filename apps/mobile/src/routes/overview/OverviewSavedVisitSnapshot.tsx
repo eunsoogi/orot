@@ -4,6 +4,8 @@ import type { Published } from './useOverviewSavedVisitPreview';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
+import { overviewArtifactStyles } from './overviewArtifactStyles';
 import { VisitDayQuestionsContent } from '../VisitDayQuestionsContent';
 import { appSpacing } from '../../layout/appSpacing';
 
@@ -20,8 +22,17 @@ export function renderSavedVisitPreview({
   published: Exclude<Published, { status: 'empty' }>;
   onRetry?: () => void;
 }) {
+  const date =
+    published.status === 'populated'
+      ? generatedMaterialDate(published.saved.savedQuestionGroupCreatedAt)
+      : undefined;
   return (
     <View style={styles.content} testID="overview-saved-visit-questions">
+      {date ? (
+        <AppText style={overviewArtifactStyles.caption}>
+          {t('overview.analysis.savedReportDate', { date })}
+        </AppText>
+      ) : null}
       {published.status === 'populated' ? (
         <VisitDayQuestionsContent
           appointment={appointment}

@@ -1,3 +1,5 @@
+import { generatedMaterialTitles } from './generatedMaterialTitles';
+
 /** Presentation only; memory content and its privacy lifecycle are not localized. */
 export const savedMemoryKo = {
   'settings.memoryRecovery.check': '설정 상태 다시 확인',
@@ -7,18 +9,16 @@ export const savedMemoryKo = {
   'settings.memoryRecovery.turnOff': '자동 저장 끄기',
   'savedMemory.pickGeneratedReport':
     '보관할 원본 일일 보고서의 기억에 보관하기 버튼을 눌러 주세요.',
-  'savedMemory.bookmarkDailyReport': '원본 일일 보고서를 기억에 보관하기',
+  'savedMemory.bookmarkDailyReport': `원본 ${generatedMaterialTitles.daily_report}을 기억에 보관하기`,
   'savedMemory.reviewArchivedVisitBookmark':
     '만든 진료 질문 보기 버튼을 눌러 원본을 확인하고 기억에 보관해 주세요.',
   'savedMemory.previewArchivedVisitQuestions': '만든 진료 질문 보기',
-  'savedMemory.bookmarkVisitQuestions': '원본 진료 질문을 기억에 보관하기',
-  'savedMemory.generatedReportVisitQuestions': 'AI가 만든 진료 질문',
-  'savedMemory.bookmarkHealthSummary': '원본 건강 정보 요약을 기억에 보관하기',
-  'savedMemory.bookmarkDiseasePossibilities':
-    '원본 질병 가능성 보고서를 기억에 보관하기',
-  'savedMemory.generatedReportDiseasePossibilities':
-    'AI가 만든 질병 가능성 보고서',
-  'savedMemory.generatedReportHealthSummary': 'AI가 만든 건강 정보 요약',
+  'savedMemory.bookmarkVisitQuestions': `원본 ${generatedMaterialTitles.visit_questions}을 기억에 보관하기`,
+  'savedMemory.generatedReportVisitQuestions': `AI가 만든 ${generatedMaterialTitles.visit_questions}`,
+  'savedMemory.bookmarkHealthSummary': `원본 ${generatedMaterialTitles.health_summary}을 기억에 보관하기`,
+  'savedMemory.bookmarkDiseasePossibilities': `원본 ${generatedMaterialTitles.possibilities}을 기억에 보관하기`,
+  'savedMemory.generatedReportDiseasePossibilities': `AI가 만든 ${generatedMaterialTitles.possibilities}`,
+  'savedMemory.generatedReportHealthSummary': `AI가 만든 ${generatedMaterialTitles.health_summary}`,
   'savedMemory.generatedReportHealthSummarySection':
     '건강 요약에서 보관한 부분',
   'savedMemory.generatedReportSectionUnverified':
@@ -27,7 +27,7 @@ export const savedMemoryKo = {
     '건강 요약에서 고른 부분을 기억에 보관했어요.',
   'savedMemory.generatedReportSaved': '보고서 링크를 기억에 보관했어요.',
   'savedMemory.generatedReportUnavailable': '원본 보고서를 확인할 수 없어요.',
-  'savedMemory.generatedReportDaily': 'AI가 만든 일일 보고서',
+  'savedMemory.generatedReportDaily': `AI가 만든 ${generatedMaterialTitles.daily_report}`,
   'savedMemory.generatedReportOrigin':
     '이 항목은 AI가 작성한 원본 보고서의 링크예요. 사용자 진술이나 AI가 자동으로 사용하는 기억이 아니에요.',
 

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type {
   ReplyIdentity,
   ReplyNotificationLease,
@@ -31,8 +31,9 @@ export interface ReplyNotificationNative {
 
 /** Permission is requested only by the explicit settings save, never by completion handling. */
 export function nativeReplyNotifications(): ReplyNotificationNative {
-  const module = NativeModules.ReplyNotificationModule as
-    ReplyNotificationNative | undefined;
+  const module = optionalNativeModule<ReplyNotificationNative>(
+    'ReplyNotificationModule',
+  );
   if (!module) throw new Error('Reply notifications are unavailable.');
   return module;
 }

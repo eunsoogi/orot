@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HostInstance } from 'react-native';
 import { AppState, useWindowDimensions } from 'react-native';
@@ -111,7 +112,7 @@ export function useConversationWorkspaceBounds(routeKey?: string) {
     });
   }, []);
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       appState.current = state;
       // Suspended geometry cannot overwrite the resumed host. A foreground transition
       // must remeasure even when window dimensions and native snapshot are unchanged.
