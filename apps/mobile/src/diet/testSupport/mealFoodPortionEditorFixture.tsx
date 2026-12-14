@@ -9,6 +9,8 @@ import type { openSqliteTestDatabase } from '../../../../../packages/storage/__t
 import { MealFoodEditor } from '../MealFoodEditor';
 import { preparedPhoto } from './dietTestSupport';
 
+export { changeUnit } from './mealFoodUnitTestSupport';
+
 /** Opens the production food editor backed by the supplied migrated test connection. */
 export async function seedMealFoodPortionEditor(
   database: ReturnType<typeof openSqliteTestDatabase>['database'],
@@ -50,13 +52,6 @@ export const personalAmount = (portion: string) =>
       includeHiddenElements: true,
     }),
   ).toHaveTextContent(portion);
-export async function changeUnit(index: 0 | 1) {
-  await fireEvent(
-    screen.getByTestId('diet-food-unit-wheel'),
-    'changeSelection',
-    { nativeEvent: { index } },
-  );
-}
 export async function openAmount(label: string) {
   await fireEvent.press(screen.getByRole('button', { name: label }));
   await screen.findByRole('button', { name: '저장' });
