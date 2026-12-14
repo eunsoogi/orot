@@ -1,5 +1,6 @@
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { fingerprint } from '../evidenceUtils';
 import { apple, localData } from '../featureServiceFixtures';
 import { loadFreshConversationDialogue } from '../freshConversationDialogue';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
@@ -148,12 +149,12 @@ test('excludes retained Overview heart-rate locator kinds from prompt history an
     const protectedTurns = [];
     for (let i = 0; i < kinds.length; i++) {
       const kind = kinds[i]!;
-      const locator =
+      const locator: { readonly [key: string]: string | number } =
         kind === 'overview_workout_heart_rate'
-          ? { kind, version: 1 as const, revision }
+          ? { kind, version: 1, revision }
           : {
               kind,
-              version: 1 as const,
+              version: 1,
               asOf: '2026-11-24T00:00:00.000Z',
               revision,
             };
@@ -175,8 +176,8 @@ test('excludes retained Overview heart-rate locator kinds from prompt history an
             records: [
               {
                 kind: 'health_observation',
-                id: `obs-${i}`,
-                revision: 'rev-1',
+                id: fixture.inside.id,
+                revision: fingerprint(fixture.inside),
               },
             ],
           },

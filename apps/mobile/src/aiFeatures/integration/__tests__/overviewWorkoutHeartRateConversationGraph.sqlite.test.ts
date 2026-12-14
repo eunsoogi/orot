@@ -66,6 +66,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
   async mode => {
     const { f, data } = await actualSendRetentionFixture('one');
     const lane = await setup();
+    await f.repository.put('health_observation', lane.first);
+    await f.repository.put('health_observation', lane.second);
     const database = await openLocalAgentMemoryDatabase();
     const local = createLocalEvidenceData(database);
     const operation = new AbortController();
@@ -76,27 +78,42 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
         require('node:crypto').createHash('sha256').update(value).digest('hex'),
     };
     NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: async () => '00000000-0000-0000-0000-000000000001',
+      encounterProtectedDataGeneration: async () =>
+        '00000000-0000-0000-0000-000000000001',
     };
     const registry = new LocalEvidenceReferenceRegistry();
     const fake = publicEvidenceFixture();
     mockLoadChoice.mockResolvedValue(fake.selected.selection);
     const { period } = overviewWorkoutReadWindow();
+    const toExclusive = new Date(
+      Date.parse(period.toExclusive) + 60_000,
+    ).toISOString();
     const scope = {
       category: 'workout_heart_rate',
       fromInclusive: period.fromInclusive,
-      toExclusive: new Date(Date.parse(period.toExclusive) + 60_000).toISOString(),
+      toExclusive,
       view: 'overview_heart_rate',
     };
-    lane.queryWorkoutPeriodHeartRate.mockImplementation(async req => resultFor(req));
+    lane.queryWorkoutPeriodHeartRate.mockImplementation(async req =>
+      resultFor(req),
+    );
     const readOverview = jest.fn(
-      createProtectedOverviewWorkoutHeartRateSource(database, isCurrentLocalAgentMemoryDatabase),
+      createProtectedOverviewWorkoutHeartRateSource(
+        database,
+        isCurrentLocalAgentMemoryDatabase,
+      ),
     );
     Object.assign(data, {
       readHealthContext: local.readHealthContext,
       acquireHeartRateSourceEpoch: local.acquireHeartRateSourceEpoch,
       readOverviewWorkoutHeartRateSource: readOverview,
     });
+    const propose = (id: string) =>
+      providerSuccess({
+        text: '',
+        toolCalls: [{ id, name: 'local-typed-heart-rate', arguments: scope }],
+        finishReason: 'tool_calls' as const,
+      });
     let following = false;
     let observedBatch = false;
     const generate = jest.fn(async (request: LanguageModelRequest) => {
@@ -104,28 +121,11 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       if (following) {
         expect(serialized).not.toContain('overview_workout_heart_rate: {');
         expect(serialized).not.toContain(groundedAnswer);
-        if (mode === 'approved')
-          return providerSuccess({
-            text: '',
-            toolCalls: [
-              { id: 'followup-proposal', name: 'local-typed-heart-rate', arguments: scope },
-            ],
-            finishReason: 'tool_calls' as const,
-          });
+        if (mode === 'approved') return propose('followup-proposal');
         return reply('conversation', '다시 확인해 주세요.', []);
       }
       if (!serialized.includes('overview_workout_heart_rate: {')) {
-        return providerSuccess({
-          text: '',
-          toolCalls: [
-            {
-              id: 'overview-proposal',
-              name: 'local-typed-heart-rate',
-              arguments: scope,
-            },
-          ],
-          finishReason: 'tool_calls' as const,
-        });
+        return propose('overview-proposal');
       }
       expect(observedBatch).toBe(false);
       observedBatch = true;
@@ -174,8 +174,9 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     try {
       const confirm = jest.fn(async () => !following);
       const sessionVersion = (await f.storage.activeSessionVersion('session'))!;
+      type Observer = NonNullable<Parameters<typeof send>[3]>;
       type Candidate = Parameters<
-        NonNullable<NonNullable<Parameters<typeof send>[3]>['onRetentionCandidate']>
+        NonNullable<Observer['onRetentionCandidate']>
       >[0];
       const retain = jest.fn(async (candidate: Candidate) => {
         const meta = {
@@ -196,7 +197,7 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
         });
       });
       const retentionFailed = jest.fn();
-      const observer: NonNullable<Parameters<typeof send>[3]> = {
+      const observer: Observer = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
         confirmTypedHeartRate: confirm,
@@ -225,7 +226,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       }
       following = true;
       const followUp = '방금 확인한 값을 다시 알려 주세요.';
-      const next = await send(followUp, [], new AbortController().signal, observer);
+      const nextSignal = new AbortController().signal;
+      const next = await send(followUp, [], nextSignal, observer);
       expect(next).toMatchObject(
         mode === 'approved'
           ? { status: 'failure', kind: 'consent_required' }
