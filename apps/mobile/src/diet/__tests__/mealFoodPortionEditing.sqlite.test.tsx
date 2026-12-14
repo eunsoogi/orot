@@ -98,11 +98,11 @@ const personalAmount = (portion: string) =>
       includeHiddenElements: true,
     }),
   ).toHaveTextContent(portion);
-async function changeUnit(actionName: 'increment' | 'decrement') {
+async function changeUnit(index: 0 | 1) {
   await fireEvent(
-    screen.getByTestId('diet-food-unit-dial'),
-    'accessibilityAction',
-    { nativeEvent: { actionName } },
+    screen.getByTestId('diet-food-unit-wheel'),
+    'changeSelection',
+    { nativeEvent: { index } },
   );
 }
 async function openAmount(label: string) {
@@ -115,13 +115,13 @@ test('one amount stays equivalent across units and invalid edits do not restore 
   expect(measure()).toHaveDisplayValue('1');
   expect(screen.queryByLabelText('사람 수')).toBeNull();
   expect(screen.getByRole('button', { name: '혼자' })).toBeSelected();
-  await changeUnit('increment');
+  await changeUnit(1);
   expect(measure()).toHaveDisplayValue('100');
   await fireEvent(measure(), 'focus');
   personalAmount('100 mL');
   await fireEvent.changeText(measure(), '150');
   personalAmount('150 mL');
-  await changeUnit('decrement');
+  await changeUnit(0);
   expect(measure()).toHaveDisplayValue('1.5');
   await fireEvent.changeText(measure(), 'not numeric');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
@@ -132,7 +132,7 @@ test('one amount stays equivalent across units and invalid edits do not restore 
 
   await fireEvent.press(halfButton());
   personalAmount('0.5인분');
-  await changeUnit('increment');
+  await changeUnit(1);
   expect(measure()).toHaveDisplayValue('50');
   await fireEvent.changeText(measure(), '125');
   expect(await editor.saveAndRefresh()).toMatchObject({
@@ -146,7 +146,7 @@ test('one amount stays equivalent across units and invalid edits do not restore 
 test('400 mL shared by two previews and saves the same personal 200 mL', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
-  await changeUnit('increment');
+  await changeUnit(1);
   await fireEvent.changeText(measure(), '400');
   await fireEvent.press(screen.getByRole('button', { name: '2명' }));
   expect(measure()).toHaveDisplayValue('400');
