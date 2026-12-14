@@ -176,10 +176,9 @@ export function MealFoodPortionPanel({
                 value: id === 'servings' ? 'portion' : id,
                 label: unitLabel(id),
               }))}
-              onChange={value => {
-                setPeople(people);
-                setUnit(value === 'portion' ? 'servings' : value);
-              }}
+              onChange={value =>
+                setUnit(value === 'portion' ? 'servings' : value)
+              }
             />
           </View>
           <View style={portionStyles.presets}>

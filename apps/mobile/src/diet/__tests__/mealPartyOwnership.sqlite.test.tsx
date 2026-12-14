@@ -132,6 +132,7 @@ test('new menus seed only the explicit default and save one share; cancelling do
 
 test.each([
   [null, '3명', 3],
+  ['unit-only', '3명', 3],
   ['혼자', '혼자', null],
   ['2명', '2명', 2],
 ] as const)(
@@ -152,7 +153,10 @@ test.each([
       />
     );
     const view = await render(editor(null));
-    if (explicit) {
+    if (explicit === 'unit-only') {
+      await changeUnit(1);
+      expect(screen.getByLabelText('내가 먹은 양')).toHaveProp('value', '100');
+    } else if (explicit) {
       await fireEvent.press(screen.getByRole('button', { name: explicit }));
     }
     await view.rerender(editor(3));
