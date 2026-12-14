@@ -1,4 +1,5 @@
 import { assertDailyAnalysisContext } from './dailyReportContextBudget';
+import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
@@ -111,7 +112,6 @@ export function bindDailyReportLocalDocumentTool(input: {
     signal: AbortSignal,
     reprove: () => Promise<boolean>,
   ) => {
-    // Account for the current tool schema and the accumulated callback history.
     if (!owns(signal)) return;
     assertDailyAnalysisContext(request, selected);
     const stamp = stableJson(request);
@@ -144,12 +144,10 @@ export function bindDailyReportLocalDocumentTool(input: {
     > {
       if (dispatched || !owns(signal) || request.tools?.length) return;
       dispatched = true;
-
       const ids = new Set<string>();
+      const linkIds = new Set<string>();
       let messages = request.messages;
       let evidence = facts;
-      // Each callback consumes one domain. Never hand the same call back to a
-      // different SDK producer or offer a domain again after its read.
       while (owns(signal)) {
         const tools = [
           ...Array.from(available, ([name, indexes]) =>
@@ -159,7 +157,7 @@ export function bindDailyReportLocalDocumentTool(input: {
         ];
         const offer: LanguageModelRequest = {
           ...request,
-          messages,
+          messages: compactSettledDailyLinkIds(messages, linkIds),
           ...(tools.length ? { tools } : {}),
         };
         const response = await dispatch(offer, signal, async () => {
@@ -196,8 +194,7 @@ export function bindDailyReportLocalDocumentTool(input: {
           facts[read.index]?.role !== 'evidence'
         )
           return;
-        // Capture the validated fields before awaiting a fresh read. Provider
-        // response objects must not be able to retarget a pending callback.
+        // Freeze the validated callback target before any asynchronous read.
         const accepted = {
           id: call.id,
           name: call.name,
@@ -229,15 +226,18 @@ export function bindDailyReportLocalDocumentTool(input: {
               facts[read.index]?.text,
             );
         if (!item || !owns(signal)) return;
+        if (!base) linkIds.add(accepted.id);
+        const result = base ? { items: [item] } : item;
         messages = [
           ...messages,
           { role: 'assistant', content: '', toolCalls: [accepted] },
-          { role: 'tool', toolCallId: accepted.id, result: { items: [item] } },
+          { role: 'tool', toolCallId: accepted.id, result },
         ];
-        if (base && read.span && 'text' in item)
+        const text = 'text' in item && item.text;
+        if (base && read.span && typeof text === 'string')
           evidence = evidence.map((fact, i) =>
             i === read.index
-              ? { ...fact, text: fact.text + '\n' + item.text }
+              ? { ...fact, text: fact.text + '\n' + text }
               : fact,
           );
       }

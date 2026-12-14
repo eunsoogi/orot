@@ -11,6 +11,12 @@ import {
 import type { askDailyLink } from './dailyLinkConsent';
 import type { DailyRead } from './dailyReportReadPolicy';
 
+/** The paired tool call already binds the domain and original fact index. */
+type DailyLinkReceipt =
+  | readonly []
+  | readonly [verifiedParent: Parent]
+  | readonly [linkedAt: string, via: 'o' | 'm'];
+
 const descriptions = {
   [r.memory]: 'Linked reviewed memory.',
   [r.generated]: 'Linked saved summary.',
@@ -111,7 +117,7 @@ export function dailyLinkSession(
       signal: AbortSignal,
       owns: () => boolean,
       refresh: () => Promise<boolean>,
-    ): Promise<{ index: number; text: string } | undefined> {
+    ): Promise<DailyLinkReceipt | undefined> {
       const name = raw as DailyLinkName;
       const anchor = anchors.get(index);
       const current = () => !closed && !signal.aborted && owns();
@@ -124,10 +130,7 @@ export function dailyLinkSession(
         return;
       used.add(name);
       prompted += 1;
-      const denied = {
-        index,
-        text: 'Unavailable. Do not infer absence or cite this lookup.',
-      };
+      const denied = [] as const;
       try {
         const allowed = await access.ask(name, signal, {
           current: prompted,
@@ -166,15 +169,7 @@ export function dailyLinkSession(
               (await read(r.memory, anchor))?.stamp === source?.stamp);
           if (!(await check()) || !current()) return;
           proofs.push(check);
-          return {
-            index,
-            text: JSON.stringify({
-              source: name,
-              parent: prior.name,
-              verified: true,
-              originalIndex: index,
-            }),
-          };
+          return [prior.name];
         }
         let target: Parameters<typeof readDailyLink>[3] = anchor;
         let row = await read(name, target);
@@ -199,15 +194,7 @@ export function dailyLinkSession(
             name,
             row,
           });
-        return {
-          index,
-          text: JSON.stringify({
-            source: name,
-            linkedAt: row.createdAt,
-            originalIndex: index,
-            via: target === anchor ? 'original' : 'reviewed_memory',
-          }),
-        };
+        return [row.createdAt, target === anchor ? 'o' : 'm'];
       } catch {
         if (!access.consulted) declined = true;
         return current() ? denied : undefined;
