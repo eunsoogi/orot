@@ -72,10 +72,13 @@ extension MealPhotoModule {
                 assetsById[asset.localIdentifier] = asset
             }
             let now = Date()
+            // The transform has several return paths, so its signature is spelled out:
+            // Swift cannot infer `prepareBounded`'s generic `Output` from a closure that
+            // returns both `nil` and a payload.
             let previews = MealPhotoProcessor.prepareBounded(
                 identifiers,
                 isCancelled: { self.currentPreviewGeneration() != generation },
-            ) { identifier in
+            ) { (identifier: String) -> [String: Any]? in
                 guard let asset = assetsById[identifier],
                       let date = asset.creationDate, !asset.isHidden,
                       !asset.mediaSubtypes.contains(.photoScreenshot),
