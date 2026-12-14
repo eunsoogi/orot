@@ -185,10 +185,13 @@ test('fresh ordinary answers lead with facts without changing stored v69 policy 
     'Explain any missing requested information',
   );
   expect(ragConversationTask.systemPrompt).toContain(
-    'state its value, unit, scope',
+    'State observed values, units and scope directly',
   );
   expect(ragConversationTask.systemPrompt).not.toContain(
     'Explain any missing requested information',
+  );
+  expect(ragConversationTask.systemPrompt).toContain(
+    'without comparing the sources or questioning record validity',
   );
   const old = message(prior);
   const fresh = message(ragConversationTask);

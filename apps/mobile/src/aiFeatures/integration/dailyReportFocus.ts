@@ -41,14 +41,15 @@ export function dailyReportMainClaims(
     follow_up: 5,
   };
   const concise = claims.filter(item => item.focus !== undefined);
-  const visible =
-    focused || concise.length
-      ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
-      : claims;
-  return visible.map(item => {
-    const text = withoutLegacyDailyCaveat(item.text);
-    return text === item.text ? item : { ...item, text };
-  });
+  // Readers use the original array identity to retain the observation-only
+  // layout and its evidence controls for older, unfocused saved reports.
+  if (!focused && !concise.length) return claims;
+  return concise
+    .sort((left, right) => rank[left.focus!] - rank[right.focus!])
+    .map(item => {
+      const text = withoutLegacyDailyCaveat(item.text);
+      return text === item.text ? item : { ...item, text };
+    });
 }
 
 /** Mark stored claims in place, keeping one copy of reviewed safety prose. */

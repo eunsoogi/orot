@@ -206,20 +206,34 @@ test('readback drops only exact old deterministic suffixes and keeps citations',
   const claims = dailyReportMainClaims([
     {
       text: t('dailyReport.assessment.sleepMeaning', { duration: sleep }),
+      focus: 'observation',
       sourceReferences,
     },
     {
       text: t('dailyReport.assessment.uncomparedMeaning', {
         observation: pulse,
       }),
+      focus: 'observation',
       sourceReferences,
     },
-    { text: '사용자가 기록 누락 여부를 물었어요.', sourceReferences },
+    {
+      text: '사용자가 기록 누락 여부를 물었어요.',
+      focus: 'observation',
+      sourceReferences,
+    },
   ]);
   expect(claims).toEqual(
     [sleep, pulse, '사용자가 기록 누락 여부를 물었어요.'].map(text => ({
       text,
+      focus: 'observation',
       sourceReferences,
     })),
   );
+});
+
+test('historical observation-only reports preserve their unfocused layout contract', () => {
+  const original = [
+    { text: '확인한 합성 기록', sourceReferences: [ref('first')] },
+  ];
+  expect(dailyReportMainClaims(original)).toBe(original);
 });
