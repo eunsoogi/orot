@@ -2,6 +2,7 @@ import {
   authorizeModelCall,
   DEFAULT_MULTI_AGENT_BUDGET,
   guardProviderAuthorization,
+  invokeProductionRequest,
   type ExecutionConsentPort,
   type MultiAgentExecutionIdentity,
 } from '@orot/agent-runtime';
@@ -46,7 +47,7 @@ export async function classifyHealthSummaryMemory(input: {
   );
   const stillCurrent = () => !child.aborted && current();
   let detach: (() => void) | undefined;
-  const retired = new Promise<undefined>(resolve => {
+  const retired = new Promise<undefined>((resolve) => {
     const stop = () => resolve(undefined);
     child.addEventListener('abort', stop, { once: true });
     detach = () => child.removeEventListener('abort', stop);
@@ -65,8 +66,7 @@ export async function classifyHealthSummaryMemory(input: {
       tools: [
         {
           name: tool,
-          description:
-            'Classify the actual requested operation; does not perform it.',
+          description: 'Classify the actual requested operation; does not perform it.',
           inputSchema: {
             type: 'object',
             properties: { intent: { type: 'string', enum: choices } },
@@ -92,12 +92,7 @@ export async function classifyHealthSummaryMemory(input: {
       allowedScope: { sourceKinds: [] },
       budget: DEFAULT_MULTI_AGENT_BUDGET,
     };
-    if (
-      selected.remoteProcessing ||
-      !stillCurrent() ||
-      !(await confirm()) ||
-      !stillCurrent()
-    )
+    if (selected.remoteProcessing || !stillCurrent() || !(await confirm()) || !stillCurrent())
       return;
     const grant = await authorizeModelCall(request, identity, consent, child);
     if (
@@ -111,22 +106,19 @@ export async function classifyHealthSummaryMemory(input: {
       () => stillCurrent() && grant.isCurrent(),
       grant.subscribeInvalidation,
     ).provider;
-    const result = await provider.generate(request, { signal: child });
-    if (
-      !stillCurrent() ||
-      !result.ok ||
-      result.value.finishReason !== 'tool_calls' ||
-      result.value.toolCalls.length !== 1
-    )
+    // The shared adapter checks the reconstructed payload; this one-shot guard
+    // still owns entry to the selected native provider and checks revocation.
+    const result = await invokeProductionRequest(provider, request, child);
+    if (!stillCurrent() || result.finishReason !== 'tool_calls' || result.toolCalls.length !== 1)
       return;
-    const call = result.value.toolCalls[0];
+    const call = result.toolCalls[0];
     if (
       !call?.id.trim() ||
       call.name !== tool ||
       Object.keys(call.arguments).join(',') !== 'intent'
     )
       return;
-    return choices.find(choice => choice === call.arguments.intent);
+    return choices.find((choice) => choice === call.arguments.intent);
   };
   try {
     return await Promise.race([classify(), retired]);
