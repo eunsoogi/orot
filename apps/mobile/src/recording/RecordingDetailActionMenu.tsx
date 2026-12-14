@@ -19,6 +19,7 @@ type Choice = {
 export function RecordingDetailActionMenu({
   id,
   label,
+  accessibilityHint,
   icon,
   choices,
   foregroundOnly = false,
@@ -28,6 +29,7 @@ export function RecordingDetailActionMenu({
 }: {
   id: string;
   label: string;
+  accessibilityHint?: string;
   icon: string;
   sourceId: string;
   active: boolean;
@@ -109,6 +111,7 @@ export function RecordingDetailActionMenu({
         testID: id,
         systemImageName: icon,
         accessibilityLabel: label,
+        ...(accessibilityHint ? { accessibilityHint } : {}),
         disabled,
         onPress,
       },
@@ -118,6 +121,7 @@ export function RecordingDetailActionMenu({
   return dock ? null : (
     <AppButton
       title={label}
+      accessibilityHint={accessibilityHint}
       testID={id}
       disabled={disabled}
       onPress={onPress}
