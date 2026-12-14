@@ -99,9 +99,14 @@ export function useHealthRecordsMedicationSummary(
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
     const unsubscribeDeletion = subscribeLocalSourceDeletion(invalidate);
     const unsubscribeImport = subscribeMedicationImportCommitted(owner => {
+      // Do not interrupt a read for each committed page. Its exact owner
+      // drains one follow-up after the current snapshot, even on first attach.
+      if (awaiting.current) {
+        pendingOwners.current.add(owner);
+        return;
+      }
       const shown = loadedOwner.current;
       if (shown?.owner === owner && shown.current()) reload();
-      else if (awaiting.current) pendingOwners.current.add(owner);
     });
     return () => {
       unsubscribeClear();
