@@ -20,6 +20,7 @@ import {
   calculateMealFoodAmount,
   displayMealFoodAmount,
   mealFoodAmountUnits,
+  measuredMealFoodPresets,
   type MealFoodAmountDraft,
   type MealFoodAmountUnit,
 } from './mealFoodPortion';
@@ -36,7 +37,6 @@ const servingPresets = [
   [1.5, '1½'],
   [2, '2'],
 ] as const;
-const measuredPresets = [100, 200, 300, 400] as const;
 
 export function MealFoodPortionPanel({
   item,
@@ -77,11 +77,8 @@ export function MealFoodPortionPanel({
       ? t('diet.food.unitServings')
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
-  const calculated = calculateMealFoodAmount(
-    item,
-    amount,
-    people === 1 ? null : people,
-  );
+  const sharedWith = people === 1 ? null : people;
+  const calculated = calculateMealFoodAmount(item, amount, sharedWith);
   const next =
     calculated &&
     !editedQuantity &&
@@ -118,7 +115,7 @@ export function MealFoodPortionPanel({
           label,
           accessibilityLabel: t('diet.food.portionCount', { portion: value }),
         }))
-      : measuredPresets.map(value => ({
+      : measuredMealFoodPresets(item, unit, sharedWith).map(value => ({
           value,
           label: `${value} ${unitLabel(unit)}`,
           accessibilityLabel: `${value} ${spokenUnit}`,

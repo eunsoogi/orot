@@ -124,3 +124,28 @@ export function calculateMealFoodAmount(
     ? directMealPortion(quantity)
     : directMealPortion(Math.round(quantity * 100) / 100);
 }
+
+/** Keep standard volume or mass choices when all four can be saved. Otherwise
+ * derive the same four measured choices from the actual per-person serving
+ * basis, subject to the same validation used by Save. No density is inferred. */
+export function measuredMealFoodPresets(
+  item: MealMenuItem,
+  unit: ServingUnit,
+  people: number | null,
+): number[] {
+  const valid = (value: string) =>
+    calculateMealFoodAmount(item, { text: value, unit }, people) !== null;
+  const standard = [100, 200, 300, 400];
+  if (standard.every(value => valid(String(value)))) return standard;
+  const measured = [0.5, 1, 1.5, 2]
+    .map(servings =>
+      displayMealFoodAmount(
+        item,
+        { text: String(servings * (people ?? 1)), unit: 'servings' },
+        unit,
+      ),
+    )
+    .filter(valid)
+    .map(Number);
+  return [...new Set(measured)];
+}
