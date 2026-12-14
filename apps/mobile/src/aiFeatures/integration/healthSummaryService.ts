@@ -146,7 +146,7 @@ export function createHealthSummaryService(input: {
         selected.provider.id,
         input.registry,
         feature,
-        selected.option,
+        { ...selected.option, ownsDocument: documents.ownsPromptEvidence },
       );
       const outcome = await input.runner(
         {

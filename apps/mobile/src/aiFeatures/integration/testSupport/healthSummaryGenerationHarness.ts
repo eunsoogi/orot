@@ -59,7 +59,7 @@ export async function runHealthSummaryGeneration(
       diagnostics.push(`${feature}:${stage}:${outcome}`),
   };
   const marks: Record<string, number> = {};
-  const model: { start: number; end: number; tool: boolean }[] = [];
+  const model: { start: number; end: number; final: boolean }[] = [];
   try {
     await runMigrations(database);
     records = createRecordRepository(database);
@@ -107,6 +107,7 @@ export async function runHealthSummaryGeneration(
         );
       const done = request.messages.filter(item => item.role === 'tool').length;
       let response: LanguageModelResponse;
+      let finalAttempt = false;
       if (request.tools?.length && done < script.length)
         response = {
           text: '',
@@ -126,6 +127,7 @@ export async function runHealthSummaryGeneration(
           finishReason: 'complete',
         };
       } else if (responseSchema(request)) {
+        finalAttempt = true;
         // Providers with research turns get the result branch of a union.
         const schema = responseSchema(request)!;
         const result = Array.isArray(schema.anyOf)
@@ -155,7 +157,7 @@ export async function runHealthSummaryGeneration(
       model.push({
         start,
         end: fixtureNow(),
-        tool: response.toolCalls.length > 0,
+        final: finalAttempt,
       });
       return providerSuccess(response);
     });

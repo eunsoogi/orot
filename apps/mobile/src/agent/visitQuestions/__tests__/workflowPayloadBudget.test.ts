@@ -26,6 +26,7 @@ test.each([
       capabilities: {
         ...provider.capabilities,
         requestControls: ['maxOutputTokens'],
+        contextWindowTokens: 8192,
       },
     });
     const confirmConsent = jest.fn(async () => allowed);

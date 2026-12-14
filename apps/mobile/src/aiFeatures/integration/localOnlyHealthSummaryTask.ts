@@ -4,9 +4,12 @@ import { isObject } from '../../ragConversation/taskHistory';
 import {
   compactOwnedSummaryFacts,
   deferBoundSymptomDescriptions,
+  legacyHealthSummaryLookupMessages,
+  scopedSummarySources,
 } from './healthSummarySymptomSelectorPrompt';
 import type {
   EvidenceSearchTool,
+  EvidenceItem,
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
@@ -47,16 +50,21 @@ export function localOnlyHealthSummaryTask(
   context?: {
     readonly contextWindowTokens?: number;
     readonly nativeContextAdmission?: true;
+    readonly ownsDocument?: (item: EvidenceItem) => boolean;
   },
 ) {
   const limit = context?.contextWindowTokens;
-  const useScopedPhases =
-    context?.nativeContextAdmission !== true &&
+  const legacy =
     typeof limit === 'number' &&
     Number.isSafeInteger(limit) &&
     limit > 0 &&
     limit <= 4096;
+  const useScopedPhases =
+    Boolean(registry) && context?.nativeContextAdmission !== true;
   const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
+  const owns = (item: EvidenceItem) =>
+    Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
+    (!legacy && context?.ownsDocument?.(item) === true);
   return withSummaryHealthPromptWitness(
     {
       ...original,
@@ -70,9 +78,7 @@ export function localOnlyHealthSummaryTask(
         return useScopedPhases &&
           registry &&
           input.research?.canRequestEvidence === false
-          ? compactOwnedSummaryFacts(prepared, input, schema, item =>
-              ownsCanonicalHealthPromptEvidence(registry, item),
-            )
+          ? compactOwnedSummaryFacts(prepared, input, schema, owns)
           : prepared;
       },
       createResultSchema(input: TaskResponderInput) {
@@ -89,55 +95,18 @@ export function localOnlyHealthSummaryTask(
       allowBoundedExternalEvidence: false,
       ...(useScopedPhases
         ? {
-            requiredEvidenceLookupMessages({ request }) {
-              return [
-                {
-                  role: 'system',
-                  // The document reader requires the exact period established by the first health read.
-                  content:
-                    'Call local-health-context first to establish the summary period and read the requested local health topics. Use a zoned period only when requested; otherwise omit bounds. Do not write an answer or search external sources.',
-                },
-                { role: 'user', content: request },
-              ];
-            },
+            ...(legacy
+              ? {
+                  requiredEvidenceLookupMessages:
+                    legacyHealthSummaryLookupMessages,
+                }
+              : {}),
             scopedFinalizationMessages(input: TaskResponderInput) {
-              const properties = original.createResultSchema(input)
-                .properties as JsonObject | undefined;
-              if (
-                !registry ||
-                !properties?.recordSummaries ||
-                properties.sections ||
-                !input.evidence.items.length ||
-                input.evidence.items.some(
-                  item => !ownsCanonicalHealthPromptEvidence(registry, item),
-                ) ||
-                input.evidence.conflicts.length ||
-                input.evidence.coverage.some(
-                  coverage =>
-                    coverage.unavailable ||
-                    coverage.truncated ||
-                    coverage.gaps.length,
-                )
-              )
-                return undefined;
-              return [
-                {
-                  role: 'user' as const,
-                  content: JSON.stringify({
-                    request: input.request,
-                    completedSources: input.evidence.items.map(item => ({
-                      id: item.evidenceId,
-                      topic: JSON.parse(
-                        item.content.slice('health_context: '.length),
-                      ).topic,
-                    })),
-                    decision:
-                      'Search any further requested topic or relevant document before selecting source-bound values. A source not listed here has not been read.',
-                  }),
-                },
-              ];
+              const properties = original.createResultSchema(input).properties;
+              return scopedSummarySources(input, properties, owns);
             },
             scopedFinalPartition(input: TaskResponderInput) {
+              if (!legacy) return;
               const properties = original.createResultSchema(input)
                 .properties as JsonObject | undefined;
               const summaries = properties?.recordSummaries;
@@ -152,9 +121,7 @@ export function localOnlyHealthSummaryTask(
                   item =>
                     item.unavailable || item.truncated || item.gaps.length,
                 ) ||
-                !input.evidence.items.every(item =>
-                  ownsCanonicalHealthPromptEvidence(registry, item),
-                )
+                !input.evidence.items.every(owns)
               )
                 return undefined;
               // The typed schema omits checked-empty health topics. Retain

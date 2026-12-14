@@ -1,3 +1,5 @@
+import { sourceBoundDocument } from '../../diseaseHypotheses/sourceBoundDocumentSections';
+import type { EvidenceItem } from '@orot/agent-runtime';
 export { compactOwnedSummaryFacts } from './healthSummaryCompactSelectionFacts';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
@@ -117,4 +119,63 @@ export function deferBoundSymptomDescriptions(
       return message;
     }
   });
+}
+
+/** Legacy-width health must establish the exact requested period before documents. */
+export function legacyHealthSummaryLookupMessages({
+  request,
+}: Pick<TaskResponderInput, 'request'>): readonly LanguageModelMessage[] {
+  return [
+    {
+      role: 'system',
+      content:
+        'Call local-health-context first to establish the summary period and read the requested local health topics. Use a zoned period only when requested; otherwise omit bounds. Do not write an answer or search external sources.',
+    },
+    { role: 'user', content: request },
+  ];
+}
+
+export function scopedSummarySources(
+  input: TaskResponderInput,
+  properties: unknown,
+  owns: (item: EvidenceItem) => boolean,
+): readonly LanguageModelMessage[] | undefined {
+  if (
+    !object(properties) ||
+    !properties.recordSummaries ||
+    properties.sections ||
+    !input.evidence.items.length ||
+    input.evidence.items.some(item => !owns(item)) ||
+    input.evidence.conflicts.length ||
+    input.evidence.coverage.some(
+      item => item.unavailable || item.truncated || item.gaps.length,
+    )
+  )
+    return;
+  const completedSources = input.evidence.items.map(item => {
+    const doc = sourceBoundDocument(item);
+    return doc
+      ? {
+          id: item.evidenceId,
+          topic: 'imported document',
+          title: doc.title,
+          examDate: doc.examDate,
+        }
+      : {
+          id: item.evidenceId,
+          topic: JSON.parse(item.content.slice('health_context: '.length))
+            .topic,
+        };
+  });
+  return [
+    {
+      role: 'user',
+      content: JSON.stringify({
+        request: input.request,
+        completedSources,
+        decision:
+          'Search any further requested topic or relevant document before selecting source-bound values. A source not listed here has not been read.',
+      }),
+    },
+  ];
 }

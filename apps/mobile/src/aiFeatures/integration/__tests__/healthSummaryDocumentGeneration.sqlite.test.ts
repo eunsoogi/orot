@@ -44,11 +44,12 @@ test.each(providers)(
       provider,
       withDocument: true,
       reply: selections,
+      reopen: true,
       modelMs,
     });
     const shown = sections(run.outcome);
-    // One record read, one document search, one final answer: no retry.
-    expect(run.modelCalls).toBe(3);
+    // A wider staged read closes research explicitly after the document.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 4 : 3);
     expect(run.stages.finalAttempts).toBe(1);
     expect(
       run.diagnostics.filter(item => item.includes(':validation:')),
@@ -65,6 +66,13 @@ test.each(providers)(
       status: 'saved',
     });
     expect(run.saved).toHaveLength(1);
+    expect(run.reopened?.id).toBe(run.saved[0]?.id);
+    expect(
+      Object.values(
+        parseSavedMedicalDocumentContext(run.reopened?.medicalDocuments)
+          ?.citations ?? {},
+      ).map(citation => citation.title),
+    ).toContain('synthetic-checkup.pdf');
   },
 );
 
@@ -124,7 +132,7 @@ test('an exact saved summary lists whole imported documents omitted by the docum
 });
 
 test.each(providers)(
-  'records without documents keep the two-call source-bound path (%s)',
+  'records without documents keep the private source-bound path (%s)',
   async provider => {
     const run = await runHealthSummaryGeneration({
       provider,
@@ -133,7 +141,9 @@ test.each(providers)(
       modelMs,
     });
     expect(sections(run.outcome).length).toBeGreaterThan(0);
-    expect(run.modelCalls).toBe(2);
+    // The wider bounded provider now closes research explicitly before its
+    // typed answer; there is still one health read and one retained result.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 2);
     expect(run.saved).toHaveLength(1);
   },
 );

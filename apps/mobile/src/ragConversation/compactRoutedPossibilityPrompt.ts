@@ -8,9 +8,14 @@ import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
 export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
+type RoutedPossibilityTaskVersion =
+  | typeof routedPossibilityAnalysisVersion
+  | typeof routedPortableResearchVersion;
 
 /** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
-export function routedPossibilityTaskVersion(version: string) {
+export function routedPossibilityTaskVersion(
+  version: string,
+): RoutedPossibilityTaskVersion | undefined {
   return version === routedPossibilityAnalysisVersion ||
     version === routedPortableResearchVersion
     ? version
@@ -45,9 +50,7 @@ export function withRoutedPossibilityAnalysisTask<T>(
   task: TaskResponderContract<T>,
   input: Pick<TaskResponderInput, 'context'>,
   budget: MultiAgentBudget,
-  version:
-    | typeof routedPossibilityAnalysisVersion
-    | typeof routedPortableResearchVersion = routedPossibilityAnalysisVersion,
+  version: RoutedPossibilityTaskVersion = routedPossibilityAnalysisVersion,
 ) {
   if (
     !supportedClinicalVersions.has(task.taskVersion) ||

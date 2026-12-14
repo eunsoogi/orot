@@ -18,8 +18,9 @@ test('named expanded shortcut rejects an omitted required source and saves nothi
     reply: schema => {
       const selected = healthSummarySelections(schema);
       const [missing, ...citations] = selected.citations;
-      if (!missing || !citations.length)
-        throw new Error('Expected multiple required sources.');
+      if (!missing) throw new Error('Expected a required source.');
+      // The bounded writer may expose one exact source at a time. Emptying
+      // that partition must reject the entire expanded Summary, not save it.
       const value = selected.value as {
         recordSummaries: Record<string, unknown>;
       };

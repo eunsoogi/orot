@@ -1,11 +1,23 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { createVisitQuestionTaskResponder } from '../taskContract';
+import {
+  visitTaskBudget,
+  withCompactVisitQuestionPrompt,
+} from '../compactVisitQuestionPrompt';
 import { clarificationQuestions } from '../clarificationQuestions';
 import { validateVisitQuestionTaskResult } from '../taskValidation';
 import {
   visitClarificationIds,
   expandVisitClarificationSelection,
 } from '../clarificationSelection';
+
+const advertisedWindow = 8192;
+const legacy = createVisitQuestionTaskResponder();
+const bounded = withCompactVisitQuestionPrompt(
+  legacy,
+  visitTaskBudget({ contextWindowTokens: advertisedWindow }, advertisedWindow),
+  advertisedWindow,
+);
 
 const input = {
   request: '다음 진료 질문',
@@ -39,17 +51,27 @@ it('expands an offered identifier into the unchanged app pair and preserves old 
       },
     ],
   });
-  expect(
-    createVisitQuestionTaskResponder().validateResult(compact, input),
-  ).toMatchObject({ status: 'valid' });
+  expect(bounded.validateResult(compact, input)).toMatchObject({
+    status: 'valid',
+  });
   expect(validateVisitQuestionTaskResult(expanded, input)).toMatchObject({
     status: 'valid',
   });
-  expect(
-    JSON.stringify(
-      createVisitQuestionTaskResponder().createResultSchema(input),
-    ),
-  ).toContain('careOptions');
+  expect(bounded.taskVersion).toBe('2');
+  expect(bounded.createResultSchema).toBeDefined();
+  expect(JSON.stringify(bounded.createResultSchema?.(input))).toContain(
+    'careOptions',
+  );
+  expect(JSON.stringify(bounded.createResultSchema?.(input))).not.toContain(
+    'testingPurpose',
+  );
+  expect(legacy.taskVersion).toBe('1');
+  expect(legacy.validateResult(compact, input)).toMatchObject({
+    status: 'invalid',
+  });
+  expect(legacy.validateResult(expanded, input)).toMatchObject({
+    status: 'valid',
+  });
 });
 
 it('rejects foreign, out-of-scope, and mixed authority IDs', () => {
