@@ -40,6 +40,7 @@ const servingPresets = [
 
 export function MealFoodPortionPanel({
   item,
+  partySize,
   onSave,
   onEditNutrition,
   saving,
@@ -60,9 +61,12 @@ export function MealFoodPortionPanel({
     ),
     unit: 'servings',
   }));
-  const [people, setPeople] = useState(item.sharePeople ?? 1);
+  const [sharedWith, setPeople] = useState(item.sharePeople ?? partySize);
+  const people = sharedWith ?? 1;
   const [attempted, setAttempted] = useState(false);
-  const [editedQuantity, setEditedQuantity] = useState(false);
+  const [editedQuantity, setEditedQuantity] = useState(
+    item.sharePeople === null && partySize !== null,
+  );
   const changeAmount = (value: MealFoodAmountDraft) => {
     setEditedQuantity(true);
     setAmount(value);
@@ -77,7 +81,6 @@ export function MealFoodPortionPanel({
       ? t('diet.food.unitServings')
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
-  const sharedWith = people === 1 ? null : people;
   // A unit switch is presentation only. Legacy rows need not agree with
   // today's calculator; preserve their exact saved tuple until an actual edit.
   const next = editedQuantity
