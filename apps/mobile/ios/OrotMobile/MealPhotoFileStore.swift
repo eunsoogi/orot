@@ -159,8 +159,20 @@ struct MealPhotoFileStore {
                 try removeIfPresent(entry)
             }
         }
+        var firstRestoreError: Error?
         for id in restoreIDs.sorted() {
-            try restore(id)
+            do {
+                try restore(id)
+            } catch {
+                // Another retained photo may still be recoverable. Keep the
+                // failed staged copy and report the failure after the pass.
+                if firstRestoreError == nil {
+                    firstRestoreError = error
+                }
+            }
+        }
+        if let firstRestoreError {
+            throw firstRestoreError
         }
     }
 

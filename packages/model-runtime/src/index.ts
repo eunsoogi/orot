@@ -12,3 +12,4 @@ export {
   retainApprovedPlainTextIdentity,
   restoreApprovedPlainTextIdentity,
 } from './approvedPlainTextIdentity';
+export { beginAsyncIterable } from './asyncIterable';

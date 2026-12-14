@@ -1,7 +1,8 @@
 import { parseRecord } from '@orot/storage';
 import type { RecordMap } from '@orot/storage';
 import type { HealthKitSampleSnapshot } from '../types';
-import { doseEventId, medicationDefinitionId, nonEmpty } from './syncIdentity';
+import { healthKitDeviceMetadata, nonEmpty } from '../syncRecordSupport';
+import { doseEventId, medicationDefinitionId } from './syncIdentity';
 
 /** Maps a dose log as an observed event; absence never becomes a missed-dose assertion. */
 export function mapDoseEvent(
@@ -28,8 +29,8 @@ export function mapDoseEvent(
     ...(nonEmpty(sample.sourceProductType)
       ? { productType: sample.sourceProductType }
       : {}),
-    ...(deviceMetadata(sample.device)
-      ? { device: deviceMetadata(sample.device) }
+    ...(healthKitDeviceMetadata(sample.device)
+      ? { device: healthKitDeviceMetadata(sample.device) }
       : {}),
   };
   const quantity = sample.doseQuantity;
@@ -122,23 +123,4 @@ function scheduleType(
   if (scheduleCode === 1) return 'as_needed';
   if (scheduleCode === 2) return 'scheduled';
   return undefined;
-}
-
-function deviceMetadata(
-  device: HealthKitSampleSnapshot['device'],
-): HealthKitSampleSnapshot['device'] | undefined {
-  if (!device) return undefined;
-  const result = {
-    ...(nonEmpty(device.manufacturer)
-      ? { manufacturer: device.manufacturer }
-      : {}),
-    ...(nonEmpty(device.model) ? { model: device.model } : {}),
-    ...(nonEmpty(device.hardwareVersion)
-      ? { hardwareVersion: device.hardwareVersion }
-      : {}),
-    ...(nonEmpty(device.softwareVersion)
-      ? { softwareVersion: device.softwareVersion }
-      : {}),
-  };
-  return Object.keys(result).length > 0 ? result : undefined;
 }

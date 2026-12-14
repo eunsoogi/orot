@@ -1,14 +1,18 @@
 import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import { t } from '../../i18n';
-import { deferBoundSymptomDescriptions } from './healthSummarySymptomSelectorPrompt';
+import {
+  compactOwnedSummaryFacts,
+  deferBoundSymptomDescriptions,
+} from './healthSummarySymptomSelectorPrompt';
 import type {
   EvidenceSearchTool,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { canProveSummarySymptomCoverage } from '../../diseaseHypotheses/summaryCoverageNotes';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEmptySectionDiagnostic';
@@ -35,20 +39,37 @@ export function localOnlyHealthSummaryTask(
   providerId: string,
   registry?: LocalEvidenceReferenceRegistry,
   diagnosticFeature?: SummaryDiagnosticFeature,
+  context?: {
+    readonly contextWindowTokens?: number;
+    readonly nativeContextAdmission?: true;
+  },
 ) {
+  // Keep larger windows and native SDK admission on the existing policy.
+  const limit = context?.contextWindowTokens;
+  const useScopedPhases =
+    context?.nativeContextAdmission !== true &&
+    typeof limit === 'number' &&
+    Number.isSafeInteger(limit) &&
+    limit > 0 &&
+    limit <= 4096;
   const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
   return withSummaryHealthPromptWitness(
     {
       ...original,
       createMessages(input: TaskResponderInput) {
         const messages = original.createMessages(input);
-        if (input.request !== t('conversationIntent.healthSummary'))
-          return messages;
-        return deferBoundSymptomDescriptions(
-          messages,
-          input,
-          original.createResultSchema(input),
-        );
+        const schema = original.createResultSchema(input);
+        const prepared =
+          input.request === t('conversationIntent.healthSummary')
+            ? deferBoundSymptomDescriptions(messages, input, schema)
+            : messages;
+        return useScopedPhases &&
+          registry &&
+          input.research?.canRequestEvidence === false
+          ? compactOwnedSummaryFacts(prepared, input, schema, item =>
+              ownsCanonicalHealthPromptEvidence(registry, item),
+            )
+          : prepared;
       },
       createResultSchema(input: TaskResponderInput) {
         const schema = original.createResultSchema(input);
@@ -63,6 +84,119 @@ export function localOnlyHealthSummaryTask(
       systemPrompt: privateSummaryPrompt,
       requiredToolEvidenceKinds: ['personal_record' as const],
       allowBoundedExternalEvidence: false,
+      ...(useScopedPhases
+        ? {
+            requiredEvidenceLookupMessages({ request }) {
+              return [
+                {
+                  role: 'system',
+                  // The document reader requires the exact period established by the first health read.
+                  content:
+                    'Call local-health-context first to establish the summary period and read the requested local health topics. Use a zoned period only when requested; otherwise omit bounds. Do not write an answer or search external sources.',
+                },
+                { role: 'user', content: request },
+              ];
+            },
+            scopedFinalizationMessages(input: TaskResponderInput) {
+              const properties = original.createResultSchema(input)
+                .properties as JsonObject | undefined;
+              if (
+                !registry ||
+                !properties?.recordSummaries ||
+                properties.sections ||
+                !input.evidence.items.length ||
+                input.evidence.items.some(
+                  item => !ownsCanonicalHealthPromptEvidence(registry, item),
+                ) ||
+                input.evidence.conflicts.length ||
+                input.evidence.coverage.some(
+                  coverage =>
+                    coverage.unavailable ||
+                    coverage.truncated ||
+                    coverage.gaps.length,
+                )
+              )
+                return undefined;
+              return [
+                {
+                  role: 'user' as const,
+                  content: JSON.stringify({
+                    request: input.request,
+                    completedSources: input.evidence.items.map(item => ({
+                      id: item.evidenceId,
+                      topic: JSON.parse(
+                        item.content.slice('health_context: '.length),
+                      ).topic,
+                    })),
+                    decision:
+                      'Search any further requested topic or relevant document before selecting source-bound values. A source not listed here has not been read.',
+                  }),
+                },
+              ];
+            },
+            scopedFinalPartition(input: TaskResponderInput) {
+              const properties = original.createResultSchema(input)
+                .properties as JsonObject | undefined;
+              const summaries = properties?.recordSummaries as
+                JsonObject | undefined;
+              if (
+                !registry ||
+                !summaries ||
+                properties?.sections ||
+                input.evidence.items.length !==
+                  Object.keys(summaries.properties ?? {}).length ||
+                !input.evidence.items.every(item =>
+                  ownsCanonicalHealthPromptEvidence(registry, item),
+                )
+              )
+                return undefined;
+              return {
+                ids: input.evidence.items.map(item => item.evidenceId),
+                mergeValues(values: readonly JsonValue[]) {
+                  const entries = values.flatMap((value, index) => {
+                    if (
+                      !value ||
+                      typeof value !== 'object' ||
+                      Array.isArray(value)
+                    )
+                      throw new Error('Invalid scoped Summary value.');
+                    const allowed = input.evidence.items[index]?.evidenceId;
+                    const recordSummaries = value.recordSummaries;
+                    if (
+                      !allowed ||
+                      !recordSummaries ||
+                      typeof recordSummaries !== 'object' ||
+                      Array.isArray(recordSummaries) ||
+                      Object.keys(recordSummaries).length !== 1 ||
+                      !Object.hasOwn(recordSummaries, allowed) ||
+                      value.coverageNotes !== undefined
+                    )
+                      throw new Error(
+                        'Invalid scoped Summary record selection.',
+                      );
+                    return [[allowed, recordSummaries[allowed]]] as const;
+                  });
+                  return { recordSummaries: Object.fromEntries(entries) };
+                },
+              };
+            },
+            scopedFinalSystemPrompt(input: TaskResponderInput) {
+              if (
+                input.research?.canRequestEvidence !== false ||
+                !registry ||
+                !input.evidence.items.every(item =>
+                  ownsCanonicalHealthPromptEvidence(registry, item),
+                )
+              )
+                return undefined;
+              const properties = original.createResultSchema(input)
+                .properties as JsonObject | undefined;
+              return properties?.recordSummaries && !properties.sections
+                ? 'Select required statistics and cite exact source IDs. The app renders Korean amounts, units, dates and limits. No new claims, diagnosis, or treatment advice.'
+                : undefined;
+            },
+          }
+        : {}),
     },
     providerId,
     registry,

@@ -138,6 +138,12 @@ export async function runDayPhotoBatches(input: {
     return { status: 'aborted' as const };
   if (!fresh.length) return { status: 'allRegistered' as const };
   input.onTotal(fresh.length);
+  // Coalesce concurrent per-wave Photos access checks while re-checking each wave.
+  let pending: Promise<{ access: string; ids?: string[] }> | null = null;
+  const readAllowed = () =>
+    (pending ??= mealPhotoNative()
+      .dayPhotos(input.day)
+      .finally(() => (pending = null)));
   const outcome = await classifyDay(
     fresh,
     input.model,
@@ -146,11 +152,12 @@ export async function runDayPhotoBatches(input: {
     dayModel,
     dayConsent(),
     async batch => {
-      const allowed = await mealPhotoNative().dayPhotos(input.day);
+      const allowed = await readAllowed();
+      const ids = new Set(allowed.ids ?? []);
       return (
         input.active() &&
         (allowed.access === 'full' || allowed.access === 'limited') &&
-        batch.every(p => allowed.ids?.includes(p.assetLocalId))
+        batch.every(p => ids.has(p.assetLocalId))
       );
     },
   );

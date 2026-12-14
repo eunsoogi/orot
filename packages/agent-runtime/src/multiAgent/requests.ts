@@ -130,7 +130,7 @@ export async function buildTaskRequest<TResult>(
           }
         : research;
     const systemPrompt = [
-      contract.systemPrompt,
+      contract.scopedFinalSystemPrompt?.(effectiveInput) ?? contract.systemPrompt,
       compact
         ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
         : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',

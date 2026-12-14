@@ -1,3 +1,11 @@
+import { routedPossibilityBudget } from './routedPossibilityBudget';
+import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
+import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealthPromptWitness';
+import {
+  routedPossibilityAnalysisBaseVersion,
+  routedPossibilityAnalysisVersion,
+  withRoutedPossibilityAnalysisTask,
+} from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
@@ -58,14 +66,34 @@ export async function restoreColdRagConversationFactory(input: {
     initialEvidence: EvidenceBatch;
     initialSearch: MultiAgentWorkflowOptions['initialSearch'];
     photo: null;
-    task: { taskType: string; taskVersion: string };
+    task: {
+      taskType: string;
+      taskVersion: string;
+      analysisClinicalVersion?: unknown;
+    };
   };
   if (!original || typeof original !== 'object' || !original.task)
     throw new Error('Cold invocation snapshot missing.');
-  const task = restoreConversationTask(original.task, d.exactInput);
+  const routedAnalysis =
+    original.task.taskVersion === routedPossibilityAnalysisVersion;
+  const clinicalVersion = routedPossibilityAnalysisBaseVersion(original.task);
+  if (
+    routedAnalysis &&
+    (!clinicalVersion ||
+      !requestsRoutedPossibilityReport({ context: original.context }))
+  )
+    throw new Error('Unsupported cold analysis identity.');
+  const task = restoreConversationTask(
+    clinicalVersion
+      ? { taskType: original.task.taskType, taskVersion: clinicalVersion }
+      : original.task,
+    d.exactInput,
+  );
   if (!task || original.request !== d.request)
     throw new Error('Unsupported cold task or photo.');
   const photo = readColdPhotoBinding(d, input.observer?.confirmPhotoResume);
+  if (routedAnalysis && photo)
+    throw new Error('Unsupported cold analysis photo.');
   const selected = await deps.selectedAi();
   const data = await deps.loadLocalData();
   const dialogueCurrent = await createColdPromptDialogueGuard(
@@ -193,7 +221,24 @@ export async function restoreColdRagConversationFactory(input: {
         deps.deletionRevalidationStorage,
       ),
   };
-  options = restoreBudget(options, d.exactInput, selected.option);
+  if (routedAnalysis) {
+    options = routedPossibilityBudget(options, original.context, selected.option);
+    const analysisTask = withRoutedPossibilityAnalysisTask(
+      options.task,
+      { context: original.context },
+      options.execution.budget,
+    );
+    if (analysisTask.taskVersion !== routedPossibilityAnalysisVersion)
+      throw new Error('Unsupported cold analysis budget.');
+    options = {
+      ...options,
+      task: withCanonicalHealthPromptWitness(analysisTask, item =>
+        ownsCanonicalHealthPromptEvidence(registry, item),
+      ),
+    };
+  } else {
+    options = restoreBudget(options, d.exactInput, selected.option);
+  }
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as EvidenceBatch[],
     options,

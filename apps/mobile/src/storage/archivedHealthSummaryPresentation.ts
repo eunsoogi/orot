@@ -11,6 +11,7 @@ import {
 } from '../aiFeatures/integration/evidenceUtils';
 import {
   isPeriodSummarySource,
+  projectSavedSymptomSummaryAnalysis,
   type SavedSymptomSummary,
 } from '../diseaseHypotheses/savedSummaries';
 import {
@@ -153,31 +154,13 @@ export async function readArchivedHealthSummaryPresentation(
         healthSummaryEvidenceCount,
       ),
       archivedSummaryRevision: fingerprint(summary),
-      analysis: {
-        presentation: 'symptom_summary',
-        ...(analysis.omittedUnsupportedContent === true
-          ? { omittedUnsupportedContent: true }
-          : {}),
-        ...(analysis.incompleteEvidence === true
-          ? { incompleteEvidence: true }
-          : {}),
-        hypotheses: analysis.hypotheses.map(section => ({
-          title: section.title,
-          summary: section.summary,
-          missingData: section.missingData,
-          uncertainty: section.uncertainty,
-          supportingEvidence: [],
-          contraryEvidence: [],
-        })),
-        savedSummary: {
-          status: 'saved',
-          id: summary.id,
-          createdAt: summary.createdAt,
-          modelName: summary.modelName,
+      analysis: projectSavedSymptomSummaryAnalysis(summary, {
+        includeEvidence: false,
+        savedSummaryExtras: {
           ...(sourceChanged ? { sourceChanged: true } : {}),
           ...(documentNotices.length ? { documentNotices } : {}),
         },
-      },
+      }),
     };
     if (database && record.revision !== undefined)
       rememberSavedReport(body, {

@@ -59,6 +59,32 @@ export async function consumeTaskModelResponse<TResult>(
       return completeState();
     }
     const finalized = { ...state, modelCalls: state.modelCalls + 1 };
+    if ('groups' in staged && staged.groups && staged.mergeValues) {
+      const result = await callPartitionedTaskResponse(
+        context,
+        finalized,
+        input,
+        staged.groups,
+        staged.mergeValues,
+      );
+      const finalState = { ...finalized, modelCalls: result.modelCalls };
+      return {
+        ...(result.response
+          ? await consumeResponderResponse(
+              context,
+              finalState,
+              result.response,
+              staged.finalInput,
+              revised,
+              true,
+            )
+          : result.failure
+            ? finishModelFailure(context, result.failure)
+            : completeState()),
+        modelCalls: result.modelCalls,
+      };
+    }
+    if (!staged.final) return completeState();
     const observe = createTaskTextObserver(context, staged.finalInput);
     if (observe) reportTaskStreamEvent(context, { type: 'started' });
     const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);

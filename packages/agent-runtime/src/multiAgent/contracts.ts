@@ -78,6 +78,19 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly taskVersion: string;
   readonly systemPrompt: string;
   readonly resultSchema: JsonObject;
+  /** Bounded feature scope after verified local lookup; an explicit model decision still closes research. */
+  scopedFinalizationMessages?(
+    input: TaskResponderInput,
+  ): readonly LanguageModelMessage[] | undefined;
+  /** Optional per-source selector groups after explicit readiness. No new evidence or model inference is allowed during merge. */
+  scopedFinalPartition?(input: TaskResponderInput):
+    | {
+        readonly ids: readonly string[];
+        mergeValues(values: readonly JsonValue[]): JsonValue;
+      }
+    | undefined;
+  /** Compact guidance for the same validated typed final value, never a different parser. */
+  scopedFinalSystemPrompt?(input: TaskResponderInput): string | undefined;
   /** Generation guidance may bind opaque IDs to the current bounded batch; local validation remains authoritative. */
   readonly createResultSchema?: (input: TaskResponderInput, jsonPrompt?: true) => JsonObject;
   /** Projects only approved display text from partial structured JSON; omitted tasks never expose raw tokens. */
@@ -109,6 +122,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly requiredToolEvidenceKinds?: readonly EvidenceSourceKind[];
   /** Requires full current item content and IDs in createMessages. Receipts keep IDs, coverage and conflicts, omitting that content. */
   readonly nativeToolResultMode?: 'evidence_references';
+  /** Versioned task presentation only; offers and admission still use the original tool. */
+  readonly nativeToolDescriptions?: Readonly<Partial<Record<string, string>>>;
   /** Opt in only for results whose source groups can be merged without another model synthesis.
    * Every group and the merged value pass normal citation/task validation; partial values stay ephemeral. */
   readonly finalResultPartition?: {

@@ -144,6 +144,13 @@ export async function runHealthSummaryGeneration(input: {
           toolCalls: [{ id: `call-${done}`, ...script[done]! }],
           finishReason: 'tool_calls',
         };
+      else if (
+        request.messages[0]?.role === 'system' &&
+        typeof request.messages[0].content === 'string' &&
+        request.messages[0].content.startsWith('Decide if the supplied evidence supports a bounded answer')
+      ) {
+        response = { text: '{"decision":"ready_to_finalize"}', toolCalls: [], finishReason: 'complete' };
+      }
       else if (responseSchema(request)) {
         // Providers with research turns get the result branch of a union.
         const schema = responseSchema(request)!;

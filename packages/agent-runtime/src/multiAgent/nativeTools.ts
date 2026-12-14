@@ -82,7 +82,13 @@ export function withNativeTools<TResult>(
           tools: conversationToolDefinitionsForProvider(
             offeredTools,
             context.options.provider.capabilities,
-          ),
+          ).map(definition => {
+            const descriptions = context.options.task.nativeToolDescriptions;
+            const description = descriptions && Object.hasOwn(descriptions, definition.name)
+              ? descriptions[definition.name]
+              : undefined;
+            return description ? { ...definition, description } : definition;
+          }),
         }
       : {}),
   };

@@ -1,3 +1,4 @@
+import { withRoutedPossibilityAnalysisTask } from './compactRoutedPossibilityPrompt';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
@@ -136,9 +137,13 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          bindPossibilityClinicalRelevance(
-            conversationTaskForRequest(options),
-            options.resolveLocalEvidenceIdentity,
+          withRoutedPossibilityAnalysisTask(
+            bindPossibilityClinicalRelevance(
+              conversationTaskForRequest(options),
+              options.resolveLocalEvidenceIdentity,
+            ),
+            { context },
+            options.workflow.execution.budget,
           ),
           options.proveCanonicalHealthPromptEvidence,
         ),

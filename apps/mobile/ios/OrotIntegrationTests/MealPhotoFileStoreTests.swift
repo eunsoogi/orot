@@ -75,6 +75,33 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try assertMedicalDocumentCompleteProtection(root.appendingPathComponent("\(stagedKept).jpg"))
     }
 
+    func testReconcileContinuesAfterEarlierRetainedPhotoCannotBeRestored() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        let blocked = "00000000-0000-4000-8000-000000000001"
+        let recoverable = "00000000-0000-4000-8000-000000000002"
+        for id in [blocked, recoverable] {
+            try store.store(display: display, thumbnail: thumbnail, id: id)
+            try store.stage(id)
+        }
+        let permanent = root.appendingPathComponent("\(blocked).jpg")
+        let pending = root.appendingPathComponent("\(MealPhotoFileStore.pendingPrefix)\(blocked).jpg")
+        let collision = Data("Synthetic existing display".utf8)
+        try collision.write(to: permanent, options: .withoutOverwriting)
+
+        XCTAssertThrowsError(try store.reconcile(retainedIDs: [recoverable, blocked])) {
+            XCTAssertEqual($0 as? MealPhotoFileStoreFailure, .cleanupFailed)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: permanent), collision)
+        XCTAssertEqual(try Data(contentsOf: pending), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(recoverable, .display)), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(recoverable, .thumbnail)), thumbnail)
+        try assertMedicalDocumentCompleteProtection(store.existingFileURL(recoverable, .display))
+    }
+
     /// Deleting one meal photo moves or removes only its own stamped copy, which stays protected
     /// and out of device backup through undo; another meal's three files are never touched.
     func testStampedCopyFollowsOnlyItsPhotoAndStaysOutOfDeviceBackup() throws {

@@ -147,6 +147,7 @@ export function createHealthSummaryService(input: {
         selected.provider.id,
         input.registry,
         feature,
+        selected.option,
       );
       const outcome = await input.runner(
         {

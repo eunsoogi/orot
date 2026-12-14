@@ -12,16 +12,12 @@ import type { askDailyLink } from './dailyLinkConsent';
 import type { DailyRead } from './dailyReportReadPolicy';
 
 const descriptions = {
-  [r.memory]: 'Check a reviewed memory linked to this exact record.',
-  [r.generated]:
-    'Check a saved AI summary linked to this record or its approved memory.',
-  [r.conversation]:
-    'Check a saved answer linked to this record or its approved memory.',
-  [r.research]:
-    'Check a saved research result linked to this record. No online search.',
-  [r.personalSource]:
-    'Verify the original record disclosed by a matched result.',
-  [r.memorySource]: 'Verify the reviewed memory disclosed by a matched result.',
+  [r.memory]: 'Linked reviewed memory.',
+  [r.generated]: 'Linked saved summary.',
+  [r.conversation]: 'Linked saved answer.',
+  [r.research]: 'Linked saved research; no web.',
+  [r.personalSource]: 'Verify linked original record.',
+  [r.memorySource]: 'Verify linked reviewed memory.',
 } as const;
 const MAX_LINK_PROMPTS = Object.keys(descriptions).length;
 export type DailyLinkAccess = {
@@ -79,7 +75,7 @@ export function dailyLinkSession(
               name,
               description:
                 descriptions[name] +
-                ' Only today, after separate permission. Returns a link, not independent clinical evidence. Cite the original index only: ' +
+                ' Original index: ' +
                 indexes.join(', ') +
                 '.',
               inputSchema: {

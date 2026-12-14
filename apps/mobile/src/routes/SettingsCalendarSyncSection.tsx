@@ -6,9 +6,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
-import { appRadii } from '../layout/appRadii';
 import { SettingsRecentSyncRow } from './SettingsRecentSyncRow';
-import { appSpacing } from '../layout/appSpacing';
+import { settingsSyncCardStyles } from './settingsSyncCardStyles';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 function messageForAccess(access: CalendarAccessState): string {
@@ -91,7 +90,7 @@ export function SettingsCalendarSyncSection({
       <Text
         accessibilityLiveRegion="polite"
         accessibilityRole={sync.error ? 'alert' : undefined}
-        style={sync.error ? styles.error : styles.message}
+        style={sync.error ? styles.error : settingsSyncCardStyles.message}
         testID="settings-calendar-sync-message"
       >
         {mode === 'permission' || canRead || sync.loading
@@ -109,7 +108,7 @@ export function SettingsCalendarSyncSection({
       ) : null}
       {mode === 'sync' && sync.updatedAt ? (
         <Text
-          style={styles.timestamp}
+          style={settingsSyncCardStyles.timestamp}
           testID="settings-calendar-sync-updated-at"
         >
           {t('settings.syncStatus.calendar.updatedAt', {
@@ -160,8 +159,11 @@ export function SettingsCalendarSyncSection({
     </>
   );
   return (
-    <View style={styles.card} testID="settings-calendar-sync-section">
-      <Text style={styles.sectionTitle}>
+    <View
+      style={settingsSyncCardStyles.card}
+      testID="settings-calendar-sync-section"
+    >
+      <Text style={settingsSyncCardStyles.sectionTitle}>
         {t('settings.syncStatus.calendar')}
       </Text>
       {content}
@@ -170,30 +172,7 @@ export function SettingsCalendarSyncSection({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: appRadii.card,
-    borderWidth: 0,
-    gap: appSpacing.sm,
-    padding: appSpacing.lg,
-  },
-  sectionTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-  },
   note: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.footnote,
-    lineHeight: appLineHeights.subhead,
-  },
-  message: {
-    color: appColors.text,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
-  timestamp: {
     color: appColors.secondary,
     fontSize: appFontSizes.footnote,
     lineHeight: appLineHeights.subhead,
