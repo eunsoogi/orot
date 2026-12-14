@@ -156,7 +156,7 @@ export function withPossibilityClinicalRelevance(
         };
       const validated = base.validateResult(value, input, boundCitations);
       if (validated.status !== 'valid' || !boundCitations) return validated;
-      if (taskVersion === '72') {
+      if (taskVersion !== '71') {
         const keys = new Set(boundCitations.map(localClaimKey));
         const cited = input.evidence.items.filter(item =>
           keys.has(localClaimKey(item)),

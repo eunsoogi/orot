@@ -3,21 +3,13 @@ import {
   watchConversationA2UITabSelections,
 } from './conversationA2UITabSelectionLifetime';
 import { ConversationA2UISurfaceRow } from './ConversationA2UISurfaceRow';
-import {
-  ConversationA2UIComposedControl,
-  ConversationA2UIComposedReset,
-  ConversationA2UIComposedOwner,
-} from './ConversationA2UIComposedControl';
+import * as composedUi from './ConversationA2UIComposedControl';
 import {
   conversationA2UIComposedControl,
   hasConversationA2UIComposedControls,
 } from './conversationA2UIComposedControlState';
 import { ConversationA2UITabs } from './ConversationA2UITabs';
-import {
-  ConversationA2UIModal,
-  ConversationA2UIModalAdmission,
-  ConversationA2UIModalRoot,
-} from './ConversationA2UIModal';
+import * as modalUi from './ConversationA2UIModal';
 import { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
 import { conversationA2UIModalFor } from './conversationA2UIModalWire';
 import { conversationA2UIComposedResetLabel } from './conversationA2UIComposedReset';
@@ -53,6 +45,11 @@ import {
 import { conversationA2UILocalDraftFor } from './conversationA2UILocalDraftFrames';
 import * as reportHeader from './conversationA2UIReportHeader';
 import { ConversationA2UIDivider } from './ConversationA2UIDivider';
+import {
+  ConversationA2UIScopedActionButton,
+  ConversationA2UIScopedActionProvider,
+} from './ConversationA2UIScopedActionView';
+import * as scopedActions from './conversationA2UIScopedAction';
 
 /** The caller supplies only the parser's verified tree, not wire messages.
  * No catalog values are spread into native props or turned into actions. */
@@ -71,7 +68,7 @@ export function ConversationA2UISurface({
   const surface = useOwnedConversationA2UIStamp(
     owner,
     root,
-    !!draft || composed,
+    !!draft || composed || scopedActions.hasConversationA2UIScopedActions(root),
   );
   const isCurrent = useCallback(
     () => surface !== undefined && owner?.surface(root) === surface,
@@ -100,36 +97,43 @@ export function ConversationA2UISurface({
     tabSelections?.retire();
     setRevision(previous => (isCurrent() ? previous + 1 : previous));
   }, [isCurrent, tabSelections]);
+  const composedOwner =
+    composed && surface
+      ? {
+          surface,
+          current: isCurrent,
+          subscribe: owner?.subscribe,
+          revision,
+          reset,
+          tabSelections,
+        }
+      : undefined;
   return (
     <View testID={testID} style={styles.surface}>
-      <ConversationA2UIModalRoot.Provider value={root}>
-        <ConversationA2UIModalAdmission.Provider value={modalAdmission}>
-          <ConversationA2UIComposedOwner.Provider
-            value={
-              composed && surface
-                ? {
-                    surface,
-                    current: isCurrent,
-                    subscribe: owner?.subscribe,
-                    revision,
-                    reset,
-                    tabSelections,
-                  }
-                : undefined
-            }
+      <modalUi.ConversationA2UIModalRoot.Provider value={root}>
+        <modalUi.ConversationA2UIModalAdmission.Provider value={modalAdmission}>
+          <composedUi.ConversationA2UIComposedOwner.Provider
+            value={composedOwner}
           >
-            <SurfaceNode key={root.id} node={root} fontScale={fontScale} />
-          </ConversationA2UIComposedOwner.Provider>
-        </ConversationA2UIModalAdmission.Provider>
-      </ConversationA2UIModalRoot.Provider>
-      {draft && owner && surface ? (
+            <ConversationA2UIScopedActionProvider
+              root={root}
+              surface={surface}
+              isCurrent={isCurrent}
+              owner={owner}
+            >
+              <SurfaceNode key={root.id} node={root} fontScale={fontScale} />
+            </ConversationA2UIScopedActionProvider>
+          </composedUi.ConversationA2UIComposedOwner.Provider>
+        </modalUi.ConversationA2UIModalAdmission.Provider>
+      </modalUi.ConversationA2UIModalRoot.Provider>
+      {draft && owner && surface && (
         <ConversationA2UILocalDraftControls
           approved={draft}
           isCurrent={isCurrent}
           subscribe={owner.subscribe}
           surfaceId={surface}
         />
-      ) : null}
+      )}
     </View>
   );
 }
@@ -146,32 +150,37 @@ function SurfaceNode({
   const reportText = reportHeader.useConversationA2UIReportText(node);
   const reading = useA2UIReadingStyles();
   const resetLabel = conversationA2UIComposedResetLabel(node);
-  if (resetLabel) return <ConversationA2UIComposedReset label={resetLabel} />;
+  if (resetLabel)
+    return <composedUi.ConversationA2UIComposedReset label={resetLabel} />;
+  const scopedAction = scopedActions.conversationA2UIScopedAction(node);
+  if (scopedAction)
+    return <ConversationA2UIScopedActionButton spec={scopedAction} />;
   const control = conversationA2UIComposedControl(node);
-  if (control) return <ConversationA2UIComposedControl control={control} />;
+  if (control)
+    return <composedUi.ConversationA2UIComposedControl control={control} />;
   const modal = conversationA2UIModalFor(node);
   if (modal)
     return (
-      <ConversationA2UIModal
+      <modalUi.ConversationA2UIModal
         trigger={<SurfaceNode node={modal.children[0]} fontScale={fontScale} />}
         panel={<SurfaceNode node={modal.children[1]} fontScale={fontScale} />}
       />
     );
-  if (node.component === 'Divider')
+  const { component } = node;
+  if (component === 'Divider')
     return (
       <ConversationA2UIDivider
         vertical={node.axis === 'vertical' && horizontal}
       />
     );
-  if (node.component === 'Icon') {
+  if (component === 'Icon')
     return (
       <AppSymbol
         name={conversationA2UIDisplayIcons[node.name]}
         color={appColors.secondary}
       />
     );
-  }
-  if (node.component === 'Tabs') {
+  if (component === 'Tabs')
     return (
       <ConversationA2UITabs
         tabs={node.tabs}
@@ -180,8 +189,7 @@ function SurfaceNode({
         )}
       />
     );
-  }
-  if (node.component === 'Text') {
+  if (component === 'Text')
     return (
       <AppText
         allowFontScaling
@@ -191,8 +199,7 @@ function SurfaceNode({
         {renderA2UIInlineRichText(node)}
       </AppText>
     );
-  }
-  if (node.component === 'List' && node.direction === 'horizontal')
+  if (component === 'List' && node.direction === 'horizontal')
     return (
       <ConversationA2UIHorizontalList
         fontScale={fontScale}
@@ -203,7 +210,7 @@ function SurfaceNode({
         }))}
       />
     );
-  if (node.component === 'Row')
+  if (component === 'Row')
     return (
       <ConversationA2UISurfaceRow
         wrap={reading}
@@ -219,19 +226,15 @@ function SurfaceNode({
         )}
       />
     );
+  const stackTestID = reportHeader.conversationA2UIStackTestIDs.has(component)
+    ? `conversation-a2ui-${component.toLowerCase()}`
+    : undefined;
+  const stackStyle =
+    component === 'Card'
+      ? (reading ?? styles).card
+      : [styles.stack, a2uiNativeAlignment(node.alignment)];
   return (
-    <View
-      testID={
-        reportHeader.conversationA2UIStackTestIDs.has(node.component)
-          ? `conversation-a2ui-${node.component.toLowerCase()}`
-          : undefined
-      }
-      style={
-        node.component === 'Card'
-          ? (reading ?? styles).card
-          : [styles.stack, a2uiNativeAlignment(node.alignment)]
-      }
-    >
+    <View testID={stackTestID} style={stackStyle}>
       {node.children.map(child =>
         node.alignment?.justify === 'stretch' ? (
           <View key={child.id} style={a2uiStretchedColumnChild}>
