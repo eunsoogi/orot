@@ -53,8 +53,8 @@ export function ConversationGlassAction({
   onPress: () => void;
 }) {
   const overviewDock = useContext(OverviewComposerOmitsFooter);
-  // Stop retains its original appearance; steering still uses the Send action.
-  const showSendBacking = overviewDock && !busy;
+  // Send, steering, and Stop share the same backing when this dock uses one.
+  const showActionBacking = overviewDock;
   const testID = busy ? 'rag-conversation-cancel' : 'rag-conversation-send';
   const press = () => {
     if (disabled) return;
@@ -64,7 +64,7 @@ export function ConversationGlassAction({
   const glyph = (
     <AppSymbol
       name={busy ? 'stop.fill' : 'arrow.up'}
-      color={showSendBacking ? appColors.onPrimary : appColors.text}
+      color={showActionBacking ? appColors.onPrimary : appColors.text}
     />
   );
   return NativeGlassAction ? (
@@ -74,9 +74,9 @@ export function ConversationGlassAction({
       actionLabel={label}
       actionTestID={testID}
       sendBackgroundColor={
-        showSendBacking ? appColors.primaryAction : undefined
+        showActionBacking ? appColors.primaryAction : undefined
       }
-      sendForegroundColor={showSendBacking ? appColors.onPrimary : undefined}
+      sendForegroundColor={showActionBacking ? appColors.onPrimary : undefined}
       // Only UIKit's 44pt UIButton is an accessibility action; this host spans the input material too.
       accessible={false}
       onComposerPress={press}
@@ -99,7 +99,7 @@ export function ConversationGlassAction({
         testID={testID}
       >
         {/* The fallback uses the shared compact glyph size while its press target stays 44pt. */}
-        {showSendBacking ? (
+        {showActionBacking ? (
           <View pointerEvents="none" style={webStyles.sendBacking}>
             {glyph}
           </View>

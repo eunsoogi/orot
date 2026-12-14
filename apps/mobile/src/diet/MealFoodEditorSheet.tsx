@@ -104,7 +104,7 @@ export function MealFoodEditorSheet({
       ) : (
         <MealFoodPortionPanel
           item={panel.item}
-          partySize={partySize}
+          partySize={panel.destination ? null : partySize}
           saving={saving}
           onEditNutrition={
             panel.destination

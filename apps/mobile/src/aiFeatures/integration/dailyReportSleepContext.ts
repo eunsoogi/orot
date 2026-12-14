@@ -145,9 +145,7 @@ export function dailyReportSleepContext(
         : !group.unknown && minutes > 0
           ? {
               routineObservation: true as const,
-              // The primary card states what the duration can show, without
-              // the internal source ordinal and reporting window.
-              focusText: t('dailyReport.assessment.sleepMeaning', { duration }),
+              focusText: duration,
             }
           : {}),
       sourceReferences: sourceRefs(group.indexes),
