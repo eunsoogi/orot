@@ -18,6 +18,6 @@ struct OrdinaryTurnResult {
 // witness and its cancellation predicate must stay live until the worker exits.
 // Vault-owned installed model only. No path, store, descriptor, tools, or persistence.
 OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner witness,
-                                            std::string_view input, bool isMessageEnvelope);
+                                             std::string_view input, bool isMessageEnvelope);
 } // namespace orot::litert
 #endif

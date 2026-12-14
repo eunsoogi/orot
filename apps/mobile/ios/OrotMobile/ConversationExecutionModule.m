@@ -8,9 +8,8 @@
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
 RCT_EXTERN_METHOD(openOrdinaryLocalText : (NSString *)correlation resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSString *)
-                      token text : (id)text resolver : (RCTPromiseResolveBlock)
-                          resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSString *)token text : (
+    id)text resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cancelOrdinaryLocalText : (NSString *)correlation)
 RCT_EXTERN_METHOD(ordinaryStockFallbackAllowed : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)

@@ -150,7 +150,7 @@ bool decodeEnvelope(NSData *data, OrdinaryInput &out) {
 } // namespace
 
 OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner witness,
-                                            std::string_view input, bool isMessageEnvelope) {
+                                             std::string_view input, bool isMessageEnvelope) {
     const auto now = NativeContinuousNanos();
     OrdinaryTurnResult out{OrdinaryTurnResult::unavailable, {}};
     if (!witness.current() || !now || now > UINT64_MAX - workerBudget || input.empty() ||
@@ -165,8 +165,8 @@ OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner wit
                 return out;
         } else {
             NSString *user = [[NSString alloc] initWithBytes:input.data()
-                                                     length:input.size()
-                                                   encoding:NSUTF8StringEncoding];
+                                                      length:input.size()
+                                                    encoding:NSUTF8StringEncoding];
             if (!user || !encodeJSON(@{@"role" : @"user", @"content" : user}, request.user))
                 return out;
         }
@@ -174,10 +174,10 @@ OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner wit
         Lifetime lifetime{witness, now + workerBudget};
         const model_install::RuntimeHashOwner owner{&lifetime, Lifetime::Current};
         auto installed = model_install::HoldOfficialMedGemmaForNativeTurn(owner);
-        auto engine = LocalEngineLease::Open(
-            std::move(installed), 512, owner,
-            request.system.empty() ? nullptr : request.system.c_str(),
-            request.history.empty() ? nullptr : request.history.c_str());
+        auto engine =
+            LocalEngineLease::Open(std::move(installed), 512, owner,
+                                   request.system.empty() ? nullptr : request.system.c_str(),
+                                   request.history.empty() ? nullptr : request.history.c_str());
         if (!owner.current())
             return {OrdinaryTurnResult::cancelled, {}};
         if (!engine)

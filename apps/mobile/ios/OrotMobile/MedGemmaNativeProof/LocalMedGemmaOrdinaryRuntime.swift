@@ -29,20 +29,24 @@ enum LocalMedGemmaOrdinaryRuntime {
             {
                 text = json
                 isMessageEnvelope = true
-            } else { return nil }
+            } else {
+                return nil
+            }
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   text.utf8.count <= 16 * 1024
-            else { return nil }
+            else {
+                return nil
+            }
         }
     }
+
     enum Outcome: Equatable, Sendable {
         case complete(String)
         case cancelled
         case unavailable
     }
 
-    /// The build switch must ship only with the matching independently audited
-    /// runtime pair. It remains absent from all stock Xcode configurations.
+    /// Stock Xcode configurations never enable the independently verified runtime pair.
     static var linkedVerifiedV2: Bool {
         #if os(iOS) && OROT_LITERT_PAIRED_CPU_V2_LINKED && canImport(OrotLiteRTVerifiedLinkage)
             guard #available(iOS 17, *), let frameworks = Bundle.main.privateFrameworksURL
@@ -56,7 +60,6 @@ enum LocalMedGemmaOrdinaryRuntime {
     }
 
     #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
-        /// This is immutable signed-package evidence, not scene/install/permission state.
         private final class TypedPackageProbe: @unchecked Sendable {
             private let lock = NSLock()
             private var verified = false
@@ -84,8 +87,7 @@ enum LocalMedGemmaOrdinaryRuntime {
         }
     #endif
 
-    /// A signed package is necessary, not sufficient; the choice handler
-    /// separately verifies the prepared installed identity and the current scene.
+    /// The choice handler separately verifies the installed model and current scene.
     static var explicitSelectionLinkageVerified: Bool {
         #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
             typedPackageProbe.read()
@@ -94,7 +96,6 @@ enum LocalMedGemmaOrdinaryRuntime {
         #endif
     }
 
-    /// Runtime provenance cannot create a selection or authorize a request.
     static var ordinaryLinkageVerified: Bool {
         #if OROT_LITERT_SIGNED_ORDINARY_OWNER
             #if os(iOS) && arch(arm64) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst) && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION && canImport(OrotLiteRTVerifiedLinkage)
