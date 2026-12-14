@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "pnpm --filter @orot/mobile exec eslint --config .eslintrc.js ../../packages/provider-openai/src ../../packages/provider-openai/__tests__ --ext .ts",
     "typecheck": "pnpm --filter @orot/mobile exec tsc --noEmit --project ../../packages/provider-openai/tsconfig.json",
-    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/provider-openai/jest.config.js --runInBand"
+    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/provider-openai/jest.config.js"
   },
   "dependencies": {
     "@orot/domain": "workspace:*",
