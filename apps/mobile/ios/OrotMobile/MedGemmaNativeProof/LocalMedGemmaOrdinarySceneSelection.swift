@@ -62,14 +62,23 @@
             activeOrdinary?.id == id && activeOrdinary?.leaseID == leaseID
         }
 
-        func finishOrdinaryDispatch(id: String) -> String? {
-            guard activeOrdinary?.id == id else { return nil }
+        func finishOrdinaryDispatch(id: String, matching leaseID: String? = nil) -> String? {
+            // An asynchronous result must never end a replacement request with the same correlation.
+            guard let activeOrdinary, activeOrdinary.id == id,
+                  leaseID == nil || activeOrdinary.leaseID == leaseID
+            else { return nil }
             if let prepared = preparedOrdinary {
                 prepared.owner.retire(prepared.request)
             }
             preparedOrdinary = nil
-            defer { activeOrdinary = nil }
-            return activeOrdinary?.leaseID
+            defer { self.activeOrdinary = nil }
+            return activeOrdinary.leaseID
+        }
+
+        func releaseOrdinaryDispatch(id: String, matching leaseID: String, end: (String) -> Void) {
+            if let exact = finishOrdinaryDispatch(id: id, matching: leaseID) {
+                end(exact)
+            }
         }
 
         func clearForExplicitOrdinaryModelChange() -> Bool {

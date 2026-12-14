@@ -37,30 +37,28 @@
                 resolve(["status": "unavailable"]); return
             }
             begin(leaseID, resolve: { [weak self] admitted in
+                func unavailable() {
+                    sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: leaseID) { self?.end($0) }
+                    resolve(["status": "unavailable"])
+                }
                 guard let self, (admitted as? Bool) == true,
                       let original = nativeOwnership.shortLeaseWitness(leaseID, original: true),
-                      let owned = claimOfficialMedGemmaOrdinaryRequest(leaseID, originalLease: original),
-                      let token = sceneSelection.prepareOrdinaryDispatch(
-                          id: correlation,
-                          leaseID: leaseID,
-                          owner: owned.owner,
-                          request: owned.request,
-                          original: original,
-                      )
-                else {
-                    if let exact = sceneSelection.finishOrdinaryDispatch(id: correlation) {
-                        self?.end(exact)
-                    }
-                    resolve(["status": "unavailable"]); return
+                      let owned = claimOfficialMedGemmaOrdinaryRequest(leaseID, originalLease: original)
+                else { unavailable(); return }
+                guard let token = sceneSelection.prepareOrdinaryDispatch(
+                    id: correlation, leaseID: leaseID, owner: owned.owner, request: owned.request, original: original,
+                ) else {
+                    // A pending slot can retire after the native request is claimed.
+                    owned.owner.retire(owned.request)
+                    unavailable()
+                    return
                 }
                 resolve([
                     "status": "selected", "token": token,
                     "providerId": "medgemma-on-device", "modelId": "medgemma-2-e4b-it-litert-lm",
                 ])
             }, reject: { _, _, _ in
-                if let exact = sceneSelection.finishOrdinaryDispatch(id: correlation) {
-                    self.end(exact)
-                }
+                sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: leaseID, end: self.end)
                 resolve(["status": "unavailable"])
             })
         }
@@ -74,16 +72,20 @@
             guard let (window, sceneSelection) = ordinarySceneSelection(),
                   !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   text.utf8.count <= 16 * 1024,
-                  let prepared = sceneSelection.takeOrdinaryDispatch(id: correlation, token: token),
-                  sceneSelection.committedOwner(in: window) === prepared.owner,
-                  prepared.original.isCurrent()
+                  let prepared = sceneSelection.takeOrdinaryDispatch(id: correlation, token: token)
             else { resolve(["status": "unavailable"]); return }
+            guard sceneSelection.committedOwner(in: window) === prepared.owner, prepared.original.isCurrent()
+            else {
+                // Taking the token removed it from the scene's pending slot.
+                // Retire the claimed request before releasing its original lease.
+                prepared.owner.retire(prepared.request)
+                sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: prepared.leaseID, end: end)
+                resolve(["status": "unavailable"]); return
+            }
             Task { @MainActor in
                 var response: [String: String]?
                 defer {
-                    if let exact = sceneSelection.finishOrdinaryDispatch(id: correlation) {
-                        end(exact)
-                    }
+                    sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: prepared.leaseID, end: end)
                 }
                 let outcome = await runOfficialMedGemmaOrdinaryText(
                     text, owned: .init(owner: prepared.owner, request: prepared.request),
