@@ -143,7 +143,7 @@ export function OverviewHealthPatternContent({
             </View>
           ) : null}
           {window?.questions.length ? (
-            window.questions.slice(0, 3).map((selected, index) => (
+            window.questions.map((selected, index) => (
               <AppButton
                 key={selected.plan.id}
                 title={selected.question}

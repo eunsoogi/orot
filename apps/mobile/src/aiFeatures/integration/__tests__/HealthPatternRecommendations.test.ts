@@ -138,7 +138,7 @@ function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
 test('a novel attested model proposal is combined with catalog choices using one existing graph call', async () => {
   const fixture = example();
   expect(HEALTH_PATTERN_CATALOG).not.toContain(novel);
-  expect(await fixture.recommend()).toEqual([novel, deterministic]);
+  expect(await fixture.recommend()).toEqual([deterministic, novel]);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
   const actual = JSON.stringify(fixture.generate.mock.calls[0]?.[0]);
   expect(actual).toContain('earlier_vs_later_observed');
@@ -182,7 +182,7 @@ test('only the real existing persisted Settings grant admits the exact selected 
   });
   markSettingsOnlyExecutionConsent(port);
   const fixture = example(true, port);
-  expect(await fixture.recommend()).toEqual([novel, deterministic]);
+  expect(await fixture.recommend()).toEqual([deterministic, novel]);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
   readGrant.mockResolvedValue(null);
   expect(await fixture.recommend()).toEqual([deterministic]);

@@ -105,10 +105,25 @@ export function createPatternRecommendations(
       if (!selectedCurrent() || result.status !== 'result')
         return await fallback();
       if (!(await summaryCurrent()) || !selectedCurrent()) return [];
-      return eligibleHealthPatternPlans(summary, result.value).slice(
+      const initial = eligibleHealthPatternPlans(summary).slice(
         0,
         maxVisibleQuestions,
       );
+      const shown = new Set(initial.map(plan => plan.id));
+      const eligible = new Map(
+        eligibleHealthPatternPlans(summary, result.value).map(plan => [
+          plan.id,
+          plan,
+        ]),
+      );
+      // A model may add supported relationships, never erase the local menu.
+      const additions = result.value.flatMap(proposal => {
+        const canonical = eligible.get(proposal.id);
+        if (!canonical || shown.has(canonical.id)) return [];
+        shown.add(canonical.id);
+        return [canonical];
+      });
+      return [...initial, ...additions.slice(0, maxVisibleQuestions)];
     } catch {
       try {
         return await fallback();
