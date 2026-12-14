@@ -4,7 +4,9 @@ import type { generatedMaterialSelection } from './generatedMaterialSelection';
 import { entryIntentSender } from './entryIntentSender';
 import { runWithOrdinaryStockAttachment } from './conversationExecutionNativeModule';
 import { confirmSelectedSource } from './confirmSelectedSource';
-type Catalog = NonNullable<Awaited<ReturnType<typeof generatedMaterialSelection>>>;
+type Catalog = NonNullable<
+  Awaited<ReturnType<typeof generatedMaterialSelection>>
+>;
 export function sendSelectedMaterial(
   store: ConversationSessions,
   id: number,
@@ -21,14 +23,14 @@ export function sendSelectedMaterial(
     choice
       .recheck()
       .catch(() => false)
-      .then((ok) => {
+      .then(ok => {
         if (!ok && owns()) clear();
       });
     return;
   }
   const text = store
     .getSnapshot()
-    .sessions.find((s) => s.id === id)
+    .sessions.find(s => s.id === id)
     ?.draft.trim();
   if (!text) return;
   const ready = () =>
@@ -37,9 +39,9 @@ export function sendSelectedMaterial(
     !ticket.sending &&
     store
       .getSnapshot()
-      .sessions.find((s) => s.id === id)
+      .sessions.find(s => s.id === id)
       ?.draft.trim() === text;
-  runWithOrdinaryStockAttachment(ready, onUnsupported, (stockVeto) => {
+  runWithOrdinaryStockAttachment(ready, onUnsupported, stockVeto => {
     const controller = new AbortController();
     const invalidate = () => controller.abort();
     stockVeto?.addEventListener('abort', invalidate, { once: true });
@@ -49,7 +51,12 @@ export function sendSelectedMaterial(
       .send(id, async (question, history, signal, observer) => {
         const isCurrent = () =>
           owns() && !signal?.aborted && !controller.signal.aborted && current();
-        if (question !== text || !isCurrent() || !(await choice.recheck()) || !isCurrent())
+        if (
+          question !== text ||
+          !isCurrent() ||
+          !(await choice.recheck()) ||
+          !isCurrent()
+        )
           return { status: 'unavailable' };
         return send(question, history, signal, {
           ...observer,
@@ -59,7 +66,8 @@ export function sendSelectedMaterial(
             holdRevision: choice.holdRevision,
             read: choice.read,
             identity: choice.identity,
-            confirm: (recipient, abort) => confirmSelectedSource(description, recipient, abort),
+            confirm: (recipient, abort) =>
+              confirmSelectedSource(description, recipient, abort),
           },
         });
       })

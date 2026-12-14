@@ -47,24 +47,40 @@ export default function ProviderSelectionScreen({
     isSettings,
   );
   const search = useSavedSearchChoices(selectionStore);
-  const [pendingOption, setPendingOption] = useState<ProviderSelectionOption | null>(null);
+  const [pendingOption, setPendingOption] =
+    useState<ProviderSelectionOption | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
-  const { savedSelection, setSavedSelection, loading, loadError, stockChoiceNeedsConfirmation } =
-    useEffectiveStockChoice(selectionStore, presentation === 'settings-provider');
-  const publishNavigationState = useProviderSelectionNavigationState(onNavigationStateChange);
+  const {
+    savedSelection,
+    setSavedSelection,
+    loading,
+    loadError,
+    stockChoiceNeedsConfirmation,
+  } = useEffectiveStockChoice(
+    selectionStore,
+    presentation === 'settings-provider',
+  );
+  const publishNavigationState = useProviderSelectionNavigationState(
+    onNavigationStateChange,
+  );
   const resolution = useMemo(
     () => resolveProviderSelection(savedSelection, options, requirements),
     [savedSelection, options, requirements],
   );
   // Saved identity remains visible even before the account catalog is refreshed.
-  const calendarOptions = useMemo(() => calendarCapableOptions(options), [options]);
+  const calendarOptions = useMemo(
+    () => calendarCapableOptions(options),
+    [options],
+  );
   const savedApiOption = apiKeyCatalog
     ? savedApiKeySelectionOption(savedSelection, apiKeyCatalog.states)
     : undefined;
-  const displayedCache = savedApiOption ? [...cachedOptions, savedApiOption] : cachedOptions;
+  const displayedCache = savedApiOption
+    ? [...cachedOptions, savedApiOption]
+    : cachedOptions;
   const selectedOption = [...options, ...displayedCache].find(
-    (option) =>
+    option =>
       option.provider.id === savedSelection?.providerId &&
       option.modelId === savedSelection?.modelId,
   );
@@ -77,29 +93,30 @@ export default function ProviderSelectionScreen({
     : null;
   const currentPendingOption = pendingSelection
     ? options.find(
-        (option) =>
+        option =>
           option.provider.id === pendingSelection.providerId &&
           option.modelId === pendingSelection.modelId,
       )
     : undefined;
   const confirmationOption = currentPendingOption ?? pendingOption;
-  const { unifiedReview, confirmSelection, disclosureSheet } = useConversationModelConfirmation({
-    presentation,
-    navigationRouteKey,
-    selectionStore,
-    onSelectionCommitted,
-    pendingSelection,
-    pendingResolution,
-    currentPendingOption,
-    confirmationOption,
-    searchChoices: search.choices,
-    saving,
-    setSaving,
-    setSaveError,
-    setSavedSelection,
-    setPendingOption,
-    publishNavigationState,
-  });
+  const { unifiedReview, confirmSelection, disclosureSheet } =
+    useConversationModelConfirmation({
+      presentation,
+      navigationRouteKey,
+      selectionStore,
+      onSelectionCommitted,
+      pendingSelection,
+      pendingResolution,
+      currentPendingOption,
+      confirmationOption,
+      searchChoices: search.choices,
+      saving,
+      setSaving,
+      setSaveError,
+      setSavedSelection,
+      setPendingOption,
+      publishNavigationState,
+    });
   const selectionMessage = selectionSummaryMessage({
     loading,
     loadError,
@@ -115,7 +132,9 @@ export default function ProviderSelectionScreen({
         {...edge.indicatorProps}
         contentContainerStyle={contentStyle}
         style={[styles.scrollView, edge.scrollViewStyle]}
-        testID={presentation.replace('feature', 'provider-selection') + '-screen'}
+        testID={
+          presentation.replace('feature', 'provider-selection') + '-screen'
+        }
       >
         <ProviderSelectionHeading
           isSettings={isSettings}
@@ -139,12 +158,14 @@ export default function ProviderSelectionScreen({
             <ProviderSelectionChoices
               cachedOptions={displayedCache}
               preferredProviderId={
-                presentation === 'settings-provider' ? savedSelection?.providerId : undefined
+                presentation === 'settings-provider'
+                  ? savedSelection?.providerId
+                  : undefined
               }
               chatGPTSetup={chatGPTSetup}
               apiKeyCatalog={apiKeyCatalog}
               loading={loading}
-              onChoose={(option) => {
+              onChoose={option => {
                 publishNavigationState(
                   { hasPendingSelection: true, isSavingSelection: false },
                   true,
@@ -166,7 +187,8 @@ export default function ProviderSelectionScreen({
               selectedOption={selectedOption}
             />
           ) : null}
-          {presentation !== 'settings-accounts' && stockChoiceNeedsConfirmation ? (
+          {presentation !== 'settings-accounts' &&
+          stockChoiceNeedsConfirmation ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {t('modelSettings.ordinaryLocalChoiceNeedsConfirmation')}
             </Text>
@@ -186,7 +208,7 @@ export default function ProviderSelectionScreen({
               message={selectionMessage}
               saveError={saveError}
               remoteAvailable={options.some(
-                (option) =>
+                option =>
                   option.privacyBoundary !== 'on-device' &&
                   option.provider.id !== APPLE_PCC_PROVIDER_ID &&
                   // API-key rows name their own recipient when chosen.

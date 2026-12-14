@@ -2,7 +2,10 @@ import type { ComponentProps } from 'react';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationSteeringControls } from './ConversationSteeringControls';
 import { ConversationDirectPhotoComposer } from './ConversationDirectPhotoComposer';
-import type { ConversationSession, ConversationSessions } from './conversationSessionTypes';
+import type {
+  ConversationSession,
+  ConversationSessions,
+} from './conversationSessionTypes';
 
 /** Routes typed in-flight messages through the current durable owner; empty input keeps Stop. */
 export function ConversationSteeringComposer({
@@ -41,7 +44,8 @@ export function ConversationSteeringComposer({
           : () => {
               store.steer(session.id).catch(() => {});
             },
-        steeringDisabled: !session.steeringAvailable || session.steeringSubmitting,
+        steeringDisabled:
+          !session.steeringAvailable || session.steeringSubmitting,
         steeringControls: session.steeringError ? (
           <ConversationSteeringControls session={session} />
         ) : undefined,

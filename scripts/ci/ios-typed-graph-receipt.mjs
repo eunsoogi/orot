@@ -61,16 +61,11 @@ function readArchiveSource(product) {
     throw new Error('Expected the original canonical archive app directory');
   }
   const path = join(product, entry);
-  const fd = openSync(
-    path,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const first = fstatSync(fd, { bigint: true });
     if (!first.isFile() || first.size <= 0n || first.size > BigInt(maxSource)) {
-      throw new Error(
-        'Typed Graph source is missing or exceeds its code budget',
-      );
+      throw new Error('Typed Graph source is missing or exceeds its code budget');
     }
     const source = Buffer.alloc(Number(first.size));
     for (let total = 0; total < source.length;) {
@@ -92,15 +87,10 @@ function readArchiveSource(product) {
   }
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [product, appBundleID, destination] = process.argv.slice(2);
   if (process.argv.length !== 5 || !isAbsolute(destination)) {
-    throw new Error(
-      'Expected archive app, app bundle identifier and private receipt path',
-    );
+    throw new Error('Expected archive app, app bundle identifier and private receipt path');
   }
   const receipt = typedGraphReceipt(readArchiveSource(product), appBundleID);
   writeFileSync(destination, JSON.stringify(receipt) + '\n', {

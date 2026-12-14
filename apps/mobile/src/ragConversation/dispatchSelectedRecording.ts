@@ -29,7 +29,7 @@ export function dispatchSelectedRecording({
 }) {
   if (!draft.get() && !draft.busy()) return false;
   if (!current() || draft.busy()) return true;
-  const session = store.getSnapshot().sessions.find((item) => item.id === id);
+  const session = store.getSnapshot().sessions.find(item => item.id === id);
   const text = session?.draft.trim();
   if (!text || session?.busy || session?.preparingSend) return true;
   const selectedPin = pin.current;
@@ -44,10 +44,12 @@ export function dispatchSelectedRecording({
     selectedPin.current() &&
     store
       .getSnapshot()
-      .sessions.find((item) => item.id === id)
+      .sessions.find(item => item.id === id)
       ?.draft.trim() === text;
-  runWithOrdinaryStockAttachment(ready, onUnsupported, (stockVeto) => {
-    const ticket = draft.claim(() => current() && selectedPin.current() && !stockVeto?.aborted);
+  runWithOrdinaryStockAttachment(ready, onUnsupported, stockVeto => {
+    const ticket = draft.claim(
+      () => current() && selectedPin.current() && !stockVeto?.aborted,
+    );
     if (!ticket) return;
     stockVeto?.addEventListener('abort', ticket.release, { once: true });
     const send = entryIntentSender(store, id, onSend, 'composer');
@@ -58,7 +60,9 @@ export function dispatchSelectedRecording({
         if (!isCurrent() || question !== text) return { status: 'unavailable' };
         const witness = await selectedPin.hold();
         const allowed =
-          witness?.current() && (await currentRecordingProtection()) && witness.current();
+          witness?.current() &&
+          (await currentRecordingProtection()) &&
+          witness.current();
         witness?.dispose();
         if (!allowed || !isCurrent()) {
           if (pin.current === selectedPin) clear();

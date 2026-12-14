@@ -1,6 +1,9 @@
 import { NativeEventEmitter } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
-import { chatGPTCredentialMutation, readChatGPTConsentCredential } from '../chatGPTConsentIdentity';
+import {
+  chatGPTCredentialMutation,
+  readChatGPTConsentCredential,
+} from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
@@ -32,7 +35,10 @@ export function useConversationModelConfirmation({
   publishNavigationState,
 }: Pick<
   ProviderSelectionScreenProps,
-  'presentation' | 'navigationRouteKey' | 'selectionStore' | 'onSelectionCommitted'
+  | 'presentation'
+  | 'navigationRouteKey'
+  | 'selectionStore'
+  | 'onSelectionCommitted'
 > & {
   pendingSelection: ProviderSelection | null;
   pendingResolution: ProviderSelectionResolution | null;
@@ -44,7 +50,9 @@ export function useConversationModelConfirmation({
   setSaveError: (value: boolean) => void;
   setSavedSelection: (value: ProviderSelection) => void;
   setPendingOption: (value: ProviderSelectionOption | null) => void;
-  publishNavigationState: ReturnType<typeof useProviderSelectionNavigationState>;
+  publishNavigationState: ReturnType<
+    typeof useProviderSelectionNavigationState
+  >;
 }) {
   const saveConsent = useModelConsentSave('conversation', selectionStore);
   const unifiedReview = presentation === 'settings-provider';
@@ -85,23 +93,36 @@ export function useConversationModelConfirmation({
     setSaveError(false);
     let selectionSaved = false;
     try {
-      const remote = currentPendingOption.privacyBoundary === 'selected-context-remote';
+      const remote =
+        currentPendingOption.privacyBoundary === 'selected-context-remote';
       const search = {
         // Europe PMC permission is separate from on-device inference and is
         // included only through an applicable explicit settings review.
         medical: unifiedReview || searchChoices.medical,
-        web: unifiedReview && remote && Boolean(currentPendingOption.provider.searchPublicWeb),
+        web:
+          unifiedReview &&
+          remote &&
+          Boolean(currentPendingOption.provider.searchPublicWeb),
       };
       const saved = await consent.review(
         currentPendingOption,
         search,
         async (isCurrent, reviewedPhoto) => {
           if (!isCurrent()) throw new Error('Settings save cancelled');
-          await optionalConversationExecutionModule()?.retireOrdinaryLocalModel?.(false);
+          await optionalConversationExecutionModule()?.retireOrdinaryLocalModel?.(
+            false,
+          );
           if (!isCurrent()) throw new Error('Settings save cancelled');
-          await saveConsent(currentPendingOption, search, isCurrent, reviewedPhoto);
+          await saveConsent(
+            currentPendingOption,
+            search,
+            isCurrent,
+            reviewedPhoto,
+          );
           if (!isCurrent()) throw new Error('Settings save cancelled');
-          await optionalConversationExecutionModule()?.retireOrdinaryLocalModel?.(true);
+          await optionalConversationExecutionModule()?.retireOrdinaryLocalModel?.(
+            true,
+          );
           if (!isCurrent()) throw new Error('Settings save cancelled');
         },
       );
@@ -127,7 +148,10 @@ export function useConversationModelConfirmation({
       setSavedSelection(selection);
       setPendingOption(null);
       selectionSaved = true;
-      publishNavigationState({ hasPendingSelection: false, isSavingSelection: false }, true);
+      publishNavigationState(
+        { hasPendingSelection: false, isSavingSelection: false },
+        true,
+      );
       setSaving(false);
       // Loading a saved choice never routes a provider; only explicit confirmation does.
       onSelectionCommitted?.(selection, pendingResolution.provider);
@@ -157,7 +181,9 @@ export function useEffectiveStockChoice(
   selectionStore: ProviderSelectionStore,
   checkNativeOrdinaryChoice: boolean,
 ) {
-  const [savedSelection, setSelection] = useState<ProviderSelection | null>(null);
+  const [savedSelection, setSelection] = useState<ProviderSelection | null>(
+    null,
+  );
   const [stockChoiceNeedsConfirmation, setNeedsConfirmation] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -166,12 +192,15 @@ export function useEffectiveStockChoice(
     let mounted = true;
     const revision = confirmedRevision.current;
     const current = () => mounted && confirmedRevision.current === revision;
-    const bridge = checkNativeOrdinaryChoice ? optionalConversationExecutionModule() : undefined;
+    const bridge = checkNativeOrdinaryChoice
+      ? optionalConversationExecutionModule()
+      : undefined;
     const events = bridge?.ordinaryStockFallbackAllowed
       ? new NativeEventEmitter(bridge).addListener(
           'ConversationExecutionChanged',
           (event: { kind?: unknown } | null) => {
-            if (!mounted || event?.kind !== 'ordinaryLocalChoiceChanged') return;
+            if (!mounted || event?.kind !== 'ordinaryLocalChoiceChanged')
+              return;
             confirmedRevision.current++;
             setSelection(null);
             setNeedsConfirmation(true);
@@ -183,7 +212,8 @@ export function useEffectiveStockChoice(
       selectionStore.load(),
       Promise.resolve()
         .then(async () => {
-          if (!bridge?.ordinaryStockFallbackAllowed) return Boolean(bridge?.openOrdinaryLocalText);
+          if (!bridge?.ordinaryStockFallbackAllowed)
+            return Boolean(bridge?.openOrdinaryLocalText);
           return (await bridge.ordinaryStockFallbackAllowed()) !== true;
         })
         .catch(() => true),

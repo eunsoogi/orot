@@ -22,17 +22,13 @@ const sourceDigests = Object.freeze({
  * lock. Explicitly reject those prebuilt dependencies before reading sources. */
 export function verifyTypedRNCore(read, lock, version) {
   if (version !== '0.87.1' || /React-Core-prebuilt|rncore-facades/.test(lock)) {
-    throw new Error(
-      'Typed Graph requires source-built React Native Core 0.87.1',
-    );
+    throw new Error('Typed Graph requires source-built React Native Core 0.87.1');
   }
   if (
     !/^ {2}- React-RuntimeApple \(0\.87\.1\):?$/m.test(lock) ||
     !/^ {2}- React-RuntimeCore \(0\.87\.1\):?$/m.test(lock)
   ) {
-    throw new Error(
-      'Source-built RuntimeApple and RuntimeCore pods are required',
-    );
+    throw new Error('Source-built RuntimeApple and RuntimeCore pods are required');
   }
   for (const [path, digest] of Object.entries(sourceDigests)) {
     if (createHash('sha256').update(read(path)).digest('hex') !== digest) {
@@ -41,19 +37,12 @@ export function verifyTypedRNCore(read, lock, version) {
   }
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [pods, rn] = process.argv.slice(2);
   if (process.argv.length !== 4 || !isAbsolute(pods) || !isAbsolute(rn)) {
-    throw new Error(
-      'Expected the Xcode Pods and React Native source directories',
-    );
+    throw new Error('Expected the Xcode Pods and React Native source directories');
   }
   const lock = readFileSync(join(pods, 'Manifest.lock'), 'utf8');
-  const { version } = JSON.parse(
-    readFileSync(join(rn, 'package.json'), 'utf8'),
-  );
-  verifyTypedRNCore(path => readFileSync(join(rn, path)), lock, version);
+  const { version } = JSON.parse(readFileSync(join(rn, 'package.json'), 'utf8'));
+  verifyTypedRNCore((path) => readFileSync(join(rn, path)), lock, version);
 }

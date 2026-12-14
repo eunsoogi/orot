@@ -8,7 +8,10 @@ import { t } from '../i18n';
 import { conversationDirectPhotoPorts as native } from './conversationDirectPhotoPorts';
 import { useDirectPhotoDraftLifecycle } from './useDirectPhotoDraftLifecycle';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
-import type { ConversationSession, ConversationSessions } from './conversationSessionTypes';
+import type {
+  ConversationSession,
+  ConversationSessions,
+} from './conversationSessionTypes';
 /** Idle pixels and an already-admitted outgoing photo have distinct app owners. */
 export function useConversationDirectPhoto(
   session: ConversationSession,
@@ -23,9 +26,15 @@ export function useConversationDirectPhoto(
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
   const accepted = acceptedPhotoPresentation(store.directPhotoDrafts);
-  const outgoing = useSyncExternalStore(accepted.subscribe, accepted.getSnapshot);
+  const outgoing = useSyncExternalStore(
+    accepted.subscribe,
+    accepted.getSnapshot,
+  );
   const acceptedHere = outgoing?.sessionId === sessionId;
-  const interruption = useSyncExternalStore(accepted.subscribe, accepted.getInterruption);
+  const interruption = useSyncExternalStore(
+    accepted.subscribe,
+    accepted.getInterruption,
+  );
   const ownsDraftRoute = isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent;
   const clear = useCallback(
     (sceneLeaving: boolean) => {
@@ -61,7 +70,7 @@ export function useConversationDirectPhoto(
   });
   const current = () => {
     const snapshot = store.getSnapshot();
-    const live = snapshot.sessions.find((item) => item.id === sessionId);
+    const live = snapshot.sessions.find(item => item.id === sessionId);
     return (
       !accepted.getSnapshot() &&
       visible.current &&
@@ -84,7 +93,8 @@ export function useConversationDirectPhoto(
     if (active.current || !current()) return null;
     const controller = new AbortController();
     active.current = controller;
-    const owns = () => active.current === controller && !controller.signal.aborted && current();
+    const owns = () =>
+      active.current === controller && !controller.signal.aborted && current();
     return { controller, owns };
   };
   const pick = async () => {
@@ -110,7 +120,9 @@ export function useConversationDirectPhoto(
     if (!state.images) return;
     const action = begin();
     if (!action) return;
-    const veto = respectOrdinaryLocalSelection ? observeOrdinaryStockAttachment() : undefined;
+    const veto = respectOrdinaryLocalSelection
+      ? observeOrdinaryStockAttachment()
+      : undefined;
     const invalidate = () => action.controller.abort();
     try {
       if (veto) {
@@ -134,10 +146,11 @@ export function useConversationDirectPhoto(
         store,
         current,
         visible: () => visible.current && active.current === action.controller,
-        setState: (next) => {
-          if (visible.current && active.current === action.controller) setState(next);
+        setState: next => {
+          if (visible.current && active.current === action.controller)
+            setState(next);
         },
-        retired: (controller) => {
+        retired: controller => {
           if (active.current === controller) active.current = null;
         },
       });

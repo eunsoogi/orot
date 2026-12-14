@@ -37,7 +37,9 @@ export function useConversationRecordingAttachment(input: Scope) {
   const [selected, setSelected] = useState<RecentMediaRow | null>(null);
   const [page, setPage] = useState(emptyRecordingPage);
   const [open, setOpen] = useState(false);
-  const [draft] = useState(() => createConversationRecordingDraft<RecentMediaRow>(setSelected));
+  const [draft] = useState(() =>
+    createConversationRecordingDraft<RecentMediaRow>(setSelected),
+  );
   const scope = useMemo(
     () => ({ store, id, modelRevision, routeKey, ordinary }),
     [store, id, modelRevision, routeKey, ordinary],
@@ -51,7 +53,7 @@ export function useConversationRecordingAttachment(input: Scope) {
 
   const current = useCallback(() => {
     const state = store.getSnapshot();
-    const session = state.sessions.find((item) => item.id === id);
+    const session = state.sessions.find(item => item.id === id);
     const entry = conversationEntryForSession(store, id);
     return Boolean(
       mounted.current &&
@@ -89,7 +91,7 @@ export function useConversationRecordingAttachment(input: Scope) {
   useLayoutEffect(() => {
     mounted.current = true;
     const observe = () => {
-      const session = store.getSnapshot().sessions.find((item) => item.id === id);
+      const session = store.getSnapshot().sessions.find(item => item.id === id);
       if (!current() || (session?.busy && !draft.busy())) clear();
     };
     observe();
@@ -97,7 +99,7 @@ export function useConversationRecordingAttachment(input: Scope) {
     const photo = store.photoDrafts.subscribe(observe);
     // Retire the picker identity even when pause and resume happen between awaits.
     const interrupt = store.directPhotoDrafts.interrupt(clear);
-    const root = subscribeRoot?.((visible) => {
+    const root = subscribeRoot?.(visible => {
       if (!visible) clear();
     });
     const data = subscribeLocalDataClear(clear);
@@ -106,7 +108,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       draft.revoke(ids);
       if (!draft.get() && !draft.busy()) pin.current?.retire();
     });
-    const unsubscribe = conversationExecutionNative()?.subscribe((event) => {
+    const unsubscribe = conversationExecutionNative()?.subscribe(event => {
       if (event.kind === 'protectedData' && !event.available) clear();
     });
     return () => {
@@ -125,7 +127,11 @@ export function useConversationRecordingAttachment(input: Scope) {
   const request = async () => {
     const owner = picker.current;
     if (owner)
-      await requestRecordingPickerPage(owner, () => picker.current === owner && current(), setPage);
+      await requestRecordingPickerPage(
+        owner,
+        () => picker.current === owner && current(),
+        setPage,
+      );
   };
 
   return {
@@ -135,8 +141,14 @@ export function useConversationRecordingAttachment(input: Scope) {
     open: current() && open,
     page,
     openPicker() {
-      const session = store.getSnapshot().sessions.find((item) => item.id === id);
-      if (!current() || session?.busy || session?.preparingSend || picker.current) return;
+      const session = store.getSnapshot().sessions.find(item => item.id === id);
+      if (
+        !current() ||
+        session?.busy ||
+        session?.preparingSend ||
+        picker.current
+      )
+        return;
       Keyboard.dismiss();
       picker.current = {
         controller: new AbortController(),
@@ -151,10 +163,16 @@ export function useConversationRecordingAttachment(input: Scope) {
     clear,
     async pick(row: RecentMediaRow) {
       const owner = picker.current;
-      if (!owner || owner.pending || !owner.rows.includes(row) || !current()) return;
+      if (!owner || owner.pending || !owner.rows.includes(row) || !current())
+        return;
       const revision = ++pickRevision.current;
       const allowed = await currentRecordingProtection();
-      if (pickRevision.current !== revision || picker.current !== owner || !current()) return;
+      if (
+        pickRevision.current !== revision ||
+        picker.current !== owner ||
+        !current()
+      )
+        return;
       if (allowed !== true) {
         clear();
         return;
@@ -171,7 +189,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       }
       if (!next?.current()) {
         next?.retire();
-        setPage((previous) => ({ ...previous, unsupported: true }));
+        setPage(previous => ({ ...previous, unsupported: true }));
         return;
       }
       if (!draft.select(row)) return next.retire();
@@ -180,7 +198,10 @@ export function useConversationRecordingAttachment(input: Scope) {
       close();
     },
     /** True means this tap belongs to the attachment, even when the stale selection is denied. */
-    dispatch(onSend: ConversationScreenProps['onSend'], onUnsupported?: () => void) {
+    dispatch(
+      onSend: ConversationScreenProps['onSend'],
+      onUnsupported?: () => void,
+    ) {
       return dispatchSelectedRecording({
         store,
         id,

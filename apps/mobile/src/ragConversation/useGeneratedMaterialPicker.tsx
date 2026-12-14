@@ -17,7 +17,9 @@ import { currentRecordingProtection } from './conversationRecordingPickerPage';
 import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessionTypes';
 
-type Catalog = NonNullable<Awaited<ReturnType<typeof generatedMaterialSelection>>>;
+type Catalog = NonNullable<
+  Awaited<ReturnType<typeof generatedMaterialSelection>>
+>;
 type Row = Catalog['rows'][number];
 type Selection = NonNullable<Awaited<ReturnType<Catalog['pick']>>>;
 type Ticket = {
@@ -60,7 +62,7 @@ export function useGeneratedMaterialPicker(
   }, []);
   const current = useCallback(() => {
     const snapshot = store.getSnapshot();
-    const session = snapshot.sessions.find((s) => s.id === id);
+    const session = snapshot.sessions.find(s => s.id === id);
     return (
       enabled &&
       snapshot.activeId === id &&
@@ -68,7 +70,8 @@ export function useGeneratedMaterialPicker(
       !session.restoreFailed &&
       !session.quarantined &&
       !session.leaseRefreshRequired &&
-      (!!active.current?.sending || (!session.busy && !session.preparingSend)) &&
+      (!!active.current?.sending ||
+        (!session.busy && !session.preparingSend)) &&
       !session.modelSelectionPending &&
       !session.modelSelectionFailed &&
       !session.dailyReport &&
@@ -91,12 +94,12 @@ export function useGeneratedMaterialPicker(
       store.photoDrafts.subscribe(observe),
       subscribeLocalDataClear(clear),
       subscribeLocalSourceDeletion(clear),
-      root?.((visible) => {
+      root?.(visible => {
         if (!visible) clear();
       }),
     ];
     return () => {
-      stops.forEach((stop) => stop?.());
+      stops.forEach(stop => stop?.());
       clear();
     };
   }, [store, current, enabled, clear, root]);
@@ -106,11 +109,18 @@ export function useGeneratedMaterialPicker(
     active.current = ticket;
     setPage('loading');
     try {
-      if (!(await currentRecordingProtection()) || active.current !== ticket || !current()) return;
+      if (
+        !(await currentRecordingProtection()) ||
+        active.current !== ticket ||
+        !current()
+      )
+        return;
       const storage = await loadRecentSourceStorage();
       const db = await storage.openLocalAgentMemoryDatabase();
       const owns = () =>
-        active.current === ticket && current() && storage.isCurrentLocalAgentMemoryDatabase(db);
+        active.current === ticket &&
+        current() &&
+        storage.isCurrentLocalAgentMemoryDatabase(db);
       const catalog = await generatedMaterialSelection(db, owns);
       if (catalog && owns()) ticket.catalog = catalog;
     } catch {
@@ -121,7 +131,13 @@ export function useGeneratedMaterialPicker(
   };
   async function pick(row: Row, summary: string) {
     const ticket = active.current;
-    if (!ticket?.catalog || ticket.catalog !== page || ticket.selection || !current()) return;
+    if (
+      !ticket?.catalog ||
+      ticket.catalog !== page ||
+      ticket.selection ||
+      !current()
+    )
+      return;
     setPage('loading');
     const chosen = await ticket.catalog.pick(row);
     if (active.current !== ticket || ticket.selection) return;
@@ -138,7 +154,10 @@ export function useGeneratedMaterialPicker(
     clear,
     selected,
     busy: !!page,
-    intercept(onSend: ConversationScreenProps['onSend'], onUnsupported?: () => void) {
+    intercept(
+      onSend: ConversationScreenProps['onSend'],
+      onUnsupported?: () => void,
+    ) {
       const ticket = active.current;
       if (!ticket) return false;
       const choice = ticket.selection;

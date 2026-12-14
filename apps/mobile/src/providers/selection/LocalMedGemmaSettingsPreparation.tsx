@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, type ElementRef } from 'react';
 import { prepareNativeMedGemmaLiteratureConsent } from '../../agent/execution/reviewMedGemmaLiteratureConsent';
-import TypedControl, { Commands } from './OrotTypedMedGemmaSettingsNativeComponent';
+import TypedControl, {
+  Commands,
+} from './OrotTypedMedGemmaSettingsNativeComponent';
 import {
   findNodeHandle,
   TurboModuleRegistry,
@@ -17,14 +19,18 @@ interface TypedWriter extends TurboModule {
   registerWriter(
     tag: number,
     receive: (
-      receipt: Parameters<ReturnType<typeof prepareNativeMedGemmaLiteratureConsent>>[0],
+      receipt: Parameters<
+        ReturnType<typeof prepareNativeMedGemmaLiteratureConsent>
+      >[0],
     ) => void,
   ): (() => void) | undefined;
 }
 
 function currentTypedWriter() {
   if (Platform.OS !== 'ios') return null;
-  return TurboModuleRegistry.get<TypedWriter>('OrotTypedMedGemmaSettingsWriter');
+  return TurboModuleRegistry.get<TypedWriter>(
+    'OrotTypedMedGemmaSettingsWriter',
+  );
 }
 
 function TypedSettings({ writer }: { readonly writer: TypedWriter }) {
@@ -37,7 +43,7 @@ function TypedSettings({ writer }: { readonly writer: TypedWriter }) {
     const accept = prepareNativeMedGemmaLiteratureConsent();
     let unregister: (() => void) | undefined;
     try {
-      unregister = writer.registerWriter(tag, (receipt) => {
+      unregister = writer.registerWriter(tag, receipt => {
         accept(receipt).catch(() => {});
       });
       if (!unregister) return;
@@ -58,7 +64,8 @@ function TypedSettings({ writer }: { readonly writer: TypedWriter }) {
 }
 
 const managerName = 'LocalMedGemmaSettingsControl';
-let NativeControl: ReturnType<typeof requireNativeComponent<ViewProps>> | undefined;
+let NativeControl:
+  ReturnType<typeof requireNativeComponent<ViewProps>> | undefined;
 
 function registeredControl() {
   if (Platform.OS !== 'ios') return undefined;
@@ -81,7 +88,9 @@ export function LocalMedGemmaSettingsPreparation() {
   if (writer) return <TypedSettings writer={writer} />;
   const Control = registeredControl();
   return Control ? (
-    <Control style={[styles.root, { minHeight: 112 * Math.max(1, fontScale) }]} />
+    <Control
+      style={[styles.root, { minHeight: 112 * Math.max(1, fontScale) }]}
+    />
   ) : null;
 }
 
