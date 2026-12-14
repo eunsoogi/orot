@@ -1,6 +1,7 @@
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
 import { liveResponsesActivePolicy } from '../liveResponsesActivePolicy';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
+import { binding } from '../liveResponsesSettingsBinding';
 import {
   liveResponsesCommonToolsPermissions,
   liveResponsesPermissions,
@@ -202,7 +203,7 @@ it.each(['allow', 'deny-common', 'deny-aggregate'] as const)(
         },
         permissions: liveResponsesCommonToolsPermissions,
       },
-      identity,
+      binding(responsesGeneration, epoch, backendModel),
       voiceGeneration,
     );
     // Both Keychain witness reads start before either resolves.
