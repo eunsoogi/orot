@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 import React
 import UIKit
@@ -28,6 +27,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
     override func supportedEvents() -> [String]! {
         ["ConversationExecutionChanged"]
     }
+
     override func startObserving() {
         listening = true
         let center = NotificationCenter.default

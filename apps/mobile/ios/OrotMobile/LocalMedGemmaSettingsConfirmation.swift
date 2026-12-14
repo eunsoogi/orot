@@ -8,7 +8,10 @@ final class LocalMedGemmaSettingsControl: UIView {
     private let presentation = LocalMedGemmaSettingsStatus()
     private let inventory = LocalMedGemmaInventorySchedule()
     private var state: LocalPreparationState = .unavailable
-    var preparedForStandardChoice: Bool { if case .prepared = state { true } else { false } }
+    var preparedForStandardChoice: Bool {
+        state == .prepared
+    }
+
     private var pending: Review?
     private lazy var accepted = LocalMedGemmaSettingsAcceptedWork<Review>(hooks: .init(
         id: { $0.context.id }, isRetired: { $0.context.binding.isRetired },
@@ -58,7 +61,9 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil { LocalMedGemmaStandardSettingsHost.mount(self) }
+        if window != nil {
+            LocalMedGemmaStandardSettingsHost.mount(self)
+        }
         inventory.foreground.bind(window: window) { [weak self] in self?.refreshPreparationState() }
         refreshPreparationState()
     }
@@ -207,11 +212,12 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private func display(_ state: LocalPreparationState) {
-        let wasPrepared: Bool = if case .prepared = self.state { true } else { false }
+        let wasPrepared = preparedForStandardChoice
         self.state = state
         presentation.display(state)
-        let isPrepared: Bool = if case .prepared = state { true } else { false }
-        if wasPrepared != isPrepared { LocalMedGemmaStandardSettingsHost.changed(self) }
+        if wasPrepared != preparedForStandardChoice {
+            LocalMedGemmaStandardSettingsHost.changed(self)
+        }
     }
 
     @objc func bindLiteratureConsentSender(_ sender: LocalMedGemmaLiteratureConsentSender?) {

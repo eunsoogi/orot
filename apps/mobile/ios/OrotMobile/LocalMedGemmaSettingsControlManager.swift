@@ -38,8 +38,8 @@
 #endif
 
 #if (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+    @MainActor
     extension ConversationExecutionModule {
-        @MainActor
         private func withPreparedOrdinarySettingsChoice(
             _ finish: @escaping @MainActor (UIWindow, LocalMedGemmaOrdinarySceneSelection, UUID) -> Void,
             unavailable: @escaping @MainActor () -> Void,
@@ -65,22 +65,26 @@
             }
         }
 
-        @MainActor
         @objc(isPreparedOrdinaryLocalModel:rejecter:)
         func isPreparedOrdinaryLocalModel(_ resolve: @escaping RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
-            withPreparedOrdinarySettingsChoice({ _, _, _ in resolve(true) }, unavailable: { resolve(false) })
+            withPreparedOrdinarySettingsChoice {
+                _, _, _ in resolve(true)
+            } unavailable: {
+                resolve(false)
+            }
         }
 
-        @MainActor
         @objc(selectPreparedOrdinaryLocalModel:rejecter:)
         func selectPreparedOrdinaryLocalModel(_ resolve: @escaping RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
-            withPreparedOrdinarySettingsChoice({ window, owner, revision in
+            withPreparedOrdinarySettingsChoice { window, owner, revision in
                 if case .committed = owner.commitExplicitChoice(in: window, expectedRevision: revision) {
                     resolve(true)
                 } else {
                     resolve(false)
                 }
-            }, unavailable: { resolve(false) })
+            } unavailable: {
+                resolve(false)
+            }
         }
     }
 #endif
@@ -89,7 +93,7 @@ import UIKit
 
 @MainActor
 enum LocalMedGemmaStandardSettingsHost {
-    private static weak var active: LocalMedGemmaSettingsControl?
+    private weak static var active: LocalMedGemmaSettingsControl?
     private static var generation = UUID()
 
     static func mount(_ host: LocalMedGemmaSettingsControl) {
@@ -150,7 +154,6 @@ final class LocalMedGemmaSettingsReview {
         self.context = context
     }
 }
-
 
 extension Notification.Name {
     static let orotLocalMedGemmaPreparationChanged = Notification.Name("OrotLocalMedGemmaPreparationChanged")

@@ -1,6 +1,6 @@
 import UIKit
 
-enum LocalPreparationState: Sendable {
+enum LocalPreparationState: Equatable, Sendable {
     case checking, unavailable, recheck, noReceipt, received, prepared, preparedRuntimeUnavailable
 }
 
