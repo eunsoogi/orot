@@ -81,6 +81,7 @@ export function OverviewSummaryArtifact({
             : summary.renderSavedSections
         }
         presentation="reader"
+        savedReader={dedicated && saved}
         showPeriod={false}
         testIDPrefix={testID}
       />
