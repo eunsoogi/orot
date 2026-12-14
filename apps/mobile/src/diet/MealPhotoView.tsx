@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -74,7 +74,11 @@ export function useMealPhotoFiles(
 }
 
 export type MealPhotoDisplayStamp =
-  | { readonly status: 'ready'; readonly stamped: string }
+  | {
+      readonly status: 'ready';
+      readonly stamped: string;
+      readonly version?: string;
+    }
   | { readonly status: 'preparing' | 'missing' | 'failed' };
 
 /**
@@ -82,15 +86,7 @@ export type MealPhotoDisplayStamp =
  * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1). A required
  * stamp never falls through to a clean or older cached display image.
  */
-export function MealPhotoView({
-  files,
-  variant = 'thumbnail',
-  stamp,
-  resizeMode = 'cover',
-  onError,
-  style,
-  testID,
-}: {
+type MealPhotoViewProps = {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
@@ -100,15 +96,40 @@ export function MealPhotoView({
   readonly onError?: () => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
-}) {
+};
+
+export function MealPhotoView(props: MealPhotoViewProps) {
+  const { stamp, files, variant = 'thumbnail' } = props;
   const uri = stamp
     ? stamp.status === 'ready'
       ? stamp.stamped
       : undefined
     : files?.[variant];
-  // A load failure belongs to one URI; a new lookup result gets a fresh attempt.
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const failed = uri !== undefined && failedUri === uri;
+  const key = JSON.stringify([
+    uri,
+    stamp?.status === 'ready' ? stamp.version : null,
+  ]);
+  return <MealPhotoDecodeAttempt key={key} {...props} uri={uri} />;
+}
+
+function MealPhotoDecodeAttempt({
+  files,
+  stamp,
+  resizeMode = 'cover',
+  onError,
+  style,
+  testID,
+  uri,
+}: MealPhotoViewProps & { uri: string | undefined }) {
+  const active = useRef(false);
+  const [failed, setFailed] = useState(false);
+  // Committed remounts get a new attempt even if a prior revision returns.
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
@@ -130,7 +151,9 @@ export function MealPhotoView({
       <Image
         accessibilityIgnoresInvertColors
         onError={() => {
-          setFailedUri(uri);
+          if (!active.current) return;
+          active.current = false;
+          setFailed(true);
           onError?.();
         }}
         resizeMode={resizeMode}

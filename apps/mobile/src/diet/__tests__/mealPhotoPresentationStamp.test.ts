@@ -1,6 +1,7 @@
 import { formatMealPhotoTime } from '../dietFormat';
 import type { MealPhotoDisplayStamp } from '../MealPhotoView';
 import { mealPhotoPresentationStamp } from '../mealPhotoPresentationStamp';
+import { mealPhotoStampRequest } from '../mealPhotoStamps';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
 import type { MealPhotoStamps } from '../useMealPhotoStamps';
 
@@ -35,7 +36,11 @@ test('uses only the exact current photo receipt, retaining explicit pending or f
     mealPhotoPresentationStamp(photo, meal, given, original);
   expect(display(undefined)).toEqual({ status: 'preparing' });
   expect(display(state({ retired: stamp }))).toEqual({ status: 'failed' });
-  expect(display(state({ [photo.id]: stamp }))).toBe(stamp);
+  const request = mealPhotoStampRequest(photo, meal);
+  expect(request).toBeDefined();
+  const displayed = display(state({ [photo.id]: stamp }));
+  expect(displayed).toEqual({ ...stamp, version: request?.key });
+  expect(displayed).not.toBe(stamp);
   expect(display({ ...state(null), pending: false, failed: true })).toEqual({
     status: 'failed',
   });
