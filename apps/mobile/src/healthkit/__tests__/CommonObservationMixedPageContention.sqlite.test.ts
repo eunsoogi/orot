@@ -43,6 +43,8 @@ async function runConcurrentForegroundReads(
     readSavedLocalMemoryDatabase(database, () => true),
   ]);
   expect(media.length).toBeGreaterThan(0);
+  expect(material.kind).toBe('complete');
+  if (material.kind !== 'complete') throw new Error('Expected complete page.');
   expect(material.rows.length).toBeGreaterThan(0);
   expect(memory.length).toBeGreaterThan(0);
 }
@@ -55,12 +57,12 @@ test('batches mixed existing, modified, and new 200-workout pages with bounded S
   }> = [];
   const unsubscribe = subscribeLocalSourceDeletion((_source, ids) => {
     const details = sourceDeletionDetailsInDispatch();
-    const editedIds = details
+    const editedIds = details?.records
       ? [...details.records.entries()]
           .filter(([, record]) => Boolean(record.later?.length))
           .map(([id]) => id)
       : [];
-    events.push({ ids: new Set(ids), editedIds });
+    events.push({ ids: new Set(ids ?? []), editedIds });
   });
   try {
     const initial = workoutSamples(0, 2, 30);
@@ -104,7 +106,7 @@ test('batches mixed existing, modified, and new 200-workout pages with bounded S
       permissionPreviouslyRequested: true,
       now: () => observedAt,
     });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise<void>(resolve => setImmediate(() => resolve()));
     const [result] = await Promise.all([
       writer,
       runConcurrentForegroundReads(database),
@@ -138,7 +140,7 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
   const { db, database, repository } = await appRecordsForegroundFixture(false);
   const removedIds: string[] = [];
   const unsubscribe = subscribeLocalSourceDeletion((_source, ids) => {
-    removedIds.push(...ids);
+    if (ids) removedIds.push(...ids);
   });
   try {
     const initial = workoutSamples(0, 200, 30);
@@ -176,7 +178,7 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
       permissionPreviouslyRequested: true,
       now: () => observedAt,
     });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise<void>(resolve => setImmediate(() => resolve()));
     const [replayResult] = await Promise.all([
       replayWriter,
       runConcurrentForegroundReads(database),
@@ -210,7 +212,7 @@ test('batches unchanged 200-workout replays and delete-bearing pages with bounde
       permissionPreviouslyRequested: true,
       now: () => observedAt,
     });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise<void>(resolve => setImmediate(() => resolve()));
     const [deleteResult] = await Promise.all([
       deleteWriter,
       runConcurrentForegroundReads(database),
