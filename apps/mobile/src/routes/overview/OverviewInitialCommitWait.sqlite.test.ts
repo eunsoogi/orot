@@ -56,7 +56,7 @@ test.each([
   'cold retired',
 ] as const)(
   'the protected chart has one bounded commit wait without granting publish on an old owner (%s)',
-  async (mode) => {
+  async mode => {
     const file = openOpSqliteFileQueue();
     const initialPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -118,22 +118,23 @@ test.each([
           settle = resolve;
           reject = error;
         });
+        const load = async (attempt: number) => {
+          try {
+            const result = await read.readInitial(
+              now,
+              controller.signal,
+              publish,
+            );
+            expect(result).toBe('discarded');
+            retries.discard(attempt);
+          } catch (error) {
+            reject(error);
+          }
+        };
         const retries = createScopedOverviewReadRetry(
           () => !controller.signal.aborted,
           { current: undefined },
-          async (attempt) => {
-            try {
-              const result = await read.readInitial(
-                now,
-                controller.signal,
-                publish,
-              );
-              expect(result).toBe('discarded');
-              retries.discard(attempt);
-            } catch (error) {
-              reject(error);
-            }
-          },
+          load,
           () => {},
           () => {
             fail();
@@ -141,17 +142,7 @@ test.each([
           },
         );
         try {
-          void (async () => {
-            try {
-              expect(
-                await read.readInitial(now, controller.signal, publish),
-              ).toBe('discarded');
-              retries.discard(0);
-            } catch (error) {
-              reject(error);
-            }
-          })();
-          await settled;
+          await Promise.all([load(0), settled]);
         } finally {
           retries.cancel();
         }
