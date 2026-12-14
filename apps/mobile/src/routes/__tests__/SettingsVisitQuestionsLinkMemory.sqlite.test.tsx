@@ -45,18 +45,15 @@ function setupHarness() {
     Awaited<ReturnType<typeof getGenericPassword>>
   >();
   let failNextWrite = false;
-  let holdWrite: (() => void) | undefined;
+  let deferredWrite: Promise<void> | undefined;
+  let resolveDeferred: (() => void) | undefined;
   const write = jest.mocked(setGenericPassword);
   write.mockReset().mockImplementation(async (username, password, options) => {
     if (!options?.service) throw new Error('Scoped service required.');
-    if (holdWrite) {
-      await new Promise<void>(resolve => {
-        const release = holdWrite!;
-        holdWrite = () => {
-          release();
-          resolve();
-        };
-      });
+    if (deferredWrite) {
+      const pending = deferredWrite;
+      deferredWrite = undefined;
+      await pending;
     }
     if (failNextWrite) {
       failNextWrite = false;
@@ -84,8 +81,10 @@ function setupHarness() {
       failNextWrite = true;
     },
     deferWrite() {
-      holdWrite = () => {};
-      return () => holdWrite?.();
+      deferredWrite = new Promise<void>(resolve => {
+        resolveDeferred = resolve;
+      });
+      return () => resolveDeferred?.();
     },
   };
 }

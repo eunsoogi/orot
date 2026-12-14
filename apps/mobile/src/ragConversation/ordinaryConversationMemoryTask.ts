@@ -75,13 +75,14 @@ export function beginOrdinaryConversationMemoryTask(
     { scope: LocalConversationMemoryScope; statement: string } | undefined;
   let modelCurrent: (() => boolean) | undefined;
   let unwatch: (() => void) | undefined;
-  const discard = () => {
+  const discard = (): undefined => {
     unwatch?.();
     unwatch = undefined;
     active = false;
     source = undefined;
     proposed = false;
     nominated = undefined;
+    return undefined;
   };
   const current = () => active && !signal.aborted;
   return {

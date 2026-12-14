@@ -151,7 +151,7 @@ test('happy path saves link without copying prose, reopens, and revokes on sourc
     expect(await notes.list()).toHaveLength(0);
 
     await f.database.execute(
-      "INSERT INTO source_deletion_tombstones (source_id, deleted_at) VALUES (?, '2026-12-14T10:00:00.000Z')",
+      'INSERT INTO source_deletion_tombstones (source_id) VALUES (?)',
       [appointment.id],
     );
     expect(await f.storage.listSavedGeneratedReportReferences()).toEqual([]);
