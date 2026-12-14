@@ -22,6 +22,6 @@ export const analysisWorkflowBudget = (option: {
       ? {}
       : { contextWindowTokens: option.contextWindowTokens }),
     ...(option.nativeContextAdmission === true
-      ? { nativeContextAdmission: true }
+      ? { nativeContextAdmission: true as const }
       : {}),
   }) as const;
