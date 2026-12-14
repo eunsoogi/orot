@@ -201,8 +201,9 @@ test.each(
       runs.push(await profileOnce(name, processState));
     for (const run of runs) {
       // Rerunning unchanged installers during a turn must not change the
-      // schema cookie, or every cached setup reinstalls on the next access.
+      // schema cookie or reissue DDL on an already-installed database.
       expect(run.schemaCookieChanged).toBe(false);
+      expect(run.counts.schemaStatements).toBe(0);
       if (scenarios[name].intent === 'daily-report') {
         // Missing head before generation (bridge and run), then the saved
         // revision: bridge proof, artifact read and latest, resolver after.

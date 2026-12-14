@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { cachedSchemaInstaller } from './schemaCookieReuse';
 
 /** Uses the protected conversation database; deletion removes private manifests atomically. */
 export async function setupConversationWorkflowResume(sql: SqlExecutor) {
@@ -19,3 +20,15 @@ export async function setupConversationWorkflowResume(sql: SqlExecutor) {
     AFTER UPDATE OF status ON conversation_requests WHEN NEW.status = 'cancelled' BEGIN
     DELETE FROM conversation_workflow_resumes WHERE request_id = NEW.id; END`);
 }
+
+export const ensureConversationWorkflowResumeSchema = cachedSchemaInstaller(
+  setupConversationWorkflowResume,
+  {
+    names: [
+      'conversation_workflow_resumes',
+      'conversation_resume_request_removed',
+      'conversation_resume_request_stopped',
+      'conversation_resume_request_cancelled',
+    ],
+  },
+);
