@@ -122,7 +122,9 @@ final class DateSelectionSheetActionHost: UIView {
         ] + compactConstraints)
     }
 
-    required init?(coder _: NSCoder) { nil }
+    required init?(coder _: NSCoder) {
+        nil
+    }
 
     private static func action(id: String, label: String, symbol: String, primary: Bool) -> [String: Any] {
         [
