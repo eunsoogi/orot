@@ -44,71 +44,76 @@ function isAdministrativeObservation(dose: unknown): boolean {
 }
 
 /** Only recognized current registry identities have a role. Raw source text cannot enroll itself. */
-function isAdministrativeMedication(
+function administrativeMedicationPresence(
   item: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
-): boolean {
-  if (item.sourceKind !== 'personal_record') return false;
+): 'all' | 'some' | undefined {
+  if (item.sourceKind !== 'personal_record') return;
   const original = resolve ? resolve(item) : item;
   const locator = original?.locator;
-  if (original?.sourceKind !== 'personal_record' || !isObject(locator))
-    return false;
+  if (original?.sourceKind !== 'personal_record' || !isObject(locator)) return;
   if (
     locator.kind === 'local_record' &&
     locator.recordId === original.evidenceId
   ) {
-    if (locator.recordKind === 'medication_definition') return true;
-    if (locator.recordKind !== 'dose_event') return false;
+    if (locator.recordKind === 'medication_definition') return 'all';
+    if (locator.recordKind !== 'dose_event') return;
     // A skipped or missed dose is an observed adherence fact, distinct from a reminder.
     return isAdministrativeObservation(
       projectedRecord(item.content, 'dose_event: '),
-    );
+    )
+      ? 'all'
+      : undefined;
   }
   if (locator.kind === 'health_overview') {
     const references = compoundEvidenceReferences(original);
-    return Boolean(
-      references?.length &&
-      references.every(
+    return (
+      references &&
+      administrativePresence(
+        references,
         reference =>
           isObject(reference.locator) &&
           reference.locator.kind === 'local_record' &&
           reference.locator.recordKind === 'medication_definition' &&
           reference.locator.recordId === reference.evidenceId,
-      ),
+      )
     );
   }
   const period = parseHealthContextScope(locator);
-  if (period?.topic !== 'medications') return false;
+  if (period?.topic !== 'medications') return;
   const facts = projectedRecord(item.content, 'health_context: ');
-  if (facts?.topic !== 'medications') return false;
+  if (facts?.topic !== 'medications') return;
   const doseHistory = facts.doseHistory;
   if (period.window.doseHistory) {
     if (!isObject(doseHistory) || typeof doseHistory.hasMore !== 'boolean')
-      return false;
+      return;
     const { records } = doseHistory;
-    return (
-      Array.isArray(records) &&
-      records.length > 0 &&
-      records.length <= period.window.doseHistory.pageSize &&
-      records.every(isAdministrativeObservation)
-    );
+    return Array.isArray(records) &&
+      records.length <= period.window.doseHistory.pageSize
+      ? administrativePresence(records, isAdministrativeObservation)
+      : undefined;
   }
-  if (Object.hasOwn(facts, 'doseHistory')) return false;
+  if (Object.hasOwn(facts, 'doseHistory')) return;
   const medications = facts.medications;
-  // Mixed aggregates may carry real intake or an explicit prescription. Keep the source
-  // eligible and tell the model to use only those clinically relevant fields.
-  return (
-    Array.isArray(medications) &&
-    medications.length > 0 &&
-    medications.every(
-      row =>
-        isObject(row) &&
-        row.source === 'healthkit_registration' &&
-        row.useEvidence === 'catalog_only' &&
-        row.taken === 0 &&
-        row.skipped === 0,
-    )
-  );
+  return Array.isArray(medications)
+    ? administrativePresence(
+        medications,
+        row =>
+          isObject(row) &&
+          row.source === 'healthkit_registration' &&
+          row.useEvidence === 'catalog_only' &&
+          row.taken === 0 &&
+          row.skipped === 0,
+      )
+    : undefined;
+}
+
+function administrativePresence<T>(
+  rows: readonly T[],
+  isAdministrative: (row: T) => boolean,
+) {
+  const count = rows.filter(isAdministrative).length;
+  return count === 0 ? undefined : count === rows.length ? 'all' : 'some';
 }
 
 const reportRelevance =
@@ -144,9 +149,16 @@ export function withPossibilityClinicalRelevance(
         value.answerKind !== 'grounded'
       )
         return base.validateResult(value, input, boundCitations);
-      const administrative = input.evidence.items.filter(item =>
-        isAdministrativeMedication(item, resolve),
+      const classified = input.evidence.items.map(item => ({
+        item,
+        presence: administrativeMedicationPresence(item, resolve),
+      }));
+      const administrative = classified.flatMap(({ item, presence }) =>
+        presence === 'all' ? [item] : [],
       );
+      const hasMixedAdministrativeAlias =
+        taskVersion === '73' &&
+        classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
         administrative.length === input.evidence.items.length
@@ -168,7 +180,8 @@ export function withPossibilityClinicalRelevance(
             message: possibilityUnverifiedIntake,
           };
       }
-      if (!administrative.length) return validated;
+      if (!administrative.length && !hasMixedAdministrativeAlias)
+        return validated;
       const adminKeys = new Set(administrative.map(localClaimKey));
       if (
         [...boundCitations, ...(validated.value.localReferences ?? [])].some(

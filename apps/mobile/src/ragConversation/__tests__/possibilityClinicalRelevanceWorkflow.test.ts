@@ -8,7 +8,7 @@ import {
 import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 import type { EvidenceItem } from '@orot/agent-runtime';
-import { t } from '../../i18n';
+import { formatDate, t } from '../../i18n';
 import {
   answer,
   input,
@@ -166,17 +166,30 @@ test.each<[string, EvidenceItem[], EvidenceItem, string]>([
 test.each([
   '오전 8시에 약을 복용했어요.',
   '오전 7시는 예약 시각이며 오전 8시에 약을 복용했어요.',
-])('preserves the actual event time: %s', async explanations => {
+  '복약 달력의 예약 간격이 질환의 가능성을 보여 줘요.',
+])('projects only the exact observed event time: %s', async explanations => {
   const f = setup([uniqueSymptom, mixed], [mixed.evidenceId], {
     ...answer,
     explanations,
   });
   expect(await f.result).toMatchObject({
     status: 'answer',
-    answer: expect.stringContaining(explanations),
+    answer: expect.stringContaining(
+      t('ragConversation.possibilityBoundIntake') +
+        ' (' +
+        formatDate(new Date('2026-10-01T08:00:00Z'), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: 'UTC',
+        }) +
+        ')',
+    ),
     citations: [
       expect.objectContaining({ evidenceId: f.items[1]!.evidenceId }),
     ],
+  });
+  expect(await f.result).not.toMatchObject({
+    answer: expect.stringMatching(/예약|복약 달력|오전 7시/u),
   });
 });
 

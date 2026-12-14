@@ -1,7 +1,7 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { visibleValue } from '../aiFeatures/integration/evidenceSourceValues';
-import { t } from '../i18n';
+import { formatDate, t } from '../i18n';
 import {
   parseHealthContextScope,
   type HealthContextScope,
@@ -79,9 +79,16 @@ function citedPeriodObservation(
   )
     return;
   if (scope.topic === 'medications' && scope.window.doseHistory) {
-    if (citedDoses(item, resolve).some(({ at }) => inPeriod(at, scope)))
-      return t('ragConversation.possibilityBoundIntake');
-    return;
+    const checked = citedDoses(item, resolve).find(
+      ({ at }) => typeof at === 'string' && inPeriod(at, scope),
+    );
+    if (typeof checked?.at !== 'string') return;
+    const recorded = formatDate(new Date(checked.at), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: scope.window.timeZone,
+    });
+    return t('ragConversation.possibilityBoundIntake') + ' (' + recorded + ')';
   }
   if (scope.topic !== 'symptoms' || scope.window.doseHistory) return;
   try {
