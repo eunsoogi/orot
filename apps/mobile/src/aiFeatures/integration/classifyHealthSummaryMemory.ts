@@ -2,6 +2,7 @@ import {
   authorizeModelCall,
   DEFAULT_MULTI_AGENT_BUDGET,
   guardProviderAuthorization,
+  invokeProductionRequest,
   type ExecutionConsentPort,
   type MultiAgentExecutionIdentity,
 } from '@orot/agent-runtime';
@@ -111,15 +112,16 @@ export async function classifyHealthSummaryMemory(input: {
       () => stillCurrent() && grant.isCurrent(),
       grant.subscribeInvalidation,
     ).provider;
-    const result = await provider.generate(request, { signal: child });
+    // The shared adapter checks the reconstructed payload; this one-shot guard
+    // still owns entry to the selected native provider and checks revocation.
+    const result = await invokeProductionRequest(provider, request, child);
     if (
       !stillCurrent() ||
-      !result.ok ||
-      result.value.finishReason !== 'tool_calls' ||
-      result.value.toolCalls.length !== 1
+      result.finishReason !== 'tool_calls' ||
+      result.toolCalls.length !== 1
     )
       return;
-    const call = result.value.toolCalls[0];
+    const call = result.toolCalls[0];
     if (
       !call?.id.trim() ||
       call.name !== tool ||

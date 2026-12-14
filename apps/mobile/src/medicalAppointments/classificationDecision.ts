@@ -1,17 +1,8 @@
 import type { JsonValue } from '@orot/model-runtime';
+import { calendarClassificationDecisions } from '@orot/domain';
 import { t } from '../i18n';
 
-export const classificationDecisions = [
-  'medical_low',
-  'medical_medium',
-  'medical_high',
-  'non_medical_low',
-  'non_medical_medium',
-  'non_medical_high',
-  'uncertain_low',
-  'uncertain_medium',
-  'uncertain_high',
-] as const;
+export const classificationDecisions = calendarClassificationDecisions;
 
 // These UI explanations do not participate in wire decisions or appointment saves.
 const reasons = {

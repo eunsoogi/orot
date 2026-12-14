@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
@@ -18,23 +19,13 @@ export function withConversationA2UIFormatString(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!allowsOrdinaryA2UI(input) || !isObject(schema.properties))
-        return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' Narrow exception to the no-functions rule: a final repeated Text may use {"@call":"formatString","args":{"value":"Time: ${duration}"}} with up to four bare relative string field expressions from its own item. No escapes, nested expressions, calls, absolute paths, or nonstring data. All produced paragraphs must exactly reproduce the accepted answer.',
-          },
-        },
-      };
+      if (!allowsOrdinaryA2UI(input)) return schema;
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' Narrow exception to the no-functions rule: a final repeated Text may use {"@call":"formatString","args":{"value":"Time: ${duration}"}} with up to four bare relative string field expressions from its own item. No escapes, nested expressions, calls, absolute paths, or nonstring data. All produced paragraphs must exactly reproduce the accepted answer.',
+      );
     },
     validateResult(value, input) {
       if (

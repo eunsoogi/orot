@@ -1,9 +1,6 @@
 import type { CustomFood, MealMenuItem } from '@orot/domain';
-import { ScrollView, View } from 'react-native';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppSymbol } from '../layout/AppSymbol';
-import { appColors } from '../layout/appColors';
+import { View } from 'react-native';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppText as Text } from '../layout/AppText';
 import type { MealFoodDestination } from './localMealFoodWrites';
 import { MealFoodDirectPanel } from './MealFoodDirectPanel';
@@ -32,23 +29,19 @@ type Writer = ReturnType<typeof useMealFoodSave>;
 export function MealFoodEditorSheet({
   panel,
   partySize,
-  fromSearch,
   error,
   saving,
   manage,
   persist,
-  close,
   show,
   editNutrition,
 }: {
   panel: MealFoodEditorPanel;
   partySize: number | null;
-  fromSearch: boolean;
   error: string | null;
   saving: boolean;
   manage: Writer['manage'];
   persist: Writer['persist'];
-  close(): void;
   show(panel: MealFoodEditorPanel): void;
   editNutrition(
     item: MealMenuItem,
@@ -59,34 +52,15 @@ export function MealFoodEditorSheet({
     panel.kind === 'direct'
       ? {
           style: styles.screen,
+          automaticallyAdjustKeyboardInsets: true,
           keyboardShouldPersistTaps: 'handled' as const,
           contentContainerStyle: styles.sheet,
         }
       : { style: styles.searchScreen };
-  const Frame = panel.kind === 'direct' ? ScrollView : View;
+  const Frame = panel.kind === 'direct' ? DietEditorEdgeScrollView : View;
 
   return (
     <Frame {...frame}>
-      <View style={styles.editorNavigation}>
-        <AppButton
-          accessibilityLabel={t(
-            fromSearch ? 'diet.food.backToResults' : 'diet.cancel',
-          )}
-          disabled={saving}
-          leadingContent={
-            <AppSymbol
-              name="chevron.backward"
-              size={15}
-              color={appColors.secondary}
-            />
-          }
-          onPress={close}
-          size="compact"
-          testID="diet-food-editor-back"
-          title={t(fromSearch ? 'diet.food.searchResults' : 'diet.cancel')}
-          variant="text"
-        />
-      </View>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}

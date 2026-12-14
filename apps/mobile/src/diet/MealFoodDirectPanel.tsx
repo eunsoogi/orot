@@ -5,11 +5,13 @@ import {
   type MealNutrientKey,
 } from '@orot/domain';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
+import { MealFoodInlineNumber } from './MealFoodInlineNumber';
 import { mealFoodUnitLabel } from './mealFoodDisplay';
 import { manualFoodEntry, type ManualFoodFields } from './mealFoodManualEntry';
 import { mealFoodStyles as styles } from './mealFoodStyles';
@@ -58,13 +60,23 @@ export function MealFoodDirectPanel({
     maxLength: number,
     decimal = false,
   ) {
+    if (decimal) {
+      return (
+        <MealFoodInlineNumber
+          key={label}
+          label={label}
+          value={text}
+          saving={saving}
+          onChangeText={change}
+        />
+      );
+    }
     return (
       <View key={label}>
-        <Text style={styles.secondary}>{label}</Text>
+        <Text style={appTypography.subheadStrong}>{label}</Text>
         <TextInput
           accessibilityLabel={label}
           editable={!saving}
-          keyboardType={decimal ? 'decimal-pad' : 'default'}
           style={styles.input}
           value={text}
           onChangeText={change}
@@ -92,58 +104,62 @@ export function MealFoodDirectPanel({
 
   return (
     <>
-      <Text accessibilityRole="header" style={appTypography.title3}>
-        {t(
-          editingSnapshot
-            ? 'diet.food.editNutrition'
-            : original
-              ? 'diet.food.editCustom'
-              : 'diet.food.direct',
-        )}
-      </Text>
+      {editingSnapshot || original ? (
+        <Text accessibilityRole="header" style={appTypography.title3}>
+          {t(
+            editingSnapshot
+              ? 'diet.food.editNutrition'
+              : 'diet.food.editCustom',
+          )}
+        </Text>
+      ) : null}
       {input(
         t('diet.food.name'),
         fields.name,
         next => setFields(previous => ({ ...previous, name: next })),
         MEAL_LIMITS.menuNameLength,
       )}
-      {input(
-        t('diet.food.servingLabel'),
-        fields.servingLabel,
-        next => setFields(previous => ({ ...previous, servingLabel: next })),
-        30,
-      )}
-      {input(
-        t('diet.food.servingWeight'),
-        fields.servingAmount,
-        next => setFields(previous => ({ ...previous, servingAmount: next })),
-        12,
-        true,
-      )}
-      <View style={styles.wrap}>
-        {(['g', 'ml'] as const).map(unit => (
-          <AppButton
-            accessibilityState={{ selected: fields.servingUnit === unit }}
-            disabled={saving}
-            key={unit}
-            onPress={() =>
-              setFields(previous => ({ ...previous, servingUnit: unit }))
-            }
-            title={mealFoodUnitLabel(unit)}
-            variant={fields.servingUnit === unit ? 'primary' : 'secondary'}
-          />
-        ))}
-      </View>
-      {firstNutrients.map(nutrientInput)}
-      <AppButton
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded(previous => !previous)}
-        title={t(
-          expanded ? 'diet.food.fewerNutrients' : 'diet.food.extraNutrients',
+      <View style={manualStyles.group}>
+        {input(
+          t('diet.food.servingLabel'),
+          fields.servingLabel,
+          next => setFields(previous => ({ ...previous, servingLabel: next })),
+          30,
         )}
-        variant="text"
-      />
-      {expanded ? MEAL_NUTRIENT_KEYS.slice(4).map(nutrientInput) : null}
+        {input(
+          t('diet.food.servingWeight'),
+          fields.servingAmount,
+          next => setFields(previous => ({ ...previous, servingAmount: next })),
+          12,
+          true,
+        )}
+        <View style={styles.wrap}>
+          {(['g', 'ml'] as const).map(unit => (
+            <AppButton
+              accessibilityState={{ selected: fields.servingUnit === unit }}
+              disabled={saving}
+              key={unit}
+              onPress={() =>
+                setFields(previous => ({ ...previous, servingUnit: unit }))
+              }
+              title={mealFoodUnitLabel(unit)}
+              variant={fields.servingUnit === unit ? 'primary' : 'secondary'}
+            />
+          ))}
+        </View>
+      </View>
+      <View style={manualStyles.group}>
+        {firstNutrients.map(nutrientInput)}
+        <AppButton
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(previous => !previous)}
+          title={t(
+            expanded ? 'diet.food.fewerNutrients' : 'diet.food.extraNutrients',
+          )}
+          variant="text"
+        />
+        {expanded ? MEAL_NUTRIENT_KEYS.slice(4).map(nutrientInput) : null}
+      </View>
       {value?.inconsistent ? (
         <Text style={styles.secondary}>{t('diet.food.verifyValues')}</Text>
       ) : null}
@@ -159,14 +175,14 @@ export function MealFoodDirectPanel({
             disabled={saving}
             onPress={() => setKeep(true)}
             title={t('diet.food.keepCustom')}
-            variant={keep ? 'primary' : 'secondary'}
+            variant={keep ? 'secondary' : 'text'}
           />
           <AppButton
             accessibilityState={{ selected: !keep }}
             disabled={saving}
             onPress={() => setKeep(false)}
             title={t('diet.food.thisMealOnly')}
-            variant={keep ? 'secondary' : 'primary'}
+            variant={keep ? 'text' : 'secondary'}
           />
         </View>
       ) : null}
@@ -189,3 +205,7 @@ export function MealFoodDirectPanel({
     </>
   );
 }
+
+const manualStyles = StyleSheet.create({
+  group: { gap: appSpacing.sm, marginTop: appSpacing.md },
+});

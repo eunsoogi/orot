@@ -9,7 +9,7 @@ export const mealFoodSearchStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: appSpacing.sm,
-    borderRadius: appRadii.control,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     minHeight: 44,
     paddingHorizontal: appSpacing.md,

@@ -214,7 +214,7 @@ test('fit the pill for narrow or wide layouts, open the correct Diet date, and h
   expect(await fixture.repository.readMeal(id)).not.toBeNull();
 });
 
-test('renders the same committed menu nutrients in the list, editor and today', async () => {
+test('uses meal totals in the list and retains per-menu values in the editor', async () => {
   const meal = await saveMeal('a', { ...known, portion: 1.5 });
   const stored = await fixture.repository.readMeal(meal.id);
   if (!stored) throw new Error('Expected a persisted meal');
@@ -237,13 +237,12 @@ test('renders the same committed menu nutrients in the list, editor and today', 
     ['fatG', '지방', '- g'],
     ['sugarsG', '당류', '3 g'],
   ]) {
-    const list = within(screen.getByTestId('diet-list-menu-nutrition-0'));
-    expect(
-      list.getByText(`${label} ${value === '- g' ? '—' : value}`),
-    ).toBeVisible();
+    const total = screen.getByTestId(`diet-meal-total-macro-${key}`);
+    expect(within(total).getByText(label)).toBeVisible();
+    expect(within(total).getByText(value)).toBeVisible();
     const cell = screen.getByTestId(`diet-detail-menu-nutrition-0-${key}`);
     expect(within(cell).getByText(value)).toBeVisible();
   }
-  expect(screen.getByTestId('diet-nutrition-meal')).toBeVisible();
+  expect(screen.queryByTestId('diet-list-menu-nutrition-0')).toBeNull();
   expect(await amount('carbohydrateG').findByText('18 g')).toBeVisible();
 });
