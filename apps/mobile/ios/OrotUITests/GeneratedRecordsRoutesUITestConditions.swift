@@ -26,11 +26,15 @@ enum GeneratedRecordsRoutesUITestConditions {
             XCTAssertTrue(UITestConditions.exists(row), app.debugDescription)
             try tap(row, in: app)
             XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "generated-report-detail")))
-            // Match the rendered wording so the read-only template and owning window are both checked.
-            let textPrefix = key.hasPrefix("visit:") ? "next-visit-saved-question-text-" : "generated-report-paragraph-"
-            let prose = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", textPrefix, text)).firstMatch
-            XCTAssertTrue(UITestConditions.exists(prose), app.debugDescription)
-            try RoutesVisibleContentUITestConditions.prose(prose, expected: text, in: app)
+            if key == "summary:synthetic-routes-health-summary" {
+                try assertHealthSummaryText(text, in: app)
+            } else {
+                // Match the rendered wording so the read-only template and owning window are both checked.
+                let textPrefix = key.hasPrefix("visit:") ? "next-visit-saved-question-text-" : "generated-report-paragraph-"
+                let prose = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", textPrefix, text)).firstMatch
+                XCTAssertTrue(UITestConditions.exists(prose), app.debugDescription)
+                try RoutesVisibleContentUITestConditions.prose(prose, expected: text, in: app)
+            }
             assertReadOnly(app)
             _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
             RecordingFixtureUITestConditions.capture(app, "records-\(key.replacingOccurrences(of: ":", with: "-"))-\(suffix)", testCase: testCase)
@@ -57,6 +61,19 @@ enum GeneratedRecordsRoutesUITestConditions {
         }
         try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
+    }
+
+    private static func assertHealthSummaryText(_ expectedBody: String, in app: XCUIApplication) throws {
+        let detail = UITestConditions.element(app, "generated-material-detail")
+        XCTAssertTrue(UITestConditions.exists(detail), app.debugDescription)
+        let title = detail.staticTexts.matching(NSPredicate(format: "label == %@", "내 건강 정보 요약")).firstMatch
+        try RoutesVisibleContentUITestConditions.prose(title, expected: "내 건강 정보 요약", in: app)
+        let content = detail.descendants(matching: .any).matching(identifier: "generated-report-detail").firstMatch
+        let heading = content.staticTexts.matching(NSPredicate(format: "label == %@", "합성 건강 요약")).firstMatch
+        try RoutesVisibleContentUITestConditions.prose(heading, expected: "합성 건강 요약", in: app)
+        // Health Summary uses real section text, not generic report paragraph IDs.
+        let body = content.staticTexts.matching(NSPredicate(format: "label == %@", expectedBody)).firstMatch
+        try RoutesVisibleContentUITestConditions.prose(body, expected: expectedBody, in: app)
     }
 
     private static func revealOverviewTitle(_ app: XCUIApplication) throws {
