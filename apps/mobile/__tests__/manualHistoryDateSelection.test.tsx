@@ -34,6 +34,7 @@ test('dismissal preserves the prior date and Done commits a date-only value', as
     id: 1,
     date: '',
     locale: 'ko-KR',
+    rail: null,
     copy: expect.objectContaining({ title: '기준일', done: '완료' }),
   });
   await fireEvent(anchor(), 'onResult', {

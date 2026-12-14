@@ -1,4 +1,11 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppSymbol } from '../layout/AppSymbol';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../layout/MeasuredModalRail';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { AppText as Text } from '../layout/AppText';
@@ -29,7 +36,24 @@ function titleFor(item: CalendarMonthDisplayEvent) {
 }
 
 /** The sheet previews current event data; only the explicit action starts the existing guarded draft. */
-export function ScheduleEventSheet({
+export function ScheduleEventSheet(props: ScheduleEventSheetProps) {
+  const { fullWindow, modalProps } = useMeasuredModalPresentation();
+  return (
+    <NavigationModal
+      visible
+      {...modalProps}
+      allowSwipeDismissal={!fullWindow}
+      onRequestClose={props.close}
+      testID="schedule-event-sheet"
+    >
+      <MeasuredModalGeometry>
+        <ScheduleEventSheetBody {...props} fullWindow={fullWindow} />
+      </MeasuredModalGeometry>
+    </NavigationModal>
+  );
+}
+
+function ScheduleEventSheetBody({
   date,
   event,
   items,
@@ -39,33 +63,42 @@ export function ScheduleEventSheet({
   close,
   open,
   select,
-}: ScheduleEventSheetProps) {
+  fullWindow,
+}: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
+  const insets = useSafeAreaInsets();
+  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const closeControl = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={navigationText.close.accessibilityLabel}
+      style={[styles.close, rail?.control]}
+      onPress={close}
+      testID="schedule-event-sheet-close"
+    >
+      {fullWindow ? (
+        <AppSymbol name="xmark" size={20} />
+      ) : (
+        <View accessible={false} pointerEvents="none" style={styles.grabber} />
+      )}
+    </Pressable>
+  );
   return (
-    <NavigationModal
-      visible
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
-      onRequestClose={close}
-      testID="schedule-event-sheet"
+    <View
+      style={styles.shell}
+      accessibilityViewIsModal
+      onAccessibilityEscape={close}
     >
       <View
-        style={styles.shell}
-        accessibilityViewIsModal
-        onAccessibilityEscape={close}
+        style={[
+          styles.shell,
+          fullWindow && {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+          },
+          rail?.content,
+        ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={navigationText.close.accessibilityLabel}
-          style={styles.close}
-          onPress={close}
-          testID="schedule-event-sheet-close"
-        >
-          <View
-            accessible={false}
-            pointerEvents="none"
-            style={styles.grabber}
-          />
-        </Pressable>
+        {!rail && closeControl}
         <ScrollView contentContainerStyle={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>
             {event ? titleFor(event) : formatCalendarDate(date)}
@@ -114,7 +147,8 @@ export function ScheduleEventSheet({
           )}
         </ScrollView>
       </View>
-    </NavigationModal>
+      {rail && closeControl}
+    </View>
   );
 }
 

@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import { reportConversationA2UIPublicDecision } from './conversationA2UIFinalDiagnostic';
 import type {
   EvidenceReference,
@@ -46,23 +47,13 @@ export function withPublicWebConversationLayout(
       const schema =
         previous.createResultSchema?.(input, jsonPrompt) ??
         previous.resultSchema;
-      if (!allowsOrdinaryA2UI(input) || !isObject(schema.properties))
-        return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' When the answer benefits from an actual native layout, return its frames instead of merely drawing tabs or controls with text. For Tabs put each literal tab title, followed by that panel’s text lines, in the accepted answer in the same order. Ordinary replies grounded only in supplied public-web sources also support read-only layout (such as Tabs containing Lists); keep exact citations in the result envelope, not the surface. Use whole literal answer lines, not added styling or rewritten items. The app adds the public-web disclosure.',
-          },
-        },
-      };
+      if (!allowsOrdinaryA2UI(input)) return schema;
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' When the answer benefits from an actual native layout, return its frames instead of merely drawing tabs or controls with text. For Tabs put each literal tab title, followed by that panel’s text lines, in the accepted answer in the same order. Ordinary replies grounded only in supplied public-web sources also support read-only layout (such as Tabs containing Lists); keep exact citations in the result envelope, not the surface. Use whole literal answer lines, not added styling or rewritten items. The app adds the public-web disclosure.',
+      );
     },
     validateResult(value, input) {
       const result = previous.validateResult(value, input);

@@ -1,5 +1,5 @@
 import { MEAL_NUTRIENT_KEYS, type MealNutrientKey } from './mealNutrients';
-import type { MealMenuItem } from './meals';
+import { MEAL_LIMITS, type MealMenuItem } from './meals';
 
 /**
  * Nutrition totals for a meal or a day. Each nutrient is counted on its own:
@@ -27,10 +27,37 @@ export type MealNutritionTotals = {
   readonly includesAiEstimate: boolean;
 };
 
+/**
+ * Recover the exact personal share only when its group inputs explain the
+ * rounded stored portion. Direct edits and inconsistent legacy rows keep
+ * their stored portion as the source of truth.
+ */
+export function effectiveMealPortion(
+  item: Pick<MealMenuItem, 'portion' | 'sharePeople' | 'shareTotal'>,
+): number {
+  const { portion, sharePeople, shareTotal } = item;
+  if (
+    sharePeople === null ||
+    !Number.isInteger(sharePeople) ||
+    sharePeople < 2 ||
+    sharePeople > MEAL_LIMITS.partySizeMaximum ||
+    shareTotal === null ||
+    !Number.isFinite(shareTotal) ||
+    shareTotal <= 0 ||
+    shareTotal > 100 ||
+    portion < MEAL_LIMITS.portionMinimum ||
+    portion > MEAL_LIMITS.portionMaximum
+  ) {
+    return portion;
+  }
+  const exact = shareTotal / sharePeople;
+  return Math.round(exact * 100) / 100 === portion ? exact : portion;
+}
+
 /** What one person ate of one food: the per-serving snapshot times the portion. */
 export function eatenNutrientValue(item: MealMenuItem, key: MealNutrientKey): number | null {
   const perServing = item.nutrientsPerServing[key];
-  return perServing === null ? null : perServing * item.portion;
+  return perServing === null ? null : perServing * effectiveMealPortion(item);
 }
 
 /**

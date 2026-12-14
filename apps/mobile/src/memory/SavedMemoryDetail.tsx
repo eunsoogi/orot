@@ -19,6 +19,7 @@ import {
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { useSavedMemories, type SavedMemory } from './useSavedMemories';
@@ -99,7 +100,7 @@ export function SavedMemoryDetail({
   );
   return (
     <View
-      style={[styles.section, styles.detail, styles.readingDetail]}
+      style={[reportReadingLayout.column, styles.readingDetail]}
       testID="saved-memory-detail"
     >
       {(!row || !isHistoryMemory(row)) && <ReadOnlyMemoryNavigation />}
