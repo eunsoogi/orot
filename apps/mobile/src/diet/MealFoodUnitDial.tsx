@@ -150,7 +150,7 @@ export function MealFoodUnitDial({
   return (
     <Pressable
       {...adjustable}
-      disabled={!ready}}
+      disabled={!ready}
       onPress={() => choose((index + 1) % options.length)}
       style={styles.suffix}
       testID="diet-food-unit-dial"
