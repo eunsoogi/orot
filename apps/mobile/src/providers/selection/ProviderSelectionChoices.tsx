@@ -8,6 +8,7 @@ import { AdaptiveColumnsMeasurementRoot } from '../../layout/AdaptiveColumnsMeas
 import { ProviderCatalogAccount } from './ProviderCatalogAccount';
 import { ApiCatalogAccount } from './ApiCatalogAccount';
 import {
+  apiCatalogConnectionLabel,
   apiCatalogDisplayGroups,
   apiCatalogDisplayNotice,
 } from './apiCatalogDisplay';
@@ -137,8 +138,9 @@ export function ProviderSelectionChoices({
   const apiPanel = (
     group: NonNullable<ProviderSelectionOption['catalogGroup']>,
   ) => {
+    const state = apiKeyCatalog?.states?.[group.id];
     const notice = apiCatalogDisplayNotice(
-      apiKeyCatalog?.states?.[group.id],
+      state,
       readOnly.some(option => option.catalogGroup?.id === group.id),
     );
     return (
@@ -151,11 +153,18 @@ export function ProviderSelectionChoices({
           {group.title}
         </Text>
         <View style={styles.catalogAccount}>
-          {/* A group exists for a vendor with a stored key: its catalog loaded, or a
-            saved choice is shown read-only while the catalog is unavailable. */}
+          {/* A retained API group can still refresh without proving a current connection. */}
           <ApiCatalogAccount
             provider={{ displayName: group.title }}
             connected
+            statusLabel={
+              presentation === 'settings-provider'
+                ? apiCatalogConnectionLabel(
+                    state,
+                    loading || apiKeyCatalog?.refreshing === true,
+                  )
+                : undefined
+            }
             busy={(apiKeyCatalog?.refreshing ?? false) || saving}
             refresh={apiKeyCatalog?.refresh}
             refreshLabel={t('modelSettings.refreshProviderModels', {
