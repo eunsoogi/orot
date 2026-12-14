@@ -1,5 +1,6 @@
 import historicalContracts from '../testSupport/conversationLegacyPayloadContracts.json';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
+import { freshConversationTask } from '../freshConversationTask';
 import { ragConversationTask } from '../task';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import {
@@ -184,17 +185,17 @@ test('fresh ordinary answers lead with facts without changing stored v69 policy 
   expect(prior.systemPrompt).toContain(
     'Explain any missing requested information',
   );
-  expect(ragConversationTask.systemPrompt).toContain(
+  expect(freshConversationTask.systemPrompt).toContain(
     'State observed values, units and scope directly',
   );
-  expect(ragConversationTask.systemPrompt).not.toContain(
+  expect(freshConversationTask.systemPrompt).not.toContain(
     'Explain any missing requested information',
   );
-  expect(ragConversationTask.systemPrompt).toContain(
+  expect(freshConversationTask.systemPrompt).toContain(
     'without comparing the sources or questioning record validity',
   );
   const old = message(prior);
-  const fresh = message(ragConversationTask);
+  const fresh = message(freshConversationTask);
   expect(old.answerRequirements).toContain(phrase);
   expect(fresh.evidence[0].content).toBe(evidence);
   expect(fresh).toEqual(old);

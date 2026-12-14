@@ -1,3 +1,4 @@
+import { freshConversationTask } from './freshConversationTask';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
@@ -21,7 +22,6 @@ import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/de
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { conversationWorkflowContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
-import { ragConversationTask } from './task';
 import type {
   GroundedRagAnswer,
   RagConversationCurrentEvidence,
@@ -137,7 +137,6 @@ export async function runRagConversationTurn(
         context,
         task: withCanonicalHealthPromptWitness(
           bindPossibilityClinicalRelevance(
-            ragConversationTask,
             options.resolveLocalEvidenceIdentity,
           ),
           options.proveCanonicalHealthPromptEvidence,
