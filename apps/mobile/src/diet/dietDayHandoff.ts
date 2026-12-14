@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import {
   subscribeLocalDataClear,
@@ -13,6 +14,7 @@ export type DietDayAdmission = {
   readonly subscribe: (listener: () => void) => () => void;
 };
 type Offer = DietDayAdmission & {
+  readonly adopt: () => boolean;
   readonly repository: DietRepository;
   readonly date: string;
   readonly revision: number;
@@ -43,6 +45,7 @@ export function prepareDietDayOffer(
   if (protection?.isForeground() !== true) return;
   let active = true;
   let proof = false;
+  let adopted = false;
   const stops: (() => void)[] = [];
   const listeners = new Set<() => void>();
   const end = () => {
@@ -64,7 +67,11 @@ export function prepareDietDayOffer(
     else dispose();
   };
   try {
-    subscribe(protection.subscribeToLoss(end));
+    subscribe(protection.subscribeToLoss(end, false));
+    const phase = subscribeToAppStateChanges(status => {
+      if (!adopted && status !== 'active') end();
+    });
+    subscribe(() => phase.remove());
     subscribe(subscribeLocalDataClear(end));
     subscribe(subscribeLocalSourceDeletion(end, 'local'));
     subscribe(
@@ -79,13 +86,13 @@ export function prepareDietDayOffer(
   return {
     end,
     publish(day: DietDay, availability?: Promise<boolean>) {
-      if (!active) return;
+      if (!active || adopted) return;
       const owner = owners.get(day);
       if (!owner?.()) return end();
       const current = () =>
         active &&
         proof &&
-        protection.isForeground() &&
+        (adopted || protection.isForeground()) &&
         session.getState().revision === revision &&
         owner();
       const candidate: Offer = {
@@ -94,6 +101,14 @@ export function prepareDietDayOffer(
         revision,
         day,
         current,
+        adopt() {
+          if (!current()) return false;
+          // An adopted day is presentation, not a pending foreground offer.
+          // Only actual protected-data loss (plus the same source/owner guards)
+          // retires it. The route still gates visibility/actions when covered.
+          adopted = true;
+          return true;
+        },
         end,
         subscribe(listener) {
           if (!active) return () => {};
@@ -133,6 +148,6 @@ export function takeDietDay(
   // Delete the slot once, but the consumer must own the witness and its
   // revocation listeners until its published view leaves or is replaced.
   offered.delete(session);
-  if (offer.current()) return offer;
+  if (offer.adopt()) return offer;
   offer.end();
 }
