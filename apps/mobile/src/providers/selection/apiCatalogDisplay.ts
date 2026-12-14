@@ -42,3 +42,17 @@ export function apiCatalogDisplayNotice(
     return t('modelSettings.apiCatalogSavedUnavailable');
   return undefined;
 }
+
+/** A retained choice or failed catalog is not a current connection witness. */
+export function apiCatalogConnectionLabel(
+  state: ApiKeyCatalogState | undefined,
+  loading: boolean,
+): string {
+  if (state?.status === 'ready') return t('apiKeyCard.connected');
+  if (
+    state?.status === 'disconnected' ||
+    (state?.status === 'failed' && state.kind === 'invalid-key')
+  )
+    return t('apiKeyCard.disconnected');
+  return t(!state && loading ? 'apiKeyCard.checking' : 'apiKeyCard.readFailed');
+}
