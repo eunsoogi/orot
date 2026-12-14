@@ -1,3 +1,4 @@
+import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import type {
   EvidenceSearchTool,
   TaskResponderInput,
@@ -16,11 +17,12 @@ import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEm
 // Keep task policy once. Tool descriptions below specify invocation and input
 // semantics, not output policies already given to the same on-device model.
 const onDeviceSummaryPrompt = [
+  observedRecordAnswerPolicy,
   'Summarize only supplied records in Korean, facts first. Do not diagnose, infer risk or cause, recommend treatment or medication changes, or estimate missing values. Retain relevant urgent safeguards.',
   'Cover all applicable requested topics via local-health-context: symptoms, medications, activity, steps, measurements and sleep. Use one time-zone-aware period; without a requested limit omit days/window. Use local-medical-documents for relevant imports in that period, not public search. Stop tool checks when coverage is complete.',
   'Separate topics and documents (up to eight sections). Preserve exact values, units, times and scopes. Convert times to the display zone or name the source zone. Counts are not amounts; never label steps as occurrences. Compare supplied values only; never sum independent sensors. Separate daily sleep coverage from whole-night totals.',
   'Distinguish confirmed use, registration, prescriptions and completed doses. Keep recorded skips/stops and their periods; missing entries do not imply missed doses or nonuse. Do not invent symptoms or count appointments as observations.',
-  'Give the document title and confirmed exam date (never the import date); state if unknown. Report material search coverage gaps and retrieval, consent or interpretation limits. Incomplete retrieval is not no records.',
+  'Give the document title and confirmed exam date (never the import date); state if unknown. Keep actual retrieval and consent failures distinct from a successful empty result. Omit unproved comparisons and unsupported speculation.',
   'For supported non-symptom-only coverage, use the optional coverage note only if offered, not an empty symptom section. Use exact source IDs in citations, not prose; follow schema selections and report only actual uncertainty and necessary missing facts.',
 ].join(' ');
 
@@ -51,7 +53,7 @@ export function localOnlyHealthSummaryTask(
       // Keep the existing result validator and bound sources.
       systemPrompt: onDevice
         ? onDeviceSummaryPrompt
-        : original.systemPrompt
+        : `${observedRecordAnswerPolicy} ${original.systemPrompt}`
             .replace(
               'For this broad summary prefer local-health-context with detail=summary across all available topics. Omit days/window unless the user requested a narrower period so all available imported history is included. It aggregates the whole period, not a few recent samples. If unavailable, use the personal-record tool with view=health_overview.',
               'Use local-health-context for the requested period. Select one time-zone-aware window or relative period only when requested and keep it across every topic; without a requested period omit days/window to include all available imported history.',

@@ -18,6 +18,9 @@ extension RealtimeVoiceLifecycleTests {
         let marker = ["scope": "selected-live-conversation-local-tools-" + version, "providerId": "openai-live-responses",
                       "recipient": "OpenAI Responses (Live)", "backendModel": base.backendModel, "credentialEpoch": epoch,
                       "generation": response, "grantID": grant, "voiceGeneration": voice]
+        let policyPrefix = "com.orot.mobile.live-conversation-tools-policy."
+        let knownPolicyServices = ["v5", "v4", "v3"].map { policyPrefix + $0 + "." + response }
+        let reviewedPolicyService = policyPrefix + version + "." + response
         let raw = try JSONSerialization.data(withJSONObject: marker)
         XCTAssertEqual(LiveConversationToolsSettingsWitness.decodePolicy(raw, accessibility: kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String), marker)
         XCTAssertNil(LiveConversationToolsSettingsWitness.decodePolicy(raw, accessibility: kSecAttrAccessibleWhenUnlocked as String))
@@ -58,10 +61,10 @@ extension RealtimeVoiceLifecycleTests {
                                                                           }
                                                                       },
                                                                       policy: { service, account in
-                                                                          // Supply only the reviewed version being tested.
-                                                                          guard service == "com.orot.mobile.live-conversation-tools-policy.\(version)." + response
-                                                                          else { return nil }
                                                                           XCTAssertEqual(account, "live-conversation-tools-policy")
+                                                                          XCTAssertTrue(knownPolicyServices.contains(service))
+                                                                          // Supply only the reviewed version being tested.
+                                                                          guard service == reviewedPolicyService else { return nil }
                                                                           markerReads += 1
                                                                           if mode == "lock-after-marker" {
                                                                               protected = false

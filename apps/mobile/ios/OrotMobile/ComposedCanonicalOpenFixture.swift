@@ -30,7 +30,10 @@
                 base: base, key: key,
                 protected: { allowed && !session.protectedBlocked && UIApplication.shared.isProtectedDataAvailable },
                 read: read,
-                policy: { _, _ in session.toolPolicy() },
+                policy: { service, _ in
+                    // Return the synthetic marker only for the policy version recorded in its scope.
+                    session.toolPolicy().flatMap { $0["scope"].map { service.contains(".\($0.suffix(2)).") } == true ? $0 : nil }
+                },
             )
         }
 

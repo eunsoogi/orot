@@ -55,6 +55,7 @@
 		A10941000000000000000003 /* HttpEventStreamModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000003 /* HttpEventStreamModule.m */; };
 		A10941000000000000000002 /* HttpEventStreamModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000002 /* HttpEventStreamModule.swift */; };
 		A10941000000000000000001 /* HttpEventStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000001 /* HttpEventStream.swift */; };
+		A10942000000000000000001 /* LiveContinuationAudioAttribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10942000000000000000001 /* LiveContinuationAudioAttribution.swift */; };
 		AF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift */; };
 		AA6951880050E87283AFD1C0 /* NavigationPageDockGeometryAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */; };
 		4B38B93A2CC33C401A30EB38 /* SavedDocumentNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */; };
@@ -664,6 +665,7 @@
 		B10941000000000000000003 /* HttpEventStreamModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HttpEventStreamModule.m; path = OrotMobile/HttpEventStreamModule.m; sourceTree = "<group>"; };
 		B10941000000000000000002 /* HttpEventStreamModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HttpEventStreamModule.swift; path = OrotMobile/HttpEventStreamModule.swift; sourceTree = "<group>"; };
 		B10941000000000000000001 /* HttpEventStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HttpEventStream.swift; path = OrotMobile/HttpEventStream.swift; sourceTree = "<group>"; };
+		B10942000000000000000001 /* LiveContinuationAudioAttribution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveContinuationAudioAttribution.swift; path = OrotMobile/LiveContinuationAudioAttribution.swift; sourceTree = "<group>"; };
 		BF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModelCatalog.swift; path = OrotMobile/OpenAIProviderModelCatalog.swift; sourceTree = "<group>"; };
 		AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationPageDockGeometryAssertions.swift; sourceTree = "<group>"; };
 		AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SavedDocumentNavigationUITests.swift; sourceTree = "<group>"; };
@@ -1319,6 +1321,7 @@
 				B10941000000000000000003 /* HttpEventStreamModule.m */,
 				B10941000000000000000002 /* HttpEventStreamModule.swift */,
 				B10941000000000000000001 /* HttpEventStream.swift */,
+				B10942000000000000000001 /* LiveContinuationAudioAttribution.swift */,
 				B63F00000000000000000001 /* OpenAIProviderModule.swift */,
 				0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */,
 				0E83A54F7C834AD6BEEF5518 /* CanonicalEncounterStore.mm */,
@@ -2343,6 +2346,7 @@
 				A10941000000000000000003 /* HttpEventStreamModule.m in Sources */,
 				A10941000000000000000002 /* HttpEventStreamModule.swift in Sources */,
 				A10941000000000000000001 /* HttpEventStream.swift in Sources */,
+				A10942000000000000000001 /* LiveContinuationAudioAttribution.swift in Sources */,
 				A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */,
 				0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */,
 				0E83A54F7C834AD6BEEF5508 /* CanonicalEncounterStore.mm in Sources */,

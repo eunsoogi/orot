@@ -148,13 +148,12 @@ extension RealtimeVoiceLifecycleTests {
     }
 }
 
+@MainActor
 extension RealtimeVoiceLifecycleTests {
-    @MainActor
     func testV3LiveToolSettingsRequiresExactProtectedPairedWitness() throws {
         try assertLiveToolSettingsRequiresExactProtectedPairedWitness("v3")
     }
 
-    @MainActor
     func testV4LiveToolSettingsRequiresExactProtectedPairedWitness() throws {
         try assertLiveToolSettingsRequiresExactProtectedPairedWitness("v4")
     }
