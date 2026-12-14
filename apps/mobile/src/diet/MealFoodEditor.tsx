@@ -4,7 +4,6 @@ import { Keyboard, ScrollView, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { appTypography } from '../layout/appTypography';
 import { appSpacing } from '../layout/appSpacing';
@@ -98,12 +97,10 @@ export function MealFoodEditor({
     <MealFoodEditorSheet
       panel={panel}
       partySize={meal.partySize}
-      fromSearch={searchOpen}
       error={error}
       saving={saving}
       manage={manage}
       persist={persist}
-      close={() => show(null)}
       show={show}
       editNutrition={editNutrition}
     />
@@ -145,7 +142,7 @@ export function MealFoodEditor({
           }}
           testID="diet-meal-food-search"
           title={t('diet.food.search')}
-          variant="primary"
+          variant="secondary"
         />
         {photoOption ? (
           <MealDetailPhotoMenuAction
@@ -170,18 +167,21 @@ export function MealFoodEditor({
           presentationStyle="pageSheet"
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
-          {searchOpen ? (
-            <DietEditorSheetSurface
-              title={t('diet.food.search')}
-              glassClose
-              onCancel={() => {
-                if (!pending.current) finish();
-              }}
-              cancelTestID="diet-food-search-close"
-              testID="diet-food-search-surface"
-              cancelDisabled={saving}
-              hideHeader={panel !== null}
-            >
+          <DietEditorSheetSurface
+            glassClose
+            glassBack={Boolean(panel && searchOpen)}
+            onCancel={() => {
+              if (pending.current) return;
+              if (panel && searchOpen) show(null);
+              else finish();
+            }}
+            cancelTestID={
+              panel ? 'diet-food-editor-back' : 'diet-food-search-close'
+            }
+            testID="diet-food-search-surface"
+            cancelDisabled={saving}
+          >
+            {searchOpen ? (
               <ScrollView
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
@@ -232,13 +232,9 @@ export function MealFoodEditor({
                   }}
                 />
               </ScrollView>
-              {editorSheet}
-            </DietEditorSheetSurface>
-          ) : (
-            <SafeAreaView style={styles.searchScreen}>
-              {editorSheet}
-            </SafeAreaView>
-          )}
+            ) : null}
+            {editorSheet}
+          </DietEditorSheetSurface>
         </NavigationModal>
       ) : null}
     </View>

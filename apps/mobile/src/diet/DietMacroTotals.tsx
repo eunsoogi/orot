@@ -26,6 +26,7 @@ export function DietMacroTotals({
   describeMissing = false,
   showEnergy = false,
   showSodium = false,
+  showNotes = true,
   compact = false,
 }: {
   readonly totals: MealNutritionTotals | null;
@@ -33,6 +34,7 @@ export function DietMacroTotals({
   readonly describeMissing?: boolean;
   readonly showEnergy?: boolean;
   readonly showSodium?: boolean;
+  readonly showNotes?: boolean;
   readonly compact?: boolean;
 }) {
   const keys: (keyof typeof labels)[] = [...dietMacroKeys];
@@ -72,12 +74,13 @@ export function DietMacroTotals({
               {nutrient.amount ?? '-'}{' '}
               <AppText style={styles.label}>{nutrient.unit}</AppText>
             </AppText>
-            {nutrient.coverage.map(note => (
-              <AppText key={note} style={styles.note}>
-                {note}
-              </AppText>
-            ))}
-            {nutrient.estimated ? (
+            {showNotes &&
+              nutrient.coverage.map(note => (
+                <AppText key={note} style={styles.note}>
+                  {note}
+                </AppText>
+              ))}
+            {showNotes && nutrient.estimated ? (
               <AppText style={styles.note}>
                 {t('diet.overview.estimated')}
               </AppText>
@@ -93,12 +96,19 @@ const styles = StyleSheet.create({
   nutrients: {
     flexGrow: 1,
     flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: appSpacing.sm,
   },
-  nutrient: { flexGrow: 1, gap: appSpacing.xs },
+  nutrient: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '100%',
+    gap: appSpacing.xs,
+  },
   compactNutrients: { justifyContent: 'flex-start', columnGap: appSpacing.md },
   compactCell: { flexGrow: 0, gap: appSpacing.micro },
   label: { ...appTypography.subhead, color: appColors.secondary },

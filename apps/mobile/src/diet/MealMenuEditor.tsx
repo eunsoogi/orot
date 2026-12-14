@@ -4,11 +4,12 @@ import {
   type MealEntry,
   type MealMenuItem,
 } from '@orot/domain';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
+import { SettingsNotificationDivider } from '../routes/SettingsNotificationDivider';
 import { appColors } from '../layout/appColors';
 import {
   removeMenuItem,
@@ -16,7 +17,6 @@ import {
   type MenuEditError,
 } from './mealEdits';
 import { DietMacroTotals } from './DietMacroTotals';
-import { dietMacroKeys } from './dietNutrientPresentation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appTypography } from '../layout/appTypography';
 import { mealFoodEnergyLabel } from './mealFoodDisplay';
@@ -69,113 +69,107 @@ export function MealMenuEditor({
       ) : null}
       {meal.menuItems.map((item, index) => {
         const totals = mealNutritionTotals([item]);
-        const hasNutrition =
-          totals &&
-          ([...dietMacroKeys, 'energyKcal', 'sodiumMg'] as const).some(
-            key => totals[key].value !== null,
-          );
         return (
-          <View
-            key={`${index}-${item.name}-${resets}`}
-            style={styles.item}
-            testID={`diet-meal-menu-row-${index}`}
-          >
-            <View style={styles.row}>
-              <View style={styles.copy}>
-                <TextInput
-                  accessibilityLabel={t('diet.detail.menuPlaceholder')}
-                  defaultValue={item.name}
-                  editable={!disabled}
-                  maxLength={MEAL_LIMITS.menuNameLength}
-                  onEndEditing={event =>
-                    apply(
-                      renameMenuItem(
-                        meal,
-                        index,
-                        event.nativeEvent.text,
-                        now(),
-                      ),
-                    )
-                      .then(saved => saved || setResets(count => count + 1))
-                      .catch(() => setResets(count => count + 1))
-                  }
-                  style={styles.input}
-                  testID={`diet-meal-menu-item-${index}`}
-                />
-                {onEditFood ? (
-                  <Pressable
-                    accessibilityRole="button"
+          <Fragment key={`${index}-${item.name}-${resets}`}>
+            {index > 0 ? (
+              <SettingsNotificationDivider testID="diet-meal-menu-separator" />
+            ) : null}
+            <View style={styles.item} testID={`diet-meal-menu-row-${index}`}>
+              <Text style={styles.servingValue}>
+                {t('diet.detail.menuEditName')}
+              </Text>
+              <View style={styles.row}>
+                <View style={styles.copy}>
+                  <TextInput
+                    accessibilityLabel={t('diet.detail.menuEditName')}
                     accessibilityState={{ disabled }}
-                    accessibilityLabel={t('diet.food.editPortionLabel', {
-                      name: item.name,
-                      portion: t('diet.food.portionCount', {
-                        portion: item.portion,
-                      }),
-                      energy: mealFoodEnergyLabel(item, true),
-                    })}
-                    disabled={disabled}
-                    onPress={() => onEditFood(item, index)}
-                    style={({ pressed }) => [
-                      styles.serving,
-                      (pressed || disabled) && styles.dimmed,
-                    ]}
-                    testID={`diet-meal-menu-serving-${index}`}
-                  >
-                    <Text style={styles.servingValue}>
-                      {t('diet.food.portionCount', { portion: item.portion })}
-                    </Text>
-                    <View pointerEvents="none" accessibilityElementsHidden>
-                      <AppSymbol
-                        name="chevron.forward"
-                        color={appColors.secondary}
-                        size={12}
-                      />
-                    </View>
-                  </Pressable>
-                ) : null}
-              </View>
-              <Pressable
-                accessibilityLabel={t('diet.detail.menuRemove', {
-                  name: item.name,
-                })}
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                disabled={disabled}
-                onPress={() =>
-                  apply(removeMenuItem(meal, index, now())).catch(
-                    () => undefined,
-                  )
-                }
-                style={({ pressed }) => [
-                  styles.remove,
-                  (pressed || disabled) && styles.dimmed,
-                ]}
-                testID={`diet-meal-menu-remove-${index}`}
-              >
-                <View pointerEvents="none" accessibilityElementsHidden>
-                  <AppSymbol
-                    name="trash"
-                    color={appColors.secondary}
-                    size={16}
+                    defaultValue={item.name}
+                    editable={!disabled}
+                    maxLength={MEAL_LIMITS.menuNameLength}
+                    onEndEditing={event =>
+                      apply(
+                        renameMenuItem(
+                          meal,
+                          index,
+                          event.nativeEvent.text,
+                          now(),
+                        ),
+                      )
+                        .then(saved => saved || setResets(count => count + 1))
+                        .catch(() => setResets(count => count + 1))
+                    }
+                    style={styles.input}
+                    testID={`diet-meal-menu-item-${index}`}
                   />
+                  {onEditFood ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled }}
+                      accessibilityLabel={t('diet.food.editPortionLabel', {
+                        name: item.name,
+                        portion: t('diet.food.portionCount', {
+                          portion: item.portion,
+                        }),
+                        energy: mealFoodEnergyLabel(item, true),
+                      })}
+                      disabled={disabled}
+                      onPress={() => onEditFood(item, index)}
+                      style={({ pressed }) => [
+                        styles.serving,
+                        (pressed || disabled) && styles.dimmed,
+                      ]}
+                      testID={`diet-meal-menu-serving-${index}`}
+                    >
+                      <Text style={styles.servingValue}>
+                        {t('diet.food.portionCount', { portion: item.portion })}
+                      </Text>
+                      <View pointerEvents="none" accessibilityElementsHidden>
+                        <AppSymbol
+                          name="chevron.forward"
+                          color={appColors.secondary}
+                          size={12}
+                        />
+                      </View>
+                    </Pressable>
+                  ) : null}
                 </View>
-              </Pressable>
-            </View>
-            {hasNutrition ? (
+                <Pressable
+                  accessibilityLabel={t('diet.detail.menuRemove', {
+                    name: item.name,
+                  })}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() =>
+                    apply(removeMenuItem(meal, index, now())).catch(
+                      () => undefined,
+                    )
+                  }
+                  style={({ pressed }) => [
+                    styles.remove,
+                    (pressed || disabled) && styles.dimmed,
+                  ]}
+                  testID={`diet-meal-menu-remove-${index}`}
+                >
+                  <View pointerEvents="none" accessibilityElementsHidden>
+                    <AppSymbol
+                      name="trash"
+                      color={appColors.secondary}
+                      size={16}
+                    />
+                  </View>
+                </Pressable>
+              </View>
               <DietMacroTotals
                 totals={totals}
                 testIDPrefix={`diet-detail-menu-nutrition-${index}`}
                 describeMissing
                 compact
                 showEnergy
-                showSodium={totals?.sodiumMg.value != null}
+                showSodium
               />
-            ) : (
-              <Text style={styles.servingValue}>
-                {t('diet.nutrition.missing')}
-              </Text>
-            )}
-          </View>
+            </View>
+          </Fragment>
         );
       })}
       {full ? (
@@ -209,6 +203,8 @@ const styles = StyleSheet.create({
   },
   input: {
     color: appColors.text,
+    borderBottomColor: appColors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexBasis: 136,
     flexGrow: 1,
     flexShrink: 1,

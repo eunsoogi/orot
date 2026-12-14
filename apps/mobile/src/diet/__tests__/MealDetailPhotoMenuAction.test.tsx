@@ -2,6 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MealDetailPhotoMenuAction } from '../MealDetailPhotoMenuAction';
 import type { DietMenuFindState } from '../useDietMenuFind';
 
+const mockAppearance = { value: { name: '별' } };
+jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
+  useAssistantAppearance: () => mockAppearance,
+}));
+
 const available = { status: 'available', providerName: 'Synthetic' } as const;
 
 test.each<[boolean, DietMenuFindState, RegExp, boolean]>([
@@ -46,8 +51,41 @@ test('an available analysis starts only from the explicit action', async () => {
       onSettings={jest.fn()}
     />,
   );
+  expect(
+    screen.getByRole('button', { name: '별이 사진을 분석해요' }),
+  ).toBeVisible();
   expect(onFind).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('diet-meal-ai-menu'));
   expect(onFind).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('diet-menu-find-hint')).toBeNull();
+});
+
+test('a configured name change updates the CTA without starting analysis', async () => {
+  const onFind = jest.fn();
+  const action = (hasPhotos: boolean) => (
+    <MealDetailPhotoMenuAction
+      disabled={false}
+      hasPhotos={hasPhotos}
+      state={available}
+      onFind={onFind}
+      onSettings={jest.fn()}
+    />
+  );
+  const view = await render(action(false));
+  expect(
+    screen.getByRole('button', { name: '별이 사진을 분석해요' }),
+  ).toBeVisible();
+  mockAppearance.value.name = '보라';
+  try {
+    await view.rerender(action(true));
+    const button = screen.getByRole('button', {
+      name: '보라가 사진을 분석해요',
+    });
+    expect(button).toBeVisible();
+    expect(onFind).not.toHaveBeenCalled();
+    await fireEvent.press(button);
+    expect(onFind).toHaveBeenCalledTimes(1);
+  } finally {
+    mockAppearance.value.name = '별';
+  }
 });

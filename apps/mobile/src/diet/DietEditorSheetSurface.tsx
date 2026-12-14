@@ -16,7 +16,8 @@ import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
 
 type Props = {
-  readonly title: string;
+  readonly title?: string;
+  readonly glassBack?: boolean;
   readonly onCancel: () => void;
   readonly cancelTestID: string;
   readonly cancelDisabled?: boolean;
@@ -53,6 +54,7 @@ function DietEditorSheetStage({
   testID,
   trailingAction,
   glassClose = false,
+  glassBack = false,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
@@ -63,6 +65,7 @@ function DietEditorSheetStage({
   const rail = glassClose && !hideHeader ? observedRail : undefined;
   const close = glassClose ? (
     <DietFoodSearchClose
+      back={glassBack}
       close={onCancel}
       disabled={cancelDisabled}
       testID={cancelTestID}
@@ -72,14 +75,14 @@ function DietEditorSheetStage({
   // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
-  const heading = (
+  const heading = title ? (
     <AppText
       accessibilityRole="header"
       style={[styles.title, !stacked && styles.titleInline]}
     >
       {title}
     </AppText>
-  );
+  ) : null;
   const cancel = (
     <AppButton
       disabled={cancelDisabled}
@@ -135,14 +138,14 @@ function DietEditorSheetStage({
               }
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (
+              {!hideHeader && (!rail || heading || trailingAction) && (
                 <View style={styles.header}>
                   {stacked && heading}
                   <View style={styles.actions}>
                     {glassClose ? (rail ? null : close) : cancel}
                     {!stacked && heading}
                     {trailingAction ??
-                      (!stacked && !rail && (
+                      (heading && !stacked && !rail && (
                         <View
                           style={
                             glassClose ? styles.glassSpacer : styles.spacer

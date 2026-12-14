@@ -12,10 +12,9 @@ import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
 import {
-  MealCardMenuNutrition,
+  MealCardMenuPills,
   mealCardMenuAccessibilityLabel,
-  projectMealCardMenu,
-} from './MealCardMenuNutrition';
+} from './MealCardMenuPills';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
 import { MealCardMedia } from './SavedMealCardPhotos';
@@ -24,26 +23,26 @@ import type { MealCardSelection } from './useDietExportSelection';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
-import { dietMacroKeys, dietNutrientSummary } from './DietNutritionSummary';
+import {
+  DietNutritionSummary,
+  dietMacroKeys,
+  dietNutrientPresentation,
+} from './DietNutritionSummary';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
-export function mealCardAccessibilityLabel(
-  { meal, photos }: StoredMeal,
-  total = mealNutritionTotals(meal.menuItems),
-  menu = projectMealCardMenu(meal.menuItems),
-): string {
-  const items = menu
+export function mealCardAccessibilityLabel({
+  meal,
+  photos,
+}: StoredMeal): string {
+  const items = meal.menuItems
     .slice(0, MEAL_LIMITS.menuItemsPerMeal)
     .map(mealCardMenuAccessibilityLabel)
     .join('; ');
-  const energy = total
-    ? dietNutrientSummary('energyKcal', total.energyKcal)
-    : null;
   return t('diet.card.accessibility', {
     slot: slotLabel(meal.slot),
     time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),
     menu: items ? `, ${items}` : '',
-    energy: energy ? `, ${energy}` : '',
+    energy: '',
     party:
       meal.partySize === null
         ? ''
@@ -92,18 +91,14 @@ export function MealCard({
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const totals = mealNutritionTotals(meal.menuItems);
-  const menu = projectMealCardMenu(meal.menuItems);
-  const label = [
-    mealCardAccessibilityLabel(stored, totals, menu),
-    selection?.reason,
-  ];
+  const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   if (totals)
     label.push(
-      dietMacroKeys
-        .map(
-          key =>
-            `${t(`diet.nutrition.${key}`)} ${dietNutrientSummary(key, totals[key])}`,
-        )
+      ([...dietMacroKeys, 'energyKcal', 'sodiumMg'] as const)
+        .map(key => {
+          const { amount, unit } = dietNutrientPresentation(key, totals[key]);
+          return `${t(`diet.nutrition.${key}`)} ${amount === null ? t('diet.nutrition.missing') : `${amount} ${unit}`}`;
+        })
         .join(', '),
     );
   const cardDisabled =
@@ -218,6 +213,7 @@ export function MealCard({
               <Text style={styles.partyText}>{party}</Text>
             </View>
           ) : null}
+          <MealCardMenuPills items={meal.menuItems} />
           {selection ? (
             <View pointerEvents="none" style={styles.check}>
               <CheckboxIndicator
@@ -232,7 +228,7 @@ export function MealCard({
         {selection?.reason ? (
           <Text style={styles.reason}>{selection.reason}</Text>
         ) : null}
-        <MealCardMenuNutrition items={menu} totals={totals} />
+        <DietNutritionSummary embedded scope="meal" totals={totals} />
       </View>
       {selection?.selected ? (
         <View

@@ -70,20 +70,16 @@ export function DietMenuNutrition({
 export function DietNutritionSummary({
   totals,
   scope,
-  compact = false,
+  embedded = false,
 }: {
   readonly totals: MealNutritionTotals | null;
   readonly scope: 'meal' | 'day';
-  readonly compact?: boolean;
+  readonly embedded?: boolean;
 }) {
   if (!totals) return null;
-  const keys = compact
-    ? dietMacroKeys
-    : (['energyKcal', ...dietMacroKeys] as const);
-
   return (
     <View
-      style={compact ? styles.inline : styles.card}
+      style={embedded ? styles.inline : styles.card}
       testID={`diet-nutrition-${scope}`}
     >
       <Text accessibilityRole="header" style={appTypography.subheadStrong}>
@@ -93,30 +89,14 @@ export function DietNutritionSummary({
             : 'diet.nutrition.dayTotal',
         )}
       </Text>
-      {!compact && scope === 'meal' ? (
-        <DietMacroTotals
-          totals={totals}
-          testIDPrefix="diet-meal-total-macro"
-          describeMissing
-          showEnergy
-          showSodium
-        />
-      ) : (
-        <View style={compact ? styles.macroRows : styles.inline}>
-          {keys.map(key => (
-            <Text
-              key={key}
-              style={compact ? styles.macro : appTypography.subhead}
-            >
-              {t(`diet.nutrition.${key}`)}{' '}
-              {dietNutrientSummary(key, totals[key], totals.mealsWithoutMenu)}
-            </Text>
-          ))}
-        </View>
-      )}
-      {compact ? null : (
-        <Text style={styles.reference}>{t('diet.nutrition.reference')}</Text>
-      )}
+      <DietMacroTotals
+        totals={totals}
+        testIDPrefix={`diet-${scope}-total-macro`}
+        describeMissing
+        showEnergy
+        showSodium
+        showNotes={scope === 'meal' && !embedded}
+      />
     </View>
   );
 }
@@ -136,5 +116,4 @@ const styles = StyleSheet.create({
     rowGap: appSpacing.xs,
   },
   macro: { ...appTypography.footnote, color: appColors.secondary },
-  reference: { ...appTypography.footnote, color: appColors.secondary },
 });
