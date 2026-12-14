@@ -74,8 +74,7 @@ export async function readStartupOverviewReports(
     value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
   );
   if (checked.status === 'none') {
-    const current = () =>
-      !signal.aborted && input.isCurrentDatabase(database);
+    const current = () => !signal.aborted && input.isCurrentDatabase(database);
     const retireNone = () => {
       checked.retire();
       dispose();
