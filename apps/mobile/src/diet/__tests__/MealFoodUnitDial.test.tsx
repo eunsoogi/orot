@@ -29,7 +29,13 @@ test('native wheel is already in the suffix and emits only current bounded chang
   const view = await render(
     <MealFoodUnitDial options={options} value="ml" onChange={onChange} />,
   );
-  const wheel = screen.getByTestId('diet-food-unit-wheel');
+  const wheel = screen.getByTestId('diet-food-unit-wheel', {
+    includeHiddenElements: true,
+  });
+  expect(screen.getByText('mL', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByRole('adjustable')).toHaveProp('accessibilityValue', {
+    text: 'mL',
+  });
   expect(wheel).toHaveProp('inlineDisplay', true);
   expect(wheel.props.labels).toEqual(['인분', 'mL']);
   expect(wheel.props.initialIndex).toBe(1);
@@ -50,7 +56,11 @@ test('native wheel is already in the suffix and emits only current bounded chang
   );
   await act(async () => delayed({ nativeEvent: { index: 0 } }));
   expect(onChange).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId('diet-food-unit-wheel')).toBeNull();
+  expect(
+    screen.queryByTestId('diet-food-unit-wheel', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
 });
 
 test('non-iOS fallback retains direct accessible adjustment without a popup', async () => {
@@ -69,5 +79,29 @@ test('non-iOS fallback retains direct accessible adjustment without a popup', as
   });
   expect(onChange).toHaveBeenCalledTimes(1);
   expect(onChange).toHaveBeenCalledWith('ml');
-  expect(screen.queryByTestId('diet-food-unit-wheel')).toBeNull();
+  expect(
+    screen.queryByTestId('diet-food-unit-wheel', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+});
+
+test('native suffix follows the controlled value and exposes one adjustable action', async () => {
+  const onChange = jest.fn();
+  const view = await render(
+    <MealFoodUnitDial options={options} value="ml" onChange={onChange} />,
+  );
+  const suffix = screen.getByRole('adjustable');
+  await fireEvent(suffix, 'accessibilityAction', {
+    nativeEvent: { actionName: 'decrement' },
+  });
+  expect(onChange).toHaveBeenCalledWith('portion');
+  await view.rerender(
+    <MealFoodUnitDial options={options} value="portion" onChange={onChange} />,
+  );
+  expect(screen.getAllByRole('adjustable')).toHaveLength(1);
+  expect(
+    screen.getByText('인분', { includeHiddenElements: true }),
+  ).toBeTruthy();
+  expect(screen.queryByText('mL', { includeHiddenElements: true })).toBeNull();
 });

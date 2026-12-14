@@ -4,17 +4,18 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 
 export const portionStyles = StyleSheet.create({
-  surface: { flex: 1, minHeight: 0 },
+  surface: { flex: 1, minHeight: 0, backgroundColor: appColors.background },
+  // All cards are consecutive scroll content, including the only Save action.
   scroll: { flex: 1 },
   content: {
     alignSelf: 'center',
     width: '100%',
     maxWidth: 560,
     padding: appSpacing.lg,
-    gap: appSpacing.lg,
+    gap: appSpacing.md,
   },
   group: { gap: appSpacing.sm },
-  amountCard: {
+  card: {
     backgroundColor: appColors.surface,
     borderRadius: appRadii.card,
     padding: appSpacing.md,
@@ -22,12 +23,17 @@ export const portionStyles = StyleSheet.create({
   },
   amountLine: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: appSpacing.sm,
+    backgroundColor: appColors.background,
+    borderRadius: appRadii.control,
+    paddingHorizontal: appSpacing.md,
+    borderWidth: 1,
+    borderColor: appColors.border,
   },
-  amountInput: { minWidth: 76, maxWidth: '100%' },
-  units: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
-  shareGroup: { gap: appSpacing.sm, marginTop: appSpacing.xs },
+  amountInput: { flex: 1, minWidth: 0 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
+  choice: { flexGrow: 1, flexBasis: 44 },
+  measuredChoice: { flexBasis: 60 },
+  largeChoice: { flexBasis: '43%' },
 });

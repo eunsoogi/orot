@@ -13,6 +13,7 @@ import { MealFoodPortionPanel } from '../MealFoodPortionPanel';
 import { MealFoodSearchPanel } from '../MealFoodSearchPanel';
 import type { MealFoodSearchResult } from '../mealFoodSearch';
 import { mealFoodSnapshot } from '../mealFoodSnapshot';
+import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
 
 jest.mock('../localMealFoodSearch', () => ({
   searchLocalMealFoods: jest.fn(),
@@ -94,11 +95,7 @@ test.each([
     expect(
       measuredMealPortion(item, Number(amount), unit === 'ml' ? 'g' : 'ml'),
     ).toBeNull();
-    await fireEvent(
-      screen.getByTestId('diet-food-unit-wheel'),
-      'changeSelection',
-      { nativeEvent: { index: 1 } },
-    );
+    await changeUnit(1);
     expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('100');
     await fireEvent.changeText(screen.getByLabelText('내가 먹은 양'), amount);
     expect(
@@ -203,11 +200,7 @@ test('legacy single-diner sharing survives unit-only Save, but explicit solo cle
       saving={false}
     />,
   );
-  await fireEvent(
-    screen.getByTestId('diet-food-unit-wheel'),
-    'changeSelection',
-    { nativeEvent: { index: 1 } },
-  );
+  await changeUnit(1);
   expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('150');
   await fireEvent.press(screen.getByRole('button', { name: '저장' }));
   expect(onSave).toHaveBeenNthCalledWith(1, item);
@@ -218,4 +211,24 @@ test('legacy single-diner sharing survives unit-only Save, but explicit solo cle
     sharePeople: null,
     shareTotal: null,
   });
+});
+
+test('measured presets state their unit and use the exact visible quantity', async () => {
+  await render(
+    <MealFoodPortionPanel
+      item={rawFood('녹차', '299 mL', 2)}
+      partySize={null}
+      onSave={jest.fn()}
+      saving={false}
+    />,
+  );
+  await changeUnit(1);
+  for (const value of [100, 200, 300, 400])
+    expect(screen.getByText(`${value} mL`)).toBeVisible();
+  const preset = screen.getByRole('button', { name: '400 밀리리터' });
+  await fireEvent.press(preset);
+  expect(preset).toBeSelected();
+  expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('400');
+  expect(screen.getByRole('header', { name: '영양' })).toBeVisible();
+  expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
 });

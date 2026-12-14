@@ -73,6 +73,7 @@ export const dietNutritionKo = {
   'diet.food.fewerNutrients': '접기',
   'diet.food.invalid': '입력한 이름, 기준량과 영양 정보를 확인해 주세요.',
   'diet.food.verifyValues': '값을 한 번 더 확인해 주세요.',
+  'diet.nutrition.portionPreview': '영양',
   'diet.nutrition.mealTotal': '식사 영양 합계',
   'diet.nutrition.dayTotal': '하루 영양 합계',
   'diet.nutrition.energyKcal': '열량',

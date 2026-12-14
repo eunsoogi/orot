@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type AccessibilityActionEvent,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
@@ -24,12 +30,14 @@ function InlineWheel({
   index,
   height,
   width,
+  label,
   onChange,
 }: {
   options: Props['options'];
   index: number;
   height: number;
   width: number;
+  label: string;
   onChange: (value: MealFoodDialUnit) => void;
 }) {
   const active = useRef(false);
@@ -44,6 +52,8 @@ function InlineWheel({
     <View style={[styles.viewport, { height, width }]}>
       <NativeDietWheel
         inlineDisplay
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         labels={options.map(option => option.label)}
         initialIndex={index}
         wheelLabel={t('diet.food.amountUnitAccessibility')}
@@ -56,12 +66,21 @@ function InlineWheel({
           if (option) onChange(option.value);
         }}
       />
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={styles.selectedUnit}
+        testID="diet-food-unit-selected-label"
+      >
+        <AppText style={styles.unit}>{label}</AppText>
+      </View>
     </View>
   );
 }
 
-/** The iOS wheel is the suffix, not a second screen. UIKit owns its gestures
- * and adjustable accessibility; the fallback exposes the same choices. */
+/** UIKit owns the inline swipe. The controlled value remains visible outside
+ * its clipped rows, and one adjustable element exposes the current value. */
 export function MealFoodUnitDial({
   options,
   value,
@@ -73,6 +92,23 @@ export function MealFoodUnitDial({
   const label = options[index]?.label;
   if (!label) return null;
   const ready = !disabled && options.length > 1;
+  const choose = (next: number) => {
+    const option = ready && options[next];
+    if (option && option.value !== value) onChange(option.value);
+  };
+  const adjustable = {
+    accessibilityLabel: t('diet.food.amountUnitAccessibility'),
+    accessibilityRole: 'adjustable' as const,
+    accessibilityValue: { text: label },
+    accessibilityState: { disabled: !ready },
+    accessibilityActions: ready
+      ? [{ name: 'increment' }, { name: 'decrement' }]
+      : [],
+    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
+      if (nativeEvent.actionName === 'increment') choose(index + 1);
+      if (nativeEvent.actionName === 'decrement') choose(index - 1);
+    },
+  };
   const cue = ready ? (
     <AppSymbol
       name="chevron.up.chevron.down"
@@ -92,37 +128,29 @@ export function MealFoodUnitDial({
       ),
     );
     return (
-      <View style={styles.suffix} testID="diet-food-unit-dial">
+      <View
+        accessible
+        {...adjustable}
+        style={styles.suffix}
+        testID="diet-food-unit-dial"
+      >
         <InlineWheel
           key={JSON.stringify(options)}
           options={options}
           index={index}
           height={height}
           width={width}
+          label={label}
           onChange={onChange}
         />
         <View pointerEvents="none">{cue}</View>
       </View>
     );
   }
-  const choose = (next: number) => {
-    const option = ready && options[next];
-    if (option && option.value !== value) onChange(option.value);
-  };
   return (
     <Pressable
-      accessibilityRole="adjustable"
-      accessibilityLabel={t('diet.food.amountUnitAccessibility')}
-      accessibilityValue={{ text: label }}
-      accessibilityState={{ disabled: !ready }}
-      accessibilityActions={
-        ready ? [{ name: 'increment' }, { name: 'decrement' }] : []
-      }
+      {...adjustable}
       disabled={!ready}
-      onAccessibilityAction={({ nativeEvent }) => {
-        if (nativeEvent.actionName === 'increment') choose(index + 1);
-        if (nativeEvent.actionName === 'decrement') choose(index - 1);
-      }}
       onPress={() => choose((index + 1) % options.length)}
       style={styles.suffix}
       testID="diet-food-unit-dial"
@@ -143,5 +171,14 @@ const styles = StyleSheet.create({
     gap: appSpacing.xs,
   },
   viewport: { overflow: 'hidden' },
+  selectedUnit: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   unit: { ...appTypography.subhead, color: appColors.secondary },
 });

@@ -1,6 +1,11 @@
 import { effectiveMealPortion, type MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { t } from '../i18n';
 import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppButton } from '../layout/AppButton';
@@ -8,12 +13,14 @@ import { AppText as Text } from '../layout/AppText';
 import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
 import { mealFoodUnitLabel } from './mealFoodDisplay';
+import { MealFoodPortionChoice } from './MealFoodPortionChoice';
 import { MealFoodUnitDial } from './MealFoodUnitDial';
 import { MealFoodSharingChoices } from './MealFoodSharingChoices';
 import {
   calculateMealFoodAmount,
   displayMealFoodAmount,
   mealFoodAmountUnits,
+  measuredMealFoodPresets,
   type MealFoodAmountDraft,
   type MealFoodAmountUnit,
 } from './mealFoodPortion';
@@ -23,7 +30,7 @@ import {
   MealFoodPortionNutritionPreview,
 } from './MealFoodPortionFooter';
 
-const presets = [
+const servingPresets = [
   [0.25, '¼'],
   [0.5, '½'],
   [1, '1'],
@@ -43,6 +50,7 @@ export function MealFoodPortionPanel({
   onEditNutrition?(): void;
   saving: boolean;
 }) {
+  const { fontScale } = useWindowDimensions();
   const [unit, setUnit] = useState<MealFoodAmountUnit>('servings');
   const [amount, setAmount] = useState<MealFoodAmountDraft>(() => ({
     text: String(
@@ -69,11 +77,8 @@ export function MealFoodPortionPanel({
       ? t('diet.food.unitServings')
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
-  const calculated = calculateMealFoodAmount(
-    item,
-    amount,
-    people === 1 ? null : people,
-  );
+  const sharedWith = people === 1 ? null : people;
+  const calculated = calculateMealFoodAmount(item, amount, sharedWith);
   const next =
     calculated &&
     !editedQuantity &&
@@ -102,9 +107,20 @@ export function MealFoodPortionPanel({
       ? unitLabel(unit)
       : t(unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams');
   const entered = displayMealFoodAmount(item, amount, unit);
-  const selectedPreset = Number(
-    displayMealFoodAmount(item, amount, 'servings'),
-  );
+  // Presets edit the currently displayed unit, not an approximated serving.
+  const presets =
+    unit === 'servings'
+      ? servingPresets.map(([value, label]) => ({
+          value,
+          label,
+          accessibilityLabel: t('diet.food.portionCount', { portion: value }),
+        }))
+      : measuredMealFoodPresets(item, unit, sharedWith).map(value => ({
+          value,
+          label: `${value} ${unitLabel(unit)}`,
+          accessibilityLabel: `${value} ${spokenUnit}`,
+        }));
+  const selectedPreset = Number(entered.replace(',', '.'));
   const preview = [
     sharing ? t('diet.food.peopleCount', { people }) : t('diet.food.eatAlone'),
     next
@@ -133,19 +149,14 @@ export function MealFoodPortionPanel({
             {item.name}
           </Text>
         </View>
-        <View
-          style={portionStyles.amountCard}
-          testID="diet-food-quantity-controls"
-        >
+        <View style={portionStyles.card} testID="diet-food-quantity-controls">
           <Text accessibilityRole="header" style={appTypography.headline}>
             {amountLabel}
           </Text>
-          <View style={portionStyles.amountLine}>
+          <View style={portionStyles.amountLine} testID="diet-food-amount-bar">
             <View style={portionStyles.amountInput}>
               <MealFoodInlineNumber
                 label={t('diet.food.portion')}
-                hideLabel
-                emphasis
                 value={entered}
                 saving={saving}
                 onChangeText={text => changeAmount({ text, unit })}
@@ -164,24 +175,22 @@ export function MealFoodPortionPanel({
             />
           </View>
           <View style={portionStyles.presets}>
-            {presets.map(([value, label]) => {
+            {presets.map(({ value, label, accessibilityLabel }) => {
               const selected = selectedPreset === value;
               return (
-                <AppButton
+                <MealFoodPortionChoice
                   key={value}
-                  accessibilityLabel={
-                    unit === 'servings'
-                      ? t('diet.food.portionCount', { portion: value })
-                      : `${amountText(value)} ${spokenUnit}`
-                  }
-                  accessibilityState={{ selected }}
+                  accessibilityLabel={accessibilityLabel}
+                  selected={selected}
                   disabled={saving}
-                  onPress={() =>
-                    changeAmount({ text: String(value), unit: 'servings' })
-                  }
-                  size="compact"
-                  title={unit === 'servings' ? label : amountText(value)}
-                  variant={selected ? 'primary' : 'secondary'}
+                  onPress={() => changeAmount({ text: String(value), unit })}
+                  label={label}
+                  variant="preset"
+                  style={[
+                    portionStyles.choice,
+                    unit !== 'servings' && portionStyles.measuredChoice,
+                    fontScale >= 1.5 && portionStyles.largeChoice,
+                  ]}
                 />
               );
             })}
@@ -204,17 +213,17 @@ export function MealFoodPortionPanel({
             variant="text"
           />
         ) : null}
+        <MealFoodPortionFooter
+          personal={personal}
+          spoken={preview}
+          invalid={!next && attempted}
+          saving={saving}
+          onSave={() => {
+            setAttempted(true);
+            if (next) onSave({ ...item, ...next });
+          }}
+        />
       </DietEditorEdgeScrollView>
-      <MealFoodPortionFooter
-        personal={personal}
-        spoken={preview}
-        invalid={!next && attempted}
-        saving={saving}
-        onSave={() => {
-          setAttempted(true);
-          if (next) onSave({ ...item, ...next });
-        }}
-      />
     </KeyboardAvoidingView>
   );
 }
