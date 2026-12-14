@@ -28,12 +28,8 @@ export const NUTRITION_REFERENCE_NUTRIENT_KEYS = [
   'transFatG',
   'cholesterolMg',
 ] as const;
-export type NutritionReferenceNutrientKey =
-  (typeof NUTRITION_REFERENCE_NUTRIENT_KEYS)[number];
-export type NutritionReferenceNutrients = Record<
-  NutritionReferenceNutrientKey,
-  number | null
->;
+export type NutritionReferenceNutrientKey = (typeof NUTRITION_REFERENCE_NUTRIENT_KEYS)[number];
+export type NutritionReferenceNutrients = Record<NutritionReferenceNutrientKey, number | null>;
 
 const NUTRIENT_COLUMNS: Record<NutritionReferenceNutrientKey, string> = {
   energyKcal: 'energy_kcal',
@@ -59,7 +55,7 @@ export type NutritionReferenceFood = {
   name: string;
   representativeName: string | null;
   category: string | null;
-  /** Manufacturer of a processed product; shown beside the name because names repeat across companies. */
+  /** The public source's manufacturer or café operator; distinguishes otherwise identical names. */
   manufacturer: string | null;
   /** The source's own "출처명", shown on the food detail. */
   sourceName: string | null;
@@ -92,15 +88,12 @@ export type NutritionReferenceSearch = {
 };
 
 const KIND_BY_CODE = new Map<number, NutritionReferenceKind>(
-  (Object.keys(NUTRITION_REFERENCE_KINDS) as NutritionReferenceKind[]).map(
-    kind => [NUTRITION_REFERENCE_KINDS[kind], kind],
-  ),
+  (Object.keys(NUTRITION_REFERENCE_KINDS) as NutritionReferenceKind[]).map((kind) => [
+    NUTRITION_REFERENCE_KINDS[kind],
+    kind,
+  ]),
 );
-const INDEX_MODES: readonly NutritionReferenceIndexMode[] = [
-  'none',
-  'trigram',
-  'bigram',
-];
+const INDEX_MODES: readonly NutritionReferenceIndexMode[] = ['none', 'trigram', 'bigram'];
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
@@ -108,9 +101,7 @@ function text(value: unknown): string | null {
 
 /** Stored integer hundredths back to the source unit; SQL NULL stays null. */
 function nutrient(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? value / 100
-    : null;
+  return typeof value === 'number' && Number.isFinite(value) ? value / 100 : null;
 }
 
 function isoDate(value: unknown): string | null {
@@ -128,21 +119,11 @@ export function nutritionReferenceFoodFromRow(
 ): NutritionReferenceFood {
   const kind = KIND_BY_CODE.get(Number(row.kind));
   const match = MATCH_TIERS[Number(row.tier)];
-  if (
-    !kind ||
-    !match ||
-    typeof row.code !== 'string' ||
-    typeof row.name !== 'string'
-  ) {
-    throw new Error(
-      'The nutrition reference database returned an unexpected row.',
-    );
+  if (!kind || !match || typeof row.code !== 'string' || typeof row.name !== 'string') {
+    throw new Error('The nutrition reference database returned an unexpected row.');
   }
   const nutrients = Object.fromEntries(
-    NUTRITION_REFERENCE_NUTRIENT_KEYS.map(key => [
-      key,
-      nutrient(row[NUTRIENT_COLUMNS[key]]),
-    ]),
+    NUTRITION_REFERENCE_NUTRIENT_KEYS.map((key) => [key, nutrient(row[NUTRIENT_COLUMNS[key]])]),
   ) as NutritionReferenceNutrients;
   return {
     code: row.code,
@@ -170,23 +151,14 @@ export async function createNutritionReferenceSearch(
   executor: NutritionReferenceExecutor,
 ): Promise<NutritionReferenceSearch> {
   const { rows } = await executor.execute('SELECT key, value FROM metadata');
-  const metadata = new Map(
-    rows.map(row => [String(row.key), String(row.value)]),
-  );
-  if (
-    Number(metadata.get('schemaVersion')) !== NUTRITION_REFERENCE_SCHEMA_VERSION
-  ) {
-    throw new Error(
-      'The bundled nutrition reference database has an unsupported schema version.',
-    );
+  const metadata = new Map(rows.map((row) => [String(row.key), String(row.value)]));
+  if (Number(metadata.get('schemaVersion')) !== NUTRITION_REFERENCE_SCHEMA_VERSION) {
+    throw new Error('The bundled nutrition reference database has an unsupported schema version.');
   }
   const dataVersion = metadata.get('dataVersion');
-  const indexMode = metadata.get('indexMode') as
-    NutritionReferenceIndexMode | undefined;
+  const indexMode = metadata.get('indexMode') as NutritionReferenceIndexMode | undefined;
   if (!dataVersion || !indexMode || !INDEX_MODES.includes(indexMode)) {
-    throw new Error(
-      'The bundled nutrition reference database is missing its version metadata.',
-    );
+    throw new Error('The bundled nutrition reference database is missing its version metadata.');
   }
   return {
     dataVersion,
@@ -206,9 +178,7 @@ export async function createNutritionReferenceSearch(
       });
       if (!query) return [];
       const result = await executor.execute(query.sql, query.parameters);
-      return result.rows.map(row =>
-        nutritionReferenceFoodFromRow(row, dataVersion),
-      );
+      return result.rows.map((row) => nutritionReferenceFoodFromRow(row, dataVersion));
     },
   };
 }
