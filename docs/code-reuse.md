@@ -38,6 +38,11 @@
 | iOS 테스트 지원                      | `apps/mobile/ios/OrotTestSupport/`                                                                             |                                                                                                                                                                                                           |
 | CI와 품질 스크립트                   | `scripts/ci/`, `scripts/quality/`                                                                              |                                                                                                                                                                                                           |
 
+| 화면 구현 내부 공통 코드 (#3275) | 위치 |
+| --- | --- |
+| A2UI 작업의 동일한 프레임과 단일 화면 표현 | `apps/mobile/src/ragConversation/conversationA2UIFrameDescription.ts`, `conversationA2UISingleSurface.ts` |
+| 접이식 화면의 측정과 기록 추가 액션 표시 | `apps/mobile/src/layout/adaptiveColumnsPresentation.ts`, `RecordsEntryActionContent.tsx` |
+
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.
 - 세로 스크롤을 직접 소유하는 화면은 스크롤 막대를 레일·오른쪽 safe area 바깥 끝에 둡니다. 내비게이션 셸 안이면 `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`을, 셸 밖 단독·전체 화면이면 `SafeAreaLayout`의 `outerScrollIndicator`를 씁니다. 새 스크롤 래퍼를 만들지 않습니다. 계약은 [하단 가장자리 배치](bottom-edge-layout.md#shared-contract)에 있습니다.

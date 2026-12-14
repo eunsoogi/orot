@@ -44,6 +44,25 @@ interface SourceStatistic {
   confidenceLevel: 95;
 }
 
+function bindLiteratureAbstractSource(
+  claim: Record<string, unknown>,
+  items: readonly EvidenceItem[],
+): EvidenceItem | undefined {
+  const matches = items.filter(
+    item =>
+      item.sourceKind === 'external_medical' &&
+      item.sourceId === 'europe-pmc' &&
+      item.evidenceId === claim.evidenceId &&
+      item.sourceRevision === claim.sourceRevision &&
+      item.evidenceRevision === claim.evidenceRevision,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function literatureAbstract(content: string): string | undefined {
+  return content.split('Abstract: ')[1]?.split('\nOriginal source: ')[0];
+}
+
 /** Bind numeric source text only; this does not establish that it is an observed finding. */
 export function validateLiteratureStatistics(
   claims: readonly unknown[],
@@ -54,29 +73,10 @@ export function validateLiteratureStatistics(
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
       return { status: 'invalid' };
     const c = candidate as Record<string, unknown>;
-    const matches = items.filter(
-      item =>
-        item.sourceKind === 'external_medical' &&
-        item.sourceId === 'europe-pmc' &&
-        item.evidenceId === c.evidenceId &&
-        item.sourceRevision === c.sourceRevision &&
-        item.evidenceRevision === c.evidenceRevision,
-    );
-    const source = matches.length === 1 ? matches[0] : undefined;
-    if (
-      !source ||
-      typeof c.span !== 'string' ||
-      !c.span ||
-      !source.content.includes(`Abstract: `) ||
-      !source.content
-        .split('Abstract: ')[1]
-        ?.split('\nOriginal source: ')[0]
-        ?.includes(c.span)
-    )
+    const source = bindLiteratureAbstractSource(c, items);
+    if (!source || typeof c.span !== 'string' || !c.span)
       return { status: 'invalid' };
-    const sourceAbstract = source.content
-      .split('Abstract: ')[1]
-      ?.split('\nOriginal source: ')[0];
+    const sourceAbstract = literatureAbstract(source.content);
     if (!sourceAbstract || !completeStatisticSpan(sourceAbstract, c.span))
       return { status: 'invalid' };
     if (typeof c.value !== 'string' || typeof c.confidenceInterval !== 'string')
@@ -146,18 +146,8 @@ export function renderLiteratureAnswer(
     if (!entry || typeof entry !== 'object' || Array.isArray(entry))
       return undefined;
     const c = entry as Record<string, unknown>;
-    const matches = items.filter(
-      item =>
-        item.sourceKind === 'external_medical' &&
-        item.sourceId === 'europe-pmc' &&
-        item.evidenceId === c.evidenceId &&
-        item.sourceRevision === c.sourceRevision &&
-        item.evidenceRevision === c.evidenceRevision,
-    );
-    const source = matches.length === 1 ? matches[0] : undefined;
-    const abstract = source?.content
-      .split('Abstract: ')[1]
-      ?.split('\nOriginal source: ')[0];
+    const source = bindLiteratureAbstractSource(c, items);
+    const abstract = source && literatureAbstract(source.content);
     if (
       !source ||
       !abstract ||
