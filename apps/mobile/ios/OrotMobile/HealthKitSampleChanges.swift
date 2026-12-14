@@ -161,7 +161,10 @@ extension HealthKitBoundary {
         let arguments = ProcessInfo.processInfo.arguments
         let flags = ["-OROT_PROVIDER_DIAGNOSTICS", "-OROT_DERIVED_HEART_RATE_SHAPE"]
         let isDerived = ["restingHeartRate", "walkingHeartRateAverage"].contains(feature)
-        guard isDerived, flags.allSatisfy(arguments.contains) else { return try samples.map(snapshot) }
+        let formatter = makeISO8601Formatter()
+        guard isDerived, flags.allSatisfy(arguments.contains) else {
+            return try samples.map { try snapshot($0, formatter: formatter) }
+        }
 
         var scalar = 0
         var series = 0
@@ -184,7 +187,7 @@ extension HealthKitBoundary {
                 phase.rawValue, feature, scalar, series, other, serialized, summarized,
             )
         }
-        let results = try samples.map(snapshot)
+        let results = try samples.map { try snapshot($0, formatter: formatter) }
         serialized = results.count
         summarized = results.reduce(into: 0) { count, item in
             if item["heartRateSampleSummary"] != nil {

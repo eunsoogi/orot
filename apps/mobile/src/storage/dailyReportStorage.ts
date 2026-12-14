@@ -15,6 +15,7 @@ import {
   validateDailyReportSave,
 } from './dailyReportLineage';
 import {
+  dailyReportCalendarInvalidated,
   invalidateDailyReportRun,
   invalidDailyReportStatus,
 } from './dailyReportInvalidation';
@@ -217,8 +218,8 @@ export function createDailyReportStorage(
       if (exactHeadAdmitted) {
         checkDailyReportSaveCancellation(signal, options?.current);
         // Only a positively observed different Calendar digest invalidates
-        // the committed exact run. Unavailability withholds live publication,
-        // without poisoning the existing head for a later explicit recheck.
+        // the committed exact run, matching strict lookup. Unavailability
+        // withholds live publication without poisoning a later recheck.
         if (!guard.isCurrent()) {
           const reread = await openReportCalendarGuard(
             refreshedContext ?? initial.context,
@@ -227,7 +228,7 @@ export function createDailyReportStorage(
           );
           if (reread.status === 'ready') reread.guard.dispose();
           checkDailyReportSaveCancellation(signal, options?.current);
-          if (reread.status === 'invalid') {
+          if (dailyReportCalendarInvalidated(reread.status)) {
             await invalidateDailyReportRun(database, input.runId);
             return { status: 'stale' };
           }

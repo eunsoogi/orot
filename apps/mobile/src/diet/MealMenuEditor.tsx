@@ -188,6 +188,9 @@ const styles = StyleSheet.create({
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
   item: { gap: appSpacing.xs, paddingVertical: appSpacing.xs },
   row: {
+    // Draw the input underline across all controls, including when they wrap.
+    borderBottomColor: appColors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'flex-start',
     flexDirection: 'row',
     gap: appSpacing.sm,
@@ -202,8 +205,6 @@ const styles = StyleSheet.create({
   },
   input: {
     color: appColors.text,
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     flexBasis: 136,
     flexGrow: 1,
     flexShrink: 1,

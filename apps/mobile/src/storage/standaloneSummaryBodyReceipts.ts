@@ -86,8 +86,11 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
   );
   await replaceHealthPeriodTrigger(
     tx,
+    // Skip per-row period matching on inserts when no revised standalone summary receipt exists.
     `CREATE TRIGGER IF NOT EXISTS standalone_body_source_reinserted
-    AFTER INSERT ON health_observations BEGIN ${retire(newPeriods)} END`,
+    AFTER INSERT ON health_observations
+    WHEN EXISTS (SELECT 1 FROM standalone_summary_body_receipts WHERE source_revision = 1)
+    BEGIN ${retire(newPeriods)} END`,
   );
   for (const event of ['INSERT', 'UPDATE']) {
     const stalePeriods = `SELECT p.summary_id FROM symptom_summary_periods p

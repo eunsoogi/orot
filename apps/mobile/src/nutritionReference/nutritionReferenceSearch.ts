@@ -59,7 +59,7 @@ export type NutritionReferenceFood = {
   name: string;
   representativeName: string | null;
   category: string | null;
-  /** Manufacturer of a processed product; shown beside the name because names repeat across companies. */
+  /** The public source's manufacturer or café operator; distinguishes otherwise identical names. */
   manufacturer: string | null;
   /** The source's own "출처명", shown on the food detail. */
   sourceName: string | null;
