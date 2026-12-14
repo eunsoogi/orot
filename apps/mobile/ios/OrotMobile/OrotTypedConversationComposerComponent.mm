@@ -36,6 +36,7 @@ using namespace facebook::react;
     BOOL _wantsSubmission;
     BOOL _connected;
     BOOL _connecting;
+    BOOL _connectAfterRefusal;
     BOOL _requiresTypedSubmit;
     uint64_t _windowEpoch;
 #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && TARGET_OS_IOS && !TARGET_OS_SIMULATOR &&                \
@@ -93,6 +94,17 @@ using namespace facebook::react;
 
 - (void)connectSubmission {
     _wantsSubmission = YES;
+#if OROT_LITERT_TYPED_PRODUCT_ADMISSION && TARGET_OS_IOS && !TARGET_OS_SIMULATOR &&                \
+    !TARGET_OS_MACCATALYST
+    if (_delivery && !orot::typed_settings::SurfaceDeliveryCurrent(_delivery)) {
+        // Native unregistration retired this exact generation, not the peer.
+        // Reset its UIKit state before starting the same peer's successor.
+        [self disconnectSubmission];
+    } else if (_connecting) {
+        // The first attempt may not have seen this registration yet.
+        _connectAfterRefusal = YES;
+    }
+#endif
     [self reconcileComposer];
 }
 
@@ -100,7 +112,7 @@ using namespace facebook::react;
 #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && TARGET_OS_IOS && !TARGET_OS_SIMULATOR &&                \
     !TARGET_OS_MACCATALYST
     ++_windowEpoch;
-    _connected = _connecting = NO;
+    _connected = _connecting = _connectAfterRefusal = NO;
     orot::typed_settings::CancelSurfaceDelivery(_delivery);
     _delivery.reset();
     [(ComposerGlassActionView *)self.contentView disconnectTypedSubmit];
@@ -154,14 +166,17 @@ using namespace facebook::react;
               return;
           view->_connected = bound;
           view->_connecting = NO;
-          if (bound)
+          const bool retry = view->_connectAfterRefusal;
+          view->_connectAfterRefusal = NO;
+          if (bound || retry)
               [view reconcileComposer];
         });
 #endif
 }
 
 - (void)publishStockPress {
-    if ((_requiresTypedSubmit && !_connected) || !_eventEmitter)
+    // A refused or retired typed press must not fall through to another model.
+    if (_requiresTypedSubmit || !_eventEmitter)
         return;
     static_cast<const OrotTypedConversationComposerEventEmitter &>(*_eventEmitter)
         .onStockComposerPress({});

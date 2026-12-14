@@ -21,8 +21,10 @@
 
 namespace orot::typed_settings {
 bool BindTypedConversationSubmit(RCTReactNativeFactory *factory, ComposerGlassActionView *composer,
+                                 const std::shared_ptr<SurfaceDelivery> &registration,
                                  RawComposerSubmission receive) {
-    if (![NSThread isMainThread] || !factory || !composer || !receive)
+    if (![NSThread isMainThread] || !factory || !composer || !receive ||
+        !SurfaceDeliveryCurrent(registration))
         return false;
     auto origin = CaptureSurface(factory, composer);
     if (!origin)
@@ -33,14 +35,21 @@ bool BindTypedConversationSubmit(RCTReactNativeFactory *factory, ComposerGlassAc
     if (!execution || ![execution isKindOfClass:NSClassFromString(@"ConversationExecutionModule")])
         return false;
 
+    // Both the mounted registration and native action must still belong to
+    // this press. The action owns its native surface; it does not own consent.
+    auto registered = registration;
     __weak RCTReactNativeFactory *weakFactory = factory;
     __weak ComposerGlassActionView *weakComposer = composer;
     [composer bindTypedSubmitWithExecution:execution
         peerIsCurrent:^BOOL(UIView *view) {
-          return view == weakComposer &&
+          return view == weakComposer && SurfaceDeliveryCurrent(registered) &&
                  SameSurfaceOwner(origin, CaptureSurface(weakFactory, view));
         }
         receive:^(OrotComposerTypedNativeSubmission *_Nullable submission) {
+          if (!SurfaceDeliveryCurrent(registered)) {
+              [submission retire];
+              return;
+          }
           NSData *utf8 = [submission.pressedDraft dataUsingEncoding:NSUTF8StringEncoding
                                                allowLossyConversion:NO];
           if (submission && (!utf8.length || utf8.length > 16 * 1024)) {

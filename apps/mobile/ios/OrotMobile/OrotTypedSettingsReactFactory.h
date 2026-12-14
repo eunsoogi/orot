@@ -43,7 +43,9 @@ using ConversationReceiver =
 bool InstallTypedConversationReceiver(facebook::jsi::Runtime &runtime,
                                       ConversationReceiver receiver);
 bool BindTypedConversationSubmit(RCTReactNativeFactory *_Nullable,
-                                 ComposerGlassActionView *_Nullable, RawComposerSubmission);
+                                 ComposerGlassActionView *_Nullable,
+                                 const std::shared_ptr<SurfaceDelivery> &registration,
+                                 RawComposerSubmission);
 std::shared_ptr<SurfaceDelivery> ConnectTypedComposer(RCTReactNativeFactory *_Nullable factory,
                                                       UIView *_Nullable peer,
                                                       ComposerGlassActionView *_Nullable action,
@@ -70,6 +72,7 @@ bool StageCanonicalGraphResult(const std::shared_ptr<SelectedGraphPublication> &
 bool ConfirmCanonicalGraphReplay(const std::shared_ptr<SelectedGraphPublication> &,
                                  facebook::jsi::Runtime &,
                                  orot::litert::PublicLiteratureWorkerOutcome);
+bool SurfaceDeliveryCurrent(const std::shared_ptr<SurfaceDelivery> &delivery);
 void CancelSurfaceDelivery(const std::shared_ptr<SurfaceDelivery> &delivery);
 
 /// JS supplies a callback address for the mounted node, never an approval.
