@@ -146,6 +146,13 @@ test('excludes retained Overview heart-rate locator kinds from prompt history an
       return { id, createdAt };
     }
     const ordinary = await appendTurn('ordinary-turn', 1, []);
+    const second = { ...fixture.inside, id: 'inside-second' };
+    await fixture.repository.put('health_observation', second);
+    const records = [fixture.inside, second].map(record => ({
+      kind: 'health_observation' as const,
+      id: record.id,
+      revision: fingerprint(record),
+    }));
     const protectedTurns = [];
     for (let i = 0; i < kinds.length; i++) {
       const kind = kinds[i]!;
@@ -173,13 +180,7 @@ test('excludes retained Overview heart-rate locator kinds from prompt history an
               effectiveTime: null,
               reviewState: 'unknown',
             },
-            records: [
-              {
-                kind: 'health_observation',
-                id: fixture.inside.id,
-                revision: fingerprint(fixture.inside),
-              },
-            ],
+            records,
           },
         ]),
       );
