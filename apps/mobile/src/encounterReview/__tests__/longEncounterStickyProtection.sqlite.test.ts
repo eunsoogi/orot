@@ -160,6 +160,12 @@ test('fresh Apple review after foreground return saves when isCurrent fails insi
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
     const stalePending = f.controller.state.pending!;
+    const replies = await Promise.all(
+      f.ordinaryGenerate.mock.results.map(result => {
+        if (result.type !== 'return') throw new Error('Expected model reply.');
+        return result.value;
+      }),
+    );
 
     // Foreground return advances native protection epoch; the old review retires and cannot save.
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
@@ -168,6 +174,9 @@ test('fresh Apple review after foreground return saves when isCurrent fails insi
     expect(await fixture.rows()).toEqual([]);
 
     // Start a fresh review under the new foreground protection epoch.
+    replies.forEach(reply => {
+      f.ordinaryGenerate.mockResolvedValueOnce(reply);
+    });
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
 
