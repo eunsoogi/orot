@@ -24,6 +24,7 @@ const providerTests = [
   'OrotIntegrationTests/HealthIntegrationTests/testAuthorizationScopesAndSyntheticSamplesStayExplicit',
   'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
   'OrotIntegrationTests/HealthIntegrationTests/testSyntheticSleepNormalizationAndAnchorResume',
+  'OrotIntegrationTests/HealthIntegrationTests/testBatchSampleSnapshotMatchesPerSampleSerialization',
 ];
 // Both protected-item checks require Face ID enrollment; the positive case also opens a match prompt.
 const interactiveAuthenticationTests = [
