@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ComponentRef } from 'react';
 import { ScrollView } from 'react-native';
 import { DietDateHeader } from '../DietDateHeader';
 
@@ -34,8 +35,13 @@ test.each(['content-first', 'viewport-first'] as const)(
     await (order === 'content-first' ? content() : width(320));
     expect(scroll).not.toHaveBeenCalled();
     await (order === 'content-first' ? width(320) : content());
-    expect(scroll.mock.lastCall?.[0]?.x).toBeCloseTo(25);
-    expect(scroll.mock.lastCall?.[0]?.animated).toBe(false);
+    const target = {
+      x: 25,
+      animated: false,
+    } satisfies Parameters<ComponentRef<typeof ScrollView>['scrollTo']>[0];
+    expect(scroll.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ ...target, x: expect.closeTo(target.x) }),
+    );
     await view.rerender(header('2026-12-14'));
     expect(scroll).toHaveBeenLastCalledWith({ x: 0, animated: false });
     await view.rerender(header('2026-12-18'));
