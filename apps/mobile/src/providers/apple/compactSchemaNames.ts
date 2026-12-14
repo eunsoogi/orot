@@ -78,6 +78,7 @@ export function createCompactSchemaNames() {
 
 function omitDescription(schema: AppleNativeSchema): AppleNativeSchema {
   if (!('description' in schema)) return schema;
-  const { description: _, ...rest } = schema;
-  return rest as AppleNativeSchema;
+  const copy: Record<string, unknown> = { ...schema };
+  delete copy.description;
+  return copy as unknown as AppleNativeSchema;
 }

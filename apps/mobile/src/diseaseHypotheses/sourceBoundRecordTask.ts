@@ -49,7 +49,8 @@ function omitProseOutputInstructions(
         !Array.isArray(parsed.records)
       )
         return message;
-      const { outputInstructions: _, ...rest } = parsed;
+      const rest = { ...parsed };
+      delete rest.outputInstructions;
       return { ...message, content: JSON.stringify(rest) };
     } catch {
       return message;

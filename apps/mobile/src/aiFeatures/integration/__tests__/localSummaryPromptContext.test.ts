@@ -79,8 +79,13 @@ test('only rewrites on-device tool descriptions, not scope, schema or call ports
 test('omits prose outputInstructions and repeated selector boilerplate on source-bound Apple summary turns', () => {
   const task = localOnlyHealthSummaryTask(APPLE_PROVIDER_ID);
   const evidenceItem = {
-    evidenceId: 'hc-1',
     sourceKind: 'personal_record' as const,
+    sourceId: 'hc-1',
+    sourceRevision: 'rev-1',
+    evidenceId: 'hc-1',
+    evidenceRevision: 'rev-1',
+    locator: { kind: 'health_context_period' },
+    reviewState: 'unreviewed' as const,
     content:
       'health_context: ' +
       JSON.stringify({
@@ -106,7 +111,9 @@ test('omits prose outputInstructions and repeated selector boilerplate on source
   const messages = task.createMessages(input);
   const joined = messages
     .map(message =>
-      typeof message.content === 'string' ? message.content : '',
+      message.role !== 'tool' && typeof message.content === 'string'
+        ? message.content
+        : '',
     )
     .join('\n');
   expect(joined).toContain('source_bound_statistic_selections');

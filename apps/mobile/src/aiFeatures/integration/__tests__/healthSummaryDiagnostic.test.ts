@@ -127,8 +127,13 @@ test('attributes task_summary validation diagnostics to health_summary when expl
       evidence: {
         items: [
           {
-            evidenceId: 'hc-1',
             sourceKind: 'personal_record' as const,
+            sourceId: 'hc-1',
+            sourceRevision: 'rev-1',
+            evidenceId: 'hc-1',
+            evidenceRevision: 'rev-1',
+            locator: { kind: 'health_context_period' },
+            reviewState: 'unreviewed' as const,
             content:
               'health_context: ' +
               JSON.stringify({
