@@ -22,7 +22,6 @@ import {
   DietProviders,
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
-
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
@@ -34,15 +33,12 @@ jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
 }));
-
 jest.mock('../localMealFoodSearch', () => ({
   searchLocalMealFoods: jest.fn(),
 }));
-
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ value: { name: '보라' } }),
 }));
-
 const native =
   jest.requireActual<typeof import('react-native')>('react-native');
 
