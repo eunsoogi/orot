@@ -13,7 +13,7 @@ import {
 import { page } from '../../healthkit/commonObservations/testSyncSupport';
 import { healthKitSampleChangesCheckpointKey } from '../../healthkit/sampleChangesCheckpoint';
 import type { HealthKitSampleChangesQuery } from '../../healthkit/types';
-import { formatDateTime } from '../../i18n';
+import { formatDateTime, t } from '../../i18n';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 
 test('a full automatic run settling in one render batch replaces the prior durable timestamp', async () => {
@@ -73,7 +73,9 @@ test('a full automatic run settling in one render batch replaces the prior durab
     );
     const timestamp = () =>
       screen.getByTestId('settings-sync-status-updated-at');
-    expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
+    expect(
+      await screen.findByTestId('settings-sync-status-message'),
+    ).toHaveTextContent(t('settings.syncStatus.healthFooterComplete'));
     expect(timestamp()).toHaveTextContent(
       new RegExp(formatDateTime(new Date(oldTime))),
     );
