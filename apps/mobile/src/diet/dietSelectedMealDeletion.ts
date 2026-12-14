@@ -6,10 +6,7 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
-import {
-  MEAL_EXPORT_PHOTO_LIMIT,
-  type MealExportChoice,
-} from './mealPhotoExport';
+import { MEAL_EXPORT_PHOTO_LIMIT, type MealExportChoice } from './mealPhotoExport';
 import type { MealPhotoNative } from './mealPhotoNative';
 
 const retired = Symbol('selected meal deletion retired');
@@ -30,14 +27,11 @@ interface DeletionAuthority {
 export function createSelectedMealDeletion(
   native: MealPhotoNative,
   authority?: DeletionAuthority,
+  recordUndo?: (mealId: string, database: SqlDatabase) => void,
 ) {
   const owners = new WeakMap<StoredMeal, SqlDatabase>();
   return {
-    async loadDay(
-      database: SqlDatabase,
-      date: string,
-      range: { from: string; to: string },
-    ) {
+    async loadDay(database: SqlDatabase, date: string, range: { from: string; to: string }) {
       const day = await readMealDay(database, date, range.from, range.to);
       if (authority) recordDietDayOwner(day, () => authority.current(database));
       for (const meal of day.meals) owners.set(meal, database);
@@ -48,21 +42,19 @@ export function createSelectedMealDeletion(
       now: string,
       selectionCurrent: () => boolean,
     ): Promise<boolean> {
-      const meals = choices.map(choice => choice.stored);
+      const meals = choices.map((choice) => choice.stored);
       const first = meals[0];
       const database = first && owners.get(first);
-      const ids = meals.map(item => item.meal.id);
+      const ids = meals.map((item) => item.meal.id);
       if (
         !database ||
         ids.length > MEAL_EXPORT_PHOTO_LIMIT ||
         new Set(ids).size !== ids.length ||
-        !meals.every(
-          meal => owners.get(meal) === database && meal.deletedAt === null,
-        ) ||
+        !meals.every((meal) => owners.get(meal) === database && meal.deletedAt === null) ||
         choices.some(
           ({ stored, photoIds }) =>
             !photoIds.length ||
-            photoIds.some(id => !stored.photos.some(photo => photo.id === id)),
+            photoIds.some((id) => !stored.photos.some((photo) => photo.id === id)),
         )
       )
         return false;
@@ -73,15 +65,13 @@ export function createSelectedMealDeletion(
         lost = true;
       });
       const protectionCurrent = () =>
-        !lost &&
-        protection?.isForeground() !== false &&
-        authority?.current(database) !== false;
+        !lost && protection?.isForeground() !== false && authority?.current(database) !== false;
       const current = () => protectionCurrent() && selectionCurrent();
       const requireCurrent = () => {
         if (!current()) throw retired;
       };
       const single = ids.length === 1;
-      const photos = meals.flatMap(meal => meal.photos.map(photo => photo.id));
+      const photos = meals.flatMap((meal) => meal.photos.map((photo) => photo.id));
       try {
         requireCurrent();
         if ((await protection?.confirmAvailable()) === false) return false;
@@ -89,7 +79,7 @@ export function createSelectedMealDeletion(
         // Export files determine what can be chosen, not whether an already
         // chosen meal still exists. A missing app copy must not block record deletion.
         let committed = false;
-        await database.transaction(async transaction => {
+        await database.transaction(async (transaction) => {
           requireCurrent();
           for (const expected of meals) {
             const stored = await readMeal(transaction, expected.meal.id);
@@ -112,11 +102,11 @@ export function createSelectedMealDeletion(
           committed = true;
         });
         if (!committed) return false;
+        if (single) recordUndo?.(ids[0]!, database);
         if (!protectionCurrent()) return true;
         // Photos are app-owned copies. Never touch any file without acknowledged
         // DB settlement; missed cleanup belongs to existing launch reconciliation.
-        if (single)
-          await native.stagePhotoDeletion(photos).catch(() => undefined);
+        if (single) await native.stagePhotoDeletion(photos).catch(() => undefined);
         else {
           const reused = await database
             .execute(
@@ -145,8 +135,7 @@ export function sameSelectedMeal(expected: StoredMeal, actual: StoredMeal) {
     actual.deletedAt === null &&
     JSON.stringify(expected.meal) === JSON.stringify(actual.meal) &&
     JSON.stringify(expected.photos) === JSON.stringify(actual.photos) &&
-    JSON.stringify(expected.menuRecognition) ===
-      JSON.stringify(actual.menuRecognition)
+    JSON.stringify(expected.menuRecognition) === JSON.stringify(actual.menuRecognition)
   );
 }
 

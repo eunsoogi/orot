@@ -1,7 +1,6 @@
 import { newMealFromPhotos, type MealEntry } from '@orot/domain';
 import {
   addMealPhotos,
-  commitMealDeletion,
   commitMealDeletionsMarkedBefore,
   findRegisteredMealPhotos,
   insertMeal,
@@ -10,18 +9,15 @@ import {
   MealPhotoAlreadyRegisteredError,
   readMeal,
   removeMealPhoto,
-  undoMealDeletion,
   updateMeal,
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
+import { createDietUndoStorage } from './dietUndoStorage';
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
-import {
-  createSelectedMealDeletion,
-  type DeleteSelectedMeals,
-} from './dietSelectedMealDeletion';
+import { createSelectedMealDeletion, type DeleteSelectedMeals } from './dietSelectedMealDeletion';
 
 /**
  * Meal storage for the 식단 tab. Database rows and protected photo files change together:
@@ -90,7 +86,8 @@ export function createDietRepository(
   native: MealPhotoNative,
   deletionAuthority?: Parameters<typeof createSelectedMealDeletion>[1],
 ): DietRepository {
-  const selection = createSelectedMealDeletion(native, deletionAuthority);
+  const undo = createDietUndoStorage(openDatabase, native, deletionAuthority);
+  const selection = createSelectedMealDeletion(native, deletionAuthority, undo.record);
   /**
    * Discards new files that no database row owns. A photo id with a row (a saved meal,
    * or one whose deletion can still be undone) is never discarded here: a repeated save
@@ -106,9 +103,8 @@ export function createDietRepository(
     } catch {
       return;
     }
-    const unowned = ids.filter(id => !owned.has(id));
-    if (unowned.length)
-      await native.discardPhotos(unowned).catch(() => undefined);
+    const unowned = ids.filter((id) => !owned.has(id));
+    if (unowned.length) await native.discardPhotos(unowned).catch(() => undefined);
   }
 
   return {
@@ -121,20 +117,14 @@ export function createDietRepository(
     },
     async withoutRegistered(photos) {
       const database = await openDatabase();
-      const { restored, rest } = await restoreLostMealPhotos(
-        database,
-        native,
-        photos,
-      );
+      const { restored, rest } = await restoreLostMealPhotos(database, native, photos);
       const { contentHashes } = await findRegisteredMealPhotos(database, {
-        contentHashes: rest.map(photo => photo.contentHash),
+        contentHashes: rest.map((photo) => photo.contentHash),
       });
-      const registered = rest.filter(photo =>
-        contentHashes.has(photo.contentHash),
-      );
-      await discardQuietly(registered.map(photo => photo.id));
+      const registered = rest.filter((photo) => contentHashes.has(photo.contentHash));
+      await discardQuietly(registered.map((photo) => photo.id));
       return {
-        photos: rest.filter(photo => !contentHashes.has(photo.contentHash)),
+        photos: rest.filter((photo) => !contentHashes.has(photo.contentHash)),
         registered: registered.length + restored.length,
       };
     },
@@ -142,7 +132,7 @@ export function createDietRepository(
       const database = await openDatabase();
       const savedMealIds: string[] = [];
       // A photo whose registered copy lost its files goes back into that meal (#3253).
-      const allPhotos = allDrafts.flatMap(draft => draft.photos);
+      const allPhotos = allDrafts.flatMap((draft) => draft.photos);
       let restoring: LostPhotoRestore;
       try {
         restoring = await restoreLostMealPhotos(database, native, allPhotos);
@@ -151,13 +141,13 @@ export function createDietRepository(
         throw Object.assign(error as Error, { savedMealIds });
       }
       const { restored, rest } = restoring;
-      const kept = new Set(rest.map(photo => photo.id));
+      const kept = new Set(rest.map((photo) => photo.id));
       const drafts = allDrafts
-        .map(draft => ({
+        .map((draft) => ({
           ...draft,
-          photos: draft.photos.filter(photo => kept.has(photo.id)),
+          photos: draft.photos.filter((photo) => kept.has(photo.id)),
         }))
-        .filter(draft => draft.photos.length > 0);
+        .filter((draft) => draft.photos.length > 0);
       if (drafts.length === 0 && restored.length > 0)
         return {
           status: 'already_registered',
@@ -177,8 +167,8 @@ export function createDietRepository(
           savedMealIds.push(id);
         } catch (error) {
           if (error instanceof MealPhotoAlreadyRegisteredError) {
-            const unsaved = drafts.slice(index).flatMap(item => item.photos);
-            await discardQuietly(unsaved.map(photo => photo.id));
+            const unsaved = drafts.slice(index).flatMap((item) => item.photos);
+            await discardQuietly(unsaved.map((photo) => photo.id));
             return {
               status: 'already_registered',
               mealId: error.mealId,
@@ -204,46 +194,31 @@ export function createDietRepository(
       } catch (error) {
         // Only a duplicate is discarded at once; other failures keep the files for a retry.
         if (error instanceof MealPhotoAlreadyRegisteredError)
-          await discardQuietly(lost.rest.map(photo => photo.id));
+          await discardQuietly(lost.rest.map((photo) => photo.id));
         throw error;
       }
     },
     async removePhoto(mealId, photoId) {
-      const removed = await removeMealPhoto(
-        await openDatabase(),
-        mealId,
-        photoId,
-      );
+      const removed = await removeMealPhoto(await openDatabase(), mealId, photoId);
       await discardQuietly([removed.id]);
     },
     async deleteMeal(mealId, now) {
       const database = await openDatabase();
       const stored = await readMeal(database, mealId);
       await markMealDeleted(database, mealId, now);
-      const ids = stored?.photos.map(photo => photo.id) ?? [];
+      undo.record(mealId, database);
+      const ids = stored?.photos.map((photo) => photo.id) ?? [];
       // Hidden files come back on undo; reconciliation restores them if the app stops first.
       if (ids.length) await native.stagePhotoDeletion(ids);
     },
-    async undoDelete(mealId) {
-      const database = await openDatabase();
-      await undoMealDeletion(database, mealId);
-      const stored = await readMeal(database, mealId);
-      const ids = stored?.photos.map(photo => photo.id) ?? [];
-      if (ids.length) await native.restorePhotoDeletion(ids);
-    },
-    async commitDelete(mealId) {
-      const ids = await commitMealDeletion(await openDatabase(), mealId);
-      if (ids.length) await native.commitPhotoDeletion(ids);
-    },
+    undoDelete: undo.restore,
+    commitDelete: undo.commit,
     async recover(now) {
       const database = await openDatabase();
       await commitMealDeletionsMarkedBefore(database, now);
-      await native.reconcilePhotoFiles(
-        await listRetainedMealPhotoIds(database),
-      );
+      await native.reconcilePhotoFiles(await listRetainedMealPhotoIds(database));
     },
     discardPhotos: discardQuietly,
-    photoFiles: ids =>
-      ids.length ? native.photoFiles(ids) : Promise.resolve({}),
+    photoFiles: (ids) => (ids.length ? native.photoFiles(ids) : Promise.resolve({})),
   };
 }
