@@ -14,10 +14,14 @@ enum LocalMedGemmaReceivedInventory {
         admission: LocalMedGemmaSettingsRetirement.Binding.TransferAdmission, task: URLSessionTask,
     ) throws -> LocalMedGemmaReceivedBytes {
         guard admission.isCurrent(task) else { throw LocalMedGemmaTransferError.cancelled }
-        return try LocalMedGemmaReceivedBytes(
-            directory: directory, length: length, digest: digest, admission: admission, task: task,
-            sealer: LocalMedGemmaReceivedReceiptSealer(),
-        )
+        do {
+            return try LocalMedGemmaReceivedBytes(
+                directory: directory, length: length, digest: digest, admission: admission, task: task,
+                sealer: LocalMedGemmaReceivedReceiptSealer(),
+            )
+        } catch {
+            throw LocalMedGemmaReceivedBytes.classifyWriteError(error)
+        }
     }
 
     static func appDirectory() throws -> URL {
@@ -35,8 +39,10 @@ enum LocalMedGemmaReceivedInventory {
                                                               modifiedSeconds: Int64(file.st_mtimespec.tv_sec),
                                                               modifiedNanoseconds: Int64(file.st_mtimespec.tv_nsec), fingerprint: fingerprint)
         let encoded = try JSONEncoder().encode(receipt)
-        guard encoded.withUnsafeBytes({ fsetxattr(fd, LocalMedGemmaReceivedFileChecks.receiptAttribute, $0.baseAddress, $0.count, 0, XATTR_CREATE) }) == 0
-        else { throw LocalMedGemmaTransferError.file }
+        try encoded.withUnsafeBytes { bytes in
+            guard fsetxattr(fd, LocalMedGemmaReceivedFileChecks.receiptAttribute, bytes.baseAddress, bytes.count, 0, XATTR_CREATE) == 0
+            else { throw LocalMedGemmaReceivedBytes.classifyPOSIXWriteError(errno) }
+        }
     }
 
     /// Inventory is a bounded, read-only status check; no path or file handle

@@ -35,9 +35,13 @@ struct LocalMedGemmaStagedPublication {
 
     func commit() throws {
         let received = LocalMedGemmaReceivedInventory.receivedName
-        guard directoryStillNamed(), exactName(stagedName, requireComplete: true),
-              renameatx_np(directoryFD, stagedName, directoryFD, received, UInt32(RENAME_EXCL)) == 0,
-              exactName(received, requireComplete: true), directoryStillNamed()
+        guard directoryStillNamed(), exactName(stagedName, requireComplete: true)
+        else { throw LocalMedGemmaTransferError.file }
+        // Capture the filesystem error at the same exclusive rename. An occupied
+        // destination still fails without touching its already published file.
+        guard renameatx_np(directoryFD, stagedName, directoryFD, received, UInt32(RENAME_EXCL)) == 0
+        else { throw LocalMedGemmaReceivedBytes.classifyPOSIXWriteError(errno) }
+        guard exactName(received, requireComplete: true), directoryStillNamed()
         else { throw LocalMedGemmaTransferError.file }
     }
 
@@ -92,7 +96,11 @@ final class LocalMedGemmaReceivedBytes {
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
         let fd = openat(dfd, stagedName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode_t(0o600))
-        guard fd >= 0 else { try? heldDirectory.close(); throw LocalMedGemmaTransferError.file }
+        guard fd >= 0 else {
+            let failure = Self.classifyPOSIXWriteError(errno)
+            try? heldDirectory.close()
+            throw failure
+        }
         directoryHandle = heldDirectory
         file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         publication = LocalMedGemmaStagedPublication(
@@ -132,7 +140,8 @@ final class LocalMedGemmaReceivedBytes {
         try sealer.seal(
             file.fileDescriptor, name: final.lastPathComponent, length: written, fingerprint: fingerprint,
         )
-        guard fchmod(file.fileDescriptor, mode_t(0o400)) == 0 else { throw LocalMedGemmaTransferError.file }
+        guard fchmod(file.fileDescriptor, mode_t(0o400)) == 0
+        else { throw Self.classifyPOSIXWriteError(errno) }
         do {
             try file.synchronize()
         } catch {
@@ -142,20 +151,24 @@ final class LocalMedGemmaReceivedBytes {
         return final
     }
 
-    /// Foundation may wrap write or sync failures. Only an actual POSIX ENOSPC
-    /// from those two call sites is a known storage shortage; keep other errors intact.
-    private static func classifyWriteError(_ error: Error) -> Error {
+    /// Interpret errno only after a failed filesystem write, never after cleanup.
+    static func classifyPOSIXWriteError(_ code: Int32) -> LocalMedGemmaTransferError {
+        code == ENOSPC ? .storageFull : .file
+    }
+
+    /// Foundation stage creation, metadata and writes can report a direct or
+    /// wrapped capacity failure. Do not label other filesystem errors as full.
+    static func classifyWriteError(_ error: Error) -> Error {
         var cause = error as NSError
         for _ in 0 ..< 4 {
             if cause.domain == NSPOSIXErrorDomain {
-                if cause.code == Int(ENOSPC) {
-                    return LocalMedGemmaTransferError.storageFull
-                }
-                return error
+                return cause.code == Int(ENOSPC) ? LocalMedGemmaTransferError.storageFull : error
             }
-            guard cause.domain == NSCocoaErrorDomain,
-                  let underlying = cause.userInfo[NSUnderlyingErrorKey] as? NSError
-            else { return error }
+            guard cause.domain == NSCocoaErrorDomain else { return error }
+            if cause.code == CocoaError.Code.fileWriteOutOfSpace.rawValue {
+                return LocalMedGemmaTransferError.storageFull
+            }
+            guard let underlying = cause.userInfo[NSUnderlyingErrorKey] as? NSError else { return error }
             cause = underlying
         }
         return error
