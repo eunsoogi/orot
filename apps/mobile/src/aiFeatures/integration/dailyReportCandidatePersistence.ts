@@ -89,7 +89,7 @@ export async function persistDailyReportCandidate(
   | {
       status: 'saved' | 'reused';
       context: DailyReportContext;
-      liveAfterReproof?: () => boolean;
+      publicationCurrent: () => boolean;
     }
   | { status: 'failed'; code: DailyReportFailureCode }
 > {
@@ -112,12 +112,17 @@ export async function persistDailyReportCandidate(
   const current = () => proof.current() && owner?.isCurrent() !== false;
   let saved = await save(candidate, signal, {
     current,
-    ...(proof.refresh && owner?.isCurrent() === true
+    ...(!input.links?.consulted && proof.refresh && owner?.isCurrent() === true
       ? { mutationReproof: true as const }
       : {}),
   });
   let reproved = false;
-  if (saved.status === 'stale' && saved.mutationOnly && owner) {
+  if (
+    saved.status === 'stale' &&
+    saved.mutationOnly &&
+    owner &&
+    !input.links?.consulted
+  ) {
     const retry = new AbortController();
     const abort = () => retry.abort();
     const checkSelection = () => {
@@ -169,12 +174,7 @@ export async function persistDailyReportCandidate(
     return {
       status: saved.status,
       context: candidate.context,
-      ...(reproved && owner
-        ? {
-            liveAfterReproof: () =>
-              !signal.aborted && owner.isCurrent() && proof.current(),
-          }
-        : {}),
+      publicationCurrent: () => !signal.aborted && current(),
     };
   if (!input.deadlineContext.timedOut)
     providerDiagnostic(
@@ -182,7 +182,12 @@ export async function persistDailyReportCandidate(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );
-  if (saved.status === 'error' && !signal.aborted && !reproved) {
+  if (
+    saved.status === 'error' &&
+    !signal.aborted &&
+    !reproved &&
+    !input.links?.consulted
+  ) {
     // Metadata is discovered later by an explicit local-save UI. Failure here
     // never claims recoverability or hides the original persistence error.
     try {
@@ -194,7 +199,7 @@ export async function persistDailyReportCandidate(
   const code: DailyReportFailureCode =
     signal.aborted || saved.status === 'cancelled'
       ? 'cancelled'
-      : saved.status === 'stale'
+      : saved.status === 'stale' || saved.status === 'unconfirmed'
         ? 'source_unconfirmed_after_dispatch'
         : saved.status === 'deleted'
           ? 'source_unavailable'

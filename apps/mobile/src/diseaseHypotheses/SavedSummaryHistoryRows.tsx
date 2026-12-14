@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
@@ -20,7 +21,7 @@ export function SavedSummaryHistoryRows({
         <View key={row.id}>
           <AppButton
             variant="secondary"
-            title={`${new Date(row.createdAt).toLocaleString('ko-KR')} · ${row.modelName}`}
+            title={`${formatLocaleDateTime(new Date(row.createdAt), 'ko-KR')} · ${row.modelName}`}
             disabled={
               disabled ||
               row.inputLineage === 'unknown' ||

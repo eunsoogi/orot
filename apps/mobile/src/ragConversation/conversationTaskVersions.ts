@@ -1,3 +1,4 @@
+import { compactOrdinaryConversationTask } from './compactOrdinaryConversation';
 import { withLegacyConversationSchema } from './conversationLegacySchema';
 import {
   ragConversationTask as currentTask,
@@ -41,6 +42,10 @@ export function restoreConversationTask(
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  if (identity.taskVersion === compactOrdinaryConversationTask.taskVersion)
+    return compactOrdinaryConversationTask;
+  if (identity.taskVersion === conversationTaskSavedLayouts.v72.taskVersion)
+    return conversationTaskSavedLayouts.v72;
   if (identity.taskVersion === conversationTaskSavedLayouts.v71.taskVersion)
     return conversationTaskSavedLayouts.v71;
   if (identity.taskVersion === conversationTaskSavedLayouts.v70.taskVersion)

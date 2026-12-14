@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import { createAppointmentReminderPort } from './reminderPort';
 import type { AppointmentReminderNativeModule } from './reminderPort';
 
@@ -9,9 +10,11 @@ type ReminderEventModule = AppointmentReminderNativeModule & {
 };
 
 function native(): ReminderEventModule {
-  const module = NativeModules.AppointmentReminderModule;
+  const module = optionalNativeModule<ReminderEventModule>(
+    'AppointmentReminderModule',
+  );
   if (!module) throw new Error('Local appointment reminders are unavailable.');
-  return module as ReminderEventModule;
+  return module;
 }
 
 export const appointmentReminderPort = createAppointmentReminderPort(native);

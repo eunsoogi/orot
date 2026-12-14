@@ -174,3 +174,39 @@ test('invalidates exact membership on revision/deletion and refuses a retired ow
     connection.close();
   }
 });
+
+test('keeps tied heart-rate membership ordered and complete across a native page', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(connection.database);
+    const repository = createRecordRepository(connection.database);
+    const ids = Array.from(
+      { length: 103 },
+      (_, index) => `synthetic-${String(index).padStart(3, '0')}`,
+    );
+    for (const id of [...ids].reverse()) {
+      await repository.put(kind, observation(id, 'heart_rate', 70));
+    }
+    const reader = createLocalEvidenceData(
+      connection.database,
+    ).readTypedHeartRateEvidence!;
+    const owner = { current: () => true, signal: new AbortController().signal };
+    const first = await reader('ordinary_average', window, owner);
+    expect(first?.sampleCount).toBe(ids.length);
+    expect(first?.sourceReferences.map(item => item.observationId)).toEqual(
+      ids,
+    );
+    expect(first?.meanBpm).toBe(70);
+    expect(await first?.isCurrent()).toBe(true);
+
+    await repository.put(kind, observation(ids[100]!, 'heart_rate', 75));
+    expect(await first?.isCurrent()).toBe(false);
+    const updated = await reader('ordinary_average', window, owner);
+    expect(updated?.membershipRevision).not.toBe(first?.membershipRevision);
+    expect(updated?.sourceReferences.map(item => item.observationId)).toEqual(
+      ids,
+    );
+  } finally {
+    connection.close();
+  }
+});

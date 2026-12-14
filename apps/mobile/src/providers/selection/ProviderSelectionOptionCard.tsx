@@ -1,3 +1,4 @@
+import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
 import { t } from '../../i18n';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { ProviderModelChoiceRow } from './ProviderModelChoiceRow';
@@ -35,15 +36,24 @@ export default function ProviderSelectionOptionCard({
   const blockedMessage = presentationOnly
     ? null
     : getBlockedMessage(option, requirements);
-  const selectable = blockedMessage === null && !disabled;
+  const selectable = !presentationOnly && blockedMessage === null && !disabled;
   const title = catalogModelLabel ?? option.displayName;
   return (
     <ProviderModelChoiceRow
       key={`${option.provider.id}:${option.modelId}`}
       testID={`provider-option-${index}`}
       title={title}
+      // Presentation-only rows represent saved models absent from the live catalog, so capability badges are omitted.
+      photoSupport={
+        !presentationOnly && 'showPhotoSupport' in requirements
+          ? canDiscloseDirectPhoto(option)
+            ? t('modelSettings.photoSupported')
+            : t('modelSettings.calendarOnly')
+          : undefined
+      }
       detail={
         catalogModelLabel ||
+        (presentationOnly && title === option.modelId) ||
         (hideLocalSubtitle && option.privacyBoundary === 'on-device')
           ? undefined
           : option.privacyBoundary === 'on-device'

@@ -1,3 +1,4 @@
+import { omitExactLegacyMedicationSections } from './legacyHealthSummaryMedicationPresentation';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
@@ -36,20 +37,27 @@ export async function restoreSymptomSummary(
   saved: SavedSymptomSummary,
   registry: LocalEvidenceReferenceRegistry,
   data: AiFeatureLocalData,
+  projectHealthSummaryMedication = false,
 ): Promise<DiseaseHypothesisAnalysis> {
   // Never expose prose whose uncited inputs cannot be checked against deletion.
   if (!hasCompleteSummaryLineage(saved))
     throw new Error('The saved summary input lineage is unavailable.');
   // Reopening shows the saved prose as saved: its content was reviewed when
   // it was saved, so no review against current sources runs here.
-  const { mapping, sourceChanged } = await restoreRetainedSources(
-    saved.sources,
-    registry,
-    data,
-    'omit',
-  );
+  const { mapping, sourceChanged, reviewEvidence } =
+    await restoreRetainedSources(
+      saved.sources,
+      registry,
+      data,
+      projectHealthSummaryMedication ? 'medication-period' : 'omit',
+    );
   return {
-    ...mapAnalysis(saved.analysis, ref => mapping.get(stableJson(ref))!),
+    ...mapAnalysis(
+      projectHealthSummaryMedication
+        ? omitExactLegacyMedicationSections(saved.analysis, reviewEvidence)
+        : saved.analysis,
+      ref => mapping.get(stableJson(ref))!,
+    ),
     savedSummary: {
       status: 'saved',
       id: saved.id,

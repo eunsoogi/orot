@@ -3,13 +3,20 @@ import {
   type ArchivedHealthSummarySection,
 } from './archivedHealthSummarySectionOwner';
 import {
+  latestLiveVisitQuestionsArtifact,
   latestReportArtifact,
   latestReportCandidate,
 } from './latestConversationBookmarkTarget';
 export {
   latestConversationPossibilityArtifact,
+  latestLiveVisitQuestionsArtifact,
   latestReportArtifact,
 } from './latestConversationBookmarkTarget';
+import {
+  prepareSemanticVisitQuestionsBookmark,
+  type BoundVisitQuestionsBookmark,
+} from './semanticVisitQuestionsBookmark';
+export type { BoundVisitQuestionsBookmark };
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
 import {
@@ -67,7 +74,12 @@ export function semanticReportBookmarkSender(
             requiresOriginalProof: true as const,
           }
         : undefined;
-  const lease = (report || possibility) && store.savedReportLease(sessionId);
+  const visit =
+    !report && !possibility
+      ? latestLiveVisitQuestionsArtifact(store, sessionId)
+      : undefined;
+  const lease =
+    (report || possibility || visit) && store.savedReportLease(sessionId);
   if (!lease) return { send, close: () => {} };
   let stopProtection: (() => void) | undefined;
   const owner = captureReportBookmarkOwner({
@@ -77,6 +89,15 @@ export function semanticReportBookmarkSender(
     allowOwnSend: true,
     onLost: () => stopProtection?.(),
   });
+  const preparedVisit = visit
+    ? prepareSemanticVisitQuestionsBookmark(
+        store,
+        sessionId,
+        lease,
+        visit,
+        owner.current,
+      )
+    : undefined;
   const target: BoundReportBookmark | undefined = report && {
     ...report,
     lease,
@@ -147,8 +168,13 @@ export function semanticReportBookmarkSender(
             signal,
           )
         : undefined;
-    stopProtection = section?.dispose;
     const possibilityBookmark = signal && bindPossibility(signal);
+    const boundVisit =
+      !target && !possibilityBookmark && signal
+        ? preparedVisit?.bind(signal)
+        : undefined;
+    stopProtection = section?.dispose ?? boundVisit?.dispose;
+    const visitQuestionsBookmark = boundVisit?.bookmark;
     return send(
       question,
       history,
@@ -162,7 +188,9 @@ export function semanticReportBookmarkSender(
           }
         : possibilityBookmark
           ? { ...observer, possibilityBookmark }
-          : observer,
+          : visitQuestionsBookmark
+            ? { ...observer, visitQuestionsBookmark }
+            : observer,
       context,
     );
   };

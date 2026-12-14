@@ -1,5 +1,7 @@
 import { readSavedBookmarkRemovalCatalog } from './savedBookmarkRemoval';
-export async function openSavedGeneratedReportReferences() {
+export async function openSavedGeneratedReportReferences(
+  selected = () => true,
+) {
   const [
     { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase },
     { createConversationArtifactStorage },
@@ -7,6 +9,7 @@ export async function openSavedGeneratedReportReferences() {
     import('../storage/secureDatabase'),
     import('../storage/conversationArtifactStorage'),
   ]);
+  if (!selected()) throw new Error('Saved material selection retired.');
   const database = await openLocalAgentMemoryDatabase();
   const storage = createConversationArtifactStorage(
     database,
@@ -22,12 +25,13 @@ export async function openSavedGeneratedReportReferences() {
   return {
     ...storage,
     ...ownership,
-    listSavedBookmarkRemovalCatalog: () =>
+    listSavedBookmarkRemovalCatalog: (current = () => true) =>
       readSavedBookmarkRemovalCatalog(
         database,
         () => isCurrentLocalAgentMemoryDatabase(database),
         storage.listSavedGeneratedReportReferences,
         storage.listSavedConversationAnswers,
+        current,
       ),
     bookmarkDailyReport: (
       input: Parameters<typeof storage.bookmarkDailyReport>[0],
@@ -56,6 +60,13 @@ export async function openSavedGeneratedReportReferences() {
       input: Parameters<typeof storage.bookmarkArchivedVisitQuestions>[0],
     ) =>
       storage.bookmarkArchivedVisitQuestions({
+        ...input,
+        current: owned(input.current),
+      }),
+    bookmarkAutomaticVisitQuestions: (
+      input: Parameters<typeof storage.bookmarkAutomaticVisitQuestions>[0],
+    ) =>
+      storage.bookmarkAutomaticVisitQuestions({
         ...input,
         current: owned(input.current),
       }),

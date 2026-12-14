@@ -9,6 +9,7 @@ export function ProviderModelChoiceRow({
   testID,
   title,
   detail,
+  photoSupport,
   icon = 'brain',
   blockedMessage,
   selected,
@@ -18,6 +19,7 @@ export function ProviderModelChoiceRow({
   readonly testID: string;
   readonly title: string;
   readonly detail?: string;
+  readonly photoSupport?: string;
   readonly icon?: 'sparkles' | 'brain' | 'wrench.and.screwdriver';
   readonly blockedMessage?: string | null;
   readonly selected: boolean;
@@ -29,17 +31,23 @@ export function ProviderModelChoiceRow({
       accessibilityRole="radio"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
       style={shared.option}
       testID={testID}
     >
       <View style={shared.icon}>
-        <AppSymbol name={icon} color={appColors.primaryText} />
+        <AppSymbol
+          name={icon}
+          color={disabled ? appColors.secondary : appColors.primaryText}
+        />
       </View>
       <View style={shared.copy}>
         <Text style={shared.title}>{title}</Text>
         {detail !== undefined ? (
           <Text style={shared.detail}>{detail}</Text>
+        ) : null}
+        {photoSupport ? (
+          <Text style={shared.detail}>{photoSupport}</Text>
         ) : null}
         {blockedMessage ? (
           <Text accessibilityRole="alert" style={styles.unavailable}>
@@ -55,4 +63,6 @@ export function ProviderModelChoiceRow({
   );
 }
 
-const styles = StyleSheet.create({ unavailable: { color: appColors.danger } });
+const styles = StyleSheet.create({
+  unavailable: { color: appColors.danger },
+});

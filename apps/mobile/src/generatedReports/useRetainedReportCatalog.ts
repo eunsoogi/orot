@@ -56,5 +56,9 @@ export function useRetainedReportCatalog(
       ownsRoute(),
     [ownsRoute],
   );
-  return { admit, canAccess, ownsRoute, routeRevision };
+  const currentRoute = () =>
+    route.current.active &&
+    route.current.ownership?.isCurrent() !== false &&
+    route.current.ownership?.isRetained?.() !== false;
+  return { admit, canAccess, ownsRoute, routeRevision, currentRoute };
 }

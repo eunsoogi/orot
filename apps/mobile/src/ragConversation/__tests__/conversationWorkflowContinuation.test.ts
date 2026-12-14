@@ -1,25 +1,45 @@
 import { waitFor } from '@testing-library/react-native';
-import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import type {
-  ConversationToolEvent,
-  MultiAgentInvocation,
-  MultiAgentWorkflowOptions,
+import {
+  DEFAULT_MULTI_AGENT_BUDGET,
+  runMultiAgentWorkflow,
+  type ConversationToolEvent,
+  type MultiAgentInvocation,
+  type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { providerSuccess } from '@orot/model-runtime';
+import {
+  InMemoryFakeLanguageModelProvider,
+  providerSuccess,
+} from '@orot/model-runtime';
 import { observeConversationProviderExecution } from '../../aiFeatures/integration/observeConversationProviderExecution';
 import { createConversationRequestLifetime } from '../conversationRequestLifetime';
 import type { createConversationTurnRetention } from '../conversationTurnRetention';
 import { runContinuableConversationWorkflow } from '../conversationWorkflowContinuation';
+import { ragConversationTask, type GroundedRagAnswer } from '../task';
 
 jest.mock('@orot/agent-runtime', () => ({
   ...jest.requireActual('@orot/agent-runtime'),
   runMultiAgentWorkflow: jest.fn(),
 }));
 const run = jest.mocked(runMultiAgentWorkflow);
-const options = {
+const syntheticProvider = new InMemoryFakeLanguageModelProvider();
+const options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
+  task: ragConversationTask,
+  provider: syntheticProvider,
+  execution: {
+    operationRunId: 'synthetic-run',
+    providerId: syntheticProvider.id,
+    modelId: 'synthetic',
+    recipient: 'synthetic',
+    remoteProcessing: false,
+    allowedScope: { sourceKinds: [] },
+    budget: DEFAULT_MULTI_AGENT_BUDGET,
+  },
+  request: 'synthetic',
   initialEvidence: { items: [], coverage: [], conflicts: [] },
   tools: [],
-} as unknown as MultiAgentWorkflowOptions<unknown>;
+  consent: { authorize: async () => 'authorized' },
+  revalidateEvidence: async () => true,
+};
 
 beforeEach(() => run.mockReset());
 
@@ -148,7 +168,7 @@ test('ordinary graph rebinds exactly after the current durable claim and rejects
     });
   });
   const provider = observeConversationProviderExecution(
-    { generate: model } as unknown as MultiAgentWorkflowOptions['provider'],
+    { ...options.provider, generate: model },
     initial.onProviderExecution,
   );
   const event: ConversationToolEvent = {

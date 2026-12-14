@@ -13,7 +13,7 @@ import {
   resolveSelectedAiProvider as resolveSelectedAi,
   type ResolveConversationModelDisplay,
 } from './provider';
-import { useDailyShellSlot } from '../../routes/overview/dailyShellRegistration';
+import { useDailyShellRoute } from '../../routes/overview/dailyShellRegistration';
 import { AiFeatureFlowScreen } from './AiFeatureFlowScreen';
 import { styles } from './AiFeatureFlow.styles';
 import { useAiFeatureFlowNavigation } from './useAiFeatureFlowNavigation';
@@ -42,7 +42,7 @@ export function AiFeatureFlow({
   onOpenConversationModelSettings,
 }: AiFeatureFlowProps) {
   const conversationStore = useConversationSessions();
-  const dailyDetail = useDailyShellSlot(navigation.route);
+  const daily = useDailyShellRoute(navigation.route);
   const primaryActionHost = useContext(NavigationPrimaryActionContext);
   const reminderRuntime = useAppointmentReminderRuntime();
   const { state: shared, setState: setShared } =
@@ -68,6 +68,7 @@ export function AiFeatureFlow({
     navigation,
     onOpenArticle,
     isOwnHistorySourceCover,
+    daily.pushHistorySource,
   );
   const openPersonalSource = useOpenPendingPersonalSource(
     navigation,
@@ -107,10 +108,7 @@ export function AiFeatureFlow({
     );
   const openHistory = () => pushFeatureRoute('conversation-history');
   const requestBack = useCallback(() => {
-    navigation.onBack().then(
-      () => undefined,
-      () => undefined,
-    );
+    navigation.onBack().catch(() => undefined);
   }, [navigation]);
   return (
     <View style={styles.container} testID="ai-feature-flow">
@@ -125,7 +123,7 @@ export function AiFeatureFlow({
                 ownsConversationPresentation={ownsConversationPresentation}
                 {...historySource}
                 route={screenRoute}
-                dailyDetail={dailyDetail}
+                dailyDetail={daily.dailyDetail}
                 pushDailySource={openSource}
                 reportOwnsOperation={!covered && !originInert}
                 onOpenSavedAnalysis={() => pushFeatureRoute('saved-analysis')}
@@ -161,7 +159,9 @@ export function AiFeatureFlow({
                     reminderRuntime.dailyReportFollowUps.set(route.key, target);
                 }}
                 onOpenDailyReport={requestDailyReport}
-                onOpenConversationHistory={openHistory}
+                onOpenConversationHistory={
+                  daily.dailyDetail?.openHistory ?? openHistory
+                }
                 onOpenSummaryHistory={() => {
                   setShared(current => ({
                     ...current,

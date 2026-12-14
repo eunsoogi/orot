@@ -37,18 +37,55 @@ export function buildAppleVisitHealthContext() {
 export function expectAppleVisitNativeTools(request: LanguageModelRequest) {
   const payload = serializeAppleRequest(request);
   expect(payload.toolNames).toContain('artifact-personal-source');
-  expect(
-    payload.nativeTools.find(tool => tool.name === 'local-health-context')
-      ?.parameters,
-  ).toMatchObject({
-    kind: 'object',
-    properties: expect.arrayContaining([
-      expect.objectContaining({
-        name: 'days',
-        optional: true,
-        schema: { kind: 'integer', minimum: 1 },
-      }),
-    ]),
+  const parameters = payload.nativeTools.find(
+    tool => tool.name === 'local-health-context',
+  )?.parameters;
+  if (parameters?.kind !== 'object')
+    throw new Error('Missing Apple Visit health-context tool schema.');
+  expect(parameters.properties.map(property => property.name)).toEqual([
+    'period',
+    'topics',
+    'detail',
+  ]);
+  expect(parameters.properties[0]).toMatchObject({
+    name: 'period',
+    optional: true,
+    schema: {
+      kind: 'union',
+      choices: [
+        {
+          kind: 'object',
+          properties: [
+            { name: 'mode', optional: false, schema: { values: ['relative'] } },
+            {
+              name: 'days',
+              optional: false,
+              schema: { kind: 'integer', minimum: 1 },
+            },
+          ],
+        },
+        {
+          kind: 'object',
+          properties: [
+            { name: 'mode', optional: false, schema: { values: ['explicit'] } },
+            {
+              name: 'window',
+              optional: false,
+              schema: {
+                kind: 'object',
+                properties: ['fromInclusive', 'toExclusive', 'timeZone'].map(
+                  name => ({
+                    name,
+                    optional: false,
+                    schema: { kind: 'string' },
+                  }),
+                ),
+              },
+            },
+          ],
+        },
+      ],
+    },
   });
   expect(payload.toolNames).toContain('visit-question-personal-record-search');
 }

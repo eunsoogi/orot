@@ -1,6 +1,8 @@
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import { parseCitedSearch } from './anthropicSearch';
+import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { anthropicRequestBody } from './anthropicRequestBody';
 import {
   classifyHttpStatus,
@@ -39,6 +41,22 @@ const finishReasons = {
   tool_use: 'tool_calls',
 } as const;
 
+// The models endpoint reports nested support flags, not booleans on the model.
+function modelFeatures(value: unknown) {
+  if (!isRecord(value)) return {};
+  const search = isRecord(value.server_tools)
+    ? value.server_tools.web_search
+    : undefined;
+  return {
+    ...(isRecord(value.image_input) && value.image_input.supported === true
+      ? { directPhoto: true as const }
+      : {}),
+    ...(isRecord(search) && search.supported === true
+      ? { publicSearch: true as const }
+      : {}),
+  };
+}
+
 export const anthropicMessagesWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -57,6 +75,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         ? [
             {
               id: entry.id,
+              ...modelFeatures(entry.capabilities),
               displayName:
                 typeof entry.display_name === 'string' &&
                 entry.display_name.trim()
@@ -79,6 +98,62 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
       body: JSON.stringify(anthropicRequestBody(modelId, request)),
     };
+  },
+  photoRequest(key, model, text, photos) {
+    return {
+      url: baseUrl + '/messages',
+      method: 'POST',
+      headers: headers(key),
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...photos.map(data => ({
+                type: 'image',
+                source: { type: 'base64', media_type: 'image/jpeg', data },
+              })),
+              ...(text ? [{ type: 'text', text }] : []),
+            ],
+          },
+        ],
+      }),
+    };
+  },
+  search: {
+    request(key, model, query) {
+      return {
+        url: baseUrl + '/messages',
+        method: 'POST',
+        headers: headers(key),
+        body: JSON.stringify({
+          model,
+          max_tokens: 2048,
+          messages: [{ role: 'user', content: query }],
+          tools: [
+            { type: 'web_search_20250305', name: 'web_search', max_uses: 1 },
+          ],
+        }),
+      };
+    },
+    parse: parseCitedSearch,
+  },
+  stream: {
+    request(apiKey, modelId, request) {
+      return {
+        url: `${baseUrl}/messages`,
+        method: 'POST',
+        headers: { ...headers(apiKey), accept: 'text/event-stream' },
+        body: JSON.stringify({
+          ...anthropicRequestBody(modelId, request),
+          stream: true,
+        }),
+      };
+    },
+    createDecoder: () =>
+      createAnthropicStreamDecoder(anthropicMessagesWire.parseGenerate),
   },
   parseGenerate(json, request) {
     if (
@@ -120,21 +195,28 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         });
       }
     }
-    // `auto` replaces the rejected `any`, so a required tool call is checked here.
-    if (request.toolChoice === 'required' && toolCalls.length === 0)
-      return malformed('Claude answered without calling a required tool.');
     const usage = isRecord(json.usage)
       ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
       : undefined;
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
-      Boolean(request.responseFormat),
+      request,
     );
   },
   classifyFailure(status, json) {
-    const type =
-      isRecord(json) && isRecord(json.error) ? json.error.type : undefined;
-    switch (type) {
+    const error = isRecord(json) && isRecord(json.error) ? json.error : null;
+    const message = error?.message;
+    // Only the documented organization-scope rejection proves the missing
+    // workspace selection. Other HTTP 400 responses retain their own meaning.
+    if (
+      status === 400 &&
+      error?.type === 'invalid_request_error' &&
+      typeof message === 'string' &&
+      message.startsWith('This API key is not scoped to a workspace,') &&
+      message.includes('must include the anthropic-workspace-id header')
+    )
+      return 'workspace-required';
+    switch (error?.type) {
       case 'authentication_error':
         return 'invalid-key';
       case 'permission_error':

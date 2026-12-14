@@ -24,13 +24,28 @@ test.each([
         ['heart_rate', 'count/min', 8, 60, 'wearable-a'],
         ['heart_rate', 'count/min', 9, 90, 'wearable-b'],
         ['workout_duration', 'min', 10, 20, 'workout-a'],
+        ['workout_duration', 'min', 10, 20, 'workout-a-mirror'],
         ['workout_duration', 'min', 11, 30, 'workout-b'],
       ] as const) {
-        const id = `synthetic-${concept}-${hour}`;
+        const id =
+          source === 'workout-a'
+            ? 'healthkit:workouts:00000000-0000-4000-8000-000000000077'
+            : source === 'workout-a-mirror'
+              ? 'synthetic-mirror'
+              : `synthetic-${concept}-${hour}`;
         await repository.put('health_observation', {
           id,
           effectiveAt: time(hour),
           recordedAt: time(hour),
+          ...(concept === 'workout_duration'
+            ? {
+                endedAt: time(hour + 1),
+                workout: {
+                  activityName: hour === 10 ? 'running' : 'cycling',
+                  activityType: hour === 10 ? 37 : 13,
+                },
+              }
+            : {}),
           ingestedAt: time(hour),
           observationKind: 'measurement',
           concept,
@@ -38,8 +53,16 @@ test.each([
           reviewState: { status: 'unreviewed' },
           provenance: {
             origin: 'imported',
-            sourceRecordIds: [id],
-            source: { system: 'healthkit', sourceIdentifier: source },
+            sourceRecordIds: [
+              hour === 10 && concept === 'workout_duration'
+                ? '00000000-0000-4000-8000-000000000077'
+                : id,
+            ],
+            source: {
+              system: 'healthkit',
+              sourceIdentifier:
+                source === 'workout-a-mirror' ? 'workout-a' : source,
+            },
           },
         });
       }
@@ -70,8 +93,13 @@ test.each([
       expect(heartRate).toMatchObject({
         rows: [{ mean: 75, min: 60, max: 90, sampleCount: 2 }],
       });
-      expect(metrics.workouts?.latest.value).toBe(50);
-      expect(workouts).toMatchObject({ rows: [{ sum: 50, sampleCount: 2 }] });
+      if (workouts.kind !== 'quantity') {
+        throw new Error('Expected quantity buckets for workouts');
+      }
+      expect({
+        overview: metrics.workouts?.latest.value,
+        records: workouts.rows.map(row => [row.sum, row.sampleCount]),
+      }).toEqual({ overview: 50, records: [[50, 2]] });
       expect(metrics.bodyMass?.latest.value).toBe(73);
       expect(bodyMass).toMatchObject({
         rows: [
@@ -89,7 +117,7 @@ test.each([
         { unit: 'lb', points: [{ value: 160 }] },
       ]);
       const originals = await repository.list('health_observation');
-      expect(originals).toHaveLength(7);
+      expect(originals).toHaveLength(8);
       expect(originals).toEqual(
         expect.arrayContaining([
           expect.objectContaining({

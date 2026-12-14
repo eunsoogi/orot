@@ -1,5 +1,6 @@
 import { HealthObservationSchema } from '@orot/domain';
 import {
+  isCanonicalWorkoutDisplayRowSql,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
   type SqlExecutor,
@@ -70,6 +71,7 @@ export async function readSelectedOverviewWorkoutDurationEvidence(
         AND json_extract(r.payload_json, '$.value.unit') = 'min'
         AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
         AND ${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")}
+        AND ${isCanonicalWorkoutDisplayRowSql('r.id', 'r.payload_json', 'r.effective_at')}
         AND ${currentEvidenceCondition('health_observation')}
         ${defaultQuantityObservationEvidence()}
       ORDER BY at_key DESC, r.id

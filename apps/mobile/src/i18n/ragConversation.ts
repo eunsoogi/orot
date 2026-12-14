@@ -1,3 +1,4 @@
+import { conversationFailureKo } from './conversationFailureKo';
 import { conversationDirectPhotoKo } from './conversationDirectPhotoKo';
 import { conversationAttachmentKo } from './conversationAttachmentKo';
 import { conversationHistoryPagingKo } from './conversationHistoryPagingKo';
@@ -49,6 +50,21 @@ export const ragConversationKo = {
     '이 질문에 답할 만한 저장된 근거를 찾지 못했어요.',
   'ragConversation.possibilityUnverifiedIntake':
     '인용한 기록에서 실제 복용 여부나 시각을 확인할 수 없어 분석을 표시하지 않았어요. 복용 기록을 확인한 뒤 다시 요청해 주세요.',
+  'ragConversation.possibilityBoundSymptom': '사용자가 기록한 증상: “{quote}”',
+  'ragConversation.possibilityBoundMeasurement':
+    '기록된 측정값: {label} {amount} {unit}',
+  'ragConversation.possibilityBoundVisitNote':
+    '진료 기록에 적힌 내용: “{quote}”',
+  'ragConversation.possibilityBoundIntake':
+    '실제 복용으로 기록된 항목이 있어요.',
+  'ragConversation.possibilityBoundNoFinding':
+    '이 기록만으로 특정 질환 가능성을 판단하기 어려워요.',
+  'ragConversation.possibilityBoundEvidence':
+    '인용된 기록에서 확인할 수 있는 내용만 옮겼어요. 이 기록만으로 질환을 뒷받침할 수는 없어요.',
+  'ragConversation.possibilityBoundUnknowns':
+    '증상의 원인이나 기록 사이의 관련성은 이 자료만으로 확인할 수 없어요.',
+  'ragConversation.possibilityBoundVisit':
+    '진료에서 증상이나 측정값이 달라진 때를 기록과 함께 설명해 주세요.',
   'ragConversation.possibilityAdministrativeCitation':
     '약 등록이나 예정된 복용 일정이 질병의 근거로 쓰여 분석을 표시하지 않았어요. 증상과 변화, 검사 결과나 실제 복용 기록을 기준으로 다시 요청할 수 있어요.',
   'ragConversation.possibilityClinicalClarification':
@@ -57,41 +73,12 @@ export const ragConversationKo = {
     '근거가 부족하거나 서로 맞지 않아 답을 만들지 않았어요.',
   'ragConversation.unavailable':
     '답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
-  'ragConversation.failureAuthentication':
-    '선택한 AI 서비스의 계정 연결을 확인한 뒤 다시 시도해 주세요.',
-  'ragConversation.failureRateLimited':
-    'AI 서비스가 요청을 잠시 제한했어요. 잠시 후 다시 시도해 주세요.',
-  'ragConversation.failureProviderConfiguration':
-    '선택한 AI 서비스 설정을 확인하거나 다른 제공자를 선택해 주세요.',
-  'ragConversation.failureProviderRefused':
-    '선택한 AI 서비스가 이 요청에 답하지 않았어요. 질문을 바꿔 다시 시도해 주세요.',
-  'ragConversation.failureProviderUnavailable':
-    '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
-  'ragConversation.failureProviderResponseMalformed':
-    '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
-  'ragConversation.failureConsentRequired':
-    '이 요청에 필요한 처리 동의를 확인한 뒤 다시 시도해 주세요.',
-  'ragConversation.failureCancelled':
-    '답변 생성을 중지했어요. 초안을 다시 보내면 이어서 시도할 수 있어요.',
-  'ragConversation.failureRetrieval':
-    '저장된 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  'ragConversation.failureValidation':
-    '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
-  'ragConversation.failureStaleEvidence':
-    '기록이 변경되어 답변을 확인하지 못했어요. 다시 시도해 주세요.',
-  'ragConversation.failureVisitNoAppointment':
-    '진료 예약을 확인할 수 없어요. 일정에서 예정된 진료를 확인하고 다시 시도해 주세요.',
-  'ragConversation.failureVisitSavedUnavailable':
-    '저장된 진료 질문을 확인하지 못했어요. 다시 불러온 뒤 시도해 주세요.',
-  'ragConversation.failureBudget':
-    '질문을 한 번에 처리하지 못했어요. 질문을 나누어 다시 시도해 주세요.',
+  ...conversationFailureKo,
   'ragConversation.availability.empty':
     '앱에 저장된 범위에서 건강 기록이 확인되지 않았어요.',
   'ragConversation.availability.categories':
-    '앱에 저장된 기록 종류: {categories}.',
+    '이번 조회에서 확인한 앱 기록 종류: {categories}.',
   'ragConversation.availability.noKinds': '현재 확인된 기록 종류는 없어요.',
-  'ragConversation.availability.partial':
-    '일부 저장 범위만 확인했어요. 전체 범위는 확인하지 못했어요.',
   'ragConversation.availability.syncComplete':
     '마지막으로 기록된 자동 동기화 상태는 완료예요.',
   'ragConversation.availability.syncRetryable':
@@ -225,6 +212,8 @@ export const ragConversationKo = {
   'ragConversation.conversation.healthSummary.sourceUnavailable':
     '원본을 확인하지 못해 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveFailed': '저장하지 못했어요.',
+  'ragConversation.conversation.healthSummary.retryFailed':
+    '요약을 다시 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveStatusUnknown':
     '저장 상태를 확인할 수 없어요.',
   'ragConversation.conversation.healthSummary.retrySave': '저장 다시 시도',
@@ -242,7 +231,7 @@ export const ragConversationKo = {
     '문헌의 설명과 출처가 일치하는지 확인하지 못했어요.',
   'ragConversation.literature.recordSourceText': '기록 원문: {span}',
   'ragConversation.literature.historicalRankedEvidence':
-    '원문 기록 당시의 내용을 관련도가 높은 일부 기록에서 정리했어요. 전체 복용 목록이나 병력을 빠짐없이 확인한 결과는 아니에요.',
+    '기록 당시의 내용이에요. 전체 복용 목록이나 병력을 확인한 결과는 아니에요.',
   'ragConversation.literature.historicalEvidence':
     '원문 기록 당시의 내용을 바탕으로 한 답변이에요.',
 } as const;

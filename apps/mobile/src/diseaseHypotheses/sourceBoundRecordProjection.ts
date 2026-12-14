@@ -1,5 +1,6 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { canPreviewDiseaseHypothesisSummary } from './resultValidation';
+import { summaryProseForDisplay } from './summaryPartialEvidence';
 import {
   sourceBoundRecordTopics,
   maxSummaryCharacters,
@@ -18,6 +19,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
 export function projectSourceBoundRecordSummaries(
   raw: string,
   input: TaskResponderInput,
+  omitRoutineMedication = false,
 ): string | undefined {
   try {
     const envelope: unknown = JSON.parse(raw);
@@ -32,7 +34,11 @@ export function projectSourceBoundRecordSummaries(
     const topics = sourceBoundRecordTopics(input);
     if (!topics) return;
     const summaries = envelope.value.recordSummaries;
-    const texts = topics.map(topic => {
+    // A private Health Record Summary does not preview a routine dose list.
+    const visibleTopics = omitRoutineMedication
+      ? topics.filter(topic => topic.source.topic !== 'medications')
+      : topics;
+    const texts = visibleTopics.map(topic => {
       const text = renderRecordTopic(summaries[topic.id], topic);
       return text
         ? [text, ...topic.limitations].filter(Boolean).join('\n')
@@ -58,7 +64,15 @@ export function projectSourceBoundRecordSummaries(
       )
     )
       return;
-    return texts.join('\n\n');
+    // Match the saved report display for app-authored statistics only. Keep
+    // text validation, exact source notes, and verbatim document excerpts.
+    return texts
+      .map((text, index) =>
+        index < visibleTopics.length && text
+          ? summaryProseForDisplay(text)
+          : text,
+      )
+      .join('\n\n');
   } catch {
     return;
   }

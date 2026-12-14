@@ -161,14 +161,48 @@ enum ManualHistoryDateSheetUITestSupport {
         XCTAssertTrue(UITestConditions.element(app, "manual-history-open-date-picker").label.contains("달력에서 날짜 선택"))
         open(app)
         tapDay(app, day)
-        let navigation = app.navigationBars["기준일"]
-        XCTAssertTrue(UITestConditions.exists(navigation), app.debugDescription)
-        let start = navigation.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        assertTitleless(app)
+        let cancel = app.buttons["date-selection-cancel"]
+        let done = app.buttons["date-selection-done"]
+        XCTAssertTrue(cancel.isHittable && done.isHittable, app.debugDescription)
+        XCTAssertEqual(cancel.frame.midY, done.frame.midY, accuracy: 1)
+        // Compact sheet buttons sit 16pt below the safe top. Drag above them at
+        // the centered grabber, not from either interactive button or the picker.
+        let window = app.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: window.width / 2, dy: min(cancel.frame.minY, done.frame.minY) - window.minY - 8))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(UITestConditions.element(app, "manual-history-open-date-picker").isHittable, app.debugDescription)
         XCTAssertTrue(UITestConditions.element(app, "manual-history-open-date-picker").label.contains("달력에서 날짜 선택"))
         select(app, day: day)
+    }
+
+    @MainActor
+    static func verifyDuoActionCenter(_ app: XCUIApplication, pageCenter: CGFloat) {
+        open(app)
+        assertTitleless(app)
+        let picker = UITestConditions.element(app, "date-selection-native-picker")
+        for id in ["date-selection-cancel", "date-selection-done"] {
+            let matches = app.buttons.matching(identifier: id)
+            XCTAssertEqual(matches.count, 1, app.debugDescription)
+            let button = matches.firstMatch
+            XCTAssertTrue(button.exists && button.isHittable, app.debugDescription)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertEqual(button.frame.midX, pageCenter, accuracy: 1, app.debugDescription)
+            XCTAssertFalse(button.frame.intersects(picker.frame), app.debugDescription)
+        }
+        app.buttons["date-selection-cancel"].tap()
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "manual-history-open-date-picker")), app.debugDescription)
+        XCTAssertFalse(picker.exists, app.debugDescription)
+    }
+
+    @MainActor
+    private static func assertTitleless(_ app: XCUIApplication) {
+        XCTAssertFalse(app.navigationBars["기준일"].exists, app.debugDescription)
+        let title = app.staticTexts["기준일"]
+        XCTAssertFalse(title.exists && title.isHittable, app.debugDescription)
     }
 
     @MainActor

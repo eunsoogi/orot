@@ -15,6 +15,25 @@ import XCTest
 
 /// Exercises callback ownership with injected producers, not the Foundation Models SDK.
 final class AppleNativeToolLifecycleTests: AppleNativeToolLifecycleTestCase {
+    func testDailyCallbackCannotCrossRunOrProtectionChange() async throws {
+        for next in ["other", "daily"] {
+            let registry = AppleNativeToolRegistry()
+            var epoch = "1"
+            let first = try await registry.run(["dailyOwner": "daily", "dailyProtection": epoch], requestId: "offer", protectionEpoch: { epoch }) { generation in
+                _ = try await generation.invoke(name: "local-medical-documents", arguments: ["index": 0])
+                XCTFail("Retired producer received a result"); return [:]
+            }
+            let call = try XCTUnwrap((first["toolCalls"] as? [[String: Any]])?.first)
+            epoch = next == "daily" ? "3" : "1"
+            do {
+                _ = try await registry.run(["dailyOwner": next, "dailyProtection": epoch, "nativeToolCalls": [call],
+                                            "nativeToolResults": [["toolCallId": XCTUnwrap(call["id"]), "result": "synthetic"]]],
+                                           requestId: "result", protectionEpoch: { epoch }) { _ in XCTFail(); return [:] }
+                XCTFail("Unexpected continuation")
+            } catch {}
+        }
+    }
+
     func testCallbackResultDrainsBeforeFreshGeneration() async throws {
         let registry = AppleNativeToolRegistry()
         let first = try await registry.run([:], requestId: "first") { generation in

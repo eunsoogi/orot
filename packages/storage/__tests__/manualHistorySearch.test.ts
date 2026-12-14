@@ -72,4 +72,48 @@ describe('manual history text search', () => {
     await expect(manualHistory.list({ search: '! confirmed' })).resolves.toEqual([literal]);
     await database.closeAsync?.();
   });
+
+  it('hydrates overlapping current evidence once without losing ordered lane membership', async () => {
+    const database = createDatabase();
+    await runMigrations(database);
+    const manualHistory = createManualHistoryRepository(database);
+    const previous = await manualHistory.create({
+      kind: 'note',
+      title: 'Synthetic alpha beta 100%',
+      details: 'Superseded fixture.',
+      effectiveDate: { status: 'known', date: '2026-12-10' },
+    });
+    const corrected = await manualHistory.correct(previous.id, {
+      kind: 'note',
+      title: 'Synthetic alpha beta 100%',
+      details: 'Current fixture.',
+      effectiveDate: { status: 'known', date: '2026-12-10' },
+    });
+    await manualHistory.create({
+      kind: 'note',
+      title: 'Synthetic beta 100x',
+      details: 'Other current fixture.',
+      effectiveDate: { status: 'known', date: '2026-12-11' },
+    });
+    await manualHistory.create({
+      kind: 'note',
+      title: 'Synthetic alpha beta 100%',
+      details: 'Outside the requested range.',
+      effectiveDate: { status: 'known', date: '2026-12-14' },
+    });
+
+    const range = { effectiveDateFrom: '2026-12-10', effectiveDateThrough: '2026-12-13' };
+    const terms = ['alpha', 'beta', '100%'];
+    const lanes = await manualHistory.listEvidenceLanes!(range, terms);
+    expect(lanes).toEqual({
+      recent: await manualHistory.listEvidence({ ...range, limit: 41 }),
+      matching: await Promise.all(
+        terms.map((search) => manualHistory.listEvidence({ ...range, search, limit: 13 })),
+      ),
+    });
+    expect(lanes.recent.map((entry) => entry.sourceEntryId)).toContain(corrected.id);
+    expect(lanes.recent.map((entry) => entry.sourceEntryId)).not.toContain(previous.id);
+    expect(lanes.matching[2]?.map((entry) => entry.sourceEntryId)).toEqual([corrected.id]);
+    await database.closeAsync?.();
+  });
 });

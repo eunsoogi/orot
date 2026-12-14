@@ -17,7 +17,6 @@ import {
 } from '../featureServiceFixtures';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { assertArtifactPayloadPaging } from '../testSupport/assertArtifactPayloadPaging';
-
 test('searches retained AI output through scoped opaque references and invalidates it after source deletion', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
@@ -167,19 +166,20 @@ test('searches retained AI output through scoped opaque references and invalidat
     );
     const runner = jest.fn(
       async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-        expect(
-          options.workflow.execution.consentScope?.dataCategories,
-        ).toContain('generated_artifacts');
-        expect(options.workflow.execution.allowedScope.sourceKinds).toContain(
-          'generated_artifact',
+        const { execution } = options.workflow;
+        const kinds = execution.allowedScope.sourceKinds;
+        expect(execution.consentScope?.dataCategories).toContain(
+          'generated_artifacts',
         );
+        expect(kinds).toContain('generated_artifact');
         const selected = options.workflow.tools.find(
           candidate => candidate.id === 'local-generated-artifacts',
         );
         expect(selected).toBeDefined();
         const found = await selected!.search({
           ...request,
-          allowedScope: options.workflow.execution.allowedScope,
+          operationRunId: execution.operationRunId,
+          allowedScope: execution.allowedScope,
         });
         if ('status' in found) throw new Error('Unexpected consent result');
         expect(found.items[0]?.content).toContain(

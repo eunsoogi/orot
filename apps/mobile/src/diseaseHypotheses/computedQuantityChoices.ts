@@ -100,7 +100,8 @@ export function computedQuantityChoices(
     return [
       {
         key: `q${index}`,
-        description: `Select the most useful available statistic for quantities[${index}] (${series.concept}, sensor ${sensor}). Values, units and coverage are bound from this source locally.`,
+        // Shared binding rules live once in the selection prompt; keep each field identifier concise.
+        description: `quantities[${index}]: ${series.concept}, sensor ${sensor}`,
         texts: Object.fromEntries(
           Object.entries(views).map(([key, text]) => [
             key,

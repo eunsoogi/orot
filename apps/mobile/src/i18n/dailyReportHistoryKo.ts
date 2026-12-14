@@ -1,5 +1,7 @@
 /** Recorded-history interpretation keeps completed intake distinct from missing observations. */
 export const dailyReportHistoryKo = {
+  'dailyReport.history.recordedMedicationChange':
+    '같은 약의 이전 복약 기록에는 건너뜀, 오늘 기록에는 복용 완료가 표시됐어요.',
   'dailyReport.history.title': '최근 복약·운동 맥락',
   'dailyReport.history.limit':
     '이전 28일의 접근 가능한 기록만 살폈어요. 기록 없는 날의 복용·활동이나 전체 이행률은 알 수 없어요.',

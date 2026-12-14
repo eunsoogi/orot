@@ -87,12 +87,14 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
       </DailyReportSourceResolverContext.Provider>,
     );
     try {
-      expect(ui.getByRole('header', { name: title })).toBeTruthy();
+      expect(ui.getByRole('header', { name: '일일 요약' })).toBeTruthy();
       expect(ui.getByText(section)).toBeTruthy();
       expect(ui.getByText(/2026-10-05/)).toBeTruthy();
       expect(resolver).not.toHaveBeenCalled();
       expect(onOpenSource).not.toHaveBeenCalled();
       expect(ui.queryByTestId(/-saved-citation-0$/)).toBeNull();
+      // Hold the production timeout while the test delivers the native layout event.
+      jest.useFakeTimers();
       await fireEvent.press(
         ui.getByTestId('rag-conversation-message--2-report-sources'),
       );
@@ -113,7 +115,7 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
       // stays with no link error.
       expect(onLinkError).not.toHaveBeenCalled();
       expect(ui.getByTestId('ai-feature-source-unavailable')).toBeVisible();
-      expect(ui.getByRole('header', { name: title })).toBeTruthy();
+      expect(ui.getByRole('header', { name: '일일 요약' })).toBeTruthy();
       expect(ui.getByText(section)).toBeTruthy();
       expect(f.sql.length).toBeGreaterThan(0);
       expect(
@@ -126,6 +128,7 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
       ).toBe(true);
     } finally {
       await ui.unmount();
+      jest.useRealTimers();
     }
   } finally {
     AppState.currentState = original;

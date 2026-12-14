@@ -2,7 +2,14 @@ import { AttachmentChooserEnabled } from './ConversationAttachmentChooser';
 import { ReferencePickerEnabled } from './ConversationReferenceActions';
 import { ConversationRecordingComposer } from './ConversationRecordingComposer';
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
-import { useContext, type ReactNode } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appSpacing } from '../layout/appSpacing';
@@ -12,6 +19,7 @@ import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import type { ReportBookmarkVisibility } from './reportBookmarkOwnership';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type {
   ConversationSession,
@@ -23,6 +31,63 @@ type Controls = Pick<
   ReturnType<typeof useConversationScreenControls>,
   'photo' | 'status' | 'trailingAction'
 >;
+
+/** Input callbacks belong to one uninterrupted route/session activation.
+ * The phase-free route predicate keeps an owned draft intact during backgrounding. */
+function createDraftInputOwner(
+  store: ConversationSessions,
+  id: number,
+  current?: ReportBookmarkVisibility,
+) {
+  let mounted = false;
+  let didMount = false;
+  let activation: object | undefined;
+  const snapshot = () => {
+    if (
+      !store.ownsActiveSession(id) ||
+      current?.route?.isCurrent() === false ||
+      (current?.routeOwnsDraft ?? current)?.() === false
+    ) {
+      activation = undefined;
+      return undefined;
+    }
+    return (activation ??= {});
+  };
+  return {
+    snapshot,
+    mount(refresh: () => void) {
+      mounted = true;
+      if (didMount) refresh();
+      didMount = true;
+      return () => {
+        mounted = false;
+        activation = undefined;
+      };
+    },
+    subscribe(listener: () => void) {
+      // Sample every ownership event, including a loss and regain between paints.
+      const changed = () => {
+        snapshot();
+        listener();
+      };
+      const stopStore = store.subscribe(changed);
+      const stopRoute = current?.route?.subscribe(changed);
+      const stopRoot = current?.subscribeRoot?.(visible => {
+        if (!visible) activation = undefined;
+        listener();
+      });
+      return () => {
+        stopStore();
+        stopRoute?.();
+        stopRoot?.();
+      };
+    },
+    write(admitted: object | undefined, value: string) {
+      if (mounted && admitted && admitted === snapshot())
+        store.setDraft(id, value);
+    },
+  };
+}
 
 /** Both placements share one authority for drafts, photos, steering, and feature-aware send. */
 export function ConversationOwnedComposer({
@@ -45,7 +110,7 @@ export function ConversationOwnedComposer({
   readonly referenceRouteKey?: string;
   readonly referenceRevision?: number;
   readonly controls: Controls;
-  readonly isEntryCurrent?: () => boolean;
+  readonly isEntryCurrent?: ReportBookmarkVisibility;
   readonly compact: boolean;
   readonly maximumInputHeight?: number;
   readonly preflightError: string;
@@ -55,6 +120,19 @@ export function ConversationOwnedComposer({
   readonly extraAction?: ReactNode;
 }) {
   const id = session.id;
+  const draftInput = useMemo(
+    () => createDraftInputOwner(store, id, isEntryCurrent),
+    [store, id, isEntryCurrent],
+  );
+  const [, refreshDraftActivation] = useReducer(
+    (value: number) => value + 1,
+    0,
+  );
+  useLayoutEffect(() => draftInput.mount(refreshDraftActivation), [draftInput]);
+  const draftActivation = useSyncExternalStore(
+    draftInput.subscribe,
+    draftInput.snapshot,
+  );
   const overviewDock = useContext(OverviewComposerOmitsFooter);
   const references = useContext(ReferencePickerEnabled);
   const props = {
@@ -100,7 +178,7 @@ export function ConversationOwnedComposer({
     compact,
     maximumInputHeight,
     preflightError,
-    onChangeText: (value: string) => store.setDraft(id, value),
+    onChangeText: (value: string) => draftInput.write(draftActivation, value),
   };
   if (references && referenceRevision !== undefined)
     return (

@@ -1,5 +1,5 @@
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -62,7 +62,7 @@ export function useSavedVisitQuestionsRead(
     const removed = subscribeVisitQuestionRemovals(ids => {
       if (!ids || shown.current.some(id => ids.has(id))) reread();
     });
-    const app = AppState.addEventListener('change', phase => {
+    const app = subscribeToAppStateChanges(phase => {
       if (phase === 'active' && owner.current?.() === false) retire();
     });
     // A lock notification keeps the displayed questions; only a real owner

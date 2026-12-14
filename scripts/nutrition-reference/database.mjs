@@ -8,6 +8,8 @@
  * The database holds public reference data only and never any user data, so it is not encrypted.
  */
 
+import { foodSearchName } from '../../apps/mobile/src/nutritionReference/foodSearchName.ts';
+
 export const SCHEMA_VERSION = 1;
 export const INDEX_MODES = Object.freeze(['none', 'trigram', 'bigram']);
 
@@ -75,8 +77,8 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
   database.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA page_size = 4096;');
   database.exec(SCHEMA);
   database.exec('BEGIN');
-  // One label row per text, shared by every role. Only representative names are searched, so a text first
-  // stored for another role (a category, say) gains its search text when a food later names it as representative.
+  // One label row per text, shared by every role. A text first stored for a category
+  // gains its search text when used as a representative name or manufacturer.
   const labels = new Map();
   const insertLabel = database.prepare(
     'INSERT INTO label (id, text, search_text) VALUES (?, ?, ?)',
@@ -111,7 +113,7 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
       entry.searchName,
       labelId(entry.representative, entry.representativeSearchName),
       labelId(entry.category),
-      labelId(entry.manufacturer),
+      labelId(entry.manufacturer, entry.manufacturer ? foodSearchName(entry.manufacturer) : null),
       labelId(entry.source),
       labelId(entry.nutrientBasis),
       entry.servingReference,
@@ -135,6 +137,7 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
   // Exact and prefix tiers read this index instead of scanning every food.
   database.exec('CREATE INDEX food_search_name ON food(search_name)');
   database.exec('CREATE INDEX food_representative ON food(representative_id)');
+  database.exec('CREATE INDEX food_manufacturer ON food(manufacturer_id)');
   if (indexMode === 'trigram') for (const statement of INDEX_SQL.trigram) database.exec(statement);
   database.exec('ANALYZE; VACUUM;');
 }

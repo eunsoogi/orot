@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Modal,
-  NativeModules,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
@@ -31,7 +26,7 @@ import {
   readNativeReviewReport,
 } from './nativeDiagnostics';
 function settings() {
-  const manager = NativeModules.SettingsManager;
+  const manager = optionalSettingsManagerModule();
   return manager?.settings ?? manager?.getConstants?.().settings ?? {};
 }
 

@@ -1,6 +1,8 @@
 import type { SqlExecutor } from '@orot/storage';
-import { providerDiagnostic } from './diagnostics';
-import { NativeModules } from 'react-native';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from './diagnostics';
 
 export type HistoryValidationCost =
   | 'artifact_read_admission'
@@ -48,8 +50,8 @@ export type ConversationHistoryStage =
 export function historyValidationCostEnabled() {
   try {
     return (
-      NativeModules.OrotProviderDiagnostics?.historyValidationCostEnabled ===
-      true
+      readProviderDiagnosticsBridge('historyValidationCostEnabled') !==
+      undefined
     );
   } catch {
     return false;
@@ -124,7 +126,7 @@ export function observeOptInConversationHistory<T>(
 ): Promise<T> {
   let enabled = false;
   try {
-    enabled = NativeModules?.OrotProviderDiagnostics?.enabled === true;
+    enabled = readProviderDiagnosticsBridge() !== undefined;
   } catch {
     // If the bridge is inaccessible, leave the original operation untouched.
   }

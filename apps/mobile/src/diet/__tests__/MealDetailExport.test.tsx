@@ -19,6 +19,10 @@ import {
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
 }));
@@ -89,7 +93,7 @@ test('"시각 고치기" open turns the button off until it closes', async () =>
   await waitFor(() => expect(button()).toBeEnabled());
   await fireEvent.press(screen.getByTestId('diet-meal-time-edit'));
   await waitFor(() => expect(button()).toBeDisabled());
-  await fireEvent.press(screen.getByTestId('diet-meal-time-cancel'));
+  await fireEvent.press(await screen.findByTestId('diet-meal-time-cancel'));
   await waitFor(() => expect(button()).toBeEnabled());
 });
 
@@ -142,7 +146,8 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
     await screen.findByTestId('diet-export-preparing', {}, { timeout: 2000 }),
   ).toHaveTextContent('내보낼 사진을 준비하고 있어요.');
   await act(async () => onChange?.('background'));
-  expect(fixture.native.cancelStampedPhotoExport).toHaveBeenCalledTimes(1);
+  // The OS share request was never queued, so there is no native export to cancel.
+  expect(fixture.native.cancelStampedPhotoExport).not.toHaveBeenCalled();
   // Stamping ends after the app left; the sheet never opens.
   await act(async () => stamped({}));
   await waitFor(() =>
@@ -151,4 +156,28 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
   expect(screen.queryByTestId('diet-notice')).toBeNull();
   expect(button()).toBeEnabled();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+});
+
+test('shares stamped photos directly and retries preparation without hidden metadata', async () => {
+  const meal = await renderDetail(1);
+  await waitFor(() => expect(button()).toBeEnabled());
+  expect(screen.queryByTestId('diet-meal-share-preview')).toBeNull();
+  expect(screen.queryByTestId('diet-rendered-preview')).toBeNull();
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockRejectedValueOnce(new Error());
+  await fireEvent.press(button());
+  const retry = await screen.findByText('다시 시도');
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  await fireEvent.press(retry);
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  const [items, anchor] = jest.mocked(fixture.native.exportStampedPhotos).mock
+    .calls[0]!;
+  expect(anchor).toBe('diet-meal-export');
+  expect(items.map(({ id }) => id)).toEqual([meal.photoIds[0]]);
+  for (const item of items)
+    expect(Object.keys(item).sort()).toEqual(['id', 'key', 'name', 'text']);
 });

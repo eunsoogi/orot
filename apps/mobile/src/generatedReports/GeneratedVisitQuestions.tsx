@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { createNextVisitQuestionsTheme } from '../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
@@ -8,8 +9,12 @@ const noAction = () => {};
 /** Reuse the Conversation question card without importing its editable review session. */
 export function GeneratedVisitQuestions({
   questions,
+  savedQuestionTestIDPrefix,
+  presentation,
 }: {
   readonly questions: readonly GeneratedVisitQuestion[];
+  readonly savedQuestionTestIDPrefix?: string;
+  readonly presentation?: ComponentProps<typeof QuestionCard>['presentation'];
 }) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   return (
@@ -23,6 +28,10 @@ export function GeneratedVisitQuestions({
           editable={false}
           disabled
           readOnlyArchive
+          presentation={presentation}
+          savedQuestionTestID={
+            savedQuestionTestIDPrefix && `${savedQuestionTestIDPrefix}-${id}`
+          }
           theme={theme}
           onUpdate={noAction}
           onMove={noAction}

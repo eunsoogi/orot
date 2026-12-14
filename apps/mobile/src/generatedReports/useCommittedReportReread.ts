@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useRef, type RefObject } from 'react';
 import { AppState } from 'react-native';
 import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
@@ -81,7 +82,7 @@ export function useCommittedReportReread({
       reread.current();
   });
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', next => {
+    const subscription = subscribeToAppStateChanges(next => {
       if (next === 'active' && pending.current) reread.current();
     });
     return () => subscription.remove();

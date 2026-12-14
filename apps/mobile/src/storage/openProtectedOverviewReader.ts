@@ -1,4 +1,5 @@
 import { IOS_LIBRARY_PATH, open } from '@op-engineering/op-sqlite';
+import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
 import type { readIndependentOverviewSnapshot } from '../routes/overview/independentOverviewSnapshot';
 
 /** Open only the existing encrypted database. Close must acknowledge physical
@@ -6,6 +7,7 @@ import type { readIndependentOverviewSnapshot } from '../routes/overview/indepen
 export function openProtectedOverviewReader(
   name: string,
   key: string,
+  waitForShortCommit = false,
 ): ReturnType<Parameters<typeof readIndependentOverviewSnapshot>[0]> {
   const reader = open({
     name,
@@ -18,12 +20,24 @@ export function openProtectedOverviewReader(
     (() => Promise<void>) | undefined;
   const missing = () =>
     new Error('The database reader has no native close receipt.');
+  let configuration: ReturnType<typeof reader.execute> | undefined;
+  async function configure() {
+    if (typeof closePhysical !== 'function') throw missing();
+    if (!waitForShortCommit) return;
+    // This independent reader cannot inherit the writer's busy handler.
+    // Set it once before either a statement or a transaction touches SQLite.
+    configuration ??= reader.execute(localDatabaseCommitWaitSql);
+    await configuration;
+  }
   return {
-    execute: (sql, bindings) =>
-      typeof closePhysical === 'function'
-        ? reader.execute(sql, bindings)
-        : Promise.reject(missing()),
-    transaction: work => reader.transaction(work),
+    async execute(sql, bindings) {
+      await configure();
+      return reader.execute(sql, bindings);
+    },
+    async transaction(work) {
+      await configure();
+      return reader.transaction(work);
+    },
     async close() {
       if (typeof closePhysical === 'function') {
         await closePhysical.call(reader);

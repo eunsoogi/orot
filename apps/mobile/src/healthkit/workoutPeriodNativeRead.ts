@@ -1,8 +1,9 @@
+import { optionalHealthKitNativeModule } from './healthKitNativeModule';
 import {
   workoutReadDiagnostics,
   type WorkoutDecodeRejection,
 } from './workoutReadDiagnostics';
-import { NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type { PeriodWorkout, WorkoutPeriod } from './workoutPeriodCohort';
 import {
   validatedRecordsWorkoutDays,
@@ -51,19 +52,17 @@ export async function readWorkoutPeriodHeartRate(
   const recordsMonthChart =
     contract && 'timeZone' in contract ? contract : undefined;
   const exact = contract && 'requireVisiblePeriodMatch' in contract;
-  const api = NativeModules.HealthKitModule as
-    | {
-        queryWorkoutPeriodHeartRate?(
-          request: WorkoutPeriod & {
-            callId: string;
-            recordsMonthChart?: { readonly timeZone: string };
-            workoutCohortPolicy?: typeof exactCohortPolicy;
-            workouts: readonly PeriodWorkout[];
-          },
-        ): Promise<unknown>;
-        cancelWorkoutPeriodHeartRate?(callId: string): void;
-      }
-    | undefined;
+  const api = optionalHealthKitNativeModule<{
+    queryWorkoutPeriodHeartRate?(
+      request: WorkoutPeriod & {
+        callId: string;
+        recordsMonthChart?: { readonly timeZone: string };
+        workoutCohortPolicy?: typeof exactCohortPolicy;
+        workouts: readonly PeriodWorkout[];
+      },
+    ): Promise<unknown>;
+    cancelWorkoutPeriodHeartRate?(callId: string): void;
+  }>();
   if (!api?.queryWorkoutPeriodHeartRate || !api.cancelWorkoutPeriodHeartRate) {
     trace.report('bridge', 'missing');
     return unavailable;
@@ -86,18 +85,20 @@ export async function readWorkoutPeriodHeartRate(
     const value = result as Partial<
       Extract<WorkoutPeriodResult, { status: 'available' }>
     > & { status?: unknown };
-    if (
-      exact &&
-      (result as { workoutCohortPolicy?: unknown }).workoutCohortPolicy !==
-        exactCohortPolicy
-    )
-      return reject('cohort_mismatch');
     const status = (result as { status?: unknown }).status;
     if (status === 'unavailable') {
       if ((result as { reason?: unknown }).reason === 'busy')
         noteTransientBridgeFailure?.();
       return reject('native_unavailable');
     }
+    // Both available and emptyVisible strict replies prove complete visible cohort
+    // matching, whereas unavailable/busy refusals never carry a cohort policy.
+    if (
+      exact &&
+      (result as { workoutCohortPolicy?: unknown }).workoutCohortPolicy !==
+        exactCohortPolicy
+    )
+      return reject('cohort_mismatch');
     if (status === 'emptyVisible') {
       trace.report('decode', 'empty');
       return { status };

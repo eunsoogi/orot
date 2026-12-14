@@ -8,7 +8,6 @@ import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { AppText } from '../layout/AppText';
 import { AiResponseText } from '../layout/AiResponseText';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
@@ -36,6 +35,7 @@ export function GeneratedReportContent({
   /** An exact Overview receipt may preserve mounted text through a foreground
    * round trip. Citation actions still require the live original. */
   readonly retainedPresentationCurrent?: () => boolean;
+  /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
@@ -56,8 +56,7 @@ export function GeneratedReportContent({
     (detail.analysis.presentation === 'symptom_summary' ||
       detail.analysis.hypotheses.length > 0) &&
     detail.analysis;
-  // A saved Health Record Summary reads in its own layout: its sections and
-  // its saved sources below them. Other saved reports keep the shared look.
+  // A Health Record Summary keeps its own structured sections and saved sources.
   const healthSummary = summary && summary.presentation === 'symptom_summary';
   const hasNarrative =
     report ||
@@ -69,6 +68,7 @@ export function GeneratedReportContent({
     savedDaily && detail.dailyReport ? (
       <SavedDailyReportBody
         report={detail.dailyReport}
+        readingSurface={savedReader}
         {...savedDaily}
         paragraphTestIDPrefix="generated-report-paragraph"
         testID="generated-report-conversation-template"
@@ -100,8 +100,13 @@ export function GeneratedReportContent({
             ? undefined
             : 'generated-report-paragraph'
         }
-        // Only the Health Record Summary uses its reading layout.
-        appearance={healthSummary ? 'healthSummary' : undefined}
+        appearance={
+          healthSummary
+            ? savedReader
+              ? 'savedReader'
+              : 'healthSummary'
+            : undefined
+        }
         selectable
       />
     ) : detail.visitQuestions ? (
@@ -127,11 +132,8 @@ export function GeneratedReportContent({
       {detail.analysis?.omittedUnsupportedContent ? (
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
-      {detail.analysis?.incompleteEvidence ? (
-        <AppText>{INCOMPLETE_SUMMARY_EVIDENCE_NOTE}</AppText>
-      ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      {savedReader && hasNarrative ? (
+      {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body

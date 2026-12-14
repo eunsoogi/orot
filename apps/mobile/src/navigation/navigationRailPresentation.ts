@@ -117,3 +117,23 @@ export function navigationRailFrameStyle(
       }
     : undefined;
 }
+
+/** Keep an observed physical side and its separate Back anchor through host adaptation. */
+export function navigationRailSurfaceProps(
+  layout: RightNavigationRootLayout | undefined,
+  height: number,
+  bottomInset: number | undefined,
+  topInset: number | undefined,
+  showBack: boolean,
+) {
+  if (!layout) return { layoutMode: 'bottom' as const };
+  return {
+    layoutMode: layout.railSide ?? ('right' as const),
+    railBottomInset: bottomInset,
+    railRightInset: layout.railRightInset,
+    railTopInset: topInset ?? layout.railTopInset,
+    railBackTopInset:
+      layout.railSide !== 'left' && showBack ? layout.railTopInset : undefined,
+    railAvailableHeight: height,
+  };
+}

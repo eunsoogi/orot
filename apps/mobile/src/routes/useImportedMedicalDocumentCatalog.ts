@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { medicalDocumentCatalogOwner } from '../medicalDocuments/readMedicalDocumentForDisplay';
+import { medicalDocumentImportService } from '../medicalDocuments/medicalDocumentImportService';
 import type {
   MedicalDocumentImportService,
   MedicalDocumentSourceRecord,
@@ -24,7 +26,7 @@ export function useImportedMedicalDocumentCatalog({
   active?: boolean;
   service: MedicalDocumentImportService;
   ownership?: NavigationRouteOwnership;
-  openDocument?: (sourceId: string) => void;
+  openDocument?: (sourceId: string, owner?: () => boolean) => void;
 }) {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [thumbnailScope, setThumbnailScope] =
@@ -66,7 +68,9 @@ export function useImportedMedicalDocumentCatalog({
     async function load() {
       let rows: readonly MedicalDocumentSourceRecord[];
       try {
-        const values = await service.listDocuments();
+        const values = await (service === medicalDocumentImportService
+          ? service.listDocuments(current)
+          : service.listDocuments());
         rows = [...new Map(values.map(row => [row.id, row])).values()];
       } catch {
         if (current()) setState({ status: 'unavailable' });
@@ -77,7 +81,13 @@ export function useImportedMedicalDocumentCatalog({
       // Thumbnail file access is independent of metadata and is attempted once
       // for this loaded list. Its completion cannot replace a newer catalog.
       if (ownership) {
-        const scope = await prepareMedicalDocumentThumbnailScope(rows, current);
+        const scope = await prepareMedicalDocumentThumbnailScope(
+          rows,
+          current,
+          () =>
+            current() &&
+            rows.every(row => medicalDocumentCatalogOwner(row)?.() !== false),
+        );
         if (scope && current()) setThumbnailScope(scope);
       }
     }
@@ -85,12 +95,13 @@ export function useImportedMedicalDocumentCatalog({
   }, [active, ownsData, ownership, retire, revision, service]);
 
   function open(sourceId: string) {
-    if (
-      canAct() &&
-      state.status === 'ready' &&
-      state.rows.some(row => row.id === sourceId)
-    )
-      openDocument?.(sourceId);
+    if (!canAct() || state.status !== 'ready') return;
+    const row = state.rows.find(record => record.id === sourceId);
+    if (!row) return;
+    const owner = medicalDocumentCatalogOwner(row);
+    if (owner?.() === false) return;
+    if (owner) openDocument?.(sourceId, owner);
+    else openDocument?.(sourceId);
   }
 
   return {

@@ -5,6 +5,10 @@ import type {
 import type { DiseaseHypothesisAnalysis } from './types';
 import { providerDiagnostic } from '../providers/diagnostics';
 import {
+  resolveSummaryDiagnosticFeature,
+  type SummaryDiagnosticFeature,
+} from './summaryEmptySectionDiagnostic';
+import {
   normalizeSourceBoundRecordSummary,
   sourceBoundRecordSchema,
   sourceBoundRecordTopics as recognizedTopics,
@@ -15,13 +19,44 @@ import { containsEvidenceReference } from './resultValidation';
 import { sourceBoundPublicIds } from './sourceBoundPublicSections';
 
 const SELECTION_INSTRUCTIONS =
-  'For this final personal-record group, recordSummaries contains only the required source-relative selection objects, never prose. Select the most useful available statistic for every required quantity/sensor and topic using the schema enums. Mean, latest, range and comparison refer to different original source fields. The app binds original values, Korean labels, units, recorded-day coverage and source limitations. Do not copy or calculate amounts or infer any clinical conclusion. Public medical explanations are generated separately. Keep all required fields and the exact top-level citations array. Optional coverageNotes keep their existing verified meaning.';
+  'For this final personal-record group, recordSummaries contains only the required source-relative selection objects, never prose. Select the most useful available statistic for every required quantity/sensor and topic using the schema enums. Mean, latest, range and comparison refer to different original source fields. The app binds original values, Korean labels, units, recorded-day coverage and source limitations. Do not copy or calculate amounts or infer any clinical conclusion. Keep all required fields and the exact top-level citations array. Optional coverageNotes keep their existing verified meaning.';
+
+const SEPARATE_PUBLIC_INSTRUCTIONS =
+  ' Public medical explanations are generated separately.';
 
 const PUBLIC_INSTRUCTIONS =
   ' In this group public medical explanations are not generated separately: write them only in sections, each citing public sources only, never personal records or documents.';
 
 const DOCUMENT_INSTRUCTIONS =
   ' documentSummaries selects include or omit for each imported medical document; the app shows its title, exam date and original lines, so never copy or rewrite document values. Cite every included document.';
+
+/** Remove prose-section outputInstructions when the final schema only accepts selectors. */
+function omitProseOutputInstructions(
+  messages: ReturnType<
+    TaskResponderContract<DiseaseHypothesisAnalysis>['createMessages']
+  >,
+) {
+  return messages.map(message => {
+    if (message.role !== 'user' || typeof message.content !== 'string')
+      return message;
+    try {
+      const parsed = JSON.parse(message.content) as Record<string, unknown>;
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
+        !Object.hasOwn(parsed, 'outputInstructions') ||
+        !Array.isArray(parsed.records)
+      )
+        return message;
+      const rest = { ...parsed };
+      delete rest.outputInstructions;
+      return { ...message, content: JSON.stringify(rest) };
+    } catch {
+      return message;
+    }
+  });
+}
 
 /**
  * The one source handler for a personal-record summary group, shared by every
@@ -44,6 +79,8 @@ export function withSourceBoundRecordSelections(
      * its other inputs are research turns or the merged-result check, which
      * receive already-bound sections. Without partitions every input is final. */
     readonly partitionedFinalGroups?: true;
+    readonly diagnosticFeature?: SummaryDiagnosticFeature;
+    readonly localOnly?: boolean;
   } = {},
 ): TaskResponderContract<DiseaseHypothesisAnalysis> {
   const sourceBoundRecordTopics = (input: TaskResponderInput) =>
@@ -55,8 +92,9 @@ export function withSourceBoundRecordSelections(
     createMessages(input) {
       const messages = base.createMessages(input);
       if (!sourceBoundRecordTopics(input)) return messages;
+      const hasPublic = sourceBoundPublicIds(input).length > 0;
       return [
-        ...messages,
+        ...(hasPublic ? messages : omitProseOutputInstructions(messages)),
         {
           role: 'user',
           content: JSON.stringify({
@@ -66,7 +104,12 @@ export function withSourceBoundRecordSelections(
               (sourceBoundRecordDocuments(input).length
                 ? DOCUMENT_INSTRUCTIONS
                 : '') +
-              (sourceBoundPublicIds(input).length ? PUBLIC_INSTRUCTIONS : ''),
+              (hasPublic
+                ? PUBLIC_INSTRUCTIONS
+                : adapter.localOnly ||
+                    base.allowBoundedExternalEvidence === false
+                  ? ''
+                  : SEPARATE_PUBLIC_INSTRUCTIONS),
           }),
         },
       ];
@@ -84,7 +127,11 @@ export function withSourceBoundRecordSelections(
       const normalized = normalizeSourceBoundRecordSummary(value, input);
       if (normalized === undefined) {
         // Field rejection is distinct from fact validation; never log source keys or text.
-        providerDiagnostic('disease', 'validation', 'task_summary_fields');
+        providerDiagnostic(
+          resolveSummaryDiagnosticFeature(adapter.diagnosticFeature),
+          'validation',
+          'task_summary_fields',
+        );
         return {
           status: 'invalid',
           reason:
@@ -103,7 +150,7 @@ export function withSourceBoundRecordSelections(
       ),
     projectStreamedText(raw, input) {
       return sourceBoundRecordTopics(input)
-        ? projectSourceBoundRecordSummaries(raw, input)
+        ? projectSourceBoundRecordSummaries(raw, input, adapter.localOnly)
         : base.projectStreamedText?.(raw, input);
     },
   };

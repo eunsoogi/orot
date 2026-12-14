@@ -1,13 +1,17 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
+import {
+  pagedArtifactQuerySchema,
+  rejectsPagedArtifactRequest,
+  pagedArtifactReference,
+  pagedArtifactBatch,
+  pagedArtifactSourceReader,
+  exceedsPagedArtifactPayload,
+} from './pagedArtifactPresentation';
 import { hasTypedHeartRateSource } from './typedHeartRateReusePolicy';
-import type {
-  EvidenceBatch,
-  EvidenceItem,
-  EvidenceSearchTool,
-} from '@orot/agent-runtime';
+import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerArtifactSource } from './artifactLineage';
-import { jsonByteLength } from './evidenceUtils';
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import {
   conversationArtifactExcerpt,
@@ -32,34 +36,18 @@ export function createConversationArtifactTool(
 ): EvidenceSearchTool {
   const cursorState = artifactCursorState(registry, 'conversation');
   return {
-    id: 'local-conversation-artifacts',
+    id: appDataReads.conversation,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:
       'Search previous saved AI conversations. Their answers are historical generated interpretations, not verified medical facts. Use the continuation token for older results.',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['query'],
-      properties: {
-        query: { type: 'string', minLength: 1, maxLength: 240 },
-        cursor: { type: 'string', maxLength: 64 },
-      },
-    },
+    inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {
       const parsed = parseConversationArtifactInput(request.input);
       if (
         !parsed ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
-        !Number.isSafeInteger(request.resultLimit) ||
-        request.resultLimit < 1 ||
-        request.resultLimit > 8 ||
-        (request.executionLimits !== 'unbounded' &&
-          (!Number.isSafeInteger(request.maxPayloadBytes) ||
-            request.maxPayloadBytes < 2048)) ||
+        rejectsPagedArtifactRequest(request) ||
         !data.conversationArtifactDiscovery
       )
         throw new Error(
@@ -120,46 +108,27 @@ export function createConversationArtifactTool(
           omitted++;
           continue;
         }
-        const readSource = async (signal: AbortSignal) => {
-          const current = await discovery.read(metadata.id, signal);
-          if (!current) return { status: 'missing' as const };
-          if (
-            current.metadata.revision !== metadata.revision ||
-            current.sourceStatus !== sourceStatus
-          )
-            return { status: 'changed' as const };
-          return {
-            status: 'available' as const,
-            document: {
-              sourceKind: 'generated_artifact' as const,
-              metadata: current.metadata,
-              conversation: current.content,
-              sources: current.sources,
-              sourceStatus: current.sourceStatus,
-            },
-          };
-        };
-        const base = {
-          reference: {
+        const readSource = pagedArtifactSourceReader(
+          signal => discovery.read(metadata.id, signal),
+          metadata,
+          sourceStatus,
+          current => ({
             sourceKind: 'generated_artifact' as const,
-            sourceId: metadata.id,
-            sourceRevision: metadata.revision,
-            evidenceId: metadata.id,
-            evidenceRevision: metadata.revision,
-            locator: { kind: 'generated_artifact', type: metadata.type },
-            effectiveTime: null,
-            reviewState: 'unreviewed' as const,
-          },
+            metadata: current.metadata,
+            conversation: current.content,
+            sources: current.sources,
+            sourceStatus: current.sourceStatus,
+          }),
+        );
+        const base = {
+          reference: pagedArtifactReference(metadata, () => null, 'unreviewed'),
           readSource,
           validate: async (signal: AbortSignal) =>
             (await readSource(signal)).status === 'available',
         };
         let item = registry.add({ ...base, content: body });
         let full = !options.referenceOnly;
-        if (
-          request.executionLimits !== 'unbounded' &&
-          jsonByteLength([...items, item]) > request.maxPayloadBytes - 1024
-        ) {
+        if (exceedsPagedArtifactPayload(() => [...items, item], request)) {
           if (lastCursor) {
             resumeCursor = lastCursor;
             break;
@@ -169,10 +138,7 @@ export function createConversationArtifactTool(
             ...base,
             content: compactConversationArtifactExcerpt(metadata, sourceStatus),
           });
-          if (
-            request.executionLimits !== 'unbounded' &&
-            jsonByteLength([item]) > request.maxPayloadBytes - 1024
-          )
+          if (exceedsPagedArtifactPayload(() => [item], request))
             throw new Error('Artifact metadata exceeds the requested size.');
         }
         items.push(item);
@@ -218,24 +184,13 @@ export function createConversationArtifactTool(
         cursorState.tokens.set(nextToken, { scope, query, cursor: nextCursor });
       }
       options.onPage?.(query, nextToken ?? null, items);
-      return {
+      return pagedArtifactBatch(
         items,
-        conflicts: [],
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: omitted
-              ? ['Some saved AI results could not be included.']
-              : [],
-            truncated: Boolean(omitted || nextToken),
-            selectionMethod: 'paged_retrieval',
-            ...(nextToken ? { nextCursor: nextToken } : {}),
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-          },
-        ],
-      } satisfies EvidenceBatch;
+        () => (omitted ? ['Some saved AI results could not be included.'] : []),
+        omitted,
+        nextToken,
+        () => request.resultLimit,
+      );
     },
   };
 }

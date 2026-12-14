@@ -3,23 +3,18 @@ import {
   canReuseConsent,
   consentRevision,
 } from '../agent/execution/consentRevision';
-import { NativeModules } from 'react-native';
+import { optionalMedicalDocumentImportModule } from '../medicalDocuments/medicalDocumentNativeBridge';
 import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
-import { readChatGPTConsentCredential } from '../providers/chatGPTConsentIdentity';
-
-interface ImagePicker {
-  readonly pickConversationImage?: () => Promise<unknown>;
-}
-const picker = () =>
-  NativeModules.MedicalDocumentImportModule as ImagePicker | undefined;
+import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';
 
 /** The dedicated system picker returns only normalized JPEG data for the selected image. */
 export const conversationDirectPhotoPorts = {
-  hasPicker: () => Boolean(picker()?.pickConversationImage),
+  hasPicker: () =>
+    Boolean(optionalMedicalDocumentImportModule()?.pickConversationImage),
   async pick() {
-    const module = picker();
+    const module = optionalMedicalDocumentImportModule();
     if (!module?.pickConversationImage)
       throw new Error('Image picker unavailable.');
     const value = await module.pickConversationImage();
@@ -45,15 +40,17 @@ export const conversationDirectPhotoPorts = {
     const selection = providerSelectionStore.liveWitness();
     const revision = consentRevision();
     if (!selection || !canReuseConsent()) return null;
-    const credential = await readChatGPTConsentCredential();
+    const selected = await resolveSelectedAiProvider();
+    if (!selection() || selected.status !== 'ready') return null;
+    // Observe only the recipient selected for this photo.
+    const credential = await settingsConsentCredential(selected.provider.id);
     if (!credential || !selection()) return null;
     const current = () =>
       selection() &&
       credential.isCurrent() &&
       canReuseConsent() &&
       consentRevision() === revision;
-    const selected = await resolveSelectedAiProvider();
-    if (!current() || selected.status !== 'ready') return null;
+    if (!current()) return null;
     return {
       selected,
       current,

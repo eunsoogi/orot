@@ -1,9 +1,20 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
-import type { SqlDatabase } from '@orot/storage';
+import { cachedSchemaInstaller } from './schemaCookieReuse';
+
+const steeringCompletedTrigger = `CREATE TRIGGER IF NOT EXISTS steering_request_completed
+      AFTER UPDATE OF status ON conversation_requests WHEN NEW.status = 'completed' BEGIN
+      UPDATE conversation_steering SET status = 'not_applied'
+      WHERE request_id = NEW.id AND status NOT IN ('applied', 'delivery_pending'); END`;
+
+const normalizeSql = (sql: string) =>
+  sql
+    .replace(/\bIF\s+NOT\s+EXISTS\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Steering text and bound model payloads share the protected journal's deletion fences. */
-export async function setupConversationSteering(database: SqlDatabase) {
-  await database.transaction(async sql => {
+export const setupConversationSteering = cachedSchemaInstaller(
+  async sql => {
     await sql.execute(`CREATE TABLE IF NOT EXISTS conversation_steering (
       request_id TEXT NOT NULL, run_id TEXT NOT NULL, id TEXT NOT NULL,
       sequence INTEGER NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL,
@@ -39,12 +50,23 @@ export async function setupConversationSteering(database: SqlDatabase) {
     await sql.execute(`CREATE TRIGGER IF NOT EXISTS steering_epoch_changed
       AFTER UPDATE ON conversation_journal_epoch BEGIN
       DELETE FROM conversation_steering; DELETE FROM conversation_steering_bindings; END`);
-    await replaceTriggerDefinition(
-      sql,
-      `CREATE TRIGGER IF NOT EXISTS steering_request_completed
-      AFTER UPDATE OF status ON conversation_requests WHEN NEW.status = 'completed' BEGIN
-      UPDATE conversation_steering SET status = 'not_applied'
-      WHERE request_id = NEW.id AND status NOT IN ('applied', 'delivery_pending'); END`,
-    );
-  });
-}
+    await replaceTriggerDefinition(sql, steeringCompletedTrigger);
+  },
+  {
+    names: [
+      'conversation_steering',
+      'conversation_steering_bindings',
+      'conversation_live_steering',
+      'conversation_steering_receipt_times',
+      'steering_receipt_times_removed',
+      'live_steering_removed',
+      'steering_conversation_requests_removed',
+      'steering_conversation_workflow_resumes_removed',
+      'steering_epoch_changed',
+      'steering_request_completed',
+    ],
+    verify: definitions =>
+      normalizeSql(definitions.get('steering_request_completed') ?? '') ===
+      normalizeSql(steeringCompletedTrigger),
+  },
+);

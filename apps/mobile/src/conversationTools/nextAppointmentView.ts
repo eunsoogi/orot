@@ -1,3 +1,4 @@
+import { parseArtifactView, artifactViewBatch } from './artifactViewBuilder';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -23,22 +24,9 @@ export function withNextAppointmentView(
   if (base.id !== 'local-personal-records' || !source) return base;
   const protection = source.openProtection();
   if (!protection) return base;
-  const parseInput: EvidenceSearchTool['parseInput'] = value => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      !('view' in value) ||
-      value.view !== view
-    )
-      return base.parseInput(value);
-    if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
-      return undefined;
-    const ordinary = base.parseInput({
-      query: 'query' in value ? value.query : undefined,
-    });
-    return ordinary ? { ...ordinary, view } : undefined;
-  };
+  const parseInput = parseArtifactView(base, candidate =>
+    candidate === view ? view : undefined,
+  );
   return {
     ...base,
     description:
@@ -66,25 +54,19 @@ export function withNextAppointmentView(
       const batch = (
         items: EvidenceBatch['items'],
         gaps: string[],
-      ): EvidenceBatch => ({
-        items,
-        coverage: [
-          {
-            sourceKind: 'personal_record',
-            searchedSourceIds: items.map(item => item.sourceId),
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-            gaps,
-            truncated: false,
-            // An unreadable appointment view is reported but non-blocking; a
-            // confirmed "no appointment" result stays an ordinary gap.
-            ...(!items.length && gaps.every(gap => gap.endsWith('_unavailable'))
-              ? { unavailable: true as const }
-              : {}),
-          },
-        ],
-        conflicts: [],
-      });
+      ): EvidenceBatch =>
+        artifactViewBatch(items, searchedSourceIds => ({
+          sourceKind: 'personal_record',
+          searchedSourceIds,
+          resultLimit: request.resultLimit,
+          returnedCount: items.length,
+          gaps,
+          truncated: false,
+          // A confirmed "no appointment" stays an ordinary gap.
+          ...(!items.length && gaps.every(gap => gap.endsWith('_unavailable'))
+            ? { unavailable: true as const }
+            : {}),
+        }));
       if (
         !current() ||
         !request.allowedScope.sourceKinds.includes('personal_record') ||

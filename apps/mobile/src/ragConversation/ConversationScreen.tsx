@@ -76,10 +76,12 @@ export function ConversationScreen({
     reuseSessionPresentation,
   );
   const { id, messages, pendingMessage, busy, error } = session;
-  const localDraftOwner = useConversationA2UILocalDraftOwner(store, id, [
-    ownsConversationPresentation,
-    isEntryCurrent,
-  ]);
+  const localDraftOwner = useConversationA2UILocalDraftOwner(
+    store,
+    id,
+    [ownsConversationPresentation, isEntryCurrent],
+    onSend,
+  );
   const preflightError =
     session.errorSurface === 'composerPreflight' ? error : '';
   const { photo, focus, quickChoices, restart, ...composer } =
@@ -185,9 +187,7 @@ export function ConversationScreen({
               error={preflightError ? '' : error}
               unsavedCount={session.unsavedCount}
               retryingSave={session.retryingSave || busy}
-              onRetrySave={() => {
-                store.retrySave(id);
-              }}
+              onRetrySave={() => store.retrySave(id)}
               {...{ ...sourceActions, replyFocus: focus }}
               resolveColdToolSource={resolveColdToolSource}
               renderVisitQuestions={bindVisitQuestionRenderer(

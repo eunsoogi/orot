@@ -6,7 +6,9 @@ import {
   within,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import * as protection from '../../encounterReview/localEncounterProtection';
+import { Alert, AppState, Dimensions } from 'react-native';
+import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import {
@@ -54,31 +56,50 @@ function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
 
-test.each(['healthy', 'missing', 'malformed'] as const)(
-  'one committed Daily revision with %s optional dates preserves its body and categories across all three routes',
-  async occurrence => {
+test.each([
+  ['healthy', 320],
+  ['healthy', 768],
+  ['missing', 320],
+  ['malformed', 768],
+] as const)(
+  'one committed Daily revision with %s optional dates preserves its body and categories across all three routes at %i pt',
+  async (occurrence, width) => {
+    const viewport = {
+      window: Dimensions.get('window'),
+      screen: Dimensions.get('screen'),
+    };
+    const size = { ...viewport.window, width };
+    Dimensions.set({ window: size, screen: size });
     const fixture = await dailyArtifactFixture();
     const phase = AppState.currentState;
-    const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
+    const move = installReportAppState();
+    jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     AppState.currentState = 'active';
     jest
       .mocked(conversationExecutionNative)
       .mockReturnValue(recentTestExecution);
     const protectedDatabase = guardedNativeDatabase(fixture.database);
-    const unexpectedSourceRead = jest.fn(async () => {
-      throw new Error('A retained Daily body must not reopen its sources.');
-    });
+    const unexpectedSourceRead = jest
+      .fn<Promise<never>, []>()
+      .mockRejectedValue(new Error('Unexpected source read'));
+    const notice = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest
+      .spyOn(protection, 'bindLocalProtectedDataGeneration')
+      .mockReturnValue(async () => true);
+    const records = async () => fixture.repository;
+    const dependencies = { data: unexpectedSourceRead, records };
+    let live = true;
     const reader = createGeneratedReportReader(
       protectedDatabase,
-      { data: unexpectedSourceRead, records: async () => fixture.repository },
-      database => database === protectedDatabase,
+      dependencies,
+      database => live && database === protectedDatabase,
     );
     jest.mocked(openGeneratedReportReader).mockResolvedValue(reader);
     jest
       .mocked(loadRecentMaterial)
       .mockImplementation(async (before, options) =>
         readProtectedRecentMaterialPage(
-          { database: protectedDatabase, isCurrent: () => true },
+          { database: protectedDatabase, isCurrent: () => live },
           before,
           options!,
         ),
@@ -133,6 +154,8 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
       if (!saved) throw new Error('No committed standalone Daily row.');
       await overview.unmount();
       for (const origin of ['recent', 'catalog'] as const) {
+        live = true;
+        jest.mocked(openGeneratedReportReader).mockResolvedValue(reader);
         jest.mocked(loadRecentMaterial).mockClear();
         const nav = await renderRecordsRouteTest();
         if (origin === 'recent' && occurrence !== 'healthy') {
@@ -161,13 +184,56 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
           'generated-report-detail',
         );
         await expectBody('generated-report-detail');
+        const first = nav.getSnapshot();
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        await move('background');
+        await move('active');
+        const original = await screen.findByTestId(prefix + saved.key);
+        expect(original.props.accessibilityRole).toBe('button');
+        await fireEvent.press(original);
+        await expectBody('generated-report-detail');
+        expect(nav.getSnapshot().routes).toHaveLength(first.routes.length);
+        expect(nav.getSnapshot().currentRoute.key).not.toBe(
+          first.currentRoute.key,
+        );
         expect(
           screen.queryByTestId('generated-report-source-citation-0'),
         ).toBeNull();
         expect(
           screen.queryByTestId('overview-daily-report-regenerate'),
         ).toBeNull();
+        if (occurrence === 'healthy') {
+          await fireEvent.press(screen.getByTestId('navigation-back'));
+          live = false;
+          notice.mockClear();
+          await fireEvent.press(await screen.findByTestId(prefix + saved.key));
+          expect(notice).toHaveBeenCalledTimes(1);
+          const fresh = createGeneratedReportReader(
+            protectedDatabase,
+            dependencies,
+            db => db === protectedDatabase,
+          );
+          const read = jest.spyOn(fresh, 'read');
+          jest.mocked(openGeneratedReportReader).mockResolvedValue(fresh);
+          await fireEvent.press(screen.getByTestId(prefix + saved.key));
+          await expectBody('generated-report-detail');
+          expect(read).toHaveBeenCalledTimes(1);
+          expect(nav.getSnapshot().routes).toHaveLength(first.routes.length);
+          live = true;
+        }
         await cleanup();
+      }
+      if (occurrence === 'healthy') {
+        await render(
+          <Mounted active store={fixture.store} services={fixture.services} />,
+        );
+        await fireEvent.press(
+          await screen.findByTestId('overview-artifact-daily-report-details'),
+        );
+        await expectBody('overview-daily-report-reading-column');
+        expect(
+          (await reader.list()).filter(row => row.kind === 'daily_report'),
+        ).toEqual([saved]);
       }
       expect(openOverviewSource).not.toHaveBeenCalled();
       expect(unexpectedSourceRead).not.toHaveBeenCalled();
@@ -175,7 +241,8 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
     } finally {
       await cleanup();
       AppState.currentState = phase;
-      clock.mockRestore();
+      Dimensions.set(viewport);
+      jest.restoreAllMocks();
       fixture.close();
     }
   },

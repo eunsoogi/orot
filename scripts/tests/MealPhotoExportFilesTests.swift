@@ -7,6 +7,19 @@ import XCTest
 /// request leaves no directory behind, that a failed copy or cleanup never blocks the next
 /// export, and that cancellation is per request. The share sheet itself needs a device.
 final class MealPhotoExportFilesTests: XCTestCase {
+    func testExportCopiesTheAlreadyStampedJPEGWithoutReencoding() throws {
+        try XCTSkipUnless(MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore(), "host lacks protected files")
+        let source = try syntheticSource()
+        let plain = try Data(contentsOf: source)
+        let stamped = try MealPhotoStamper.stamp(plain, text: "12:00\n2026년 12월 7일")
+        XCTAssertNotEqual(stamped, plain)
+        try stamped.write(to: source)
+        let request = MealPhotoExportFiles.beginRequest()
+        let copy = try MealPhotoExportFiles.copy([(source, "orot-meal-20261207-1200-1.jpg")], request: request)
+        defer { try? MealPhotoExportFiles.finish(copy.directory) }
+        XCTAssertEqual(try Data(contentsOf: copy.files[0]), stamped)
+    }
+
     override func tearDown() {
         MealPhotoExportFiles.beginRequest()
         super.tearDown()
@@ -51,15 +64,18 @@ final class MealPhotoExportFilesTests: XCTestCase {
         XCTAssertEqual(MealPhotoExportFiles.folder.residueCount(), 0)
     }
 
-    func testCancellationAppliesOnlyUntilTheNextRequest() {
-        MealPhotoExportFiles.beginRequest()
-        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled())
+    func testStartingTheNextRequestDoesNotReviveTheCancelledRequest() {
+        let retired = MealPhotoExportFiles.beginRequest()
+        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled(retired))
         MealPhotoExportFiles.cancel()
-        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled()) { error in
+        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled(retired)) { error in
             XCTAssertEqual(error as? MealPhotoExportFailure, .cancelled)
         }
-        MealPhotoExportFiles.beginRequest()
-        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled())
+        let current = MealPhotoExportFiles.beginRequest()
+        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled(current))
+        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled(retired)) { error in
+            XCTAssertEqual(error as? MealPhotoExportFailure, .cancelled)
+        }
     }
 
     func testFailedCopyRemovesItsDirectoryAndFreesTheSlot() throws {
@@ -85,6 +101,76 @@ final class MealPhotoExportFilesTests: XCTestCase {
         // The next export is not blocked and sweeps the copy the failed cleanup left behind.
         let next = try folder.begin()
         XCTAssertFalse(FileManager.default.fileExists(atPath: stuck.path))
+        try MealPhotoExportFiles.finish(next)
+        XCTAssertEqual(try exportDirectories(), [])
+    }
+
+    func testPresentationCleanupRemovesCopiesAndPreservesOutcome() throws {
+        let folder = MealPhotoExportFiles.folder
+        let directory = try folder.begin()
+        try Data([1]).write(to: directory.appendingPathComponent("orot-meal-20261207-1234-1.jpg"))
+        XCTAssertTrue(MealPhotoExportFiles.finishAfterPresentation(directory))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        XCTAssertNoThrow(try folder.withIdleSlot {})
+    }
+
+    func testPresentationOutcomeSurvivesFailedCleanupAndNextExportSweeps() throws {
+        let manager = FileManager.default
+        let folder = MealPhotoExportFiles.folder
+        let directory = try folder.begin()
+        defer {
+            try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.root.path)
+            try? MealPhotoExportFiles.finish(directory)
+        }
+        try Data([1]).write(to: directory.appendingPathComponent("orot-meal-20261207-1234-1.jpg"))
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.root.path)
+
+        XCTAssertTrue(MealPhotoExportFiles.finishAfterPresentation(directory))
+        XCTAssertTrue(manager.fileExists(atPath: directory.path))
+        XCTAssertNoThrow(try folder.withIdleSlot {})
+
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.root.path)
+        let next = try folder.begin()
+        defer { try? MealPhotoExportFiles.finish(next) }
+        XCTAssertFalse(manager.fileExists(atPath: directory.path))
+        try MealPhotoExportFiles.finish(next)
+        XCTAssertEqual(try exportDirectories(), [])
+    }
+
+    func testCopyErrorSurvivesFailedCleanupAndNextExportSweeps() throws {
+        let manager = FileManager.default
+        let folder = MealPhotoExportFiles.folder
+        let directory = try folder.begin()
+        let target = directory.appendingPathComponent("orot-meal-20261207-1234-2.jpg")
+        let missing = directory.appendingPathComponent("missing-synthetic-source.jpg")
+        defer {
+            try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.root.path)
+            try? MealPhotoExportFiles.finish(directory)
+        }
+        try Data([1]).write(to: directory.appendingPathComponent("orot-meal-20261207-1234-1.jpg"))
+        try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.root.path)
+        var copyError: NSError?
+        XCTAssertThrowsError(try MealPhotoExportFiles.withCopyFailureCleanup(directory) {
+            do {
+                try Data(contentsOf: missing).write(to: target, options: [.atomic, .completeFileProtection])
+            } catch {
+                copyError = error as NSError
+                throw error
+            }
+        }) { error in
+            let reported = error as NSError
+            XCTAssertEqual(reported.domain, copyError?.domain)
+            XCTAssertEqual(reported.code, copyError?.code)
+            XCTAssertEqual(MealPhotoImporter.errorCode(for: error), "MEAL_PHOTO_FAILED")
+        }
+        XCTAssertNotNil(copyError)
+        XCTAssertTrue(manager.fileExists(atPath: directory.path))
+        XCTAssertNoThrow(try folder.withIdleSlot {})
+
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.root.path)
+        let next = try folder.begin()
+        defer { try? MealPhotoExportFiles.finish(next) }
+        XCTAssertFalse(manager.fileExists(atPath: directory.path))
         try MealPhotoExportFiles.finish(next)
         XCTAssertEqual(try exportDirectories(), [])
     }

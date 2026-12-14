@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import {
   subscribeLocalDataClear,
@@ -51,7 +52,7 @@ export function watchEncounterPendingPresentation(
   // Pending Apple output belongs to this foreground review. A foreground
   // recheck also catches a native invalidation that arrived without its event.
   const phase = receipt
-    ? AppState.addEventListener('change', state => {
+    ? subscribeToAppStateChanges(state => {
         if (state === 'background') withdrawProtectedReview();
         if (state === 'active') canAct();
       })

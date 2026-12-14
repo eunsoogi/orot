@@ -5,6 +5,12 @@ import type { RefObject } from 'react';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import type { ConversationScreenProps } from '../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../ragConversation/conversationSessionTypes';
+import {
+  hasPendingFailedReportEntry,
+  releaseFailedReportEntry,
+} from '../ragConversation/attemptedPossibilityEntry';
+import { conversationEntryForSession } from '../ragConversation/useConversationEntryIntent';
+import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { entryIntentSender } from '../ragConversation/entryIntentSender';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 
@@ -56,6 +62,14 @@ export function conversationVoiceDependencies(input: {
     const session = snapshot.sessions.find(
       item => item.id === identity.sessionId,
     );
+    const phase = AppState.currentState;
+    const systemCallActive =
+      phase !== 'active' && input.isSystemCallActive?.() === true;
+    // Only a current CallKit activation can use route ownership without the
+    // foreground action gate. Selection and stored consent still apply.
+    const entry = systemCallActive
+      ? (live.isEntryCurrent?.routeOwnsDraft ?? live.isEntryCurrent)
+      : live.isEntryCurrent;
     return Boolean(
       value &&
       value.sessionId === identity.sessionId &&
@@ -69,8 +83,8 @@ export function conversationVoiceDependencies(input: {
       !session.restoreFailed &&
       !session.retryingSave &&
       !(session.restoreAfterRetry && session.unsavedCount) &&
-      (live.isEntryCurrent?.() ?? true) &&
-      (AppState.currentState !== 'background' || input.isSystemCallActive?.()),
+      (entry?.() ?? true) &&
+      (phase !== 'background' || systemCallActive),
     );
   };
   return {
@@ -104,7 +118,18 @@ export function conversationVoiceDependencies(input: {
       const approved = selected.current?.value;
       if (!approved || signal.aborted || !current(identity))
         throw new Error('Voice selection changed');
+      const foreground = AppState.currentState === 'active';
+      if (
+        !foreground &&
+        hasPendingFailedReportEntry(live.store, identity.sessionId)
+      )
+        throw new Error('Voice report action requires foreground ownership');
+      const released =
+        foreground &&
+        releaseFailedReportEntry(live.store, identity.sessionId, 'voice');
       transcript({ id: `${identity.turnId}:user`, role: 'user', text });
+      const entry = conversationEntryForSession(live.store, identity.sessionId);
+      const today = released ? todayIdentity() : null;
       const send = entryIntentSender(
         live.store,
         identity.sessionId,
@@ -116,6 +141,24 @@ export function conversationVoiceDependencies(input: {
         (question, history, requestSignal, observer) =>
           send(question, history, requestSignal, {
             ...observer,
+            ...(released && AppState.currentState === 'active'
+              ? {
+                  modelTemplateAdmission: {
+                    today,
+                    releasedVoiceReport: true,
+                    current: () =>
+                      !requestSignal?.aborted &&
+                      !signal.aborted &&
+                      AppState.currentState === 'active' &&
+                      selected.current?.value === approved &&
+                      current(identity) &&
+                      conversationEntryForSession(
+                        live.store,
+                        identity.sessionId,
+                      ) === entry,
+                  },
+                }
+              : {}),
             expectedVoiceSelection: {
               providerId: approved.provider.id,
               modelId: approved.modelId,

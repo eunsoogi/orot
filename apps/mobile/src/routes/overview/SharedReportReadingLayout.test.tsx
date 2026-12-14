@@ -1,10 +1,9 @@
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
-import { render, screen, within } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { ConversationMessageText } from '../../ragConversation/ConversationMessageText';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
@@ -13,7 +12,11 @@ import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 
 const original = Dimensions.get('window');
-afterEach(() => Dimensions.set({ window: original }));
+beforeEach(() => jest.useFakeTimers({ now: 1000 }));
+afterEach(() => {
+  Dimensions.set({ window: original });
+  jest.useRealTimers();
+});
 
 const reportTitle = t('dailyReport.title');
 const sectionTitle = t('dailyReport.focus.takeaway');
@@ -31,6 +34,15 @@ const reportColumn = {
   paddingHorizontal: appSpacing.xl,
 } as const;
 const sectionStack = { gap: appSpacing.md, minWidth: 0 };
+const savedDailySources = {
+  savedSources: [
+    {
+      source: 'health_observation',
+      occurrence: { startInclusive: '2035-04-01T07:00:00.000Z' },
+    },
+  ],
+  timeZone: 'UTC',
+} as const;
 
 test.each([
   ['portrait', 320, 3.12],
@@ -43,7 +55,11 @@ test.each([
     await render(
       <>
         <OverviewReportDetail kind="daily-summary">
-          <OverviewDailyReportContent report={report} />
+          <OverviewDailyReportContent
+            report={report}
+            savedSources={savedDailySources.savedSources}
+            sourceTimeZone={savedDailySources.timeZone}
+          />
         </OverviewReportDetail>
         <OverviewReportDetail kind="health-summary">
           <OverviewArtifactWidget
@@ -95,7 +111,11 @@ test.each([
           }}
           state={{
             status: 'ready',
-            detail: { paragraphs: [], dailyReport: report },
+            detail: {
+              paragraphs: [],
+              dailyReport: report,
+              savedDailySources,
+            },
             generation: 1,
           }}
           onRetry={noop}
@@ -109,6 +129,25 @@ test.each([
         />
       </>,
     );
+    expect(
+      within(screen.getByTestId('overview-analysis-possibilities')).getByRole(
+        'header',
+        { name: t('overview.artifact.possibilityTitle') },
+      ),
+    ).toBeVisible();
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
+      const detail = within(screen.getByTestId(id));
+      expect(detail.getByTestId(id + '-title')).toHaveTextContent(
+        t('overview.artifact.dailyTitle'),
+      );
+      expect(detail.getAllByTestId('saved-template-text-surface')).toHaveLength(
+        1,
+      );
+      expect(detail.getByText(paragraph)).toBeVisible();
+    }
     for (const id of [
       'overview-analysis-daily-summary',
       'overview-analysis-health-summary',
@@ -116,23 +155,46 @@ test.each([
       'generated-material-detail',
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
+    expect(screen.getByTestId('overview-analysis-health-summary')).toHaveStyle({
+      gap: appSpacing.sm,
+      paddingVertical: appSpacing.sm,
+    });
 
-    expect(
-      within(
-        screen.getByTestId('overview-analysis-health-summary'),
-      ).getByTestId('overview-artifact-health-summary'),
-    ).toHaveStyle({
-      paddingHorizontal: appSpacing.none,
-      padding: appSpacing.lg,
-      // Keep the intentional analysis surface and its rounded geometry.
+    // Let the actual ready Possibility prose finish its 320 ms glyph fade.
+    await act(() => jest.advanceTimersByTime(320));
+    // The same saved revision uses the same selectable narrative and
+    // source snapshot in the active scene and the read-only Records scene.
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
+      const detail = within(screen.getByTestId(id));
+      const body = within(detail.getByTestId('saved-template-text-surface'));
+      expect(body.getByText(paragraph)).toBeVisible();
+      expect(body.getByText(t('dailyReport.source.health'))).toBeVisible();
+    }
+
+    const summary = screen.getByTestId('overview-artifact-health-summary');
+    const possibilityFrame = screen.getByTestId(
+      'overview-possibility-artifact',
+    );
+    expect(summary).toHaveStyle(
+      StyleSheet.flatten(possibilityFrame.props.style),
+    );
+    expect(summary).not.toHaveStyle({
       backgroundColor: appColors.overviewWidgetSurface,
-      borderRadius: appRadii.card,
-      borderWidth: 0,
     });
     expect(
       screen.getByTestId('overview-artifact-health-summary-body'),
     ).toHaveStyle(sectionStack);
     expect(screen.getByTestId('health-summary-card')).toHaveStyle(sectionStack);
+    const possibility = within(
+      screen.getByTestId('overview-analysis-possibilities'),
+    );
+    expect(
+      possibility.getByTestId('saved-template-text-surface'),
+    ).toBeVisible();
+    expect(possibility.getByText(paragraph)).toBeVisible();
     const history = screen.getByTestId('history-embedded-report');
     expect(history).toHaveStyle(sectionStack);
     expect(history).not.toHaveStyle({

@@ -167,3 +167,43 @@ test('numeric authored titles cannot collide with later native type indices', ()
   ];
   expect(new Set(names).size).toBe(11);
 });
+
+test('native schema compaction omits identical child descriptions already on the owning property', () => {
+  const request = serializeAppleRequest({
+    messages: [{ role: 'user', content: 'Select the statistic.' }],
+    responseFormat: {
+      name: 'SummarySelectors',
+      schema: {
+        type: 'object',
+        description: 'Root selector object.',
+        properties: {
+          q0: {
+            type: 'string',
+            enum: ['mean', 'latest'],
+            description: 'quantities[0]: heart_rate, sensor 1',
+          },
+          nested: {
+            type: 'object',
+            description: 'Document selections.',
+            properties: {
+              d0: { type: 'string', enum: ['include', 'omit'] },
+            },
+            required: ['d0'],
+            additionalProperties: false,
+          },
+        },
+        required: ['q0', 'nested'],
+        additionalProperties: false,
+      },
+    },
+  });
+  const schema = request.nativeResponseSchema;
+  if (schema?.kind !== 'object') throw new Error('Expected object schema');
+  expect(schema.description).toBe('Root selector object.');
+  const q0 = schema.properties[0]!;
+  expect(q0.description).toBe('quantities[0]: heart_rate, sensor 1');
+  expect('description' in q0.schema).toBe(false);
+  const nested = schema.properties[1]!;
+  expect(nested.description).toBe('Document selections.');
+  expect('description' in nested.schema).toBe(false);
+});

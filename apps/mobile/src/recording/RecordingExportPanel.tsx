@@ -182,6 +182,7 @@ export default function RecordingExportPanel({
         <RecordingDetailActionMenu
           id="recording-export-menu"
           label={t('recording.export.title')}
+          accessibilityHint={t('recording.export.menuHint')}
           icon="square.and.arrow.up"
           sourceId={recordingSourceId}
           active={active}

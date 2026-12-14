@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
+import { PulsingSkeleton } from '../layout/PulsingSkeleton';
 import { appColors } from '../layout/appColors';
 import type { DietRepository } from './dietRepository';
 import { useDietSession } from './dietSession';
@@ -73,37 +74,99 @@ export function useMealPhotoFiles(
     : null;
 }
 
+export type MealPhotoDisplayStamp =
+  | {
+      readonly status: 'ready';
+      readonly stamped: string;
+      readonly version?: string;
+    }
+  | { readonly status: 'preparing' | 'missing' | 'failed' };
+
 /**
  * One stored meal photo. A photo whose file is missing, for example right after a
- * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1). Cards crop with
- * `cover`; the meal detail uses `contain` so no corner, and no stamped time, is cut off.
+ * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1). A required
+ * stamp never falls through to a clean or older cached display image.
  */
-export function MealPhotoView({
-  files,
-  variant = 'thumbnail',
-  resizeMode = 'cover',
-  onError,
-  style,
-  testID,
-}: {
+type MealPhotoViewProps = {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
+  readonly stamp?: MealPhotoDisplayStamp;
+  readonly animateLoading?: boolean;
   readonly resizeMode?: 'cover' | 'contain';
   /** Called when the file exists but cannot be decoded, so overlays can step aside. */
   readonly onError?: () => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
-}) {
-  const uri = files?.[variant];
-  // A load failure belongs to one URI; a new lookup result gets a fresh attempt.
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const failed = uri !== undefined && failedUri === uri;
+};
+
+export function MealPhotoView(props: MealPhotoViewProps) {
+  const { stamp, files, variant = 'thumbnail' } = props;
+  const uri = stamp
+    ? stamp.status === 'ready'
+      ? stamp.stamped
+      : undefined
+    : files?.[variant];
+  const key = JSON.stringify([
+    uri,
+    stamp?.status === 'ready' ? stamp.version : null,
+  ]);
+  return <MealPhotoDecodeAttempt key={key} {...props} uri={uri} />;
+}
+
+function MealPhotoDecodeAttempt({
+  files,
+  stamp,
+  animateLoading,
+  resizeMode = 'cover',
+  onError,
+  style,
+  testID,
+  uri,
+}: MealPhotoViewProps & { uri: string | undefined }) {
+  const active = useRef(false);
+  const [failed, setFailed] = useState(false);
+  // Committed remounts get a new attempt even if a prior revision returns.
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  if (stamp?.status === 'preparing') {
+    // Keep the same clipped photo frame; only the decorative fill pulses.
+    return (
+      <View
+        accessible
+        accessibilityLabel={t('diet.photoStampLoading')}
+        accessibilityRole="progressbar"
+        accessibilityState={{ busy: true }}
+        accessibilityLiveRegion="polite"
+        style={[styles.frame, styles.loading, style]}
+        testID={testID}
+      >
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <PulsingSkeleton
+            animate={animateLoading}
+            testID="diet-meal-photo-skeleton"
+          >
+            <View style={styles.skeletonFill} />
+          </PulsingSkeleton>
+        </View>
+      </View>
+    );
+  }
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
-        {files !== null ? (
-          <Text style={styles.missingText}>{t('diet.photoMissing')}</Text>
+        {stamp || files !== null ? (
+          <Text style={styles.missingText}>
+            {t(
+              stamp?.status === 'failed' || (stamp && failed)
+                ? 'diet.photoStampDisplayFailed'
+                : 'diet.photoMissing',
+            )}
+          </Text>
         ) : null}
       </View>
     );
@@ -112,11 +175,13 @@ export function MealPhotoView({
       <Image
         accessibilityIgnoresInvertColors
         onError={() => {
-          setFailedUri(uri);
+          if (!active.current) return;
+          active.current = false;
+          setFailed(true);
           onError?.();
         }}
         resizeMode={resizeMode}
-        source={{ uri }}
+        source={stamp ? { uri, cache: 'reload' } : { uri }}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -125,6 +190,8 @@ export function MealPhotoView({
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: appColors.border },
+  loading: { backgroundColor: appColors.surface },
+  skeletonFill: { height: '100%', backgroundColor: appColors.border },
   missing: {
     alignItems: 'center',
     justifyContent: 'center',

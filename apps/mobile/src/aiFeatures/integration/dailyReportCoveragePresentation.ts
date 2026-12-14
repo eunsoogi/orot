@@ -19,6 +19,8 @@ export function sourceLabel(value: string) {
   switch (value) {
     case 'health_observation':
       return t('dailyReport.source.health');
+    case 'local_sleep_records':
+      return t('healthContextCopy.sleepRecords');
     case 'symptom_entry':
       return t('dailyReport.source.symptom');
     case 'dose_event':
@@ -83,7 +85,7 @@ export function statusLabel(value: CoverageStatus) {
     case 'empty':
       return t('dailyReport.status.empty');
     case 'partial':
-      return t('dailyReport.status.partial');
+      return undefined;
     case 'not_included':
       return t('dailyReport.status.notIncluded');
     case 'stale':
@@ -171,14 +173,12 @@ export function limitationLabel(code: string) {
       return t('dailyReport.systemCalendar.readUnavailable');
     case 'calendar_scoped_out':
       return t('dailyReport.systemCalendar.scopedOut');
-    case 'partial_day':
-      return t('dailyReport.partial');
     case 'ongoing_symptom_context':
       return t('dailyReport.analysis.ongoingCoverage');
+    case 'partial_day':
     case 'bounded_source_sampling':
-      return t('dailyReport.analysis.sampling');
     case 'snapshot_incomplete':
-      return t('dailyReport.limit.partial');
+      return undefined;
     case 'confirmed_appointments_only':
       return t('dailyReport.context.appointmentCoverage');
     case 'source_sync_unknown':
@@ -192,7 +192,7 @@ export function limitationLabel(code: string) {
     case 'medication_names_not_resolved':
       return t('dailyReport.limit.medication');
     case 'selected_facts_only':
-      return t('dailyReport.limit.selection');
+      return undefined;
     case 'conflicting_measurements':
     case 'incomparable_units':
     case 'conflicting_records_omitted':

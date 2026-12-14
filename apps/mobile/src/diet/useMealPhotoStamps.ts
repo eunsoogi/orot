@@ -1,11 +1,11 @@
 import type { StoredMeal } from '@orot/storage';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
 import type { MealPhotoStampResult } from './mealPhotoNative';
 import { mealPhotoStampKey } from './mealPhotoStamps';
 import { hasMealPhotoStamps } from './stampedDietRepository';
 
-/** How long making stamped copies may take before the detail shows "시각 표시 준비 중". */
+/** How long making stamped copies may take before reporting a slow stamp attempt. */
 export const STAMP_PREPARING_DELAY_MS = 300;
 
 export interface MealPhotoStamps {
@@ -13,55 +13,118 @@ export interface MealPhotoStamps {
   readonly results: Record<string, MealPhotoStampResult> | null;
   /** True once making the copies has taken longer than the preparing delay. */
   readonly slow: boolean;
+  readonly pending: boolean;
+  readonly failed: boolean;
 }
 
-/**
- * Stamped copies for the meal shown in the detail. Photos saved before stamping existed,
- * restored photos, and copies made for an earlier time or app language are drawn again here
- * (SPEC 3.1, 3.6). Results belong to one stamp key: when the time changes, the old results
- * are dropped at once, so a stale copy is never shown while new ones are made. A failure
- * leaves `results` null and the detail keeps the clean photo with the on-screen capsule.
- */
+/** Keep visible stamped pixels bound to one repository and exact photo revision. */
 export function useMealPhotoStamps(
   repository: DietRepository,
   stored: StoredMeal,
+  {
+    enabled = true,
+    photoId,
+    current,
+    revision,
+  }: {
+    enabled?: boolean;
+    photoId?: string;
+    current?(): boolean;
+    revision?: number;
+  } = {},
 ): MealPhotoStamps {
-  const ids = stored.photos.map(photo => photo.id).join(',');
-  const request = `${mealPhotoStampKey(stored.meal)}|${ids}`;
+  const request = JSON.stringify([
+    revision,
+    stored.photos
+      .filter(photo => !photoId || photo.id === photoId)
+      .map(photo => [photo.id, mealPhotoStampKey(photo, stored.meal)]),
+  ]);
   const [state, setState] = useState<{
     readonly request: string;
+    readonly repository?: DietRepository;
     readonly results: Record<string, MealPhotoStampResult> | null;
     readonly slow: boolean;
-  }>({ request: '', results: null, slow: false });
+    readonly done: boolean;
+  }>({ request: '', results: null, slow: false, done: false });
   const canStamp = hasMealPhotoStamps(repository);
+  const eligible = enabled && current?.() !== false;
+  const latest = useRef({
+    stored,
+    current,
+    request,
+    repository,
+    eligible,
+    state,
+  });
+  latest.current = { stored, current, request, repository, eligible, state };
   useEffect(() => {
-    if (!canStamp) return;
-    let current = true;
+    let active = true;
+    const stillCurrent = () => {
+      const live = latest.current;
+      return (
+        active &&
+        live.eligible &&
+        live.request === request &&
+        live.repository === repository &&
+        live.current?.() !== false
+      );
+    };
+    if (!canStamp || !eligible || !stillCurrent()) return;
+    const settled = latest.current.state;
+    if (
+      settled.done &&
+      settled.request === request &&
+      settled.repository === repository
+    )
+      return;
     // A reload of the same meal keeps what is shown; a new time or photo set starts over.
     setState(previous =>
-      previous.request === request
+      previous.request === request && previous.repository === repository
         ? previous
-        : { request, results: null, slow: false },
+        : { request, repository, results: null, slow: false, done: false },
     );
     const timer = setTimeout(() => {
-      if (current)
+      if (stillCurrent())
         setState(previous =>
-          previous.request === request && previous.results === null
+          previous.request === request &&
+          previous.repository === repository &&
+          !previous.done
             ? { ...previous, slow: true }
             : previous,
         );
     }, STAMP_PREPARING_DELAY_MS);
     repository
-      .stampedPhotos(stored)
-      .then(results => current && setState({ request, results, slow: false }))
-      .catch(() => current && setState({ request, results: null, slow: false }))
+      .stampedPhotos(latest.current.stored, photoId)
+      .then(
+        results =>
+          stillCurrent() &&
+          setState({ request, repository, results, slow: false, done: true }),
+      )
+      .catch(
+        () =>
+          stillCurrent() &&
+          setState({
+            request,
+            repository,
+            results: null,
+            slow: false,
+            done: true,
+          }),
+      )
       .finally(() => clearTimeout(timer));
     return () => {
-      current = false;
+      active = false;
       clearTimeout(timer);
     };
-  }, [repository, canStamp, request, stored]);
-  return state.request === request
-    ? { results: state.results, slow: state.slow }
-    : { results: null, slow: false };
+  }, [repository, canStamp, request, eligible, photoId]);
+  const matched =
+    eligible && state.request === request && state.repository === repository;
+  const pending = eligible && canStamp && (!matched || !state.done);
+  return {
+    results: matched ? state.results : null,
+    slow: matched && state.slow,
+    pending,
+    failed:
+      eligible && (!canStamp || (matched && state.done && !state.results)),
+  };
 }

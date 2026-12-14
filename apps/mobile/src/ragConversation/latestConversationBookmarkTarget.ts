@@ -4,6 +4,7 @@ import {
   visibleSavedHistoryDisplay,
 } from './conversationSavedHistoryDisplay';
 import type { ConversationSessions } from './conversationSessions';
+import { displayedVisitQuestionsBookmarkTarget } from './visitQuestionsBookmarkTarget';
 
 export function latestReportCandidate(
   store: ConversationSessions,
@@ -50,6 +51,7 @@ export function latestReportCandidate(
         dailyReport: last.dailyReport,
         committedPossibilityOriginal: last.committedPossibilityOriginal,
         committedPossibilityCreatedAt: last.committedPossibilityCreatedAt,
+        visitQuestionsTarget: displayedVisitQuestionsBookmarkTarget(last),
       };
   return candidate || undefined;
 }
@@ -66,6 +68,24 @@ export function latestConversationPossibilityArtifact(
     ? candidate.id
     : undefined;
 }
+/** Only a live displayed Visit Questions reply can mint an automatic link target. */
+export function latestLiveVisitQuestionsArtifact(
+  store: ConversationSessions,
+  sessionId: number,
+) {
+  const candidate = latestReportCandidate(store, sessionId);
+  if (
+    !candidate?.id ||
+    !('visitQuestionsTarget' in candidate) ||
+    !candidate.visitQuestionsTarget
+  )
+    return;
+  return {
+    artifactId: candidate.id,
+    displayed: candidate.visitQuestionsTarget,
+  };
+}
+
 export function latestReportArtifact(
   store: ConversationSessions,
   sessionId: number,

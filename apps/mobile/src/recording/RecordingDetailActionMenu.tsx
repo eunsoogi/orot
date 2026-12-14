@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheetIOS, AppState } from 'react-native';
 import { AppButton } from '../layout/AppButton';
@@ -18,6 +19,7 @@ type Choice = {
 export function RecordingDetailActionMenu({
   id,
   label,
+  accessibilityHint,
   icon,
   choices,
   foregroundOnly = false,
@@ -27,6 +29,7 @@ export function RecordingDetailActionMenu({
 }: {
   id: string;
   label: string;
+  accessibilityHint?: string;
   icon: string;
   sourceId: string;
   active: boolean;
@@ -47,7 +50,7 @@ export function RecordingDetailActionMenu({
       if (!owner.isCurrent()) retire();
     });
     const phase = foregroundOnly
-      ? AppState.addEventListener('change', value => {
+      ? subscribeToAppStateChanges(value => {
           if (value !== 'active') retire();
         })
       : undefined;
@@ -108,6 +111,7 @@ export function RecordingDetailActionMenu({
         testID: id,
         systemImageName: icon,
         accessibilityLabel: label,
+        ...(accessibilityHint ? { accessibilityHint } : {}),
         disabled,
         onPress,
       },
@@ -117,6 +121,7 @@ export function RecordingDetailActionMenu({
   return dock ? null : (
     <AppButton
       title={label}
+      accessibilityHint={accessibilityHint}
       testID={id}
       disabled={disabled}
       onPress={onPress}

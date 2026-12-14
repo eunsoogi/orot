@@ -1,8 +1,7 @@
-import { OverviewQuestionBullet } from './OverviewQuestionBullet';
 import { t } from '../i18n';
+import { OverviewQuestionBullet } from './OverviewQuestionBullet';
 import { ActionButton } from './QuestionCardActionButton';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
@@ -16,26 +15,23 @@ import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { createQuestionCardStyles } from './questionCardStyles';
 import { citationKey } from './documentCitation';
 import { CitationSourceButton } from './CitationSourceButton';
+type QuestionEdit<T extends NextVisitEvidenceReference> = Partial<
+  Pick<NextVisitQuestion<T>, 'questionText' | 'rationale' | 'priority'>
+>;
 interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly question: NextVisitQuestion<TReference>;
   readonly selectionControl?: ReactNode;
   readonly priorityInDetails?: boolean;
   readonly compact?: boolean;
-  readonly presentation?: 'overview-widget';
+  readonly presentation?: 'overview-widget' | 'visit-day';
   readonly readOnlyArchive?: boolean;
+  readonly savedQuestionTestID?: string;
   readonly index: number;
   readonly count: number;
   readonly editable: boolean;
   readonly disabled: boolean;
   readonly theme: NextVisitQuestionsTheme;
-  readonly onUpdate: (
-    update: Partial<
-      Pick<
-        NextVisitQuestion<TReference>,
-        'questionText' | 'rationale' | 'priority'
-      >
-    >,
-  ) => void;
+  readonly onUpdate: (update: QuestionEdit<TReference>) => void;
   readonly onMove: (offset: -1 | 1) => void;
   readonly onRemove: () => void;
   readonly onOpenSource: (reference: TReference) => void;
@@ -48,6 +44,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   compact = false,
   presentation,
   readOnlyArchive = false,
+  savedQuestionTestID,
   index,
   count,
   editable,
@@ -84,7 +81,10 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
       >
         {compact && editable ? selectionControl : null}
         {!overviewWidget ? (
-          <View style={styles.numberBadge}>
+          <View
+            style={styles.numberBadge}
+            accessibilityElementsHidden={presentation === 'visit-day'}
+          >
             <Text style={styles.heading} testID={`question-number-${index}`}>
               {number}
             </Text>
@@ -108,7 +108,9 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
         ) : (
           <Text
             style={styles.questionText}
-            testID={`next-visit-saved-question-text-${index}`}
+            testID={
+              savedQuestionTestID ?? `next-visit-saved-question-text-${index}`
+            }
           >
             {question.questionText}
           </Text>
@@ -175,7 +177,6 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
       ) : null}
       {editable && detailsOpen ? (
         <View style={styles.inputGroup}>
-          {/* Keep the editable rationale field understandable without relying on VoiceOver alone. */}
           <Text style={styles.inputLabel}>
             {copy.review.rationaleLabel(number)}
           </Text>

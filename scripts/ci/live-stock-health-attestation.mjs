@@ -10,6 +10,7 @@ const nativeFile = 'apps/mobile/ios/OrotMobile/LiveStockHealthAttestation.swift'
 const start = '    // BEGIN GENERATED CHAT HEALTH DESCRIPTOR';
 const end = '    // END GENERATED CHAT HEALTH DESCRIPTOR';
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
+const catalog = 'apps/mobile/src/conversationTools/appDataReads.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
@@ -86,6 +87,7 @@ export const liveNativeCatalog = Object.freeze([
     execution: 'local_read_only',
     definition: (rootPath) =>
       load(rootPath, stock, {
+        './appDataReads': load(rootPath, catalog),
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),
   }),

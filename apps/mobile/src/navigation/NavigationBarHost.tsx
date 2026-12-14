@@ -16,6 +16,7 @@ export function NavigationBarHost({
   isRightRail,
   keyboardVisible,
   hasRootTabs,
+  centeredRoot,
   pageLeft,
   pageDock,
   pageWidth,
@@ -28,6 +29,7 @@ export function NavigationBarHost({
   isRightRail: boolean;
   keyboardVisible: boolean;
   hasRootTabs: boolean;
+  centeredRoot?: 'beside' | 'above';
   pageLeft: number;
   pageDock: ReactNode;
   pageWidth: number;
@@ -62,7 +64,19 @@ export function NavigationBarHost({
           ? styles.pageRail
           : singleRow
             ? hasRootTabs
-              ? { width: pageWidth }
+              ? centeredRoot === 'above'
+                ? [styles.raisedPage, { width: pageWidth }]
+                : centeredRoot === 'beside'
+                  ? [
+                      styles.trailingPage,
+                      {
+                        right: 0,
+                        bottom: 0,
+                        width: pageWidth,
+                        justifyContent: 'center',
+                      },
+                    ]
+                  : { width: pageWidth }
               : [styles.trailingPage, { left: pageLeft, width: pageWidth }]
             : undefined
       }
@@ -86,7 +100,11 @@ export function NavigationBarHost({
           : isRightRail
             ? styles.fill
             : singleRow && hasRootTabs
-              ? [styles.bottomRow, !page && styles.rootOnlyBottomRow]
+              ? [
+                  styles.bottomRow,
+                  (!page || centeredRoot) && styles.rootOnlyBottomRow,
+                  centeredRoot === 'above' && { flexDirection: 'column' },
+                ]
               : contextualFallback
                 ? styles.contextualFallbackRow
                 : undefined

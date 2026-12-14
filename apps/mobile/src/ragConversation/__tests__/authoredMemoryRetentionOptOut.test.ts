@@ -1,3 +1,5 @@
+import { authoredMemoryToolParser } from '../../aiFeatures/integration/conversationAuthoredMemoryToolDescription';
+import { createStandingAuthoredMemoryAdmission } from '../standingAuthoredMemoryAdmission';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -70,3 +72,28 @@ test('a forged but verbatim model span cannot open the protected write transacti
     fixture.close();
   }
 });
+
+test.each(['보관하고', '남기고'])(
+  'rejects a current refusal before consulting an existing grant: %s',
+  async verb => {
+    const statement = `저는 수채화를 좋아하지만 이 내용은 ${verb} 싶지 않아요.`;
+    const companion = `저는 ${routine}`;
+    const question = `${companion} ${statement}`;
+    const lookup = jest.fn(() => undefined);
+    const authorize = createStandingAuthoredMemoryAdmission({
+      question,
+      eligible: () => true,
+      current: () => true,
+      lookup,
+      claim: jest.fn(),
+    });
+    const parse = authoredMemoryToolParser(question, true, true);
+    for (const sentence of [statement, companion]) {
+      expect(parse({ statement: sentence })).toBeUndefined();
+      expect(
+        await authorize(sentence, new AbortController().signal),
+      ).toBeUndefined();
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  },
+);

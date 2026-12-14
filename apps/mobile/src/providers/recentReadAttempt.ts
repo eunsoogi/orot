@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from './diagnostics';
 
 type Stage =
   'admission' | 'source_read' | 'reproof' | 'agent_catalog' | 'first_row';
@@ -16,7 +16,7 @@ const readers = new WeakMap<AbortSignal, Attempt>();
 const pageRows = new WeakMap<object, Attempt>();
 
 export function recentReadAttemptEnabled() {
-  return NativeModules.OrotProviderDiagnostics?.enabled === true;
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 
 /** Allocate only under native opt-in. Tokens are process-local and carry no row identity. */
@@ -28,7 +28,7 @@ export function startRecentReadAttempt(signal: AbortSignal) {
 function report(attempt: Attempt | undefined, stage: Stage, outcome: Outcome) {
   if (!attempt) return;
   try {
-    NativeModules.OrotProviderDiagnostics?.reportRecentAttempt?.(
+    readProviderDiagnosticsBridge()?.reportRecentAttempt?.(
       stage,
       outcome,
       attempt.token,

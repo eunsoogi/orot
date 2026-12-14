@@ -2,7 +2,10 @@ import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { OpenAIAccountSummary } from '../openai';
 import type { ChatGPTPlanModelDescriptor } from '@orot/provider-openai';
-import type { ChatGPTSelectionServices } from './chatGPTServices';
+import {
+  notifyChatGPTAccountChanged,
+  type ChatGPTSelectionServices,
+} from './chatGPTServices';
 import { createChatGPTSelectionOptions } from './options';
 import { providerSelectionText } from './text';
 import { isSignInCancelled, markAccountAsRequiringSignIn } from './flowHelpers';
@@ -79,6 +82,7 @@ export function useChatGPTSelectionActions({
       if (!account || account.requiresSignIn || !account.hasDirectPlanAccess) {
         setSigningIn(true);
         const summary = await chatGPTServices.signIn(account?.issuedClientID);
+        notifyChatGPTAccountChanged();
         await refreshAccounts(summary.issuedClientID);
         setOptions(appleOnly);
         setActionStatus(
@@ -161,6 +165,7 @@ export function useChatGPTSelectionActions({
       try {
         result = await chatGPTServices.signOut(issuedClientID);
       } catch {
+        notifyChatGPTAccountChanged();
         setActionStatus(
           providerSelectionText.chatGPTSignOutFailed(accountIndex + 1),
         );
@@ -176,6 +181,7 @@ export function useChatGPTSelectionActions({
         return;
       }
 
+      notifyChatGPTAccountChanged();
       // Remove remote models immediately; the stored provider choice remains visibly unavailable.
       setAccounts(markAccountAsRequiringSignIn(issuedClientID));
       setOptions(appleOnly);

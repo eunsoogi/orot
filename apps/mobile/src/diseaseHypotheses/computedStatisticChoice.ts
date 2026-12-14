@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { t } from '../i18n';
 import type { JsonObject } from '@orot/model-runtime';
 import { healthContextDays } from '../healthEvidence/healthContext/window';
@@ -12,6 +13,8 @@ export interface StatisticChoice {
   readonly key: string;
   readonly description: string;
   readonly texts: Readonly<Record<string, string>>;
+  /** Equal source facts can share their label without changing the required selectors. */
+  readonly displayGroup?: { readonly label: string; readonly member: string };
 }
 
 /** Selectors carry no model-authored amounts or claims. Every accepted choice binds
@@ -39,15 +42,40 @@ export function statisticChoiceSchema(
 export function renderStatisticChoices(
   value: unknown,
   choices: readonly StatisticChoice[],
+  maxCharacters = Infinity,
 ): string | undefined {
   if (!factObject(value) || Object.keys(value).length !== choices.length)
     return;
   const texts: string[] = [];
+  const groups = new Map<string, string[]>();
   for (const choice of choices) {
     const selected = value[choice.key];
     if (typeof selected !== 'string' || !Object.hasOwn(choice.texts, selected))
       return;
-    texts.push(choice.texts[selected]!);
+    if (choice.displayGroup) {
+      const { label, member } = choice.displayGroup;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label)!.push(member);
+    } else {
+      texts.push(choice.texts[selected]!);
+    }
+  }
+  // Required observations and individual instructions retain their full text.
+  // Only redundant catalog presentation can yield to the section budget.
+  let used = texts.join('\n').length;
+  for (const [label, members] of groups) {
+    const full = `${label}: ${members.join(', ')}.`;
+    const remaining = maxCharacters - used - (texts.length ? 1 : 0);
+    const line =
+      full.length <= remaining
+        ? full
+        : t('computedTopic.catalogNamesInEvidence', {
+            label,
+            count: members.length,
+          });
+    if (line.length > remaining) continue;
+    used += line.length + (texts.length ? 1 : 0);
+    texts.push(line);
   }
   return texts.join('\n');
 }
@@ -63,7 +91,7 @@ export function statisticSourceTime(
       ? source.period.timeZone
       : 'UTC';
   try {
-    return `${new Date(value).toLocaleString('ko-KR', { timeZone: zone })} (${zone})`;
+    return `${formatLocaleDateTime(new Date(value), 'ko-KR', { timeZone: zone })} (${zone})`;
   } catch {
     return `${new Date(value).toISOString()} (UTC)`;
   }

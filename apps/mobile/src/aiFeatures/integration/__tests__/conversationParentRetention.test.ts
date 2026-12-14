@@ -56,7 +56,7 @@ test('a new conversation can retain a prior generated answer and follows its del
           item => item.id === 'local-conversation-artifacts',
         )!;
         const result = await tool.search({
-          operationRunId: 'run',
+          operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'search',
           input: {
             query:

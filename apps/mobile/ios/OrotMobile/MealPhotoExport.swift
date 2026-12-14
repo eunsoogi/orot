@@ -1,5 +1,6 @@
 import Foundation
 import React
+import UIKit
 
 /// Exports stamped meal photos through the shared iOS share sheet (`ProtectedExportShare`).
 ///
@@ -16,9 +17,34 @@ extension MealPhotoModule {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        MealPhotoExportFiles.beginRequest()
+        let request = MealPhotoExportFiles.beginRequest()
+        DispatchQueue.main.async {
+            guard let ownedAnchor = ProtectedExportShare.ownedAnchor(for: anchor, current: {
+                MealPhotoExportFiles.isCurrent(request) && UIApplication.shared.isProtectedDataAvailable
+            }) else {
+                reject("MEAL_PHOTO_EXPORT_UNAVAILABLE", "The meal photo export control is no longer available.", nil)
+                return
+            }
+            self.renderMealPhotos(
+                items,
+                request: request,
+                ownedAnchor: ownedAnchor,
+                resolve: resolve,
+                reject: reject,
+            )
+        }
+    }
+
+    private func renderMealPhotos(
+        _ items: [[String: Any]],
+        request: MealPhotoExportFiles.Request,
+        ownedAnchor: @escaping @MainActor () -> WindowPresentationAnchor?,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock,
+    ) {
         work.async {
             do {
+                try MealPhotoExportFiles.throwIfCancelled(request)
                 var sources: [(source: URL, name: String)] = []
                 var missing = 0
                 for item in items {
@@ -26,39 +52,37 @@ extension MealPhotoModule {
                           let key = item["key"] as? String, let name = item["name"] as? String
                     else { throw MealPhotoExportFailure.invalidName }
                     switch self.store.ensureStamped(id, text: text, key: key) {
-                    case let .ready(url): sources.append((url, name))
+                    case let .ready(url):
+                        sources.append((url, name))
                     case .missing: missing += 1
                     case let .failed(reason):
                         let code = reason == .storageFull ? "MEAL_PHOTO_STORAGE_FULL" : "MEAL_PHOTO_EXPORT_STAMP_FAILED"
                         reject(code, "A meal photo could not be stamped for export.", nil)
                         return
                     }
-                    try MealPhotoExportFiles.throwIfCancelled()
+                    try MealPhotoExportFiles.throwIfCancelled(request)
                 }
                 guard !sources.isEmpty else {
                     reject("MEAL_PHOTO_MISSING", "No meal photo file is available to export.", nil)
                     return
                 }
-                let copy = try MealPhotoExportFiles.copy(sources)
+                let copy = try MealPhotoExportFiles.copy(sources, request: request)
                 do {
-                    try MealPhotoExportFiles.throwIfCancelled()
+                    try MealPhotoExportFiles.throwIfCancelled(request)
                 } catch {
                     try? MealPhotoExportFiles.finish(copy.directory)
                     throw error
                 }
+                var presentation = ProtectedExportShareRequest(
+                    files: copy.files,
+                    errorPrefix: "MEAL_PHOTO_EXPORT",
+                    anchorIdentifier: nil,
+                    simulateCancellationAfterPresentation: false,
+                    cleanup: { MealPhotoExportFiles.finishAfterPresentation(copy.directory) },
+                )
+                presentation.ownedAnchor = ownedAnchor
                 ProtectedExportShare.present(
-                    ProtectedExportShareRequest(
-                        files: copy.files,
-                        errorPrefix: "MEAL_PHOTO_EXPORT",
-                        anchorIdentifier: anchor,
-                        simulateCancellationAfterPresentation: false,
-                        // A failed removal frees the slot and the next export sweeps the folder, so
-                        // the sheet's own result still settles the export (#3315).
-                        cleanup: {
-                            try? MealPhotoExportFiles.finish(copy.directory)
-                            return true
-                        },
-                    ),
+                    presentation,
                     resolve: { status in resolve(["status": (status as? String) ?? "cancelled", "missing": missing]) },
                     reject: reject,
                 )

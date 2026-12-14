@@ -439,3 +439,20 @@ reordering, and Markdown lines used as ordinary Text or tab titles are
 not admitted as checkboxes. Copy retains the original answer, and the
 controls still do not send actions or transfer to the archive. Prior
 requests keep their original syntax and behavior.
+
+## Scoped follow-up action buttons
+
+Fresh ordinary task v73 admits up to four Basic Catalog `Button` components in
+a single final `createSurface` without a data model. Each button binds one
+distinct short exact accepted `Text` child and the app-owned
+`orot:conversation-action` event with an empty context. Unknown action names,
+non-empty context payloads, URL or control-character labels, and mismatched
+prose fall back to the unchanged plain answer.
+
+Tapping a button on the exact active, foreground, non-busy assistant reply
+mints and consumes a one-use local gesture receipt, immediately retires that
+surface's action host, and dispatches the validated button label through the
+owning session's existing Conversation transport. Stale, replaced, switched,
+backgrounded, or restored surfaces render the label as plain text and never
+dispatch or replay actions. Interactive scoped-action surfaces are not
+archived as reusable layouts; earlier task versions keep their prior grammar.

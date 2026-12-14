@@ -42,7 +42,7 @@ describe.each(
     expect(provider.id).toBe(id);
     expect(provider.capabilities).toEqual({
       inputTypes: ['text'],
-      streaming: false,
+      streaming: true,
       structuredOutput: true,
       structuredOutputStreaming: false,
       toolCalling: true,
@@ -52,7 +52,7 @@ describe.each(
           ? ['maxOutputTokens']
           : ['maxOutputTokens', 'temperature'],
     });
-    expect(provider.stream).toBeUndefined();
+    expect(typeof provider.stream).toBe('function');
   });
 
   it('sends one request and returns the parsed answer', async () => {
@@ -71,6 +71,30 @@ describe.each(
     });
     expect(http.requests).toHaveLength(1);
     expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an omitted mandatory call, without retrying or returning the model text', async () => {
+    const http = syntheticApiHttp({ status: 200, json: okBodies[id] });
+    const result = await create(http).generate({
+      ...question,
+      toolChoice: 'required',
+      tools: [
+        {
+          name: 'read_synthetic',
+          description: 'Synthetic evidence.',
+          inputSchema: { type: 'object' },
+        },
+      ],
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'required_tool_missing',
+        message: 'The model did not call a required tool.',
+        retryable: false,
+      },
+    });
+    expect(http.requests).toHaveLength(1);
   });
 
   it.each([

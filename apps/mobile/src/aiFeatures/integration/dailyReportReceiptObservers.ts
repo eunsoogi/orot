@@ -1,5 +1,7 @@
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../../providers/diagnostics';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationProviderReceipt } from './conversationReceiptProvider';
 
@@ -66,7 +68,7 @@ export function dailyReportReceiptObservers(operationSignal: AbortSignal) {
       // Report the one real Daily operation observation, not each joined observer
       // or its replay. This distinguishes receipt ingestion from visible React output.
       try {
-        if (NativeModules.OrotProviderDiagnostics?.enabled === true)
+        if (readProviderDiagnosticsBridge() !== undefined)
           providerDiagnostic(
             'daily_report',
             receipt === 'accepted'

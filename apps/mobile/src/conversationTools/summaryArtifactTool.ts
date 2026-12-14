@@ -1,36 +1,21 @@
-import type {
-  EvidenceBatch,
-  EvidenceItem,
-  EvidenceSearchTool,
-} from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
+import { appDataReads } from './appDataReads';
+import { parseConversationArtifactInput } from '../aiFeatures/integration/conversationArtifactInput';
+import {
+  pagedArtifactQuerySchema,
+  rejectsPagedArtifactRequest,
+  pagedArtifactReference,
+  pagedArtifactBatch,
+  pagedArtifactSourceReader,
+  exceedsPagedArtifactPayload,
+} from '../aiFeatures/integration/pagedArtifactPresentation';
+import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
-import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { registerArtifactSource } from '../aiFeatures/integration/artifactLineage';
 import { artifactExcerpt } from '../aiFeatures/integration/artifactExcerpt';
 import { summaryArtifactCoverage } from '../aiFeatures/integration/summaryArtifactCoverage';
 
 import { artifactCursorState } from '../aiFeatures/integration/artifactCursorState';
-
-function parseInput(value: unknown): JsonObject | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    return undefined;
-  const input = value as Record<string, unknown>;
-  if (
-    Object.keys(input).some(key => key !== 'query' && key !== 'cursor') ||
-    typeof input.query !== 'string' ||
-    !input.query.trim() ||
-    input.query.length > 240 ||
-    (input.cursor !== undefined &&
-      (typeof input.cursor !== 'string' || input.cursor.length > 64))
-  )
-    return undefined;
-  return {
-    query: input.query.trim(),
-    ...(input.cursor ? { cursor: input.cursor } : {}),
-  };
-}
 
 /** Search retained AI text as historical output, never as an independent clinical fact. */
 export function createSummaryArtifactTool(
@@ -48,34 +33,18 @@ export function createSummaryArtifactTool(
 ): EvidenceSearchTool {
   const state = artifactCursorState(registry, 'summary');
   return {
-    id: 'local-generated-artifacts',
+    id: appDataReads.generated,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:
       'Find previously saved AI summaries, daily reports, or disease possibilities. These are historical generated interpretations, not verified medical facts. Use the returned continuation token to inspect older pages.',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['query'],
-      properties: {
-        query: { type: 'string', minLength: 1, maxLength: 240 },
-        cursor: { type: 'string', maxLength: 64 },
-      },
-    },
-    parseInput,
+    inputSchema: pagedArtifactQuerySchema(),
+    parseInput: parseConversationArtifactInput,
     async search(request) {
-      const parsed = parseInput(request.input);
+      const parsed = parseConversationArtifactInput(request.input);
       if (
         !parsed ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
-        !Number.isSafeInteger(request.resultLimit) ||
-        request.resultLimit < 1 ||
-        request.resultLimit > 8 ||
-        (request.executionLimits !== 'unbounded' &&
-          (!Number.isSafeInteger(request.maxPayloadBytes) ||
-            request.maxPayloadBytes < 2048)) ||
+        rejectsPagedArtifactRequest(request) ||
         !data.summaryArtifactDiscovery
       )
         throw new Error('The generated artifact search scope is unavailable.');
@@ -121,35 +90,19 @@ export function createSummaryArtifactTool(
         const body = compact ? excerpt.compact : excerpt.full;
         for (const id of await data.findIdentifiers(body, request.signal))
           registry.registerSensitiveIdentifier(id);
-        const readSource = async (signal: AbortSignal) => {
-          const current = await discovery.read(metadata.id, signal);
-          if (!current) return { status: 'missing' as const };
-          if (
-            current.metadata.revision !== metadata.revision ||
-            current.sourceStatus !== sourceStatus
-          )
-            return { status: 'changed' as const };
-          return {
-            status: 'available' as const,
-            document: {
-              sourceKind: 'generated_artifact' as const,
-              metadata: current.metadata,
-              analysis: current.content,
-              sourceStatus: current.sourceStatus,
-            },
-          };
-        };
-        const itemInput = {
-          reference: {
+        const readSource = pagedArtifactSourceReader(
+          signal => discovery.read(metadata.id, signal),
+          metadata,
+          sourceStatus,
+          current => ({
             sourceKind: 'generated_artifact' as const,
-            sourceId: metadata.id,
-            sourceRevision: metadata.revision,
-            evidenceId: metadata.id,
-            evidenceRevision: metadata.revision,
-            locator: { kind: 'generated_artifact', type: metadata.type },
-            effectiveTime: null,
-            reviewState: 'unreviewed' as const,
-          },
+            metadata: current.metadata,
+            analysis: current.content,
+            sourceStatus: current.sourceStatus,
+          }),
+        );
+        const itemInput = {
+          reference: pagedArtifactReference(metadata, () => null, 'unreviewed'),
           content: body,
           readSource,
           validate: async (signal: AbortSignal) =>
@@ -157,10 +110,7 @@ export function createSummaryArtifactTool(
         };
         let item = registry.add(itemInput);
         // Only legacy bounded callers reserve envelope space; interactive results stay complete.
-        if (
-          request.executionLimits !== 'unbounded' &&
-          jsonByteLength([...items, item]) > request.maxPayloadBytes - 1024
-        ) {
+        if (exceedsPagedArtifactPayload(() => [...items, item], request)) {
           if (lastEmittedId) {
             // Resume after the last emitted result so this matching artifact is not skipped.
             resumeCursor = lastEmittedId;
@@ -168,10 +118,7 @@ export function createSummaryArtifactTool(
           }
           compact = true;
           item = registry.add({ ...itemInput, content: excerpt.compact });
-          if (
-            request.executionLimits !== 'unbounded' &&
-            jsonByteLength([item]) > request.maxPayloadBytes - 1024
-          )
+          if (exceedsPagedArtifactPayload(() => [item], request))
             throw new Error('Artifact metadata exceeds the requested size.');
         }
         items.push(item);
@@ -219,25 +166,13 @@ export function createSummaryArtifactTool(
         state.tokens.set(nextToken, { scope, query, cursor: nextCursor });
       }
       options.onPage?.(query, nextToken ?? null, items);
-      return {
+      return pagedArtifactBatch(
         items,
-        conflicts: [],
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: summaryArtifactCoverage(
-              omitted,
-              page.unknownLineageCount ?? 0,
-            ),
-            truncated: Boolean(omitted || nextToken),
-            selectionMethod: 'paged_retrieval',
-            ...(nextToken ? { nextCursor: nextToken } : {}),
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-          },
-        ],
-      } satisfies EvidenceBatch;
+        () => summaryArtifactCoverage(omitted, page.unknownLineageCount ?? 0),
+        omitted,
+        nextToken,
+        () => request.resultLimit,
+      );
     },
   };
 }

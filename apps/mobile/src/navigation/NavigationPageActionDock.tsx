@@ -28,6 +28,7 @@ export function NavigationPageActionDock({
   disabled,
   isDarkAppearance,
   isRail,
+  splitRail = false,
   navigationActions = [],
   onRowMetrics,
   routeKey,
@@ -41,6 +42,7 @@ export function NavigationPageActionDock({
   disabled: boolean;
   isDarkAppearance: boolean;
   isRail: boolean;
+  splitRail?: boolean;
   navigationActions?: readonly NavigationGlassAction[];
   onRowMetrics?: (metrics: {
     navigationWidths: number[];
@@ -188,12 +190,17 @@ export function NavigationPageActionDock({
     onRowMetrics,
   ]);
   // React page actions use the same dock allocation as the native surface.
-  const rightRail = surfaceProps.layoutMode === 'right';
-  const railPosition = {
-    top: surfaceProps.railTopInset,
-    bottom: surfaceProps.railBottomInset,
-    right: surfaceProps.railRightInset,
-  };
+  const side = surfaceProps.layoutMode;
+  const railPosition =
+    side === 'left' || side === 'right'
+      ? {
+          top: surfaceProps.railTopInset,
+          bottom: splitRail ? surfaceProps.railBottomInset : undefined,
+          ...(side === 'left'
+            ? { left: surfaceProps.railRightInset }
+            : { right: surfaceProps.railRightInset }),
+        }
+      : undefined;
   const dispatch = (id: string) =>
     id === 'overflow' ? showOverflow() : invoke(id);
   return (
@@ -229,7 +236,7 @@ export function NavigationPageActionDock({
         disabled={disabled}
         isDarkAppearance={isDarkAppearance}
         onPress={dispatch}
-        rail={rightRail ? railPosition : undefined}
+        rail={railPosition}
       />
     </Surface>
   );

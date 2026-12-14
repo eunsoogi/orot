@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   createContext,
   useContext,
@@ -6,7 +7,6 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import { AppState } from 'react-native';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import { reconcileStoredConversationPhotos } from './conversationStoredPhotos';
 import { createConversationSessions } from './conversationSessions';
@@ -82,7 +82,7 @@ export function ConversationSessionsProvider({
     const visibility = subscribeConversationVisibility(
       reconcileAfterStorageChange,
     );
-    const foreground = AppState.addEventListener('change', phase => {
+    const foreground = subscribeToAppStateChanges(phase => {
       // A successful inventory is invalidated by a storage change, not by
       // showing the app again. Retry work that native protection interrupted.
       if (phase !== 'active') return;

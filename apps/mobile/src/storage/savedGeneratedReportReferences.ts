@@ -79,7 +79,11 @@ export function createSavedGeneratedReportReferences(
     database,
     ensure,
   );
-  const visit = createSavedVisitQuestionReferences(database, ensure);
+  const visit = createSavedVisitQuestionReferences(
+    database,
+    ensure,
+    isCurrentDatabase,
+  );
   const setting = dailyReportAutomaticMemorySetting(database, ensure);
   const bookmarkDailyReport = createDailyReportBookmark(
     database,

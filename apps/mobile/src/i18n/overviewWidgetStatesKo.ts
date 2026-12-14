@@ -1,3 +1,5 @@
+import { generatedMaterialTitles } from './generatedMaterialTitles';
+
 /** One copy structure for every At a Glance report widget: an empty state
  * states the fact and what can be made, loading and read failure name the
  * widget's saved artifact, and the action uses the widget title's noun. */
@@ -8,18 +10,18 @@ export const overviewWidgetStatesKo = {
     '다음 진료에 가져갈 질문을 만들고 있어요.',
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
-  'overview.widget.visit.create': '진료 질문 만들기',
+  'overview.widget.visit.create': `${generatedMaterialTitles.visit_questions} 만들기`,
   'overview.widget.daily.empty': '아직 오늘의 일일 요약이 없어요.',
   'overview.widget.daily.loading': '저장한 일일 보고서를 확인하고 있어요.',
   'overview.widget.daily.error': '저장한 일일 보고서를 불러오지 못했어요.',
-  'overview.widget.daily.create': '일일 보고서 만들기',
+  'overview.widget.daily.create': `${generatedMaterialTitles.daily_report} 만들기`,
   'overview.widget.possibility.empty':
     '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
   'overview.widget.possibility.loading':
     '저장한 질병 가능성 보고서를 확인하고 있어요.',
   'overview.widget.possibility.error':
     '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-  'overview.widget.possibility.create': '질병 가능성 보고서 만들기',
+  'overview.widget.possibility.create': `${generatedMaterialTitles.possibilities} 만들기`,
   'overview.widget.archiveUnconfirmed':
     '저장한 분석이 있는지 아직 확인하지 못했어요.',
   'overview.widget.possibility.generating':
@@ -45,7 +47,7 @@ export const overviewWidgetStatesKo = {
   'overview.widget.summary.missing': '선택한 건강 기록 요약을 찾을 수 없어요.',
   'overview.widget.summary.stale':
     '현재 저장본과 일치하는지 확인할 수 없어요. 다시 불러와 주세요.',
-  'overview.widget.summary.create': '건강 기록 요약 만들기',
+  'overview.widget.summary.create': `${generatedMaterialTitles.health_summary} 만들기`,
   'overview.widget.summary.generating': '건강 기록을 요약하고 있어요.',
   // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':

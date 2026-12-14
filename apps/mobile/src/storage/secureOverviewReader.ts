@@ -95,7 +95,8 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent,
-      open: () => openProtectedOverviewReader(name, encryptionKey),
+      open: () =>
+        openProtectedOverviewReader(name, encryptionKey, protectedChart),
       project,
       signal,
       publish,
@@ -104,21 +105,23 @@ export function createSecureOverviewReader(
       reborrow,
     });
   };
-  const readOverview = (
-    now: Date,
-    signal: AbortSignal,
-    publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
-    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
-    reborrow?: OpenOverviewReborrow,
-  ) =>
-    run(
-      tx => readSelectedOverviewProjection(tx, now),
-      signal,
-      publish,
-      true,
-      onInitialProtectionDenied,
-      reborrow,
-    );
+  const chart =
+    (mode: 'ordinary' | 'initial' | 'committed') =>
+    (
+      now: Date,
+      signal: AbortSignal,
+      publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
+      onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
+      reborrow?: OpenOverviewReborrow,
+    ) =>
+      run(
+        tx => readSelectedOverviewProjection(tx, now, mode !== 'ordinary'),
+        signal,
+        publish,
+        true,
+        onInitialProtectionDenied,
+        reborrow,
+      );
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,
@@ -206,7 +209,9 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
-  return Object.assign(readOverview, {
+  return Object.assign(chart('ordinary'), {
+    readInitial: chart('initial'),
+    readCommitted: chart('committed'),
     readHeartRate,
     readSleepEpisode,
     readWorkoutDuration,

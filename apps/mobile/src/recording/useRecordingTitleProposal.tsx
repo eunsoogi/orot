@@ -1,8 +1,10 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { generateRecordingTitle } from './recordingTitleGeneration';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
@@ -14,12 +16,15 @@ export function useRecordingTitleProposal(
   sourceId: string,
   owner: NavigationRouteOwnership | undefined,
   saved?: (title: string) => void,
+  consent?: ExecutionConsentPort,
 ) {
   const attempt = useRef<{ abort: AbortController } | undefined>(undefined);
   const epoch = useRef<symbol | undefined>(undefined);
   const [renderedEpoch, setRenderedEpoch] = useState<symbol>();
   const callback = useRef(saved);
   callback.current = saved;
+  const consentRef = useRef(consent);
+  consentRef.current = consent;
   const [proposal, setProposal] = useState<Proposal>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -38,7 +43,7 @@ export function useRecordingTitleProposal(
       setRenderedEpoch(next);
     };
     rotate();
-    const phase = AppState.addEventListener('change', next => {
+    const phase = subscribeToAppStateChanges(next => {
       if (next === 'active') {
         if (!epoch.current) rotate();
       } else {
@@ -88,7 +93,7 @@ export function useRecordingTitleProposal(
       setBusy(false);
     };
     run.abort.signal.addEventListener('abort', close, { once: true });
-    const phase = AppState.addEventListener('change', next => {
+    const phase = subscribeToAppStateChanges(next => {
       if (next !== 'active') run.abort.abort();
     });
     const protection = createNativeProtectedDataWitness();
@@ -115,6 +120,7 @@ export function useRecordingTitleProposal(
         // A settled proposal stays across lock and app return; only a real
         // data clear, source deletion or owner change withdraws it.
         true,
+        consentRef.current,
       );
       if (!proposed || !current() || proposed.signal.aborted) {
         proposed?.discard();

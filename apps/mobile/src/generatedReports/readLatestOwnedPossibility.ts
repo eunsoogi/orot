@@ -1,13 +1,11 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import {
   presentPossibility,
   firstDisplayablePossibility,
   overviewPossibilityCandidateLimit,
 } from './firstDisplayablePossibility';
-import {
-  conversationCatalogArtifactPredicate,
-  conversationCatalogExclusions,
-} from './conversationCatalogExclusions';
+import { selectPossibilityCandidates } from './selectPossibilityCandidates';
+import { earlierSavedPossibilityDisplay } from './earlierSavedPossibilityDisplay';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
@@ -23,72 +21,6 @@ export type OverviewPossibilityOriginalStamp = Readonly<{
   createdAt: string;
 }>;
 type Lease = Readonly<{ id: string; version: number }>;
-
-/** Only consider persisted typed completions from the exact attached session,
- * or, for At a Glance's latest lookup, from any visible session of the current
- * generation. Archive prose and catalog labels are not authority. */
-const typedCandidates = (
-  all: boolean,
-) => `SELECT a.id, a.created_at, s.id AS session_id, s.version
-  FROM conversation_artifacts a
-  JOIN conversation_artifact_sessions s ON s.id=a.session_id${all ? '' : ' AND s.version=?'} AND s.hidden=0
-  JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-  WHERE ${all ? 'NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)' : 'a.session_id=?'} AND
-    CASE WHEN json_valid(a.result_json)
-      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
-        OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
-      ELSE 0 END`;
-
-/** Order both formats in SQLite so IDs use the same collation on a timestamp
- * tie. Only the selected identity passes to the existing protected proof. */
-async function selectPossibilityCandidates(
-  tx: SqlExecutor,
-  lease: Lease | undefined,
-  presentation: 'strict' | 'overview',
-  limit = 1,
-) {
-  const typedArgs = lease
-    ? [lease.version, lease.id, presentation]
-    : [presentation];
-  if (presentation === 'strict')
-    return (
-      await tx.execute(
-        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT ${limit}`,
-        typedArgs,
-      )
-    ).rows;
-  const excludedTable = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-    [conversationCatalogExclusions],
-  );
-  const visible = excludedTable.rows.length
-    ? `AND NOT EXISTS (SELECT 1 FROM ${conversationCatalogExclusions} e WHERE e.artifact_id=a.id)`
-    : '';
-  const { rows } = await tx.execute(
-    `SELECT id, created_at, session_id, version FROM (
-     ${typedCandidates(!lease)}
-     UNION ALL
-     SELECT a.id, a.created_at, s.id, s.version FROM conversation_artifacts a
-     JOIN conversation_completions c ON c.message_id=a.id AND c.request_id=a.id AND c.session_id=a.session_id
-     JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id AND r.created_at=a.created_at
-     JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=r.session_version
-     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-     WHERE ${lease ? 's.id=? AND s.version=? AND ' : ''}s.hidden=0
-       AND r.status='completed' AND r.input_json IS NULL AND r.interruption_reason IS NULL
-       AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)
-       AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id=a.id)
-       AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-       AND CASE WHEN json_valid(a.result_json) THEN
-         (${conversationCatalogArtifactPredicate})
-         AND json_type(a.result_json, '$.possibilityOriginal') IS NULL
-         AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
-       ELSE 0 END ${visible}
-     )
-     ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
-    [...typedArgs, ...(lease ? [lease.id, lease.version] : [])],
-  );
-  return rows;
-}
 
 /** At a Glance shows the latest saved possibility whichever model's
  * conversation saved it (#3150). Locate only the owning session of the newest
@@ -129,11 +61,20 @@ export async function readLatestOwnedPossibility(
     stamp: OverviewPossibilityOriginalStamp,
   ) => void,
   presentation: 'strict' | 'overview' = 'strict',
+  newestUnstamped?: {
+    readonly observeShown?: (
+      owner: Lease,
+      stamp: OverviewPossibilityOriginalStamp,
+    ) => void;
+  },
 ) {
   const continuity = admission.overviewContinuity;
   // At a Glance reads one committed transaction under its display owner.
   // Strict callers keep the epoch proof and the two-pass comparison.
   const display = presentation === 'overview' && continuity !== undefined;
+  // A global candidate is only eligible for an unstamped display with its
+  // own retained owner. Exact stamp and strict/tool calls stay unchanged.
+  const shouldFindNewest = newestUnstamped && display && !live;
   const proof = display
     ? holdOverviewPossibilityDisplayOwner(database, signal, {
         ...admission,
@@ -145,14 +86,15 @@ export async function readLatestOwnedPossibility(
     const result: {
       value: Awaited<ReturnType<typeof selectConversationPossibilityOriginal>>;
       located: boolean;
-    } = { value: null, located: false };
+      owner: Lease;
+    } = { value: null, located: false, owner: lease };
     await database.transaction(async tx => {
       if (!proof.current()) return;
       if (!live && presentation === 'overview') {
         // The newest report the display read accepts, else none.
         const candidates = await selectPossibilityCandidates(
           tx,
-          lease,
+          shouldFindNewest ? undefined : lease,
           presentation,
           overviewPossibilityCandidateLimit,
         );
@@ -166,6 +108,12 @@ export async function readLatestOwnedPossibility(
         if (found || candidates.length) {
           // Saved reports none of which can be shown are a failure, not none.
           result.located = true;
+          if (
+            found?.lease.id === lease.id &&
+            found.lease.version !== lease.version
+          )
+            throw new Error('Report session version changed.');
+          result.owner = found?.lease ?? lease;
           result.value = found?.value ?? null;
           return;
         }
@@ -222,10 +170,13 @@ export async function readLatestOwnedPossibility(
       throw new Error('The stored answer has no supported report structure.');
     // Local callers may compare exact retained provenance between proofs.
     // The display projection never includes stored source payloads.
-    observeExactOriginal?.(last.value.raw, {
+    const stamp = {
       artifactId: last.value.original.id,
       createdAt: last.value.original.createdAt,
-    });
+    };
+    const sameSession = last.owner.id === lease.id;
+    if (sameSession) observeExactOriginal?.(last.value.raw, stamp);
+    if (shouldFindNewest) newestUnstamped?.observeShown?.(last.owner, stamp);
     if (
       admission.overviewContinuity &&
       (!(await proof.retain()) || !proof.renderCurrent())
@@ -233,14 +184,15 @@ export async function readLatestOwnedPossibility(
       throw new Error('Report owner was retired before display.');
     keep = true;
     const { original } = last.value;
-    return presentPossibility(
+    const projected = presentPossibility(
       database,
-      lease,
+      last.owner,
       original,
       report,
       proof.renderCurrent,
-      display ? last.value.generation : undefined,
+      display && sameSession ? last.value.generation : undefined,
     );
+    return sameSession ? projected : earlierSavedPossibilityDisplay(projected);
   } finally {
     if (!keep) proof.dispose();
   }

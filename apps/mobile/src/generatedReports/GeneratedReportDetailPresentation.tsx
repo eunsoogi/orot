@@ -1,11 +1,10 @@
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { useContext } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { formatDateTime } from '../i18n';
+import { generatedMaterialDate } from './generatedMaterialDate';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
-import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { SavedReportDetail } from '../layout/SavedReportDetail';
 import { appColors } from '../layout/appColors';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
@@ -30,7 +29,6 @@ export type GeneratedReportDetailPresentationState =
     };
 
 const detailCopy = {
-  body: '저장된 내용',
   recordedAt: (value: string) => `기록 시각: ${value}`,
   origin: {
     conversation: '보관 위치: 대화',
@@ -75,45 +73,32 @@ export function GeneratedReportDetailPresentation({
         ? state.detail.savedReportCreatedAt
         : undefined
       : row.createdAt;
-  const created = createdAt ? new Date(createdAt) : null;
-  const contents = (
-    <View
+  const savedDate = generatedMaterialDate(createdAt);
+  return (
+    <SavedReportDetail
       testID="generated-material-detail"
-      style={[
-        reportReadingLayout.column,
-        styles.reader,
-        !visible && styles.hidden,
-      ]}
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      pointerEvents={visible ? 'auto' : 'none'}
-    >
-      <View style={styles.header}>
-        <PageHeading testID="generated-material-detail-title">
-          {generatedReportCopy[row.kind]}
-        </PageHeading>
+      kind={row.kind}
+      focusKey={row.key}
+      hidden={!visible}
+      metadata={
         <View
           testID="generated-material-detail-metadata"
           style={styles.metadata}
         >
-          {created && Number.isFinite(created.getTime()) ? (
+          {savedDate ? (
             <AppText style={styles.metadataText}>
-              {detailCopy.recordedAt(formatDateTime(created))}
+              {detailCopy.recordedAt(savedDate)}
             </AppText>
           ) : null}
           <AppText style={styles.metadataText}>
             {detailCopy.origin[row.origin]}
           </AppText>
         </View>
-      </View>
+      }
+    >
       {state.status === 'ready' ? (
         <>
           <View style={reportReadingLayout.sections}>
-            {state.detail.dailyReport ? null : (
-              <AppText accessibilityRole="header" style={styles.sectionTitle}>
-                {detailCopy.body}
-              </AppText>
-            )}
             <GeneratedReportContent
               detail={state.detail}
               savedReader
@@ -185,29 +170,13 @@ export function GeneratedReportDetailPresentation({
           </AppText>
         </View>
       )}
-    </View>
+    </SavedReportDetail>
   );
-  return contents;
 }
 
 const styles = StyleSheet.create({
-  hidden: { display: 'none' },
-  reader: {
-    gap: appSpacing.xl,
-    paddingTop: pageHeadingStyles.inset.paddingTop,
-    paddingBottom: appSpacing.bottom,
-  },
-  header: {
-    gap: appSpacing.compact,
-    paddingBottom: appSpacing.xl,
-  },
   metadata: { gap: appSpacing.xs },
   metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
-  sectionTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.title3,
-    fontWeight: '700',
-  },
   actions: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,

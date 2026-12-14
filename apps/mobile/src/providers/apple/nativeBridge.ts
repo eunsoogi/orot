@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { optionalNativeModule } from '../../native/requireNativeModule';
+import { NativeEventEmitter } from 'react-native';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import type {
   AppleFoundationModelsNativeBridge,
@@ -6,6 +7,10 @@ import type {
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
 import type { AppleNativeRequest } from './schema';
+import {
+  takeDailyAppleRequest,
+  isDailyAppleRequest,
+} from './dailyRequestBinding';
 import { takeAppleEncounterPage } from './encounterPageBinding';
 import type { AppleTranscriptReceipt } from '../../encounterReview/appleTranscriptRevisionLease';
 import {
@@ -18,6 +23,7 @@ const EVENT_NAME = 'AppleFoundationModelsEvent';
 interface NativeAppleModule {
   addListener(eventName: string): void;
   removeListeners(count: number): void;
+  dailyProtectionEpoch?(): string;
   getAvailability(): Promise<AppleModelAvailability>;
   getPrivateCloudComputeAvailability?(): Promise<AppleModelAvailability>;
   generate(
@@ -39,9 +45,17 @@ interface NativeAppleEvent {
   readonly packet: AppleNativeStreamPacket;
 }
 
-const nativeModule = NativeModules.AppleFoundationModelsModule as
-  NativeAppleModule | undefined;
+const nativeModule = optionalNativeModule<NativeAppleModule>(
+  'AppleFoundationModelsModule',
+);
 const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : undefined;
+
+export function dailyAppleProtection() {
+  const epoch = nativeModule?.dailyProtectionEpoch?.();
+  return typeof epoch === 'string' && /^[1-9]\d*$/.test(epoch)
+    ? epoch
+    : undefined;
+}
 
 export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridge =
   {
@@ -52,8 +66,10 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
 
     async generate(request, requestId) {
       if (!nativeModule) throw bridgeUnavailable();
+      const daily = takeDailyAppleRequest(request);
+      if (daily === null) throw bridgeUnavailable();
       const page = takeAppleEncounterPage(request);
-      if (page === null) throw bridgeUnavailable();
+      if (page === null || (page && daily)) throw bridgeUnavailable();
       if (page) {
         if (!nativeModule.generateEncounterPage) throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
@@ -63,11 +79,20 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
           page.index,
         );
       }
+      if (daily) {
+        if (dailyAppleProtection() !== daily.dailyProtection)
+          throw bridgeUnavailable();
+        return nativeModule.generate(
+          { ...serializeAppleRequest(request), ...daily },
+          requestId,
+        );
+      }
       return nativeModule.generate(serializeAppleRequest(request), requestId);
     },
 
     stream(request, requestId) {
       try {
+        if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         return createNativeStream(serializeAppleRequest(request), requestId);
       } catch (error) {
         return singleError(error);
@@ -89,7 +114,8 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
       return nativeModule.getPrivateCloudComputeAvailability();
     },
     async generate(request, requestId) {
-      if (!nativeModule) throw bridgeUnavailable();
+      if (!nativeModule || isDailyAppleRequest(request))
+        throw bridgeUnavailable();
       return nativeModule.generate(
         {
           ...serializeAppleRequest(request),
@@ -100,6 +126,7 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
     },
     stream(request, requestId) {
       try {
+        if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         return createNativeStream(
           {
             ...serializeAppleRequest(request),
@@ -118,7 +145,8 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
 export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
   getAvailability: () => appleFoundationModelsNativeBridge.getAvailability(),
   async generate(request, requestId) {
-    if (!nativeModule) throw bridgeUnavailable();
+    if (!nativeModule || isDailyAppleRequest(request))
+      throw bridgeUnavailable();
     return nativeModule.generate(
       serializeAppleRecapRequest(request),
       requestId,

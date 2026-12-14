@@ -1,18 +1,23 @@
 import { MEAL_LIMITS, normalizeFoodName } from '@orot/domain';
-import { useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import {
+  type ComponentRef,
+  useEffect,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { SectionGlassSelector } from '../layout/SectionGlassSelector';
+import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appTypography } from '../layout/appTypography';
-import {
-  mealFoodEnergyLabel,
-  mealFoodServingLabel,
-  mealFoodSourceLabel,
-} from './mealFoodDisplay';
+import { mealFoodEnergyLabel, mealFoodServingLabel } from './mealFoodDisplay';
 import type { MealFoodFilter, MealFoodSearchResult } from './mealFoodSearch';
 import { mealFoodSnapshot } from './mealFoodSnapshot';
+import { mealFoodSearchStyles as searchStyles } from './mealFoodSearchStyles';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 
 const filters: MealFoodFilter[] = ['all', 'custom', 'dish', 'processed', 'raw'];
@@ -26,17 +31,25 @@ type Answer = {
 
 export function MealFoodSearchPanel({
   disabled,
+  hideTitle = false,
+  inputRef,
   onChoose,
   onNameOnly,
   onDirect,
-  onSources,
   onCustomEdit,
+  inline,
+  afterInput,
+  showUtilities,
 }: {
   disabled: boolean;
+  hideTitle?: boolean;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  inline?: boolean;
+  afterInput?: ReactNode;
+  showUtilities?: boolean;
   onChoose(result: MealFoodSearchResult): void;
   onNameOnly(name: string): void;
   onDirect(name: string): void;
-  onSources(): void;
   onCustomEdit(result: Extract<MealFoodSearchResult, { kind: 'custom' }>): void;
 }) {
   const [query, setQuery] = useState('');
@@ -77,32 +90,89 @@ export function MealFoodSearchPanel({
 
   return (
     <>
-      <Text accessibilityRole="header" style={appTypography.title3}>
-        {t('diet.food.search')}
-      </Text>
-      <TextInput
-        accessibilityLabel={t('diet.food.search')}
-        editable={!disabled}
-        maxLength={MEAL_LIMITS.menuNameLength}
-        onChangeText={setQuery}
-        placeholder={t('diet.food.query')}
-        placeholderTextColor={appColors.secondary}
-        style={styles.input}
-        testID="diet-food-search-input"
-        value={query}
-      />
-      <View style={styles.wrap}>
-        {filters.map(value => (
-          <AppButton
-            key={value}
-            disabled={disabled}
-            accessibilityState={{ selected: filter === value }}
-            onPress={() => setFilter(value)}
-            title={t(`diet.food.filter.${value}`)}
-            variant={filter === value ? 'primary' : 'secondary'}
-          />
-        ))}
+      {!inline && !hideTitle && (
+        <Text accessibilityRole="header" style={appTypography.title3}>
+          {t('diet.food.search')}
+        </Text>
+      )}
+      <View style={searchStyles.field} testID="diet-food-search-field">
+        <AppSymbol
+          name="magnifyingglass"
+          size={16}
+          color={appColors.secondary}
+        />
+        <TextInput
+          accessibilityLabel={t('diet.food.search')}
+          clearButtonMode="while-editing"
+          editable={!disabled}
+          maxLength={MEAL_LIMITS.menuNameLength}
+          onChangeText={setQuery}
+          placeholder={t('diet.food.query')}
+          placeholderTextColor={appColors.secondary}
+          ref={inputRef}
+          style={searchStyles.input}
+          testID="diet-food-search-input"
+          value={query}
+        />
       </View>
+      {afterInput}
+      {(!inline || nonEmpty) && (
+        <ScrollView
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          testID="diet-food-search-filters"
+        >
+          <SectionGlassSelector
+            disabled={disabled}
+            glassTestID="diet-food-filter-glass"
+            layout="intrinsic"
+            onSelect={setFilter}
+            optionTestID={id => `diet-food-filter-${id}`}
+            options={filters.map(id => ({
+              id,
+              title: t(`diet.food.filter.${id}`),
+            }))}
+            selected={filter}
+          />
+        </ScrollView>
+      )}
+      {!inline && !nonEmpty ? (
+        <Text style={styles.secondary}>{t('diet.food.searchStartHint')}</Text>
+      ) : null}
+      {nonEmpty || !inline || showUtilities ? (
+        <View
+          style={searchStyles.alternatives}
+          testID="diet-food-alternative-actions"
+        >
+          {!inline ? (
+            <Text style={styles.secondary}>
+              {t('diet.food.manualAlternative')}
+            </Text>
+          ) : null}
+          <View style={searchStyles.filters}>
+            {nonEmpty ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => onNameOnly(query.trim())}
+                size="compact"
+                title={t('diet.food.addAsNamed', { name: query.trim() })}
+                variant="text"
+              />
+            ) : null}
+            {!inline || showUtilities ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => onDirect(query.trim())}
+                size="compact"
+                testID="diet-food-search-direct"
+                title={t('diet.food.direct')}
+                variant="secondary"
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {nonEmpty && current === undefined ? (
         <Text style={styles.secondary}>{t('diet.food.searching')}</Text>
       ) : null}
@@ -136,15 +206,18 @@ export function MealFoodSearchPanel({
               accessibilityRole="button"
               disabled={disabled}
               onPress={() => onChoose(result)}
-              style={styles.result}
+              style={({ pressed }) => [
+                searchStyles.result,
+                pressed && searchStyles.pressed,
+              ]}
             >
-              <Text style={appTypography.body}>
+              <Text style={appTypography.subheadStrong}>
                 {result.food.name}
                 {manufacturer ? ` (${manufacturer})` : ''}
               </Text>
               <Text
                 style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}</Text>
+              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)}`}</Text>
             </Pressable>
             {result.kind === 'custom' ? (
               <AppButton
@@ -152,31 +225,12 @@ export function MealFoodSearchPanel({
                 onPress={() => onCustomEdit(result)}
                 title={t('diet.food.editCustom')}
                 variant="text"
+                size="compact"
               />
             ) : null}
           </View>
         );
       })}
-      {current && !current.results?.length ? (
-        <AppButton
-          disabled={disabled}
-          onPress={() => onNameOnly(query.trim())}
-          title={t('diet.food.addAsNamed', { name: query.trim() })}
-          variant="secondary"
-        />
-      ) : null}
-      <AppButton
-        disabled={disabled}
-        onPress={() => onDirect(query.trim())}
-        title={t('diet.food.direct')}
-        variant="secondary"
-      />
-      <AppButton
-        disabled={disabled}
-        onPress={onSources}
-        title={t('diet.food.sources')}
-        variant="text"
-      />
     </>
   );
 }

@@ -28,6 +28,8 @@ export function retainDailyReportPublication<Name extends string>({
   published: () => Saved | undefined;
 }) {
   let held: Saved | undefined = initial;
+  let historySource: Route<Name> | undefined;
+  let history: Route<Name> | undefined;
   let citation: Route<Name> | undefined;
   let openingCitation = false;
   let actionEpoch = 0;
@@ -50,6 +52,10 @@ export function retainDailyReportPublication<Name extends string>({
       index >= 0 &&
       routes[index + 1] === detail &&
       (currentRoute === detail ||
+        (routes.at(-2) === detail && currentRoute === history) ||
+        (routes.at(-3) === detail &&
+          routes.at(-2) === history &&
+          currentRoute === historySource) ||
         (routes.at(-2) === detail && currentRoute === citation))
     );
   };
@@ -131,6 +137,43 @@ export function retainDailyReportPublication<Name extends string>({
           current();
         },
       };
+    },
+    // Register before the controller publishes its new route so subscribers
+    // never temporarily interpret this exact composer cover as foreign.
+    prepareHistory(route: Route<Name>) {
+      if (
+        route.name !== 'conversation-history' ||
+        !current() ||
+        navigation.getSnapshot().currentRoute !== detail ||
+        navigation.getSnapshot().isTransitioning
+      )
+        return false;
+      history = route;
+      historySource = undefined;
+      return true;
+    },
+    prepareHistorySource(parent: Route<Name>, child: Route<Name>) {
+      const { currentRoute, isTransitioning } = navigation.getSnapshot();
+      if (
+        child.name !== 'source-detail' ||
+        !history ||
+        parent !== history ||
+        currentRoute !== history ||
+        isTransitioning ||
+        !current()
+      )
+        return false;
+      historySource = child;
+      return true;
+    },
+    ownsHistoryCover(parent: Route<Name>, child: Route<Name>) {
+      if (parent !== origin || !held || !history) return false;
+      const { currentRoute } = navigation.getSnapshot();
+      return (
+        child === currentRoute &&
+        (child === history || child === historySource) &&
+        retained()
+      );
     },
     /** The guarded source opener returns the exact route actually pushed. */
     openCitation(open: () => Route<Name> | null) {

@@ -64,6 +64,7 @@ export function calendarReportService(
   calendar: ReturnType<typeof calendarFixture>,
   authorize: ExecutionConsentPort['authorize'] = async () =>
     'authorized' as const,
+  owner?: { current(): boolean; runId(): string },
 ) {
   const provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
@@ -80,19 +81,27 @@ export function calendarReportService(
     calendarReader: calendar.read,
     consent: { authorize: consent },
     now: () => '2035-01-01T12:00:00Z',
-    createRunId: () => 'calendar-report',
+    createRunId: owner?.runId ?? (() => 'calendar-report'),
     resolveSelected: async () => ({
       status: 'ready',
       provider,
       modelId: 'synthetic',
       recipient: 'synthetic recipient',
-      remoteProcessing: true,
+      remoteProcessing: !owner,
+      ...(owner
+        ? {
+            onDeviceSelectionWitness: {
+              isCurrent: owner.current,
+              subscribe: () => () => {},
+            },
+          }
+        : {}),
       selection: { providerId: provider.id, modelId: 'synthetic' },
       option: {
         provider,
         modelId: 'synthetic',
         displayName: 'synthetic',
-        privacyBoundary: 'selected-context-remote',
+        privacyBoundary: owner ? 'on-device' : 'selected-context-remote',
         availability: { status: 'available' },
       },
     }),

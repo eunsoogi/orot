@@ -7,16 +7,11 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { ScrollView, StyleSheet, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TextInput } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
-import { NavigationModal } from '../navigation/NavigationModal';
 import { ConversationReferenceActions } from './ConversationReferenceActions';
+import { AttachmentChooserModal } from './ConversationAttachmentChooserModal';
 import { ConversationComposer } from './ConversationComposer';
 import type { ComposerInputInstance } from './ConversationComposerInput';
 import type { ConversationSessions } from './conversationSessionTypes';
@@ -137,71 +132,35 @@ export function ConversationAttachmentChooser({
         }
       />
       {sheet && (
-        <NavigationModal
-          testID="conversation-attachment-sheet"
+        <AttachmentChooserModal
           visible={visible}
-          presentationStyle="pageSheet"
-          onRequestClose={() => close('cancel')}
-          onDismiss={dismissed}
+          cancel={() => close('cancel')}
+          dismissed={dismissed}
         >
-          <SafeAreaView
-            style={styles.surface}
-            accessibilityViewIsModal
-            onAccessibilityEscape={() => close('cancel')}
-          >
-            <ScrollView
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-            >
-              <AppText accessibilityRole="header" style={styles.title}>
-                {t('ragConversation.attachment.open')}
-              </AppText>
+          <AppButton
+            variant="list"
+            title={t('ragConversation.attachment.photos')}
+            disabled={!photoAvailable}
+            onPress={() => close('photos')}
+          />
+          {(['files', 'recordings', 'materials', 'health'] as const).map(
+            source => (
               <AppButton
+                key={source}
                 variant="list"
-                title={t('ragConversation.attachment.photos')}
-                disabled={!photoAvailable}
-                onPress={() => close('photos')}
+                title={t(`ragConversation.attachment.${source}`)}
+                {...(references &&
+                (source === 'recordings' || source === 'materials')
+                  ? { onPress: () => close(source) }
+                  : {
+                      disabled: true,
+                      summary: t('ragConversation.attachment.unavailable'),
+                    })}
               />
-              {(['files', 'recordings', 'materials', 'health'] as const).map(
-                source => (
-                  <AppButton
-                    key={source}
-                    variant="list"
-                    title={t(`ragConversation.attachment.${source}`)}
-                    {...(references &&
-                    (source === 'recordings' || source === 'materials')
-                      ? { onPress: () => close(source) }
-                      : {
-                          disabled: true,
-                          summary: t('ragConversation.attachment.unavailable'),
-                        })}
-                  />
-                ),
-              )}
-              <AppButton
-                variant="cancel"
-                title={t('ragConversation.photo.consentCancel')}
-                onPress={() => close('cancel')}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </NavigationModal>
+            ),
+          )}
+        </AttachmentChooserModal>
       )}
     </>
   );
 }
-const styles = StyleSheet.create({
-  surface: { flex: 1, backgroundColor: appColors.surface },
-  content: {
-    padding: appSpacing.lg,
-    gap: appSpacing.sm,
-    maxWidth: 600,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  title: {
-    color: appColors.text,
-    fontSize: appFontSizes.title2,
-    fontWeight: '600',
-  },
-});

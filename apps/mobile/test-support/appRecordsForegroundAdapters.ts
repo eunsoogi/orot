@@ -4,8 +4,6 @@ import { runPreviouslyRequestedHealthKit } from '../src/healthkit/autoSync';
 import { healthKit } from '../src/healthkit/nativeBridge';
 import type { RecentMaterialReadyLease } from '../src/generatedReports/certifiedRecentMaterialPage';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
-import type { loadRecentSourceMaterial } from '../src/routes/recentSourceReader';
-import { readCommittedRecentSourcePage } from '../src/storage/committedRecentSourcePage';
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
@@ -28,19 +26,6 @@ export const automaticSync = {
     );
   },
 };
-
-/** Only resolve the async owner in this test adapter; all actual indexed SQL
- * and cancellation stay in the production reader. */
-const loadSource: typeof loadRecentSourceMaterial = async (before, options) => {
-  const owner = await openLocalAgentMemoryDatabase();
-  const rows = await readCommittedRecentSourcePage(
-    owner,
-    before && { id: before.key, createdAt: before.createdAt },
-    options?.signal,
-  );
-  return rows.map(row => ({ ...row, key: row.id }));
-};
-export const recentSource = { loadRecentSourceMaterial: loadSource };
 
 /** The seeded database does not need backfill. The synthetic storage owner
  * still revokes its action lease across ordinary phase changes. */
