@@ -1,33 +1,13 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import { useRef, useState } from 'react';
-import {
-  Platform,
-  requireNativeComponent,
-  StyleSheet,
-  useWindowDimensions,
-  type NativeSyntheticEvent,
-  type ViewProps,
-} from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { DietEditorSheetSurface } from './DietEditorSheetSurface';
 import { partyLabel } from './dietFormat';
 
-interface NativePartyWheelProps extends ViewProps {
-  readonly labels: readonly string[];
-  readonly initialIndex: number;
-  readonly wheelLabel: string;
-  readonly confirmationRequested: boolean;
-  readonly onConfirmSelection: (
-    event: NativeSyntheticEvent<{ index: number }>,
-  ) => void;
-}
-
-const NativePartyWheel =
-  Platform.OS === 'ios'
-    ? requireNativeComponent<NativePartyWheelProps>('DietPartyWheel')
-    : null;
+import { NativeDietWheel } from './NativeDietWheel';
 
 const partyLabels = () => [
   t('diet.party.unset'),
@@ -49,7 +29,7 @@ export function MealPartyPicker({
   const { height } = useWindowDimensions();
   const [requested, setRequested] = useState(false);
   const pending = useRef(false);
-  if (!NativePartyWheel) return null;
+  if (!NativeDietWheel) return null;
   const cancel = () => {
     pending.current = false;
     onCancel();
@@ -79,7 +59,7 @@ export function MealPartyPicker({
           />
         }
       >
-        <NativePartyWheel
+        <NativeDietWheel
           labels={partyLabels()}
           initialIndex={party ?? 0}
           wheelLabel={t('diet.detail.party')}

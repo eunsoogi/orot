@@ -65,3 +65,62 @@ export function recalculateSharedMeal(
   }
   return { ...meal, menuItems };
 }
+
+export type MealFoodAmountUnit = 'servings' | ServingUnit;
+export type MealFoodAmountDraft = Readonly<{
+  text: string;
+  unit: MealFoodAmountUnit;
+}>;
+
+export function mealFoodAmountUnits(
+  item: Pick<MealMenuItem, 'servingAmount' | 'servingUnit'>,
+): readonly MealFoodAmountUnit[] {
+  return item.servingAmount &&
+    Number.isFinite(item.servingAmount) &&
+    item.servingUnit
+    ? ['servings', item.servingUnit]
+    : ['servings'];
+}
+
+function positiveDecimal(text: string) {
+  const value = text.trim();
+  if (!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value)) return null;
+  const numeric = Number(value.replace(',', '.'));
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+}
+
+function asServings(item: MealMenuItem, draft: MealFoodAmountDraft) {
+  const quantity = positiveDecimal(draft.text);
+  if (quantity === null || !mealFoodAmountUnits(item).includes(draft.unit))
+    return null;
+  return draft.unit === 'servings' ? quantity : quantity / item.servingAmount!;
+}
+
+export function displayMealFoodAmount(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+) {
+  if (draft.unit === unit) return draft.text;
+  const servings = asServings(item, draft);
+  if (servings === null || !mealFoodAmountUnits(item).includes(unit)) return '';
+  const equivalent =
+    unit === 'servings' ? servings : servings * item.servingAmount!;
+  if (!Number.isFinite(equivalent)) return '';
+  // Only display is rounded: changing unit never mutates the typed basis.
+  return String(Number(equivalent.toPrecision(8)));
+}
+
+export function calculateMealFoodAmount(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  people: number | null,
+) {
+  const quantity = asServings(item, draft);
+  if (quantity === null) return null;
+  if (people !== null)
+    return people >= 2 ? sharedMealPortion(quantity, people) : null;
+  return draft.unit === 'servings'
+    ? directMealPortion(quantity)
+    : directMealPortion(Math.round(quantity * 100) / 100);
+}
