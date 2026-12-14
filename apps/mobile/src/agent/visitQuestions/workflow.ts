@@ -1,3 +1,4 @@
+import { withCompactVisitQuestionPrompt } from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -182,7 +183,11 @@ export async function runVisitQuestionWorkflow(input: {
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
-    task: createVisitQuestionTaskResponder(),
+    task: withCompactVisitQuestionPrompt(
+      createVisitQuestionTaskResponder(),
+      budget,
+      resolution.provider.capabilities.contextWindowTokens,
+    ),
     initialEvidence: aliases.batch,
     tools,
     ...(input.prepared.store ? { store: input.prepared.store } : {}),

@@ -1,3 +1,4 @@
+export type { MultiAgentRunResult, ProviderStopObservation } from './workflowResult';
 import type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 export type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 import type { LocalActionRecoveryLifecycle } from './localActionRecoveryLifecycle';
@@ -13,14 +14,12 @@ import type {
   LanguageModelMessage,
   LanguageModelProvider,
   LanguageModelRequest,
-  ProviderErrorCode,
 } from '@orot/model-runtime';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph/web';
 import type {
   AllowedEvidenceScope,
   EvidenceBatch,
-  EvidenceCoverage,
   EvidenceNeed,
   EvidenceReference,
   EvidenceSourceKind,
@@ -122,6 +121,10 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly requiredToolEvidenceKinds?: readonly EvidenceSourceKind[];
   /** Requires full current item content and IDs in createMessages. Receipts keep IDs, coverage and conflicts, omitting that content. */
   readonly nativeToolResultMode?: 'evidence_references';
+  /** A narrow-window task may describe the same JSON result compactly, without sending a duplicate native schema. */
+  readonly compactPortableResultInstructions?: string;
+  /** Permit the existing local-read/decision stage before as well as after the first evidence search. */
+  readonly allowInitialPortableFinalization?: boolean;
   /** Versioned task presentation only; offers and admission still use the original tool. */
   readonly nativeToolDescriptions?: Readonly<Partial<Record<string, string>>>;
   /** Opt in only for results whose source groups can be merged without another model synthesis.
@@ -194,45 +197,6 @@ export interface MultiAgentCheckpointState {
   readonly awaitingAuthorization?: string;
   readonly terminal: boolean;
 }
-export type ProviderStopObservation =
-  'not_started' | 'iterator_return_requested' | 'underlying_call_unconfirmed';
-export type MultiAgentRunResult<TResult> =
-  | import('./workflowPause').MultiAgentPausedResult
-  | {
-      readonly status: 'result';
-      readonly value: TResult;
-      readonly citations: readonly EvidenceReference[];
-      readonly coverage: readonly EvidenceCoverage[];
-      readonly checkpoint: MultiAgentCheckpointState;
-      readonly partialEvidence?: true;
-    }
-  | {
-      readonly status: 'needs_clarification';
-      readonly reason: string;
-      readonly clarification?: 'recording_selector_required';
-      readonly message?: string;
-      readonly providerErrorCode?: ProviderErrorCode;
-      readonly coverage?: readonly EvidenceCoverage[];
-      readonly checkpoint: MultiAgentCheckpointState;
-    }
-  | {
-      readonly status:
-        | 'unavailable'
-        | 'invalid_output'
-        | 'budget_exceeded'
-        | 'consent_required'
-        | 'stale_evidence';
-      readonly reason: string;
-      readonly providerErrorCode?: ProviderErrorCode;
-      readonly coverage?: readonly EvidenceCoverage[];
-      readonly checkpoint: MultiAgentCheckpointState;
-    }
-  | {
-      readonly status: 'cancelled';
-      readonly providerStop: ProviderStopObservation;
-      readonly downstreamDispatchStopped: true;
-      readonly checkpoint: MultiAgentCheckpointState;
-    };
 export interface MultiAgentInvocation {
   readonly config?: RunnableConfig;
   readonly resumeFrom?: MultiAgentCheckpointState;

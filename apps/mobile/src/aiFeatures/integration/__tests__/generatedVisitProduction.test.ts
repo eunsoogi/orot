@@ -1,4 +1,5 @@
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
+import { prepareGeneratedVisitProductionProvider } from '../testSupport/generatedVisitProductionProvider';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -10,17 +11,21 @@ import * as contextLoader from '../visitQuestionsContextLoader';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
-import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestions/evidenceAliases';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../../../agent/visitQuestions/testing/workflowFixtures';
 
-test.each(['on-device', 'selected-context-remote'] as const)(
-  'visit production uses generated conversation with %s processing',
-  async privacy => {
+test.each([
+  ['on-device', undefined, false, true, undefined],
+  ['selected-context-remote', undefined, false, true, undefined],
+  ['on-device', 4096, false, true, undefined],
+  ['selected-context-remote', 4096, false, true, undefined],
+  ['selected-context-remote', 4096, true, true, undefined],
+  ['selected-context-remote', 4096, false, false, undefined],
+  ['selected-context-remote', 4096, false, true, 'ready'],
+  ['selected-context-remote', 4096, false, true, 'needs_read'],
+  ['selected-context-remote', 4096, false, true, 'unsolicited_tool'],
+] as const)(
+  'visit production preserves generated lineage (%s, window %s, guided %s, consent %s, health %s)',
+  async (privacy, contextWindowTokens, guided, consentAllowed, sixth) => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(connection.database);
@@ -69,57 +74,12 @@ test.each(['on-device', 'selected-context-remote'] as const)(
         loadLocalData: async () => data,
       });
       const generated = await services.generatedArtifactTools!();
-      const prepared = preparedContext();
-      const alias = createVisitQuestionEvidenceAliases(
-        prepared.evidence.batch,
-      ).aliasBatch({
-        items: [
-          {
-            sourceKind: 'generated_artifact',
-            sourceId: 's1',
-            sourceRevision: 'sr1',
-            evidenceId: 'e1',
-            evidenceRevision: 'er1',
-            locator: { kind: 'local-evidence', token: 'e1' },
-            effectiveTime: null,
-            reviewState: 'unreviewed',
-            content: 'Synthetic',
-          },
-        ],
-        coverage: [],
-        conflicts: [],
-      }).items[0]!;
-      const citation = referenceOnly(alias);
-      const questions = [
-        '이전 결과를 어떻게 확인할까요?',
-        '이 결과에서 살펴볼 점이 있나요?',
-        '다음 진료에 무엇을 준비할까요?',
-      ].map(questionText => ({
-        kind: 'confirmed_fact',
-        questionText,
-        rationale: '이전 AI 결과를 의료진과 확인할 수 있어요.',
-        priority: 'routine',
-        evidenceIds: [citation.evidenceId],
-      }));
-      const outputs = [
-        JSON.stringify({
-          text: '',
-          toolCalls: [
-            {
-              id: 'search',
-              name: 'local-conversation-artifacts',
-              arguments: { query: 'Synthetic' },
-            },
-          ],
-          finishReason: 'tool_calls',
-        }),
-        JSON.stringify({
-          type: 'result',
-          value: { status: 'suggestions', questions },
-          citations: [citation.evidenceId],
-        }),
-      ];
-      const { provider, requests } = makeProvider(outputs);
+      const { healthRead, prepared, provider, requests } =
+        prepareGeneratedVisitProductionProvider(
+          connection.database,
+          guided,
+          sixth,
+        );
       const { selection, option } = selectedOption(provider, privacy);
       const loader = jest
         .spyOn(contextLoader, 'loadVisitQuestionsContext')
@@ -127,13 +87,13 @@ test.each(['on-device', 'selected-context-remote'] as const)(
           prepareUpcomingVisitQuestionContext: async () => prepared,
         } as never);
       const controller = new AbortController();
-      const authorize = jest.fn(async () => true);
+      const authorize = jest.fn(async () => consentAllowed);
       const result = await defaultVisitQuestionRouteOperations.generate({
         appointment: prepared.appointment,
         selectedAi: {
           status: 'ready',
           selection,
-          option,
+          option: { ...option, contextWindowTokens },
           provider,
           modelId: selection.modelId,
           recipient: privacy === 'on-device' ? 'on-device' : 'selected-account',
@@ -145,7 +105,39 @@ test.each(['on-device', 'selected-context-remote'] as const)(
       });
       loader.mockRestore();
       controller.abort();
+      if (!consentAllowed) {
+        expect(result.status).toBe('consent_required');
+        expect(requests).toEqual([]);
+        return;
+      }
+      if (sixth === 'needs_read' || sixth === 'unsolicited_tool') {
+        expect(result.status).toBe(
+          sixth === 'needs_read' ? 'budget_exceeded' : 'rejected_output',
+        );
+        expect(requests).toHaveLength(2);
+        expect(requests[1]?.tools).toBeUndefined();
+        expect(healthRead).not.toHaveBeenCalled();
+        return;
+      }
       expect(result.status).toBe('ready');
+      if (sixth) {
+        expect(requests[1]?.tools).toBeUndefined();
+        expect(healthRead).not.toHaveBeenCalled();
+      }
+      if (contextWindowTokens === 4096) {
+        expect(requests).toHaveLength(3);
+        expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
+          ...(sixth ? ['local-health-context'] : []),
+          'visit-question-personal-record-search',
+          'visit-question-reviewed-memory-search',
+          'local-conversation-artifacts',
+          'artifact-personal-source',
+          'artifact-reviewed-memory-source',
+        ]);
+        expect(requests.map(request => request.maxOutputTokens)).toEqual([
+          1024, 1024, 1024,
+        ]);
+      }
       if (privacy !== 'on-device')
         expect(authorize).toHaveBeenCalledWith(
           expect.objectContaining({

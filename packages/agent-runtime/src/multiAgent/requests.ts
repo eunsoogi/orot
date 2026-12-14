@@ -1,3 +1,4 @@
+import { requestControls } from './requestControls';
 import type {
   LanguageModelProvider,
   LanguageModelRequest,
@@ -70,6 +71,13 @@ export async function buildTaskRequest<TResult>(
       compact &&
       contract.nativeToolResultMode === 'evidence_references' &&
       effectiveInput.research?.canRequestEvidence === false;
+    // Narrow-window opt-in writers use the same portable JSON contract on
+    // every model. Exact decoding, evidence binding and validation stay local.
+    const portableInstructions =
+      compact && (nativeResearch || compactFinal)
+        ? contract.compactPortableResultInstructions
+        : undefined;
+    const nativeResponseFormat = provider.capabilities.structuredOutput && !portableInstructions;
     const taskMessages = buildTaskMessages(
       contract,
       effectiveInput,
@@ -80,12 +88,14 @@ export async function buildTaskRequest<TResult>(
     // Providers without a schema channel still need the same envelope and task fields.
     // Local parsing, citation binding and task validation remain authoritative.
     const formattedMessages =
-      taskMessages && !provider.capabilities.structuredOutput
+      taskMessages && !nativeResponseFormat
         ? [
             ...taskMessages,
             {
               role: 'user' as const,
-              content: JSON.stringify({
+              content: portableInstructions
+                ? portableInstructions + (nativeResearch ? ' Use native tools for evidence.' : '')
+                : JSON.stringify({
                 outputRequirements:
                   'For a final task response, return only a JSON object matching responseSchema. Do not add Markdown fences or prose outside the object. ' +
                   (nativeResearch
@@ -177,7 +187,7 @@ export async function buildTaskRequest<TResult>(
       messages,
       ...requestControls(provider, budget, 0.2),
     };
-    const completedRequest = provider.capabilities.structuredOutput
+    const completedRequest = nativeResponseFormat
       ? {
           ...request,
           responseFormat: {
@@ -227,20 +237,4 @@ export async function buildResearchRequest(
         },
       }
     : result;
-}
-
-// Some account-backed endpoints reject sampling controls entirely rather than ignoring them.
-function requestControls(
-  provider: LanguageModelProvider,
-  budget: MultiAgentBudget,
-  temperature: number,
-) {
-  const supported = provider.capabilities.requestControls ?? [];
-  return {
-    ...(supported.includes('maxOutputTokens') &&
-    (budget.executionLimits !== 'unbounded' || budget.contextProfile === 'analysis_8k')
-      ? { maxOutputTokens: budget.maxOutputTokens }
-      : {}),
-    ...(supported.includes('temperature') ? { temperature } : {}),
-  };
 }
