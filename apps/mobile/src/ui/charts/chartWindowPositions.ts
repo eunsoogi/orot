@@ -1,3 +1,4 @@
+import { deviceLocalDateKey } from '@orot/domain';
 import type { ChartRow } from './model';
 import type { ChartAxis, ChartTimeWindow } from './types';
 
@@ -44,13 +45,7 @@ export function placeChartWindow(
     const day = new Date(limits.first);
     day.setHours(0, 0, 0, 0);
     for (let step = 0; step < 34 && day.getTime() <= limits.last; step += 1) {
-      anchor(
-        [
-          day.getFullYear(),
-          String(day.getMonth() + 1).padStart(2, '0'),
-          String(day.getDate()).padStart(2, '0'),
-        ].join('-'),
-      );
+      anchor(deviceLocalDateKey(day));
       day.setDate(day.getDate() + 1);
     }
   }

@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
+import type { NavigationController } from '../navigation/navigationController';
+import type { AppNavigationRoute } from './appNavigationRoute';
 import type { AppRootTab } from '../navigation/rootTabs';
 
 export interface RecordsTabAuthority {
@@ -8,7 +10,10 @@ export interface RecordsTabAuthority {
 }
 
 export function useAppRootTab() {
-  const [activeTab, setActiveTab] = useState<AppRootTab>('overview');
+  // A batched away-and-back still needs a fresh set of home callbacks.
+  const [{ activeTab }, setSelection] = useState<{ activeTab: AppRootTab }>({
+    activeTab: 'overview',
+  });
   const activeTabRef = useRef(activeTab);
   const revision = useRef(0);
   const recordsVisibility = useRef(new Set<() => void>());
@@ -38,7 +43,7 @@ export function useAppRootTab() {
         listener(tab === 'overview');
     if ((previous === 'records') !== (tab === 'records'))
       for (const listener of recordsVisibility.current) listener();
-    setActiveTab(tab);
+    if (previous !== tab) setSelection({ activeTab: tab });
   }, []);
   const captureTab = useCallback((tab: AppRootTab) => {
     const prior = revision.current;
@@ -71,6 +76,13 @@ export function useAppRootTab() {
     activeTabRef,
     selectActiveTab,
     capturePromptTab,
+    // A detail round trip restores the root key, but replaces the stack.
+    // Tab changes can leave that stack untouched, so capture both identities.
+    captureHomeEntry(controller: NavigationController<AppNavigationRoute>) {
+      const tab = capturePromptTab();
+      const { routes } = controller.getSnapshot();
+      return () => tab() && controller.getSnapshot().routes === routes;
+    },
     captureDietTab,
     recordsTabAuthority,
     subscribeRootConversationVisibility,

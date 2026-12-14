@@ -1,5 +1,7 @@
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from './diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from './diagnostics';
 
 type Stage =
   'conversation_request_write_wait' | 'conversation_lease_admission_wait';
@@ -14,7 +16,7 @@ export function observeConversationSendAdmission<T>(
 ): Promise<T> {
   let enabled = false;
   try {
-    enabled = NativeModules.OrotProviderDiagnostics?.enabled === true;
+    enabled = readProviderDiagnosticsBridge() !== undefined;
   } catch {
     // Missing or broken diagnostics cannot block a send.
   }

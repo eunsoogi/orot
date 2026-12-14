@@ -35,7 +35,12 @@ export interface ManualHistoryRepository {
   list(query?: ManualHistoryQuery): Promise<ManualHistoryEntry[]>;
   get(id: string): Promise<ManualHistoryEntry | null>;
   create(input: NewManualHistoryEntry): Promise<ManualHistoryEntry>;
-  correct(id: string, input: ManualHistoryCorrectionInput): Promise<ManualHistoryEntry>;
+  correct(
+    id: string,
+    input: ManualHistoryCorrectionInput,
+    captureInserted?: (transaction: SqlExecutor, successorId: string) => Promise<void>,
+    admitOriginal?: (transaction: SqlExecutor) => Promise<boolean>,
+  ): Promise<ManualHistoryEntry>;
   history(id: string, transaction?: SqlExecutor): Promise<ManualHistoryEntry[]>;
   delete(id: string, transaction?: SqlExecutor, after?: OnDelete): Promise<boolean>;
   listEvidence(
@@ -129,7 +134,7 @@ export function createManualHistoryRepository(
       await database.transaction((transaction) => insertManualHistoryEntry(transaction, entry));
       return entry;
     },
-    async correct(id, input) {
+    async correct(id, input, captureInserted, admitOriginal) {
       let corrected!: ManualHistoryEntry;
       await database.transaction(async (transaction) => {
         const previous = await readManualHistoryEntry(transaction, id);
@@ -148,7 +153,11 @@ export function createManualHistoryRepository(
           recordedAt,
           ingestedAt: recordedAt,
         });
+        if (admitOriginal && !(await admitOriginal(transaction))) {
+          throw new Error('The selected manual history entry changed.');
+        }
         await insertManualHistoryEntry(transaction, corrected);
+        await captureInserted?.(transaction, corrected.id);
       });
       return corrected;
     },

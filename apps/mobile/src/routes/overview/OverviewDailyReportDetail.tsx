@@ -1,9 +1,11 @@
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
-import { formatDate, t } from '../../i18n';
+import { t } from '../../i18n';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
@@ -11,9 +13,8 @@ import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
-import { ConversationReportText } from '../../ragConversation/ConversationReportText';
+import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
-import { OverviewDailyReportSources } from './OverviewDailyReportSources';
 
 export function OverviewDailyReportDetail({
   report,
@@ -50,7 +51,14 @@ export function OverviewDailyReportDetail({
           outerScrollIndicator
           scrollTestID="overview-daily-report-detail"
         >
-          <View style={styles.content}>
+          <View
+            testID="overview-daily-report-reading-column"
+            style={[
+              reportReadingLayout.column,
+              reportReadingLayout.sections,
+              styles.content,
+            ]}
+          >
             <AppButton
               title={t('dailyReport.overview.closeDetails')}
               size="compact"
@@ -79,18 +87,10 @@ export function OverviewDailyReportDetail({
 /** The saved date uses the same localization in the modal and shared route. */
 export function useDailyReportDetailSubtitle(date?: string) {
   const name = useAssistantAppearance()?.value?.name ?? defaultAssistantName;
-  const localizedDate = date
-    ? formatDate(new Date(`${date}T00:00:00Z`), {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        timeZone: 'UTC',
-      })
-    : undefined;
-  return t('dailyReport.overview.detailSubtitle', {
-    date: localizedDate ?? '',
-    name,
-  });
+  const localizedDate = generatedMaterialDate(date);
+  return localizedDate
+    ? t('dailyReport.overview.detailSubtitle', { date: localizedDate, name })
+    : t('overview.assistantAnalysis', { name });
 }
 
 export function OverviewDailyReportContent({
@@ -108,13 +108,9 @@ export function OverviewDailyReportContent({
 }) {
   return (
     <>
-      <ConversationReportText
+      <SavedDailyReportBody
         report={report}
-        showTitle={false}
-        appearance="dailyDetail"
-      />
-      <OverviewDailyReportSources
-        records={savedSources}
+        savedSources={savedSources}
         timeZone={sourceTimeZone}
       />
       {sources}
@@ -133,7 +129,7 @@ export function OverviewDailyReportContent({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: appSpacing.lg, gap: appSpacing.md },
+  content: { paddingVertical: appSpacing.lg },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

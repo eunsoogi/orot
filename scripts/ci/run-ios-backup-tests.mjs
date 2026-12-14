@@ -1,3 +1,9 @@
+import {
+  readIosTestOwner,
+  readIosTestRun,
+  readIosTestReport,
+  exportIosTestAttachments,
+} from './lib/iosTestRunner.mjs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -16,7 +22,7 @@ const snapshotTools = createRequire(import.meta.url)(
 const [runFile, ownerFile, output] = process.argv.slice(2);
 if (!output || !existsSync(runFile) || existsSync(output))
   throw new Error('Backup execution requires products, ownership and new evidence directory');
-const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
+const owner = readIosTestOwner(ownerFile);
 const directory = resolve(output);
 const products = dirname(resolve(runFile));
 const app = join(products, 'Release-iphonesimulator/Orot.app');
@@ -26,9 +32,7 @@ const source = {
   attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
   sourceSha: process.env.GITHUB_SHA ?? null,
 };
-const runData = JSON.parse(
-  execFileSync('plutil', ['-convert', 'json', '-o', '-', runFile], { encoding: 'utf8' }),
-);
+const runData = readIosTestRun(runFile);
 verifyTestRunContract(runData, spec);
 if (!existsSync(app)) throw new Error('Backup Release application product is missing');
 let lastLifecycleReceiptPath;
@@ -131,24 +135,10 @@ const results = await executeBackupPhases({
     } finally {
       if (recordingID) unlinkSync(selectedRunFile);
     }
-    const report = JSON.parse(
-      execFileSync(
-        'xcrun',
-        ['xcresulttool', 'get', 'test-results', 'tests', '--path', resultBundle, '--compact'],
-        { encoding: 'utf8' },
-      ),
-    );
+    const report = readIosTestReport(resultBundle);
     observations.push(...verifyIosTestResults(report, [identifier]));
     const attachments = join(directory, name + '-attachments');
-    execFileSync('xcrun', [
-      'xcresulttool',
-      'export',
-      'attachments',
-      '--path',
-      resultBundle,
-      '--output-path',
-      attachments,
-    ]);
+    exportIosTestAttachments(resultBundle, attachments);
     const mode =
       phase === 4
         ? 'snapshot-seed'

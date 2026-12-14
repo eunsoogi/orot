@@ -90,13 +90,18 @@ test('preserves submitted text and period, and isolates retries between operatio
       '내가 편집한 건강 요약 요청',
     );
     const task = runner.mock.calls[0]?.[4];
-    expect(task?.systemPrompt).toContain('Do not infer the');
     expect(task?.systemPrompt).toContain(
-      'Do not search for public medical context.',
+      'Do not diagnose, infer risk or cause, recommend treatment',
     );
-    expect(task?.systemPrompt).not.toContain(
-      'use the public medical literature tool',
-    );
+    expect(task?.systemPrompt).toContain('not public search');
+    expect(task?.allowBoundedExternalEvidence).toBe(false);
+    const options:
+      Parameters<typeof runDiseaseHypothesisAnalysis>[0] | undefined =
+      runner.mock.calls[0]?.[0];
+    expect(options?.tools?.map(tool => tool.id)).toEqual([
+      'local-health-context',
+      'local-medical-documents',
+    ]);
     expect(task?.systemPrompt).not.toContain('with days=30');
     expect(first?.result.reference).toEqual({
       summaryId: '2026-10-06T00:00:00Z-run-1',
@@ -174,7 +179,9 @@ test('rejects a completed result whose admitted evidence belongs to another peri
     });
     await expect(
       service({ question: '최근 일주일 요약' }, new AbortController().signal),
-    ).rejects.toThrow('does not match');
+    ).resolves.toEqual({
+      failure: { status: 'failure', kind: 'validation_failed' },
+    });
     expect(await f.storage.list()).toHaveLength(0);
   } finally {
     f.close();

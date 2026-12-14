@@ -60,7 +60,7 @@ export function subscribeOverviewHeartImports(input: {
   focused: boolean;
   heartSources?: OverviewHeartSourceLifecycle;
   isForeground: () => boolean;
-  retry: () => void;
+  retry: (cause?: 'committed') => void;
   refs: {
     workoutFocus: { current: boolean };
     workoutRefreshPending: { current: boolean };
@@ -92,7 +92,7 @@ export function subscribeOverviewHeartImports(input: {
       workoutRefreshPending.current = true;
       loadGeneration.current++;
       activeRead.current?.abort();
-    } else input.retry();
+    } else input.retry('committed');
   };
   const removeWorkout = subscribeWorkoutImportCommitted(refresh);
   const removeHeart = subscribeOverviewHeartRateImportCommitted(refresh);
@@ -107,7 +107,7 @@ export function subscribeOverviewHeartImports(input: {
 /** Keep read fences attached to the same committed dashboard lifecycle. */
 export function useOverviewHeartImports(
   focused: boolean,
-  retry: () => void,
+  retry: (cause?: 'committed') => void,
   {
     workoutFocus,
     workoutRefreshPending,

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type {
   ScheduleTimelineSourceLease,
   ScheduleTimelineHostProps,
@@ -57,7 +58,7 @@ export function useScheduleTimelineViewSession(
         setEntry({ route, session });
       }
     };
-    const phase = AppState.addEventListener('change', update);
+    const phase = subscribeToAppStateChanges(update);
     const signal = route?.subscribe(update);
     update();
     return () => {

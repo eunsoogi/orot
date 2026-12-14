@@ -11,7 +11,7 @@ import {
   type PublicToolSourceSheetState,
 } from './PublicToolSourceSheet';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View, type PressableProps } from 'react-native';
 import type {
   ConversationToolEvent,
   EvidenceReference,
@@ -37,6 +37,7 @@ export function ConversationToolEventSources({
   onOpenSource,
   onLinkError,
   allowSourceActions,
+  sourceStyle = styles.toolEventSource,
 }: {
   readonly event: ConversationToolEvent;
   readonly sessionId: string | null;
@@ -45,6 +46,7 @@ export function ConversationToolEventSources({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
   readonly allowSourceActions: boolean;
+  readonly sourceStyle?: PressableProps['style'];
 }) {
   const openPersonal = useContext(PersonalToolSourceRoute);
   const [resolving, setResolving] = useState<ReadonlySet<string>>(new Set());
@@ -125,16 +127,13 @@ export function ConversationToolEventSources({
     activeControllers.current.set(key, controller);
     setResolving(current => new Set(current).add(key));
     setErrors(current => withoutSourceKey(current, key));
+    const { signal } = controller;
     try {
       // Let the empty public sheet commit before synchronous source validation.
       if (presentation && !(await presentation.ready)) return;
-      if (controller.signal.aborted) return;
-      const verified = await resolveToolSource(
-        source,
-        controller.signal,
-        scope,
-      );
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
+      const verified = await resolveToolSource(source, signal, scope);
+      if (signal.aborted) return;
       if (!verified) throw new Error('Source validation failed.');
       if (external) {
         const choices = verifiedPublicToolSourceChoices(verified);
@@ -203,7 +202,7 @@ export function ConversationToolEventSources({
                   onPress={() => {
                     openSource(source);
                   }}
-                  style={styles.toolEventSource}
+                  style={sourceStyle}
                 >
                   <Text style={styles.sourceText}>
                     {sourceKindLabel(source.sourceKind, event.toolName)} ·{' '}

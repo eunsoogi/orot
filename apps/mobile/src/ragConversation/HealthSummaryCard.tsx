@@ -1,4 +1,6 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { HealthSummarySections } from './HealthSummarySections';
+import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { useId, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -7,7 +9,6 @@ import { appColors } from '../layout/appColors';
 import { ConversationSources } from './ConversationSources';
 import type { HealthSummaryResult } from './healthSummary';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -25,12 +26,14 @@ export function HealthSummaryCard({
   controlsDisabled = false,
   renderSavedSections,
   showPeriod = true,
+  retryFailed,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
   onOpenSource: (reference: EvidenceReference) => void;
   onLinkError: () => void;
   onRetry?: () => void;
+  retryFailed?: boolean | undefined;
   showCitations?: boolean;
   controlsDisabled?: boolean;
   renderSavedSections?: (sections: ReactNode) => ReactNode;
@@ -50,12 +53,21 @@ export function HealthSummaryCard({
   const { window } = result.reference;
   // Archived bodies remain historical; this flag only applies to live evidence reuse.
   const saved = result.analysis.savedSummary;
+  const savedReading =
+    presentation === 'reader' &&
+    saved?.status === 'saved' &&
+    renderSavedSections !== undefined;
   const sections = (
     <HealthSummarySections
-      sections={result.analysis.hypotheses}
+      sections={
+        savedReading
+          ? result.analysis.hypotheses.map(readableHypothesis)
+          : result.analysis.hypotheses
+      }
       appearance="healthSummary"
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       evidenceCounts={result.archivedSectionEvidenceCounts}
+      selectable={savedReading}
       // Only a saved summary is a success; an unsaved or failed save keeps the
       // plain sections next to its save status and retry.
       success={saved?.status === 'saved'}
@@ -89,7 +101,10 @@ export function HealthSummaryCard({
   );
   return (
     <View
-      style={presentation === 'reader' ? styles.reader : styles.card}
+      style={[
+        reportReadingLayout.sections,
+        presentation === 'conversation' && styles.card,
+      ]}
       testID="health-summary-card"
     >
       {presentation === 'conversation' ? (
@@ -109,11 +124,6 @@ export function HealthSummaryCard({
       {result.analysis.omittedUnsupportedContent ? (
         <AppText accessibilityRole="alert" testID="health-summary-omitted">
           {OMITTED_SUMMARY_CONTENT_NOTE}
-        </AppText>
-      ) : null}
-      {result.analysis.incompleteEvidence ? (
-        <AppText accessibilityRole="alert" testID="health-summary-incomplete">
-          {INCOMPLETE_SUMMARY_EVIDENCE_NOTE}
         </AppText>
       ) : null}
       {saved?.status === 'saved'
@@ -153,6 +163,11 @@ export function HealthSummaryCard({
                   'ragConversation.conversation.healthSummary.saveStatusUnknown',
                 )}
       </AppText>
+      {saved && saved.status !== 'saved' && retryFailed ? (
+        <AppText accessibilityLiveRegion="polite">
+          {t('ragConversation.conversation.healthSummary.retryFailed')}
+        </AppText>
+      ) : null}
       {saved && saved.status !== 'saved' && onRetry ? (
         <Pressable
           accessibilityRole="button"
@@ -178,10 +193,7 @@ const styles = StyleSheet.create({
     padding: appSpacing.lg,
     borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
-    gap: appSpacing.sm,
   },
-  // A saved reader already supplies its report heading and page insets.
-  reader: { gap: appSpacing.md, minWidth: 0 },
   title: { fontWeight: '600' },
   retry: { minHeight: 44, justifyContent: 'center' },
 });

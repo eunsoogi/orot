@@ -60,11 +60,17 @@ export function conversationHistoryAction(input: {
   };
   const resultEvidence = async (
     id: string,
+    signal: AbortSignal,
     expected?: import('@orot/domain').ManualHistoryEvidence,
   ): Promise<import('@orot/agent-runtime').EvidenceBatch> => {
+    // A save may have committed after cancellation. Do not start a follow-up
+    // read or register evidence from a different entry as its result.
+    if (signal.aborted) throw new Error('History save cancelled.');
     const evidence = await data.manualHistory.getEvidence(id);
     if (
+      signal.aborted ||
       !evidence ||
+      evidence.sourceEntryId !== id ||
       (expected !== undefined && stableJson(evidence) !== stableJson(expected))
     )
       throw new Error('Saved history is no longer the approved result.');
@@ -149,7 +155,11 @@ export function conversationHistoryAction(input: {
         );
         if (!id || signal.aborted) return undefined;
         const evidence = await data.manualHistory.getEvidence(id);
-        if (!evidence || signal.aborted || evidenceReferences.length !== 1)
+        if (
+          evidence?.sourceEntryId !== id ||
+          signal.aborted ||
+          evidenceReferences.length !== 1
+        )
           return undefined;
         const original = registry.resolve(evidenceReferences[0]);
         const revision = fingerprint(evidence);
@@ -193,7 +203,7 @@ export function conversationHistoryAction(input: {
         if (!saved || signal.aborted) return undefined;
         // The receipt transaction supplies the exact domain evidence snapshot. Refuse
         // any change in the later registry read, including title or other metadata.
-        const batch = await resultEvidence(saved.id, saved.evidence);
+        const batch = await resultEvidence(saved.id, signal, saved.evidence);
         return signal.aborted ? undefined : batch;
       },
       async execute({ input: value, signal, operationRunId, operationKey }) {
@@ -219,7 +229,7 @@ export function conversationHistoryAction(input: {
           },
           signal,
         );
-        return resultEvidence(id);
+        return resultEvidence(id, signal);
       },
     },
   ];

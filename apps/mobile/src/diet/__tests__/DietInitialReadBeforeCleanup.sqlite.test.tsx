@@ -121,3 +121,116 @@ test.each([
     }
   },
 );
+
+/** Hold one actual boundary, keeping the other ports able to settle. */
+test.each([
+  'canonical-store',
+  'day-query',
+  'native-file',
+  'held-writer',
+] as const)(
+  'first committed day, native thumbnails and warm navigation settle in order: %s',
+  async boundary => {
+    const store = await openConversationToolLoadStore();
+    const fake = fakeNative();
+    jest.mocked(mealPhotoNative).mockReturnValue(fake.native);
+    const session = createDietSession('2026-12-07');
+    const actions = {
+      push: jest.fn(() => null),
+      replace: jest.fn(() => null),
+      onBack: jest.fn(async () => true),
+      onHome: jest.fn(async () => true),
+    };
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    let pending = false;
+    const repository = createDietRepository(async () => {
+      if (pending && boundary === 'canonical-store') await held;
+      return store.database;
+    }, fake.native);
+    const photo = preparedPhoto('a');
+    fake.store(photo.id);
+    const drafts = [{ key: photo.id, photos: [photo] }];
+    await repository.saveDrafts(
+      drafts,
+      mealIdsFor(drafts),
+      '2026-12-07T05:00:00.000Z',
+    );
+    const read = jest.spyOn(repository, 'loadDay');
+    const cleanup = jest.spyOn(repository, 'recover');
+    const actualFiles = jest
+      .mocked(fake.native.photoFiles)
+      .getMockImplementation()!;
+    const files = jest
+      .mocked(fake.native.photoFiles)
+      .mockImplementation(async ids => {
+        if (boundary === 'native-file') await held;
+        return actualFiles(ids);
+      });
+    store.f.delayWorker(async sql => {
+      if (boundary === 'day-query' && sql.includes('d.any_meal, d.dates'))
+        await held;
+    });
+    let writer: Promise<unknown> | undefined;
+    if (boundary === 'held-writer') {
+      let mark!: () => void;
+      const entered = new Promise<void>(resolve => {
+        mark = resolve;
+      });
+      writer = store.database.transaction(async tx => {
+        await tx.execute(
+          'UPDATE meal_entries SET local_date = local_date WHERE id = ?',
+          [`meal-${photo.id}`],
+        );
+        mark();
+        await held;
+      });
+      await entered;
+    }
+    pending = true;
+    const show = (active: boolean) => (
+      <DietProviders repository={repository} session={session}>
+        <DietHomeRoute actions={actions} active={active} />
+      </DietProviders>
+    );
+    const view = await render(show(true));
+    try {
+      const textId = `diet-meal-card-meal-${photo.id}`;
+      const staged = () => screen.queryByTestId(textId);
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('diet-date-heading')).toBeVisible();
+      if (boundary === 'native-file') {
+        await screen.findByTestId(textId);
+        await waitFor(() => expect(files).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText('사진을 찾을 수 없어요.')).toBeNull();
+        expect(fake.native.ensureStampedPhotos).not.toHaveBeenCalled();
+      } else {
+        expect(screen.getByTestId('diet-loading')).toBeVisible();
+        expect(staged()).toBeNull();
+        expect(files).not.toHaveBeenCalled();
+      }
+      await act(async () => release());
+      expect(await screen.findByTestId(textId)).toBeVisible();
+      await waitFor(() => expect(files).toHaveBeenCalledTimes(1));
+      await view.rerender(show(false));
+      await view.rerender(show(true));
+      expect(staged()).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(files).toHaveBeenCalledTimes(1);
+      await act(async () => session.update({ date: '2026-12-08' }));
+      expect(await screen.findByTestId('diet-empty')).toBeVisible();
+      expect(staged()).toBeNull();
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(files).toHaveBeenCalledTimes(1);
+      expect(cleanup).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      await view.unmount();
+      await cleanup.mock.results[0]?.value;
+      await writer;
+      await store.f.close();
+    }
+  },
+);

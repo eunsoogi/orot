@@ -41,6 +41,14 @@ export function rememberRecentSummaryStamp<Row extends GeneratedReportRow>(
   return row;
 }
 
+export function rememberRecentVisitStamp(
+  row: GeneratedReportRow,
+  stamp: string,
+) {
+  if (row.origin === 'visit' && row.kind === 'visit_questions')
+    recentSummaryStamps.set(row, stamp);
+}
+
 export const recentSummaryStamp = (row: object) => recentSummaryStamps.get(row);
 export const selectedRecentSummary = (row: object) =>
   selectedRecentSummaries.get(row);
@@ -72,4 +80,34 @@ export function carryCatalogRowOwner<
   const proof = selectedRecentSummaries.get(from);
   if (proof) selectedRecentSummaries.set(to, proof);
   return to;
+}
+
+type RecentRemovalSelection = Readonly<{
+  version: string;
+  visitStamp?: string;
+  confirmNative: () => Promise<boolean>;
+}>;
+const recentRemovalSelections = new WeakMap<object, RecentRemovalSelection>();
+
+/** Only a separately queried, exact catalog deletion row may register a Recent offer. */
+export function bindRecentRemovalSelection(
+  row: object,
+  selection: RecentRemovalSelection,
+) {
+  recentRemovalSelections.set(row, selection);
+}
+
+export const recentRemovalSelection = (row: object) =>
+  recentRemovalSelections.get(row);
+
+const deletionSelections = new WeakSet<GeneratedReportRow>();
+
+/** The actual catalog route or a separately certified Recent catalog match may
+ * transfer deletion selection. A Recent read witness alone is not sufficient. */
+export function bindCatalogDeletionSelection(row: GeneratedReportRow) {
+  if (catalogRowOwner(row)?.() === true) deletionSelections.add(row);
+}
+
+export function isCatalogDeletionSelection(row: GeneratedReportRow) {
+  return deletionSelections.has(row);
 }

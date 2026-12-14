@@ -10,6 +10,7 @@ import { createHealthKitClient } from '../client';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { observedAt, page } from '../commonObservations/testSyncSupport';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
+import { getHealthKitSyncProgress } from '../syncProgress';
 import type { HealthKitNativeModule } from '../types';
 
 test('automatic workout sync replays a rejected native anchor once per attempt and writes the external workout once', async () => {
@@ -215,7 +216,9 @@ test('automatic recovery does not start a historical query after the workout opt
     expect(
       querySampleChanges.mock.calls.map(([query]) => query.cursor),
     ).toEqual([null, cursor]);
-    expect(interrupted).toMatchObject({ status: 'retryable' });
+    // Withdrawal retires the Retry row without rewriting the admitted cursor.
+    expect(interrupted).toEqual({ status: 'skipped', attemptedFeatures: [] });
+    expect(getHealthKitSyncProgress().features).toEqual([]);
     expect(await repository.getSyncCheckpoint(cursorKey)).toMatchObject({
       value: cursor,
     });

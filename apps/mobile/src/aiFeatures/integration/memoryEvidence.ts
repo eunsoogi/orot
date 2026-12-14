@@ -122,48 +122,49 @@ export async function buildMemoryEvidence(input: {
           ? 'unreviewed'
           : 'reviewed',
     };
-    const item = input.registry.add({
-      reference,
-      content: record.text,
-      async readSource(signal) {
-        // Reopen the persisted memory on citation tap instead of exposing the generation-time copy.
-        if (signal.aborted) return { status: 'unavailable' };
-        let currentRecords: readonly PersistedMemoryRecord[];
-        try {
-          currentRecords = await input.storage.listRecords();
-        } catch {
-          return { status: 'unavailable' };
-        }
-        const current = currentRecords.find(
-          candidate => candidate.id === record.id,
-        );
-        if (!current) return { status: 'missing' };
-        if (fingerprint(persistedSnapshot(current)) !== revision)
-          return { status: 'changed' };
-        return signal.aborted
-          ? { status: 'unavailable' }
-          : {
-              status: 'available',
-              document: { sourceKind: 'reviewed_memory', record: current },
-            };
+    const { item, chunk } = input.registry.addSearchPair(
+      {
+        reference,
+        content: record.text,
+        async readSource(signal) {
+          // Reopen the persisted memory on citation tap instead of exposing the generation-time copy.
+          if (signal.aborted) return { status: 'unavailable' };
+          let currentRecords: readonly PersistedMemoryRecord[];
+          try {
+            currentRecords = await input.storage.listRecords();
+          } catch {
+            return { status: 'unavailable' };
+          }
+          const current = currentRecords.find(
+            candidate => candidate.id === record.id,
+          );
+          if (!current) return { status: 'missing' };
+          if (fingerprint(persistedSnapshot(current)) !== revision)
+            return { status: 'changed' };
+          return signal.aborted
+            ? { status: 'unavailable' }
+            : {
+                status: 'available',
+                document: { sourceKind: 'reviewed_memory', record: current },
+              };
+        },
+        async validate(signal) {
+          if (signal.aborted) return false;
+          const current = (await input.storage.listRecords()).find(
+            candidate => candidate.id === record.id,
+          );
+          return Boolean(
+            current &&
+            fingerprint(persistedSnapshot(current)) === revision &&
+            !signal.aborted,
+          );
+        },
       },
-      async validate(signal) {
-        if (signal.aborted) return false;
-        const current = (await input.storage.listRecords()).find(
-          candidate => candidate.id === record.id,
-        );
-        return Boolean(
-          current &&
-          fingerprint(persistedSnapshot(current)) === revision &&
-          !signal.aborted,
-        );
-      },
-    });
+      { status: 'unreviewed' },
+    );
     items.push(item);
     // App-confirmed memory is still ranked conservatively as ordinary local text.
-    chunks.push(
-      input.registry.toSearchChunk(item, record.text, { status: 'unreviewed' }),
-    );
+    chunks.push(chunk);
   }
   return { items, chunks, excludedCount };
 }

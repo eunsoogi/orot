@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { Alert, AppState } from 'react-native';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
@@ -123,7 +124,7 @@ export function observeReplyDelivery(input: {
   } catch {
     /* A later foreground entry can retry. */
   }
-  const state = AppState.addEventListener('change', value => {
+  const state = subscribeToAppStateChanges(value => {
     if (value === 'active') drain();
   });
   const wakeChanged = () => {

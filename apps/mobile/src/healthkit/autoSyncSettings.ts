@@ -1,8 +1,10 @@
+import { beginAggregateSyncStatus } from './aggregateSyncStatusOrder';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule } from './types';
 import type { HealthKitAutoSyncResult } from './autoSync';
 import { refreshHealthKitAutoSyncSelection } from './autoSync';
+import { beginHealthKitAuthorizationProgress } from './syncProgress';
 import {
   healthKitAutoSyncFeatures,
   saveHealthKitAutoSyncSelection,
@@ -52,6 +54,8 @@ interface ConfigureHealthKitAutoSyncOptions {
   > &
     Partial<Pick<HealthKitNativeModule, 'queryMedicationDefinitions'>>;
   readonly now: () => string;
+  /** Retires only this owner’s Settings progress presentation. */
+  readonly progressOwnerCurrent?: () => boolean;
   readonly onSelectionCommitted?: () => void;
   readonly mayRequestAuthorization?: () => boolean;
   readonly mayRefreshAfterAuthorization?: () => boolean | Promise<boolean>;
@@ -103,6 +107,10 @@ export async function requestAndRefreshHealthKitAutoSync(
     return { status: 'skipped', attemptedFeatures: [] };
   }
 
+  const settleStatus = beginAggregateSyncStatus(options.repository);
+  const finishAuthorization = beginHealthKitAuthorizationProgress(
+    options.progressOwnerCurrent,
+  );
   let authorization;
   reportHealthImportDiagnostic('authorization_started');
   try {
@@ -111,31 +119,37 @@ export async function requestAndRefreshHealthKitAutoSync(
   } catch (error) {
     reportHealthImportDiagnostic('authorization_failed');
     options.onAuthorizationSettled?.();
-    if ((await options.mayRefreshAfterAuthorization?.()) !== false)
-      await saveRetryableStatus(options);
-    return {
-      status: 'retryable',
-      attemptedFeatures: [],
-      authorizationFailure: mapAuthorizationFailure(error),
-    };
+    const eligible = (await options.mayRefreshAfterAuthorization?.()) !== false;
+    if (eligible) await saveRetryableStatus(options, settleStatus);
+    return finishAuthorization(
+      {
+        status: 'retryable',
+        attemptedFeatures: [],
+        authorizationFailure: mapAuthorizationFailure(error),
+      } satisfies HealthKitAutoSyncConfigurationResult,
+      eligible,
+    );
   }
 
   options.onAuthorizationSettled?.();
   if (authorization.availability !== 'available') {
     reportHealthImportDiagnostic('authorization_failed');
-    if ((await options.mayRefreshAfterAuthorization?.()) !== false)
-      await saveRetryableStatus(options);
-    return {
-      status: 'retryable',
-      attemptedFeatures: [],
-      authorizationFailure: {
-        stage: 'availability',
-        code:
-          authorization.availability === 'unsupportedFeature'
-            ? 'unsupportedFeature'
-            : 'healthDataUnavailable',
-      },
-    };
+    const eligible = (await options.mayRefreshAfterAuthorization?.()) !== false;
+    if (eligible) await saveRetryableStatus(options, settleStatus);
+    return finishAuthorization(
+      {
+        status: 'retryable',
+        attemptedFeatures: [],
+        authorizationFailure: {
+          stage: 'availability',
+          code:
+            authorization.availability === 'unsupportedFeature'
+              ? 'unsupportedFeature'
+              : 'healthDataUnavailable',
+        },
+      } satisfies HealthKitAutoSyncConfigurationResult,
+      eligible,
+    );
   }
 
   if ((await options.mayRefreshAfterAuthorization?.()) === false)
@@ -161,12 +175,15 @@ export async function requestAndRefreshHealthKitAutoSync(
 
 async function saveRetryableStatus(
   options: ConfigureHealthKitAutoSyncOptions,
+  settleStatus: ReturnType<typeof beginAggregateSyncStatus>,
 ): Promise<void> {
   try {
     await saveHealthKitAutoSyncStatus(
       options.repository,
       'retryable',
       options.now,
+      options.progressOwnerCurrent,
+      settleStatus,
     );
   } catch {
     // The saved selection remains retryable even when its aggregate status cannot be stored.

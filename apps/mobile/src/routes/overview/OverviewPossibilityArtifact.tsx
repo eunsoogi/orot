@@ -1,4 +1,11 @@
-import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
+import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
+import { OverviewReportRemoval } from './OverviewReportRemoval';
+import { useContext } from 'react';
+import {
+  OverviewReportDetailContext,
+  useOverviewInitialAnalysisPanel,
+} from './OverviewReportNavigation';
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
@@ -39,6 +46,7 @@ export function OverviewPossibilityArtifact({
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
   ) & {
+    canAct?: () => boolean;
     canCreate: boolean;
     create: () => void;
     readonly actionBusy?: boolean;
@@ -78,6 +86,7 @@ export function OverviewPossibilityArtifact({
       !displayOnly &&
       (artifact.canCreate || artifact.actionBusy === true),
   );
+  const reportDetail = useContext(OverviewReportDetailContext);
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
     !displayOnly &&
@@ -92,15 +101,38 @@ export function OverviewPossibilityArtifact({
     artifact.state === 'error' &&
     conversationErrors.includes(blocked);
   return (
-    <View
-      style={initialAnalysis ? styles.initialAnalysisPanel : styles.contained}
+    <OverviewReportArtifactFrame
+      appearance={initialAnalysis ? 'initialAnalysisPanel' : 'contained'}
       testID="overview-possibility-artifact"
     >
-      <OverviewArtifactHeading intent="possibilities" />
+      <OverviewArtifactHeading
+        intent="possibilities"
+        reportDate={
+          artifact.state === 'ready'
+            ? artifact.detail.savedReportCreatedAt
+            : undefined
+        }
+      />
       {artifact.state === 'ready' ? (
-        <View style={styles.body}>
+        <View
+          style={[styles.body, reportDetail && reportReadingLayout.sections]}
+        >
+          {!displayOnly && artifact.canAct && (
+            <OverviewReportRemoval
+              body={artifact.detail}
+              current={() =>
+                Boolean(
+                  !artifact.actionBusy &&
+                  !artifact.refreshing &&
+                  artifact.canAct?.() &&
+                  artifact.detail.possibilityOriginalCurrent?.(),
+                )
+              }
+            />
+          )}
           <GeneratedReportContent
             detail={artifact.detail}
+            savedReader={reportDetail}
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy || artifact.refreshing}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}
@@ -122,6 +154,8 @@ export function OverviewPossibilityArtifact({
           }
           retryTestID="overview-possibility-reload"
           displayOnly={displayOnly}
+          generationBusy={artifact.actionBusy}
+          archiveEmptyVerified={verifiedEmptyAnalysis}
           emphasizeEmpty={initialAnalysis}
           onRetry={artifact.reload}
           message={
@@ -146,6 +180,6 @@ export function OverviewPossibilityArtifact({
           onPress={artifact.create}
         />
       )}
-    </View>
+    </OverviewReportArtifactFrame>
   );
 }

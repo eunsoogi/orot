@@ -189,9 +189,8 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     backgroundColor: appColors.surface,
-    borderColor: appColors.border,
     borderRadius: appRadii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     paddingHorizontal: appSpacing.xl,
   },
   summaryRow: { alignItems: 'center', flexDirection: 'row', minHeight: 64 },

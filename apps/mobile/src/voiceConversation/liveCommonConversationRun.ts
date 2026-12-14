@@ -1,10 +1,17 @@
+import {
+  runLiveConversationTurn,
+  type LiveMutation,
+} from './runLiveConversationTurn';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import {
-  runOwnedLiveGraphTool,
+  type runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
-import type { LiveCommonPolicy } from './liveConversationReadCatalog';
+import {
+  isLiveCommonPolicy,
+  type LiveCommonPolicy,
+} from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
 type Result = NonNullable<
@@ -12,10 +19,17 @@ type Result = NonNullable<
 >;
 type Turn = Pick<
   Graph,
-  'workflow' | 'owner' | 'utterance' | 'select' | 'nativeChallengeCurrent'
+  | 'workflow'
+  | 'owner'
+  | 'utterance'
+  | 'select'
+  | 'nativeChallengeCurrent'
+  | 'permitsExternalRead'
 > & {
+  readonly mutation?: LiveMutation;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
+  readonly blockedRead?: () => string | undefined;
 };
 
 type SettlementResult = Result extends infer Owned
@@ -49,6 +63,7 @@ export interface LiveCommonConversationPort {
 export function liveCommonConversationRun(
   resolvePort: () => LiveCommonConversationPort | undefined,
   ownerCurrent: () => boolean,
+  confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -83,8 +98,8 @@ export function liveCommonConversationRun(
       retire();
       const port = resolvePort();
       if (
-        (port?.commonToolsPolicy !== 'common-tools-v3' &&
-          port?.commonToolsPolicy !== 'common-tools-v4') ||
+        !port ||
+        !isLiveCommonPolicy(port.commonToolsPolicy) ||
         !port.current()
       )
         return;
@@ -152,12 +167,19 @@ export function liveCommonConversationRun(
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
-          const result = await runOwnedLiveGraphTool({
-            ...turn,
-            signal: operation.signal,
-            current,
-          });
+          const result = await runLiveConversationTurn(
+            {
+              ...turn,
+              signal: operation.signal,
+              current,
+            },
+            turn.mutation,
+            confirm,
+            () => port.protectedDataAvailable(),
+          );
           if (
+            // A graph fallback after a denied read is never a wire result.
+            turn.blockedRead?.() ||
             !result ||
             !current() ||
             (await port.protectedDataAvailable()) !== true ||

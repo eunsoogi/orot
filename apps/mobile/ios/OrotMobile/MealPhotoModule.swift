@@ -37,9 +37,7 @@ public final class MealPhotoModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.pickPhotos(from: presenter, limit: limit.intValue) { originals in
-                self?.importAll(originals, resolve: resolve)
-            }
+            capture.pickPhotos(from: presenter, limit: limit.intValue, completion: Self.importCompletion(owner: self, resolve: resolve))
         }
     }
 
@@ -47,9 +45,7 @@ public final class MealPhotoModule: NSObject {
     @objc(capturePhoto:rejecter:)
     public func capturePhoto(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.capturePhoto(from: presenter) { originals in
-                self?.importAll(originals, resolve: resolve)
-            }
+            capture.capturePhoto(from: presenter, completion: Self.importCompletion(owner: self, resolve: resolve))
         }
     }
 
@@ -146,6 +142,17 @@ public final class MealPhotoModule: NSObject {
         perform(resolve, reject) {
             try self.store.reconcile(retainedIDs: retainedIDs)
             return NSNull()
+        }
+    }
+
+    /// Teardown cancels the request without importing bytes into a retired bridge's store.
+    private static func importCompletion(owner: MealPhotoModule?, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
+        { [weak owner] originals in
+            guard let owner else {
+                resolve([Any]())
+                return
+            }
+            owner.importAll(originals, resolve: resolve)
         }
     }
 

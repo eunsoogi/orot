@@ -4,6 +4,7 @@ import { providerDiagnostic } from '../../../providers/diagnostics';
 import { observeDailyReportData } from '../dailyReportDataDiagnostics';
 import {
   prepareReportDatabase,
+  isRankedDailyObservationStatement,
   reportProvider,
   reportRequest,
   reportService,
@@ -55,10 +56,7 @@ test('separates initial snapshot, fact projection and pre-dispatch reproof', asy
           operation({
             ...tx,
             async execute(query, parameters) {
-              if (
-                query.includes('FROM health_observations r WHERE') &&
-                query.includes('ORDER BY CASE WHEN')
-              ) {
+              if (isRankedDailyObservationStatement(query)) {
                 snapshotReads += 1;
                 if (snapshotReads === 1) await snapshot.wait();
                 if (snapshotReads === 2) await reproof.wait();

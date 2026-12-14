@@ -1,6 +1,7 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { useContext } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { formatDateTime } from '../i18n';
+import { generatedMaterialDate } from './generatedMaterialDate';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
@@ -29,7 +30,6 @@ export type GeneratedReportDetailPresentationState =
     };
 
 const detailCopy = {
-  body: '저장된 내용',
   recordedAt: (value: string) => `기록 시각: ${value}`,
   origin: {
     conversation: '보관 위치: 대화',
@@ -68,11 +68,21 @@ export function GeneratedReportDetailPresentation({
   readonly visible?: boolean;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
-  const created = new Date(row.createdAt);
+  const createdAt =
+    row.kind === 'visit_questions'
+      ? state.status === 'ready'
+        ? state.detail.savedReportCreatedAt
+        : undefined
+      : row.createdAt;
+  const savedDate = generatedMaterialDate(createdAt);
   const contents = (
     <View
       testID="generated-material-detail"
-      style={[styles.reader, !visible && styles.hidden]}
+      style={[
+        reportReadingLayout.column,
+        styles.reader,
+        !visible && styles.hidden,
+      ]}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       pointerEvents={visible ? 'auto' : 'none'}
@@ -85,9 +95,9 @@ export function GeneratedReportDetailPresentation({
           testID="generated-material-detail-metadata"
           style={styles.metadata}
         >
-          {Number.isFinite(created.getTime()) ? (
+          {savedDate ? (
             <AppText style={styles.metadataText}>
-              {detailCopy.recordedAt(formatDateTime(created))}
+              {detailCopy.recordedAt(savedDate)}
             </AppText>
           ) : null}
           <AppText style={styles.metadataText}>
@@ -97,12 +107,7 @@ export function GeneratedReportDetailPresentation({
       </View>
       {state.status === 'ready' ? (
         <>
-          <View style={styles.body}>
-            {state.detail.dailyReport ? null : (
-              <AppText accessibilityRole="header" style={styles.sectionTitle}>
-                {detailCopy.body}
-              </AppText>
-            )}
+          <View style={reportReadingLayout.sections}>
             <GeneratedReportContent
               detail={state.detail}
               savedReader
@@ -182,28 +187,16 @@ export function GeneratedReportDetailPresentation({
 const styles = StyleSheet.create({
   hidden: { display: 'none' },
   reader: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 720,
     gap: appSpacing.xl,
-    // The report title starts at the shared Settings page gutter.
-    ...pageHeadingStyles.inset,
+    paddingTop: pageHeadingStyles.inset.paddingTop,
     paddingBottom: appSpacing.bottom,
   },
   header: {
     gap: appSpacing.compact,
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingBottom: appSpacing.xl,
   },
   metadata: { gap: appSpacing.xs },
   metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
-  body: { gap: appSpacing.md },
-  sectionTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.title3,
-    fontWeight: '700',
-  },
   actions: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { StyleSheet, View } from 'react-native';
 import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { GeneratedReportContent } from '../generatedReports/GeneratedReportContent';
@@ -42,7 +43,10 @@ export function SavedGeneratedReportBody({
   result: SavedGeneratedReportProjection;
 }) {
   return (
-    <View style={styles.reader} testID="saved-generated-report-detail">
+    <View
+      style={reportReadingLayout.sections}
+      testID="saved-generated-report-detail"
+    >
       <AppText accessibilityRole="header" style={styles.title}>
         {t(
           reportKind === 'health_summary_section'
@@ -96,7 +100,6 @@ export function SavedGeneratedReportBody({
 }
 
 const styles = StyleSheet.create({
-  reader: { gap: appSpacing.md, minWidth: 0 },
   title: {
     fontSize: appFontSizes.title3,
     lineHeight: appLineHeights.title2,

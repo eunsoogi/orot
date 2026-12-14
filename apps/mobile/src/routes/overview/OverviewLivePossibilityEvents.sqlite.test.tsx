@@ -1,3 +1,4 @@
+import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import {
   act,
   fireEvent,
@@ -59,6 +60,7 @@ const possibilityError = '저장한 질병 가능성 보고서를 불러오지 �
  * editing a row its saved period only aggregated keep it without loading,
  * error or body read. */
 test.each([
+  'pushed analysis',
   'unrelated HealthKit deletion',
   'app return with lock',
   'another conversation tool call',
@@ -126,6 +128,12 @@ test.each([
       await tools.currentGeneration(),
     );
     view = await render(<App loadRecordings={async () => []} />);
+    if (event === 'pushed analysis')
+      return await checkPushedAnalysis(
+        'possibilities',
+        send,
+        answer.observations,
+      );
     await fireEvent.press(
       await screen.findByTestId('overview-open-analysis-possibilities'),
     );

@@ -21,6 +21,8 @@ export type MealNutritionTotals = {
   readonly [Key in MealNutrientKey]: MealNutrientTotal;
 } & {
   readonly foods: number;
+  /** Recorded meals whose menu is empty; do not assume they provided zero nutrients. */
+  readonly mealsWithoutMenu?: number;
   /** True when any AI-estimated value contributed to any nutrient. */
   readonly includesAiEstimate: boolean;
 };
@@ -69,7 +71,10 @@ export function mealNutritionTotals(items: readonly MealMenuItem[]): MealNutriti
 export function dayNutritionTotals(
   meals: readonly { readonly menuItems: readonly MealMenuItem[] }[],
 ): MealNutritionTotals | null {
-  return mealNutritionTotals(meals.flatMap((meal) => meal.menuItems));
+  const totals = mealNutritionTotals(meals.flatMap((meal) => meal.menuItems));
+  if (!totals) return null;
+  const mealsWithoutMenu = meals.filter((meal) => meal.menuItems.length === 0).length;
+  return mealsWithoutMenu ? { ...totals, mealsWithoutMenu } : totals;
 }
 
 /**

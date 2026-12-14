@@ -1,18 +1,18 @@
 import { localQueryTimestampKey } from '@orot/storage';
-import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import { overviewComparisonFactMetrics } from '../../routes/overview/overviewComparisonMetrics';
 import type { readSelectedOverviewStepChange } from '../../routes/overview/selectedOverviewStepChange';
-import { fingerprint, stableJson } from './evidenceUtils';
+import {
+  decodeOverviewRevisionFields,
+  overviewDependency,
+  prepareOverviewMetricFact,
+  restoreOverviewMetricFact,
+  type OverviewFactInput,
+} from './overviewMetricFactBuilder';
 
 type Source = NonNullable<
   Awaited<ReturnType<typeof readSelectedOverviewStepChange>>
 >;
-type Input = {
-  kind?: OverviewComparisonKind;
-  read(asOf: Date, signal: AbortSignal): Promise<Source | undefined>;
-  signal: AbortSignal;
-  owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
-};
+type Input = OverviewFactInput<Source> & { kind?: OverviewComparisonKind };
 
 export const overviewHeartRateComparisonView = 'overview_heart_rate_comparison';
 
@@ -49,19 +49,16 @@ export function decodeOverviewStepChangeReceipt(
   if (
     !isOverviewComparisonKind(v.kind) ||
     v.version !== 1 ||
-    Object.keys(v).length !== 4 ||
-    typeof v.asOf !== 'string' ||
-    typeof v.revision !== 'string' ||
-    !/^sha256:[0-9a-f]{64}$/.test(v.revision)
+    Object.keys(v).length !== 4
   )
     return;
-  const asOf = new Date(v.asOf);
-  if (!Number.isFinite(asOf.getTime()) || asOf.toISOString() !== v.asOf) return;
+  const fields = decodeOverviewRevisionFields(v);
+  if (!fields) return;
   return Object.freeze({
     kind: v.kind,
     version: 1,
-    asOf: v.asOf,
-    revision: v.revision,
+    asOf: fields.asOf,
+    revision: fields.revision,
   });
 }
 
@@ -122,30 +119,12 @@ function comparisonMembers({ source }: Source) {
   return { members, observations };
 }
 
-/** Rebuild the same exact comparison under the current protected owner; rows
- * and the rich source stay local. A witnessed loss permanently retires use. */
-export async function prepareOverviewStepChangeFact(
-  input: Input & { asOf: Date },
-) {
-  const { owner, signal, read, kind = 'overview_steps_comparison' } = input;
-  if (!Number.isFinite(input.asOf.getTime())) return;
-  const asOf = input.asOf.toISOString();
-  const current = (demand: AbortSignal) =>
-    !signal.aborted && !demand.aborted && owner.current() === true;
-  const protectedCurrent = async (demand: AbortSignal) =>
-    current(demand) &&
-    (await owner.protectedDataAvailable()) === true &&
-    current(demand);
-  const project = async (demand: AbortSignal) => {
-    try {
-      if (!(await protectedCurrent(demand))) return;
-      const projected = await read(new Date(asOf), demand);
-      if (
-        !projected ||
-        projected.source.period.window.toExclusive !== asOf ||
-        !(await protectedCurrent(demand))
-      )
-        return;
+export function prepareOverviewStepChangeFact(input: Input & { asOf: Date }) {
+  const { kind = 'overview_steps_comparison' } = input;
+  return prepareOverviewMetricFact(input, {
+    acceptsRead: (projected, asOf) =>
+      projected.source.period.window.toExclusive === asOf,
+    project(projected, asOf) {
       const membership = comparisonMembers(projected);
       if (!membership) return;
       const { source, fact } = projected;
@@ -154,8 +133,8 @@ export async function prepareOverviewStepChangeFact(
         overviewComparisonFactMetrics[overviewComparisonMetrics[kind]]
       )
         return;
-      const digest = await fingerprintConsentSnapshot(
-        stableJson({
+      return {
+        digestInput: {
           asOf,
           selectionWitness: source.selectionWitness,
           timeZone: source.metric.timeZone,
@@ -169,57 +148,40 @@ export async function prepareOverviewStepChangeFact(
             date,
             from,
             to,
-            dependencies: records.map(row => ({
-              id: row.record.id,
-              revision: fingerprint(row.record),
-            })),
+            dependencies: records.map(row => overviewDependency(row.record)),
           })),
           fact,
-        }),
-      );
-      if (!(await protectedCurrent(demand))) return;
-      const retained = decodeOverviewStepChangeReceipt({
-        kind,
-        version: 1,
-        asOf,
-        revision: 'sha256:' + digest,
-      });
-      return (
-        retained && {
-          retained,
-          fact,
-          sourceWindow: source.period.window,
-          observations: membership.observations,
-        }
-      );
-    } catch {
-      // Unknown protection, timestamp or source identity never becomes a fact.
-    }
-  };
-  const initial = await project(signal);
-  if (!initial) return;
-  let retired = false;
-  return {
-    ...initial,
-    async revalidate(demand: AbortSignal) {
-      if (retired) return false;
-      const fresh = await project(demand);
-      if (fresh?.retained.revision !== initial.retained.revision)
-        retired = true;
-      return !retired;
+        },
+        finish(revision) {
+          const retained = decodeOverviewStepChangeReceipt({
+            kind,
+            version: 1,
+            asOf,
+            revision,
+          });
+          return (
+            retained && {
+              retained,
+              fact,
+              sourceWindow: source.period.window,
+              observations: membership.observations,
+            }
+          );
+        },
+      };
     },
-  };
+  });
 }
 
-export async function restoreOverviewStepChangeFact(
+export function restoreOverviewStepChangeFact(
   value: unknown,
   input: Input & { now?: () => number },
 ) {
-  const receipt = decodeOverviewStepChangeReceipt(value);
-  if (!receipt || receipt.kind !== (input.kind ?? 'overview_steps_comparison'))
-    return;
-  const asOf = new Date(receipt.asOf);
-  if (asOf.getTime() > (input.now ?? Date.now)()) return;
-  const fresh = await prepareOverviewStepChangeFact({ ...input, asOf });
-  if (fresh?.retained.revision === receipt.revision) return fresh;
+  return restoreOverviewMetricFact(
+    value,
+    input,
+    decodeOverviewStepChangeReceipt,
+    prepareOverviewStepChangeFact,
+    receipt => receipt.kind === (input.kind ?? 'overview_steps_comparison'),
+  );
 }

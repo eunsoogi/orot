@@ -83,6 +83,15 @@ export function reportRequest(signal = new AbortController().signal) {
   };
 }
 
+// Match the actual generation snapshot read, whether or not SQLite has the
+// canonical observation cohort indexes. Leave eligibility and history alone.
+export function isRankedDailyObservationStatement(query: string) {
+  return (
+    /\b(?:FROM|CROSS JOIN) health_observations r\b/u.test(query) &&
+    query.includes('ORDER BY CASE WHEN')
+  );
+}
+
 /** Fails one SQL statement while keeping all surrounding operations on real SQLite. */
 export function failTransactionQuery(
   database: SqlDatabase,

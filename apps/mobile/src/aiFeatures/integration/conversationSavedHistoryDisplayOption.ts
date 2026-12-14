@@ -73,6 +73,15 @@ export function conversationSavedHistoryDisplayOption(
             row.createdAt !== item.createdAt
           )
             throw new Error('Conversation content changed during restoration.');
+          if (row.status === 'authored')
+            return [
+              {
+                kind: 'authored',
+                id: row.id,
+                createdAt: row.createdAt,
+                question: row.question,
+              },
+            ];
           if (row.status === 'opening')
             return [
               {

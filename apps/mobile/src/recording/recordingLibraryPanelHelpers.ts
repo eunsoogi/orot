@@ -1,3 +1,4 @@
+import type { recordingDeletionFailure } from './recordingDeletionFailure';
 import type {
   RecordingLibraryService,
   RecordingLibrarySummary,
@@ -11,7 +12,8 @@ export type {
   RecordingLibrarySummary,
 } from './recordingLibraryService';
 
-export type RecordingDeleteNotice = 'error' | 'cleanup-pending' | null;
+export type RecordingDeleteNotice =
+  ReturnType<typeof recordingDeletionFailure> | 'cleanup-pending' | null;
 
 export interface RecordingLibraryPanelProps {
   readonly service: RecordingLibraryService;

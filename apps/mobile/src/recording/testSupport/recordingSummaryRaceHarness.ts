@@ -41,7 +41,9 @@ export function resultGate() {
   };
 }
 
-export async function recordingSummaryRaceHarness() {
+export async function recordingSummaryRaceHarness(
+  beforeAudioCommit?: () => Promise<void>,
+) {
   const database = createDatabase();
   // Match the installed op-sqlite transaction queue; raw execute still shares the active connection.
   const runTransaction = database.transaction.bind(database);
@@ -77,6 +79,8 @@ export async function recordingSummaryRaceHarness() {
       },
       commit: async () => {
         audioOrder.push('commit');
+        // Pause only file cleanup, after the SQLite deletion has committed.
+        if (beforeAudioCommit) await beforeAudioCommit();
         if (failures.commit) throw failures.commit;
       },
       reconcile: async () => {

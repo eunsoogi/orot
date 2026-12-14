@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
 type Feature = 'report_calendar_daily' | 'report_calendar_conversation';
@@ -15,8 +15,8 @@ function instant() {
 
 function timingSink() {
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    return sink?.enabled === true && typeof sink.report === 'function'
+    const sink = readProviderDiagnosticsBridge();
+    return sink !== undefined && typeof sink.report === 'function'
       ? sink
       : undefined;
   } catch {

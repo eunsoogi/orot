@@ -48,3 +48,25 @@ describe('Anthropic models and errors', () => {
     ).toBe(kind);
   });
 });
+
+it('requires the documented Anthropic error shape before suggesting a workspace key', () => {
+  const message =
+    'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header.';
+  const response = {
+    type: 'error',
+    error: { type: 'invalid_request_error', message },
+  };
+  expect(wire.classifyFailure(400, response)).toBe('workspace-required');
+  expect(wire.classifyFailure(404, response)).toBe('invalid-request');
+  expect(
+    wire.classifyFailure(403, { error: { type: 'permission_error', message } }),
+  ).toBe('permission');
+  expect(
+    wire.classifyFailure(400, {
+      error: {
+        type: 'invalid_request_error',
+        message: 'anthropic-workspace-id header must be a valid workspace ID.',
+      },
+    }),
+  ).toBe('invalid-request');
+});

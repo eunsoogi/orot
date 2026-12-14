@@ -99,8 +99,7 @@ export async function insertStoredRecord<K extends RecordKind>(
 }
 
 /** Use the transaction-local original ID predicate for new anchored pages.
- * A single JSON parameter stays below the bind cap even at the native page
- * maximum of 500. Inserting without an UPSERT makes a missed conflict fail
+ * Inserting without an UPSERT makes a missed conflict fail
  * the containing transaction rather than overwrite an existing record. */
 export function insertAbsentHealthObservations(
   executor: SqlExecutor,
@@ -137,14 +136,31 @@ async function insertAbsentHealthRecords<K extends 'health_observation' | 'dose_
   );
   if (existing.rows.length > 0) return false;
   await beforeInsert();
-  const inserted = await executor.execute(
-    `INSERT INTO ${table}
-      (id, effective_at, recorded_at, ingested_at, payload_json)
-      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'),
-             json_extract(value, '$[2]'), json_extract(value, '$[3]'),
-             json_extract(value, '$[4]') FROM json_each(?)`,
-    [JSON.stringify(rows.map((row) => row.parameters))],
-  );
+  // Bind ordinary observation pages directly to avoid escaping and re-parsing
+  // each payload in a second JSON envelope. Only omit an absent recordedAt.
+  // Larger pages (including 500 samples) still use one atomic JSON statement.
+  const direct =
+    kind === 'health_observation' &&
+    rows.length * 4 <= 999 &&
+    rows.every(({ record }) => record.recordedAt == null);
+  const insert = `INSERT INTO ${table} (id, effective_at, recorded_at, ingested_at, payload_json)`;
+  const inserted = direct
+    ? await executor.execute(
+        insert + ' VALUES ' + rows.map(() => '(?, ?, NULL, ?, ?)').join(', '),
+        rows.flatMap(({ parameters: [id, effective, , ingested, payload] }) => [
+          id,
+          effective,
+          ingested,
+          payload,
+        ]),
+      )
+    : await executor.execute(
+        `${insert}
+         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'),
+                json_extract(value, '$[2]'), json_extract(value, '$[3]'),
+                json_extract(value, '$[4]') FROM json_each(?)`,
+        [JSON.stringify(rows.map((row) => row.parameters))],
+      );
   if (inserted.rowsAffected !== rows.length)
     throw new Error('The HealthKit page did not insert every absent observation.');
   return true;

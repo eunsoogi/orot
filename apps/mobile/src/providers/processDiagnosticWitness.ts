@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from './diagnostics';
 
 type Snapshot = {
   readonly launch: boolean;
@@ -6,29 +6,18 @@ type Snapshot = {
   readonly receipts: readonly string[];
 };
 
-type Sink = {
-  readonly enabled?: boolean;
-  report(feature: string, stage: string, outcome: string): void;
-  readProcessWitness(): Promise<unknown>;
-};
-
-function enabledSink(): Sink | undefined {
-  try {
-    const sink = NativeModules.OrotProviderDiagnostics as Sink | undefined;
-    return sink?.enabled === true ? sink : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function processDiagnosticWitnessEnabled() {
-  return enabledSink() !== undefined;
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 
 /** Acknowledgment is independently validated by the native report endpoint. */
 export function markProcessDiagnosticBridge() {
   try {
-    enabledSink()?.report('pipeline', 'rn_bridge_attached', 'completed');
+    readProviderDiagnosticsBridge()?.report(
+      'pipeline',
+      'rn_bridge_attached',
+      'completed',
+    );
   } catch {
     // Optional observation must not stop the app from starting.
   }
@@ -39,8 +28,9 @@ const receiptPattern =
 
 export async function readProcessDiagnosticWitness(): Promise<Snapshot | null> {
   try {
-    const value = (await enabledSink()?.readProcessWitness()) as
-      Partial<Snapshot> | undefined;
+    const value =
+      (await readProviderDiagnosticsBridge()?.readProcessWitness?.()) as
+        Partial<Snapshot> | undefined;
     if (
       typeof value?.launch !== 'boolean' ||
       typeof value.bridge !== 'boolean' ||

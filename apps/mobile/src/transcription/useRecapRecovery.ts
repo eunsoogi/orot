@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -46,7 +47,7 @@ export function useRecapRecovery(
       setRecapForegroundConsent(consent);
       start();
     }
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active') {
         setRecapForegroundConsent(consent);
         start();

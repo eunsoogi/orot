@@ -66,6 +66,7 @@ export function RecordsMaterialDestination({
       <GeneratedReportDetailDestination
         row={report}
         active={active}
+        onDeleted={actions.onBack}
         ownership={actions.ownership}
         openReportSource={openReportSource}
       />

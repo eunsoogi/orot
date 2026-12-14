@@ -1,3 +1,4 @@
+import { summaryProseForDisplay } from './summaryPartialEvidence';
 import { t } from '../i18n';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { View } from 'react-native';
@@ -11,7 +12,6 @@ import { readableHypothesis } from './readableHypothesis';
 import { styles } from './DiseaseHypothesesScreen.styles';
 import type { DiseaseGenerationState } from './useDiseaseHypothesisGeneration';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from './summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from './summaryPartialEvidence';
 
 /** Presents the active generation state and validated evidence in the secondary screen panel. */
 export function DiseaseHypothesesScreenOutput({
@@ -84,11 +84,6 @@ export function DiseaseHypothesesScreenOutput({
               {OMITTED_SUMMARY_CONTENT_NOTE}
             </Text>
           ) : null}
-          {state.value.incompleteEvidence === true ? (
-            <Text testID="symptom-summary-incomplete-evidence">
-              {INCOMPLETE_SUMMARY_EVIDENCE_NOTE}
-            </Text>
-          ) : null}
           {state.value.hypotheses
             .map(readableHypothesis)
             .map((hypothesis, index) => (
@@ -103,7 +98,9 @@ export function DiseaseHypothesesScreenOutput({
                 <Text accessibilityRole="header" style={styles.title}>
                   {hypothesis.title}
                 </Text>
-                <AiResponseText>{hypothesis.summary}</AiResponseText>
+                <AiResponseText>
+                  {summaryProseForDisplay(hypothesis.summary)}
+                </AiResponseText>
                 {hypothesis.uncertainty ? (
                   <>
                     <Text style={styles.label}>{copy.uncertainty}</Text>

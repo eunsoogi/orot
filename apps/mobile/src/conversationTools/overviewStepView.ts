@@ -1,3 +1,4 @@
+import { parseArtifactView, artifactViewCoverage } from './artifactViewBuilder';
 import {
   isOverviewComparisonKind,
   overviewComparisonMetrics,
@@ -67,30 +68,17 @@ export function withOverviewStepView(
     !Array.isArray(baseView.enum)
   )
     return base;
-  const parseInput: EvidenceSearchTool['parseInput'] = value => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      !('view' in value) ||
-      (value.view !== view &&
-        !(
-          comparison &&
-          value.view !== overviewHeartRateComparisonView &&
-          isOverviewComparisonKind(value.view)
-        ) &&
-        !(bodyMass && value.view === bodyView) &&
-        !(sleep && value.view === sleepView) &&
-        !(duration && value.view === durationView))
-    )
-      return base.parseInput(value);
-    if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
-      return undefined;
-    const plain = base.parseInput({
-      query: 'query' in value ? value.query : undefined,
-    });
-    return plain ? { ...plain, view: value.view } : undefined;
-  };
+  const parseInput = parseArtifactView(base, value =>
+    value === view ||
+    (Boolean(comparison) &&
+      value !== overviewHeartRateComparisonView &&
+      isOverviewComparisonKind(value)) ||
+    (Boolean(bodyMass) && value === bodyView) ||
+    (Boolean(sleep) && value === sleepView) ||
+    (Boolean(duration) && value === durationView)
+      ? value
+      : undefined,
+  );
   return {
     ...base,
     description:
@@ -144,34 +132,23 @@ export function withOverviewStepView(
         !owner.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent();
-      const batch = (items: EvidenceBatch['items']): EvidenceBatch => ({
-        items,
-        coverage: [
-          {
-            sourceKind: 'personal_record',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: items.length
-              ? []
-              : [
-                  comparing
-                    ? selectedView + '_unavailable'
-                    : readingBodyMass
-                      ? 'overview_body_mass_unavailable'
-                      : readingSleep
-                        ? 'overview_sleep_episode_unavailable'
-                        : readingDuration
-                          ? 'overview_workout_duration_unavailable'
-                          : 'overview_steps_unavailable',
-                ],
-            truncated: false,
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-            // Reported to the model, but never blocks an answer from other evidence.
-            ...(items.length ? {} : { unavailable: true as const }),
-          },
-        ],
-        conflicts: [],
-      });
+      const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
+        artifactViewCoverage(
+          items,
+          'personal_record',
+          request.resultLimit,
+          items.length
+            ? ''
+            : comparing
+              ? selectedView + '_unavailable'
+              : readingBodyMass
+                ? 'overview_body_mass_unavailable'
+                : readingSleep
+                  ? 'overview_sleep_episode_unavailable'
+                  : readingDuration
+                    ? 'overview_workout_duration_unavailable'
+                    : 'overview_steps_unavailable',
+        );
       if (
         !current() ||
         !parseInput(request.input) ||

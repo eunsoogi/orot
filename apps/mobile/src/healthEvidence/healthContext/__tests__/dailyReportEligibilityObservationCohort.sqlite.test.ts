@@ -96,9 +96,9 @@ test.each(['canonical', 'missing', 'same-name shape mismatch'] as const)(
       const statements: string[] = [];
       f.hooks.afterStatement = sql => statements.push(sql);
       const eligible = await ids('eligibility');
-      expect(statements.some(sql => sql.includes('AS eligible_cohort'))).toBe(
-        shape === 'canonical',
-      );
+      expect(
+        statements.some(sql => sql.includes('AS observation_cohort')),
+      ).toBe(shape === 'canonical');
       expect(eligible).toEqual([
         'at-start-interval',
         'cross-midnight',

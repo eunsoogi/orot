@@ -1,3 +1,4 @@
+import type { AggregateSyncStatusOrder } from '../healthkit/aggregateSyncStatusOrder';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   commonObservationFeatures,
@@ -33,7 +34,12 @@ export type DerivedInspectionStamp = {
 export type WorkoutReadMetadataWrite =
   | AnchorWrite
   | DerivedInspectionStamp
-  | { kind: 'auto-sync-status'; status: 'complete' | 'retryable'; at: string };
+  | {
+      kind: 'auto-sync-status';
+      status: 'complete' | 'retryable';
+      at: string;
+      order?: AggregateSyncStatusOrder;
+    };
 type Advance = (
   write: WorkoutReadMetadataWrite,
   current: () => boolean,

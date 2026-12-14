@@ -1,4 +1,6 @@
+import { deviceLocalDateKey as localDateKey } from '@orot/domain';
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
 import type { DietRepository } from './dietRepository';
@@ -14,10 +16,43 @@ export interface DietReview {
   readonly failures: readonly MealPhotoImportFailure[];
 }
 
+/** What the menu analysis screen works on; the opener stores it before pushing the route. */
+export interface DietMenuAnalysisRequest {
+  /** Saved meals in order; empty when Settings only asks for consent. */
+  readonly mealIds: readonly string[];
+  readonly trigger: 'registration' | 'manual';
+  readonly gate: Extract<
+    MealMenuRecognitionGate,
+    { status: 'ready' | 'consent_required' }
+  >;
+  /**
+   * Where the screen returns: `detail` (one meal, the detail is underneath), `saved`
+   * (several meals: the saved alert, then the 식단 list) or `settings`.
+   */
+  readonly next: 'detail' | 'saved' | 'settings';
+  /** A deferred stamp notice the 식단 home shows once it is back on top. */
+  readonly homeNotice?: string | null;
+}
+
+/** A one-time result for the meal detail after a single meal was analyzed. */
+export interface DietMenuResult {
+  readonly mealId: string;
+  readonly trigger: 'registration' | 'manual';
+  readonly added: number;
+  readonly overflow: number;
+  readonly photoCount: number;
+  readonly sentCount: number;
+}
+
 export interface DietSessionState {
   /** Local day `YYYY-MM-DD` shown on the home screen. */
   readonly date: string;
   readonly openMealId: string | null;
+  /** Rendering hint from the chosen list; never an authorization or a persisted meal field. */
+  readonly openMealGrid?: {
+    readonly mealId: string;
+    readonly count: number;
+  } | null;
   readonly review: DietReview | null;
   /** A deleted meal whose deletion can still be undone from the home screen. */
   readonly pendingUndoMealId: string | null;
@@ -25,6 +60,10 @@ export interface DietSessionState {
   readonly mealNotice: string | null;
   /** A one-time notice for the home when it comes back, such as stamping put off. */
   readonly homeNotice: string | null;
+  /** The menu analysis the next `diet-menu-analysis` screen runs. */
+  readonly analysis: DietMenuAnalysisRequest | null;
+  /** Menus found for one meal, shown once on its detail. */
+  readonly menuResult: DietMenuResult | null;
   /** Increases after every write so visible screens reload. */
   readonly revision: number;
   /** An explicit Overview CTA, consumed before opening the existing photo source picker. */
@@ -39,20 +78,19 @@ export interface DietSession {
   changed(change?: Partial<Omit<DietSessionState, 'revision'>>): void;
 }
 
-export function localDateKey(at: Date = new Date()): string {
-  const month = String(at.getMonth() + 1).padStart(2, '0');
-  const day = String(at.getDate()).padStart(2, '0');
-  return `${at.getFullYear()}-${month}-${day}`;
-}
+export { localDateKey };
 
 export function createDietSession(today: string = localDateKey()): DietSession {
   let state: DietSessionState = {
     date: today,
     openMealId: null,
+    openMealGrid: null,
     review: null,
     pendingUndoMealId: null,
     mealNotice: null,
     homeNotice: null,
+    analysis: null,
+    menuResult: null,
     revision: 0,
     pendingOverviewAdd: false,
   };

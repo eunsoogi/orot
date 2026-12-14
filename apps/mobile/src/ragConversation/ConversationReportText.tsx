@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { StyleSheet, View } from 'react-native';
 import {
   ConversationPassageSource,
@@ -5,6 +6,7 @@ import {
 } from './ConversationPassageText';
 import { ReportA2UISection } from './ReportA2UISection';
 import { t } from '../i18n';
+import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 import { passageBreak } from './conversationPassageSources';
 import { AppText } from '../layout/AppText';
 import { styles as conversationStyles } from './ConversationScreen.styles';
@@ -13,7 +15,6 @@ import {
   type parseConversationReport,
 } from './conversationReportTemplate';
 import type { ReportA2UIAppearance } from './conversationA2UIReportHeader';
-import { appSpacing } from '../layout/appSpacing';
 
 /** Render only explicit sections from a validated projection or parser. This is not
  * clinical validation; callers still own final-result and source validation.
@@ -44,14 +45,14 @@ export function ConversationReportText({
 }) {
   const roles = reportSectionRoles(report, evidenceCount);
   return (
-    <View testID={testID} style={styles.report}>
+    <View testID={testID} style={reportReadingLayout.sections}>
       {showTitle ? (
         <AppText
           accessibilityRole="header"
           selectable={selectable}
           style={[conversationStyles.messageText, styles.title]}
         >
-          {report.title}
+          {roles.title}
         </AppText>
       ) : null}
       {report.introduction !== undefined ? (
@@ -114,7 +115,6 @@ export function ConversationReportText({
   );
 }
 const styles = StyleSheet.create({
-  report: { gap: appSpacing.md },
   title: { fontWeight: '700' },
 });
 
@@ -133,6 +133,11 @@ function reportSectionRoles(
     t('dailyReport.coverage.attention'),
   ];
   return {
+    title: possibility
+      ? generatedMaterialTitles.possibilities
+      : daily
+        ? generatedMaterialTitles.daily_report
+        : report.title,
     list: (title: string) =>
       (possibility && title === unknowns) ||
       (daily && dailyLists.includes(title)),

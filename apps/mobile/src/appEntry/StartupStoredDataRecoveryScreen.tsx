@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Linking, View } from 'react-native';
 import { t } from '../i18n';
 import type { TranslationKey } from '../i18n';
@@ -18,10 +18,8 @@ import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
 export const ICLOUD_RESTORE_GUIDE_URL =
   'https://support.apple.com/ko-kr/guide/iphone/iph1624229a/ios';
 
-const copy: Record<
-  StoredDataRecovery,
-  { title: TranslationKey; body: TranslationKey }
-> = {
+type SectionCopy = { title: TranslationKey; body: TranslationKey };
+const copy: Record<StoredDataRecovery, SectionCopy> = {
   'file-missing': {
     title: 'storageRecovery.fileMissing.title',
     body: 'storageRecovery.fileMissing.body',
@@ -36,13 +34,7 @@ const copy: Record<
   },
 };
 
-function Section({
-  title,
-  body,
-}: {
-  title: TranslationKey;
-  body: TranslationKey;
-}) {
+function Section({ title, body }: SectionCopy) {
   return (
     <View style={styles.section}>
       <AppText accessibilityRole="header" style={styles.heading}>
@@ -53,12 +45,8 @@ function Section({
   );
 }
 
-/** Startup notice for stored records that cannot be opened. Restoring the
- * iCloud device backup comes first: the cause, how to check the last backup,
- * how to restore with Apple's guide, and what not to do before restoring.
- * Only for a missing database file, and only below that guidance, may the
- * person start fresh after one explicit confirmation. Nothing here deletes,
- * replaces or rewrites a stored file or the database key. */
+/** Offer recovery before starting fresh. Only a missing database allows
+ * a fresh start, and only after explicit confirmation. */
 export function StartupStoredDataRecoveryScreen({
   reason,
   code,
@@ -81,6 +69,17 @@ export function StartupStoredDataRecoveryScreen({
   // Shown only once the check said yes, so the item never appears and goes.
   const [restoreUsable, setRestoreUsable] = useState(!restore?.available);
   const [stage, setStage] = useState<ICloudBackupRestoreStage>();
+  const keepOpen = t('restore.progress.keepOpen');
+  const firstStage = useRef(true);
+  // The first visible stage may differ on retry. Speak the reminder once per run.
+  useEffect(() => {
+    if (!stage) return;
+    const text = t(stageKeys[stage]);
+    AccessibilityInfo.announceForAccessibility(
+      firstStage.current ? text + ' ' + keepOpen : text,
+    );
+    firstStage.current = false;
+  }, [stage, keepOpen]);
   useEffect(() => {
     let current = true;
     restore
@@ -100,6 +99,7 @@ export function StartupStoredDataRecoveryScreen({
   const runRestore = async () => {
     if (!restore || busy) return;
     setBusy(true);
+    firstStage.current = true;
     setRestoreFailed(undefined);
     try {
       await restore.run(setStage);
@@ -178,9 +178,7 @@ export function StartupStoredDataRecoveryScreen({
             {stage ? (
               <View testID="startup-stored-data-app-restore-progress">
                 <AppText style={styles.body}>{t(stageKeys[stage])}</AppText>
-                <AppText style={styles.body}>
-                  {t('restore.progress.keepOpen')}
-                </AppText>
+                <AppText style={styles.body}>{keepOpen}</AppText>
               </View>
             ) : null}
             {restoreFailed ? (

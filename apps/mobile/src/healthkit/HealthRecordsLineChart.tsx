@@ -93,7 +93,9 @@ export function HealthRecordsLineChart({
               : 'empty';
     const displayed = points.length
       ? `${formatRecordedAt(points[0]!.effectiveAt)} – ${formatRecordedAt(points[points.length - 1]!.effectiveAt)}`
-      : t(`chart.state.${status}`);
+      : status === 'partial'
+        ? ''
+        : t(`chart.state.${status}`);
     const coverage: ChartData['coverage'] = {
       requested: healthRecordPeriodTitle('month'),
       displayed,

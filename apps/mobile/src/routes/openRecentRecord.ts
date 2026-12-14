@@ -1,12 +1,44 @@
+import { indexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { catalogRowOwner } from '../generatedReports/catalogRowOwner';
 import type { RecentMaterialRow } from '../generatedReports/catalog';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import type { RecentRecordEntry } from './RecordsRecentTimeline';
 import {
+  isRecentAudioPageCurrent,
   readSelectedRecentRecording,
   type RecentMediaRow,
 } from './recentSourceReader';
 import type { useRecentSavedMaterial } from './useRecentSavedMaterial';
+
+async function openOwnedRecentRecording(
+  row: RecentMediaRow,
+  revalidate: () => Promise<boolean>,
+  current: () => boolean,
+  open: RecordsRecentSourcesProps['onOpenRecording'],
+) {
+  const ownsRow = () => current() && isRecentAudioPageCurrent(row);
+  if (!open || !ownsRow()) return;
+  const proof: { current?: () => boolean } = {};
+  try {
+    const source = await readSelectedRecentRecording(
+      row.id,
+      owner => {
+        proof.current = owner;
+      },
+      ownsRow,
+    );
+    if (
+      source &&
+      proof.current?.() &&
+      (await revalidate()) &&
+      ownsRow() &&
+      proof.current()
+    )
+      open(source);
+  } catch {
+    // A failed local read must not open another recording or trigger playback.
+  }
+}
 
 export async function openRecentRecord(
   record: RecentRecordEntry,
@@ -28,13 +60,15 @@ export async function openRecentRecord(
   if (reprovePaint) {
     if (!(await reprovePaint()) || !routeCurrent()) return;
     if (record.source?.kind === 'medical_document') {
-      onOpenMedicalDocument(record.source.id);
+      const owner = indexedRecentDocumentOwner(record.source);
+      if (owner?.()) onOpenMedicalDocument(record.source.id, owner);
     } else if (record.source) {
-      const source = await readSelectedRecentRecording(record.source.id).catch(
-        () => undefined,
+      await openOwnedRecentRecording(
+        record.source,
+        reprovePaint,
+        routeCurrent,
+        onOpenRecording,
       );
-      if (source && (await reprovePaint()) && routeCurrent())
-        onOpenRecording?.(source);
     } else if (record.material?.origin === 'memory') {
       onOpenMemory?.(record.material.id, catalogRowOwner(record.material));
     } else if (record.material) onOpenReport?.(record.material);
@@ -43,17 +77,11 @@ export async function openRecentRecord(
   if (record.source) {
     media.open(record.source, async (row, revalidate, current) => {
       if (row.kind === 'medical_document') {
-        onOpenMedicalDocument(row.id);
+        const owner = indexedRecentDocumentOwner(row);
+        if (owner?.() && current()) onOpenMedicalDocument(row.id, owner);
         return;
       }
-      // Only one user-selected recording re-enters the exact existing detail owner.
-      try {
-        const source = await readSelectedRecentRecording(row.id);
-        if (source && (await revalidate()) && current())
-          onOpenRecording?.(source);
-      } catch {
-        // A failed local read must not open another recording or trigger playback.
-      }
+      await openOwnedRecentRecording(row, revalidate, current, onOpenRecording);
     });
   } else if (record.material) {
     reports.open(record.material, item => {

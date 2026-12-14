@@ -1,3 +1,4 @@
+import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -75,6 +76,7 @@ function protection() {
 }
 
 test.each([
+  'pushed analysis',
   'displayed',
   'legacy-archive',
   'native-denied',
@@ -82,12 +84,13 @@ test.each([
   'in-period-stock-write',
   'outside-period-stock-write',
 ] as const)(
-  'whole App distinguishes closed saved Summary outcomes after cold remount: %s',
+  'whole App shows the owned Summary during generation and on cold remount: %s',
   async reason => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const protect = protection();
     const f = await overviewAppHealthSummaryFixture();
+    const body = f.saved.analysis.hypotheses[0]!.summary;
     const owner = agentMemoryDatabaseFacade(f.database);
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
     jest
@@ -106,6 +109,8 @@ test.each([
     try {
       const live = await mount();
       pending.push(live.unmount);
+      if (reason === 'pushed analysis')
+        return await checkPushedAnalysis('health-summary', f.synthesize, body);
       await fireEvent.press(
         await screen.findByTestId('overview-open-analysis-health-summary'),
       );
@@ -199,17 +204,16 @@ test.each([
       );
       if (reason === 'exact-projection-rejected') {
         expect(
-          await summary.findByText(
-            '저장한 건강 기록 요약을 불러오지 못했어요.',
-          ),
+          await summary.findByText(/저장한 원본이나 연결을 확인할 수 없어요/),
         ).toBeVisible();
+        expect(
+          summary.queryByRole('button', { name: '다시 불러오기' }),
+        ).toBeNull();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
       } else {
         expect(await summary.findByTestId('health-summary-card')).toBeVisible();
         // Only the exact synthesized body can satisfy a cold archive read.
-        expect(
-          await summary.findByText(f.saved.analysis.hypotheses[0]!.summary),
-        ).toBeVisible();
+        expect(await summary.findByText(body)).toBeVisible();
         expect(
           summary.queryByText(
             '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',

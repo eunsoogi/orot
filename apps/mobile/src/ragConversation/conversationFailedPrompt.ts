@@ -53,6 +53,7 @@ export function conversationFailureReporter(
     if (
       kind === 'validation_failed' ||
       kind === 'provider_response_malformed' ||
+      kind === 'required_evidence_tool_missing' ||
       kind === 'provider_refused' ||
       kind === 'protected_memory_not_saved' ||
       (typeof failure !== 'string'

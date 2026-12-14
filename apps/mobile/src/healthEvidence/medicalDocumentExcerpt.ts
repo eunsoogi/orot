@@ -1,3 +1,5 @@
+import { medicalDocumentExamDatePrefix } from '../medicalDocuments/medicalDocumentExamDate';
+
 const PREFIX = 'medical_document: ';
 
 /** The fields of one app-authored imported-document excerpt envelope. */
@@ -58,6 +60,6 @@ export function medicalDocumentPage(locator: unknown): number | null {
 /** A stored exam date (local midnight with offset) as its calendar date. */
 export function medicalDocumentExamDate(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/u.test(value)
-    ? value.slice(0, 10)
+    ? medicalDocumentExamDatePrefix(value)
     : null;
 }

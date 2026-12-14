@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   useCallback,
   useEffect,
@@ -5,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -75,7 +75,7 @@ export function useTranscriptRead(
     });
     // A lock notification keeps the displayed transcript; only a real
     // deletion, data clear or owner replacement retires it.
-    const phase = AppState.addEventListener('change', value => {
+    const phase = subscribeToAppStateChanges(value => {
       if (value === 'active' && readOwner.current?.() === false) retire();
     });
     return () => {

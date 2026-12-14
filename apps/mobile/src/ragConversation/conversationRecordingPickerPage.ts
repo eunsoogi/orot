@@ -9,6 +9,7 @@ export type RecordingPickerState = {
   readonly rows: readonly RecentMediaRow[];
   readonly loading: boolean;
   readonly failed: boolean;
+  readonly unsupported?: boolean;
   readonly more: boolean;
 };
 

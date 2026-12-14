@@ -1,3 +1,5 @@
+import { rememberSavedReport } from './savedReportIdentity';
+import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { reportOverviewRead } from './overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { selectActiveReport } from './dailyReportStorageLookup';
@@ -17,7 +19,14 @@ export async function readDailyReportPresentation(
   try {
     let result: DailyReportLookup | undefined;
     await database.transaction(async tx => {
-      const chosen = await selectActiveReport(tx, key);
+      const chosen = await selectActiveReport(tx, key, true).catch(error => {
+        // A legacy store without the catalog can display but never delete.
+        if (
+          !String(error).includes(`no such table: ${summaryCatalogRevisions}`)
+        )
+          throw error;
+        return selectActiveReport(tx, key);
+      });
       if (chosen.status !== 'candidate') {
         result = chosen;
         return;
@@ -39,6 +48,21 @@ export async function readDailyReportPresentation(
         lineage,
         ...checked,
       };
+      if (
+        typeof checked.report?.generatedAt === 'string' &&
+        typeof chosen.catalogRevision === 'number'
+      )
+        rememberSavedReport(checked.report, {
+          database,
+          id: chosen.runId,
+          createdAt: checked.report.generatedAt,
+          kind: 'daily_report',
+          version: JSON.stringify([
+            chosen.catalogRevision,
+            key,
+            chosen.revision,
+          ]),
+        });
     });
     return result;
   } catch (error) {

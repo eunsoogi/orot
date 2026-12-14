@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { AppButton } from '../layout/AppButton';
@@ -23,12 +24,14 @@ import { appSpacing } from '../layout/appSpacing';
 /** A real native destination lets UIKit own interactive Back while the existing deletion guard remains authoritative. */
 export function MedicalDocumentDetailRoute({
   sourceId,
+  sourceOwner,
   service = medicalDocumentImportService,
   onBack,
   active = true,
   ownership,
 }: {
   readonly sourceId?: string;
+  readonly sourceOwner?: () => boolean;
   readonly service?: MedicalDocumentImportService;
   readonly onBack: () => Promise<boolean>;
   readonly active?: boolean;
@@ -45,8 +48,8 @@ export function MedicalDocumentDetailRoute({
     manual: boolean;
     cancel: () => void;
   } | null>(null);
-  const current = useRef({ active, ownership, service, sourceId });
-  current.current = { active, ownership, service, sourceId };
+  const current = useRef({ active, ownership, service, sourceId, sourceOwner });
+  current.current = { active, ownership, service, sourceId, sourceOwner };
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -67,6 +70,7 @@ export function MedicalDocumentDetailRoute({
         current.current.active &&
         current.current.sourceId === sourceId &&
         current.current.service === service &&
+        current.current.sourceOwner === sourceOwner &&
         current.current.ownership === owner.ownership &&
         owner.ownership?.isCurrent() !== false;
       if (
@@ -96,12 +100,15 @@ export function MedicalDocumentDetailRoute({
         const readExact = async () => {
           if (!canPublish()) return canceled;
           acceptGesture?.();
-          const result = sourceId ? await service.getDocument(sourceId) : null;
-          return result;
+          if (!sourceId || sourceOwner?.() === false) return null;
+          return sourceOwner
+            ? service.getDocument(sourceId, () => canPublish() && sourceOwner())
+            : service.getDocument(sourceId);
         };
         const result = await Promise.race([readExact(), retired]);
         if (result === canceled || !canPublish()) return;
-        const exact = result?.id === sourceId ? result : null;
+        const exact =
+          sourceOwner?.() !== false && result?.id === sourceId ? result : null;
         setDocument(exact ?? null);
         setMessage(exact ? null : t('medicalDocument.source.notFound'));
       } catch {
@@ -117,7 +124,7 @@ export function MedicalDocumentDetailRoute({
         }
       }
     },
-    [service, sourceId],
+    [service, sourceId, sourceOwner],
   );
   useNavigationRouteRefresh(
     active && Boolean(sourceId) && !deleting && !deleted,
@@ -134,7 +141,7 @@ export function MedicalDocumentDetailRoute({
     };
     const stopSource = subscribeLocalSourceDeletion(invalidate);
     const stopAll = subscribeLocalDataClear(invalidate);
-    const appState = AppState.addEventListener('change', value => {
+    const appState = subscribeToAppStateChanges(value => {
       if (value === 'active' || !pending.current?.manual) return;
       // Ordinary suspension retires the unsettled pull without invalidating the parked detail.
       retireRead();
@@ -159,10 +166,22 @@ export function MedicalDocumentDetailRoute({
     // Wait for the committed deletion guard to reopen before asking the native stack to pop.
     if (deleted && !deleting) onBack().catch(() => undefined);
   }, [deleted, deleting, onBack]);
-  if (document && document.id === sourceId)
+  const ownsOriginal = useCallback(
+    () =>
+      mounted.current &&
+      current.current.sourceId === sourceId &&
+      current.current.sourceOwner === sourceOwner &&
+      current.current.ownership === ownership &&
+      current.current.service === service &&
+      (ownership?.isRetained?.() ?? ownership?.isCurrent()) !== false &&
+      sourceOwner?.() !== false,
+    [ownership, service, sourceId, sourceOwner],
+  );
+  if (document && document.id === sourceId && sourceOwner?.() !== false)
     return (
       <MedicalDocumentSourceView
         document={document}
+        originalCurrent={sourceOwner ? ownsOriginal : undefined}
         onBack={() => {
           if (!deleting) onBack().catch(() => undefined);
         }}

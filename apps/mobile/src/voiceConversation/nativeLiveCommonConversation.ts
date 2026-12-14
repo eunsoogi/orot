@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 import type { LiveToolBatch, LiveToolCall } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type {
@@ -9,6 +10,8 @@ export type {
   LiveCommonRegistration,
   LiveCommonWitness,
 } from './liveCommonRegistrationTypes';
+import { isLiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const identifier = (value: unknown): value is string =>
@@ -35,7 +38,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
     voiceGeneration,
   } = raw;
   if (
-    (policy !== 'common-tools-v3' && policy !== 'common-tools-v4') ||
+    !isLiveCommonPolicy(policy) ||
     !identifier(backendModel) ||
     !generation(credentialEpoch) ||
     !generation(responseGeneration) ||
@@ -53,8 +56,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
   };
 }
 function liveCommonNativeModule() {
-  const module =
-    Platform.OS === 'ios' ? NativeModules.VoiceRealtimeModule : null;
+  const module = optionalVoiceRealtimeModule();
   if (
     module?.supportsLiveCommonConversationToolsV3 !== true ||
     typeof module.readLiveCommonConversationToolsWitness !== 'function' ||

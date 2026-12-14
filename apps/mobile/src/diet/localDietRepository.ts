@@ -1,4 +1,8 @@
-import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
+import {
+  isCurrentLocalAgentMemoryDatabase,
+  openLocalAgentMemoryDatabase,
+} from '../storage/secureDatabase';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { createDietRepository } from './dietRepository';
 import { mealPhotoNative, type MealPhotoNative } from './mealPhotoNative';
 import {
@@ -19,7 +23,10 @@ const lazyNative = new Proxy({} as MealPhotoNative, {
  */
 export function openLocalDietRepository(): StampedDietRepository {
   repository ??= withMealPhotoStamps(
-    createDietRepository(openLocalAgentMemoryDatabase, lazyNative),
+    createDietRepository(openLocalAgentMemoryDatabase, lazyNative, {
+      current: isCurrentLocalAgentMemoryDatabase,
+      protection: createNativeProtectedDataWitness,
+    }),
     lazyNative,
   );
   return repository;

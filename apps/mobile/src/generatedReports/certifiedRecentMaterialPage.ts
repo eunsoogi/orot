@@ -8,6 +8,7 @@ import {
 } from './attestedRecentMemoryProjection';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import { bindCatalogRowOwner } from './catalogRowOwner';
+import { bindRecentAgentMemoryTap } from './recentMemoryTap';
 import { bindRecentSummaryTap } from './recentSummaryTap';
 
 type Position = { readonly key: string; readonly clock: string };
@@ -177,6 +178,7 @@ export async function readProtectedRecentMaterialPage(
         for (const row of rows) {
           bindCatalogRowOwner(row, lease.isCurrent);
           bindRecentSummaryTap(row, lease);
+          bindRecentAgentMemoryTap(row, lease);
         }
         return {
           kind: 'complete',

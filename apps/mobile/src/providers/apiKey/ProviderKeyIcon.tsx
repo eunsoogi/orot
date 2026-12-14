@@ -6,8 +6,8 @@ import { appColors } from '../../layout/appColors';
  *
  * It also marks subscription rows (ChatGPT sign-in), not only API keys, so it
  * is the tile for every provider account despite living under `apiKey/`.
- * The symbol keeps the fixed tile size on Dynamic Type: it carries no text,
- * and the tile frame in `providerSettingsStyles.icon` is fixed as well. */
+ * The decorative symbol stays at 18pt on Dynamic Type, inside the fixed
+ * 48pt tile from `providerSettingsStyles.icon`. */
 export function ProviderKeyIcon() {
   return <AppSymbol name="key.fill" color={appColors.primary} />;
 }

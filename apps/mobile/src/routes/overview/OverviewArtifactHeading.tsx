@@ -1,7 +1,13 @@
 import { useContext } from 'react';
 import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { t } from '../../i18n';
-import type { OverviewArtifactIntent } from './OverviewArtifactWidget';
+import { AppText } from '../../layout/AppText';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
+import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
+import type {
+  OverviewArtifactIntent,
+  OverviewArtifactWidgetProps,
+} from './OverviewArtifactWidget';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 
 const identities = {
@@ -17,10 +23,12 @@ const identities = {
   ],
 } as const;
 
-/** This is a report's local calendar day, not a UTC instant. */
-export function overviewReportDateBadge(localDate?: string) {
-  const [, month, day] = localDate?.split('-') ?? [];
-  return month && day ? `${Number(month)}/${Number(day)}` : undefined;
+export function overviewArtifactDate(props: OverviewArtifactWidgetProps) {
+  if (props.state.status !== 'settled') return undefined;
+  if (props.intent === 'daily-report') return props.state.artifact.reportDate;
+  if (props.intent !== 'health-summary') return undefined;
+  const summary = props.state.artifact.summary.result.analysis.savedSummary;
+  return summary?.status === 'saved' ? summary.createdAt : undefined;
 }
 
 /** Artifact owners share title and icon even when their protected bodies differ. */
@@ -31,14 +39,20 @@ export function OverviewArtifactHeading({
   readonly intent: OverviewArtifactIntent;
   readonly reportDate?: string;
 }) {
-  if (useContext(OverviewReportDetailContext)) return null;
+  const date = generatedMaterialDate(reportDate);
+  if (useContext(OverviewReportDetailContext))
+    return date ? (
+      <AppText style={styles.caption}>
+        {t('overview.analysis.savedReportDate', { date })}
+      </AppText>
+    ) : null;
   const [title, symbol] = identities[intent];
   return (
     <OverviewWidgetHeading
       heading
       title={t(title)}
       symbol={symbol}
-      badge={overviewReportDateBadge(reportDate)}
+      badge={date}
       testID={`overview-artifact-${intent}-heading`}
     />
   );

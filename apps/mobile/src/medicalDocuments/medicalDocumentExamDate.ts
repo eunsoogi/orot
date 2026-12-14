@@ -30,5 +30,12 @@ export function medicalDocumentExamTimestamp(
 export function medicalDocumentExamDate(record: {
   readonly effectiveAt?: string;
 }): string | null {
-  return record.effectiveAt ? record.effectiveAt.slice(0, 10) : null;
+  return record.effectiveAt
+    ? medicalDocumentExamDatePrefix(record.effectiveAt)
+    : null;
+}
+
+/** Reads the stored calendar prefix without converting the offset or validating it. */
+export function medicalDocumentExamDatePrefix(timestamp: string): string {
+  return timestamp.slice(0, 10);
 }

@@ -1,7 +1,7 @@
 import type { DailyReportSourceRecord } from '@orot/domain';
 import { render, screen } from '@testing-library/react-native';
 import { formatDate } from '../../i18n';
-import { OverviewDailyReportSources } from './OverviewDailyReportSources';
+import { SavedDailyReportSources } from '../../generatedReports/SavedDailyReportSources';
 
 const timeZone = 'Asia/Seoul';
 const options = { timeZone, day: 'numeric', month: 'numeric' } as const;
@@ -23,7 +23,7 @@ test('shows true saved source dates per category, in the stored timezone', async
   const end = '2026-11-10T15:00:00Z'; // November 11 midnight, excluded
   const symptom = '2026-11-08T16:00:00Z';
   await render(
-    <OverviewDailyReportSources
+    <SavedDailyReportSources
       timeZone={timeZone}
       records={[
         record('health_observation', '2026-11-10T10:00:00Z', end),
@@ -43,13 +43,35 @@ test('shows true saved source dates per category, in the stored timezone', async
 
 test('no saved records or timezone does not invent a source period', async () => {
   const when = '2026-11-08T16:00:00Z';
-  const view = await render(<OverviewDailyReportSources timeZone={timeZone} />);
+  const view = await render(<SavedDailyReportSources timeZone={timeZone} />);
   expect(screen.queryByText('기록 출처')).toBeNull();
   await view.rerender(
-    <OverviewDailyReportSources
-      records={[record('health_observation', when)]}
-    />,
+    <SavedDailyReportSources records={[record('health_observation', when)]} />,
   );
   expect(screen.getByText('건강 측정')).toBeTruthy();
   expect(screen.queryByText(date(when))).toBeNull();
+});
+
+test('legacy malformed intervals keep category labels without fabricating dates', async () => {
+  await render(
+    <SavedDailyReportSources
+      timeZone={timeZone}
+      records={[
+        { source: 'health_observation' },
+        { source: 'symptom_entry', occurrence: null },
+        { source: 'dose_event', occurrence: { startInclusive: '12/1/2044' } },
+        {
+          source: 'calendar',
+          occurrence: {
+            startInclusive: '2044-12-01T08:00:00Z',
+            endExclusive: '2044-12-01T07:00:00Z',
+          },
+        },
+        record('medical_document', '2044-12-02T10:00:00Z'),
+      ]}
+    />,
+  );
+  expect(screen.getByText('건강 측정')).toBeVisible();
+  expect(screen.getByText(date('2044-12-02T10:00:00Z'))).toBeVisible();
+  expect(screen.queryByText(date('2044-12-01T08:00:00Z'))).toBeNull();
 });

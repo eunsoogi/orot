@@ -94,52 +94,49 @@ export function buildManualHistoryEvidence(input: {
     const revision = fingerprint(entry);
     input.registry.registerSensitiveIdentifier(id);
     const text = content(entry);
-    const item = input.registry.add({
-      reference: {
-        sourceKind: 'personal_record',
-        sourceId: id,
-        sourceRevision: revision,
-        evidenceId: id,
-        evidenceRevision: revision,
-        locator: {
-          kind: 'manual_history',
-          entryId: id,
-          effectiveDate: entry.effectiveDate,
+    const { item, chunk } = input.registry.addSearchPair(
+      {
+        reference: {
+          sourceKind: 'personal_record',
+          sourceId: id,
+          sourceRevision: revision,
+          evidenceId: id,
+          evidenceRevision: revision,
+          locator: {
+            kind: 'manual_history',
+            entryId: id,
+            effectiveDate: entry.effectiveDate,
+          },
+          // A date-only history entry has no precise instant; its date stays visible in the content.
+          effectiveTime: null,
+          reviewState:
+            entry.reviewState.status === 'reviewed' ? 'reviewed' : 'unreviewed',
         },
-        // A date-only history entry has no precise instant; its date stays visible in the content.
-        effectiveTime: null,
-        reviewState:
-          entry.reviewState.status === 'reviewed' ? 'reviewed' : 'unreviewed',
+        content: text,
+        async validate(signal) {
+          if (signal.aborted) return false;
+          const current = await input.repository.getEvidence(id);
+          return (
+            !signal.aborted &&
+            Boolean(current && fingerprint(current) === revision)
+          );
+        },
+        async readSource(signal) {
+          if (signal.aborted) return { status: 'unavailable' };
+          const current = await input.repository.getEvidence(id);
+          if (!current) return { status: 'missing' };
+          if (fingerprint(current) !== revision) return { status: 'changed' };
+          return {
+            status: 'available',
+            document: { sourceKind: 'manual_history', evidence: current },
+          };
+        },
       },
-      content: text,
-      async validate(signal) {
-        if (signal.aborted) return false;
-        const current = await input.repository.getEvidence(id);
-        return (
-          !signal.aborted &&
-          Boolean(current && fingerprint(current) === revision)
-        );
-      },
-      async readSource(signal) {
-        if (signal.aborted) return { status: 'unavailable' };
-        const current = await input.repository.getEvidence(id);
-        if (!current) return { status: 'missing' };
-        if (fingerprint(current) !== revision) return { status: 'changed' };
-        return {
-          status: 'available',
-          document: { sourceKind: 'manual_history', evidence: current },
-        };
-      },
-    });
-    items.push(item);
-    chunks.push(
-      input.registry.toSearchChunk(
-        item,
-        text,
-        entry.reviewState,
-        'evidence_span',
-      ),
+      entry.reviewState,
+      'evidence_span',
     );
+    items.push(item);
+    chunks.push(chunk);
   }
   return { items, chunks };
 }

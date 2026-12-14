@@ -17,6 +17,8 @@ export interface RestoredVisitQuestion {
 
 export interface RestoredSavedVisitQuestions {
   readonly appointmentId: string;
+  /** Display-only latest instant from every question in the verified group. */
+  readonly savedQuestionGroupCreatedAt?: string;
   readonly presentationOwnerCurrent?: () => boolean;
   /** Display-only: never copy saved dates into editable/generated question objects. */
   readonly savedAppointmentDates?: ReadonlyMap<string, string>;

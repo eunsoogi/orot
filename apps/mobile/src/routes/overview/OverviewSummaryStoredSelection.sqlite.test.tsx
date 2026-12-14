@@ -142,11 +142,17 @@ test.each([
       if (!hasNewer) {
         const empty =
           '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
-        const error = '저장한 건강 기록 요약을 불러오지 못했어요.';
+        const error = /저장한 원본이나 연결을 확인할 수 없어요/;
         expect(
           await screen.findByText(lastRemoved ? empty : error),
         ).toBeVisible();
         expect(screen.queryByText(lastRemoved ? error : empty)).toBeNull();
+        expect(
+          screen.queryByRole('button', { name: '다시 불러오기' }),
+        ).toBeNull();
+        expect(
+          screen.getByTestId('overview-artifact-health-summary-create'),
+        ).toBeEnabled();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
         expect(f.synthesize).toHaveBeenCalledTimes(1);
         return;

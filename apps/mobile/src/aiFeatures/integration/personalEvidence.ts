@@ -150,93 +150,91 @@ export function buildPersonalEvidence(input: {
       readSource,
       input.loadCurrentStaleArtifacts,
     );
-    const item = input.registry.add({
-      reference,
-      content,
-      readSource: doseSource.readSource,
-      validate: personalChunkReproof(
-        input,
-        entry,
-        persisted,
-        async (signal, currentChunk, context) => {
-          if (signal.aborted) return false;
-          if (!(await doseSource.validate(signal))) return false;
-          const current = await input.repository.readRecord(
-            entry.kind,
-            record.id,
-            signal,
-          );
-          if (!current || fingerprint(current) !== recordFingerprint)
-            return false;
-          if (persisted && !(await currentChunk())) return false;
-          for (const sourceRecordId of sourceIdsToValidate) {
-            const candidates = recordsById.get(sourceRecordId) ?? [];
-            // IDs are only locally unique per table; exclude only this exact kind-and-ID pair.
-            const dependencies = candidates.filter(
-              candidate =>
-                candidate.kind !== entry.kind ||
-                candidate.record.id !== record.id,
-            );
-            if (dependencies.length === 0) {
-              const isSelfReference = candidates.some(
-                candidate =>
-                  candidate.kind === entry.kind &&
-                  candidate.record.id === record.id,
-              );
-              if (isSelfReference) continue;
-            }
-            // HealthKit sample and concept IDs are external identities, not SQLCipher row IDs.
-            if (
-              dependencies.length === 0 &&
-              candidates.length === 0 &&
-              record.provenance?.source?.system === 'healthkit'
-            ) {
-              continue;
-            }
-            if (dependencies.length !== 1) return false;
-            const expected = dependencies[0];
-            if (!expected) return false;
-            const currentSource = await input.repository.readRecord(
-              expected.kind,
-              sourceRecordId,
+    const { item, chunk } = input.registry.addSearchPair(
+      {
+        reference,
+        content,
+        readSource: doseSource.readSource,
+        validate: personalChunkReproof(
+          input,
+          entry,
+          persisted,
+          async (signal, currentChunk, context) => {
+            if (signal.aborted) return false;
+            if (!(await doseSource.validate(signal))) return false;
+            const current = await input.repository.readRecord(
+              entry.kind,
+              record.id,
               signal,
             );
-            if (
-              !currentSource ||
-              fingerprint(currentSource) !== fingerprint(expected.record)
-            ) {
+            if (!current || fingerprint(current) !== recordFingerprint)
               return false;
+            if (persisted && !(await currentChunk())) return false;
+            for (const sourceRecordId of sourceIdsToValidate) {
+              const candidates = recordsById.get(sourceRecordId) ?? [];
+              // IDs are only locally unique per table; exclude only this exact kind-and-ID pair.
+              const dependencies = candidates.filter(
+                candidate =>
+                  candidate.kind !== entry.kind ||
+                  candidate.record.id !== record.id,
+              );
+              if (dependencies.length === 0) {
+                const isSelfReference = candidates.some(
+                  candidate =>
+                    candidate.kind === entry.kind &&
+                    candidate.record.id === record.id,
+                );
+                if (isSelfReference) continue;
+              }
+              // HealthKit sample and concept IDs are external identities, not SQLCipher row IDs.
+              if (
+                dependencies.length === 0 &&
+                candidates.length === 0 &&
+                record.provenance?.source?.system === 'healthkit'
+              ) {
+                continue;
+              }
+              if (dependencies.length !== 1) return false;
+              const expected = dependencies[0];
+              if (!expected) return false;
+              const currentSource = await input.repository.readRecord(
+                expected.kind,
+                sourceRecordId,
+                signal,
+              );
+              if (
+                !currentSource ||
+                fingerprint(currentSource) !== fingerprint(expected.record)
+              ) {
+                return false;
+              }
             }
-          }
-          if (record.provenance?.origin === 'derived') {
-            const currentStaleKeys = await context.once(
-              input.loadCurrentStaleArtifacts,
-              async () =>
-                new Set(
-                  (await input.loadCurrentStaleArtifacts()).map(artifact =>
-                    key(artifact.kind, artifact.id),
+            if (record.provenance?.origin === 'derived') {
+              const currentStaleKeys = await context.once(
+                input.loadCurrentStaleArtifacts,
+                async () =>
+                  new Set(
+                    (await input.loadCurrentStaleArtifacts()).map(artifact =>
+                      key(artifact.kind, artifact.id),
+                    ),
                   ),
-                ),
-            );
-            if (currentStaleKeys.has(key(entry.kind, record.id))) return false;
-          }
-          return !signal.aborted;
-        },
-      ),
-    });
+              );
+              if (currentStaleKeys.has(key(entry.kind, record.id)))
+                return false;
+            }
+            return !signal.aborted;
+          },
+        ),
+      },
+      record.reviewState as ReviewState,
+      persisted?.metadata.recordType ?? 'evidence_span',
+      persisted?.id,
+      persisted,
+    );
     registerLivePersonalLocation(input.registry, item);
     items.push(item);
     recordsByEvidenceId.set(item.evidenceId, entry);
-    chunks.push(
-      input.registry.toSearchChunk(
-        item,
-        content,
-        record.reviewState as ReviewState,
-        persisted?.metadata.recordType ?? 'evidence_span',
-        persisted?.id,
-        persisted,
-      ),
-    );
+    chunks.push(chunk);
   }
   return { items, chunks, recordsByEvidenceId };
 }

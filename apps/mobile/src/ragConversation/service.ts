@@ -1,3 +1,5 @@
+import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import { reportConversationException } from '../providers/conversationFailureDiagnostic';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
@@ -69,6 +71,7 @@ export interface RagConversationRunOptions {
   /** Public search results are already retrieved and are not local embedding hits. */
   readonly publicEvidence?: EvidenceBatch;
   readonly resolveLocalEvidenceIdentity?: LocalEvidenceIdentityResolver;
+  readonly proveCanonicalHealthPromptEvidence?: (item: EvidenceItem) => boolean;
   readonly readHistoricalArtifact?: (
     reference: EvidenceReference,
     signal: AbortSignal,
@@ -132,7 +135,13 @@ export async function runRagConversationTurn(
         ),
         request: question,
         context,
-        task: ragConversationTask,
+        task: withCanonicalHealthPromptWitness(
+          bindPossibilityClinicalRelevance(
+            ragConversationTask,
+            options.resolveLocalEvidenceIdentity,
+          ),
+          options.proveCanonicalHealthPromptEvidence,
+        ),
         initialEvidence,
         revalidateEvidence: (references, signal) =>
           revalidateWithLocalDeletionGuard(

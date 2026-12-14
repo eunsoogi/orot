@@ -8,3 +8,7 @@ export { createExternalTelemetrySink, sanitizeTelemetryEvent } from './telemetry
 export type { ExternalTelemetryOptions } from './telemetryPrivacy';
 export { InMemoryFakeLanguageModelProvider } from './fake-provider';
 export type { InMemoryFakeLanguageModelProviderOptions } from './fake-provider';
+export {
+  retainApprovedPlainTextIdentity,
+  restoreApprovedPlainTextIdentity,
+} from './approvedPlainTextIdentity';

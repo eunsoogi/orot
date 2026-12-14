@@ -1,3 +1,4 @@
+import { prepareHistoricalMemoryList } from '../testSupport/historicalMemoryReadTestSetup';
 import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
 import { savedAgentMemoryDeletion } from '../savedAgentMemoryDeletion';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -10,20 +11,7 @@ import {
   checkProtection,
   historicalMemoryFixture,
   nativeListeners,
-  resetHistoricalProtectionMock,
 } from '../testSupport/historicalMemoryFixture';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('@orot/agent-memory', () => ({
-  ...jest.requireActual('@orot/agent-memory'),
-  createAgentMemory: jest.fn(() => {
-    throw new Error('Historical read cannot open a model engine.');
-  }),
-}));
-beforeEach(resetHistoricalProtectionMock);
 
 test.each([
   'settled',
@@ -37,7 +25,7 @@ test.each([
     // Production lists eligible memory and its withheld metadata before the
     // user can choose the historical detail. That pass persists quarantine.
     expect(await listSavedMemories(f.storage)).toEqual([]);
-    expect(await f.storage.listUnavailableMetadata()).toEqual(
+    expect(await prepareHistoricalMemoryList(f.guarded)).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: f.id })]),
     );
     await f.db.execute(
@@ -124,7 +112,7 @@ test.each(overlapCases)(
     const f = await historicalMemoryFixture(true);
     let release = () => {};
     try {
-      await f.storage.listUnavailableMetadata();
+      await prepareHistoricalMemoryList(f.guarded);
       let entered = () => {};
       const boundary = new Promise<void>(resolve => (entered = resolve));
       const held = new Promise<boolean>(

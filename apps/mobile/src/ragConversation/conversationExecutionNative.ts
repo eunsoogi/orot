@@ -1,39 +1,15 @@
-import {
-  AppState,
-  NativeEventEmitter,
-  NativeModules,
-  Platform,
-} from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { AppState, NativeEventEmitter, Platform } from 'react-native';
 import type {
   ConversationExecutionAdapter,
   ConversationExecutionEvent,
 } from './conversationExecutionLease';
 
-type NativeExecution = {
-  begin(requestId: string): Promise<boolean>;
-  beginPreparation?(attemptId: string): Promise<boolean>;
-  end(requestId: string): void;
-  work?(requestId: string, active: boolean): void;
-  answered?(requestId: string): void;
-  reportStatus?(
-    requestId: string,
-    stage:
-      | import('./conversationBackgroundStatus').ConversationBackgroundStage
-      | 'answered',
-  ): void;
-  committed?(requestId: string): void;
-  isActive(requestId: string): Promise<boolean>;
-  isContinuedWorkCurrent?(requestId: string): Promise<boolean>;
-  isPauseCurrent?(requestId: string, warning: string): Promise<boolean>;
-  protectedDataAvailable(): Promise<boolean>;
-  addListener(event: string): void;
-  removeListeners(count: number): void;
-};
+import { optionalConversationExecutionModule } from './conversationExecutionNativeModule';
 
 /** Without the bridge, stop at background entry rather than claim an iOS execution extension. */
 export function conversationExecutionNative(): ConversationExecutionAdapter | null {
-  const module = NativeModules.ConversationExecutionModule as
-    NativeExecution | undefined;
+  const module = optionalConversationExecutionModule();
   if (Platform.OS !== 'ios') return null;
   if (!module) return backgroundInterruptFallback();
   const emitter = new NativeEventEmitter(module);
@@ -117,7 +93,7 @@ export function conversationExecutionNative(): ConversationExecutionAdapter | nu
             listener({ kind: 'protectedData', available: event.available });
         },
       );
-      const state = AppState.addEventListener('change', value => {
+      const state = subscribeToAppStateChanges(value => {
         if (value === 'active') listener({ kind: 'foreground' });
         else listener({ kind: 'phase' });
       });
@@ -147,7 +123,7 @@ function backgroundInterruptFallback(): ConversationExecutionAdapter {
     // The bridge is unavailable, so protected-data state is unknown; storage still enforces access.
     protectedDataAvailable: async () => null,
     subscribe(listener) {
-      const subscription = AppState.addEventListener('change', state => {
+      const subscription = subscribeToAppStateChanges(state => {
         background = state === 'background';
         if (state !== 'active') listener({ kind: 'phase' });
         if (background)

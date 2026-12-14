@@ -35,6 +35,14 @@ test('a quarantined or removed session cannot retain voice ownership', () => {
     } as SelectionBinding | null,
   };
   let systemCallActive = false;
+  let routeOwned = true;
+  latest.current = {
+    ...latest.current,
+    isEntryCurrent: Object.assign(
+      () => AppState.currentState === 'active' && routeOwned,
+      { routeOwnsDraft: () => routeOwned },
+    ),
+  };
   const deps = conversationVoiceDependencies({
     latest,
     isSystemCallActive: () => systemCallActive,
@@ -48,7 +56,7 @@ test('a quarantined or removed session cannot retain voice ownership', () => {
     configurable: true,
     value: 'inactive',
   });
-  expect(deps.isCurrent(identity)).toBe(true);
+  expect(deps.isCurrent(identity)).toBe(false);
   Object.defineProperty(AppState, 'currentState', {
     configurable: true,
     value: 'active',
@@ -60,6 +68,12 @@ test('a quarantined or removed session cannot retain voice ownership', () => {
   expect(deps.isCurrent(identity)).toBe(false);
   systemCallActive = true;
   expect(deps.isCurrent(identity)).toBe(true);
+  routeOwned = false;
+  expect(deps.isCurrent(identity)).toBe(false);
+  routeOwned = true;
+  systemCallActive = false;
+  expect(deps.isCurrent(identity)).toBe(false);
+  systemCallActive = true;
   selected.current!.revision = 1;
   expect(deps.isCurrent(identity)).toBe(false);
   selected.current!.revision = 0;

@@ -108,7 +108,13 @@ function createDeviceMemoryOwner(
       : 'unavailable';
   }
 
-  return { openOwner, captureAdmission, readSettings };
+  // Each settings row observes only mutations of its own device authority.
+  return {
+    openOwner,
+    captureAdmission,
+    readSettings,
+    subscribe: authority.subscribe,
+  };
 }
 
 // Keep the previously disclosed preference grant and its existing Keychain
@@ -118,6 +124,7 @@ const preferences = createDeviceMemoryOwner(
   'com.orot.mobile.ordinary-conversation-memory-authority.v1',
   'ordinary-conversation-memory-authority',
 );
+export const subscribeOrdinaryMemorySettings = preferences.subscribe;
 export const openOrdinaryConversationMemoryOwner = preferences.openOwner;
 export const captureOrdinaryConversationMemoryAdmission =
   preferences.captureAdmission;

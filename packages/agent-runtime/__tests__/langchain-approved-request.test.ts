@@ -1,7 +1,9 @@
 import {
   providerSuccess,
+  retainApprovedPlainTextIdentity,
   type LanguageModelProvider,
   type LanguageModelRequest,
+  type LanguageModelMessage,
 } from '@orot/model-runtime';
 import { invokeProductionRequest } from '../src/langchain/production';
 import * as conversion from '../src/langchain/messages';
@@ -70,5 +72,25 @@ it.each([false, true])(
     } finally {
       changed.mockRestore();
     }
+  },
+);
+
+it.each([false, true])(
+  'retains an opted-in immutable plain-text object only after exact reconstruction, streaming=%s',
+  async (streaming) => {
+    const { provider, generate, stream } = fixture();
+    const original: LanguageModelMessage = {
+      role: 'user',
+      content: 'Exact approved synthetic text',
+    };
+    expect(retainApprovedPlainTextIdentity(original)).toBe(true);
+    const lookalike = { ...original };
+    const request: LanguageModelRequest = { messages: [original, lookalike] };
+    await invokeProductionRequest(provider, request, undefined, streaming);
+    const wire = (streaming ? stream : generate).mock.calls[0]![0];
+    expect(wire).toEqual(request);
+    expect(wire.messages[0]).toBe(original);
+    expect(wire.messages[1]).not.toBe(lookalike);
+    expect(Object.isFrozen(original)).toBe(true);
   },
 );

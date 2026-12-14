@@ -1,3 +1,7 @@
+import {
+  conversationArtifactDescendants,
+  conversationParentMutationTriggers,
+} from './conversationParentMutationTriggers';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
 import {
@@ -105,34 +109,28 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS conversation_deleted_artifacts (id TEXT PRIMARY KEY NOT NULL)',
   );
   await setupDirectPhotoReplies(tx);
-  // Keep edges until the recursive query has selected every descendant, even when recursive triggers are disabled.
-  const descendants = `WITH RECURSIVE descendants(id) AS (
-    SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'generated_conversation' AND record_id = OLD.id
-    UNION SELECT s.artifact_id FROM conversation_artifact_sources s JOIN descendants d ON s.record_kind = 'generated_conversation' AND s.record_id = d.id
-  ) SELECT id FROM descendants`;
-  for (const [event, condition] of [
-    ['DELETE', ''],
-    [
-      'UPDATE',
-      'WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json',
-    ],
-  ]) {
-    // Replace older definitions atomically so upgraded stores receive every deletion fence.
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER IF NOT EXISTS conversation_parent_${event.toLowerCase()} AFTER ${event} ON conversation_artifacts ${condition} BEGIN
-      INSERT INTO conversation_invalid_parents (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_parents WHERE id = OLD.id);
-      ${event === 'DELETE' ? 'INSERT INTO conversation_deleted_artifacts (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts WHERE id = OLD.id);' : ''}
-      INSERT INTO conversation_deleted_artifacts (id) SELECT DISTINCT d.id FROM (${descendants}) d WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id = d.id);
-      DELETE FROM conversation_artifacts WHERE id IN (${descendants});
-      DELETE FROM conversation_artifact_sources WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id);
-      DELETE FROM conversation_artifact_periods WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id); END`,
-    );
-  }
+  // Keep the existing canonical parent mutation and replay fences.
+  for (const sql of conversationParentMutationTriggers)
+    await replaceTriggerDefinition(tx, sql);
   // Both catalogs share one encrypted database; creating the compatible base table lets either open first.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS symptom_summary_runs (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, model_name TEXT NOT NULL, result_json TEXT NOT NULL)',
   );
+  // A deleted turn suppresses only its own orphan notice. Never copy the body
+  // or infer an association from unrelated deletion markers on upgrade.
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS removed_summary_turns (summary_id TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID',
+  );
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS remember_removed_summary_turn
+    AFTER DELETE ON conversation_artifacts WHEN json_valid(OLD.result_json) BEGIN
+    INSERT INTO removed_summary_turns(summary_id)
+    SELECT r.id FROM symptom_summary_runs r
+    WHERE r.id=json_extract(OLD.result_json,'$.healthSummary.summaryId')
+      AND NOT EXISTS(SELECT 1 FROM removed_summary_turns d WHERE d.summary_id=r.id);
+    END`);
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS forget_removed_summary_turn
+    AFTER DELETE ON symptom_summary_runs BEGIN
+    DELETE FROM removed_summary_turns WHERE summary_id=OLD.id; END`);
   // Conversation deletion guards can run before summary storage is first opened.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS symptom_summary_sources (summary_id TEXT NOT NULL REFERENCES symptom_summary_runs(id) ON DELETE CASCADE, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY(summary_id, record_kind, record_id))',
@@ -222,7 +220,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     tx,
     `CREATE TRIGGER conversation_generated_parent_invalidated AFTER INSERT ON conversation_invalid_parents BEGIN
     DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation', 'NEW.id')});
-    DELETE FROM conversation_artifacts WHERE id IN (${descendants.replaceAll('OLD.id', 'NEW.id')}); END`,
+    DELETE FROM conversation_artifacts WHERE id IN (${conversationArtifactDescendants.replaceAll('OLD.id', 'NEW.id')}); END`,
   );
   await replaceTriggerDefinition(
     tx,

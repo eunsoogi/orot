@@ -1,5 +1,24 @@
 import CoreFoundation
 import Foundation
+
+/// Omit a compatibility inventory only when its entire suffix is the exact inventory
+/// already registered with the real SDK. Missing or inconsistent wire data keeps full guidance.
+func appleInstructionsForRegisteredTools(
+    full: String, short: String?, registered: [(name: String, description: String)],
+) -> String {
+    guard let short, !short.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+          !registered.isEmpty,
+          registered.allSatisfy({
+              !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                  !$0.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          })
+    else { return full }
+    let inventory = registered.map { "\($0.name): \($0.description)" }.joined(separator: "\n")
+    // Compare UTF-8 bytes to prevent Swift's canonical Unicode equivalence from hiding a mismatch.
+    let expected = short + "\n\nAvailable tools:\n" + inventory
+    return full.utf8.elementsEqual(expected.utf8) ? short : full
+}
+
 #if canImport(FoundationModels)
     import FoundationModels
 

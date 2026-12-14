@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Linking,
@@ -48,16 +48,33 @@ const actionKeys = {
   adoptAccount: 'backup.action.adoptAccount',
 } as const satisfies Record<ICloudBackupAction, string>;
 
+const isManualBackup = (action: ICloudBackupAction | undefined) =>
+  action === 'backupNow' || action === 'retry';
+
 /** The backup state, any skipped large files, and the actions for it. */
 export function BackupStatusCard({
   display,
 }: {
   display: ICloudBackupDisplay;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [request, setRequest] = useState<{
+    action: ICloudBackupAction;
+    actions: ICloudBackupAction[];
+  }>();
+  const [announcement, setAnnouncement] = useState<string>();
   const [settingsError, setSettingsError] = useState(false);
   const working = useRef(false);
   const symbol = toneSymbol[display.tone];
+  const manual = isManualBackup(request?.action);
+  const actions = manual && request ? request.actions : display.actions;
+
+  useEffect(() => {
+    if (!announcement || request || display.running) return;
+    // Announce after React has committed the settled actions. The manual
+    // button can be enabled again without interrupting the result speech.
+    AccessibilityInfo.announceForAccessibility(announcement);
+    setAnnouncement(undefined);
+  }, [announcement, request, display.running]);
 
   function perform(action: ICloudBackupAction) {
     if (working.current) return;
@@ -72,16 +89,21 @@ export function BackupStatusCard({
       return;
     }
     working.current = true;
-    setBusy(true);
+    // A retry can be below a settings link. Preserve its position as well
+    // as its identity until the controller and this request have settled.
+    setRequest({ action, actions: display.actions });
     const run =
       action === 'adoptAccount' || action === 'enableAutoBackup'
         ? adoptAccount()
         : backUpNow(false);
     run
+      .then(message => {
+        if (message) setAnnouncement(message);
+      })
       .catch(() => undefined)
       .finally(() => {
         working.current = false;
-        setBusy(false);
+        setRequest(undefined);
       });
   }
 
@@ -133,17 +155,24 @@ export function BackupStatusCard({
           </View>
         </View>
       ) : null}
-      {display.actions.map((action, index) => (
-        <AppButton
-          key={action}
-          busy={busy && action !== 'openSettings'}
-          disabled={display.running}
-          onPress={() => perform(action)}
-          testID={`backup-action-${action}`}
-          title={t(actionKeys[action])}
-          variant={index === 0 ? 'primary' : 'secondary'}
-        />
-      ))}
+      {actions.map((action, index) => {
+        const active = manual && action === request?.action;
+        return (
+          <AppButton
+            key={isManualBackup(action) ? 'manualBackup' : action}
+            busy={
+              manual
+                ? active
+                : request !== undefined && action !== 'openSettings'
+            }
+            disabled={display.running || (manual && !active)}
+            onPress={() => perform(action)}
+            testID={`backup-action-${action}`}
+            title={active ? t('backup.backingUp') : t(actionKeys[action])}
+            variant={index === 0 ? 'primary' : 'secondary'}
+          />
+        );
+      })}
       {settingsError ? (
         <Text
           accessibilityRole="alert"

@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import {
@@ -184,7 +185,7 @@ export function useDailyReminderSettings() {
 
   useEffect(() => {
     refresh();
-    const subscription = AppState.addEventListener('change', nextState => {
+    const subscription = subscribeToAppStateChanges(nextState => {
       const previousPhase = appPhase.current;
       appPhase.current = nextState;
       if (nextState !== 'active') return;

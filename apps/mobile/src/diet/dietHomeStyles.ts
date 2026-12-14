@@ -34,5 +34,4 @@ export const dietHomeStyles = StyleSheet.create({
     fontSize: appFontSizes.body,
     textAlign: 'center',
   },
-  meals: { gap: appSpacing.lg },
 });

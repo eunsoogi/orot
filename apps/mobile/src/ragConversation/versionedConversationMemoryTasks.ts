@@ -1,3 +1,4 @@
+import { withPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withObservedRecordAnswers } from './observedRecordConversationTask';
 import { recentConversationLayoutTasks } from './recentConversationLayoutTasks';
 import { withPublicWebConversationLayout } from './conversationA2UIPublicWebLayout';
@@ -113,6 +114,7 @@ export function versionedConversationMemoryTasks(
     '60',
   );
   const recent = recentConversationLayoutTasks(temporaryFormTask);
+  const v70 = withObservedRecordAnswers(recent.current);
   return {
     conversationTaskV25,
     conversationTaskV26,
@@ -225,6 +227,8 @@ export function versionedConversationMemoryTasks(
       v67: recent.v67,
       v68: recent.v68,
       v69: recent.current,
+      v70,
+      v71: withPossibilityClinicalRelevance(v70, undefined, '71'),
       v66: observeConversationA2UIFinalAdmission(
         withPublicWebConversationLayout(
           withConversationA2UITabSelectionLifetime(
@@ -235,6 +239,6 @@ export function versionedConversationMemoryTasks(
         ),
       ),
     },
-    ragConversationTask: withObservedRecordAnswers(recent.current),
+    ragConversationTask: withPossibilityClinicalRelevance(v70),
   };
 }

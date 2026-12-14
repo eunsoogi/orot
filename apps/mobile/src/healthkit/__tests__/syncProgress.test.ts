@@ -72,6 +72,8 @@ test('the runner emits one start and one settle per requested category, in order
   ]);
   expect(getHealthKitSyncProgress()).toEqual({
     phase: 'idle',
+    settledStatus: 'retryable',
+    runSettlement: { status: 'retryable' },
     features: [
       { feature: 'heartRate', state: 'retryable' },
       { feature: 'steps', state: 'complete' },

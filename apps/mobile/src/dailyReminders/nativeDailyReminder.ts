@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 export interface DailyReminderPreference {
   readonly enabled: boolean;
@@ -20,8 +20,9 @@ export interface DailyReminderNativeModule {
 
 /** Only an explicit enabled save can request notification permission. */
 export function dailyReminderNative(): DailyReminderNativeModule {
-  const module = NativeModules.DailyReminderModule as
-    DailyReminderNativeModule | undefined;
+  const module = optionalNativeModule<DailyReminderNativeModule>(
+    'DailyReminderModule',
+  );
   if (!module) throw new Error('Daily reminders are unavailable.');
   return module;
 }

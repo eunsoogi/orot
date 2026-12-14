@@ -6,6 +6,15 @@ import type {
   PrepareConversationRetention,
 } from './conversationRetention';
 
+export type SelectedMaterialIdentity = Readonly<{
+  sourceId: string;
+  revision: string;
+  type:
+    | 'daily_report'
+    | 'conversation_turn'
+    | 'symptom_summary'
+    | 'disease_possibilities';
+}>;
 /** Progress, scoped continuation and local retention callbacks for a conversation turn. */
 export type RagConversationObserver = Pick<
   MultiAgentInvocation,
@@ -107,8 +116,26 @@ export type RagConversationObserver = Pick<
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */
   readonly admitDailyReportMemory?: import('./conversationDailyReportMemoryJobs').DailyReportMemoryObserver;
-  /** Local, turn-owned selection from an explicit recording action; never populated by model input or persisted. */
+  /** Local, turn-owned selection from an explicit attachment action; never populated by model input or persisted. */
+  readonly selectedMaterial?: {
+    readonly signal: AbortSignal;
+    isCurrent(): boolean;
+    holdRevision: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    identity(): SelectedMaterialIdentity;
+    read(): Promise<
+      (SelectedMaterialIdentity & { content: string }) | undefined
+    >;
+    confirm(
+      recipient: import('./conversationRecordingClarification').RecordingRecipient,
+      signal: AbortSignal,
+    ): Promise<boolean>;
+  };
   readonly selectedRecordingTranscript?: {
+    readonly confirm?: NonNullable<
+      RagConversationObserver['selectedMaterial']
+    >['confirm'];
+    /** Live picker selection only. Recheck at each protected provider handoff. */
+    readonly holdRevision?: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;
@@ -146,6 +173,8 @@ export type RagConversationObserver = Pick<
   /** Durable request identity, distinct from a transient UI response number. */
   readonly retentionRequestId?: string;
   readonly retentionRequestCreatedAt?: string;
+  /** Current app-owned Summary button operation, never carried by voice or model proposals. */
+  readonly explicitHealthSummaryDiagnosticShortcut?: () => boolean;
   /** The continuous session binds dispatch to its already selected model, without granting consent. */
   readonly expectedConversationModel?: {
     readonly providerId: string;

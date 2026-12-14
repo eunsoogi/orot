@@ -1,6 +1,7 @@
 import type { DailyReportIdentity } from '@orot/domain';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { generatedMaterialTitles } from '../../i18n/generatedMaterialTitles';
 import { dailyReportRouteStyles as styles } from './dailyReportRouteStyles';
 export function DailyReportHeading({
   identity,
@@ -10,7 +11,7 @@ export function DailyReportHeading({
   return (
     <>
       <AppText accessibilityRole="header" style={styles.heading}>
-        {t('dailyReport.title')}
+        {generatedMaterialTitles.daily_report}
       </AppText>
       {identity ? (
         <AppText testID="daily-report-date">
