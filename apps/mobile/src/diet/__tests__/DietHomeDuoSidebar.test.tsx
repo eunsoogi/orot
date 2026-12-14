@@ -40,6 +40,13 @@ jest.mock('../mealPhotoNative', () => ({
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 
+async function deleteAndOfferUndo(mealId: string) {
+  await act(async () => {
+    await fixture.repository.deleteMeal(mealId, new Date().toISOString());
+    startMealUndo(fixture.session, fixture.repository, mealId);
+  });
+}
+
 beforeEach(async () => {
   fixture = await dietScreenFixture('2026-12-07');
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
@@ -100,9 +107,7 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-meals');
-    await act(async () =>
-      startMealUndo(fixture.session, fixture.repository, mealId),
-    );
+    await deleteAndOfferUndo(mealId);
     await screen.findByTestId('diet-undo-bar');
     expect(railIds()).toEqual([
       'diet-undo-delete',
@@ -114,16 +119,24 @@ describe('식단 목록', () => {
       props: expect.objectContaining({ testID: 'diet-undo' }),
     });
     await act(async () => {
-      jest.advanceTimersByTime(DIET_UNDO_MS);
+      jest.advanceTimersByTime(DIET_UNDO_MS - 1);
+    });
+    expect(railIds()[0]).toBe('diet-undo-delete');
+    expect(fixture.native.commitPhotoDeletion).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(1);
     });
     await waitFor(() =>
       expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
     );
+    expect(fixture.native.commitPhotoDeletion).toHaveBeenCalledTimes(1);
+    expect(fixture.hidden.size).toBe(0);
+    expect(await fixture.repository.readMeal(mealId)).toBeNull();
     announce.mockRestore();
     focus.mockRestore();
   });
 
-  test('rail undo restores the meal', async () => {
+  test('rail undo restores the deleted meal and its staged photo', async () => {
     const mealId = await saveDuoMeal(fixture);
     await render(
       <DuoHost fixture={fixture} layout={duo}>
@@ -131,14 +144,23 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-meals');
-    await act(async () =>
-      startMealUndo(fixture.session, fixture.repository, mealId),
-    );
+    const stored = await fixture.repository.readMeal(mealId);
+    const photoIds = stored?.photos.map(photo => photo.id) ?? [];
+    expect(photoIds).toHaveLength(1);
+    await deleteAndOfferUndo(mealId);
+    expect(await fixture.repository.readMeal(mealId)).toBeNull();
+    expect([...fixture.hidden]).toEqual(photoIds);
+    expect(fixture.files.size).toBe(0);
+
     await pressRail('diet-undo-delete');
     await waitFor(() =>
       expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
     );
-    expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
+    expect(await fixture.repository.readMeal(mealId)).toEqual(stored);
+    expect(fixture.native.restorePhotoDeletion).toHaveBeenCalledTimes(1);
+    expect(fixture.native.restorePhotoDeletion).toHaveBeenCalledWith(photoIds);
+    expect(fixture.hidden.size).toBe(0);
+    expect([...fixture.files]).toEqual(photoIds);
   });
 
   test('a short rail keeps undo first for the common overflow without a duplicate header', async () => {

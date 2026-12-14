@@ -1,7 +1,7 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { FullScreenPhotoViewer } from '../layout/FullScreenPhotoViewer';
@@ -10,7 +10,7 @@ import { mealCardStyles } from './mealCardStyles';
 import { MealDetailPhotoActions } from './MealDetailPhotoActions';
 import { MealPhotoCarousel } from './MealPhotoCarousel';
 import type { MealPhotoFiles } from './mealPhotoNative';
-import { MealPhotoView } from './MealPhotoView';
+import { MealDetailPhotoPreview } from './MealDetailPhotoPreview';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { mealPhotoStampKey } from './mealPhotoStamps';
 import { useMealPhotoStamps } from './useMealPhotoStamps';
@@ -129,69 +129,26 @@ export function MealDetailPhotos({
                 file,
               );
               const uri = selected ? viewerUri : undefined;
-              const loading = selected && stamp?.status === 'preparing';
-              const label = t('diet.photoLabel', {
-                index: pager.page + 1,
-                count: photos.length,
-              });
               return (
-                <Pressable
-                  accessibilityElementsHidden={!selected}
-                  importantForAccessibility={
-                    selected ? 'yes' : 'no-hide-descendants'
-                  }
-                  accessibilityLabel={label}
-                  accessibilityHint={
-                    loading
-                      ? t('diet.photoStampLoading')
-                      : uri
-                        ? t('diet.detail.photoView')
-                        : undefined
-                  }
-                  accessibilityRole={uri ? 'button' : 'image'}
-                  accessibilityState={loading ? { busy: true } : undefined}
-                  accessibilityActions={
-                    photos.length > 1
-                      ? [
-                          { name: 'increment', label: t('diet.photoNext') },
-                          {
-                            name: 'decrement',
-                            label: t('diet.photoPrevious'),
-                          },
-                        ]
-                      : undefined
-                  }
-                  onAccessibilityAction={({ nativeEvent }) => {
-                    if (nativeEvent.actionName === 'increment') pager.moveBy(1);
-                    if (nativeEvent.actionName === 'decrement')
-                      pager.moveBy(-1);
-                  }}
-                  onPress={() => {
+                <MealDetailPhotoPreview
+                  key={JSON.stringify([
+                    photo.id,
+                    uri,
+                    stamp?.status === 'ready' ? stamp.version : stamp?.status,
+                  ])}
+                  photoId={photo.id}
+                  file={file}
+                  stamp={stamp}
+                  uri={uri}
+                  selected={selected}
+                  index={pager.page}
+                  count={photos.length}
+                  onMove={pager.moveBy}
+                  onOpen={() => {
                     if (!selected || !uri || !pager.isCurrent()) return;
-                    setViewing({
-                      id: photo.id,
-                      uri,
-                      stampKey,
-                    });
+                    setViewing({ id: photo.id, uri, stampKey });
                   }}
-                  style={styles.photo}
-                  testID={`diet-meal-photo-open-${photo.id}`}
-                >
-                  <View
-                    style={StyleSheet.absoluteFill}
-                    testID={file ? `diet-meal-photo-${photo.id}` : undefined}
-                  >
-                    <MealPhotoView
-                      files={file}
-                      variant="display"
-                      resizeMode="cover"
-                      animateLoading={selected}
-                      stamp={stamp}
-                      style={StyleSheet.absoluteFill}
-                      testID={`diet-meal-photo-${photo.id}${file ? '-display' : ''}`}
-                    />
-                  </View>
-                </Pressable>
+                />
               );
             }}
           />
