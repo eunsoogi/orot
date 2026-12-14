@@ -37,7 +37,7 @@ test('scanDay pre-filters registered and excluded asset IDs before native decodi
       lookupNow,
     );
     const { native } = fakeNative();
-    native.dayPhotos.mockResolvedValue({
+    jest.mocked(native.dayPhotos).mockResolvedValue({
       access: 'full',
       ids: [
         'registered-asset',
@@ -102,7 +102,7 @@ test('scanDay aborts batched native previews and notifies native cancellation', 
   try {
     const { native } = fakeNative();
     const ids = Array.from({ length: 24 }, (_, i) => `p-${i}`);
-    native.dayPhotos.mockResolvedValue({ access: 'full', ids });
+    jest.mocked(native.dayPhotos).mockResolvedValue({ access: 'full', ids });
     const pending = deferred<DayPhoto[]>();
     const cancelNative = jest.fn(async () => {});
     native.dayPhotoPreviews = jest.fn(() => pending.promise);
