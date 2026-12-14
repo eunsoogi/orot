@@ -8,7 +8,7 @@ import {
   eligibleHealthPatternPlans,
   type HealthPatternRecommendationSummary,
 } from '../../healthEvidence/healthContext/healthPatternEligibility';
-import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { operationRunId } from './featureRunIdentity';
 import type { requireSelectedAi } from './provider';
@@ -39,7 +39,7 @@ export function createPatternRecommendations(
     signal,
     isCurrent,
   }: HealthPatternRecommendationRequest): Promise<
-    readonly HealthPatternPlan[]
+    readonly SuggestedHealthPatternPlan[]
   > {
     const ownerCurrent = () => !signal.aborted && isCurrent() === true;
     const summaryCurrent = async () =>
@@ -121,7 +121,11 @@ export function createPatternRecommendations(
         const canonical = eligible.get(proposal.id);
         if (!canonical || shown.has(canonical.id)) return [];
         shown.add(canonical.id);
-        return [canonical];
+        return [
+          proposal.questionAst
+            ? Object.freeze({ ...canonical, questionAst: proposal.questionAst })
+            : canonical,
+        ];
       });
       return [...initial, ...additions.slice(0, maxVisibleQuestions)];
     } catch {

@@ -13,6 +13,7 @@ import {
   HEALTH_PATTERN_CATALOG,
   healthPatternPlanFor,
 } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { prepareHealthPatternQuestion } from '../../../routes/overview/healthPatternQuestionLabels';
 import { createPatternRecommendations } from '../healthPatternRecommendations';
 import type { requireSelectedAi } from '../provider';
 
@@ -33,14 +34,22 @@ function makePlan({
   return { exposure, outcome, alignment, group };
 }
 
-function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
+function example(
+  remoteProcessing = false,
+  settings?: ExecutionConsentPort,
+  questionAst?: readonly string[],
+) {
   const native = { isCurrent: () => true, subscribe: () => () => {} };
   const generate = jest.fn(async (_request: LanguageModelRequest) =>
     providerSuccess<LanguageModelResponse>({
       text: JSON.stringify({
         type: 'result',
         value: {
-          plans: [makePlan(novel), makePlan(deterministic), makePlan(novel)],
+          plans: [
+            { ...makePlan(novel), questionAst },
+            makePlan(deterministic),
+            makePlan(novel),
+          ],
         },
         citations: [],
       }),
@@ -187,4 +196,24 @@ test('only the real existing persisted Settings grant admits the exact selected 
   readGrant.mockResolvedValue(null);
   expect(await fixture.recommend()).toEqual([deterministic]);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
+});
+
+test('puts a generated complete question in the same menu without changing answer identity', async () => {
+  const f = example(false, undefined, ['outcome', 'comparison', 'similarity']);
+  const options = (await f.recommend()).flatMap(prepareHealthPatternQuestion);
+  expect(options.map(option => option.plan)).toEqual([deterministic, novel]);
+  expect(options[1]?.question).toContain('비슷했나요?');
+  expect(options[1]?.plan).toBe(novel);
+  expect(f.generate).toHaveBeenCalledTimes(1);
+});
+
+test('rejects extra metric, period and clinical wording from the visible question', async () => {
+  const f = example(false, undefined, ['body-mass', 'last month', '당뇨병']);
+  const options = (await f.recommend()).flatMap(prepareHealthPatternQuestion);
+  expect(
+    options.every(
+      option => !/body-mass|last month|당뇨병/u.test(option.question),
+    ),
+  ).toBe(true);
+  expect(f.generate).toHaveBeenCalledTimes(1);
 });

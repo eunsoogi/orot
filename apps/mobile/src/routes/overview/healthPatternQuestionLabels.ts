@@ -1,7 +1,12 @@
-import type {
-  HealthPatternMetric,
-  HealthPatternPlan,
+import {
+  healthPatternPlanById,
+  type HealthPatternMetric,
+  type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import {
+  questionForm,
+  type SuggestedHealthPatternPlan,
+} from '../../aiFeatures/integration/healthPatternQuestionWording';
 import { t } from '../../i18n';
 
 export const labels = {
@@ -37,4 +42,28 @@ export function healthPatternQuestion(plan: HealthPatternPlan) {
           : 'healthPatterns.question.sameDay',
     { exposure: t(labels[plan.exposure]), outcome: t(labels[plan.outcome]) },
   );
+}
+
+export function prepareHealthPatternQuestion(
+  suggested: SuggestedHealthPatternPlan,
+) {
+  const plan = healthPatternPlanById(suggested.id);
+  if (!plan) return [];
+  const form = questionForm(suggested.questionAst);
+  if (!form)
+    return [Object.freeze({ plan, question: healthPatternQuestion(plan) })];
+  const key =
+    plan.group === 'weekday_vs_weekend_observed'
+      ? 'healthPatterns.suggestedQuestion.weekpart'
+      : plan.alignment === 'same_night'
+        ? 'healthPatterns.suggestedQuestion.sameNight'
+        : plan.alignment === 'following_civil_day'
+          ? 'healthPatterns.suggestedQuestion.followingDay'
+          : 'healthPatterns.suggestedQuestion.sameDay';
+  const comparison = t(key, { exposure: t(labels[plan.exposure]) });
+  const question = t(`healthPatterns.suggestedQuestion.${form}`, {
+    comparison,
+    outcome: t(labels[plan.outcome]),
+  });
+  return [Object.freeze({ plan, question })];
 }

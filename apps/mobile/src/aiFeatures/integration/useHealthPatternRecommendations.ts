@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import {
   eligibleHealthPatternPlans,
   type HealthPatternRecommendationSummary,
@@ -12,10 +12,10 @@ type Completed = {
   readonly summary: HealthPatternRecommendationSummary;
   readonly owner: () => boolean;
   readonly recommend: Recommend;
-  readonly plans: readonly HealthPatternPlan[];
+  readonly plans: readonly SuggestedHealthPatternPlan[];
 };
 
-const noPlans: readonly HealthPatternPlan[] = [];
+const noPlans: readonly SuggestedHealthPatternPlan[] = [];
 
 /** One current summary and route lifetime. No detail reads, result persistence,
  * new permission or provider selection. A synchronously available catalog is
@@ -29,7 +29,7 @@ export function useHealthPatternRecommendations({
   /** A stable function bound to the current owner, not a boolean UI flag. */
   readonly isCurrent: () => boolean;
   readonly recommend?: Recommend;
-}): readonly HealthPatternPlan[] {
+}): readonly SuggestedHealthPatternPlan[] {
   const catalog = useMemo(
     () => (summary ? eligibleHealthPatternPlans(summary).slice(0, 3) : noPlans),
     [summary],

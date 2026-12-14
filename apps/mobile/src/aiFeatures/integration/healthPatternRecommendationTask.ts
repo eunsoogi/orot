@@ -2,7 +2,6 @@ import type { TaskResponderContract } from '@orot/agent-runtime';
 import {
   healthPatternPlanById,
   healthPatternPlanFor,
-  type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import {
   eligibleHealthPatternPlans,
@@ -10,6 +9,12 @@ import {
 } from '../../healthEvidence/healthContext/healthPatternEligibility';
 
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
+
+import {
+  admittedQuestion,
+  questionTokens,
+  type SuggestedHealthPatternPlan,
+} from './healthPatternQuestionWording';
 
 const maxProposals = 6;
 const tupleKeys = ['alignment', 'exposure', 'group', 'outcome'] as const;
@@ -29,12 +34,13 @@ function unique<T extends string>(items: readonly T[]): T[] {
   return [...new Set(items)].sort();
 }
 
-/** Suggestions choose a relationship, never a clinical answer or a user-facing
- * sentence. The app independently validates availability before displaying it. */
+/** Suggestions choose a relationship and optionally supply a bounded question structure, never a clinical answer. The app independently validates availability before displaying it. */
 export function patternRecommendationTask(summary: ReadySummary):
   | {
       readonly request: string;
-      readonly task: TaskResponderContract<readonly HealthPatternPlan[]>;
+      readonly task: TaskResponderContract<
+        readonly SuggestedHealthPatternPlan[]
+      >;
     }
   | undefined {
   // Never serialize the original aggregate or its comparable-pair counts.
@@ -58,7 +64,9 @@ export function patternRecommendationTask(summary: ReadySummary):
     toExclusive: new Date(to).toISOString(),
     timeZone: formatter.resolvedOptions().timeZone,
   };
-  function parse(value: unknown): readonly HealthPatternPlan[] | undefined {
+  function parse(
+    value: unknown,
+  ): readonly SuggestedHealthPatternPlan[] | undefined {
     if (
       !object(value) ||
       Object.keys(value).join(',') !== 'plans' ||
@@ -66,11 +74,14 @@ export function patternRecommendationTask(summary: ReadySummary):
       value.plans.length > maxProposals
     )
       return;
-    const plans = new Map<string, HealthPatternPlan>();
+    const plans = new Map<string, SuggestedHealthPatternPlan>();
     for (const raw of value.plans) {
       if (
         !object(raw) ||
-        Object.keys(raw).sort().join(',') !== tupleKeys.join(',')
+        Object.keys(raw)
+          .filter(key => key !== 'questionAst')
+          .sort()
+          .join(',') !== tupleKeys.join(',')
       )
         continue;
       const plan = healthPatternPlanFor(
@@ -79,7 +90,12 @@ export function patternRecommendationTask(summary: ReadySummary):
         raw.alignment,
         raw.group,
       );
-      if (plan && admittedIds.has(plan.id)) plans.set(plan.id, plan);
+      if (!plan || !admittedIds.has(plan.id) || plans.has(plan.id)) continue;
+      const questionAst = admittedQuestion(raw.questionAst);
+      plans.set(
+        plan.id,
+        questionAst ? Object.freeze({ ...plan, questionAst }) : plan,
+      );
     }
     return [...plans.values()];
   }
@@ -88,9 +104,9 @@ export function patternRecommendationTask(summary: ReadySummary):
     request: proposalRequest,
     task: {
       taskType: 'health_pattern_recommendation',
-      taskVersion: '1',
+      taskVersion: '2',
       systemPrompt:
-        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Return only typed plans, no names, prose, numerical findings, clinical advice, diagnosis, or causal claims. Use no tools and cite nothing. Empty plans is valid if none apply.',
+        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Optionally compose a questionAst with comparison and outcome in your chosen order, followed by difference or similarity. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Use no tools and cite nothing. Empty plans is valid if none apply.',
       resultSchema: {
         type: 'object',
         additionalProperties: false,
@@ -103,12 +119,20 @@ export function patternRecommendationTask(summary: ReadySummary):
               type: 'object',
               additionalProperties: false,
               required: [...tupleKeys],
-              properties: Object.fromEntries(
-                tupleKeys.map(key => [
-                  key,
-                  { type: 'string', enum: axes[key] },
-                ]),
-              ),
+              properties: {
+                ...Object.fromEntries(
+                  tupleKeys.map(key => [
+                    key,
+                    { type: 'string', enum: axes[key] },
+                  ]),
+                ),
+                questionAst: {
+                  type: 'array',
+                  minItems: 3,
+                  maxItems: 3,
+                  items: { type: 'string', enum: [...questionTokens] },
+                },
+              },
             },
           },
         },

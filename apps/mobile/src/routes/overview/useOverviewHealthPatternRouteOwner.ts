@@ -20,7 +20,7 @@ import {
   type HealthPatternScreenOwner,
   type HealthPatternWindowWeeks,
 } from './healthPatternScreenTypes';
-import { healthPatternQuestion } from './healthPatternQuestionLabels';
+import { prepareHealthPatternQuestion } from './healthPatternQuestionLabels';
 import { openOwnedPatternSource } from './openOwnedPatternSource';
 import { usePatternRecommendationIntent } from './usePatternRecommendationIntent';
 import { useOverviewOwnedPatternSuggestions } from './useOverviewOwnedPatternSuggestions';
@@ -182,9 +182,7 @@ export function useOverviewHealthPatternRouteOwner({
         weeks: period,
         questions:
           period === weeks && window
-            ? plans.map(plan =>
-                Object.freeze({ plan, question: healthPatternQuestion(plan) }),
-              )
+            ? plans.flatMap(prepareHealthPatternQuestion)
             : [],
       })),
     [plans, weeks, window],

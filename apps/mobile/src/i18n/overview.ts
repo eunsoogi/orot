@@ -35,6 +35,18 @@ export const overviewKo = {
     '{exposure}에 따라 그날 밤 {outcome}에는 어떤 차이가 있었나요?',
   'healthPatterns.question.followingDay':
     '{exposure}에 따라 다음 날 {outcome}에는 어떤 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.weekpart': '평일과 주말 사이에',
+  'healthPatterns.suggestedQuestion.sameDay': '같은 날의 {exposure}에 따라',
+  'healthPatterns.suggestedQuestion.sameNight': '{exposure}에 따라 그날 밤',
+  'healthPatterns.suggestedQuestion.followingDay': '{exposure}에 따라 다음 날',
+  'healthPatterns.suggestedQuestion.comparisonDifference':
+    '{comparison} {outcome}에 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.outcomeDifference':
+    '{outcome}에 {comparison} 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.comparisonSimilarity':
+    '{comparison} {outcome}의 기록은 비슷했나요?',
+  'healthPatterns.suggestedQuestion.outcomeSimilarity':
+    '{outcome}의 기록은 {comparison} 비슷했나요?',
   'healthPatterns.otherQuestions': '다른 질문 보기',
   'healthPatterns.questions': '패턴을 찾아볼 질문',
   'healthPatterns.composer': '직접 물어보기',
