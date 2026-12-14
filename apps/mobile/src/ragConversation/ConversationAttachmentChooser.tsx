@@ -7,16 +7,14 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { ScrollView, StyleSheet, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, TextInput } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
-import { NavigationModal } from '../navigation/NavigationModal';
 import { ConversationReferenceActions } from './ConversationReferenceActions';
+import { AttachmentChooserModal } from './ConversationAttachmentChooserModal';
 import { ConversationComposer } from './ConversationComposer';
 import type { ComposerInputInstance } from './ConversationComposerInput';
 import type { ConversationSessions } from './conversationSessionTypes';
@@ -137,22 +135,13 @@ export function ConversationAttachmentChooser({
         }
       />
       {sheet && (
-        <NavigationModal
-          testID="conversation-attachment-sheet"
+        <AttachmentChooserModal
           visible={visible}
-          presentationStyle="pageSheet"
-          onRequestClose={() => close('cancel')}
-          onDismiss={dismissed}
+          cancel={() => close('cancel')}
+          dismissed={dismissed}
         >
-          <SafeAreaView
-            style={styles.surface}
-            accessibilityViewIsModal
-            onAccessibilityEscape={() => close('cancel')}
-          >
-            <ScrollView
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-            >
+          {inlineCancel => (
+            <>
               <AppText accessibilityRole="header" style={styles.title}>
                 {t('ragConversation.attachment.open')}
               </AppText>
@@ -178,27 +167,15 @@ export function ConversationAttachmentChooser({
                   />
                 ),
               )}
-              <AppButton
-                variant="cancel"
-                title={t('ragConversation.photo.consentCancel')}
-                onPress={() => close('cancel')}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </NavigationModal>
+              {inlineCancel}
+            </>
+          )}
+        </AttachmentChooserModal>
       )}
     </>
   );
 }
 const styles = StyleSheet.create({
-  surface: { flex: 1, backgroundColor: appColors.surface },
-  content: {
-    padding: appSpacing.lg,
-    gap: appSpacing.sm,
-    maxWidth: 600,
-    width: '100%',
-    alignSelf: 'center',
-  },
   title: {
     color: appColors.text,
     fontSize: appFontSizes.title2,
