@@ -1,3 +1,4 @@
+import { withoutLegacyDailyCaveat } from '../aiFeatures/integration/dailyReportVisibleText';
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -62,6 +63,9 @@ export function ConversationReportText({
       ) : null}
       {report.sections.map((section, index) => {
         const paragraphs = section.content.trimEnd().split(passageBreak);
+        const displayed = roles.daily
+          ? paragraphs.map(withoutLegacyDailyCaveat)
+          : paragraphs;
         const sourced =
           passageActions &&
           paragraphs.some(text => passageActions.sources.has(text));
@@ -75,7 +79,7 @@ export function ConversationReportText({
             section={{
               title: section.title,
               // Chat markdown keeps a newline after each heading.
-              paragraphs: paragraphs.map(text => text.replace(/^\n+/u, '')),
+              paragraphs: displayed.map(text => text.replace(/^\n+/u, '')),
               list: section.list ?? roles.list(section.title),
               evidence: count
                 ? t('conversationTemplate.evidenceCount', { count })
@@ -91,7 +95,7 @@ export function ConversationReportText({
                 testID={bodyTestID}
                 style={conversationStyles.messageText}
               >
-                {section.content}
+                {displayed.join(passageBreak)}
               </AppText>
             }
             // Sources stay native app controls after the section, one per
@@ -133,6 +137,7 @@ function reportSectionRoles(
     t('dailyReport.coverage.attention'),
   ];
   return {
+    daily,
     title: possibility
       ? generatedMaterialTitles.possibilities
       : daily

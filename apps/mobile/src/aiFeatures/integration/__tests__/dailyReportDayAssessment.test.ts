@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import { DailyReportOutputSchema } from '@orot/domain';
 import {
   composeDailyReportFocus,
@@ -25,29 +26,18 @@ test('a routine day judges the personal pattern and ties next steps to records',
       { text: '합성 수면 시간', sourceReferences: [ref('sleep')] },
     ],
   });
-  // In-range metrics are judged once in the lead; the lead also names what
-  // cannot be judged today (sleep) instead of repeating values.
+  // Keep confirmed comparisons and the cited sleep observation separate.
   expect(summary.map(item => item.focus)).toEqual([
     'takeaway',
     'observation',
     'follow_up',
-    'follow_up',
   ]);
   expect(summary[0]?.text).toContain('체중, 심박수 기록은');
   expect(summary[0]?.text).toContain('평소 흐름과 비슷해 보여요');
-  expect(summary[0]?.text).toContain(
-    '수면 기록은 평소와 비교하는 지표가 아니어서',
-  );
+  expect(summary[1]?.text).toBe('합성 수면 시간');
   expect(summary[0]?.text).not.toMatch(/정상|건강/);
-  expect(summary[0]?.sourceReferences).toEqual([
-    ref('weight'),
-    ref('pulse'),
-    ref('sleep'),
-  ]);
-  expect(summary.at(-2)).toMatchObject({
-    focus: 'follow_up',
-    sourceReferences: [ref('sleep')],
-  });
+  expect(summary[0]?.sourceReferences).toEqual([ref('weight'), ref('pulse')]);
+  expect(summary[1]?.sourceReferences).toEqual([ref('sleep')]);
   expect(summary.at(-1)).toMatchObject({
     focus: 'follow_up',
     sourceReferences: [ref('weight')],
@@ -55,7 +45,7 @@ test('a routine day judges the personal pattern and ties next steps to records',
   expect(summary.at(-1)?.text).toContain('체중 측정을 기록');
 });
 
-test('a sparse day names the missing record without inventing a pattern', () => {
+test('a sparse day presents the measured record without speculating about gaps', () => {
   const summary = composeDailyReportFocus({
     priority: [],
     candidates: [],
@@ -66,13 +56,7 @@ test('a sparse day names the missing record without inventing a pattern', () => 
   expect(summary).toEqual([
     {
       focus: 'takeaway',
-      text: '오늘 기록만으로는 평소와 비슷한지 판단하기 어려워요. 비교할 같은 출처의 최근 혈당 기록이 부족해요.',
-      sourceReferences: [ref('glucose')],
-    },
-    { focus: 'gap', text: '합성 혈당 값', sourceReferences: [ref('glucose')] },
-    {
-      focus: 'follow_up',
-      text: expect.stringContaining('같은 기기로 혈당 측정을 기록'),
+      text: '합성 혈당 값',
       sourceReferences: [ref('glucose')],
     },
   ]);
@@ -109,7 +93,7 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     'takeaway',
     'change',
     'similar',
-    'gap',
+    'observation',
     'follow_up',
     'follow_up',
     'follow_up',
@@ -121,11 +105,13 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     text: '심박수 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
     sourceReferences: [ref('pulse')],
   });
-  expect(summary.find(item => item.focus === 'gap')?.text).toContain(
-    '최근 혈압 기록이 부족해',
-  );
+  expect(summary.find(item => item.focus === 'observation')).toEqual({
+    focus: 'observation',
+    text: '합성 혈압 값',
+    sourceReferences: [ref('pressure')],
+  });
   // Reviewed symptom follow-up outranks evidence-tied actions; the bound
-  // drops the lowest-priority history-building step.
+  // keeps the comparison follow-up without adding a missing-history prompt.
   expect(
     summary.filter(item => item.focus === 'follow_up').map(item => item.text),
   ).toEqual(['합성 증상 후속', '합성 복약 기록 행동', '합성 재측정 행동']);
@@ -211,4 +197,29 @@ test('a plain day keeps one reviewed action without repeating its observation', 
       sourceReferences: action.sourceReferences,
     },
   ]);
+});
+
+test('readback drops only exact old deterministic suffixes and keeps citations', () => {
+  const sleep = '기록된 수면 시간은 합성 값이에요.';
+  const pulse = '기록된 심박수는 합성 값이에요.';
+  const sourceReferences = [ref('sample')];
+  const claims = dailyReportMainClaims([
+    {
+      text: t('dailyReport.assessment.sleepMeaning', { duration: sleep }),
+      sourceReferences,
+    },
+    {
+      text: t('dailyReport.assessment.uncomparedMeaning', {
+        observation: pulse,
+      }),
+      sourceReferences,
+    },
+    { text: '사용자가 기록 누락 여부를 물었어요.', sourceReferences },
+  ]);
+  expect(claims).toEqual(
+    [sleep, pulse, '사용자가 기록 누락 여부를 물었어요.'].map(text => ({
+      text,
+      sourceReferences,
+    })),
+  );
 });

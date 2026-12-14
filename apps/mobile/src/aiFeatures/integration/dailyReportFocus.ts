@@ -1,3 +1,4 @@
+import { withoutLegacyDailyCaveat } from './dailyReportVisibleText';
 import type { DailyReportOutput } from '@orot/domain';
 import type { dailyReportActionCandidates } from './dailyReportActions';
 import { t } from '../../i18n';
@@ -5,10 +6,8 @@ import {
   type AssessedClaim,
   type MetricClaim,
   dailyReportDayLead,
-  dailyReportGapClaim,
   dailyReportSimilarClaim,
   dailyReportTomorrowActions,
-  dailyReportUncomparedClaim,
   mergeSources,
 } from './dailyReportDayAssessment';
 
@@ -42,9 +41,14 @@ export function dailyReportMainClaims(
     follow_up: 5,
   };
   const concise = claims.filter(item => item.focus !== undefined);
-  return focused || concise.length
-    ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
-    : claims;
+  const visible =
+    focused || concise.length
+      ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
+      : claims;
+  return visible.map(item => {
+    const text = withoutLegacyDailyCaveat(item.text);
+    return text === item.text ? item : { ...item, text };
+  });
 }
 
 /** Mark stored claims in place, keeping one copy of reviewed safety prose. */
@@ -125,10 +129,7 @@ export function composeDailyReportFocus(input: {
   );
   const rawSimilar = input.similar?.() ?? [];
   const similar = uniqueClaims(rawSimilar).slice(0, 2);
-  const measured = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
-  // When the lead itself judges the day, it already names the missing record,
-  // so the gap section keeps only the observed values.
-  const gaps = signals.length ? measured.map(dailyReportGapClaim) : measured;
+  const gaps = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
   // A generic visit reminder is not tied to what was observed today; it stays
   // in the reviewed detail section rather than becoming tomorrow's action.
   const reviewed = uniqueClaims(
@@ -148,9 +149,7 @@ export function composeDailyReportFocus(input: {
   // context; they are not described as lacking records.
   const uncompared = uniqueClaims(input.uncompared?.() ?? []).slice(0, 2);
   const plainDay = !signals.length && !similar.length && !gaps.length;
-  const uncomparedShown = plainDay
-    ? uncompared
-    : uncompared.map(dailyReportUncomparedClaim);
+
   // A measured sleep duration has no personal comparison here; keep one as
   // neutral context rather than dropping it or calling it usual.
   const routine = uniqueClaims(input.routineObservations?.() ?? []).slice(0, 1);
@@ -158,15 +157,15 @@ export function composeDailyReportFocus(input: {
   // fact, not a statement about which comparisons the app did not make.
   const workout = input.recordedWorkout;
   const observations = workout
-    ? [...uncomparedShown.slice(0, 1), ...routine, workout]
-    : [...uncomparedShown, ...routine];
+    ? [...uncompared.slice(0, 1), ...routine, workout]
+    : [...uncompared, ...routine];
   if (input.measuredSteps) observations.push(input.measuredSteps);
   const takeaway = plainDay
     ? observations[0]
     : (signals[0] ??
       dailyReportDayLead({ similar, gaps, uncompared, routine }));
   if (!takeaway) return [];
-  const context = observations.filter(item => item !== takeaway);
+  const context = [...gaps, ...observations].filter(item => item !== takeaway);
   // A quiet day's lead already says which metrics stayed in their recent
   // range and cites them; otherwise they are named once, without values.
   // A single quiet, already-proven comparison supplies actual figures missing
@@ -191,21 +190,17 @@ export function composeDailyReportFocus(input: {
   const similarShown = signals.length
     ? dailyReportSimilarClaim(similar)
     : sameDomainDetail;
-  const shown = [...signals, ...similarShown, ...gaps, ...context];
+  const shown = [...signals, ...similarShown, ...context];
   if (plainDay) shown.push(takeaway);
   return [
     project(takeaway, 'takeaway'),
     ...signals.slice(1).map(item => project(item, 'change')),
     ...similarShown.map(item => project(item, 'similar')),
-    ...gaps.map(item => project(item, 'gap')),
     ...context.map(item => project(item, 'observation')),
     ...dailyReportTomorrowActions({
       reviewed,
       signals,
       similar,
-      gaps: measured,
-      uncompared: plainDay ? [] : uncompared,
-      routine: plainDay ? [] : routine,
       shown: new Set(shown.map(item => item.text)),
     }).map(item => project(item, 'follow_up')),
   ];
