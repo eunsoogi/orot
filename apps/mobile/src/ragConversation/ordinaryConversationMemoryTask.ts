@@ -1,4 +1,7 @@
-import { isWholeStandingAuthoredNote } from '../memory/authoredNoteMemory';
+import {
+  isWholeStandingAuthoredNote,
+  mixedAuthoredNote,
+} from '../memory/authoredNoteMemory';
 import { createStandingAuthoredMemoryAdmission } from './standingAuthoredMemoryAdmission';
 import { createOrdinaryMemorySidecar } from './ordinaryMemorySidecar';
 import { localConversationMemoryScope } from '../memory/authoredRoutineMemory';
@@ -38,7 +41,11 @@ export function beginOrdinaryConversationMemoryTask(
       ? ['reply-preferences', 'authored-routine']
       : [];
   const narrowSidecar = scopes.length > 0;
-  if (!narrowSidecar && isWholeStandingAuthoredNote(question, question))
+  const mixedNote = narrowSidecar && mixedAuthoredNote(question);
+  if (
+    mixedNote ||
+    (!narrowSidecar && isWholeStandingAuthoredNote(question, question))
+  )
     scopes.push('authored-note');
   if (signal.aborted || scopes.length === 0) return;
   // Read each independent enrollment before awaiting; a later Settings enable must
@@ -57,6 +64,7 @@ export function beginOrdinaryConversationMemoryTask(
       /* Optional scope unavailable; never substitute the other grant. */
     }
   }
+  let mixedAdmitted = false;
   let active = true;
   let issued = false;
   let finishing = false;
@@ -79,7 +87,11 @@ export function beginOrdinaryConversationMemoryTask(
   };
   const current = () => active && !signal.aborted;
   return {
-    async hasStandingAuthoredNote() {
+    async hasStandingAuthoredNote(consumedLocalDaily = false) {
+      if (mixedNote) {
+        mixedAdmitted = consumedLocalDaily;
+        if (!mixedAdmitted) return false;
+      }
       const receipt = await admissions.get('authored-note');
       return (
         current() && receipt?.scope === 'authored-note' && receipt.isCurrent()
@@ -94,7 +106,10 @@ export function beginOrdinaryConversationMemoryTask(
         !nominated &&
         !issued,
       current,
-      lookup: scope => admissions.get(scope),
+      lookup: scope =>
+        scope === 'authored-note' && mixedNote && !mixedAdmitted
+          ? undefined
+          : admissions.get(scope),
       claim: () => {
         terminalAdmitted = true;
       },

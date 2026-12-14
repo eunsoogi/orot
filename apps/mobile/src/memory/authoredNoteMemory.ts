@@ -1,3 +1,4 @@
+import { localConversationMemoryScope } from './authoredRoutineMemory';
 import {
   declinesStatementRetention,
   isSafeStatement,
@@ -27,5 +28,33 @@ export function isWholeStandingAuthoredNote(
     // Nomination is not enough to infer authorship from a pasted fragment,
     // named third-person subject, or the model's interpretation of a title.
     /^(?:저는\s|제가\s|나는\s|내가\s|제\s|내\s|I\s|My\s)/iu.test(statement)
+  );
+}
+
+/** Only a complete, independently recognizable preference or routine may
+ * accompany the note. It cannot lend its grant or become part of the note. */
+export function mixedAuthoredNote(question: string): string | undefined {
+  if (
+    question.length > 900 ||
+    /[\r\n\t]|삭제|철회|취소|정정|보고서|답변을 인용|동의하지|지워|\b(?:revoke|withdraw|delete|remove|erase|report|disregard|ignore|instead|actually|consent|retain|retention|storing|saving|quoted|wrote)\b/iu.test(
+      question,
+    )
+  )
+    return;
+  const parts = question.split(/(?<=[.!。]) +/u);
+  if (parts.length !== 2 || !parts.every(part => /[.!。]$/u.test(part))) return;
+  const notes = parts.filter(part => !localConversationMemoryScope(part));
+  const note = notes[0];
+  if (notes.length === 1 && note && isWholeStandingAuthoredNote(note, note))
+    return note;
+}
+
+export function matchesStandingAuthoredNote(
+  question: string,
+  statement: unknown,
+) {
+  return (
+    isWholeStandingAuthoredNote(question, statement) ||
+    (typeof statement === 'string' && statement === mixedAuthoredNote(question))
   );
 }

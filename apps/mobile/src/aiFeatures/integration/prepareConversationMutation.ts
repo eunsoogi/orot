@@ -20,9 +20,22 @@ export async function prepareConversationMutation(
   const observer = await protectedColdPossibilityObserver(unprepared, signal);
   // Unlike the existing narrow tool, never tell the model to nominate a broad
   // note before this exact composer has a current separately enrolled grant.
+  const context = unprepared.remoteMemory;
+  const consumedLocalDaily =
+    typeof context === 'object' &&
+    context.intent === 'conversation' &&
+    !!context.reportRequest &&
+    !context.dailyReport &&
+    !context.appointmentId &&
+    !context.directDailyReportRequest &&
+    !context.typedPossibilityReport &&
+    selected.provider.id === APPLE_PROVIDER_ID &&
+    !selected.remoteProcessing;
   const standingAuthoredNote =
     !signal.aborted &&
-    (await observer?.hasStandingAuthoredNote?.().catch(() => false)) === true;
+    (await observer
+      ?.hasStandingAuthoredNote?.(consumedLocalDaily)
+      .catch(() => false)) === true;
   const input = {
     ...unprepared,
     observer,

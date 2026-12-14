@@ -1,3 +1,4 @@
+import { mixedAuthoredNote } from '../../memory/authoredNoteMemory';
 import {
   authoredMemoryToolDescription,
   authoredMemoryToolParser,
@@ -85,10 +86,14 @@ export function conversationAuthoredMemoryAction(input: {
     !data.saveConversationHistory
   )
     return result;
+  // Bind the advertised note and the accepted input to the same current turn.
+  const mixedNote =
+    standing && input.generalStanding ? mixedAuthoredNote(question) : undefined;
   const parse = authoredMemoryToolParser(
     question,
     !!standing,
     input.generalStanding === true,
+    mixedNote,
   );
   const current = (
     signal: AbortSignal,
@@ -142,6 +147,7 @@ export function conversationAuthoredMemoryAction(input: {
     description: authoredMemoryToolDescription(
       Boolean(standing),
       input.generalStanding === true,
+      Boolean(mixedNote),
     ),
     inputSchema: {
       type: 'object',

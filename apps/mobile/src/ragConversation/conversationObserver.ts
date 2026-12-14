@@ -83,7 +83,9 @@ export type RagConversationObserver = Pick<
     | undefined
   >;
   /** Pre-dispatch capability advertisement only; the protected writer separately rechecks. */
-  readonly hasStandingAuthoredNote?: () => Promise<boolean>;
+  readonly hasStandingAuthoredNote?: (
+    consumedLocalDaily?: boolean,
+  ) => Promise<boolean>;
   readonly bindOrdinaryMemorySidecar?: (
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,

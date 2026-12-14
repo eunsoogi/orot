@@ -20,20 +20,31 @@ import { prepareConversationMutation } from '../prepareConversationMutation';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { standingAuthoredRoutineGraphFixture } from '../testSupport/standingAuthoredRoutineGraphFixture';
 
-const question = '저는 배경 음악을 모으는 프로젝트를 진행해요.';
+const note = '저는 배경 음악을 모으는 프로젝트를 진행해요.';
 const toolId = 'remember-current-user-statement';
 const runId = 'synthetic-local-memory-run';
-const source = {
+const baseSource = {
   requestId: 'synthetic-current-note',
   sessionId: 'synthetic-consumed-daily',
   sessionVersion: 0,
-  question,
   createdAt: '2026-11-26T00:00:01.000Z',
 };
 const empty = { items: [], coverage: [], conflicts: [] };
 
 test.each([
   'saved',
+  'mixed',
+  'mixed-preference',
+  'mixed-active-report',
+  'mixed-retained-source',
+  'mixed-revoked',
+  'mixed-opted-out',
+  'mixed-remote',
+  'mixed-unsafe',
+  'mixed-withdrawn',
+  'mixed-decline-keep',
+  'mixed-decline-leave',
+  'mixed-routine-only',
   'opted-out',
   'revoked',
   'active-report',
@@ -42,6 +53,27 @@ test.each([
 ] as const)(
   'a current authored note after the Daily shortcut keeps the local consent boundary: %s',
   async mode => {
+    const refusal =
+      mode === 'mixed-decline-keep'
+        ? '보관하고'
+        : mode === 'mixed-decline-leave'
+          ? '남기고'
+          : undefined;
+    const question = refusal
+      ? `저는 매일 책을 읽어요. 저는 수채화를 좋아하지만 이 내용은 ${refusal} 싶지 않아요.`
+      : mode === 'mixed-preference'
+        ? `${note} 앞으로 짧은 답변을 선호해요.`
+        : mode === 'mixed-unsafe'
+          ? '저는 매일 책을 읽어요. 저는 병원에서 치료를 받아요.'
+          : mode === 'mixed-withdrawn'
+            ? `저는 매일 책을 읽어요. ${note} 저장하지 마세요.`
+            : mode.startsWith('mixed')
+              ? `저는 매일 책을 읽어요. ${note}`
+              : note;
+    const source = { ...baseSource, question };
+    const revoked = mode === 'revoked' || mode === 'mixed-revoked';
+    const saves =
+      mode === 'saved' || mode === 'mixed' || mode === 'mixed-preference';
     const f = await healthContextFixture();
     const sessions = createConversationSessions();
     try {
@@ -57,7 +89,7 @@ test.each([
         intent: 'daily-report',
         entryKey: 'synthetic-daily-shortcut',
         reportRequest,
-        ...(mode === 'retained-source'
+        ...(mode.endsWith('retained-source')
           ? {
               dailyReport: {
                 identity: reportRequest,
@@ -67,13 +99,15 @@ test.each([
             }
           : {}),
       });
-      if (mode !== 'active-report')
+      if (!mode.endsWith('active-report'))
         consumeConversationEntryForSession(sessions, id);
       const standing = await standingAuthoredRoutineGraphFixture(
         f.database,
-        mode === 'opted-out'
+        mode === 'opted-out' || mode === 'mixed-opted-out'
           ? 'standing-note-opted-out'
-          : 'standing-note-success',
+          : mode === 'mixed-routine-only'
+            ? 'standing-routine-success'
+            : 'standing-note-success',
         source,
       );
       const selection = {
@@ -88,7 +122,7 @@ test.each([
             {
               id: 'nominate',
               name: toolId,
-              arguments: { statement: question },
+              arguments: { statement: note },
             },
           ],
         }),
@@ -104,7 +138,8 @@ test.each([
         },
         modelId: apple.modelId,
         recipient: 'Synthetic on-device',
-        remoteProcessing: mode === 'remote-selection',
+        remoteProcessing:
+          mode === 'remote-selection' || mode === 'mixed-remote',
       };
       const info = localData([]).data;
       const write = jest.fn(
@@ -112,7 +147,7 @@ test.each([
           input: Parameters<typeof saveConversationHealthHistory>[1],
           signal: AbortSignal,
         ) => {
-          if (mode === 'revoked') await standing.revoke();
+          if (revoked) await standing.revoke();
           return saveConversationHealthHistory(f.database, input, signal);
         },
       );
@@ -172,14 +207,35 @@ test.each([
         action => action.id === toolId && action.version === '2',
       );
       const notes = createManualHistoryRepository(f.database);
-      if (mode !== 'saved' && mode !== 'revoked') {
+      if (!saves && !revoked) {
         expect(standingAction).toBeUndefined();
         expect(generate).not.toHaveBeenCalled();
         expect(write).not.toHaveBeenCalled();
         expect(await notes.list()).toEqual([]);
+        expect(await notes.listEvidence()).toEqual([]);
+        expect(
+          (
+            await f.database.execute(
+              // This fresh database creates the receipt table only on a write.
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='conversation_history_receipts'",
+            )
+          ).rows,
+        ).toHaveLength(0);
         return;
       }
       expect(standingAction?.completion).toBe('host_terminal');
+      if (mode === 'mixed' || mode === 'mixed-preference') {
+        const companion = question.replace(note, '').trim();
+        expect(
+          standingAction?.parseInput({ statement: companion }),
+        ).toBeUndefined();
+        expect(
+          standingAction?.parseInput({ statement: question }),
+        ).toBeUndefined();
+        expect(
+          standingAction?.parseInput({ statement: note.slice(3) }),
+        ).toBeUndefined();
+      }
       const result = await runMultiAgentWorkflow<GroundedRagAnswer>(
         {
           ...baseExecution,
@@ -209,15 +265,13 @@ test.each([
       expect(write).toHaveBeenCalledTimes(1);
       expect(confirmHistorySave).not.toHaveBeenCalled();
       expect(generate).toHaveBeenCalledTimes(1);
-      if (mode === 'saved') {
+      if (saves) {
         expect(result).toMatchObject({
           status: 'result',
           checkpoint: { terminal: true, committedAction: true },
         });
         expect(mutation.memorySaved()).toBe('saved');
-        expect((await notes.list()).map(note => note.details)).toEqual([
-          question,
-        ]);
+        expect((await notes.list()).map(note => note.details)).toEqual([note]);
       } else {
         expect(result.status).not.toBe('result');
         expect(mutation.memorySaved()).not.toBe('saved');

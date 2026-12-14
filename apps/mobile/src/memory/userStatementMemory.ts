@@ -64,7 +64,11 @@ export function isProactiveMemoryStatement(request: string): boolean {
 
 /** Keep direct no-retention wording separate from statements about unrelated past or personal behavior. */
 export function declinesStatementRetention(text: string): boolean {
+  // A refusal in the second sentence also vetoes a separate routine nomination.
   return (
+    /(?:(?:보관|보존|간직|수집|기록|저장|기억)\s*하고|남기고)\s*싶지(?:는|도)?\s*않/u.test(
+      text,
+    ) ||
     /\b(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log)\b|(?:보관|간직|수집)\s*하지(?:는|도)?\s*(?:말|않|마)/iu.test(
       text,
     ) ||
