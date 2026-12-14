@@ -20,7 +20,7 @@ import {
   timeZone,
 } from '../testSupport/healthSummaryRecentCoverageFixture';
 
-test('named Health Summary covers every eligible topic within the same exact admitted period', async () => {
+test('named Health Summary preserves each scoped topic without a routine medication section', async () => {
   const loads = stockSelectionFixture();
   const run = await runHealthSummaryGeneration({
     withDocument: false,
@@ -44,7 +44,7 @@ test('named Health Summary covers every eligible topic within the same exact adm
   expect(result.reference.window).toEqual(boundedWindow);
   const sections = result.analysis.hypotheses;
   expect(new Set(sections.map(x => x.title))).toEqual(
-    new Set(['건강 측정', '활동 기록', '수면 기록', '복용약']),
+    new Set(['건강 측정', '활동 기록', '수면 기록']),
   );
   expect(sections.find(x => x.title === '건강 측정')?.summary).toContain(
     '73 count/min',
@@ -58,7 +58,7 @@ test('named Health Summary covers every eligible topic within the same exact adm
   expect(sections.find(x => x.title === '수면 기록')?.summary).toContain(
     '150분',
   );
-  expect(sections.find(x => x.title === '복용약')?.summary).toContain(
+  expect(sections.map(x => x.summary).join('\n')).not.toContain(
     '복용 완료 1건',
   );
   expect(run.reopened?.id).toBe(result.reference.summaryId);
