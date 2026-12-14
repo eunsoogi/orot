@@ -17,10 +17,10 @@ import { observedAt, page } from '../commonObservations/testSyncSupport';
 import { deferred } from '../unifiedImport/testSupport';
 import type { HealthKitSampleChangesResult } from '../types';
 
-jest.mock('../autoSyncLocal', () =>
+jest.mock('../autoSyncIncrementalLocal', () =>
   (
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
-  ).loadLocalEntryPoint('src/healthkit/autoSyncLocal'),
+  ).loadLocalEntryPoint('src/healthkit/autoSyncIncrementalLocal'),
 );
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { Linking } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
@@ -119,7 +119,22 @@ export function ConversationSources({
   // Scope repeated citations to their owning answer/section, never to translated labels.
   const identity = testIDPrefix ?? `rag-source-${instanceId}`;
   const count = archived?.citations.length ?? references.length;
-  const captions = archived ? archivedCaptions(archived.citations) : [];
+  const archivedCitations = archived?.citations;
+  // Cache only presentation from the single shipped language catalog.
+  // Presses always use the current authority.
+  const captions = useMemo(
+    () => (archivedCitations ? archivedCaptions(archivedCitations) : []),
+    [archivedCitations],
+  );
+  const presentation = useMemo(() => {
+    const shown = new Map<number, ReturnType<typeof citationPresentation>>();
+    return (index: number) => {
+      const reference = references[index];
+      if (reference && !shown.has(index))
+        shown.set(index, citationPresentation(reference));
+      return shown.get(index);
+    };
+  }, [references]);
   const linkStyle = wrap
     ? [styles.source, styles.wrappedSource]
     : styles.source;
@@ -157,7 +172,7 @@ export function ConversationSources({
               );
             })
           : references.slice(0, visibleCount).map((reference, index) => {
-              const text = citationPresentation(reference);
+              const text = presentation(index);
               if (!text)
                 return (
                   <PublicWebSourceLinks

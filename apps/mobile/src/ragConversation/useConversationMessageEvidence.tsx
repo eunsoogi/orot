@@ -1,5 +1,5 @@
 import { useArchivedCitationOpen } from './useArchivedCitationOpen';
-import { useContext, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { DailyReportSourceResolverContext } from '../aiFeatures/integration/DailyReportSourceLinks';
 import { DailyReportConversationSourceLinks } from '../aiFeatures/integration/DailyReportConversationSourceLinks';
@@ -7,7 +7,10 @@ import type { ColdConversationSourceOwner } from '../aiFeatures/integration/cold
 import { t } from '../i18n';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { analysisSourceIdentity } from './analysisSourceIdentity';
+import { evidenceSourceKey } from './evidenceSourceCount';
 import { ConversationSources } from './ConversationSources';
+
+const noReferences: readonly EvidenceReference[] = [];
 
 /** Own this row's evidence display and immediately suppress confirmed stale report revisions. */
 export function useConversationMessageEvidence({
@@ -77,15 +80,27 @@ export function useConversationMessageEvidence({
   const withdrawn = message.savedCitationSourceCount === 0;
   // A live summary already owns these exact references below its body.
   // Keep independent conversation citations and their original opener.
-  const summarySourceKeys = new Set(
-    summary && !summary.archivedSectionCitations
-      ? summary.analysis.hypotheses.flatMap(section =>
-          [...section.supportingEvidence, ...section.contraryEvidence].map(
-            analysisSourceIdentity,
-          ),
-        )
-      : [],
-  );
+  const originalReferences = message.citations ?? noReferences;
+  const visibleReferences = useMemo(() => {
+    const summarySourceKeys = new Set(
+      summary && !summary.archivedSectionCitations
+        ? summary.analysis.hypotheses.flatMap(section =>
+            [...section.supportingEvidence, ...section.contraryEvidence].map(
+              analysisSourceIdentity,
+            ),
+          )
+        : [],
+    );
+    const seen = new Set<string>();
+    return originalReferences.filter(reference => {
+      if (summarySourceKeys.has(analysisSourceIdentity(reference)))
+        return false;
+      const key = evidenceSourceKey(reference);
+      if (key === undefined || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [originalReferences, summary]);
   const citations =
     showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
       <DailyReportConversationSourceLinks
@@ -103,10 +118,7 @@ export function useConversationMessageEvidence({
     ) : showCitations ? (
       <ConversationSources
         testIDPrefix={`rag-conversation-message-${message.id}`}
-        references={(message.citations ?? []).filter(
-          reference =>
-            !summarySourceKeys.has(analysisSourceIdentity(reference)),
-        )}
+        references={visibleReferences}
         archived={
           message.archivedCitationTarget && message.savedCitations
             ? { citations: message.savedCitations, open: openArchived }
