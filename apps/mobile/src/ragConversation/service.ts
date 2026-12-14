@@ -114,12 +114,14 @@ export async function runRagConversationTurn(
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
     const context = conversationWorkflowContext(options);
-    const scope = options.workflow.execution.allowedScope;
+    const scope = options.workflow.execution?.allowedScope;
     const requiresScopedLiterature =
       options.entryIntent === 'medical-literature' &&
+      Array.isArray(scope?.sourceKinds) &&
       scope.sourceKinds.length === 1 &&
       scope.sourceKinds[0] === 'external_medical' &&
-      scope.sourceIds?.length === 1 &&
+      Array.isArray(scope.sourceIds) &&
+      scope.sourceIds.length === 1 &&
       scope.sourceIds[0] === 'europe-pmc';
     const baseTask = conversationTaskForRequest(options);
     const task = requiresScopedLiterature

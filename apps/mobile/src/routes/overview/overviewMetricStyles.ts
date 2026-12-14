@@ -190,7 +190,7 @@ export const overviewMetricStyles = StyleSheet.create({
   },
   selectionMark: {
     alignItems: 'center',
-    borderRadius: appRadii.md,
+    borderRadius: appRadii.full,
     height: 24,
     justifyContent: 'center',
     width: 24,

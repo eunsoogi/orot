@@ -24,6 +24,11 @@ fail() {
 here="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 stage="$2"
 node_bin="$3"
+model_payload_policy="$here/local-model-artifact-policy.mjs"
+# Reuse the repository guard on tracked names before consulting staged inputs.
+if [[ "$1" == preflight ]]; then
+  (cd -- "$here/../.." && "$node_bin" "$model_payload_policy")
+fi
 identity="$EXPANDED_CODE_SIGN_IDENTITY"
 team="$DEVELOPMENT_TEAM"
 app_id="$PRODUCT_BUNDLE_IDENTIFIER"
@@ -102,6 +107,9 @@ receipt="$product/OrotLLGuidanceSignedRuntime.json"
 [[ -d "$product" && ! -L "$product" && ! -L "$embed" &&
   ! -e "$destination" && ! -L "$destination" && ! -e "$companion" && ! -L "$companion" && ! -e "$receipt" && ! -L "$receipt" ]] ||
   fail 'Archive destination already has a runtime or is not owned'
+
+# Scan only the owned build product, never the app's sandbox or downloaded files.
+"$node_bin" "$model_payload_policy" --app-bundle "$product"
 
 graph_receipt="$product/OrotTypedGraphMain.json"
 if [[ "$typed_product" == admission ]]; then
@@ -182,3 +190,6 @@ if [[ "$typed_product" == admission ]]; then
   [[ ! -e "$scratch/OrotTypedGraphMain.json" && -f "$graph_receipt" && ! -L "$graph_receipt" ]] ||
     fail 'Refusing to overwrite a typed Graph receipt'
 fi
+
+# Recheck the completed embed product before Xcode signs the enclosing app.
+"$node_bin" "$model_payload_policy" --app-bundle "$product"

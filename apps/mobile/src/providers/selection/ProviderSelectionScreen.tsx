@@ -22,7 +22,7 @@ import {
 import { resolveProviderSelection } from './providerSelection';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
-import type { ProviderSelection, ProviderSelectionOption } from './types';
+import type { ProviderSelectionOption } from './types';
 import { savedApiKeySelectionOption } from '../apiKey/apiKeySelectionOptions';
 import { calendarCapableOptions } from '../../calendarModelSettings/calendarCapableOptions';
 export default function ProviderSelectionScreen({

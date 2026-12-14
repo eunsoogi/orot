@@ -85,7 +85,9 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         if capacity == Int32(OrotLocalMedGemmaCapacityInsufficient) {
             // A later tap should verify the destination before asking for
             // another token; an earlier publication may now be visible.
-            if includesDownload { hooks.display(.recheck) }
+            if includesDownload {
+                hooks.display(.recheck)
+            }
             hooks.setStatus(includesDownload
                 ? String(localized: "About 9.5 GB of free space is needed before download and preparation. No download was started.")
                 : String(localized: "Preparation needs about 4.8 GB of additional free space. The downloaded file was kept."))
@@ -146,7 +148,9 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         guard let active, hooks.id(active.review) == id, !hooks.isRetired(active.review) else { return }
         // React may be removing this view while a native delegate result is queued.
         guard hooks.isCurrent(active.review) else {
-            if cancelExact(id) { hooks.display(.recheck) }
+            if cancelExact(id) {
+                hooks.display(.recheck)
+            }
             return
         }
         switch event {

@@ -12,8 +12,8 @@ RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSStri
                       token text : (NSString *)text resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cancelOrdinaryLocalText : (NSString *)correlation)
-RCT_EXTERN_METHOD(ordinaryStockFallbackAllowed : (RCTPromiseResolveBlock)resolve rejecter : (
-    RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(ordinaryStockFallbackAllowed : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(retireOrdinaryLocalModel : (BOOL)overrideCommitted resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 #endif

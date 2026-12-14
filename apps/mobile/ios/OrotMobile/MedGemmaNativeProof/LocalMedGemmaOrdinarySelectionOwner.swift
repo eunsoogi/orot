@@ -150,7 +150,7 @@ final class LocalMedGemmaOrdinarySelectionOwner: @unchecked Sendable {
 
         static var isAbsent: Bool {
             do {
-                _ = try FileManager.default.attributesOfItem(atPath: try url().path)
+                _ = try FileManager.default.attributesOfItem(atPath: url().path)
                 return false
             } catch {
                 return isMissing(error)
@@ -191,12 +191,12 @@ final class LocalMedGemmaOrdinarySelectionOwner: @unchecked Sendable {
         @MainActor
         @objc(ordinaryStockFallbackAllowed:rejecter:)
         func ordinaryStockFallbackAllowed(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
-            let available: Bool
-            if let (window, sceneSelection) = ordinarySceneSelection(),
-               LocalMedGemmaOrdinarySceneSelection.current(in: window) === sceneSelection {
-                available = !sceneSelection.hadChoice && Self.ordinaryStockFallbackIsAvailable
+            let available: Bool = if let (window, sceneSelection) = ordinarySceneSelection(),
+                                     LocalMedGemmaOrdinarySceneSelection.current(in: window) === sceneSelection
+            {
+                !sceneSelection.hadChoice && Self.ordinaryStockFallbackIsAvailable
             } else {
-                available = false
+                false
             }
             resolve(available)
         }

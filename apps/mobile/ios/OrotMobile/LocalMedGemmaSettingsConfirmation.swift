@@ -208,10 +208,7 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private func startPreparation(_ work: Review) {
-        accepted.startPreparation(work) {
-            let binding = work.context.binding
-            return localMedGemmaPrepareReceived(binding: binding)
-        }
+        accepted.startPreparation(work) { localMedGemmaPrepareReceived(binding: work.context.binding) }
     }
 
     private func release(_ work: Review) {
@@ -221,7 +218,9 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     private func retire(_ id: UUID, recheck: Bool = true) {
         finish(id, decision: nil, dismiss: true)
-        if accepted.cancelExact(id), recheck { display(.recheck) }
+        if accepted.cancelExact(id), recheck {
+            display(.recheck)
+        }
     }
 
     private func display(_ state: LocalPreparationState) {

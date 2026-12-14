@@ -227,6 +227,5 @@
             else { return .retired }
             return readBack ? .committed : .readbackFailed(attemptRevision)
         }
-
     }
 #endif
