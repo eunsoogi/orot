@@ -57,7 +57,10 @@ test('shows the measured quantity without an irrelevant original-display availab
   expect(visibleValue(sourceRepresentation)).toBeUndefined();
 });
 
-function transcriptSections(audioRange: { startMs: number; endMs: number }) {
+function transcriptSections(
+  audioRange: { startMs: number; endMs: number },
+  recordingDurationMs = 125000,
+) {
   const at = '2035-01-01T02:00:01.000Z';
   return presentEvidenceSource({
     sourceKind: 'personal_record',
@@ -72,7 +75,7 @@ function transcriptSections(audioRange: { startMs: number; endMs: number }) {
           revision: 1,
           text: '합성 전사 문장',
           language: 'ko-KR',
-          recordingDurationMs: 125000,
+          recordingDurationMs,
           audioRange,
           effectiveAt: at,
           recordedAt: at,
@@ -99,9 +102,9 @@ test('a transcript source shows its place in the recording and the recording as 
     expect.arrayContaining([
       {
         label: '녹음 구간',
-        value: '1:01–1:04',
+        value: '1:01–1:05',
         // Spoken in minutes and seconds, not as a clock time.
-        accessibilityLabel: '1분 1초부터 1분 4초까지',
+        accessibilityLabel: '1분 1초부터 1분 5초까지',
       },
       { label: '출처', value: '녹음' },
     ]),
@@ -110,12 +113,48 @@ test('a transcript source shows its place in the recording and the recording as 
 });
 
 test('a transcript range past one hour shows hours', () => {
-  const [section] = transcriptSections({ startMs: 3661000, endMs: 3725000 });
+  const [section] = transcriptSections(
+    { startMs: 3661000, endMs: 3725000 },
+    3725000,
+  );
   expect(section?.rows).toContainEqual({
     label: '녹음 구간',
     value: '1:01:01–1:02:05',
     accessibilityLabel: '1시간 1분 1초부터 1시간 2분 5초까지',
   });
+  expect(section?.rows).toContainEqual({
+    label: '녹음 길이',
+    value: '1시간 2분 5초',
+  });
+});
+
+test.each([
+  [3_599_999, '59:59', '59분 59초'],
+  [3_600_000, '1:00:00', '1시간'],
+] as const)(
+  'honors the exact hour boundary at %s ms',
+  (startMs, clock, spoken) => {
+    const [section] = transcriptSections(
+      { startMs, endMs: 3_601_000 },
+      3_601_000,
+    );
+    expect(section?.rows).toContainEqual({
+      label: '녹음 구간',
+      value: `${clock}–1:00:01`,
+      accessibilityLabel: `${spoken}부터 1시간 1초까지`,
+    });
+  },
+);
+
+test('an elapsed span rounds outwards; a known zero stays zero', () => {
+  const [section] = transcriptSections({ startMs: 5_025, endMs: 5_026 });
+  expect(section?.rows).toContainEqual({
+    label: '녹음 구간',
+    value: '0:05–0:06',
+    accessibilityLabel: '5초부터 6초까지',
+  });
+  expect(visibleValue(0, 'recordingDurationMs')).toBe('0초');
+  expect(visibleValue(undefined, 'recordingDurationMs')).toBeUndefined();
 });
 
 test('only a transcript segment gets a recording range row', () => {

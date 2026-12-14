@@ -9,6 +9,7 @@ import {
 import { useContext, useEffect, useRef } from 'react';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
@@ -72,8 +73,7 @@ export function AppointmentReminderDeliveryHost(
     };
     const dailyNavigationWake = createDailyReminderNavigationWake({
       isSettled: () => !controller.getSnapshot().isTransitioning,
-      // Wake the existing route and protection checks, not just startup evidence.
-      canWake: () => active,
+      canWake: () => active, // Use the existing route and protection checks.
       retry: () => drainDaily(),
     });
     const navigationDecisions = createReminderNavigationDecisions(
@@ -182,7 +182,7 @@ export function AppointmentReminderDeliveryHost(
     } catch {
       // Reconciliation exposes a missing bridge as an error, never a fake schedule.
     }
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state !== 'active') return;
       cleanups.conversation();
       if (conversationRestoreDeferred) {

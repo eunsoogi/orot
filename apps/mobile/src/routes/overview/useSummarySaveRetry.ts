@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { SummaryState } from './OverviewHealthSummaryResult';
 
 export type OverviewSummarySaveRetry = {
   readonly retry: () => void;
   readonly busy: boolean;
+  readonly accessDenied?: boolean;
+  readonly failed?: boolean;
 };
 
 /** Offer the same save retry Conversation shows for the newest unsaved
@@ -22,7 +25,9 @@ export function useSummarySaveRetry(
   canAct: () => boolean,
 ): OverviewSummarySaveRetry | undefined {
   const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState<string>();
   const mounted = useRef(true);
+  const pending = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -33,24 +38,48 @@ export function useSummarySaveRetry(
     state.status === 'unsaved' && state.key === latest.current.key
       ? latest.current.candidate?.id
       : undefined;
-  const find = useCallback(() => {
+  const findMessage = useCallback(() => {
     if (turnId === undefined) return;
     const { activeId, sessions } = store.getSnapshot();
     return sessions
       .find(session => session.id === activeId)
       ?.messages.find(
         message => message.retainedTurnId === turnId && message.healthSummary,
-      )?.retryHealthSummary;
+      );
   }, [store, turnId]);
+  const find = useCallback(
+    () => findMessage()?.retryHealthSummary,
+    [findMessage],
+  );
   const retry = useCallback(() => {
     const run = find();
-    if (!run || busy || !canAct()) return;
+    if (!run || pending.current || !canAct()) return;
+    pending.current = true;
     setBusy(true);
-    run()
+    setDenied(undefined);
+    // Check protection only for a new write. Recheck ownership after the probe.
+    Promise.resolve()
+      .then(() => conversationExecutionNative()?.protectedDataAvailable())
+      .catch(() => false)
+      .then(available => {
+        if (!mounted.current || !canAct() || find() !== run) return null;
+        if (available) return run();
+        setDenied(turnId);
+        return null;
+      })
       .catch(() => undefined)
       .finally(() => {
+        pending.current = false;
         if (mounted.current) setBusy(false);
       });
-  }, [busy, canAct, find]);
-  return find() ? { retry, busy } : undefined;
+  }, [canAct, find, turnId]);
+  const message = findMessage();
+  return message?.retryHealthSummary
+    ? {
+        retry,
+        busy,
+        accessDenied: denied === turnId,
+        failed: denied !== turnId && message.healthSummaryRetryFailed === true,
+      }
+    : undefined;
 }

@@ -1,3 +1,7 @@
+import {
+  readMedicalDocumentCatalog,
+  readMedicalDocumentForDisplay,
+} from './readMedicalDocumentForDisplay';
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
@@ -18,7 +22,6 @@ import {
   trackStagedMedicalDocument,
 } from './medicalDocumentLifecycle';
 import {
-  compareMedicalDocumentEvidenceSpans,
   makeMedicalDocumentEvidenceSpans,
   makeMedicalDocumentSourceRecord,
 } from './medicalDocumentImportRecords';
@@ -39,8 +42,13 @@ export interface SavedMedicalDocument extends MedicalDocumentSourceRecord {
 }
 
 export interface MedicalDocumentImportService {
-  listDocuments(): Promise<MedicalDocumentSourceRecord[]>;
-  getDocument(sourceId: string): Promise<SavedMedicalDocument | null>;
+  listDocuments(
+    selected?: () => boolean,
+  ): Promise<MedicalDocumentSourceRecord[]>;
+  getDocument(
+    sourceId: string,
+    selected?: () => boolean,
+  ): Promise<SavedMedicalDocument | null>;
   selectDocument(
     source?: 'files' | 'photos',
   ): Promise<StagedMedicalDocument | null>;
@@ -51,6 +59,7 @@ export interface MedicalDocumentImportService {
 }
 
 export interface MedicalDocumentImportDependencies {
+  isCurrentRepository?: (records: RecordRepository) => boolean;
   readonly loadRepository?: () => Promise<RecordRepository>;
   readonly retainedConversationSourceIds?: () => Promise<readonly string[]>;
   readonly fileDeletion?: MedicalDocumentFileDeletion;
@@ -90,29 +99,20 @@ export function createMedicalDocumentImportService(
   const possiblyCommitted = new Set<string>();
 
   return {
-    async listDocuments() {
-      const repository = await getRepository();
-      return (await repository.list('source_record'))
-        .filter(
-          (source): source is MedicalDocumentSourceRecord =>
-            source.sourceKind === 'medical_document',
-        )
-        .sort(
-          (left, right) =>
-            right.ingestedAt.localeCompare(left.ingestedAt) ||
-            left.id.localeCompare(right.id),
-        );
-    },
-    async getDocument(sourceId) {
-      const repository = await getRepository();
-      const source = await repository.sourceRecords.get(sourceId);
-      if (!source || source.sourceKind !== 'medical_document') return null;
-      const evidenceSpans =
-        await repository.evidenceSpans.listForSourceRecord(sourceId);
-      // The repository orders by identity; this view restores source page/offset order.
-      evidenceSpans.sort(compareMedicalDocumentEvidenceSpans);
-      return { ...source, evidenceSpans };
-    },
+    listDocuments: selected =>
+      readMedicalDocumentCatalog(
+        getRepository,
+        selected,
+        dependencies.isCurrentRepository,
+        !dependencies.loadRepository,
+      ),
+    getDocument: (sourceId, selected) =>
+      readMedicalDocumentForDisplay(
+        getRepository,
+        sourceId,
+        selected,
+        dependencies.isCurrentRepository,
+      ),
     async selectDocument(selectionSource = 'files') {
       // Bind the database snapshot and picker call to one lifecycle epoch.
       const generation = currentMedicalDocumentGeneration();

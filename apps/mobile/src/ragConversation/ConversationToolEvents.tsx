@@ -112,6 +112,10 @@ function ConversationToolEventDisclosure({
             onOpenSource={onOpenSource}
             resolveToolSource={resolveToolSource}
             sessionId={sessionId}
+            sourceStyle={[
+              styles.toolEventSource,
+              styles.toolEventSourceWithoutOutline,
+            ]}
           />
         </View>
       ) : null}

@@ -1,17 +1,16 @@
-import { createManualHistoryRepository } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import {
-  openLocalAgentMemoryDatabase,
-  openLocalStorage,
-} from '../../storage/secureDatabase';
+import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
 import { SqlCipherRagEmbeddingStorage } from '../../storage/ragEmbeddingStorage';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../storage/secureDatabase', () => ({
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
   openLocalStorage: jest.fn(),
 }));
@@ -31,13 +30,9 @@ test.each(['stale', 'current'] as const)(
     AppState.currentState = 'active';
     const f = await healthContextFixture();
     try {
-      const repository = createManualHistoryRepository(f.database);
-      jest
-        .mocked(openLocalStorage)
-        .mockResolvedValue({ manualHistory: repository } as Awaited<
-          ReturnType<typeof openLocalStorage>
-        >);
-      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
+      const storage = createRecordRepository(f.database);
+      mockManualHistoryScreenOwner(f.database, storage);
+      const repository = storage.manualHistory;
       const original = await repository.create({
         kind: 'note',
         title: 'Synthetic original',

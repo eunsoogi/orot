@@ -3,7 +3,7 @@ export type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 import type { LocalActionRecoveryLifecycle } from './localActionRecoveryLifecycle';
 import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
-import type { TaskResultValidation } from './taskResultValidation';
+import type { TaskResultValidator } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
 import type { MultiAgentPhase } from './actionContracts';
 export type { MultiAgentPhase } from './actionContracts';
@@ -121,15 +121,15 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   correctionInstructionForInvalidResult?(reason: string): string | undefined;
   /** One correction for closed envelope-shape or citation-binding failures; shares the result-correction budget. */
   correctionInstructionForInvalidEnvelope?(reason: string): string | undefined;
-  validateResult(value: JsonValue, input: TaskResponderInput): TaskResultValidation<TResult>;
+  validateResult: TaskResultValidator<TResult, TaskResponderInput>;
 }
 export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   extends EvidenceRestoration, LocalActionRecoveryLifecycle {
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
-  /** Optional closed coverage codes; excluded from task and checkpoint identity. */
+  /** Optional closed codes and content-free timings; excluded from task and checkpoint identity. */
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
-  /** Optional content-free timings; no request, response or identity is exposed. */
+  readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */
   readonly decodedPropertyProbe?: import('./taskResponseDecoding').DecodedPropertyProbe;

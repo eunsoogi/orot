@@ -17,6 +17,7 @@ export interface FirstRunRestoreAction {
   variant?: 'primary' | 'secondary' | 'text';
   busy?: boolean;
   accessibilityLabel?: string;
+  accessibilityRole?: 'link';
 }
 
 type TextRef = ComponentRef<typeof Text>;
@@ -115,6 +116,7 @@ export function FirstRunRestoreScreen({
             title={action.title}
             busy={action.busy}
             accessibilityLabel={action.accessibilityLabel}
+            accessibilityRole={action.accessibilityRole}
             onPress={action.onPress}
           />
         ))}

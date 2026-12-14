@@ -8,7 +8,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppButton } from '../layout/AppButton';
-import { appColors } from '../layout/appColors';
+import { settingsListColors } from '../routes/settingsListColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { t } from '../i18n';
@@ -178,7 +178,10 @@ export function HealthRecordsLibraryScreen({
                   filterRightBleed={menuEdge.rightBleed}
                 />
               }
-              ItemSeparatorComponent={CategoryDivider}
+              ListHeaderComponentStyle={styles.listHeader}
+              ItemSeparatorComponent={
+                selectedCategory === 'all' ? CategoryDivider : undefined
+              }
               renderItem={({ item: category }) =>
                 category === 'medications' ? (
                   <HealthRecordsMedicationCategoryCard
@@ -217,19 +220,29 @@ const libraryGutter = 20;
 const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 0 },
   container: {
-    gap: appSpacing.lg,
     // The library title starts at the shared Settings page gutter.
     paddingHorizontal: libraryGutter,
     paddingTop: pageHeadingStyles.inset.paddingTop,
     paddingBottom: appSpacing.bottom,
   },
+  listHeader: { marginBottom: appSpacing.lg },
   divider: {
-    borderTopColor: appColors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    // FlatList puts the separator inside the preceding cell, so own both gaps.
+    marginVertical: appSpacing.sm,
+    backgroundColor: settingsListColors.separator,
+    height: StyleSheet.hairlineWidth,
   },
 });
 
 /** A static separator keeps virtualized row identity stable during refresh. */
 function CategoryDivider() {
-  return <View style={styles.divider} />;
+  return (
+    <View
+      testID="health-record-category-divider"
+      style={styles.divider}
+      pointerEvents="none"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
 }

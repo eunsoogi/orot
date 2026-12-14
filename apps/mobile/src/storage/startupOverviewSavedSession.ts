@@ -3,6 +3,7 @@ import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { awaitIndependentReadSettlementResult } from './protectedReadEpoch';
+import { sharedDatabaseReadSection } from './exclusiveDatabaseSection';
 import { subscribeConversationVisibility } from './conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
@@ -28,12 +29,14 @@ const projection = `SELECT s.id, s.version, g.generation
   WHERE m.singleton=1 AND s.hidden=0
   AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
 
-async function exactSession(tx: SqlExecutor) {
+async function exactSession(tx: SqlExecutor, current: () => boolean) {
+  if (!current()) return undefined;
   // The pointer table is created with the first saved conversation. Before
   // that, the archive verifiably has no session and so no saved report.
   const pointer = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_active_model'",
   );
+  if (!current()) return undefined;
   if (!pointer.rows.length) return null;
   const { rows } = await tx.execute(projection);
   if (!rows.length) return null;
@@ -185,10 +188,14 @@ export async function readStartupOverviewSavedSession({
     // The sealed local archive supplies display authority. The mutation
     // witness retires this lease on provider edits, but a Keychain credential
     // read neither scopes the projection nor authorizes viewing a saved report.
+    // Hold one ordinary read admission for both dependent statements. A
+    // queued unrelated writer must not split the catalog and pointer lookup.
+    const read = sharedDatabaseReadSection(database);
+    if (!read) return unavailable;
     const lease = await observeColdOverview(
       'savedReports',
       'projection',
-      () => exactSession(database),
+      () => read(executor => exactSession(executor, current)),
       value =>
         value === undefined
           ? 'unavailable'

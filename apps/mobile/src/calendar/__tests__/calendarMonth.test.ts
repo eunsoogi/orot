@@ -65,6 +65,17 @@ describe('calendar month date model', () => {
     });
   });
 
+  it('keeps the exclusive end and civil dates across a DST jump', () => {
+    const visit = event(
+      '2026-03-08T04:30:00.000Z',
+      '2026-03-09T04:00:00.000Z',
+      { timeZoneIdentifier: 'America/New_York' },
+    );
+    const expected = { startDay: '2026-03-07', endDay: '2026-03-08' };
+    expect(calendarEventDayRange(visit)).toEqual(expected);
+    expect(calendarEventDayRange(visit)).toEqual(expected);
+  });
+
   it('builds adjacent month cells across the year boundary', () => {
     const december = calendarMonthGrid(2035, 11);
 

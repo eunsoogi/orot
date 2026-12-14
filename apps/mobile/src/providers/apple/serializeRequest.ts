@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
 } from '@orot/model-runtime';
 import { compileResponseSchema, type AppleNativeRequest } from './schema';
+import { readCanonicalHealthPromptWitness } from '../canonicalHealthPromptWitness';
 import { compactAppleEvidenceMessage } from './compactEvidenceMessage';
 import { createCompactSchemaNames } from './compactSchemaNames';
 
@@ -58,7 +59,10 @@ export function serializeAppleRequest(
       message.role +
         ': ' +
         (message.role === 'user'
-          ? compactAppleEvidenceMessage(content)
+          ? compactAppleEvidenceMessage(
+              content,
+              readCanonicalHealthPromptWitness(message),
+            )
           : content),
     );
     if (message.role === 'assistant' && message.toolCalls?.length) {
@@ -86,6 +90,11 @@ export function serializeAppleRequest(
     }
     names.add(tool.name);
   }
+  // The SDK gets these same descriptions from its registered Tools. Guided
+  // compatibility still needs the full textual inventory in its instructions.
+  const nativeToolInstructions = tools.length
+    ? instructions.join('\n\n')
+    : undefined;
   if (tools.length) {
     instructions.push(
       [
@@ -113,6 +122,7 @@ export function serializeAppleRequest(
           : 'text';
   return {
     instructions: instructions.join('\n\n'),
+    ...(nativeToolInstructions === undefined ? {} : { nativeToolInstructions }),
     prompt: conversation.join('\n'),
     mode,
     schema: compileResponseSchema(

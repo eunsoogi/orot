@@ -1,0 +1,197 @@
+import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { readCatalog } from './catalog';
+import {
+  recentLegacySummaryRevision,
+  verifyRecentLegacySummaryRevision,
+} from './recentLegacySummaryRevision';
+import { stampRecentVisitRows, visibleVisitVersion } from './recentVisitStamp';
+import {
+  recentConversationTapRevision,
+  verifyRecentConversationTapRevision,
+  type RecentConversationTapRevision,
+} from './recentConversationTapRevision';
+import {
+  bindCatalogRowOwner,
+  bindRecentRemovalSelection,
+  bindSelectedRecentSummary,
+  recentSummaryStamp,
+} from './catalogRowOwner';
+import type { RecentMaterialReadyLease } from './certifiedRecentMaterialPage';
+import type { RecentMaterialRow } from './catalog';
+import type { GeneratedReportRow } from './types';
+
+const certificates = new WeakMap<
+  object,
+  Readonly<{
+    lease: RecentMaterialReadyLease;
+    row: GeneratedReportRow;
+    stamp?: string;
+    legacy?: NonNullable<ReturnType<typeof recentLegacySummaryRevision>>;
+    conversationRevision?: RecentConversationTapRevision;
+  }>
+>();
+
+/** A retained row can outlive its tab epoch. Reopen only from the same DB
+ * with the exact per-kind revision captured in its producing snapshot. */
+export function bindRecentSummaryTap(
+  row: RecentMaterialRow,
+  lease: RecentMaterialReadyLease,
+) {
+  if (row.origin === 'conversation') {
+    // Even missing metadata must not fall back to a new ID/time lookup.
+    certificates.set(row, {
+      lease,
+      row,
+      conversationRevision: recentConversationTapRevision(row),
+    });
+    return;
+  }
+  const stamp = recentSummaryStamp(row);
+  const legacy =
+    row.origin === 'summary' ? recentLegacySummaryRevision(row) : undefined;
+  if (
+    (row.origin === 'summary' && (stamp || legacy)) ||
+    (row.origin === 'visit' && stamp)
+  )
+    certificates.set(row, { lease, row, stamp, legacy });
+}
+
+export function reopenCertifiedRecentSummary<Row extends object>(
+  displayed: Row,
+  current: () => boolean,
+): Promise<Row | undefined> | undefined {
+  const certificate = certificates.get(displayed);
+  if (!certificate) return;
+  const conversation = certificate.row.origin === 'conversation';
+  if (conversation && !certificate.conversationRevision)
+    return Promise.resolve(undefined);
+  // Summary and Visit preserve their existing compatibility branch. An
+  // attested Conversation tap must never fall back to ID/time-only lookup.
+  const confirm = bindLocalProtectedDataGeneration();
+  if (!confirm) return conversation ? Promise.resolve(undefined) : undefined;
+  return open(displayed, certificate, current, confirm);
+}
+
+async function open<Row extends object>(
+  displayed: Row,
+  {
+    lease,
+    row,
+    stamp,
+    legacy,
+    conversationRevision,
+  }: NonNullable<ReturnType<typeof certificates.get>>,
+  current: () => boolean,
+  confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
+): Promise<Row | undefined> {
+  let removalVersion: string | undefined;
+  const verify = async (active: () => boolean, offerRemoval = false) => {
+    const owns = () => active() && lease.isCurrent();
+    if (!owns() || !(await confirm()) || !owns()) return false;
+    let matched = false;
+    try {
+      await lease.database.transaction(async tx => {
+        if (!owns()) return;
+        const scoped: Pick<typeof tx, 'execute'> = {
+          execute(sql, binds) {
+            if (!owns()) throw new Error('The report tap owner retired.');
+            return tx.execute(sql, binds);
+          },
+        };
+        if (row.origin === 'conversation') {
+          matched =
+            conversationRevision !== undefined &&
+            (await verifyRecentConversationTapRevision(
+              scoped,
+              row,
+              conversationRevision,
+              owns,
+            ));
+          if (offerRemoval && matched && conversationRevision) {
+            const { session, version, generation } = conversationRevision;
+            const [candidate] = await readCatalog(
+              scoped,
+              undefined,
+              false,
+              undefined,
+              1,
+              { exact: row, forRemoval: true },
+            ).catch(() => []);
+            if (
+              candidate?.origin === 'conversation' &&
+              !candidate.unavailable &&
+              candidate.removalVersion ===
+                JSON.stringify([session, version, generation])
+            )
+              removalVersion = candidate.removalVersion;
+          }
+          return;
+        }
+        const [found] = await readCatalog(
+          scoped,
+          undefined,
+          true,
+          undefined,
+          1,
+          { exact: row },
+        );
+        if (found?.origin === 'visit')
+          await stampRecentVisitRows(scoped, [found]);
+        matched =
+          found?.origin === row.origin &&
+          found.key === row.key &&
+          found.id === row.id &&
+          found.kind === row.kind &&
+          found.createdAt === row.createdAt &&
+          !found.unavailable &&
+          (legacy
+            ? found.origin === 'summary' &&
+              (await verifyRecentLegacySummaryRevision(scoped, found, legacy))
+            : recentSummaryStamp(found) === stamp);
+        if (!offerRemoval || !matched || legacy || !stamp) return;
+        // Reuse the actual exact catalog removal projection. This is distinct
+        // from the feed read witness, even when their revision strings match.
+        const [removable] = await readCatalog(
+          scoped,
+          undefined,
+          false,
+          undefined,
+          1,
+          {
+            exact: row,
+            forRemoval: true,
+          },
+        ).catch(() => []);
+        if (
+          removable?.origin === row.origin &&
+          removable.kind === row.kind &&
+          removable.key === row.key &&
+          removable.id === row.id &&
+          removable.createdAt === row.createdAt &&
+          !removable.unavailable &&
+          removable.removalVersion &&
+          (row.origin === 'visit'
+            ? removable.removalVersion === visibleVisitVersion(found!)
+            : removable.removalVersion === stamp)
+        )
+          removalVersion = removable.removalVersion;
+      });
+    } catch {
+      return false;
+    }
+    return matched && owns() && (await confirm()) && owns();
+  };
+  if (!(await verify(current, true)) || !current()) return;
+  const selected = { ...displayed };
+  bindCatalogRowOwner(selected, lease.isCurrent);
+  bindSelectedRecentSummary(selected, { database: lease.database, verify });
+  if (removalVersion)
+    bindRecentRemovalSelection(selected, {
+      version: removalVersion,
+      confirmNative: confirm,
+      // Visit membership is independently versioned by the catalog. Its
+      // policy and wipe stamp must also survive through the write transaction.
+      visitStamp: row.origin === 'visit' ? stamp : undefined,
+    });
+  return selected;
+}

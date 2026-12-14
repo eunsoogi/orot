@@ -102,7 +102,7 @@ test('the same canonical report template renders before and after restoring a du
       />,
     );
     const assertSameTemplate = (scope: ReturnType<typeof within>) => {
-      expect(scope.getByRole('header', { name: template.title })).toBeTruthy();
+      expect(scope.getByRole('header', { name: '질병 가능성' })).toBeTruthy();
       for (const [index, heading] of template.sections.entries()) {
         expect(scope.getByText(heading)).toBeTruthy();
         expect(scope.getByText(body[index]!)).toBeTruthy();
@@ -123,11 +123,11 @@ test('the same canonical report template renders before and after restoring a du
       });
       // The malformed same-title Markdown must not acquire a second report header.
       assertSameTemplate(cold);
-      expect(
-        cold.getAllByRole('header', { name: template.title }),
-      ).toHaveLength(1);
+      expect(cold.getAllByRole('header', { name: '질병 가능성' })).toHaveLength(
+        1,
+      );
       expect(cold.getByText(fake)).toBeTruthy();
-      expect(cold.getByRole('header', { name: dailyTitle })).toBeTruthy();
+      expect(cold.getByRole('header', { name: '일일 요약' })).toBeTruthy();
       expect(cold.getByText(dailySection)).toBeTruthy();
       expect(cold.queryByText(daily)).toBeNull();
       expect(cold.queryByTestId(/-citation-0$/)).toBeTruthy();
@@ -169,7 +169,7 @@ test('the same canonical report template renders before and after restoring a du
     try {
       assertSameTemplate(browser);
       expect(
-        browser.getAllByRole('header', { name: template.title }),
+        browser.getAllByRole('header', { name: '질병 가능성' }),
       ).toHaveLength(1);
       expect(
         browser.queryByText(t('records.generatedConversationMaterials')),

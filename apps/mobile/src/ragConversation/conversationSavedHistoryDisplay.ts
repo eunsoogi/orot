@@ -34,6 +34,7 @@ export type SavedHistoryDisplayRow = {
       readonly savedCitationSourceCount?: number;
       readonly steeringInstructions?: DisplayMessage['steeringInstructions'];
     })
+  | { readonly kind: 'authored'; readonly question: string }
   | {
       readonly kind: 'opening';
       readonly question: string;
@@ -157,7 +158,9 @@ export function savedHistoryTranscript(
         !directPhoto
           ? { savedPossibilityNarrative: true as const }
           : {}),
-        ...(row.kind !== 'interrupted' && row.initialResponse
+        ...(row.kind !== 'interrupted' &&
+        row.kind !== 'authored' &&
+        row.initialResponse
           ? { initialResponse: row.initialResponse }
           : {}),
         ...(activity ? { activity } : {}),

@@ -40,8 +40,7 @@ const regenerate =
   '일일 요약 다시 만들어 줘. 오늘 심박수 기록 위주로 정리해 줘';
 const aboutWidget = '일일 요약 위젯은 어떤 기록을 보고 만들어?';
 const ordinaryAnswer = '오늘 저장된 건강 기록을 확인해요.';
-const overviewTakeaway =
-  /오늘 심박수 기록에서 먼저 살펴볼 신호는 찾지 못했어요/;
+const overviewTakeaway = '기록된 심박수 측정값은 72 회/분이에요.';
 const body = 'overview-artifact-daily-report-body';
 
 /** Only the At a Glance root's own Daily Report widget is mounted. */

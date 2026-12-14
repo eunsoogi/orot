@@ -132,9 +132,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       let armed = false;
       let unsettledReads = 0;
       const original = f.generate.getMockImplementation();
-      if (fault !== 'clean' && !original)
-        throw new Error('Missing synthetic provider');
-      if (fault !== 'clean' && original) {
+      if (fault !== 'clean') {
+        if (!original) throw new Error('Missing synthetic provider');
         let finishedProviderCalls = 0;
         f.generate.mockImplementation(async (...args) => {
           const answer = await original.apply(f.model, args);
@@ -199,10 +198,11 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         sourceId: before.runId,
         locator: { type: 'daily_report', view: 'overview_daily_report' },
       });
-      expect(screen.getByText(/평소 기록과 비교하지 않아/)).toBeOnTheScreen();
+      const takeaway = '기록된 심박수 측정값은 72 회/분이에요.';
+      expect(screen.getByText(takeaway)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
       expect(JSON.parse(item.content).sections[0]).toMatchObject({
-        summary: expect.stringMatching(/평소 기록과 비교하지 않아/),
+        summary: takeaway,
         supportingSources: [],
       });
       expect(f.generate).toHaveBeenCalledTimes(modelCalls);

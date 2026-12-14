@@ -16,6 +16,7 @@ import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
 import { requireSelectedAi } from './provider';
+import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 import { bindHealthContextTool } from './bindHealthContextTool';
 import { evidenceConsentScope } from './evidenceConsentScope';
 import { createConversationDocumentTool } from './conversationDocumentTool';
@@ -156,7 +157,12 @@ export function executionOptions(input: {
           input.typedHeartRateDispatch,
         )
       : input.selected.provider,
-    tools: input.tools,
+    // This is the guided text workflow; Live consumes the original raw tool bundle.
+    tools:
+      input.consentPurpose !== 'symptom_summary' &&
+      input.selected.provider.capabilities.nativeToolIntegerMinimum === true
+        ? input.tools.map(withNativeHealthDayMinimum)
+        : input.tools,
     consent: input.consent,
     revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };

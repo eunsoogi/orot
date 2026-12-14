@@ -1,3 +1,5 @@
+import type { AggregateSyncStatusOrder } from './aggregateSyncStatusOrder';
+import { commitAutoSyncSelection } from './autoSyncSelectionRevision';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
@@ -49,15 +51,17 @@ export async function saveHealthKitAutoSyncSelection(
   now: () => string,
 ): Promise<void> {
   const selection = new Set(selected);
-  await repository.transaction(async writer => {
-    for (const feature of healthKitAutoSyncFeatures) {
-      await writer.putSyncCheckpoint({
-        key: healthKitAutoSyncCheckpointKey(feature),
-        value: selection.has(feature) ? 'requested' : 'disabled',
-        updatedAt: now(),
-      });
-    }
-  });
+  await commitAutoSyncSelection(repository, () =>
+    repository.transaction(async writer => {
+      for (const feature of healthKitAutoSyncFeatures) {
+        await writer.putSyncCheckpoint({
+          key: healthKitAutoSyncCheckpointKey(feature),
+          value: selection.has(feature) ? 'requested' : 'disabled',
+          updatedAt: now(),
+        });
+      }
+    }),
+  );
 }
 
 /** Keeps the latest aggregate refresh state for Settings without storing record data. */
@@ -65,16 +69,24 @@ export async function saveHealthKitAutoSyncStatus(
   repository: Pick<RecordRepository, 'transaction'>,
   status: HealthKitAutoSyncStatus,
   now: () => string,
+  current: () => boolean = () => true,
+  order?: AggregateSyncStatusOrder,
 ): Promise<void> {
-  if (await trySaveHealthKitRefreshStatus(repository, status, now)) return;
+  if (!current()) throw new Error('HealthKit status owner expired.');
+  if (
+    await trySaveHealthKitRefreshStatus(repository, status, now, current, order)
+  )
+    return;
   try {
-    await repository.transaction(writer =>
-      writer.putSyncCheckpoint({
+    await repository.transaction(async writer => {
+      if (!current()) throw new Error('HealthKit status owner expired.');
+      await writer.putSyncCheckpoint({
         key: healthKitAutoSyncStatusCheckpointKey,
         value: status,
         updatedAt: now(),
-      }),
-    );
+      });
+      if (!current()) throw new Error('HealthKit status owner expired.');
+    });
   } catch (error) {
     reportHealthImportDiagnostic('status_write_repository');
     throw error;
@@ -103,11 +115,13 @@ export async function rememberHealthKitAutoSyncRequest(
   feature: HealthKitAutoSyncFeature,
   now: () => string,
 ): Promise<void> {
-  await repository.transaction(writer =>
-    writer.putSyncCheckpoint({
-      key: healthKitAutoSyncCheckpointKey(feature),
-      value: 'requested',
-      updatedAt: now(),
-    }),
+  await commitAutoSyncSelection(repository, () =>
+    repository.transaction(writer =>
+      writer.putSyncCheckpoint({
+        key: healthKitAutoSyncCheckpointKey(feature),
+        value: 'requested',
+        updatedAt: now(),
+      }),
+    ),
   );
 }

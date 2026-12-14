@@ -17,9 +17,11 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreOffer,
 } from '../backup/iCloudBackupRestoreNative';
-import type {
-  ICloudBackupRestoreOptions,
-  ICloudBackupRestoreStage,
+import {
+  assertSupportedRestoreSchema,
+  needsNewerRestoreSchema,
+  type ICloudBackupRestoreOptions,
+  type ICloudBackupRestoreStage,
 } from '../backup/iCloudBackupRestore';
 
 export type FirstRunRestoreStep =
@@ -103,6 +105,7 @@ export function useFirstRunRestore(
       busy.current = true;
       cancelled.current = false;
       try {
+        assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
         const network = await chooseRestoreNetwork(deps.native, offer);
@@ -173,17 +176,24 @@ export function useFirstRunRestore(
      * holds the restore, stays busy until done, and says each missing result
      * once; automatic checks stay silent. */
     checkKey: (offer: ICloudBackupRestoreOffer) => {
-      if (!deps || checkingKey) return;
+      const waiting = current.current;
+      if (
+        !deps ||
+        checkingKey ||
+        waiting.kind !== 'keyWaiting' ||
+        waiting.offer !== offer
+      )
+        return;
       setCheckingKey(true);
       hasRestoreKey(deps.native, offer.keyID)
         .then(async arrived => {
+          // Polling may have resumed the restore during this manual check.
+          if (!active.current || current.current !== waiting) return;
           if (arrived) return restore(offer);
+          show({ kind: 'keyWaiting', offer, stillMissing: true });
           AccessibilityInfo.announceForAccessibility(
             t('restore.key.waiting.stillMissing'),
           );
-          const now = current.current;
-          if (now.kind === 'keyWaiting' && now.offer === offer)
-            show({ kind: 'keyWaiting', offer, stillMissing: true });
         })
         .catch(() => undefined)
         .finally(() => active.current && setCheckingKey(false));
@@ -197,6 +207,15 @@ export function useFirstRunRestore(
       cancelled.current = true;
       show({ ...now, cancelling: true });
       deps?.native.cancelRestore?.().catch(() => undefined);
+    },
+    // Alert callbacks must see a newer lookup result even before React rerenders.
+    needsReinstallWarning: () => {
+      const now = current.current;
+      return (
+        (now.kind === 'found' &&
+          needsNewerRestoreSchema(now.offer.schemaVersion)) ||
+        (now.kind === 'failed' && now.code === 'newerSchema')
+      );
     },
     proceed: () => show({ kind: 'done' }),
   };

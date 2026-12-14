@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type { ProtectedReadEpoch } from './protectedReadLease';
 
 type SettlementBoundary =
@@ -19,9 +19,8 @@ export function markSettlementFailure(
       : 'native_unconfirmed';
   owner.unsettledFailure = true;
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled === true)
-      sink.report('storage_settlement', stage, outcome);
+    const sink = readProviderDiagnosticsBridge();
+    if (sink !== undefined) sink.report('storage_settlement', stage, outcome);
   } catch {
     // Optional diagnostics never alter the owner's protection.
   }
@@ -42,8 +41,8 @@ export function clearSettlementFailure(owner: ProtectedReadEpoch) {
     return false;
   owner.unsettledFailure = false;
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled === true)
+    const sink = readProviderDiagnosticsBridge();
+    if (sink !== undefined)
       sink.report('storage_settlement', 'writer_generic', 'recovered');
   } catch {
     // Optional diagnostics never alter the owner's protection.

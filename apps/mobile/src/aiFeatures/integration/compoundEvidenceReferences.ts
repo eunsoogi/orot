@@ -1,3 +1,4 @@
+import { EvidenceSpanLocatorSchema } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -33,8 +34,12 @@ export function compoundEvidenceReferences(
         value.effectiveTime === null || typeof value.effectiveTime === 'string'
       ) ||
       !object(value.locator) ||
-      !['local_record', 'structured_record'].includes(
-        String(value.locator.kind),
+      !(
+        ['local_record', 'structured_record'].includes(
+          String(value.locator.kind),
+        ) ||
+        (value.locator.kind === 'audio_time_range' &&
+          EvidenceSpanLocatorSchema.safeParse(value.locator).success)
       )
     )
       return undefined;

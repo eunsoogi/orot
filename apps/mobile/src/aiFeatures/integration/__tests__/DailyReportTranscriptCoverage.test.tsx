@@ -60,7 +60,7 @@ test.each([
   'a day with some included transcripts is partly included: %s',
   async (codes, reason) => {
     const view = await transcriptCard(codes, 3);
-    expect(view.getByText('일부만 포함')).toBeTruthy();
+    expect(view.queryByText('일부만 포함')).toBeNull();
     expect(view.queryByText('반영 안 됨')).toBeNull();
     await fireEvent.press(
       view.getByLabelText('녹음 전사: 제한과 확인 시각 보기'),
@@ -109,7 +109,7 @@ test('the transcript observation line names the recording as its source', () => 
     sources,
   );
   expect(fact!.text).toMatch(
-    /^녹음 전사 \(녹음 1:01–1:04 구간\): 합성 전사 문장 · 시각: .+ · 출처: 녹음 \(파생 기록\)$/,
+    /^녹음 전사 \(녹음 1분 1초부터 1분 5초까지\): 합성 전사 문장 · 시각: .+ · 출처: 녹음 \(파생 기록\)$/,
   );
   expect(fact!.text).not.toContain('Apple Speech');
 });

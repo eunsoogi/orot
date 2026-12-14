@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
@@ -43,7 +44,7 @@ export function createSettingsPermissionContinuation({
     finish(false);
     end();
   };
-  const phase = AppState.addEventListener('change', state => {
+  const phase = subscribeToAppStateChanges(state => {
     if (!routeCurrent() || (state !== 'active' && state !== 'inactive'))
       retire(state === 'background' && routeCurrent());
     else if (state === 'active' && waiting) finish(!retired && canContinue());

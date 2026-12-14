@@ -125,7 +125,7 @@ test('a sleep-overlap-only summary still offers a next-day check', async () => {
     stage('awake', 'awake', '01:00', '02:00'),
   ]);
   expect(claims[0]?.text).toBe(
-    '같은 기기의 수면 기록에서 깨어 있음과 수면 구간이 겹쳐, 오늘 수면 시간은 확정하지 않았어요.',
+    '한 출처의 수면 기록에서 깨어 있음과 수면 구간이 겹쳐, 오늘 수면 시간은 확정하지 않았어요.',
   );
   expect(claims.map(item => item.text).join(' ')).not.toMatch(
     /출처 1|UTC|보고서 구간/,
@@ -133,21 +133,56 @@ test('a sleep-overlap-only summary still offers a next-day check', async () => {
   const follow = claims.filter(item => item.focus === 'follow_up');
   expect(follow.length).toBeGreaterThanOrEqual(1);
   expect(follow.length).toBeLessThanOrEqual(3);
+  expect(follow[0]?.text).toContain('같은 출처의 수면 기록');
   expect(follow[0]?.text).toContain('구간이 다시 겹치는지 확인');
   expect(ids(follow[0]!)).toEqual(expect.arrayContaining(['asleep', 'awake']));
 });
 
-test('a sleep-only day checks its own recorded intervals tomorrow', async () => {
+test('a sleep-only day leads with its recorded intervals once', async () => {
   const claims = await reopenedDailySummary([
     stage('asleep', 'asleepCore', '00:00', '04:12'),
   ]);
-  const follow = of(claims, 'follow_up');
-  expect(follow).toEqual([
-    {
-      focus: 'follow_up',
-      text: '내일 아침 수면 기록에 잠든 때부터 깬 때까지 빠진 구간이 없는지 확인해 보세요. 오늘 수면 시간은 기록된 구간만 합친 값이에요.',
-      sourceReferences: [{ source: 'health_observation', recordId: 'asleep' }],
-    },
+  expect(claims.map(item => item.focus)).toEqual(['takeaway']);
+  expect(claims[0]?.text).toContain('기록된 수면 시간은 4시간 12분');
+  expect(claims[0]?.text).not.toMatch(
+    /체중|혈압|평소와 비교할 수 있는 측정이 없어/,
+  );
+  expect(claims[0]?.sourceReferences).toEqual([
+    { source: 'health_observation', recordId: 'asleep' },
   ]);
-  expect(follow[0]?.text).not.toMatch(/체중|혈압/);
 });
+
+test.each([true, false])(
+  'only overlapping rows in the same source use its reported device model (%s)',
+  async sameSource => {
+    const rows = [
+      stage('asleep', 'asleepCore', '00:00', '04:00'),
+      stage('awake', 'awake', '01:00', '02:00'),
+    ].map((row, index) => ({
+      ...row,
+      provenance: {
+        ...row.provenance,
+        source: {
+          system: 'healthkit',
+          sourceIdentifier:
+            sameSource || index === 0 ? 'synthetic-watch' : 'synthetic-other',
+          device: { model: 'Synthetic Watch' },
+        },
+      },
+    }));
+    const claims = await reopenedDailySummary(rows);
+    const output = claims.map(claim => claim.text).join(' ');
+    expect(output).not.toContain('같은 기기');
+    if (sameSource) {
+      expect(claims[0]?.text).toContain(
+        'Synthetic Watch 모델로 표시된 수면 기록',
+      );
+      expect(claims[0]?.sourceReferences.map(ref => ref.recordId)).toEqual(
+        expect.arrayContaining(['asleep', 'awake']),
+      );
+    } else {
+      expect(output).not.toContain('수면 구간이 겹쳐');
+      expect(output).not.toContain('구간이 다시 겹치는지 확인');
+    }
+  },
+);

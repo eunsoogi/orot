@@ -25,6 +25,7 @@
 		E39E05F8901B41388B701AD8 /* ScheduleTimelineCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */; };
 		652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */; };
 		9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */; };
+		5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */; };
 		B8A130BD6D51CFCE98120001 /* ClassificationReaderGeometryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */; };
 		B8A130BD6D51CFCE98120101 /* ClassificationResultScrollingUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */; };
 		CE1131000000000000000003 /* RealtimeVoiceSystemLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1131000000000000000004 /* RealtimeVoiceSystemLifecycleTests.swift */; };
@@ -295,6 +296,10 @@
 		A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */; };
 		A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */; };
 		A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000008 /* ConversationPhotoNormalizer.swift */; };
+		AC72F893A41E2B38CDAE7090 /* ConversationFileDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7090 /* ConversationFileDraft.swift */; };
+		AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */; };
+		AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */; };
+		AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */; };
 		A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000002 /* MedicalDocumentFileStore.swift */; };
 		4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001001 /* MealPhotoFileStore.swift */; };
 		4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */; };
@@ -312,6 +317,9 @@
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
+		6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD20A460001000000000002 /* DietPartyWheelManager.m */; };
+		5E1A9C000000000000000001 /* MealMenuRecognitionPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */; };
+		5E1A9C000000000000000002 /* MealMenuRecognitionPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */; };
 		4D3A1F00000000000000000A /* MealPhotoImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */; };
 		A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */; };
 		A9C7D2E48F5B4178BA2C0006 /* MedicalDocumentImportErrorMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */; };
@@ -623,6 +631,7 @@
 		D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineCalendar.swift; path = Navigation/ScheduleTimelineCalendar.swift; sourceTree = "<group>"; };
 		57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationBubbleCopyViewManager.m; path = OrotMobile/ConversationBubbleCopyViewManager.m; sourceTree = "<group>"; };
 		7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteRefreshFeedbackModule.m; path = OrotMobile/RouteRefreshFeedbackModule.m; sourceTree = "<group>"; };
+		1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = NutritionReferenceLocationModule.m; path = OrotMobile/NutritionReferenceLocationModule.m; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationReaderGeometryUITests.swift; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationResultScrollingUITestConditions.swift; sourceTree = "<group>"; };
 		CE1131000000000000000004 /* RealtimeVoiceSystemLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceSystemLifecycleTests.swift; sourceTree = "<group>"; };
@@ -925,6 +934,10 @@
 		B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentPhotoPicker.swift; path = OrotMobile/MedicalDocumentPhotoPicker.swift; sourceTree = "<group>"; };
 		B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextRecognition.swift; path = OrotMobile/MedicalDocumentTextRecognition.swift; sourceTree = "<group>"; };
 		B37000000000000000000008 /* ConversationPhotoNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoNormalizer.swift; path = OrotMobile/ConversationPhotoNormalizer.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7090 /* ConversationFileDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFileDraft.swift; path = OrotMobile/ConversationFileDraft.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFilePicker.swift; path = OrotMobile/ConversationFilePicker.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFileValidation.swift; path = OrotMobile/ConversationFileValidation.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationLocalFile.swift; path = OrotMobile/ConversationLocalFile.swift; sourceTree = "<group>"; };
 		B37000000000000000000002 /* MedicalDocumentFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStore.swift; path = OrotMobile/MedicalDocumentFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001001 /* MealPhotoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStore.swift; path = OrotMobile/MealPhotoFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStoreFailure.swift; path = OrotMobile/MealPhotoFileStoreFailure.swift; sourceTree = "<group>"; };
@@ -942,6 +955,9 @@
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
+		6FD20A460001000000000002 /* DietPartyWheelManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DietPartyWheelManager.m; path = OrotMobile/DietPartyWheelManager.m; sourceTree = "<group>"; };
+		5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealMenuRecognitionPhotoModule.swift; path = OrotMobile/MealMenuRecognitionPhotoModule.swift; sourceTree = "<group>"; };
+		5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealMenuRecognitionPhotoModule.m; path = OrotMobile/MealMenuRecognitionPhotoModule.m; sourceTree = "<group>"; };
 		4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoImporterTests.swift; sourceTree = "<group>"; };
 		A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStoreFailure.swift; path = OrotMobile/MedicalDocumentFileStoreFailure.swift; sourceTree = "<group>"; };
 		A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentImportErrorMapper.swift; path = OrotMobile/MedicalDocumentImportErrorMapper.swift; sourceTree = "<group>"; };
@@ -1407,6 +1423,10 @@
 				B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */,
 				B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */,
 				B37000000000000000000008 /* ConversationPhotoNormalizer.swift */,
+				BC72F893A41E2B38CDAE7090 /* ConversationFileDraft.swift */,
+				BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */,
+				BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */,
+				BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */,
 				B37000000000000000000002 /* MedicalDocumentFileStore.swift */,
 				4D3A1F000000000000001001 /* MealPhotoFileStore.swift */,
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
@@ -1422,6 +1442,9 @@
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
+				6FD20A460001000000000002 /* DietPartyWheelManager.m */,
+				5E1A9C000000000000001001 /* MealMenuRecognitionPhotoModule.swift */,
+				5E1A9C000000000000001002 /* MealMenuRecognitionPhotoModule.m */,
 				A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */,
 				A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */,
 				B37000000000000000000003 /* MedicalDocumentImportModule.swift */,
@@ -1461,6 +1484,7 @@
 				B821C7E44F1D4E9B981B2103 /* RootURLModule.m */,
 				57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */,
 				7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */,
+				1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */,
 				B2EB315EC5D5450DABCC07D7 /* ConsentFingerprintModule.swift */,
 				F097A6B0483243F38A41E365 /* ConsentFingerprintModule.m */,
 				F24E00000000000000000011 /* LocalE5EmbeddingModule.swift */,
@@ -2092,6 +2116,8 @@
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
+				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
+				"$(SRCROOT)/../src/aiFeatures/integration/publicSearchToolDefinitions.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",
 				"$(SRCROOT)/OrotMobile/LiveCommonToolCatalog.swift",
 			);
@@ -2111,6 +2137,9 @@
 				"$(SRCROOT)/.xcode.env",
 			);
 			name = "Bundle React Native code and images";
+			outputFileListPaths = (
+				"$(SRCROOT)/react-native-bundle-$(CONFIGURATION)-outputs.xcfilelist",
+			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2414,6 +2443,10 @@
 				A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */,
 				A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */,
 				A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */,
+				AC72F893A41E2B38CDAE7090 /* ConversationFileDraft.swift in Sources */,
+				AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */,
+				AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */,
+				AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */,
 				A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */,
 				4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */,
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
@@ -2429,6 +2462,9 @@
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
+				6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */,
+				5E1A9C000000000000000001 /* MealMenuRecognitionPhotoModule.swift in Sources */,
+				5E1A9C000000000000000002 /* MealMenuRecognitionPhotoModule.m in Sources */,
 				A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0006 /* MedicalDocumentImportErrorMapper.swift in Sources */,
 				A37000000000000000000003 /* MedicalDocumentImportModule.swift in Sources */,
@@ -2468,6 +2504,7 @@
 				A821C7E44F1D4E9B981B2103 /* RootURLModule.m in Sources */,
 				652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */,
 				9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */,
+				5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */,
 				5DE544E9C786430A8CEAE33C /* ConsentFingerprintModule.swift in Sources */,
 				2D158C819B404E85932B08B6 /* ConsentFingerprintModule.m in Sources */,
 				F24E00000000000000000001 /* LocalE5EmbeddingModule.swift in Sources */,
@@ -2811,7 +2848,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -2847,7 +2884,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -2941,7 +2978,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					/usr/lib/swift,
 					"$(inherited)",
@@ -3015,7 +3052,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					/usr/lib/swift,
 					"$(inherited)",

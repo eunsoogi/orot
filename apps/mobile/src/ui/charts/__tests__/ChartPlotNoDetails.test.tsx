@@ -42,7 +42,7 @@ test('removes the details action without mutating chart data or suppressing acce
   const plot = screen.getByTestId('chart-plot');
   expect(plot.props.accessibilityLabel).toContain('0걸음');
   expect(plot.props.accessibilityLabel).toContain('측정되지 않음');
-  expect(plot.props.accessibilityLabel).toContain('일부 기록');
+  expect(plot.props.accessibilityLabel).not.toContain('일부 기록');
   expect(
     screen.getByTestId('native-bars', { includeHiddenElements: true }),
   ).toBeTruthy();

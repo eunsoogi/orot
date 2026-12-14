@@ -39,7 +39,6 @@ export type FinalReply = (
 ) => { value: unknown; citations: readonly string[] };
 
 let records: ReturnType<typeof createRecordRepository> | undefined;
-
 /** The workflow's deletion guard opens protected local storage lazily. Tests
  * mock that module with this repository over the same synthetic database. */
 export function currentHarnessRecords() {
@@ -54,7 +53,6 @@ const ALL_TOPICS = [
   'symptoms',
   'medications',
 ];
-
 /** Two weeks of synthetic blood pressure, heart rate and steps. */
 async function seedRecords(database: Parameters<typeof runMigrations>[0]) {
   const repository = createRecordRepository(database);
@@ -84,6 +82,7 @@ async function seedRecords(database: Parameters<typeof runMigrations>[0]) {
  */
 export async function runHealthSummaryGeneration(input: {
   withDocument: boolean;
+  topics?: readonly string[];
   /** `on-device` uses the Apple adapter; `remote` a cloud adapter stand-in. */
   provider?: 'on-device' | 'remote';
   reply: FinalReply;
@@ -124,7 +123,10 @@ export async function runHealthSummaryGeneration(input: {
       input.requestUnavailableMemory
         ? [{ name: 'local-reviewed-memory', arguments: { query: '합성 기억' } }]
         : [
-            { name: 'local-health-context', arguments: { topics: ALL_TOPICS } },
+            {
+              name: 'local-health-context',
+              arguments: { topics: [...(input.topics ?? ALL_TOPICS)] },
+            },
             ...(input.withDocument
               ? [
                   {

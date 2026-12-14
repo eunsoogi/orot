@@ -33,7 +33,6 @@ export const healthContextCopyKo = {
   'healthContextCopy.aggregatePeriod': '집계 기간',
   'healthContextCopy.period': '기간',
   'healthContextCopy.timeZone': '시간대',
-  'healthContextCopy.partialDay': '하루 중 일부만 포함',
   'healthContextCopy.recordedDays': '기록 일수',
   'healthContextCopy.sampleCount': '측정 건수',
   'healthContextCopy.meanDailySampleSum': '기록된 날짜의 일별 샘플 합 평균',

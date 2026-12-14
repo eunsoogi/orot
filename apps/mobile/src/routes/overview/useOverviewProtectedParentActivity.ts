@@ -3,6 +3,7 @@ import { captureOverviewForegroundOffset } from './overviewForegroundReadPolicy'
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewProtectedParentActivityInput } from './overviewProtectedParentActivityInput';
 /** Reconcile foreground signals without rereading a settled owned panel. */
@@ -77,7 +78,7 @@ export function useOverviewProtectedParentActivity(
         }
       }
     };
-    const app = AppState.addEventListener('change', phaseChanged);
+    const app = subscribeToAppStateChanges(phaseChanged);
     const unsubscribe = native?.bridgeAvailable
       ? native.subscribe(event => {
           if (event.kind === 'phase' || event.kind === 'foreground') {

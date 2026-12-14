@@ -3,23 +3,18 @@ import {
   canReuseConsent,
   consentRevision,
 } from '../agent/execution/consentRevision';
-import { NativeModules } from 'react-native';
+import { optionalMedicalDocumentImportModule } from '../medicalDocuments/medicalDocumentNativeBridge';
 import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';
 
-interface ImagePicker {
-  readonly pickConversationImage?: () => Promise<unknown>;
-}
-const picker = () =>
-  NativeModules.MedicalDocumentImportModule as ImagePicker | undefined;
-
 /** The dedicated system picker returns only normalized JPEG data for the selected image. */
 export const conversationDirectPhotoPorts = {
-  hasPicker: () => Boolean(picker()?.pickConversationImage),
+  hasPicker: () =>
+    Boolean(optionalMedicalDocumentImportModule()?.pickConversationImage),
   async pick() {
-    const module = picker();
+    const module = optionalMedicalDocumentImportModule();
     if (!module?.pickConversationImage)
       throw new Error('Image picker unavailable.');
     const value = await module.pickConversationImage();

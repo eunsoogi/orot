@@ -45,6 +45,7 @@ test.each([
       [{ status: 'loading' }, false],
       [{ status: 'empty' }, true],
       [{ status: 'error', failure: 'generation' }, false],
+      [{ status: 'error' }, true],
       [{ status: 'error' }, false],
       [{ status: 'saved', value: savedDailyOverviewReport }, false],
     ] satisfies readonly (readonly [OverviewDailyReportState, boolean])[]) {
@@ -58,6 +59,14 @@ test.each([
       expect(size.minHeight).toBe(height);
       expect(size.height).toBeUndefined();
       expect(size.maxHeight).toBeUndefined();
+      if (read.status === 'error' && busy) {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          '저장한 일일 보고서를 불러오지 못했어요.',
+        );
+        expect(
+          screen.queryByText('오늘의 건강 기록을 분석하고 있어요.'),
+        ).toBeNull();
+      }
       if (busy) {
         const progress = screen.getByTestId(
           'overview-artifact-daily-report-create-progress',

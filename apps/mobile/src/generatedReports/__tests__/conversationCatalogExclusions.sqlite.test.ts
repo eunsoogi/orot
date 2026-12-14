@@ -55,7 +55,15 @@ test('confirmed deletion removes the exact answer and its projections, preservin
     expect((await listRecentMaterial(f.db)).map(item => item.id)).toEqual([
       'other',
     ]);
-    expect(await f.display(['target'])).toEqual([null]);
+    expect(await f.display(['target'])).toEqual([
+      {
+        status: 'authored',
+        id: 'target',
+        sessionId: 'selected',
+        question: 'Synthetic question',
+        createdAt: row.createdAt,
+      },
+    ]);
     expect(
       await f.db.execute('SELECT * FROM conversation_artifacts'),
     ).toMatchObject({
@@ -174,5 +182,45 @@ test('keeps deletion after reopening the same file', async () => {
     }
   } finally {
     rmSync(directory, { force: true, recursive: true });
+  }
+});
+
+test('refuses unknown, empty, or attachment-backed checkpoints without deleting their result', async () => {
+  const { f, row } = await fixture();
+  try {
+    const input = await f.db.execute(
+      "SELECT input_json, question FROM conversation_requests WHERE id='target'",
+    );
+    for (const [changedQuestion, changedInput] of [
+      ['', null],
+      ['Different noncanonical input', null],
+      [input.rows[0].question, '{"ocr":{}}'],
+    ]) {
+      await f.db.execute(
+        "UPDATE conversation_requests SET question=?, input_json=? WHERE id='target'",
+        [changedQuestion, changedInput],
+      );
+      const remove = await prepareConversationCatalogRemoval(f.db, row, {
+        current: () => true,
+        confirmProtected: async () => true,
+      });
+      expect(remove).toBeUndefined();
+      expect(
+        (
+          await f.db.execute(
+            "SELECT id FROM conversation_artifacts WHERE id='target'",
+          )
+        ).rows,
+      ).toHaveLength(1);
+      expect(
+        (
+          await f.db.execute(
+            "SELECT id FROM conversation_deleted_artifacts WHERE id='target'",
+          )
+        ).rows,
+      ).toEqual([]);
+    }
+  } finally {
+    f.close();
   }
 });

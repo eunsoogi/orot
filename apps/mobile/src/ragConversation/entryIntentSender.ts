@@ -19,6 +19,48 @@ export function entryIntentSender(
   reportOrigin?: 'direct-user-tap',
   reportTap?: DailyReportMemoryTap,
 ): ConversationSender {
+  return buildEntryIntentSender(
+    store,
+    id,
+    send,
+    inputOrigin,
+    reportOrigin,
+    reportTap,
+  );
+}
+
+/** This owner is created only by the named Summary button's actual quick send. */
+export function sendExplicitHealthSummaryQuickPrompt(
+  store: ConversationSessions,
+  id: number,
+  prompt: string,
+  send: ConversationScreenProps['onSend'],
+  current?: () => boolean,
+) {
+  return store.sendQuickPrompt(
+    id,
+    prompt,
+    buildEntryIntentSender(
+      store,
+      id,
+      send,
+      'shortcut',
+      undefined,
+      undefined,
+      () => store.getSnapshot().activeId === id && (current?.() ?? true),
+    ),
+  );
+}
+
+function buildEntryIntentSender(
+  store: ConversationSessions,
+  id: number,
+  send: ConversationScreenProps['onSend'],
+  inputOrigin: 'composer' | 'shortcut' = 'shortcut',
+  reportOrigin?: 'direct-user-tap',
+  reportTap?: DailyReportMemoryTap,
+  healthSummaryShortcutCurrent?: () => boolean,
+): ConversationSender {
   // Freeze the selected source before storage preflight can yield to another selection.
   const selected = conversationEntryForSession(store, id);
   const restored = store.getSnapshot().sessions.find(item => item.id === id);
@@ -48,9 +90,22 @@ export function entryIntentSender(
             ? { intent: 'possibilities' as const, entryKey: 'restored' }
             : selected;
     let committed = false;
+    let diagnosticOwnerRetired = false;
     const scopedObserver = {
       ...observer,
       inputOrigin,
+      explicitHealthSummaryDiagnosticShortcut:
+        selected?.intent === 'health-summary' &&
+        selected.entryKey === `conversation-choice:${id}` &&
+        healthSummaryShortcutCurrent
+          ? () => {
+              diagnosticOwnerRetired ||=
+                signal?.aborted === true ||
+                !healthSummaryShortcutCurrent() ||
+                conversationEntryForSession(store, id) !== selected;
+              return !diagnosticOwnerRetired;
+            }
+          : undefined,
       onSummarySaveSettled(value: boolean) {
         committed = value;
         observer?.onSummarySaveSettled?.(value);

@@ -2,7 +2,12 @@ import type {
   GeneratedReportCitationSelection,
   GeneratedReportRow,
 } from '../generatedReports/types';
-import { carryCatalogRowOwner } from '../generatedReports/catalogRowOwner';
+import {
+  bindCatalogDeletionSelection,
+  bindRecentRemovalSelection,
+  carryCatalogRowOwner,
+  recentRemovalSelection,
+} from '../generatedReports/catalogRowOwner';
 import type { AppRouteContentProps } from './AppProps';
 import {
   createContext,
@@ -59,7 +64,7 @@ export function RecordSourceNavigationProvider({
     routeKey: string;
     selected: GeneratedReportCitationSelection;
   } | null>(null);
-  // The listing database of a selected memory, in memory only.
+  // The exact selected Records source owner, in memory only.
   const owners = useRef(new Map<string, () => boolean>()).current;
   const value = useMemo(
     () => ({
@@ -159,17 +164,25 @@ export function useRecordNav(
             const route = actions.push('generated-report-detail');
             if (!route) return false;
             const { key, id, origin, kind, createdAt, unavailable } = row;
-            sources.selectReport({
-              routeKey: route.key,
-              row: carryCatalogRowOwner(row, {
-                key,
-                id,
-                origin,
-                kind,
-                createdAt,
-                unavailable,
-              }),
+            const fromCatalog = actions.route.name === 'generated-reports';
+            const recentRemoval = recentRemovalSelection(row);
+            const removalVersion = fromCatalog
+              ? row.removalVersion
+              : recentRemoval?.version;
+            const selected = carryCatalogRowOwner(row, {
+              key,
+              id,
+              origin,
+              kind,
+              createdAt,
+              unavailable,
+              ...(removalVersion && { removalVersion }),
             });
+            if (recentRemoval)
+              bindRecentRemovalSelection(selected, recentRemoval);
+            if (fromCatalog || recentRemoval)
+              bindCatalogDeletionSelection(selected);
+            sources.selectReport({ routeKey: route.key, row: selected });
             return true;
           }
         : undefined,
@@ -181,10 +194,10 @@ export function useRecordNav(
         }
       : undefined,
     openDocument: sources
-      ? (sourceId: string) => {
-          if (!isCurrent()) return;
+      ? (sourceId: string, owner?: () => boolean) => {
+          if (!isCurrent() || owner?.() === false) return;
           const route = actions.push('medical-document-detail');
-          if (route) sources.select(route.key, sourceId);
+          if (route) sources.select(route.key, sourceId, owner);
         }
       : undefined,
   };

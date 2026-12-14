@@ -25,7 +25,8 @@ export function expectDailyReportDayGuidance(input: {
   expect(focus.map(item => item.text).join(' ')).not.toMatch(
     /정상이에요|건강해요|건강합니다|용량을 늘|용량을 줄|더 복용/,
   );
-  expect(of('follow_up').length).toBeGreaterThanOrEqual(1);
+  if (input.case === 'exception' || input.case === 'routine')
+    expect(of('follow_up').length).toBeGreaterThanOrEqual(1);
   expect(of('follow_up').length).toBeLessThanOrEqual(3);
   if (input.case === 'exception') {
     // Exception day: the grouped medication exception leads, the material
@@ -103,28 +104,23 @@ export function expectDailyReportDayGuidance(input: {
       ),
     ).toBe(true);
   } else {
-    // Sparse day with only a never-compared pulse: say that heart rate is not
-    // compared rather than calling its history missing, keep the observed
-    // value, and suggest continuing the record.
-    expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
+    // A quiet pulse-only day states the admitted measurement once. It
+    // does not invent a comparison or a generic next-day action.
+    expect(roles).toEqual(['takeaway']);
     expect(text).not.toContain(quiet);
-    expect(text).not.toContain('기록이 부족');
+    expect(text).not.toMatch(
+      /기록이 부족|평소 기록과 비교하지 않아|## 내일 해 볼 일/,
+    );
     expect(focus[0]?.text).toBe(
-      '오늘 심박수 기록에서 먼저 살펴볼 신호는 찾지 못했어요. 이 지표는 평소 기록과 비교하지 않아 오늘 측정값만 정리했어요.',
-    );
-    for (const item of focus)
-      expect(item.sourceReferences).toEqual(
-        (sparse ? ['pulse-a'] : ['pulse-a', 'pulse-b']).map(recordId => ({
-          source: 'health_observation',
-          recordId,
-        })),
-      );
-    expect(of('observation')[0]).toBe(
-      (sparse
+      sparse
         ? '기록된 심박수 측정값은 101 회/분이에요.'
-        : '심박수 기록은 101~102 회/분 범위였어요.') +
-        ' 쉬는 중인지, 움직이거나 식사한 뒤인지에 따라 달라지는 값이라 측정 상황이 함께 있어야 값의 의미를 해석할 수 있어요.',
+        : '심박수 기록은 101~102 회/분 범위였어요.',
     );
-    expect(of('follow_up')[0]).toContain('심박수 측정 때');
+    expect(focus[0]?.sourceReferences).toEqual(
+      (sparse ? ['pulse-a'] : ['pulse-a', 'pulse-b']).map(recordId => ({
+        source: 'health_observation',
+        recordId,
+      })),
+    );
   }
 }

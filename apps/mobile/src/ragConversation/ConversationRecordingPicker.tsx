@@ -3,7 +3,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { formatDateTime, t } from '../i18n';
+import { recordingLabel } from './savedAttachmentLabel';
+import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
@@ -37,16 +38,19 @@ export function ConversationRecordingPicker({
           data={rows}
           keyExtractor={row => row.key}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => (
-            <AppButton
-              title={item.title ?? t('ragConversation.recording.unnamed')}
-              summary={formatDateTime(new Date(item.createdAt))}
-              variant="list"
-              onPress={() => {
-                attachment.pick(item).catch(() => {});
-              }}
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const { title, summary } = recordingLabel(item, index);
+            return (
+              <AppButton
+                title={title}
+                summary={summary}
+                variant="list"
+                onPress={() => {
+                  attachment.pick(item).catch(() => {});
+                }}
+              />
+            );
+          }}
           ListEmptyComponent={
             !loading && !failed && !more ? (
               <AppText style={styles.notice}>
@@ -59,22 +63,29 @@ export function ConversationRecordingPicker({
               <AppText accessibilityLiveRegion="polite" style={styles.notice}>
                 {t('ragConversation.loading')}
               </AppText>
-            ) : failed || more ? (
+            ) : failed || more || attachment.page.unsupported ? (
               <View>
+                {attachment.page.unsupported ? (
+                  <AppText accessibilityRole="alert" style={styles.notice}>
+                    {t('ragConversation.recording.unsupported')}
+                  </AppText>
+                ) : null}
                 {failed ? (
                   <AppText accessibilityRole="alert" style={styles.notice}>
                     {t('ragConversation.recording.unavailable')}
                   </AppText>
                 ) : null}
-                <AppButton
-                  title={t(
-                    failed
-                      ? 'ragConversation.recording.retry'
-                      : 'ragConversation.recording.more',
-                  )}
-                  variant="text"
-                  onPress={attachment.more}
-                />
+                {failed || more ? (
+                  <AppButton
+                    title={t(
+                      failed
+                        ? 'ragConversation.recording.retry'
+                        : 'ragConversation.recording.more',
+                    )}
+                    variant="text"
+                    onPress={attachment.more}
+                  />
+                ) : null}
               </View>
             ) : undefined
           }

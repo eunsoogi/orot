@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
+import {
+  currentHealthKitSyncResultProgress,
+  type HealthKitSyncProgress,
+} from '../healthkit/syncProgress';
 import type { SettingsHealthSyncResult } from '../healthkit/autoSyncLocal';
 import { useHealthKitSyncProgress } from '../healthkit/useHealthKitSyncProgress';
 
@@ -32,15 +36,13 @@ export function useSettingsHealthSyncWait<Snapshot>({
   // Entering while a run is active shows it in progress, under the same bound.
   const [observing, setObserving] = useState(runActive);
   const [continuing, setContinuing] = useState(false);
-  const [outcome, setOutcome] = useState<
-    SettingsHealthSyncResult['status'] | null
-  >(null);
-  const [attemptedFeatures, setAttemptedFeatures] = useState<
-    readonly HealthKitAutoSyncFeature[]
-  >([]);
-  const [authorizationFailure, setAuthorizationFailure] =
-    useState<SettingsHealthSyncResult['authorizationFailure']>();
-  const [readbackFailed, setReadbackFailed] = useState(false);
+  const [returned, setReturned] = useState<SettingsHealthSyncResult | null>(
+    null,
+  );
+  const [readbackFailure, setReadbackFailure] =
+    useState<SettingsHealthSyncResult | null>(null);
+  const outcome =
+    returned && currentHealthKitSyncResultProgress(returned) ? returned : null;
   const mounted = useRef(true);
   const wasActive = useRef(runActive);
   const settledRef = useRef(onRunSettled);
@@ -57,10 +59,11 @@ export function useSettingsHealthSyncWait<Snapshot>({
     if (wasActive.current && !runActive) {
       setObserving(false);
       setContinuing(false);
-      settledRef.current();
+      // Owner retirement may also return to idle; only a real run rereads saved status.
+      if (progress.runSettlement) settledRef.current();
     }
     wasActive.current = runActive;
-  }, [runActive]);
+  }, [runActive, progress.runSettlement]);
 
   useEffect(() => {
     if (!observing || !runActive) return;
@@ -75,18 +78,19 @@ export function useSettingsHealthSyncWait<Snapshot>({
     if (!mounted.current) return;
     setContinuing(false);
     if (!result) {
-      setOutcome('retryable');
+      setReturned({ status: 'retryable', attemptedFeatures: [] });
       return;
     }
-    setOutcome(result.status);
-    setAuthorizationFailure(result.authorizationFailure);
-    setAttemptedFeatures(result.attemptedFeatures);
+    if (!currentHealthKitSyncResultProgress(result)) return;
+    const current = () =>
+      mounted.current && currentHealthKitSyncResultProgress(result);
+    setReturned(result);
     try {
       const snapshot = await loadStatus();
-      if (mounted.current) onSnapshot(snapshot);
+      if (current()) onSnapshot(snapshot);
     } catch {
       // Keep the returned attempt result authoritative when its checkpoint cannot be reread.
-      if (mounted.current) setReadbackFailed(true);
+      if (current()) setReadbackFailure(result);
     }
   }
 
@@ -103,10 +107,8 @@ export function useSettingsHealthSyncWait<Snapshot>({
     }
     setRetrying(true);
     setContinuing(false);
-    setOutcome(null);
-    setAuthorizationFailure(undefined);
-    setAttemptedFeatures([]);
-    setReadbackFailed(false);
+    setReturned(null);
+    setReadbackFailure(null);
     const settled: Promise<Settled> = Promise.resolve()
       .then(() =>
         retrySync(onPromptSettled, canStart, awaitPermissionDismissal),
@@ -144,10 +146,31 @@ export function useSettingsHealthSyncWait<Snapshot>({
     busy,
     retrying,
     continuing,
-    outcome,
-    attemptedFeatures,
-    authorizationFailure,
-    readbackFailed,
+    outcome: outcome?.status ?? null,
+    attemptedFeatures: outcome?.attemptedFeatures ?? [],
+    authorizationFailure: outcome?.authorizationFailure,
+    readbackFailed: outcome !== null && readbackFailure === outcome,
     retry,
   };
+}
+
+/** The durable aggregate can predate the already settled shared attempt. */
+export function resolveSettingsHealthSyncStatus(
+  manual: SettingsHealthSyncResult['status'] | null,
+  stored: 'complete' | 'retryable' | undefined,
+  live: HealthKitSyncProgress,
+  selected: readonly HealthKitAutoSyncFeature[],
+) {
+  const observedStatus = live.settledStatus;
+  const aggregate =
+    manual ??
+    (observedStatus !== 'skipped' ? observedStatus : undefined) ??
+    stored;
+  return aggregate === 'complete' &&
+    live.phase === 'idle' &&
+    live.features.some(
+      item => item.state === 'retryable' && selected.includes(item.feature),
+    )
+    ? 'retryable'
+    : aggregate;
 }

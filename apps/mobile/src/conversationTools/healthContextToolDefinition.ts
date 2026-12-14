@@ -1,6 +1,10 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 
+// Keep the wire hint consistent with TimestampSchema without changing admission.
+const visitTimestampHint =
+  'Use a full ISO timestamp with Z or a colon-separated offset (for example, 2026-01-01T00:00:00+09:00). Do not send a date alone or an offset like +0900.';
+
 export type HealthContextToolDefinition = Pick<
   EvidenceSearchTool,
   | 'id'
@@ -48,11 +52,30 @@ export function healthContextToolDefinition(
           window: {
             type: 'object',
             description:
-              'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days. Optional doseHistory { medicationName?: exact name, page: zero-based integer, pageSize: 1-20 } is medications-only.',
+              'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days.' +
+              (feature === 'rag'
+                ? ' Optional doseHistory { medicationName?: exact name, page: zero-based integer, pageSize: 1-20 } is medications-only.'
+                : ''),
             properties: {
-              fromInclusive: { type: 'string' },
-              toExclusive: { type: 'string' },
-              timeZone: { type: 'string' },
+              fromInclusive: {
+                type: 'string',
+                ...(feature === 'visit' && {
+                  description: 'Inclusive start. ' + visitTimestampHint,
+                }),
+              },
+              toExclusive: {
+                type: 'string',
+                ...(feature === 'visit' && {
+                  description: 'Exclusive end. ' + visitTimestampHint,
+                }),
+              },
+              timeZone: {
+                type: 'string',
+                ...(feature === 'visit' && {
+                  description:
+                    'Use the IANA time-zone name for the requested calendar, such as Asia/Seoul, not an offset.',
+                }),
+              },
               ...(feature === 'rag'
                 ? {
                     doseHistory: {
@@ -74,6 +97,37 @@ export function healthContextToolDefinition(
         },
       },
       additionalProperties: false,
+    },
+  };
+}
+
+/** Add Apple's existing optional integer guide to this exact tool without changing raw Live declarations or parser input. */
+export function withNativeHealthDayMinimum(
+  tool: EvidenceSearchTool,
+): EvidenceSearchTool {
+  if (
+    tool.id !== 'local-health-context' ||
+    tool.sourceKind !== 'personal_record' ||
+    tool.execution !== 'local_read_only'
+  )
+    return tool;
+  const properties = tool.inputSchema.properties;
+  if (!properties || typeof properties !== 'object' || !('days' in properties))
+    return tool;
+  const days = properties.days;
+  if (
+    !days ||
+    typeof days !== 'object' ||
+    !('type' in days) ||
+    days.type !== 'integer'
+  )
+    return tool;
+  return {
+    ...tool,
+    nativeToolIntegerMinimum: true,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: { ...properties, days: { ...days, minimum: 1 } },
     },
   };
 }

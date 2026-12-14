@@ -3,7 +3,7 @@ import { providerDiagnostic } from '../providers/diagnostics';
 import type { Outcome } from '../providers/diagnosticTypes';
 import type { DietRepository } from './dietRepository';
 import type { MealPhotoNative, MealPhotoStampResult } from './mealPhotoNative';
-import { mealStampChanged, stampMealPhotos } from './mealPhotoStamps';
+import { stampMealPhotos } from './mealPhotoStamps';
 
 /** One-time news from the latest save: stamping was put off because the device was full. */
 export interface MealStampNotices {
@@ -21,6 +21,7 @@ export interface StampedDietRepository extends DietRepository {
    */
   stampedPhotos(
     stored: StoredMeal,
+    photoId?: string,
   ): Promise<Record<string, MealPhotoStampResult>>;
   readonly stampNotices: MealStampNotices;
 }
@@ -41,10 +42,9 @@ export const MEAL_STAMP_WAIT_MS = 2500;
 /**
  * Adds stamped photo copies to the meal repository without changing how rows and files are
  * stored (SPEC 3.1.1). Rows, display copies and thumbnails are saved first, exactly as without
- * stamping; only then are the stamped copies drawn, with the time the saved meal has. Stamping
+ * stamping; only then are the stamped copies drawn, with the stored meal time. Stamping
  * never fails a save, never discards a photo and never holds a save longer than `waitMs`: a
- * photo without a copy shows the clean photo with the on-screen capsule, and its copy is drawn
- * again when the detail opens or the meal is exported. A full device is reported once through
+ * missing copy is drawn again when the detail opens or the meal is exported. A full device is reported once through
  * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting,
  * undoing and launch cleanup need nothing here: the native store moves or removes each photo's
  * stamped copy together with its display copy and thumbnail.
@@ -68,12 +68,12 @@ export function withMealPhotoStamps(
       try {
         const stored = await base.readMeal(mealId);
         if (!stored) continue;
-        const ids = stored.photos
-          .map(photo => photo.id)
-          .filter(id => !only || only.has(id));
-        const results = await stampMealPhotos(native, stored.meal, ids);
-        for (const id of ids) {
-          const kind = failureKind(results[id]);
+        const photos = stored.photos.filter(
+          photo => !only || only.has(photo.id),
+        );
+        const results = await stampMealPhotos(native, photos, stored.meal);
+        for (const photo of photos) {
+          const kind = failureKind(results[photo.id]);
           if (kind) kinds.add(kind);
         }
       } catch {
@@ -84,17 +84,13 @@ export function withMealPhotoStamps(
     return kinds;
   };
 
-  /**
-   * Best effort, after a confirmed save; only the latest save of new photos (`notify`) may
-   * leave the notice. A changed meal time is redrawn the same way without a notice.
-   */
+  /** Best effort after a confirmed save; only the latest save may leave the notice. */
   const afterSave = async (
     mealIds: readonly string[],
     work: () => Promise<Set<Outcome>>,
-    notify = true,
   ) => {
-    const call = notify ? ++latest : latest;
-    if (notify) storageFull = null;
+    const call = ++latest;
+    storageFull = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<'timeout'>(resolve => {
       timer = setTimeout(() => resolve('timeout'), waitMs);
@@ -108,8 +104,7 @@ export function withMealPhotoStamps(
       providerDiagnostic('storage', 'meal_photo_stamp', 'timeout');
       return;
     }
-    if (notify && call === latest && kinds.has('storage_full'))
-      storageFull = mealIds;
+    if (call === latest && kinds.has('storage_full')) storageFull = mealIds;
   };
 
   return {
@@ -128,17 +123,13 @@ export function withMealPhotoStamps(
       );
       return added;
     },
-    async updateMeal(meal) {
-      const before = await base.readMeal(meal.id);
-      await base.updateMeal(meal);
-      if (!before || !mealStampChanged(before.meal, meal)) return;
-      await afterSave([meal.id], () => stamp([meal.id]), false);
-    },
-    stampedPhotos: stored =>
+    stampedPhotos: (stored, photoId) =>
       stampMealPhotos(
         native,
+        photoId
+          ? stored.photos.filter(photo => photo.id === photoId)
+          : stored.photos,
         stored.meal,
-        stored.photos.map(photo => photo.id),
       ),
     stampNotices: {
       takeStorageFull(mealId) {

@@ -55,7 +55,8 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
       const texts = generated.map(item => item.text);
       const roles = generated.map(item => item.focus);
       const follow = generated.filter(item => item.focus === 'follow_up');
-      expect(follow.length).toBeGreaterThanOrEqual(1);
+      if (day === 'mixed' || day === 'comparableWithoutHistory')
+        expect(follow.length).toBeGreaterThanOrEqual(1);
       expect(follow.length).toBeLessThanOrEqual(3);
       const all = texts.join(' ');
       expect(all).not.toMatch(/정상이에요|건강해요|용량을 늘|용량을 줄/);
@@ -65,18 +66,26 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
         expect(texts[1]).toContain('체중 중앙값(65 kg)');
         expect(texts[2]).toContain('심박수');
       } else if (day.startsWith('uncompared:')) {
-        expect(texts[0]).toContain('평소 기록과 비교하지 않아');
-        expect(all).not.toContain('기록이 부족');
+        const today = days[day]?.[0];
+        if (!today || !('value' in today) || today.value.kind !== 'quantity')
+          throw new Error('Expected a synthetic point measurement');
+        expect(texts[0]).toContain(String(today.value.amount));
+        expect(generated[0]?.sourceReferences).toEqual([
+          { source: 'health_observation', recordId: today.id },
+        ]);
+        expect(all).not.toMatch(/기록이 부족|평소 기록과 비교하지 않아/);
         expect(all).not.toMatch(/[a-z]+_[a-z]+/);
-        expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
+        expect(roles).toEqual(['takeaway']);
       } else if (day === 'comparableWithoutHistory') {
         expect(texts[0]).toContain('최근 체중 기록이 부족해요');
         expect(roles).toEqual(['takeaway', 'gap', 'follow_up']);
       } else {
-        expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
-        expect(texts[0]).toContain('평소와 비교할 수 있는 측정이 없어');
-        expect(texts[1]).toContain('4시간 12분');
-        expect(texts[2]).toContain('잠든 때부터 깬 때까지 빠진 구간이 없는지');
+        expect(roles).toEqual(['takeaway']);
+        expect(texts[0]).toContain('기록된 수면 시간은 4시간 12분');
+        expect(texts[0]).not.toContain('평소와 비교할 수 있는 측정이 없어');
+        expect(generated[0]?.sourceReferences).toEqual([
+          { source: 'health_observation', recordId: 'sleep-interval' },
+        ]);
       }
       // The transcript and the saved card render the same primary order.
       const transcript = conversationDailyReportText(reopened);

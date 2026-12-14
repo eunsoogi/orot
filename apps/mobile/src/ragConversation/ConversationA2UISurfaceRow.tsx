@@ -1,5 +1,5 @@
-import { Fragment, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Fragment, useContext, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { ConversationA2UIAlignment } from './conversationA2UIAlignment';
 import { conversationA2UIComposedControl } from './conversationA2UIComposedControlState';
@@ -11,6 +11,9 @@ import {
 } from './conversationA2UINativeAlignment';
 import { a2uiSurfaceStyles as styles } from './conversationA2UISurfaceStyles';
 import type { A2UIReadingStyles } from './conversationA2UIReadingStyles';
+import { ConversationA2UIReportHeader } from './conversationA2UIReportHeader';
+import { reportA2UIEvidenceIconId } from './reportA2UISurface';
+import { appSpacing } from '../layout/appSpacing';
 
 export function ConversationA2UISurfaceRow({
   nodes,
@@ -30,6 +33,33 @@ export function ConversationA2UISurfaceRow({
   ) => ReactNode;
 }) {
   const [width, setWidth] = useState(0);
+  const report = useContext(ConversationA2UIReportHeader);
+  const [first, ...labels] = nodes;
+  // The app-owned evidence glyph and captions are one group, never equal
+  // columns. A model row with the same apparent shape has no report context.
+  if (
+    report !== undefined &&
+    first?.id === reportA2UIEvidenceIconId &&
+    first?.component === 'Icon' &&
+    first.name === 'info' &&
+    labels.length &&
+    labels.every(
+      node => node.component === 'Text' && node.variant === 'caption',
+    )
+  ) {
+    return (
+      <View testID="conversation-a2ui-row" style={evidenceStyles.row}>
+        {renderChild(first, true)}
+        <View testID="report-evidence-labels" style={evidenceStyles.labels}>
+          {labels.map(label => (
+            <View key={label.id} style={evidenceStyles.label}>
+              {renderChild(label, true)}
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
   if (wrap)
     return (
       <View testID="conversation-a2ui-row" style={wrap.evidence}>
@@ -99,3 +129,21 @@ export function ConversationA2UISurfaceRow({
     </View>
   );
 }
+
+const evidenceStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: appSpacing.sm,
+    minWidth: 0,
+  },
+  labels: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    minWidth: 0,
+    gap: appSpacing.xs,
+  },
+  label: { maxWidth: '100%', minWidth: 0, flexShrink: 1 },
+});

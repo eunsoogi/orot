@@ -22,15 +22,24 @@ export async function readSavedBookmarkRemovalCatalog(
   currentOwner: () => boolean,
   listReports: () => Promise<readonly ReportRef[]>,
   listAnswers: () => Promise<readonly Ref[]>,
+  selected?: () => boolean,
 ) {
+  const requireOwner = () => {
+    if (!currentOwner() || selected?.() === false)
+      throw new Error('Saved bookmark catalog owner retired.');
+  };
   const read = async () => {
+    requireOwner();
     const revision = captureIndependentReadRevision(database);
     const generated = await listReports();
+    requireOwner();
     const answers = await listAnswers();
+    requireOwner();
     const stamps =
       revision?.current() && currentOwner()
         ? await readSavedBookmarkStamps(database)
         : [];
+    requireOwner();
     return {
       generated,
       answers,
@@ -49,18 +58,21 @@ export async function readSavedBookmarkRemovalCatalog(
   )
     catalog = await read();
   const { generated, answers, stamps, ready } = catalog;
+  const stampKey = (kind: SavedBookmarkKind, id: string, savedAt: string) =>
+    JSON.stringify([kind, id, savedAt]);
+  const exactStamps = new Map<string, (typeof stamps)[number]>();
+  if (ready) {
+    for (const stamp of stamps) {
+      const key = stampKey(stamp.kind, stamp.id, stamp.savedAt);
+      if (!exactStamps.has(key)) exactStamps.set(key, stamp);
+    }
+  }
   const offer = (
     kind: SavedBookmarkKind,
     ref: Ref,
   ): SavedBookmarkRemoval | undefined => {
     const stamp =
-      ready &&
-      stamps.find(
-        item =>
-          item.kind === kind &&
-          item.id === ref.artifactId &&
-          item.savedAt === ref.savedAt,
-      );
+      ready && exactStamps.get(stampKey(kind, ref.artifactId, ref.savedAt));
     if (!stamp) return undefined;
     return async outer => {
       const current = () => currentOwner() && outer.current();
@@ -89,7 +101,7 @@ export async function readSavedBookmarkRemovalCatalog(
       });
     };
   };
-  return {
+  const result = {
     generated: generated.map(ref => ({
       ...ref,
       unlinkBookmark: offer(ref.reportKind ?? 'daily', ref),
@@ -99,4 +111,6 @@ export async function readSavedBookmarkRemovalCatalog(
       unlinkBookmark: offer('conversation_answer', ref),
     })),
   };
+  exactStamps.clear();
+  return result;
 }

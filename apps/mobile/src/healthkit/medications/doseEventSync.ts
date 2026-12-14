@@ -66,6 +66,7 @@ export async function syncDoseEventChanges(
       cursor,
       now,
       replay,
+      !replay || checkpoint === null,
       measureCommit,
     );
     upserted += changes.upserted;
@@ -88,6 +89,7 @@ async function applyDoseEventPage(
   previousCursor: string | null,
   now: () => string,
   replay: boolean,
+  allowBatchInsert: boolean,
   measureCommit?: MeasureHealthSyncOperation,
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
@@ -138,9 +140,10 @@ async function applyDoseEventPage(
     commitHealthKitChanges(
       repository,
       async (writer, sql, beforeBatchInsert) => {
-        // A replay, deletion page or any existing ID keeps the typed path.
+        // An explicit first import still resets the native anchor. Only a
+        // true replay, deletion page or existing ID keeps the typed path.
         const inserted =
-          !replay &&
+          allowBatchInsert &&
           deletedIds.size === 0 &&
           sql &&
           beforeBatchInsert &&

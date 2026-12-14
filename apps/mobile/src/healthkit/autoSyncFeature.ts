@@ -18,6 +18,8 @@ export interface RunHealthKitAutoSyncOptions {
       Pick<HealthKitNativeModule, 'queryMedicationDefinitions' | 'querySamples'>
     >;
   readonly now: () => string;
+  /** Retires only this owner’s Settings progress presentation. */
+  readonly progressOwnerCurrent?: () => boolean;
   /** Set by explicit medication access/re-import actions, never ordinary app foreground refresh. */
   readonly refreshMedicationDoseHistory?: boolean;
   /** Only an explicit completed workout authorization request can start a replay. */

@@ -173,7 +173,7 @@
             result["homeID"] = identity(home)
             result["windowID"] = identity(window)
             result["windowBounds"] = finiteRect(window.bounds)
-            // The app still builds for iOS 15.1; unavailable metadata must not raise its deployment floor.
+            // Missing scene metadata is independent of whether the Home/window match is usable.
             if #available(iOS 16.0, *) {
                 result["orientation"] = window.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0
             } else {

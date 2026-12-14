@@ -1,0 +1,76 @@
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { runRagConversationTurn } from '../service';
+import { fixture, response } from './conversationEnvelopeFixtures';
+import type { EvidenceItem } from '@orot/agent-runtime';
+import { answer, input } from './structuredPossibilityReportFixture';
+
+/** Use real local aliases and final citation validation with a scripted answer. */
+export function setup(
+  originals: EvidenceItem[],
+  originalCitations: string[],
+  output = answer,
+) {
+  const registry = new LocalEvidenceReferenceRegistry();
+  const items = originals.map(({ content, ...reference }) =>
+    registry.add({
+      reference,
+      content,
+      validate: async () => true,
+      readSource: async () => ({ status: 'unavailable' }),
+    }),
+  );
+  const citations = originalCitations.map(
+    id =>
+      items[originals.findIndex(item => item.evidenceId === id)]!.evidenceId,
+  );
+  const f = fixture();
+  f.generate.mockReset().mockResolvedValue(
+    response({
+      type: 'result',
+      value: { answerKind: 'grounded', answer: output },
+      citations,
+    }),
+  );
+  const chunks = items.map(item => ({
+    id: item.evidenceId,
+    text: item.content,
+    metadata: { sourceId: item.sourceId, evidenceId: item.evidenceId },
+  }));
+  const result = runRagConversationTurn({
+    ...f.options,
+    question: input.request,
+    entryIntent: 'possibilities',
+    explicitPossibilityChoice: true,
+    workflow: {
+      ...f.options.workflow,
+      execution: {
+        ...f.options.workflow.execution,
+        allowedScope: { sourceKinds: ['personal_record'] },
+      },
+    },
+    loadCurrentEvidence: async () => ({
+      batch: {
+        items,
+        coverage: [
+          {
+            sourceKind: 'personal_record',
+            searchedSourceIds: [...new Set(items.map(item => item.sourceId))],
+            returnedCount: items.length,
+            resultLimit: items.length,
+            gaps: [],
+            truncated: false,
+          },
+        ],
+        conflicts: [],
+      },
+      chunks: chunks as never,
+    }),
+    rag: {
+      search: jest.fn(
+        async () => chunks.map(chunk => ({ chunk, score: 1 })) as never,
+      ),
+    },
+    resolveLocalEvidenceIdentity: ref => registry.resolve(ref),
+  });
+  return { result, generate: f.generate, items };
+}

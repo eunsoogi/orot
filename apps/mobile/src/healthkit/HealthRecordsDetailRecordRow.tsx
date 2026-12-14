@@ -1,3 +1,4 @@
+import { formatLocaleDate, formatLocaleTime } from '../i18n/dateDisplay';
 import { workoutActivityLabel } from './workoutPresentation';
 import { WorkoutHeartRateAction } from './WorkoutHeartRateAction';
 import { importedWorkoutUUID } from './workoutHeartRate';
@@ -67,14 +68,14 @@ export function HealthRecordsDetailRecordRow({
             testID={'health-record-row-' + index + '-time'}
           >
             <Text style={styles.dateTitle}>
-              {new Date(row.reading.effectiveAt).toLocaleDateString('ko-KR', {
+              {formatLocaleDate(new Date(row.reading.effectiveAt), 'ko-KR', {
                 year: 'numeric',
                 month: 'numeric',
                 day: 'numeric',
               })}
             </Text>
             <Text style={styles.date}>
-              {new Date(row.reading.effectiveAt).toLocaleTimeString('ko-KR', {
+              {formatLocaleTime(new Date(row.reading.effectiveAt), 'ko-KR', {
                 hour: 'numeric',
                 minute: '2-digit',
               })}

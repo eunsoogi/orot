@@ -1,3 +1,5 @@
+import { SavedDailyReportBody } from './SavedDailyReportBody';
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { View } from 'react-native';
 import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { generatedReportCopy as copy } from './text';
@@ -6,7 +8,6 @@ import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { AppText } from '../layout/AppText';
 import { AiResponseText } from '../layout/AiResponseText';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
@@ -34,6 +35,7 @@ export function GeneratedReportContent({
   /** An exact Overview receipt may preserve mounted text through a foreground
    * round trip. Citation actions still require the live original. */
   readonly retainedPresentationCurrent?: () => boolean;
+  /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
@@ -62,64 +64,72 @@ export function GeneratedReportContent({
     (summary
       ? summary.hypotheses.length > 0
       : !detail.visitQuestions && detail.paragraphs.length > 0);
-  const body = report ? (
-    <ConversationReportText
-      report={report}
-      testID="generated-report-conversation-template"
-      showTitle={false}
-      paragraphTestIDPrefix={
-        detail.dailyReport ? 'generated-report-paragraph' : undefined
-      }
-      evidenceCount={
-        detail.dailyReport
-          ? undefined
-          : sources?.citations.length ||
-            detail.possibilityEvidenceCount ||
-            undefined
-      }
-    />
-  ) : summary ? (
-    <HealthSummarySections
-      sections={summary.hypotheses.map(readableHypothesis)}
-      // A Disease Possibility analysis keeps the Records paragraph IDs it had
-      // as plain paragraphs; a symptom summary never had them.
-      paragraphTestIDPrefix={
-        summary.presentation === 'symptom_summary'
-          ? undefined
-          : 'generated-report-paragraph'
-      }
-      // Only the Health Record Summary uses its reading layout.
-      appearance={healthSummary ? 'healthSummary' : undefined}
-      selectable
-    />
-  ) : detail.visitQuestions ? (
-    <GeneratedVisitQuestions questions={detail.visitQuestions} />
-  ) : (
-    detail.paragraphs.map((text, index) => {
-      const id = `generated-report-paragraph-${index}`;
-      const parts = detail.savedPossibilityNarrative
-        ? savedPossibilityNarrativeParts(text)
-        : undefined;
-      return parts ? (
-        <SavedPossibilityNarrative key={index} testID={id} parts={parts} />
-      ) : (
-        <AiResponseText key={index} testID={id}>
-          {text}
-        </AiResponseText>
-      );
-    })
-  );
+  const savedDaily = detail.dailyReport && detail.savedDailySources;
+  const body =
+    savedDaily && detail.dailyReport ? (
+      <SavedDailyReportBody
+        report={detail.dailyReport}
+        readingSurface={savedReader}
+        {...savedDaily}
+        paragraphTestIDPrefix="generated-report-paragraph"
+        testID="generated-report-conversation-template"
+      />
+    ) : report ? (
+      <ConversationReportText
+        report={report}
+        testID="generated-report-conversation-template"
+        showTitle={false}
+        appearance={savedReader ? 'savedReader' : undefined}
+        paragraphTestIDPrefix={
+          detail.dailyReport ? 'generated-report-paragraph' : undefined
+        }
+        evidenceCount={
+          detail.dailyReport
+            ? undefined
+            : sources?.citations.length ||
+              detail.possibilityEvidenceCount ||
+              undefined
+        }
+      />
+    ) : summary ? (
+      <HealthSummarySections
+        sections={summary.hypotheses.map(readableHypothesis)}
+        // A Disease Possibility analysis keeps the Records paragraph IDs it had
+        // as plain paragraphs; a symptom summary never had them.
+        paragraphTestIDPrefix={
+          summary.presentation === 'symptom_summary'
+            ? undefined
+            : 'generated-report-paragraph'
+        }
+        // Only the Health Record Summary uses its reading layout.
+        appearance={healthSummary ? 'healthSummary' : undefined}
+        selectable
+      />
+    ) : detail.visitQuestions ? (
+      <GeneratedVisitQuestions questions={detail.visitQuestions} />
+    ) : (
+      detail.paragraphs.map((text, index) => {
+        const id = `generated-report-paragraph-${index}`;
+        const parts = detail.savedPossibilityNarrative
+          ? savedPossibilityNarrativeParts(text)
+          : undefined;
+        return parts ? (
+          <SavedPossibilityNarrative key={index} testID={id} parts={parts} />
+        ) : (
+          <AiResponseText key={index} testID={id}>
+            {text}
+          </AiResponseText>
+        );
+      })
+    );
   return (
-    <View testID="generated-report-detail">
+    <View testID="generated-report-detail" style={reportReadingLayout.sections}>
       {detail.warning ? <AppText>{detail.warning}</AppText> : null}
       {detail.analysis?.omittedUnsupportedContent ? (
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
-      {detail.analysis?.incompleteEvidence ? (
-        <AppText>{INCOMPLETE_SUMMARY_EVIDENCE_NOTE}</AppText>
-      ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      {savedReader && hasNarrative ? (
+      {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body

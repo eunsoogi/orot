@@ -216,6 +216,7 @@ export function createConversationAnswerMemory(
             [artifactId],
           )
         ).rows[0];
+        if (!current()) return;
         const artifact = decodeConversationArtifact(row?.result_json);
         if (
           !artifact ||

@@ -1,8 +1,11 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  readIosTestOwner,
+  createIosEvidenceDirectory,
+  runIosRecordedPhase,
+} from './lib/iosTestRunner.mjs';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
-import { verifyIosTestResults } from './ios-test-results.mjs';
 import {
   executeSpeechJourneyPhases,
   readSpeechJourneyAttachment,
@@ -13,9 +16,8 @@ if (!output || !existsSync(runFile) || existsSync(output))
   throw new Error(
     'Speech journey requires verified products, ownership and a new evidence directory',
   );
-const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
-const directory = resolve(output);
-mkdirSync(directory, { recursive: true });
+const owner = readIosTestOwner(ownerFile);
+const directory = createIosEvidenceDirectory(output);
 const observations = [];
 const started = Date.now();
 let phase = 0;
@@ -23,61 +25,21 @@ const results = await executeSpeechJourneyPhases(async (identifier, baseline) =>
   if (verifyIosTestSimulator(owner, 'speech').state !== 'Booted')
     throw new Error('Speech journey requires its booted owned destination');
   const name = String(++phase).padStart(2, '0');
-  const bundle = join(directory, name + '.xcresult');
-  let failure;
-  try {
-    execFileSync(
-      'scripts/ci/run-command.sh',
-      [
-        'speech-journey-' + name,
-        join(directory, name + '.log'),
-        '--',
-        process.execPath,
-        'scripts/ci/run-ios-tests.mjs',
-        'speech',
-        runFile,
-        ownerFile,
-        bundle,
-        identifier,
-      ],
-      {
-        stdio: 'inherit',
-        env: {
-          ...process.env,
-          OROT_IOS_SPEECH_PHASE: baseline ? 'readback' : 'ui',
-          ...(baseline ? { TEST_RUNNER_OROT_SPEECH_BASELINE: JSON.stringify(baseline) } : {}),
-        },
-      },
-    );
-    const report = JSON.parse(
-      execFileSync(
-        'xcrun',
-        ['xcresulttool', 'get', 'test-results', 'tests', '--path', bundle, '--compact'],
-        { encoding: 'utf8' },
-      ),
-    );
-    observations.push(...verifyIosTestResults(report, [identifier]));
-  } catch (error) {
-    failure = error;
-  }
-  // Preserve original failure artifacts; no subsequent process is scheduled after a failed phase.
-  const attachments = join(directory, name + '-attachments');
-  if (existsSync(bundle)) {
-    try {
-      execFileSync('xcrun', [
-        'xcresulttool',
-        'export',
-        'attachments',
-        '--path',
-        bundle,
-        '--output-path',
-        attachments,
-      ]);
-    } catch (error) {
-      if (!failure) failure = error;
-    }
-  }
-  if (failure) throw failure;
+  const attachments = runIosRecordedPhase({
+    directory,
+    name,
+    label: 'speech-journey-' + name,
+    profile: 'speech',
+    runFile,
+    ownerFile,
+    identifiers: [identifier],
+    environment: () => ({
+      ...process.env,
+      OROT_IOS_SPEECH_PHASE: baseline ? 'readback' : 'ui',
+      ...(baseline ? { TEST_RUNNER_OROT_SPEECH_BASELINE: JSON.stringify(baseline) } : {}),
+    }),
+    observations,
+  });
   return readSpeechJourneyAttachment(
     attachments,
     identifier,

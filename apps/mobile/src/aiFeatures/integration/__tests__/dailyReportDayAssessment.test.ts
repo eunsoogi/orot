@@ -184,3 +184,31 @@ test('main claims keep each focus in its own rank, with gaps before observations
     'follow_up',
   ]);
 });
+
+test('a plain day keeps one reviewed action without repeating its observation', () => {
+  const pulse = metric('심박수', '합성 심박수 값', 'pulse');
+  const action = {
+    role: 'follow_up' as const,
+    text: '기록에 근거한 합성 후속 항목',
+    sourceReferences: [ref('pulse')],
+  };
+  const summary = composeDailyReportFocus({
+    priority: [],
+    candidates: [action, action, { ...action, text: pulse.text }],
+    comparisons: [],
+    uncompared: () => [pulse],
+  });
+
+  expect(summary).toEqual([
+    {
+      focus: 'takeaway',
+      text: pulse.text,
+      sourceReferences: pulse.sourceReferences,
+    },
+    {
+      focus: 'follow_up',
+      text: action.text,
+      sourceReferences: action.sourceReferences,
+    },
+  ]);
+});

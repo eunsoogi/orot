@@ -1,3 +1,4 @@
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import type { AiFeatureServiceDependencies } from '../../aiFeatures/integration/featureServices';
@@ -62,6 +63,48 @@ export async function overviewHealthSummaryFixture(
     } as never;
   };
   const synthesize = jest.fn(runner);
+  /** Exercise the stock failed-provider outcome without contacting a provider. */
+  const failNextProvider = () => {
+    synthesize.mockImplementationOnce(async ({ execution }) => ({
+      status: 'workflow',
+      result: {
+        status: 'unavailable',
+        providerErrorCode: 'provider_unavailable',
+        reason: 'Synthetic provider unavailable',
+        checkpoint: {
+          operationRunId: execution.operationRunId,
+          providerId: execution.providerId,
+          modelId: execution.modelId,
+          allowedScope: execution.allowedScope,
+          budget: execution.budget,
+          phase: 'complete',
+          modelCalls: 1,
+          toolCalls: 0,
+          researchCycles: 0,
+          evidenceReferences: [],
+          terminal: true,
+        },
+      },
+    }));
+  };
+  // Keep the real period lookup but withdraw its admission before persistence.
+  const failNextValidation = () => {
+    synthesize.mockImplementationOnce(async (...args) => {
+      const outcome = await runner(...args);
+      if (outcome.status !== 'workflow' || outcome.result.status !== 'result')
+        throw new Error('Missing synthetic result');
+      return {
+        ...outcome,
+        result: {
+          ...outcome.result,
+          checkpoint: {
+            ...outcome.result.checkpoint,
+            evidenceReferences: [],
+          },
+        },
+      };
+    });
+  };
   const dependencies: AiFeatureServiceDependencies = {
     selectedAi: {
       selectionStore: selectionStore({
@@ -87,6 +130,8 @@ export async function overviewHealthSummaryFixture(
     services,
     dependencies,
     synthesize,
+    failNextProvider,
+    failNextValidation,
   };
 }
 
@@ -94,4 +139,12 @@ export async function overviewHealthSummaryFixture(
  * on one owner; use the real SQLite fixture that serializes them like op-sqlite. */
 export function overviewAppHealthSummaryFixture() {
   return overviewHealthSummaryFixture(undefined, 0, openSqliteTestDatabase);
+}
+
+export function latestSummarySaveStatus(store: ConversationSessions) {
+  const { activeId, sessions } = store.getSnapshot();
+  return sessions
+    .find(s => s.id === activeId)!
+    .messages.filter(m => m.healthSummary)
+    .at(-1)?.healthSummary?.analysis.savedSummary?.status;
 }

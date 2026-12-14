@@ -96,7 +96,7 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=tool_result_evidence_check outcome=%@", outcome)
             return
         }
-        guard ["rag", "disease", "visit", "daily_report", "storage"].contains(feature),
+        guard (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
               ["report_sql_first", "report_sql_repeat", "report_sql_unscoped",
                "report_cache_pending_hit", "report_cache_committed_hit", "report_cache_new_key", "report_cache_generation_miss",
                "report_query_quantity", "report_query_heart_rate", "report_query_sleep", "report_query_symptom", "report_query_other",
@@ -123,7 +123,7 @@ final class OrotProviderDiagnostics: NSObject {
                "saved_memory_delete_confirmation", "saved_memory_delete_queue", "saved_memory_delete_lineage", "saved_memory_delete_record", "saved_memory_delete_successor", "saved_memory_delete_sql",
                "saved_memory_delete_vectors", "saved_memory_delete_commit", "saved_memory_delete_receipt", "saved_memory_delete_native_retirement", "saved_memory_delete_native_submission", "saved_memory_delete_native_settlement", "database_transaction", "database_transaction_wait",
                "sql_schema", "sql_generation", "sql_aggregate", "sql_vector", "sql_health_records", "sql_artifact", "sql_other",
-               "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "meal_photo_stamp",
+               "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "summary_result", "meal_photo_stamp",
                "consent_wait", "provider_wait", "evidence_check", "response_correction",
                "chatgpt_prompt_cache_unknown", "chatgpt_prompt_cache_reported_zero", "chatgpt_prompt_cache_reported_positive",
                "public_search", "history_preparation", "evidence_appointment", "evidence_period", "evidence_records",
@@ -241,9 +241,8 @@ final class OrotProviderDiagnostics: NSObject {
                "context_sleep_started", "context_sleep_completed", "context_symptoms_started", "context_symptoms_completed",
                "task_quantity_ratio", "task_quantity_unit", "task_quantity_precision", "task_quantity_value",
                "task_coverage_gap", "task_coverage_empty", "task_coverage_conflict", "task_coverage_truncated",
-               "task_coverage_memory", "task_coverage_sleep", "task_coverage_reader_limit",
-               "task_coverage_payload", "task_coverage_topic_limit",
-               "type_error", "reference_error", "range_error"].contains(outcome)
+               "task_coverage_memory", "task_coverage_sleep", "task_coverage_reader_limit", "task_coverage_payload", "task_coverage_topic_limit",
+               "type_error", "reference_error", "range_error"].contains(outcome) || (feature == "visit" && stage == "validation" && ["visit_native_tool_reply_shape", "visit_native_tool_ambiguous_calls", "visit_native_tool_missing_identity", "visit_native_tool_not_available", "visit_native_tool_arguments_rejected", "visit_native_tool_source_denied", "visit_native_tool_identity_reused", "visit_native_tool_message_invalid"].contains(outcome))
         else { return }
         NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=%@ stage=%@ outcome=%@", feature, stage, outcome)
     }

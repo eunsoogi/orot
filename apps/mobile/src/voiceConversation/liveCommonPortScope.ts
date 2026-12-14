@@ -1,3 +1,6 @@
+import { liveResponsesSearchResultPermission } from '../voiceSettings/liveResponsesSettingsIdentity';
+import { publicSearchToolDefinitions } from '../aiFeatures/integration/publicSearchToolDefinitions';
+import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import type { LiveToolCall } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../agent/evidenceWorkflowBudget';
@@ -27,24 +30,60 @@ export function liveCommonProvider(
 /** The exact consent scope of the registration's version. v3 stays the
  * health-only record scope; v4 adds reviewed memory and generated results,
  * which its local-artifacts-v1 transfer row covers. */
-export function liveCommonExecution(registration: LiveCommonRegistration) {
-  const v4 = registration.policy === 'common-tools-v4';
-  const sourceKinds = v4
-    ? (['personal_record', 'reviewed_memory', 'generated_artifact'] as const)
-    : (['personal_record'] as const);
-  return (call: LiveToolCall) => ({
-    operationRunId: call.responseId,
-    providerId: registration.providerId,
-    modelId: registration.backendModel,
-    recipient: registration.recipient,
-    remoteProcessing: true,
-    consentScope: evidenceConsentScope({
-      purpose: 'record_conversation',
-      generatedArtifacts: v4,
-      external: false,
-      publicWeb: false,
-    }),
-    allowedScope: { sourceKinds },
-    budget: EVIDENCE_WORKFLOW_BUDGET,
-  });
+export function liveCommonExecution(
+  registration: LiveCommonRegistration,
+  forResult = false,
+) {
+  const hasReads = registration.policy !== 'common-tools-v3';
+  const hasSearch =
+    registration.policy === 'common-tools-v5' &&
+    registration.tools.some(tool =>
+      searchGatedLiveConversationTools.some(id => id === tool.name),
+    );
+  return (call: LiveToolCall) => {
+    const searchResult =
+      forResult &&
+      hasSearch &&
+      searchGatedLiveConversationTools.some(id => id === call.name);
+    const sourceKinds = searchResult
+      ? (['external_medical'] as const)
+      : !forResult && hasSearch
+        ? ([
+            'personal_record',
+            'reviewed_memory',
+            'generated_artifact',
+            'external_medical',
+          ] as const)
+        : hasReads
+          ? ([
+              'personal_record',
+              'reviewed_memory',
+              'generated_artifact',
+            ] as const)
+          : (['personal_record'] as const);
+    return {
+      operationRunId: call.responseId,
+      providerId: registration.providerId,
+      modelId: registration.backendModel,
+      recipient: registration.recipient,
+      remoteProcessing: true,
+      consentScope: searchResult
+        ? {
+            ...liveResponsesSearchResultPermission,
+            dataCategories: [
+              call.name === publicSearchToolDefinitions[0].id
+                ? 'public_web_results'
+                : 'medical_literature',
+            ],
+          }
+        : evidenceConsentScope({
+            purpose: 'record_conversation',
+            generatedArtifacts: hasReads,
+            external: false,
+            publicWeb: false,
+          }),
+      allowedScope: { sourceKinds },
+      budget: EVIDENCE_WORKFLOW_BUDGET,
+    };
+  };
 }

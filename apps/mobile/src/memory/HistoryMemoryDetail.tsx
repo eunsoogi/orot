@@ -1,5 +1,9 @@
 import { traceSavedMemoryDeletion } from './savedMemoryDeletionDiagnostics';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  correctExactSelectedHistory,
+  readExactSelectedHistory,
+} from './readExactSelectedHistory';
 import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import { StyleSheet, View } from 'react-native';
 import { appColors } from '../layout/appColors';
@@ -13,6 +17,7 @@ import {
   useManualHistoryDraftState,
 } from '../manualHistory/useManualHistoryDraftState';
 import type {
+  HistoryMemoryDetailProps,
   ManualHistoryScreenFormDraft,
   ManualHistoryScreenDraft,
   ManualHistoryScreenRecord,
@@ -20,24 +25,17 @@ import type {
 } from '../manualHistory/types';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
-
-/** Existing originals retain their correction lineage and explicit destructive confirmation.
- * No create operation is exposed. The parent unmounts this content at every privacy boundary. */
 export function HistoryMemoryDetail({
   record,
   onChanged,
+  captureCorrection,
+  proveSelected,
+  admitCorrection,
   onDeleted,
   isReadCurrent,
   blocked = false,
   openRepository = openHistoryRepository,
-}: {
-  readonly record: ManualHistoryScreenRecord;
-  readonly onChanged: (id: string) => void;
-  readonly onDeleted: () => void;
-  readonly isReadCurrent?: () => boolean;
-  readonly blocked?: boolean;
-  readonly openRepository?: () => Promise<ManualHistoryScreenRepository>;
-}) {
+}: HistoryMemoryDetailProps) {
   const [repository, setRepository] =
     useState<ManualHistoryScreenRepository | null>(null);
   const [history, setHistory] = useState<ManualHistoryScreenRecord[]>([]);
@@ -49,7 +47,9 @@ export function HistoryMemoryDetail({
   const busy = useRef(false);
   const settled = useRef(false);
   const attempt = useRetryUnsettledMemoryRead(blocked, settled);
-  const committedCorrection = useRef<string | undefined>(undefined);
+  const committedCorrection = useRef<
+    { id: string; receipt?: object } | undefined
+  >(undefined);
   useLayoutEffect(() => {
     alive.current = true;
     return () => {
@@ -68,6 +68,10 @@ export function HistoryMemoryDetail({
   useLayoutEffect(() => {
     settled.current = false;
     setError('');
+    if (proveSelected) {
+      setRepository(null);
+      setHistory([]);
+    }
     let mounted = true;
     const current = () => mounted && (isReadCurrent?.() ?? true);
     async function load() {
@@ -75,11 +79,14 @@ export function HistoryMemoryDetail({
       try {
         const repo = await openRepository();
         if (!current()) return;
-        const versions = await repo.history(record.id);
+        const versions = await readExactSelectedHistory(
+          repo,
+          record.id,
+          current,
+          proveSelected,
+        );
         if (!current()) return;
-        // The list and detail read can straddle a correction. Only the exact
-        // selected tip owns the current body and whole-lineage delete action.
-        if (versions[versions.length - 1]?.id !== record.id)
+        if (!versions || versions.at(-1)?.id !== record.id)
           throw new Error('Selected history is no longer current.');
         settled.current = true;
         setRepository(repo);
@@ -95,23 +102,27 @@ export function HistoryMemoryDetail({
     return () => {
       mounted = false;
     };
-  }, [attempt, record.id, openRepository, revision, isReadCurrent]);
-
+  }, [
+    attempt,
+    record.id,
+    openRepository,
+    revision,
+    isReadCurrent,
+    proveSelected,
+  ]);
   const publishCorrection = useCallback(() => {
     const committed = committedCorrection.current;
     if (!committed || !alive.current || isReadCurrent?.() === false) return;
     committedCorrection.current = undefined;
     clearDraft(key);
     setEditing(false);
-    onChanged(committed);
+    if (committed.receipt) onChanged(committed.id, committed.receipt);
+    else onChanged(committed.id);
   }, [clearDraft, isReadCurrent, key, onChanged]);
   useLayoutEffect(() => {
     if (!blocked) publishCorrection();
   }, [blocked, publishCorrection]);
-
   async function mutate(input?: ManualHistoryScreenDraft) {
-    // Native Back/lock can revoke the ready read before React removes this
-    // button or form. Never let its already queued callback edit an old row.
     const current = () => alive.current && (isReadCurrent?.() ?? true);
     if (
       !repository ||
@@ -124,18 +135,23 @@ export function HistoryMemoryDetail({
     setSaving(true);
     setError('');
     try {
-      // Reuse repository source/deletion fences; never recreate a missing original.
       if (input) {
-        const saved = await repository.correct(record.id, input);
+        const saved = await correctExactSelectedHistory(
+          repository,
+          record.id,
+          input,
+          current,
+          captureCorrection,
+          admitCorrection,
+        );
         if (alive.current) {
-          committedCorrection.current = 'manual-history:' + saved.id;
+          committedCorrection.current = saved;
           publishCorrection();
         }
       } else {
         traceSavedMemoryDeletion('saved_memory_delete_confirmation', 'started');
         const removed = await repository.delete(record.id);
         if (!removed) throw new Error('Original unavailable');
-        // Receipt marks publication to the owning detail, not a measured native frame.
         if (current()) {
           onDeleted();
           traceSavedMemoryDeletion('saved_memory_delete_receipt', 'completed');
@@ -213,14 +229,11 @@ export function HistoryMemoryDetail({
     </View>
   );
 }
-
-/** Defer native database modules until a protected original detail is actually opened. */
 async function openHistoryRepository() {
   const { openLocalManualHistoryRepository } =
     require('../manualHistory/localRepository') as typeof import('../manualHistory/localRepository');
   return openLocalManualHistoryRepository(traceSavedMemoryDeletion, true);
 }
-
 const styles = StyleSheet.create({
   content: { gap: appSpacing.cozy, minWidth: 0 },
   title: {

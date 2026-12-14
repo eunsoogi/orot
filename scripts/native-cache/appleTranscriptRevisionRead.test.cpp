@@ -1,5 +1,6 @@
 #include <sqlite3.h>
 #include "../../apps/mobile/ios/OrotMobile/AppleTranscriptRevisionRead.h"
+#include "../../apps/mobile/ios/OrotMobile/AppleTranscriptProtectionEpoch.h"
 #include <cassert>
 #include <string>
 #include <vector>
@@ -7,6 +8,33 @@
 using namespace orot::apple_transcript;
 
 int main() {
+    ProtectionEpoch protection;
+    const auto denied = protection.load();
+    assert(!(denied & 1) && !protection.observe(denied, [] {}));
+    protection.set(true);
+    const auto firstProtection = protection.load();
+    int oldRetirements = 0;
+    auto firstOperation = protection.observe(firstProtection, [&] {
+        // Sticky denial precedes enqueue and callbacks may check the clock.
+        assert(!(protection.load() & 1));
+        assert(!protection.observe(firstProtection, [] {}));
+        ++oldRetirements;
+    });
+    assert(firstOperation && oldRetirements == 0);
+    protection.set(true);
+    assert(protection.load() == firstProtection);
+    protection.set(false);
+    protection.set(false);
+    assert(oldRetirements == 1);
+    protection.set(true);
+    assert(protection.load() != firstProtection);
+    assert(!protection.observe(firstProtection, [] {}));
+    int freshRetirements = 0;
+    auto freshOperation = protection.observe(protection.load(), [&] { ++freshRetirements; });
+    assert(freshOperation && !freshRetirements);
+    protection.set(false);
+    assert(freshRetirements == 1 && oldRetirements == 1);
+
     PagePermits empty;
     assert(empty.didRead(0, 0) && empty.done);
     assert(!empty.authorize(0, true) && !empty.didRead(1, 0));

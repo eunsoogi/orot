@@ -1,3 +1,4 @@
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
   act,
   fireEvent,
@@ -33,6 +34,10 @@ jest.mock('../../generatedReports/readers', () => ({
 }));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
+}));
+jest.mock('../../encounterReview/localEncounterProtection', () => ({
+  ...jest.requireActual('../../encounterReview/localEncounterProtection'),
+  bindLocalProtectedDataGeneration: jest.fn(() => null),
 }));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
@@ -122,6 +127,60 @@ test.each([
       AppState.currentState = phase;
       a.close();
       b.close();
+      jest.restoreAllMocks();
+    }
+  },
+);
+
+test.each(['unsupported', 'allowed', 'denied'] as const)(
+  'mounted recent report preserves the stock route only for structural bridge absence: %s',
+  async bridge => {
+    const f = await fixture();
+    const phase = AppState.currentState;
+    AppState.currentState = 'active';
+    const read = jest.spyOn(f.reader, 'read');
+    const bind = jest.mocked(bindLocalProtectedDataGeneration);
+    const confirm = jest.fn(async () => bridge === 'allowed');
+    try {
+      bind.mockReturnValue(bridge === 'unsupported' ? null : confirm);
+      jest
+        .mocked(conversationExecutionNative)
+        .mockReturnValue(recentTestExecution);
+      jest
+        .mocked(loadRecentMaterial)
+        .mockImplementation((before, options) =>
+          readProtectedRecentMaterialPage(
+            { database: f.protectedDatabase, isCurrent: () => true },
+            before,
+            options!,
+          ),
+        );
+      jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);
+      const nav = await renderRecordsRouteTest();
+      const row = await screen.findByTestId(
+        'records-recent-source-' + f.row.key,
+      );
+      await fireEvent.press(row);
+      expect(bind).toHaveBeenCalled();
+      if (bridge === 'denied') {
+        expect(confirm).toHaveBeenCalled();
+        expect(nav.getSnapshot().currentRoute.name).toBe('root');
+        expect(read).not.toHaveBeenCalled();
+        return;
+      }
+      await waitFor(() =>
+        expect(screen.getByText(historicalSummaryText)).toBeVisible(),
+      );
+      expect(nav.getSnapshot().currentRoute.name).toBe(
+        'generated-report-detail',
+      );
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      bind.mockReturnValue(null);
+      bind.mockClear();
+      await cleanup();
+      AppState.currentState = phase;
+      f.close();
       jest.restoreAllMocks();
     }
   },

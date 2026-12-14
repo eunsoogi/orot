@@ -16,7 +16,7 @@ import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext
 import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
-import { overviewReportDateBadge } from './OverviewArtifactHeading';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
@@ -84,7 +84,7 @@ export function OverviewRetainedDailyWidget({
     onOpenSource,
     openDetail,
   );
-  const date = overviewReportDateBadge(saved?.context.identity.localDate);
+  const date = generatedMaterialDate(saved?.report.generatedAt);
   const report = saved ? dailyReportPresentation(saved) : undefined;
   const takeaway =
     saved && report && dailyReportOverviewTakeaway(saved, report);
@@ -194,9 +194,9 @@ export function OverviewRetainedDailyWidget({
             status={read.status === 'saved' ? 'error' : read.status}
             testID={testID}
             onRetry={onRetry}
-            hideSpinner={busy}
+            generationBusy={busy}
             inlineRetry
-            message={dailyOverviewStatusMessage(read, busy)}
+            message={dailyOverviewStatusMessage(read)}
           />
         )}
       </View>
@@ -220,7 +220,7 @@ export function OverviewRetainedDailyWidget({
             ? { ...report, introduction: undefined }
             : undefined
         }
-        date={saved?.context.identity.localDate}
+        date={saved?.report.generatedAt}
         sourceTimeZone={saved?.context.identity.timeZone}
         savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}

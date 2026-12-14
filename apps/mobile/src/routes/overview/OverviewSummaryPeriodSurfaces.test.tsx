@@ -4,6 +4,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
+import { formatDateTime } from '../../i18n';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 
 test('the look-up period stays on summary surfaces outside At a Glance', async () => {
@@ -35,26 +36,36 @@ test('the look-up period stays on summary surfaces outside At a Glance', async (
   }
 });
 
-test('the Daily Summary keeps its target date while no widget shows a period', async () => {
-  const view = await render(
-    <OverviewArtifactWidget
-      intent="daily-report"
-      state={{
-        status: 'settled',
-        artifact: {
-          report: {
-            title: '합성 일일 요약',
-            sections: [{ title: '합성 섹션', content: '합성 본문' }],
+test.each(['2026-10-03T18:30:00Z', '2026-10-02'])(
+  'the Daily Summary only labels the saved generation instant: %s',
+  async reportDate => {
+    const view = await render(
+      <OverviewArtifactWidget
+        intent="daily-report"
+        state={{
+          status: 'settled',
+          artifact: {
+            report: {
+              title: '합성 일일 요약',
+              sections: [{ title: '합성 섹션', content: '합성 본문' }],
+            },
+            reportDate,
           },
-          reportDate: '2026-10-02',
-        },
-      }}
-      onCreate={jest.fn()}
-    />,
-  );
-  expect(
-    screen.getByTestId('overview-artifact-daily-report-heading'),
-  ).toHaveTextContent('10/2', { exact: false });
-  expect(screen.queryByTestId('health-summary-period')).toBeNull();
-  await view.unmount();
-});
+        }}
+        onCreate={jest.fn()}
+      />,
+    );
+    const heading = screen.getByTestId(
+      'overview-artifact-daily-report-heading',
+    );
+    const generationInstant = formatDateTime(new Date('2026-10-03T18:30:00Z'));
+    if (reportDate.includes('T')) {
+      expect(heading).toHaveTextContent(generationInstant, { exact: false });
+    } else {
+      expect(heading).toHaveTextContent('일일 요약');
+      expect(heading).not.toHaveTextContent('10/2', { exact: false });
+    }
+    expect(screen.queryByTestId('health-summary-period')).toBeNull();
+    await view.unmount();
+  },
+);

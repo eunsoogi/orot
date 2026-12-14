@@ -35,9 +35,9 @@
 
 ### React Native와 iOS 연동 검토
 
-- [앱 의존성](../apps/mobile/package.json)은 React Native 0.87.1을 사용하고 Google Mobile Ads, UMP 또는 광고용 React Native 패키지를 선언하지 않는다. [iOS Podfile](../apps/mobile/ios/Podfile)은 React Native CocoaPods 설정을 사용하며 `post_install`에서 `react_native_post_install`을 호출한다. [개발 환경](development.md)은 CocoaPods 1.17.0과 Xcode 27.2를 지정하고, 앱 대상의 iOS 최소 버전은 15.1이다. 따라서 광고를 붙이려면 호환 가능한 React Native 브리지나 자체 네이티브 모듈을 별도로 선택하고, JS에서 광고 화면을 제어할 경계, 네이티브 SDK 의존성, 동의 흐름, 초기화 순서를 함께 정해야 한다.
+- [앱 의존성](../apps/mobile/package.json)은 React Native 0.87.1을 사용하고 Google Mobile Ads, UMP 또는 광고용 React Native 패키지를 선언하지 않는다. [iOS Podfile](../apps/mobile/ios/Podfile)은 React Native CocoaPods 설정을 사용하며 `post_install`에서 `react_native_post_install`을 호출한다. [개발 환경](development.md)은 CocoaPods 1.17.0과 Xcode 27.2를 지정하고, 이 검토 시점의 앱 대상 iOS 최소 버전은 15.1이었다. 따라서 광고를 붙이려면 호환 가능한 React Native 브리지나 자체 네이티브 모듈을 별도로 선택하고, JS에서 광고 화면을 제어할 경계, 네이티브 SDK 의존성, 동의 흐름, 초기화 순서를 함께 정해야 한다.
 - Google의 [iOS 설정 안내](https://developers.google.com/admob/ios/quick-start)는 Swift Package Manager(SPM)와 CocoaPods를 지원하고 현재 SPM을 권장한다. 두 경로 모두 `Info.plist`의 AdMob 앱 ID와 `SKAdNetworkItems` 검토가 필요하다. SDK 시작 시 광고가 미리 로드되거나 중개 SDK가 초기화될 수 있으므로 연령·요청 제한을 초기화 전에 정해야 한다. UMP도 별도 패키지와 앱 ID 설정이 필요하다. React Native 브리지가 어떤 패키징 경로와 중개 SDK를 요구하는지는 아직 선택되지 않았다.
-- Google은 Xcode 27에서 모든 CocoaPods 대상이 iOS 15.0 이상이어야 한다고 안내한다. Google Mobile Ads SDK의 자체 최소 버전은 iOS 13.0이므로 CocoaPods 빌드가 실패할 수 있고, Google은 기존 `post_install`에 모든 Pod 대상의 배포 버전을 15.0으로 맞추는 처리를 추가하라고 안내한다. Orot 앱 대상 15.1은 이 최소 조건을 충족하지만, 현재 Podfile의 `post_install`에는 그 처리가 없다. CocoaPods 경로는 기존 React Native 후처리와 이 보정을 함께 적용하고 다른 Pod에 미치는 영향을 확인해야 한다. SPM은 네이티브 SDK 연결 경로를 제공하지만 React Native 브리지의 의존성과 Xcode 프로젝트 변경은 별도 검토해야 한다. 이 비교는 설정 파일과 공식 최소 버전의 대조이며, 선택된 브리지의 호환성이나 빌드 성공을 증명하지 않는다.
+- Google은 Xcode 27에서 모든 CocoaPods 대상이 iOS 15.0 이상이어야 한다고 안내한다. Google Mobile Ads SDK의 자체 최소 버전은 iOS 13.0이므로 CocoaPods 빌드가 실패할 수 있고, Google은 기존 `post_install`에 모든 Pod 대상의 배포 버전을 15.0으로 맞추는 처리를 추가하라고 안내한다. 당시 Orot 앱 대상(15.1)은 이 최소 조건을 충족했지만, 현재 Podfile의 `post_install`에는 그 처리가 없다. CocoaPods 경로는 기존 React Native 후처리와 이 보정을 함께 적용하고 다른 Pod에 미치는 영향을 확인해야 한다. SPM은 네이티브 SDK 연결 경로를 제공하지만 React Native 브리지의 의존성과 Xcode 프로젝트 변경은 별도 검토해야 한다. 이 비교는 설정 파일과 공식 최소 버전의 대조이며, 선택된 브리지의 호환성이나 빌드 성공을 증명하지 않는다.
 
 ## 공식 정책과 Orot 적용
 

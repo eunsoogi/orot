@@ -8,15 +8,18 @@ import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 
 /** The report adapter over the shared status line: empty, loading or a
  * failed read in the widget's own words, plus 'Load again' once a read has
- * failed or timed out. */
+ * failed or timed out. Generation copy replaces only an otherwise empty line.
+ * The panel stays in place, but its headline belongs only to the idle prompt.
+ * A concurrent archive read or failure keeps its own status and action. */
 export function OverviewArtifactStatus({
   intent,
   status,
   testID,
   onRetry,
   displayOnly,
-  hideSpinner,
+  generationBusy,
   emphasizeEmpty,
+  archiveEmptyVerified,
   message,
   retryTestID,
   inlineRetry,
@@ -33,8 +36,10 @@ export function OverviewArtifactStatus({
   readonly onRetry?: () => void;
   readonly displayOnly?: boolean;
   /** The card's own generation button is spinning. */
-  readonly hideSpinner?: boolean;
+  readonly generationBusy?: boolean;
   readonly emphasizeEmpty?: boolean;
+  /** False is an explicit live-owner receipt; omitted for independently staged reads. */
+  readonly archiveEmptyVerified?: boolean;
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
 }) {
@@ -48,24 +53,36 @@ export function OverviewArtifactStatus({
       loading={status === 'loading'}
       failed={status === 'error'}
       attempt={attempt}
-      settledText={own(
-        status === 'ineligible'
-          ? 'nextVisit.appointment.none'
-          : detail
-            ? 'overview.analysis.empty'
-            : copy.empty,
-        status === 'empty' || status === 'ineligible',
-      )}
+      settledText={
+        generationBusy && status === 'empty'
+          ? t(copy.generating)
+          : detail &&
+              status === 'empty' &&
+              archiveEmptyVerified === false &&
+              !message
+            ? t('overview.widget.archiveUnconfirmed')
+            : own(
+                status === 'ineligible'
+                  ? 'nextVisit.appointment.none'
+                  : detail
+                    ? 'overview.analysis.empty'
+                    : copy.empty,
+                status === 'empty' || status === 'ineligible',
+              )
+      }
       loadingText={own(copy.loading, status === 'loading')}
       errorText={own(copy.error, status === 'error')}
-      hideSpinner={hideSpinner}
-      emphasizeSettled={emphasizeEmpty === true && status === 'empty'}
+      hideSpinner={generationBusy}
+      emphasizeSettled={
+        emphasizeEmpty === true && status === 'empty' && !generationBusy
+      }
       testID={statusTestID}
       reservedTestID={`${testID}-status-reserved`}
       inlineAfter={inlineRetry && Boolean(onRetry)}
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}
+          compact={detail}
           retryTestID={retryTestID}
           onRetry={
             shown === 'error' && !displayOnly && onRetry

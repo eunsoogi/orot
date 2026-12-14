@@ -8,8 +8,12 @@ const noAction = () => {};
 /** Reuse the Conversation question card without importing its editable review session. */
 export function GeneratedVisitQuestions({
   questions,
+  savedQuestionTestIDPrefix,
+  presentation,
 }: {
   readonly questions: readonly GeneratedVisitQuestion[];
+  readonly savedQuestionTestIDPrefix?: string;
+  readonly presentation?: 'overview-widget';
 }) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   return (
@@ -23,6 +27,10 @@ export function GeneratedVisitQuestions({
           editable={false}
           disabled
           readOnlyArchive
+          presentation={presentation}
+          savedQuestionTestID={
+            savedQuestionTestIDPrefix && `${savedQuestionTestIDPrefix}-${id}`
+          }
           theme={theme}
           onUpdate={noAction}
           onMove={noAction}

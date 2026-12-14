@@ -1,3 +1,7 @@
+import {
+  calendarDateKeyFromFormattedParts,
+  normalizedCalendarDateKey as calendarDateKey,
+} from '@orot/domain';
 import { calendarDisplayFormats } from './calendarDisplayFormats';
 import type { CalendarEvent, CalendarQueryCoverage } from './types';
 
@@ -21,20 +25,7 @@ const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const FLOATING_DATE_TIME_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$/u;
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-export function calendarDateKey(
-  year: number,
-  month: number,
-  day: number,
-): string {
-  const date = new Date(Date.UTC(year, month, day));
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
-    date.getUTCDate(),
-  )}`;
-}
+export { calendarDateKey };
 
 function dateKeyFromDate(date: Date): string {
   return calendarDateKey(
@@ -61,34 +52,51 @@ function floatingDateTime(value: string | null | undefined): Date | null {
     : null;
 }
 
-function localTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
+const explicitZoneFormatters = new Map<string, Intl.DateTimeFormat>();
+const MAX_EXPLICIT_ZONE_FORMATTERS = 16;
 
-function validTimeZone(candidate: string | null): string {
-  if (candidate) {
-    try {
-      return new Intl.DateTimeFormat('en-US', {
-        timeZone: candidate,
-      }).resolvedOptions().timeZone;
-    } catch {
-      // Invalid stored zone identifiers fall back to the device's local zone.
-    }
-  }
-  return localTimeZone();
-}
-
-function dateKeyInZone(date: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
+function civilDayFormatter(timeZone: string) {
+  return new Intl.DateTimeFormat('en-US', {
     calendar: 'gregory',
     day: '2-digit',
     month: '2-digit',
     timeZone,
     year: 'numeric',
-  }).formatToParts(date);
+  });
+}
+
+function formatterForEventZone(candidate: string | null) {
+  if (candidate) {
+    const cached = explicitZoneFormatters.get(candidate);
+    if (cached) return cached;
+    try {
+      const timeZone = new Intl.DateTimeFormat('en-US', {
+        timeZone: candidate,
+      }).resolvedOptions().timeZone;
+      const formatter = civilDayFormatter(timeZone);
+      if (explicitZoneFormatters.size === MAX_EXPLICIT_ZONE_FORMATTERS) {
+        const oldest = explicitZoneFormatters.keys().next().value;
+        if (oldest !== undefined) explicitZoneFormatters.delete(oldest);
+      }
+      explicitZoneFormatters.set(candidate, formatter);
+      return formatter;
+    } catch {
+      // Invalid identifiers never cache a fallback that can change on the device.
+    }
+  }
+  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  return civilDayFormatter(localZone);
+}
+
+function dateKeyInZone(date: Date, formatter: Intl.DateTimeFormat): string {
+  const parts = formatter.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find(value => value.type === type)?.value ?? '';
-  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
+  return calendarDateKeyFromFormattedParts(
+    part('year'),
+    part('month'),
+    part('day'),
+  );
 }
 
 /**
@@ -121,13 +129,15 @@ export function calendarEventDayRange(
       endTime > start.getTime() ? endTime - 1 : endTime,
     ),
   );
-  const timeZone = validTimeZone(snapshot.timeZoneIdentifier);
-  const startDay = hasFloatingRange
-    ? dateKeyFromDate(start)
-    : dateKeyInZone(start, timeZone);
-  const endDay = hasFloatingRange
-    ? dateKeyFromDate(lastIncluded)
-    : dateKeyInZone(lastIncluded, timeZone);
+  const formatter = hasFloatingRange
+    ? null
+    : formatterForEventZone(snapshot.timeZoneIdentifier);
+  const startDay = formatter
+    ? dateKeyInZone(start, formatter)
+    : dateKeyFromDate(start);
+  const endDay = formatter
+    ? dateKeyInZone(lastIncluded, formatter)
+    : dateKeyFromDate(lastIncluded);
   if (!dateFromKey(startDay) || !dateFromKey(endDay) || endDay < startDay) {
     return null;
   }

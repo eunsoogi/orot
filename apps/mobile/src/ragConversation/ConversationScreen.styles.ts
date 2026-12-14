@@ -125,6 +125,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     paddingVertical: appSpacing.sm,
   },
+  // Inline and sidebar activity use the same fill without a static outline.
+  toolEventSourceWithoutOutline: { borderWidth: 0 },
   toolEventSection: { gap: appSpacing.xs },
   toolEventSectionLabel: {
     color: appColors.secondary,
@@ -157,9 +159,8 @@ export const styles = StyleSheet.create({
     paddingVertical: appSpacing.sm,
     minHeight: 44,
     maxWidth: 210,
+    // The source and overflow pills share the surface fill without a persistent stroke.
     backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderWidth: 1,
     borderRadius: appRadii.xxl,
   },
   sourcedPassages: { gap: appSpacing.md },

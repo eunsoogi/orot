@@ -173,6 +173,21 @@ test('a severe interval pressure keeps reviewed urgent guidance and never displa
       result.report.supportedContext.some(item => item.section === 'model'),
     ).toBe(false);
     expect(JSON.stringify(result.report)).not.toContain('합성 잘못된 안심');
+    const storage = createDailyReportStorage(connection.database, native.read);
+    const saved = await storage.lookup(
+      result.context.identity,
+      undefined,
+      'overview-presentation',
+    );
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expect(saved.report.supportedContext[0]).toEqual(
+      result.report.supportedContext[0],
+    );
+    expect(saved.report.supportedContext[0]!.sourceReferences).toContainEqual({
+      source: 'health_observation',
+      recordId: 'synthetic',
+    });
+    expect(JSON.stringify(saved.report)).not.toContain('합성 잘못된 안심');
   } finally {
     connection.close();
   }

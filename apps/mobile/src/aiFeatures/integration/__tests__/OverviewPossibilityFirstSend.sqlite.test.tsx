@@ -1,3 +1,5 @@
+import { prepareConversationCatalogRemoval } from '../../../generatedReports/conversationCatalogExclusions';
+import { listGeneratedReports } from '../../../generatedReports/catalog';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -195,7 +197,21 @@ test.each(conversationTemplateAdapters)(
           screen.getByTestId('overview-possibility-artifact'),
         ).findByText(answer.observations),
       ).toBeVisible();
+      const id = completions[0]!.messageId;
+      const prove = async () => {
+        const db = feature.database();
+        const checkpoints = await db.execute(
+          'SELECT input_json, question FROM conversation_requests WHERE id=?',
+          [id],
+        );
+        expect(checkpoints.rows).toHaveLength(1);
+        const checkpoint = checkpoints.rows[0];
+        expect(checkpoint.question).toBe(prompt);
+        expect(checkpoint.input_json).toBeNull();
+      };
+      await prove();
       await feature.reopen();
+      await prove();
       expect(
         await within(
           screen.getByTestId('overview-possibility-artifact'),
@@ -203,6 +219,28 @@ test.each(conversationTemplateAdapters)(
       ).toBeVisible();
       expect(transport.proposals).toEqual([prompt]);
       expect(final).toBe(1);
+      const db = feature.database();
+      const target = (await listGeneratedReports(db)).find(
+        item => item.id === id,
+      )!;
+      const remove = await prepareConversationCatalogRemoval(db, target, {
+        current: () => true,
+        confirmProtected: async () => true,
+      });
+      expect(await remove?.()).toBe(true);
+      expect(await feature.storage().read(id)).toBeNull();
+      const owner = saved!.sessionId;
+      expect(
+        await feature.storage().readSessionPresentationMany(owner, 0, [id]),
+      ).toEqual([
+        {
+          status: 'authored',
+          sessionId: owner,
+          id,
+          question: prompt,
+          createdAt: saved?.createdAt,
+        },
+      ]);
     } finally {
       await feature.close();
       jest.restoreAllMocks();

@@ -130,6 +130,34 @@ final class ICloudBackupRestoreVersionTests: XCTestCase {
         assertNothingStaged()
     }
 
+    func testOlderManifestVersionsAreDamagedBeforeThePayload() async throws {
+        let id = try await backUp()
+        for version in [0, -1] {
+            try rewriteManifest(id) { $0["version"] = version }
+            await assertRestoreError(.damaged, id)
+            assertNothingStaged()
+        }
+    }
+
+    func testATruncatedManifestEnvelopeIsDamagedBeforeThePayload() async throws {
+        let id = try await backUp()
+        let record = try XCTUnwrap(remote.snapshotRecords[id])
+        // Keep the header intact so the envelope fails on the truncated ciphertext.
+        remote.snapshotRecords[id] = (record.snapshot, Data(record.manifest.dropLast()))
+        await assertRestoreError(.damaged, id)
+        assertNothingStaged()
+    }
+
+    func testANewerManifestEnvelopeVersionFailsBeforeThePayload() async throws {
+        let id = try await backUp()
+        let record = try XCTUnwrap(remote.snapshotRecords[id])
+        var sealed = record.manifest
+        sealed[BackupEnvelopeHeader.magic.count] = BackupEnvelopeHeader.version + 1
+        remote.snapshotRecords[id] = (record.snapshot, sealed)
+        await assertRestoreError(.newerSchema, id)
+        assertNothingStaged()
+    }
+
     func testAManifestEnvelopeThatFailsAuthenticationIsDamaged() async throws {
         let id = try await backUp()
         let record = try XCTUnwrap(remote.snapshotRecords[id])

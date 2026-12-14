@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   observeDailyMemoryActionProtectionLoss,
   guardDailyMemoryWriteProof,
@@ -8,24 +9,22 @@ import {
 import {
   openDailyMemoryReferences,
   readDailyMemorySettingsPresentation,
+  dailyMemorySettingsStatus,
+  type DailyMemorySettingsState,
   type DailyMemorySettingsStorage,
 } from './readDailyMemorySettingsPresentation';
 import { t } from '../i18n';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-type State =
-  | { kind: 'loading' | 'error' }
-  | { kind: 'ready' | 'writing' | 'view-only'; enabled: boolean }
-  | { kind: 'write-error'; enabled: boolean }
-  | { kind: 'unverified-disable'; enabled: true };
-/** This local control is independent of ordinary preference memory and provider consent. */
 export function SettingsDailyReportMemorySection({
   ownership,
 }: {
   readonly ownership?: NavigationRouteOwnership;
 }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [state, setState] = useState<DailyMemorySettingsState>({
+    kind: 'loading',
+  });
   const { intent, publishAction, consumeAction } = useDailyMemoryActionIntent();
   const scope = useRef<{
     current: () => boolean;
@@ -54,9 +53,12 @@ export function SettingsDailyReportMemorySection({
       retireProtection() {
         writerSnapshot = false;
         owner.confirmWrite = undefined;
-        const interrupted = reading !== undefined || !!owner.pending;
+        const readInterrupted = reading !== undefined;
+        const writeInterrupted = !!owner.pending;
         retire();
-        if (interrupted && owner.current()) setState({ kind: 'error' });
+        if (!owner.current()) return;
+        if (readInterrupted) setState({ kind: 'error', retryable: true });
+        else if (writeInterrupted) setState({ kind: 'error' });
       },
       async refresh() {
         if (
@@ -73,7 +75,11 @@ export function SettingsDailyReportMemorySection({
         setState({ kind: 'loading' });
         try {
           const result = await readDailyMemorySettingsPresentation(current);
-          if (!result || !result.current()) return;
+          if (!current()) return;
+          if (!result?.current()) {
+            setState({ kind: 'error', retryable: true });
+            return;
+          }
           const { store, snapshot, confirmProtection } = result;
           writerSnapshot = snapshot.presentationVerified !== true;
           owner.store = writerSnapshot ? store : undefined;
@@ -85,7 +91,7 @@ export function SettingsDailyReportMemorySection({
             enabled: snapshot.enabled,
           });
         } catch {
-          if (current()) setState({ kind: 'error' });
+          if (current()) setState({ kind: 'error', retryable: true });
         } finally {
           if (reading === requested) reading = undefined;
         }
@@ -97,7 +103,6 @@ export function SettingsDailyReportMemorySection({
       revision += 1;
       reading = undefined;
       owner.store = undefined;
-      // An interrupted write is the only phase transition that can change the durable value.
       if (owner.pending) {
         hasSnapshot = writerSnapshot = false;
         owner.confirmWrite = undefined;
@@ -124,7 +129,7 @@ export function SettingsDailyReportMemorySection({
     };
     const unsubscribe = ownership.subscribe(sync);
     const dataClear = subscribeLocalDataClear(invalidate);
-    const appState = AppState.addEventListener('change', sync);
+    const appState = subscribeToAppStateChanges(sync);
     const protection = observeDailyMemoryActionProtectionLoss(
       owner.retireProtection,
     );
@@ -174,7 +179,6 @@ export function SettingsDailyReportMemorySection({
       if (!(await verify()) || !owned())
         throw new Error('Daily Memory write owner retired.');
       owner.store = store;
-      // A new grant must begin from an exact, still-off durable preference.
       if (
         enabled &&
         (await store.readAutomaticDailyReportMemorySettings(owned))?.enabled !==
@@ -214,6 +218,7 @@ export function SettingsDailyReportMemorySection({
       }
     }
   };
+  const retryable = state.kind === 'error' && state.retryable;
   const error =
     state.kind === 'error' ||
     state.kind === 'write-error' ||
@@ -228,20 +233,15 @@ export function SettingsDailyReportMemorySection({
       testID="settings-daily-report-memory"
       value={ownership && 'enabled' in state ? state.enabled : undefined}
       disabled={
-        !intent || state.kind === 'writing' || state.kind === 'view-only'
+        !retryable &&
+        (!intent || state.kind === 'writing' || state.kind === 'view-only')
       }
       onValueChange={change}
+      onRecover={retryable ? scope.current?.refresh : undefined}
       status={
-        state.kind === 'view-only'
-          ? t('settings.dailyReportMemory.viewOnly')
-          : error
-            ? t(
-                state.kind === 'unverified-disable' ||
-                  (state.kind === 'write-error' && state.enabled)
-                  ? 'settings.automaticMemory.disableError'
-                  : 'settings.automaticMemory.unavailable',
-              )
-            : undefined
+        state.kind === 'loading' && !ownership
+          ? undefined
+          : dailyMemorySettingsStatus(state)
       }
       unverified={state.kind === 'unverified-disable'}
       error={error}

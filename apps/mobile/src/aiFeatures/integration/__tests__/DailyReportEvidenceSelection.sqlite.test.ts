@@ -86,18 +86,14 @@ test.each([false, true])(
       } else {
         expect(text).not.toContain('눈여겨볼 변화나 예외는 찾지 못했어요');
         expect(text).toMatch(/기록된 심박수 측정값은 70 회\/분이에요\./);
-        // Heart rate is never compared with history, so a lone reading is
-        // context with a next-day step, not a missing-history judgement.
-        expect(focus.map(item => item.focus)).toEqual([
-          'takeaway',
-          'observation',
-          'follow_up',
+        // A lone admitted reading is the takeaway, not a claim about
+        // missing history or a reason to add a generic next-day step.
+        expect(text).not.toContain('평소 기록과 비교하지 않아');
+        expect(focus.map(item => item.focus)).toEqual(['takeaway']);
+        expect(focus[0]?.text).toBe('기록된 심박수 측정값은 70 회/분이에요.');
+        expect(focus[0]?.sourceReferences).toEqual([
+          { source: 'health_observation', recordId: 'quiet-pulse' },
         ]);
-        expect(focus[0]?.text).toContain('평소 기록과 비교하지 않아');
-        for (const item of focus)
-          expect(item.sourceReferences).toEqual([
-            { source: 'health_observation', recordId: 'quiet-pulse' },
-          ]);
       }
     } finally {
       connection.close();

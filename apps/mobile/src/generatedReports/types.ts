@@ -26,6 +26,8 @@ export interface GeneratedReportDetail {
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
+  /** Saved display metadata only; confers no source opening or read authority. */
+  readonly savedDailySources?: import('./SavedDailyReportBody').SavedDailySources;
   /** Parsed only from a complete, currently validated Conversation possibility artifact. */
   readonly conversationPossibility?: NonNullable<
     ReturnType<
@@ -76,10 +78,13 @@ export interface GeneratedReportReader {
     signal: AbortSignal,
     current: () => boolean,
   ) => Promise<(() => Promise<boolean>) | undefined>;
-  list(before?: {
-    createdAt: string;
-    key: string;
-  }): Promise<readonly GeneratedReportRow[]>;
+  list(
+    before?: {
+      createdAt: string;
+      key: string;
+    },
+    current?: () => boolean,
+  ): Promise<readonly GeneratedReportRow[]>;
   read(
     row: GeneratedReportRow,
     signal: AbortSignal,
@@ -99,6 +104,7 @@ export interface BookmarkedGeneratedReportReader extends GeneratedReportReader {
 export interface GeneratedReportDetailDestinationProps {
   readonly row: GeneratedReportRow;
   readonly active: boolean;
+  readonly onDeleted?: () => Promise<boolean>;
   readonly ownership?: NavigationRouteOwnership;
   readonly openReportSource?: (
     selection: GeneratedReportCitationSelection,

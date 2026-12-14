@@ -64,11 +64,18 @@ export function createProtectedDatabaseMetadataWrite({
         reportStatusFailure('owner');
         throw new Error('Step cursor owner unavailable.');
       }
+      // Native admission serializes exact status receipts on this primary.
+      const statusOrder =
+        nativeSettlement && write.kind === 'auto-sync-status'
+          ? write.order
+          : undefined;
+      if (statusOrder?.superseded()) return true;
       let failureBoundary: HealthImportStatusWriteBoundary = 'reader_drain';
       let advanced: boolean | undefined;
       let ownerLost = false;
       let dispatched = false;
       let nativeTerminal = false;
+      let commitRequested = false;
       const scope = { dirty: false };
       const exact = () =>
         current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
@@ -131,6 +138,7 @@ export function createProtectedDatabaseMetadataWrite({
                   // boundary, even when transaction outcomes come from native.
                   failureBoundary = 'settlement';
                   tx.commit();
+                  commitRequested = true;
                 }
               }
               failureBoundary = 'settlement';
@@ -141,7 +149,17 @@ export function createProtectedDatabaseMetadataWrite({
                 work,
               );
               nativeTerminal = result.settlement !== 'unconfirmed';
+              // Record positive settlement even if this route retired after
+              // commit: that cannot turn a committed newer row into a rollback.
+              if (commitRequested && result.settlement === 'committed')
+                statusOrder?.committed();
               if (!result.completed) throw result.error;
+              if (
+                write.kind === 'auto-sync-status' &&
+                advanced &&
+                result.settlement !== 'committed'
+              )
+                throw new Error('HealthKit status did not commit.');
               if (advanced && seal)
                 credit = await seal(native, result.settlement, exact);
             } else await native.transaction(work);

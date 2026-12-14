@@ -56,6 +56,14 @@ export function conversationVoiceDependencies(input: {
     const session = snapshot.sessions.find(
       item => item.id === identity.sessionId,
     );
+    const phase = AppState.currentState;
+    const systemCallActive =
+      phase !== 'active' && input.isSystemCallActive?.() === true;
+    // Only a current CallKit activation can use route ownership without the
+    // foreground action gate. Selection and stored consent still apply.
+    const entry = systemCallActive
+      ? (live.isEntryCurrent?.routeOwnsDraft ?? live.isEntryCurrent)
+      : live.isEntryCurrent;
     return Boolean(
       value &&
       value.sessionId === identity.sessionId &&
@@ -69,8 +77,8 @@ export function conversationVoiceDependencies(input: {
       !session.restoreFailed &&
       !session.retryingSave &&
       !(session.restoreAfterRetry && session.unsavedCount) &&
-      (live.isEntryCurrent?.() ?? true) &&
-      (AppState.currentState !== 'background' || input.isSystemCallActive?.()),
+      (entry?.() ?? true) &&
+      (phase !== 'background' || systemCallActive),
     );
   };
   return {

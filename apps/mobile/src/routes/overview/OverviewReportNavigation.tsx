@@ -13,10 +13,11 @@ import { appFontSizes } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { PageHeading } from '../../layout/PageHeading';
-import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { t } from '../../i18n';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 
 export type OverviewReportKind = 'possibilities' | 'health-summary';
 export const OverviewReportDetailContext = createContext(false);
@@ -90,23 +91,26 @@ export function OverviewReportLauncher({
   );
   const title = t(titleKeys[kind]);
   const storedAt = summarySaved?.createdAt ?? savedDate;
-  const [, month, day] = storedAt?.split('T')[0]?.split('-') ?? [];
-  const date = month && day ? `${Number(month)}/${Number(day)}` : undefined;
+  const date = generatedMaterialDate(storedAt);
   const sourceEligibility = useContext(OverviewAllHistoryEligibility);
   // An unknown/failed archive is not empty, and saved reports stay open.
   const needsRecords =
     !date &&
     receipt === 'verified-empty' &&
     sourceEligibility === 'verified-empty';
-  const supporting = summarySaved?.recentSevenDays
+  const period = summarySaved?.recentSevenDays
     ? t('overview.analysis.sevenDays')
-    : date
-      ? t('overview.analysis.savedReportDate', { date })
-      : t(
-          needsRecords
-            ? 'overview.analysis.needsRecords'
-            : 'overview.analysis.open',
-        );
+    : undefined;
+  const saved = date
+    ? t('overview.analysis.savedReportDate', { date })
+    : undefined;
+  const supporting =
+    [period, saved].filter(Boolean).join(' · ') ||
+    t(
+      needsRecords
+        ? 'overview.analysis.needsRecords'
+        : 'overview.analysis.open',
+    );
   return (
     <Pressable
       testID={`overview-open-analysis-${kind}`}
@@ -149,7 +153,11 @@ export function OverviewReportDetail({
   const name = appearance?.value.name || defaultAssistantName;
   return (
     <View
-      style={styles.detail}
+      style={[
+        reportReadingLayout.column,
+        reportReadingLayout.sections,
+        styles.detail,
+      ]}
       testID={`overview-analysis-${kind}`}
       {...(interactive === undefined
         ? {}
@@ -230,8 +238,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.68 },
   detail: {
     flex: 1,
-    paddingHorizontal: pageHeadingHorizontalInset,
     paddingVertical: appSpacing.md,
-    gap: appSpacing.md,
   },
 });

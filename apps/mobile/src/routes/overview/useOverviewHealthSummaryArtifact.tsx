@@ -21,6 +21,7 @@ import {
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
+  summaryReadMessage,
   ownsOverviewHealthSummarySelection,
   openOverviewHealthSummaryStorage,
 } from './overviewHealthSummaryRead';
@@ -58,11 +59,9 @@ export function useOverviewHealthSummaryArtifactState({
   ...navigation
 }: OverviewHealthSummaryOwner) {
   const startup = useStartupReportHandoff();
-  const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const readFailed = useRef(false);
-  // The key whose read owns `state`. An earlier key's state (say, before the
-  // lease attached) must not hand the startup Summary over to this key.
+  // The key whose read owns `state`. An earlier key's state must not cross leases.
   const stateKey = useRef<string | undefined>(undefined);
   const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
   const { epoch, settled, ver, abort, invalidate, revalidate } =
@@ -99,26 +98,27 @@ export function useOverviewHealthSummaryArtifactState({
       else controller.abort();
     };
     if (keep) {
-      // The same displayed Summary, reselected: no loading, no read.
       settled.current = true;
       setState(shown =>
         shown.status === 'saved' ? { ...shown, key: asked.key } : shown,
       );
       return cleanup;
     }
-    // Data ownership is the exact selection and this read. Covering the
-    // route retires actions only; cleanup aborts on unmount or a new key.
+    // Covering the route retires actions only, not the exact selection read.
     const owns = () =>
       epoch.current === controller &&
       !controller.signal.aborted &&
       currentOverviewHealthSummaryKey(store) === asked.key &&
       ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
     // A denied read retires its epoch; a failed or dropped one can re-read.
-    const fail = (denied = false) => {
+    const fail = (denied = false, error?: unknown) => {
       if (epoch.current !== controller || controller.signal.aborted) return;
       if (denied) abort();
       else readFailed.current = true;
-      setState({ status: 'error' });
+      setState({
+        status: 'error',
+        message: summaryReadMessage(denied, error),
+      });
     };
     setState(keepShownSummary);
     readFailed.current = false;
@@ -126,10 +126,8 @@ export function useOverviewHealthSummaryArtifactState({
       try {
         if (!asked.lease && !asked.candidate) {
           settled.current = true;
-          if (failed.current !== asked.key) showEmpty(snapshot.activeId);
-          setState({
-            status: failed.current === asked.key ? 'error' : 'empty',
-          });
+          showEmpty(snapshot.activeId);
+          setState({ status: 'empty' });
           return;
         }
         if (!asked.lease) return fail(true);
@@ -149,13 +147,13 @@ export function useOverviewHealthSummaryArtifactState({
           setState({ status: 'saved', value, key: asked.key });
           return;
         }
-        const empty = value === null && failed.current !== asked.key;
+        const empty = value === null;
         readFailed.current = value === undefined;
         if (empty) showEmpty(snapshot.activeId);
         setState({ status: empty ? 'empty' : 'error' });
       } catch (error) {
         reportOverviewRead('summary_read', { error });
-        fail();
+        fail(false, error);
       }
     };
     read();
@@ -202,16 +200,13 @@ export function useOverviewHealthSummaryArtifactState({
     session,
     activeId: snapshot.activeId,
     key,
-    failed,
-    invalidate: revalidate,
     send: services.sendRagMessage,
   });
   const { canAct, disabled, create, busy } = generation;
   const saveRetry = useSummarySaveRetry(store, state, latest, canAct);
   if (!active) return undefined;
   const viewing = current();
-  // A Summary kept through a re-read stays shown, but it settles the startup
-  // handoff only for the key it was read with.
+  // A kept Summary settles startup only for its original read key.
   if ((viewing || canPresent()) && state.status === 'saved')
     return presentation(
       viewing && state.key === key,
@@ -222,13 +217,17 @@ export function useOverviewHealthSummaryArtifactState({
         create={create}
         disabled={disabled}
         blocked={generation.blocked}
+        notice={generation.notice}
         actionBusy={busy}
         validated={state.value}
+        reload={revalidate}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />,
       invalidate,
-      savedHealthSummaryLauncher(state.value.result),
+      state.value.previous
+        ? undefined
+        : savedHealthSummaryLauncher(state.value.result),
     );
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,
@@ -236,7 +235,11 @@ export function useOverviewHealthSummaryArtifactState({
     current,
     Boolean(lease) && stateKey.current === key,
     create,
-    { ...generation, allowReload: access.canActForCurrentRender },
+    {
+      ...generation,
+      allowReload: () =>
+        epoch.current === renderedEpoch && access.canActForCurrentRender(),
+    },
     saveRetry,
     readFailed.current,
     selectionSettledWithoutLease(session, lease) &&
