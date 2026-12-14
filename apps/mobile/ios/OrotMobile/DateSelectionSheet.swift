@@ -59,7 +59,7 @@ final class DateSelectionSheetAnchor: UIView {
     }
 
     private var lastRequest = 0
-    // A refused newer request must not update the currently presenting sheet.
+    /// A refused newer request must not update the currently presenting sheet.
     private var sheet: (requestID: Int, controller: DateSelectionSheetController)?
 
     private func presentSheet(_ request: NSDictionary, identifier: Int, rail: DateSelectionSheetRail?) {
