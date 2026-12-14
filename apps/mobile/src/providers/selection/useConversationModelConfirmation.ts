@@ -94,10 +94,10 @@ export function useConversationModelConfirmation({
     try {
       const remote =
         currentPendingOption.privacyBoundary === 'selected-context-remote';
+      const localSelection = isLocalMedGemmaSelection(selection);
       const search = {
-        // Europe PMC permission is separate from on-device inference and is
-        // included only through an applicable explicit settings review.
-        medical: unifiedReview || searchChoices.medical,
+        // Installing the local model never requires an external search grant.
+        medical: !localSelection && (unifiedReview || searchChoices.medical),
         web:
           unifiedReview &&
           remote &&
@@ -109,7 +109,6 @@ export function useConversationModelConfirmation({
         async (isCurrent, reviewedPhoto) => {
           if (!isCurrent()) throw new Error('Settings save cancelled');
           const bridge = optionalConversationExecutionModule();
-          const localSelection = isLocalMedGemmaSelection(selection);
           if (localSelection) {
             if ((await bridge?.isPreparedOrdinaryLocalModel?.()) !== true)
               throw new Error('Local model is not prepared');

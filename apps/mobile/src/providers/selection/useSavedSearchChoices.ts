@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LOCAL_MEDGEMMA_PROVIDER } from '../medgemma/localMedGemmaSelection';
 import { useSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import {
   readSavedModelSearchChoices,
@@ -23,7 +24,11 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
   useEffect(() => () => read.current?.abort(), [services, store]);
   function choose(option?: ProviderSelectionOption, sameTarget = false) {
     read.current?.abort();
-    if (!option || !sameTarget) {
+    if (
+      !option ||
+      !sameTarget ||
+      option.provider.id === LOCAL_MEDGEMMA_PROVIDER
+    ) {
       setState({
         status: 'ready',
         choices: uncheckedSearchChoices,
