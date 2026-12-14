@@ -46,16 +46,23 @@ final class DateSelectionSheetAnchor: UIView {
     @objc var onResult: RCTDirectEventBlock?
     @objc var request: NSDictionary = [:] {
         didSet {
-            guard let identifier = request["id"] as? Int, identifier > lastRequest else { return }
+            guard let identifier = request["id"] as? Int else { return }
+            let rail = DateSelectionSheetRail(request["rail"] as? NSDictionary)
+            if let sheet, sheet.requestID == identifier {
+                sheet.controller.updateRail(rail)
+                return
+            }
+            guard identifier > lastRequest else { return }
             lastRequest = identifier
-            presentSheet(request)
+            presentSheet(request, identifier: identifier, rail: rail)
         }
     }
 
     private var lastRequest = 0
-    private var sheet: DateSelectionSheetController?
+    // A refused newer request must not update the currently presenting sheet.
+    private var sheet: (requestID: Int, controller: DateSelectionSheetController)?
 
-    private func presentSheet(_ request: NSDictionary) {
+    private func presentSheet(_ request: NSDictionary, identifier: Int, rail: DateSelectionSheetRail?) {
         let value = request["date"] as? String ?? ""
         guard sheet == nil, let anchor = WindowPresentationAnchor.resolve(from: self),
               let copy = DateSelectionSheetCopy(request["copy"] as? NSDictionary),
@@ -75,17 +82,19 @@ final class DateSelectionSheetAnchor: UIView {
         anchor.window.endEditing(true)
         let controller = DateSelectionSheetController(
             initial: initial, bounds: bounds, hasOriginal: !value.isEmpty, showsOriginalNotice: preservesOriginal,
-            locale: DateSelectionSheetLocale.locale(request["locale"] as? String), copy: copy,
+            locale: DateSelectionSheetLocale.locale(request["locale"] as? String), copy: copy, rail: rail,
+            fullWindow: DateSelectionSheetActionHost.canPresentOnPhysicalRail(rail, in: anchor.window),
         ) { [weak self] date in
-            self?.sheet = nil
-            self?.onResult?(date.map { ["date": $0] } ?? [:])
+            guard let self, sheet?.requestID == identifier else { return }
+            sheet = nil
+            onResult?(date.map { ["date": $0] } ?? [:])
         }
-        sheet = controller
+        sheet = (identifier, controller)
         anchor.present(controller) { [weak self, weak controller] presented in
-            guard !presented else { return }
+            guard !presented, let self, sheet?.requestID == identifier else { return }
             controller?.dismiss(animated: false)
-            self?.sheet = nil
-            self?.onResult?(["error": "unavailable"])
+            sheet = nil
+            onResult?(["error": "unavailable"])
         }
     }
 }
@@ -101,7 +110,7 @@ final class DateSelectionSheetAnchorManager: RCTViewManager {
     }
 }
 
-/// The system owns drag dismissal, adaptation and background dimming; the app draws the
+/// UIKit manages compact sheet dismissal and adaptation; the app draws the
 /// month grid so every visible and spoken calendar string follows the app language.
 final class DateSelectionSheetController: UIViewController, UISheetPresentationControllerDelegate {
     private var calendar: DateSelectionCalendarView?
@@ -111,12 +120,15 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     private let showsOriginalNotice: Bool
     private let locale: Locale
     private let copy: DateSelectionSheetCopy
+    private var rail: DateSelectionSheetRail?
+    private var actionHost: DateSelectionSheetActionHost?
     private var changed = false
     private var finish: ((String?) -> Void)?
 
     init(
         initial: CivilDay, bounds: ClosedRange<CivilDay>, hasOriginal: Bool, showsOriginalNotice: Bool,
-        locale: Locale, copy: DateSelectionSheetCopy, finish: @escaping (String?) -> Void,
+        locale: Locale, copy: DateSelectionSheetCopy, rail: DateSelectionSheetRail?, fullWindow: Bool,
+        finish: @escaping (String?) -> Void,
     ) {
         self.initial = initial
         self.bounds = bounds
@@ -124,9 +136,12 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         self.showsOriginalNotice = showsOriginalNotice
         self.locale = locale
         self.copy = copy
+        self.rail = rail
         self.finish = finish
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
+        // Choose once on the authenticated presenting window. Later geometry
+        // updates may relocate Done within this controller, never replace it.
+        modalPresentationStyle = fullWindow ? .overFullScreen : .pageSheet
         if let sheet = sheetPresentationController {
             sheet.detents = [.large()]
             sheet.prefersGrabberVisible = true
@@ -143,6 +158,7 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         view.backgroundColor = .systemBackground
         // VoiceOver reads the sheet and the calendar in the app language.
         view.accessibilityLanguage = locale.identifier
+        view.accessibilityViewIsModal = modalPresentationStyle == .overFullScreen
         // A new value starts selected so Done commits it; an existing value stays until a day is tapped.
         let calendar = DateSelectionCalendarView(
             selected: initial, initial: initial, bounds: bounds, today: DateSelectionSheetDate.today(),
@@ -153,15 +169,6 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         calendar.translatesAutoresizingMaskIntoConstraints = false
         self.calendar = calendar
 
-        let cancel = UIBarButtonItem(title: copy.cancel, style: .plain, target: self, action: #selector(cancelled))
-        cancel.accessibilityIdentifier = "date-selection-cancel"
-        let done = UIBarButtonItem(title: copy.done, style: .done, target: self, action: #selector(done))
-        done.accessibilityIdentifier = "date-selection-done"
-        let navigation = UINavigationBar()
-        let item = UINavigationItem(title: copy.title)
-        item.leftBarButtonItem = cancel
-        item.rightBarButtonItem = done
-        navigation.items = [item]
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
         let notice = UILabel()
@@ -170,16 +177,18 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         notice.font = .preferredFont(forTextStyle: .footnote)
         notice.adjustsFontForContentSizeCategory = true
         notice.isHidden = !showsOriginalNotice
-        let stack = UIStackView(arrangedSubviews: [navigation, notice, scroll])
-        stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let host = DateSelectionSheetActionHost(
+            copy: copy, body: [notice, scroll], rail: rail,
+            cancel: { [weak self] in self?.cancelled() }, done: { [weak self] in self?.done() },
+        )
+        actionHost = host
+        view.addSubview(host)
         scroll.addSubview(calendar)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            host.leftAnchor.constraint(equalTo: view.leftAnchor),
+            host.rightAnchor.constraint(equalTo: view.rightAnchor),
+            host.topAnchor.constraint(equalTo: view.topAnchor),
+            host.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             calendar.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             calendar.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
             calendar.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
@@ -195,11 +204,17 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         ])
     }
 
-    @objc private func cancelled() {
+    func updateRail(_ rail: DateSelectionSheetRail?) {
+        guard rail != self.rail else { return }
+        self.rail = rail
+        actionHost?.rail = rail
+    }
+
+    private func cancelled() {
         dismissAndFinish(nil)
     }
 
-    @objc private func done() {
+    private func done() {
         switch DateSelectionSheetDate.decision(
             hasOriginal: hasOriginal, changed: changed, selected: calendar?.selected, bounds: bounds,
         ) {
