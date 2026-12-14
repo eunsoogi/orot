@@ -6,6 +6,8 @@ import { invokeSelectedLocalMedGemmaPlainText } from '../providers/medgemma/sele
 import { isLocalMedGemmaSelection } from '../providers/medgemma/localMedGemmaSelection';
 import { optionalConversationExecutionModule } from './conversationExecutionNativeModule';
 
+type OrdinaryRun = { current(): boolean; cancel(): void };
+
 let nextCorrelation = 0;
 
 export function useSelectedOrdinaryLocalComposer(
@@ -27,7 +29,7 @@ export function useSelectedOrdinaryLocalComposer(
   eligibility.current = eligible;
   const latestDraft = useRef(draftAtRender);
   latestDraft.current = draftAtRender;
-  const running = useRef<{ cancel(): void } | null>(null);
+  const running = useRef<OrdinaryRun | null>(null);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -50,6 +52,15 @@ export function useSelectedOrdinaryLocalComposer(
       running.current = null;
     };
   }, [bridge, id, routeKey, revision]);
+  useLayoutEffect(() => {
+    const owner = running.current;
+    if (!owner || owner.current()) return;
+    // A committed edit or lost composer eligibility retires the native turn,
+    // rather than spending the remaining work just to discard its answer.
+    running.current = null;
+    owner.cancel();
+    setPending(false);
+  });
 
   return {
     answer,
@@ -74,7 +85,12 @@ export function useSelectedOrdinaryLocalComposer(
       if (!text) return false;
       const correlation = `ordinary-${++nextCorrelation}`;
       const abort = new AbortController();
-      const owner = {
+      const owner: OrdinaryRun = {
+        current: () =>
+          running.current === owner &&
+          eligibility.current() &&
+          latestDraft.current === draft &&
+          AppState.currentState === 'active',
         cancel() {
           if (abort.signal.aborted) return;
           abort.abort();
@@ -90,11 +106,7 @@ export function useSelectedOrdinaryLocalComposer(
       setPending(true);
       setAnswer(undefined);
       setFailed(false);
-      const current = () =>
-        running.current === owner &&
-        eligibility.current() &&
-        latestDraft.current === draft &&
-        AppState.currentState === 'active';
+      const current = owner.current;
       (async () => {
         const raw = await bridge.openOrdinaryLocalText?.(correlation);
         if (!current() || abort.signal.aborted) return;
