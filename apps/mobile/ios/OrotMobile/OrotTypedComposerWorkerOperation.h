@@ -110,7 +110,7 @@ class TypedComposerWorkerOperation final
         NSString *draft = [[NSString alloc] initWithBytes:draft_.data()
                                                    length:draft_.size()
                                                  encoding:NSUTF8StringEncoding];
-        NSString *text =
+        NSString *pressed =
             [draft stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!pressed.length || wire.empty() || wire.size() > 32000)
             return false;

@@ -51,43 +51,49 @@ std::shared_ptr<SurfaceDelivery> ConnectTypedComposer(RCTReactNativeFactory *fac
     __weak RCTReactNativeFactory *weakFactory = factory;
     __weak UIView *weakPeer = peer;
     __weak ComposerGlassActionView *weakAction = action;
-    const bool scheduled = DeliverSurfaceOnce(origin, [origin, weakFactory, weakPeer, weakAction,
-                                                       current, connected,
-                                                       exactTag](Runtime &runtime) {
-        auto record = RuntimeRegistration(runtime);
-        auto client = record ? record->conversationClient : nullptr;
-        if (!record || !record->conversation || !client || client->tag != exactTag ||
-            client->receive.expired() || !client->live.load(std::memory_order_acquire)) {
+    const bool scheduled =
+        DeliverSurfaceOnce(origin, [origin, weakFactory, weakPeer, weakAction, current, connected,
+                                    exactTag](Runtime &runtime) {
+            auto record = RuntimeRegistration(runtime);
+            auto client = record ? record->conversationClient : nullptr;
+            if (!record || !record->conversation || !client || client->tag != exactTag ||
+                client->receive.expired() || !client->live.load(std::memory_order_acquire)) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                  connected(NO);
+                });
+                return;
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
-              connected(NO);
+              auto *owner = weakFactory;
+              auto *view = weakPeer;
+              auto *buttonHost = weakAction;
+              if (!current() || !view || !buttonHost ||
+                  !SameSurfaceOwner(origin, CaptureSurface(owner, view)))
+                  return;
+              const bool bound = BindTypedConversationSubmit(
+                  owner, buttonHost,
+                  [origin, client](Runtime &rt, OrotComposerTypedNativeSubmission *submission,
+                                   std::string draft) {
+                      auto live = RuntimeRegistration(rt);
+                      auto mounted = client->receive.lock();
+                      if (submission && !draft.empty() && live &&
+                          CurrentRuntime(live, origin->lifetime, origin->cancelled) &&
+                          live->conversation && live->conversationClient == client &&
+                          client->live.load(std::memory_order_acquire) && mounted) {
+                          // The operation and callback originate from the same private native
+                          // press.
+                          auto operation = std::make_shared<TypedComposerWorkerOperation>(
+                              origin, submission, std::move(draft));
+                          live->conversation(rt, std::move(operation), mounted->callback());
+                      } else if (submission) {
+                          dispatch_async(dispatch_get_main_queue(), ^{
+                            [submission retire];
+                          });
+                      }
+                  });
+              connected(bound);
             });
-            return;
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-          auto *owner = weakFactory;
-          auto *view = weakPeer;
-          auto *buttonHost = weakAction;
-          if (!current() || !view || !buttonHost ||
-              !SameSurfaceOwner(origin, CaptureSurface(owner, view)))
-              return;
-          const bool bound = BindTypedConversationSubmit(
-              owner, buttonHost,
-              [origin, client](Runtime &rt, OrotComposerTypedNativeSubmission *submission,
-                               std::string draft) {
-                  auto live = RuntimeRegistration(rt);
-                  if (live && CurrentRuntime(live, origin->lifetime, origin->cancelled) &&
-                      live->conversation && live->conversationClient == client &&
-                      client->live.load(std::memory_order_acquire) && !client->receive.expired()) {
-                      live->conversation(rt, submission);
-                  } else if (submission) {
-                      dispatch_async(dispatch_get_main_queue(), ^{
-                        [submission retire];
-                      });
-                  }
-              });
-          connected(bound);
         });
-    });
     if (!scheduled) {
         connected(NO);
         return nullptr;

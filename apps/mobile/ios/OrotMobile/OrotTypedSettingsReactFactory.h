@@ -16,8 +16,8 @@ NS_ASSUME_NONNULL_END
 #include <functional>
 #include <jsi/jsi.h>
 #include <memory>
+#include <string>
 
-@class ComposerGlassActionView;
 @class ComposerGlassActionView;
 @class OrotComposerTypedNativeSubmission;
 
@@ -75,11 +75,6 @@ void CancelSurfaceDelivery(const std::shared_ptr<SurfaceDelivery> &delivery);
 /// JS supplies a callback address for the mounted node, never an approval.
 struct WriterBinding;
 
-/// Only a private native conversation peer may bind its real composer view.
-bool BindTypedConversationSubmit(
-    RCTReactNativeFactory *_Nullable factory, ComposerGlassActionView *_Nonnull composer,
-    std::function<void(facebook::jsi::Runtime &, OrotComposerTypedNativeSubmission *_Nullable)>
-        receive);
 std::shared_ptr<WriterBinding> ConnectWriter(RCTReactNativeFactory *_Nullable factory,
                                              UIView *_Nullable peer, NSInteger peerTag,
                                              void (^_Nullable connected)(bool));
