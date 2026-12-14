@@ -78,14 +78,15 @@ export function MealFoodPortionPanel({
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
   const sharedWith = people === 1 ? null : people;
-  const calculated = calculateMealFoodAmount(item, amount, sharedWith);
-  const next =
-    calculated &&
-    !editedQuantity &&
-    item.sharePeople === 1 &&
-    item.shareTotal !== null
-      ? { portion: item.portion, sharePeople: 1, shareTotal: item.shareTotal }
-      : calculated;
+  // A unit switch is presentation only. Legacy rows need not agree with
+  // today's calculator; preserve their exact saved tuple until an actual edit.
+  const next = editedQuantity
+    ? calculateMealFoodAmount(item, amount, sharedWith)
+    : {
+        portion: item.portion,
+        sharePeople: item.sharePeople,
+        shareTotal: item.shareTotal,
+      };
   const amountText = (portion: number) =>
     displayMealFoodAmount(
       item,
@@ -182,7 +183,14 @@ export function MealFoodPortionPanel({
                   key={value}
                   accessibilityLabel={accessibilityLabel}
                   selected={selected}
-                  disabled={saving}
+                  disabled={
+                    saving ||
+                    !calculateMealFoodAmount(
+                      item,
+                      { text: String(value), unit },
+                      sharedWith,
+                    )
+                  }
                   onPress={() => changeAmount({ text: String(value), unit })}
                   label={label}
                   variant="preset"
