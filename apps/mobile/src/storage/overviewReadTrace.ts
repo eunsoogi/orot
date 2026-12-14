@@ -39,12 +39,16 @@ export type OverviewReadTrace = {
 const failedQueries = new WeakMap<object, string>();
 const registeredReasons = new Set<string>(overviewTraceReasons);
 /** Only registered reasons leave JS; the native witness drops any other. */
-const reasonToken = (reason: string | undefined) =>
-  reason === undefined
-    ? undefined
-    : registeredReasons.has(reason)
-      ? reason
-      : 'unregistered';
+const reasonToken = (reason: string | undefined) => {
+  if (reason === undefined) return undefined;
+  // A same-schema future DTO is rejected before display. Reuse a native
+  // structure token without emitting unknown keys, values, or errors.
+  const token =
+    reason === 'unsupported_saved_question_format'
+      ? 'unsupported_structure'
+      : reason;
+  return registeredReasons.has(token) ? token : 'unregistered';
+};
 
 /** Tag a failed shared-database statement's error with its fixed query
  * name, so a card trace can name the query without wrapping the database. */
