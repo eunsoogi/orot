@@ -129,6 +129,7 @@ test('missed native revocation inside the save transaction rolls back an approve
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
     const runTransaction = f.repository.transaction.bind(f.repository);
+    jest.mocked(openLocalStorage).mockResolvedValueOnce(f.repository);
     jest.spyOn(f.repository, 'transaction').mockImplementationOnce(work =>
       runTransaction((writer, sql) =>
         work(
