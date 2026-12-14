@@ -191,7 +191,11 @@ export function NavigationActionBarPresentation({
   ) : null;
   const surfacePosition = (
     <NavigationSurfacePosition
-      reclaimRootTabInset={reclaimRootTabInset && !isRightRail && !pageDock}
+      reclaimRootTabInset={
+        reclaimRootTabInset &&
+        !isRightRail &&
+        (!pageDock || Boolean(row.plan?.centeredRoot))
+      }
       style={
         isRightRail ? styles.fill : singleRow ? { width: navWidth } : undefined
       }
