@@ -55,7 +55,7 @@ export async function authorizeModelCall(
   // Analysis capacity applies even when timing and tool-call limits are unbounded.
   if (
     execution.budget.contextProfile === 'analysis_8k' &&
-    nativeAnalysisWindow(execution) === undefined &&
+    nativeAnalysisWindow(execution, contextWindowTokens) === undefined &&
     !fitsAnalysisContext(request, contextWindowTokens, execution.budget.contextWindowTokens)
   )
     return { status: 'budget_exceeded' };

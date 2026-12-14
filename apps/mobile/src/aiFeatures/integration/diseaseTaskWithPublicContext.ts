@@ -1,3 +1,4 @@
+import type { MultiAgentBudget } from '@orot/agent-runtime';
 import { diseaseHypothesisTask } from '../../diseaseHypotheses/task';
 
 /** Public explanations cannot by themselves establish a possibility for this person. */
@@ -33,3 +34,20 @@ export const diseaseTaskWithPublicContext = {
     return result;
   },
 };
+
+/** Use the same task, tools and validators; only fresh bounded Disease copy is shorter. */
+const compactDiseaseTaskWithPublicContext = {
+  ...diseaseTaskWithPublicContext,
+  systemPrompt:
+    'Korean tentative possibilities; no diagnoses or medication changes. Cite supplied support and contradictions. Separate observations, reported symptoms and hypotheses. Do not infer symptoms, causation or current usage from measurements or registration. Drugs, recorded doses, activity and measurements count; photos and transcripts are optional. Prior AI is context, not fact. ' +
+    'Search relevant imported documents. Cite title and exam date or unconfirmed; import date is not exam date. Copy exact values and units; state material limits. If needed, search literature after local reads with generic terms, no private detail. Separate publication findings from personal facts. ' +
+    'State observed value, unit and scope. Do not question validity, logging, devices or measurement context. Omit unsupported comparisons. Report material conflicts, failures and urgent findings. Missing or failed is not zero; empty is about records. missingData only requested or verified essential facts.',
+};
+
+export function diseasePublicContextTaskForBudget(
+  budget: Pick<MultiAgentBudget, 'contextProfile'>,
+) {
+  return budget.contextProfile === 'analysis_8k'
+    ? compactDiseaseTaskWithPublicContext
+    : diseaseTaskWithPublicContext;
+}

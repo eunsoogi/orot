@@ -1,4 +1,7 @@
-import { diseaseTaskWithPublicContext } from '../diseaseTaskWithPublicContext';
+import {
+  diseasePublicContextTaskForBudget,
+  diseaseTaskWithPublicContext,
+} from '../diseaseTaskWithPublicContext';
 import {
   evidence,
   hypothesis,
@@ -37,4 +40,21 @@ test('requires local support for a personal possibility and suppresses an unsupp
       { ...context, evidence },
     ).status,
   ).toBe('valid');
+});
+
+test('compacts only the bounded Disease instruction without replacing its evidence contract', () => {
+  const original = diseasePublicContextTaskForBudget({});
+  const compact = diseasePublicContextTaskForBudget({
+    contextProfile: 'analysis_8k',
+  });
+  expect(original).toBe(diseaseTaskWithPublicContext);
+  expect(compact.systemPrompt.length).toBeLessThan(
+    original.systemPrompt.length,
+  );
+  const input = { request: '가능성을 살펴봐 주세요', evidence };
+  expect(compact).toEqual({ ...original, systemPrompt: compact.systemPrompt });
+  expect(compact.createMessages(input)).toEqual(original.createMessages(input));
+  expect(compact.validateResult({ hypotheses: [hypothesis()] }, input)).toEqual(
+    original.validateResult({ hypotheses: [hypothesis()] }, input),
+  );
 });

@@ -124,7 +124,7 @@ test('regeneration uses the same decision prompt and bounded quality correction 
     expect(store.getSnapshot().sessions[0]!.busy).toBe(false);
     expect(requests).toHaveLength(2);
     expect(JSON.stringify(requests[0]!.messages)).toContain(
-      'Do not turn ordinary variation',
+      'ordinary variation, mismatched times, partial coverage or missing sources establish no trend',
     );
     expect(JSON.stringify(requests[1]!.messages)).toContain(
       'Never invent a concern or pad a count',

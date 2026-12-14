@@ -190,7 +190,11 @@ export async function dispatchAuthorizedModelCall(
     (listener) => authorization.subscribeInvalidation(listener),
   );
   return observeModelStage(onModelStage, 'provider_wait', async (): Promise<ModelCallOutcome> => {
-    const analysisContextWindow = nativeAnalysisWindow(execution);
+    // A selected SDK window does not overrule a smaller adapter limit.
+    const analysisContextWindow = nativeAnalysisWindow(
+      execution,
+      provider.capabilities.contextWindowTokens,
+    );
     const guided = request.responseFormat !== undefined || Boolean(request.tools?.length);
     const canStreamGuidedResponse =
       provider.capabilities.structuredOutputStreaming !== false &&

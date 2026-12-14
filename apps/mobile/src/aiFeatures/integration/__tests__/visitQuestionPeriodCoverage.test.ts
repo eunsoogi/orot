@@ -102,7 +102,7 @@ test.each([
   ],
   ['measurements', 'ordinary_measurements', undefined, false],
 ] as const)(
-  'retains complete %s facts for %s while propagating real coverage caveats',
+  'preserves %s summary coverage and explicit detail for %s',
   async (topic, scenario, limitation, truncated) => {
     jest.useFakeTimers({ now: Date.parse('2026-10-05T12:00:00Z') });
     const f = await visitHealthFixture(topic);
@@ -156,28 +156,62 @@ test.each([
         }),
       } as never);
       jest.mocked(runVisitQuestionWorkflow).mockImplementation(async input => {
-        const batch = await input.prepared.healthContextTool!.search({
+        const tool = input.prepared.healthContextTool!;
+        const request = {
           operationRunId: 'synthetic',
           operationKey: 'actual-period',
-          executionLimits: 'unbounded',
+          executionLimits: 'unbounded' as const,
           input: { topics: [topic] },
-          allowedScope: { sourceKinds: ['personal_record'] },
+          allowedScope: { sourceKinds: ['personal_record'] as const },
           resultLimit: 1,
           maxPayloadBytes: 32768,
           signal: new AbortController().signal,
-        });
+        };
+        const batch = await tool.search(request);
         if ('status' in batch)
           throw new Error('Expected actual computed facts.');
         expect(batch.coverage[0]?.gaps).toEqual(limitation ? [limitation] : []);
         expect(batch.coverage[0]?.truncated).toBe(truncated);
-        // Assert complete model-facing evidence, not merely a successful reader result.
+        // A compact result accounts for omitted series; a new scoped detail read
+        // uses the same protected reader and does not relabel missing data.
         const facts = JSON.parse(
           batch.items[0]!.content.replace(/^health_context: /, ''),
         );
-        if (scenario === 'complete_sensor_catalog')
-          expect(facts.quantities).toHaveLength(14);
+        if (scenario === 'complete_sensor_catalog') {
+          expect(
+            facts.quantities.every(
+              (row: { concept: string }) => row.concept === 'heart_rate',
+            ),
+          ).toBe(true);
+          expect(facts.quantities).toHaveLength(2);
+          expect(facts.omittedSensorSeriesByConcept).toEqual([
+            { concept: 'heart_rate', count: 12 },
+          ]);
+        }
         if (scenario === 'complete_medication_catalog')
-          expect(facts.medications).toHaveLength(34);
+          expect(
+            facts.medications.length + (facts.omittedCatalogOnlyProfiles ?? 0),
+          ).toBe(34);
+
+        if (
+          scenario === 'complete_sensor_catalog' ||
+          scenario === 'complete_medication_catalog'
+        ) {
+          const detail = await tool.search({
+            ...request,
+            operationKey: 'actual-period-detail',
+            input: { topics: [topic], detail: 'weekly' },
+          });
+          if ('status' in detail)
+            throw new Error('Expected authorized detail.');
+          const full = JSON.parse(
+            detail.items[0]!.content.replace(/^health_context: /, ''),
+          );
+          if (scenario === 'complete_sensor_catalog')
+            expect(full.quantities).toHaveLength(14);
+          else expect(full.medications).toHaveLength(34);
+          expect(detail.coverage[0]?.truncated).toBe(false);
+        }
 
         return {
           status: 'ready',

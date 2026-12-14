@@ -95,6 +95,7 @@ test.each(['on-device', 'selected-context-remote'] as const)(
         '이 결과에서 살펴볼 점이 있나요?',
         '다음 진료에 무엇을 준비할까요?',
       ].map(questionText => ({
+        kind: 'confirmed_fact',
         questionText,
         rationale: '이전 AI 결과를 의료진과 확인할 수 있어요.',
         priority: 'routine',
@@ -115,7 +116,7 @@ test.each(['on-device', 'selected-context-remote'] as const)(
         JSON.stringify({
           type: 'result',
           value: { status: 'suggestions', questions },
-          citations: [citation],
+          citations: [citation.evidenceId],
         }),
       ];
       const { provider, requests } = makeProvider(outputs);

@@ -1,5 +1,7 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { DEFAULT_MULTI_AGENT_BUDGET } from '../src/multiAgent/contracts';
+import { callModel } from '../src/multiAgent/modelCall';
+import { makeProvider } from './multiAgent-external-evidence-fixtures';
 import { authorizeModelCall } from '../src/multiAgent/modelAuthorization';
 import { fitsAnalysisContext } from '../src/multiAgent/analysisContextBudget';
 
@@ -152,4 +154,42 @@ it('charges decoded quoted content without counting transport-escaping as model 
   expect(fitsAnalysisContext({ messages: [{ role: 'user', content: '"abc"'.repeat(2000) }] })).toBe(
     false,
   );
+});
+
+it('forwards the stricter adapter limit to positive native admission without changing the request', async () => {
+  const { provider, generate } = makeProvider(['synthetic result']);
+  const selected = {
+    ...execution,
+    remoteProcessing: false,
+    budget: { ...execution.budget, contextWindowTokens: 8192, nativeContextAdmission: true },
+  } as const;
+  const adapter = {
+    ...provider,
+    capabilities: { ...provider.capabilities, contextWindowTokens: 4096 },
+  };
+  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
+  const signal = new AbortController().signal;
+  const request = { messages: [{ role: 'user', content: 'A synthetic question' }] } as const;
+  await expect(callModel(adapter, request, selected, consent, signal)).resolves.toMatchObject({
+    status: 'response',
+  });
+  expect(generate).toHaveBeenCalledWith(
+    request,
+    expect.objectContaining({ analysisContextWindow: 4096 }),
+  );
+  expect(consent.authorize).not.toHaveBeenCalled();
+  generate.mockClear();
+  await expect(
+    callModel(
+      {
+        ...adapter,
+        capabilities: { ...adapter.capabilities, contextWindowTokens: Number.NaN },
+      },
+      request,
+      selected,
+      consent,
+      signal,
+    ),
+  ).resolves.toEqual({ status: 'budget_exceeded' });
+  expect(generate).not.toHaveBeenCalled();
 });

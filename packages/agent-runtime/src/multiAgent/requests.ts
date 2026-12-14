@@ -41,8 +41,12 @@ export async function buildTaskRequest<TResult>(
   correctionResponse?: LanguageModelResponse,
 ): Promise<TaskRequestBuild> {
   try {
+    const compact = budget.contextProfile === 'analysis_8k';
+    // The graph sends corrections directly without offering native tools.
     const nativeResearch =
-      provider.capabilities.toolCalling && Boolean(input.research?.candidateTools.length);
+      (!compact || !correctionInstruction) &&
+      provider.capabilities.toolCalling &&
+      Boolean(input.research?.candidateTools.length);
     // Corrections are final responses in the graph, so they cannot advertise another research handoff.
     const effectiveInput =
       correctionInstruction && input.research
@@ -63,13 +67,15 @@ export async function buildTaskRequest<TResult>(
     // local validator still binds every opaque ID to its full stored reference.
     const compactFinal =
       !nativeResearch &&
-      budget.contextProfile === 'analysis_8k' &&
+      compact &&
       contract.nativeToolResultMode === 'evidence_references' &&
       effectiveInput.research?.canRequestEvidence === false;
     const taskMessages = buildTaskMessages(
       contract,
       effectiveInput,
-      provider.capabilities.structuredOutput || compactFinal,
+      provider.capabilities.structuredOutput ||
+        compactFinal ||
+        (compact && nativeResearch && contract.nativeToolResultMode === 'evidence_references'),
     );
     // Providers without a schema channel still need the same envelope and task fields.
     // Local parsing, citation binding and task validation remain authoritative.
@@ -109,7 +115,20 @@ export async function buildTaskRequest<TResult>(
         : formattedMessages;
     if (!bodyMessages || !bodyMessages.some((message) => message.role === 'user'))
       return { status: 'invalid' };
-    const compact = budget.contextProfile === 'analysis_8k';
+    const research = effectiveInput.research;
+    // The native request carries its actual offered tools with their schemas.
+    // Keep planning limits and scope, but do not describe a second candidate
+    // catalog that may differ from the live native offers.
+    const planning =
+      compact && nativeResearch && research
+        ? {
+            canRequestEvidence: research.canRequestEvidence,
+            allowedScope: research.allowedScope,
+            remainingModelCalls: research.remainingModelCalls,
+            remainingToolCalls: research.remainingToolCalls,
+            remainingResearchCycles: research.remainingResearchCycles,
+          }
+        : research;
     const systemPrompt = [
       contract.systemPrompt,
       compact
@@ -142,9 +161,7 @@ export async function buildTaskRequest<TResult>(
             // Keep stable policy before turn-varying context for exact-prefix reuse.
             ...(compactFinal
               ? []
-              : [
-                  `Research planning capacity for this response: ${JSON.stringify(effectiveInput.research)}`,
-                ]),
+              : [`Research planning capacity for this response: ${JSON.stringify(planning)}`]),
           ]
         : []),
     ].join('\n');

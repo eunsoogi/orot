@@ -220,23 +220,10 @@ export function createVisitQuestionTaskResponder() {
       )
         return 'Rewrite with only useful clarifications selected by offered clarificationId, without a minimum count; if none is useful, return needs_clarification. Do not assert or cite either side of a conflict; return an empty citations array.';
       if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
-        return [
-          'The previous questions failed exact date, value or unit validation against their cited evidence.',
-          'Rewrite the entire structured response using only the same current evidence and task constraints.',
-          'Copy a date only when that exact date is present in the appointment context or cited evidence.',
-          'For each question, copy any measured number and its complete unit verbatim from a cited evidence item for that question; preserve the unit spelling and symbol.',
-          'Do not round, convert units, calculate new quantities or invent normal ranges or thresholds.',
-          'If an amount or unit cannot be copied exactly, or the number is not needed, describe the specific supported item or change without a number or unit; retain the clinical discussion purpose and actual evidence limits.',
-          'Keep each questionText a concise Korean interrogative, preserve uncertainty and all citation and safety constraints, and return only the requested JSON.',
-        ].join('\n');
+        return 'Correct date, value or unit errors using the same evidence. Copy exact dates from appointment context or cited evidence and each number with its complete unit verbatim from the same cited item; preserve the unit spelling and symbol. Do not round, convert, calculate or invent thresholds. Omit unnecessary or unsupported numbers. Keep concise Korean questions, uncertainty, citations and clinical safety. Return only the requested JSON.';
       if (reason !== 'A visit question must end with a question mark.')
         return undefined;
-      return [
-        'The previous response failed local question-field validation.',
-        'Rewrite the entire structured response using the same evidence and task constraints.',
-        'Write each questionText as one concise Korean interrogative ending with exactly one question mark.',
-        'Use only facts supported by evidenceIds, preserve uncertainty and safety constraints, and return only the requested JSON.',
-      ].join('\n');
+      return 'Rewrite each questionText as one concise Korean question ending with exactly one question mark. Preserve exact evidenceIds, uncertainty and clinical safety. Return only the requested JSON.';
     },
     validateResult: validateVisitClarificationResult,
   };

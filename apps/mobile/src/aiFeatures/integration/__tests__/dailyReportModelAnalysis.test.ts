@@ -1,3 +1,4 @@
+import { fitsAnalysisContext } from '@orot/agent-runtime';
 import {
   parseReportModelResponse,
   reportModelClaims,
@@ -154,3 +155,20 @@ test.each([
     }
   },
 );
+
+test('one measured Daily fact fits the unchanged 4096 context with its typed response contract', () => {
+  const fact = {
+    text: '기록된 심박수 측정값은 72 회/분이에요.',
+    role: 'evidence' as const,
+  };
+  const request = buildDailyReportModelRequest({
+    facts: [fact],
+    selected: { provider: { capabilities: { structuredOutput: true } } },
+  });
+  expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
+  expect(request.responseFormat?.name).toBe('DailyReportResult');
+  expect(request.messages[1]).toEqual({
+    role: 'user',
+    content: JSON.stringify({ facts: [{ index: 0, ...fact }] }),
+  });
+});

@@ -89,15 +89,12 @@ test('delivers scoped first-lookup guidance and accepts one lookup followed by a
   expect(f.confirmConsent).toHaveBeenCalledTimes(2);
   expect(f.original.searchEvidence).not.toHaveBeenCalled();
   const prompt = JSON.stringify(f.requests[0]);
-  expect(prompt).toContain('topics relevant to the visit together in one call');
-  expect(prompt).toContain('request detail=weekly in that same call');
-  expect(prompt).toContain(
-    'Do not expand a focused request to unrelated topics',
-  );
-  expect(prompt).toContain('coverage gaps, truncation and conflicts');
-  expect(prompt).toContain('without another lookup merely to reconfirm');
-  expect(prompt).toContain('This is not a limit on necessary research');
-  expect(prompt).toContain('never treat a gap or a partial sample as absence');
+  expect(prompt).toContain('together for broad prep');
+  expect(prompt).toContain('detail=weekly for comparisons');
+  expect(prompt).toContain('Keep focused requests narrow');
+  expect(prompt).toContain('Check coverage and conflicts');
+  expect(prompt).toContain('Follow only material gaps; never reconfirm');
+  expect(prompt).toContain('Partial or unsearched is not absent');
   if (f.result.status === 'ready')
     expect(f.result.questions[0]?.citations).toEqual([
       f.original.supplementalEvidence,

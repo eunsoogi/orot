@@ -101,9 +101,19 @@ test('does not accept unrelated generic testing but retains the safe pair and ac
     ],
   };
   expect(validateVisitQuestionTaskResult(value, input).status).toBe('valid');
-  expect(responder.validateResult(value, input).status).toBe('invalid');
+  const selection = {
+    status: 'suggestions',
+    questions: [
+      {
+        kind: 'clarification',
+        clarificationId: 'testingPurpose',
+        priority: 'routine',
+      },
+    ],
+  };
+  expect(responder.validateResult(selection, input).status).toBe('invalid');
   expect(
-    responder.validateResult(value, {
+    responder.validateResult(selection, {
       ...input,
       request: '다음 방문에서 추가 검사 여부를 상의하고 싶어요',
     }).status,
@@ -150,13 +160,13 @@ test('the quality guard cannot override unsafe advice or invalid citation reject
 
 test('omits unrelated testing from the first prompt instead of relying on a retry', () => {
   expect(JSON.stringify(responder.createMessages(input))).not.toContain(
-    t('nextVisit.clarification.testingPurpose.question'),
+    'testingPurpose',
   );
   expect(
     JSON.stringify(
       responder.createMessages({ ...input, request: '검사 여부가 궁금해요' }),
     ),
-  ).toContain(t('nextVisit.clarification.testingPurpose.question'));
+  ).toContain('testingPurpose');
 });
 
 test.each([
@@ -213,10 +223,8 @@ test('preserves a real conflict as an app-owned clarification', () => {
     questions: [
       {
         kind: 'clarification',
-        questionText: t('nextVisit.clarification.conflictingRecords.question'),
-        rationale: t('nextVisit.clarification.conflictingRecords.rationale'),
+        clarificationId: 'conflictingRecords',
         priority: 'routine',
-        evidenceIds: [],
       },
     ],
   };

@@ -31,7 +31,7 @@ import {
   budgetAfterPublicSearch,
   runDefaultPublicSearch,
 } from './defaultPublicSearch';
-import { diseaseTaskWithPublicContext } from './diseaseTaskWithPublicContext';
+import { diseasePublicContextTaskForBudget } from './diseaseTaskWithPublicContext';
 import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
@@ -174,7 +174,7 @@ export function createAiFeatureServices(
           undefined,
           invocation,
           resolver,
-          diseaseTaskWithPublicContext,
+          diseasePublicContextTaskForBudget(workflow.execution.budget),
         ));
     // Keep saved interpretations so reopening possibilities cannot turn them into facts.
     return summaryPersistence.save(

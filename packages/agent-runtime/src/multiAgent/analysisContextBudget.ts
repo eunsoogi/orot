@@ -73,7 +73,10 @@ export class AnalysisContextBudgetError extends Error {
 }
 
 /** Only use SDK admission for the same validated local analysis execution. */
-export function nativeAnalysisWindow(execution: MultiAgentExecutionIdentity): number | undefined {
+export function nativeAnalysisWindow(
+  execution: MultiAgentExecutionIdentity,
+  providerWindowTokens = ANALYSIS_CONTEXT_TOKENS,
+): number | undefined {
   const { contextWindowTokens, contextProfile, nativeContextAdmission } = execution.budget;
   if (
     execution.remoteProcessing ||
@@ -81,8 +84,10 @@ export function nativeAnalysisWindow(execution: MultiAgentExecutionIdentity): nu
     nativeContextAdmission !== true ||
     contextWindowTokens === undefined ||
     !Number.isSafeInteger(contextWindowTokens) ||
-    contextWindowTokens <= 0
+    contextWindowTokens <= 0 ||
+    !Number.isSafeInteger(providerWindowTokens) ||
+    providerWindowTokens <= 0
   )
     return undefined;
-  return Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens);
+  return Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens, providerWindowTokens);
 }
