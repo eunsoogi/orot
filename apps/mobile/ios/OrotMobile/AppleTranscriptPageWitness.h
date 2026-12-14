@@ -48,4 +48,17 @@ inline NSString *dataVersion(sqlite3 *db) {
         });
     return valid ? version : nil;
 }
+
+inline bool readPageSegments(sqlite3 *db, NSString *source, NSInteger index,
+                             NSMutableArray *segments) {
+    return orot::apple_transcript::pageRows(
+        db, utf8(source), index * orot::apple_transcript::pageWidth, [&](std::string_view row) {
+            NSData *bytes = [NSData dataWithBytes:row.data() length:row.size()];
+            id segment = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nullptr];
+            if (![segment isKindOfClass:NSDictionary.class])
+                return false;
+            [segments addObject:segment];
+            return true;
+        });
+}
 } // namespace orot::apple_transcript::witness

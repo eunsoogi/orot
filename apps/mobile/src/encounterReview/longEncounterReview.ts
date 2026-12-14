@@ -131,6 +131,7 @@ export function createLongEncounterReview(
         if (local && !revisionLease) return { status: 'unavailable' };
         if (revisionLease) {
           operation.appleCurrent = revisionLease.confirm;
+          operation.appleProtectionCurrent = revisionLease.confirmProtection;
           revisionLease.signal.addEventListener('abort', lease.dispose, {
             once: true,
           });
@@ -205,9 +206,14 @@ export function createLongEncounterReview(
         JSON.stringify(approval),
       ) as EncounterApproval;
       const stop = () => owner.lease.dispose();
-      // Recheck remote and Apple native admission across storage open and SQL commit.
+      // Recheck remote and Apple native admission across storage open, and
+      // check native ownership/protection inside the SQL write transaction
+      // without re-entering the native read fence on the active SQLite handle.
       const live = () =>
         owner.reviewIsCurrent?.() !== false && owner.appleCurrent?.() !== false;
+      const liveInTransaction = () =>
+        owner.reviewIsCurrent?.() !== false &&
+        owner.appleProtectionCurrent?.() !== false;
       signal.addEventListener('abort', stop, { once: true });
       try {
         if (signal.aborted || !(await owner.lease.confirm()) || !live())
@@ -228,7 +234,7 @@ export function createLongEncounterReview(
           owner.lease.signal,
           true,
           readLongTranscriptReview,
-          live,
+          liveInTransaction,
         );
         return { status: 'saved', recordIds };
       } catch {
