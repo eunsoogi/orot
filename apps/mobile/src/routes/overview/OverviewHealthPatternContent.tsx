@@ -12,10 +12,7 @@ import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { appTypography } from '../../layout/appTypography';
 import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { t } from '../../i18n';
-import {
-  ConversationCitationList,
-  ConversationSourcePill,
-} from '../../ragConversation/ConversationSourcePill';
+import { ConversationSources } from '../../ragConversation/ConversationSources';
 import { ConversationHealthPatternCapture } from '../../ragConversation/ConversationComposerFocus';
 import { capturePatternComposerTurn } from './patternComposerRouteOffer';
 import { HealthPatternResultBody } from './HealthPatternResultBody';
@@ -206,42 +203,34 @@ export function OverviewHealthPatternContent({
             result={result}
             testID="health-pattern-result"
           />
-          <ConversationCitationList
-            count={sources.length}
+          <ConversationSources
+            references={sources}
             controlsDisabled={disabled}
             wrap
-          >
-            {visible =>
-              sources.slice(0, visible).map((reference, index) => {
-                const kind = t(
-                  reference.sourceKind === 'reviewed_memory'
-                    ? 'ragConversation.tool.sourceKind.reviewedMemory'
-                    : 'ragConversation.sourceKind.healthRecord',
-                );
-                const caption = `${kind} ${index + 1}`;
-                return (
-                  <ConversationSourcePill
-                    key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
-                    label={caption}
-                    caption={caption}
-                    icon="doc.text"
-                    disabled={disabled}
-                    wrapCaption
-                    testID={`health-pattern-source-${index}`}
-                    onPress={() => {
-                      if (
-                        !disabled &&
-                        currentResult.current === result &&
-                        owner.ownsData() &&
-                        owner.canAct()
-                      )
-                        owner.openSource(result, reference);
-                    }}
-                  />
-                );
-              })
-            }
-          </ConversationCitationList>
+            describeLive={(reference, index) => {
+              const kind = t(
+                reference.sourceKind === 'reviewed_memory'
+                  ? 'ragConversation.tool.sourceKind.reviewedMemory'
+                  : 'ragConversation.sourceKind.healthRecord',
+              );
+              const caption = `${kind} ${index + 1}`;
+              return {
+                label: caption,
+                caption,
+                testID: `health-pattern-source-${index}`,
+              };
+            }}
+            onOpenSource={reference => {
+              if (
+                !disabled &&
+                currentResult.current === result &&
+                owner.ownsData() &&
+                owner.canAct()
+              )
+                owner.openSource(result, reference);
+            }}
+            onLinkError={() => {}}
+          />
         </>
       ) : null}
     </SavedReportDetail>

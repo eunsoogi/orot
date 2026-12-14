@@ -1,4 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  createRecordRepository,
+  runMigrations,
+  type SqlExecutor,
+} from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
 import { healthPatternPlanFor } from '../healthPatternCatalog';
@@ -44,20 +48,16 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
       for (let index = 0; index < 3; index++)
         await records.put('health_observation', make(index, day));
     const queries: string[] = [];
+    const traced =
+      (executor: SqlExecutor): SqlExecutor['execute'] =>
+      (sql, parameters) => {
+        queries.push(sql);
+        return executor.execute(sql, parameters);
+      };
     const reader = createHealthContextReader({
       transaction: work =>
-        database.transaction(tx =>
-          work({
-            execute: (sql, parameters) => {
-              queries.push(sql);
-              return tx.execute(sql, parameters);
-            },
-          }),
-        ),
-      execute: (sql, parameters) => {
-        queries.push(sql);
-        return database.execute(sql, parameters);
-      },
+        database.transaction(tx => work({ ...tx, execute: traced(tx) })),
+      execute: traced(database),
     });
     const window = {
       fromInclusive: '2026-10-01T00:00:00Z',

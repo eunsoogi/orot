@@ -45,7 +45,7 @@ test('retains the instant local catalog but never publishes an old route complet
     },
   );
   const view = await renderHook(
-    ({ owner }) =>
+    ({ owner }: { owner: () => boolean }) =>
       useHealthPatternRecommendations({ summary, isCurrent: owner, recommend }),
     { initialProps: { owner: oldOwner } },
   );

@@ -7,6 +7,7 @@ import {
   supportsSelectedHealthPatternPlan,
   createSelectedPatternQuantityReader,
 } from '../selectedPatternQuantityReader';
+import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
@@ -183,7 +184,8 @@ test('selected sleep/workout comparisons reprove exactly matched original source
     const generate = jest.spyOn(provider, 'generate');
     const authorize = jest.fn(async () => 'authorized' as const);
     const analysis = createSelectedHealthPatternService({
-      selectedAi: async () => selectedReportProvider(provider),
+      selectedAi: async () =>
+        requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize },
     });
     const question = {

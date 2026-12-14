@@ -5,7 +5,9 @@ import { conversationSettingsPermissions } from '../../../agent/execution/conver
 import type { SettingsConsentGrant } from '../../../agent/execution/settingsConsentGrant';
 import {
   providerSuccess,
+  type LanguageModelProvider,
   type LanguageModelRequest,
+  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import {
   HEALTH_PATTERN_CATALOG,
@@ -34,7 +36,7 @@ function makePlan({
 function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
   const native = { isCurrent: () => true, subscribe: () => () => {} };
   const generate = jest.fn(async (_request: LanguageModelRequest) =>
-    providerSuccess({
+    providerSuccess<LanguageModelResponse>({
       text: JSON.stringify({
         type: 'result',
         value: {
@@ -46,24 +48,37 @@ function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
       finishReason: 'complete',
     }),
   );
-  const selected = {
-    provider: {
-      kind: 'language-model',
-      id: 'fixture',
-      displayName: 'fixture',
-      capabilities: {
-        inputTypes: ['text'],
-        streaming: false,
-        structuredOutput: false,
-        toolCalling: false,
-      },
-      generate,
+  const modelId = 'fixture-model';
+  const provider: LanguageModelProvider = {
+    kind: 'language-model',
+    id: 'fixture',
+    displayName: 'fixture',
+    capabilities: {
+      inputTypes: ['text'],
+      streaming: false,
+      structuredOutput: false,
+      toolCalling: false,
     },
-    modelId: 'fixture-model',
+    generate,
+  };
+  const selected: ReturnType<typeof requireSelectedAi> = {
+    status: 'ready',
+    selection: { providerId: provider.id, modelId },
+    option: {
+      provider,
+      modelId,
+      displayName: provider.displayName,
+      availability: { status: 'available' },
+      privacyBoundary: remoteProcessing
+        ? 'selected-context-remote'
+        : 'on-device',
+    },
+    provider,
+    modelId,
     recipient: 'fixture-recipient',
     remoteProcessing,
     onDeviceSelectionWitness: native,
-  } as ReturnType<typeof requireSelectedAi>;
+  };
   let current = true;
   const service = createPatternRecommendations(
     settings ?? {

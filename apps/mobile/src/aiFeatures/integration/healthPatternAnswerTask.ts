@@ -110,7 +110,7 @@ export function runHealthPatternPresentation(input: {
     },
     content:
       'App-computed comparison verified against all selected observations.',
-    validate: signal =>
+    validate: async signal =>
       references.length > 0 && registry.revalidateEvidence(references, signal),
     readSource: async () => ({ status: 'unavailable' }),
   });

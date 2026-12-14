@@ -14,6 +14,7 @@ import {
   createSelectedPatternQuantityReader,
   supportsSelectedHealthPatternPlan,
 } from '../selectedPatternQuantityReader';
+import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import {
   prepareReportDatabase,
@@ -138,7 +139,8 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     );
     const generate = jest.spyOn(provider, 'generate');
     const service = createSelectedHealthPatternService({
-      selectedAi: async () => selectedReportProvider(provider),
+      selectedAi: async () =>
+        requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: async () => 'authorized' },
     });
     const question = { plan: plans[0]!, question: 'Synthetic next civil day' };

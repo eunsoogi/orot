@@ -7,6 +7,7 @@ import {
   supportsSelectedHealthPatternPlan,
   createSelectedPatternQuantityReader,
 } from '../selectedPatternQuantityReader';
+import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
@@ -133,7 +134,8 @@ it('uses local bedtime dates, shares one protected source series, and keeps exac
     );
     const generate = jest.spyOn(provider, 'generate');
     const analysis = createSelectedHealthPatternService({
-      selectedAi: async () => selectedReportProvider(provider),
+      selectedAi: async () =>
+        requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: jest.fn(async () => 'authorized' as const) },
     });
     const question = {

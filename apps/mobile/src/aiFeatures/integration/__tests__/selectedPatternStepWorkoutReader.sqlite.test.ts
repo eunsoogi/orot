@@ -13,6 +13,7 @@ import { readHealthPatternWorkoutDays } from '../../../healthEvidence/healthCont
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
+import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 import {
   createSelectedPatternQuantityReader,
@@ -158,7 +159,8 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
     );
     const generate = jest.spyOn(provider, 'generate');
     const service = createSelectedHealthPatternService({
-      selectedAi: async () => selectedReportProvider(provider),
+      selectedAi: async () =>
+        requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: async () => 'authorized' },
     });
     const question = { plan, question: 'Synthetic recorded days' };

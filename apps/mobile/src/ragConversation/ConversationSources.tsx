@@ -98,6 +98,7 @@ export function ConversationSources({
   onLinkError,
   archived,
   controlsDisabled = false,
+  describeLive,
   wrap = false,
 }: {
   readonly testIDPrefix?: string;
@@ -110,6 +111,10 @@ export function ConversationSources({
    * report's reading layout) instead of a one-line horizontal strip. Only the
    * layout changes: captions, names, roles and press targets are identical. */
   readonly wrap?: boolean;
+  readonly describeLive?: (
+    reference: EvidenceReference,
+    index: number,
+  ) => { label: string; caption: string; hint?: string; testID: string };
   readonly archived?: {
     readonly citations: readonly SavedArchivedCitation[];
     readonly open: (citation: SavedArchivedCitation) => void;
@@ -123,11 +128,14 @@ export function ConversationSources({
   // Only the fixed Korean UI catalog is used. No action or authorization is cached.
   const visible = useMemo(
     () =>
-      (expanded ? references : references.slice(0, 2)).map(reference => ({
-        reference,
-        text: citationPresentation(reference),
-      })),
-    [expanded, references],
+      (expanded ? references : references.slice(0, 2)).map(
+        (reference, index) => ({
+          reference,
+          text:
+            describeLive?.(reference, index) ?? citationPresentation(reference),
+        }),
+      ),
+    [describeLive, expanded, references],
   );
   // An empty scroll view still creates a flex gap below the message or progress text.
   const count = archived?.citations.length ?? references.length;
@@ -181,7 +189,11 @@ export function ConversationSources({
             return (
               <ConversationSourcePill
                 key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
-                testID={`${identity}-citation-${index}`}
+                testID={
+                  'testID' in text
+                    ? text.testID
+                    : `${identity}-citation-${index}`
+                }
                 label={text.label}
                 hint={text.hint}
                 caption={text.caption}
