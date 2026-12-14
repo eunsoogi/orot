@@ -35,7 +35,7 @@ async function mount(first: MealMenuRecognitionGate) {
         hasPhotos
         state={find.state}
         onFind={() => {
-          void find.find();
+          find.find().catch(() => undefined);
         }}
         onSettings={jest.fn()}
       />
