@@ -1,10 +1,10 @@
 import {
   parseArtifactView,
-  artifactViewCoverage,
-  registerConversationArtifactView,
+  completeConversationArtifactView,
+  bindGeneratedArtifactViewRequest,
   rejectsGeneratedArtifactViewRequest,
 } from './artifactViewBuilder';
-import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
+import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { prepareOverviewPossibilityToolSource } from './overviewPossibilityToolSource';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -48,6 +48,11 @@ export function withOverviewPossibilityView(
   const parseInput = parseArtifactView(base, candidate =>
     candidate === view ? view : undefined,
   );
+  const bindRequest = bindGeneratedArtifactViewRequest(
+    view,
+    input,
+    'overview_possibility_unavailable',
+  );
   return {
     ...base,
     description:
@@ -62,18 +67,9 @@ export function withOverviewPossibilityView(
     },
     parseInput,
     async search(request) {
-      if (request.input.view !== view) return base.search(request);
-      const current = () =>
-        !request.signal.aborted &&
-        input.current() &&
-        request.operationRunId === input.operationRunId;
-      const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
-        artifactViewCoverage(
-          items,
-          'generated_artifact',
-          request.resultLimit,
-          'overview_possibility_unavailable',
-        );
+      const owned = bindRequest(request);
+      if (!owned) return base.search(request);
+      const { current, batch } = owned;
       if (
         !current() ||
         !parseInput(request.input) ||
@@ -110,21 +106,16 @@ export function withOverviewPossibilityView(
         request.signal,
       ))
         input.registry.registerSensitiveIdentifier(id);
-      if (
-        !current() ||
-        !(await prepared.revalidate(request.signal)) ||
-        !current()
-      )
-        return batch([]);
-      return batch([
-        registerConversationArtifactView(
-          input.registry,
-          metadata,
-          view,
-          prepared,
-          discovery,
-        ),
-      ]);
+      return completeConversationArtifactView({
+        current,
+        confirm: () => prepared.revalidate(request.signal),
+        batch,
+        registry: () => input.registry,
+        metadata,
+        view,
+        prepared,
+        discovery,
+      });
     },
   };
 }
