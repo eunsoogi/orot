@@ -2,9 +2,11 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
 export type LocalConversationMemoryScope =
   'reply-preferences' | 'authored-routine' | 'authored-note';
+export type DeviceMemoryEnrollmentScope =
+  LocalConversationMemoryScope | 'visit-questions-link';
 
 /** These independently disclosed grants never share a persisted row. */
-function enrollmentTable(scope: LocalConversationMemoryScope) {
+function enrollmentTable(scope: DeviceMemoryEnrollmentScope) {
   switch (scope) {
     case 'reply-preferences':
       return 'ordinary_conversation_memory_enrollment';
@@ -12,7 +14,20 @@ function enrollmentTable(scope: LocalConversationMemoryScope) {
       return 'authored_routine_memory_enrollment';
     case 'authored-note':
       return 'authored_note_memory_enrollment';
+    case 'visit-questions-link':
+      return 'visit_questions_link_memory_enrollment';
   }
+}
+
+function enrollmentDefinition(table: string) {
+  return (
+    `${table} (` +
+    'singleton INTEGER PRIMARY KEY NOT NULL CHECK(singleton = 1), ' +
+    'enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)), ' +
+    'generation INTEGER NOT NULL CHECK(generation > 0), ' +
+    'device_epoch TEXT, CHECK((enabled = 1 AND device_epoch IS NOT NULL) OR ' +
+    '(enabled = 0 AND device_epoch IS NULL)))'
+  );
 }
 
 export interface OrdinaryConversationMemoryEnrollment {
@@ -47,12 +62,48 @@ export function matchesOrdinaryConversationMemoryEnrollment(
  * the eventual note write in the same transaction. No row is an opt-out. */
 export async function readOrdinaryConversationMemoryEnrollment(
   sql: SqlExecutor,
-  scope: LocalConversationMemoryScope = 'reply-preferences',
+  scope: DeviceMemoryEnrollmentScope = 'reply-preferences',
 ): Promise<OrdinaryConversationMemoryEnrollment> {
   const { rows } = await sql.execute(
     `SELECT enabled, generation, device_epoch FROM ${enrollmentTable(scope)} WHERE singleton = 1`,
   );
   return parseEnrollment(rows);
+}
+
+/** Read-only snapshot check that refuses missing or altered schema without DDL. */
+export async function readExistingMemoryEnrollment(
+  sql: SqlExecutor,
+  scope: DeviceMemoryEnrollmentScope,
+): Promise<OrdinaryConversationMemoryEnrollment> {
+  const table = enrollmentTable(scope);
+  const definition = enrollmentDefinition(table);
+  const { rows } = await sql.execute(
+    'SELECT type FROM main.sqlite_schema WHERE name = ? COLLATE NOCASE',
+    [table],
+  );
+  if (rows.length === 0) return INITIAL;
+  if (rows.length !== 1 || rows[0]?.type !== 'table')
+    throw new Error('Local memory enrollment is unreadable.');
+  const { rows: witness } = await sql.execute(
+    'SELECT catalog.type AS table_type, catalog.sql AS table_sql, ' +
+      'receipt.singleton, receipt.enabled, receipt.generation, receipt.device_epoch ' +
+      'FROM main.sqlite_schema AS catalog ' +
+      `LEFT JOIN main.${table} AS receipt ON receipt.singleton = 1 ` +
+      'WHERE catalog.name = ? COLLATE NOCASE',
+    [table],
+  );
+  const [row] = witness;
+  // SQLite drops IF NOT EXISTS from saved schema text.
+  if (
+    witness.length !== 1 ||
+    row?.table_type !== 'table' ||
+    row.table_sql !== `CREATE TABLE ${definition}`
+  )
+    throw new Error('Local memory enrollment is unreadable.');
+  if (row.singleton === null) return INITIAL;
+  if (row.singleton !== 1)
+    throw new Error('Local memory enrollment is unreadable.');
+  return parseEnrollment([row]);
 }
 
 function parseEnrollment(
@@ -84,16 +135,10 @@ function parseEnrollment(
  * disable followed by enable cannot reauthorize work from an older generation. */
 export function createOrdinaryConversationMemoryEnrollmentStore(
   database: SqlDatabase,
-  scope: LocalConversationMemoryScope = 'reply-preferences',
+  scope: DeviceMemoryEnrollmentScope = 'reply-preferences',
 ) {
   const table = enrollmentTable(scope);
-  const definition =
-    `${table} (` +
-    'singleton INTEGER PRIMARY KEY NOT NULL CHECK(singleton = 1), ' +
-    'enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)), ' +
-    'generation INTEGER NOT NULL CHECK(generation > 0), ' +
-    'device_epoch TEXT, CHECK((enabled = 1 AND device_epoch IS NOT NULL) OR ' +
-    '(enabled = 0 AND device_epoch IS NULL)))';
+  const definition = enrollmentDefinition(table);
   let ready: Promise<unknown> | undefined;
   const prepare = () =>
     (ready ??= database
@@ -107,38 +152,9 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
       await prepare();
       return readOrdinaryConversationMemoryEnrollment(database, scope);
     },
-    async readForSettings() {
+    readForSettings() {
       // Existing databases may legitimately lack this lazily created table.
-      // A Settings read must not enter the mutation lane just to establish it.
-      const { rows } = await database.execute(
-        'SELECT type FROM main.sqlite_schema WHERE name = ? COLLATE NOCASE',
-        [table],
-      );
-      if (rows.length === 0) return INITIAL;
-      if (rows.length !== 1 || rows[0]?.type !== 'table')
-        throw new Error('Local memory enrollment is unreadable.');
-      // The first probe only determines whether SQLite can prepare the
-      // statement. Check the stock DDL and singleton in the same SQL snapshot.
-      const { rows: witness } = await database.execute(
-        'SELECT catalog.type AS table_type, catalog.sql AS table_sql, ' +
-          'receipt.singleton, receipt.enabled, receipt.generation, receipt.device_epoch ' +
-          'FROM main.sqlite_schema AS catalog ' +
-          `LEFT JOIN main.${table} AS receipt ON receipt.singleton = 1 ` +
-          'WHERE catalog.name = ? COLLATE NOCASE',
-        [table],
-      );
-      const [row] = witness;
-      // SQLite drops IF NOT EXISTS from saved schema text.
-      if (
-        witness.length !== 1 ||
-        row?.table_type !== 'table' ||
-        row.table_sql !== `CREATE TABLE ${definition}`
-      )
-        throw new Error('Local memory enrollment is unreadable.');
-      if (row.singleton === null) return INITIAL;
-      if (row.singleton !== 1)
-        throw new Error('Local memory enrollment is unreadable.');
-      return parseEnrollment([row]);
+      return readExistingMemoryEnrollment(database, scope);
     },
     async replace(
       expected: OrdinaryConversationMemoryEnrollment,

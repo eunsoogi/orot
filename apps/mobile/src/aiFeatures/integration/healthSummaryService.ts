@@ -23,12 +23,14 @@ import { createHealthSummaryWithinPeriodCoverage } from './healthSummaryWithinPe
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { executionOptions } from './featureServiceExecution';
 import { documentOnlySummaryWindow } from './medicalDocumentSearchTool';
-import { stableJson } from './evidenceUtils';
+import {
+  healthSummaryPeriodReferences,
+  withoutRoutineMedicationSections,
+} from './healthSummaryMedicationPresentation';
 import {
   failureFromWorkflow,
   type RagConversationOutcome,
 } from '../../ragConversation/outcome';
-/** One operation owns its retry closure and its original provider, period and result. */
 export function createHealthSummaryService(input: {
   selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
   loadData: () => Promise<AiFeatureLocalData>;
@@ -185,23 +187,21 @@ export function createHealthSummaryService(input: {
         documentOnlySummaryWindow(documents, refs, bound.chosenWindow());
       if (
         !window ||
-        !refs.length ||
-        refs.some(ref => {
-          if (documents.admits(ref, window)) return false;
-          const locator = input.registry.resolve(ref)?.locator;
-          if (
-            !locator ||
-            typeof locator !== 'object' ||
-            !('kind' in locator) ||
-            locator.kind !== 'health_context_period' ||
-            !('window' in locator)
-          )
-            return true;
-          return stableJson(locator.window) !== stableJson(window);
-        })
+        !healthSummaryPeriodReferences(
+          refs,
+          window,
+          input.registry,
+          documents.admits,
+        )
       )
-        // Reject before persistence and preserve the stage for the calling card.
         return { failure: { status: 'failure', kind: 'validation_failed' } };
+      const analysis = withoutRoutineMedicationSections(
+        outcome.result.value,
+        window,
+        input.registry,
+      );
+      if (!analysis.hypotheses.length)
+        return { failure: { status: 'no_evidence' } };
       const reference = { summaryId: `${createdAt}-${runId}`, window };
       const persistence = createSymptomSummaryPersistence({
         registry: input.registry,
@@ -213,7 +213,7 @@ export function createHealthSummaryService(input: {
       let committed = false;
       try {
         saved = await persistence.save(
-          outcome,
+          { ...outcome, result: { ...outcome.result, value: analysis } },
           selected,
           runId,
           signal,

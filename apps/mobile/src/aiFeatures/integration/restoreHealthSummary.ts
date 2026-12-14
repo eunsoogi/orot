@@ -58,6 +58,7 @@ export async function restoreHealthSummary(input: {
     saved,
     input.registry,
     input.data,
+    true,
   );
   const latest = await input.storage.readWithStatus(saved.id);
   if (

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
+import { PulsingSkeleton } from '../layout/PulsingSkeleton';
 import { appColors } from '../layout/appColors';
 import type { DietRepository } from './dietRepository';
 import { useDietSession } from './dietSession';
@@ -91,6 +92,7 @@ type MealPhotoViewProps = {
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
   readonly stamp?: MealPhotoDisplayStamp;
+  readonly animateLoading?: boolean;
   readonly resizeMode?: 'cover' | 'contain';
   /** Called when the file exists but cannot be decoded, so overlays can step aside. */
   readonly onError?: () => void;
@@ -115,6 +117,7 @@ export function MealPhotoView(props: MealPhotoViewProps) {
 function MealPhotoDecodeAttempt({
   files,
   stamp,
+  animateLoading,
   resizeMode = 'cover',
   onError,
   style,
@@ -130,17 +133,38 @@ function MealPhotoDecodeAttempt({
       active.current = false;
     };
   }, []);
+  if (stamp?.status === 'preparing') {
+    // Keep the same clipped photo frame; only the decorative fill pulses.
+    return (
+      <View
+        accessible
+        accessibilityLabel={t('diet.photoStampLoading')}
+        accessibilityRole="progressbar"
+        accessibilityState={{ busy: true }}
+        accessibilityLiveRegion="polite"
+        style={[styles.frame, styles.loading, style]}
+        testID={testID}
+      >
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <PulsingSkeleton
+            animate={animateLoading}
+            testID="diet-meal-photo-skeleton"
+          >
+            <View style={styles.skeletonFill} />
+          </PulsingSkeleton>
+        </View>
+      </View>
+    );
+  }
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
         {stamp || files !== null ? (
           <Text style={styles.missingText}>
             {t(
-              stamp?.status === 'preparing'
-                ? 'diet.photoStampPreparing'
-                : stamp?.status === 'failed' || (stamp && failed)
-                  ? 'diet.photoStampDisplayFailed'
-                  : 'diet.photoMissing',
+              stamp?.status === 'failed' || (stamp && failed)
+                ? 'diet.photoStampDisplayFailed'
+                : 'diet.photoMissing',
             )}
           </Text>
         ) : null}
@@ -166,6 +190,8 @@ function MealPhotoDecodeAttempt({
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: appColors.border },
+  loading: { backgroundColor: appColors.surface },
+  skeletonFill: { height: '100%', backgroundColor: appColors.border },
   missing: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -150,7 +150,7 @@ export function withSourceBoundRecordSelections(
       ),
     projectStreamedText(raw, input) {
       return sourceBoundRecordTopics(input)
-        ? projectSourceBoundRecordSummaries(raw, input)
+        ? projectSourceBoundRecordSummaries(raw, input, adapter.localOnly)
         : base.projectStreamedText?.(raw, input);
     },
   };

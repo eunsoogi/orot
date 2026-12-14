@@ -1,4 +1,4 @@
-import { isWholeStandingAuthoredNote } from '../memory/authoredNoteMemory';
+import { matchesStandingAuthoredNote } from '../memory/authoredNoteMemory';
 import type { SqlExecutor } from '@orot/storage';
 import {
   matchesOrdinaryConversationMemoryEnrollment,
@@ -43,7 +43,7 @@ export function isExactStandingAuthoredMemorySentence(
     statement.length >= 8 &&
     statement.length <= 900 &&
     (standingAuthoredMemoryScope(question, statement) !== undefined ||
-      isWholeStandingAuthoredNote(question, statement))
+      matchesStandingAuthoredNote(question, statement))
   );
 }
 
@@ -60,7 +60,7 @@ export async function standingAuthoredMemoryIsCurrent(
   if (
     !approval.current() ||
     (approval.scope === 'authored-note'
-      ? !isWholeStandingAuthoredNote(question, statement)
+      ? !matchesStandingAuthoredNote(question, statement)
       : standingAuthoredMemoryScope(question, statement) !== approval.scope)
   )
     return false;

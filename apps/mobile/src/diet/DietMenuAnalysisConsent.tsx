@@ -7,6 +7,10 @@ import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import {
+  ApiKeyVendorNotices,
+  apiKeySelectionNotices,
+} from '../providers/apiKey/ApiKeyVendorNotices';
 import { DietNotice } from './DietNotice';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 
@@ -57,6 +61,10 @@ export function DietMenuAnalysisConsent({
             testID="diet-analysis-consent-model"
           />
         </View>
+        <ApiKeyVendorNotices
+          notices={apiKeySelectionNotices(input.providerId)}
+          testID="diet-analysis-consent-vendor-notice"
+        />
         <View style={styles.card}>
           <Field
             label={t('diet.consent.sent')}

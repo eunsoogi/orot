@@ -1,3 +1,4 @@
+import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { conversationStreamObservers } from '../conversationStreamObservers';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
@@ -48,3 +49,31 @@ test('retained stream forwards content-free steering availability while withhold
   });
   expect(onTaskStreamEvent.mock.calls).toEqual([[availability]]);
 });
+
+test.each(apiKeyProviders)(
+  '$displayName forwards reviewed openings and status without draft or replacement text',
+  descriptor => {
+    const onTaskStreamEvent = jest.fn();
+    const observer = conversationStreamObservers(
+      { onTaskStreamEvent },
+      false,
+      new LocalEvidenceReferenceRegistry(),
+      { providerId: descriptor.id, modelId: 'synthetic' },
+    );
+    const opening = {
+      type: 'initial_response',
+      callId: 'reviewed-call',
+      text: 'Independently reviewed opening',
+    } as const;
+    observer.onTaskStreamEvent?.({ type: 'started' });
+    observer.onTaskStreamEvent?.({ type: 'text_delta', text: 'Draft A' });
+    observer.onTaskStreamEvent?.(opening);
+    observer.onTaskStreamEvent?.({ type: 'text_snapshot', text: 'Draft B' });
+    observer.onTaskStreamEvent?.({ type: 'steering_applied' });
+    expect(onTaskStreamEvent.mock.calls).toEqual([
+      [{ type: 'started' }],
+      [opening],
+      [{ type: 'steering_applied' }],
+    ]);
+  },
+);

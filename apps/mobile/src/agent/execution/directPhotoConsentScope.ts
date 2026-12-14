@@ -1,5 +1,7 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { chatGPTPlanDirectPhoto } from '@orot/provider-openai';
+import { directPhotoPort } from '../../providers/directPhotoPort';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
+import { isSafeModelId } from '../../providers/apiKey/wireJson';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
 
@@ -46,7 +48,12 @@ export const previousGroupDirectPhotoScopePayload = scopePayload(
 );
 export const legacyDirectPhotoScopePayload = scopePayload(legacyPolicyVersion);
 
-export function isDirectPhotoPlanPair(providerId: string, modelId: string) {
+// Durable permission metadata is insufficient for dispatch. The live provider
+// must also own an exact, catalog-backed model port when reviewed and when sent.
+export function isDirectPhotoPair(providerId: string, modelId: string) {
+  const descriptor = apiKeyProviderDescriptor(providerId);
+  if (descriptor)
+    return !!descriptor.wire.photoRequest && isSafeModelId(modelId);
   return (
     providerId.startsWith('chatgpt-plan:') &&
     providerId.endsWith(':' + modelId) &&
@@ -92,12 +99,10 @@ export type DirectPhotoOption = Pick<
 export function canDiscloseDirectPhoto(option: DirectPhotoOption) {
   if (
     option.privacyBoundary !== 'selected-context-remote' ||
-    !isDirectPhotoPlanPair(option.provider.id, option.modelId)
+    !isDirectPhotoPair(option.provider.id, option.modelId)
   )
     return false;
   // Identity-only lookup: a synthetic object with the correct ID cannot mint an adapter.
-  const capability = chatGPTPlanDirectPhoto(
-    option.provider as LanguageModelProvider,
-  );
+  const capability = directPhotoPort(option.provider as LanguageModelProvider);
   return capability?.model === option.modelId;
 }

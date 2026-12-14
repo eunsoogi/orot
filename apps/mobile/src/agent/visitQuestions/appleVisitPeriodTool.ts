@@ -2,14 +2,18 @@ import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitInstantPattern } from '../../providers/apple/schema-helpers';
 
-// An Apple string property can yield an ISO basic numeric offset. Insert only
-// its missing separator; leave date, zone, precision and validation untouched.
-function colonOffset(value: unknown): unknown {
-  return typeof value === 'string'
-    ? value.replace(
-        /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2})(\d{2})$/,
-        '$1:$2',
-      )
+// ISO minutes with an explicit offset denote the same instant as adding
+// zero seconds. Never infer a time, zone, or precision for date-only input.
+function normalizeVisitInstant(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.exec(
+      value,
+    );
+  if (!match) return value;
+  const [, minute, second, zone] = match;
+  return minute && zone
+    ? minute + (second ?? ':00') + zone.replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')
     : value;
 }
 
@@ -103,8 +107,8 @@ export function appleVisitPeriodTool(
       domain = tool.parseInput({
         ...common,
         window: {
-          fromInclusive: colonOffset(bounds.fromInclusive),
-          toExclusive: colonOffset(bounds.toExclusive),
+          fromInclusive: normalizeVisitInstant(bounds.fromInclusive),
+          toExclusive: normalizeVisitInstant(bounds.toExclusive),
           timeZone: bounds.timeZone,
         },
       });
@@ -127,7 +131,7 @@ export function appleVisitPeriodTool(
     ...tool,
     description:
       tool.description +
-      ' For a bounded lookup, use one period with mode relative or explicit. Explicit timestamps must include seconds.',
+      ' For a bounded lookup, use one period with mode relative or explicit. Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

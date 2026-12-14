@@ -1,6 +1,7 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureConversationSources } from './captureConversationSources';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
 /** Prior retained inputs must be revalidated before any draft prose is exposed. */
 export function conversationStreamObservers(
@@ -9,23 +10,28 @@ export function conversationStreamObservers(
   registry: LocalEvidenceReferenceRegistry,
   selection: { readonly providerId: string; readonly modelId: string },
 ) {
+  const requiresVerifiedBody =
+    apiKeyProviderDescriptor(selection.providerId) !== undefined;
   return {
-    // Retained clinical prose still requires final validation. The runtime admits only
-    // task-allowlisted initial receipts and content-free transport or layout.
-    onTaskStreamEvent: hasRetainedInputs
-      ? (
-          event: Parameters<
-            NonNullable<RagConversationObserver['onTaskStreamEvent']>
-          >[0],
-        ) => {
-          if (
-            event.type === 'initial_response' ||
-            event.type === 'steering_availability' ||
-            event.type === 'layout_skeleton'
-          )
-            observer?.onTaskStreamEvent?.(event);
-        }
-      : observer?.onTaskStreamEvent,
+    // Keep unverified prose out of the session model, where cancel and steering
+    // can otherwise archive it. Reviewed openings and neutral layout have their own gates.
+    onTaskStreamEvent:
+      hasRetainedInputs || requiresVerifiedBody
+        ? (
+            event: Parameters<
+              NonNullable<RagConversationObserver['onTaskStreamEvent']>
+            >[0],
+          ) => {
+            if (
+              event.type === 'initial_response' ||
+              event.type === 'steering_availability' ||
+              event.type === 'layout_skeleton' ||
+              (!hasRetainedInputs &&
+                (event.type === 'started' || event.type === 'steering_applied'))
+            )
+              observer?.onTaskStreamEvent?.(event);
+          }
+        : observer?.onTaskStreamEvent,
     beforeTaskStream:
       !observer?.beforeTaskStream &&
       (hasRetainedInputs ||

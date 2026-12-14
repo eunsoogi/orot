@@ -45,7 +45,7 @@ func appleInstructionsForRegisteredTools(
                     return DynamicGenerationSchema(type: String.self)
                 }
                 guard rawGuide as? String == "visitIsoInstant" else { throw schemaError() }
-                let instant = try Regex(#"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$"#)
+                let instant = try Regex(#"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$"#)
                 return DynamicGenerationSchema(type: String.self, guides: [.pattern(instant)])
             case "integer":
                 guard let rawMinimum = value["minimum"] else {

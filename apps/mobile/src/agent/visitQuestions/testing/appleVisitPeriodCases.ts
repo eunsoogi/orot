@@ -27,6 +27,34 @@ export const appleVisitPeriodCases = [
     explicit(canonicalWindow),
     { window: canonicalWindow },
   ],
+  [
+    'Apple exact minute precision',
+    true,
+    explicit({
+      fromInclusive: '2026-01-03T00:00+0900',
+      toExclusive: '2026-01-04T15:00Z',
+      timeZone: 'Asia/Seoul',
+    }),
+    {
+      window: {
+        fromInclusive: '2026-01-03T00:00:00+09:00',
+        toExclusive: '2026-01-04T15:00:00Z',
+        timeZone: 'Asia/Seoul',
+      },
+    },
+  ],
+  [
+    'Apple minute without an offset still rejected',
+    true,
+    explicit({ ...rawWindow, fromInclusive: '2026-01-03T00:00' }),
+    undefined,
+  ],
+  [
+    'non-Apple minute transport variant remains invalid',
+    false,
+    { window: { ...rawWindow, fromInclusive: '2026-01-03T00:00+0900' } },
+    undefined,
+  ],
   ['Apple relative period', true, relative, { days: 3 }],
   ['Apple omitted period', true, {}, {}],
   ['non-Apple basic offset', false, { window: rawWindow }, undefined],

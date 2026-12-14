@@ -11,6 +11,7 @@ import {
   createSelectedExternalEvidence,
   type SelectedExternalEvidenceSnapshot,
 } from '../aiFeatures/integration/selectedExternalEvidence';
+import { apiKeyProviderDescriptor } from '../providers/apiKey/apiKeyProviderRegistry';
 import { retainLiteratureResults } from '../aiFeatures/integration/researchRetention';
 /** Share the conversation's consent and retention boundaries with literature tools. */
 export function conversationExternalEvidence(input: {
@@ -45,16 +46,28 @@ export function conversationExternalEvidence(input: {
       throw new Error('Conversation research owner is no longer current.');
   };
   const provider = selected.provider;
+  // Scope the explanation to this turn. A failed search must never disconnect
+  // the language provider or suppress another recipient's search.
+  const keySearch = !!apiKeyProviderDescriptor(provider.id)?.wire.search;
+  let keySearchUnavailable = false;
   const external = createSelectedExternalEvidence({
     selected:
-      recoveredOwnerIsCurrent && provider.searchPublicWeb
+      (keySearch || recoveredOwnerIsCurrent) && provider.searchPublicWeb
         ? {
             ...selected,
             provider: {
               ...provider,
               async searchPublicWeb(request, options) {
-                await checkOwner(options?.signal);
-                return provider.searchPublicWeb!(request, options);
+                if (recoveredOwnerIsCurrent) await checkOwner(options?.signal);
+                const result = await provider.searchPublicWeb!(
+                  request,
+                  options,
+                );
+                keySearchUnavailable =
+                  keySearch &&
+                  !result.ok &&
+                  result.error.code === 'unsupported_capability';
+                return result;
               },
             },
           }
@@ -93,5 +106,8 @@ export function conversationExternalEvidence(input: {
     snapshot: external.snapshot,
     validates: external.validates,
     usesPublicWeb: external.usesPublicWeb,
+    get keySearchUnavailable() {
+      return keySearchUnavailable;
+    },
   };
 }

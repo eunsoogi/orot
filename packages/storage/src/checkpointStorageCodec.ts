@@ -1,7 +1,39 @@
 import type { SqlDatabase, SqlValue } from './sql';
 import type { StoredCheckpoint, StoredCheckpointWrite } from './checkpointStorage';
 
+const certifiedSchemaVersion = new WeakMap<SqlDatabase, number>();
+
+async function readSchemaVersion(database: SqlDatabase): Promise<number | undefined> {
+  try {
+    const result = await database.execute('PRAGMA schema_version');
+    const value = result.rows[0]?.schema_version;
+    return result.rows.length === 1 && typeof value === 'number' && Number.isSafeInteger(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reuse the checkpoint table setup while SQLite's schema cookie is unchanged on the same connection. */
 export async function createSchema(database: SqlDatabase): Promise<void> {
+  const certified = certifiedSchemaVersion.get(database);
+  const current = await readSchemaVersion(database);
+  if (certified !== undefined && current === certified) return;
+  certifiedSchemaVersion.delete(database);
+  if (current !== undefined) {
+    try {
+      const existing = await database.execute(
+        "SELECT name FROM main.sqlite_master WHERE type = 'table' AND name IN ('langgraph_checkpoints', 'langgraph_checkpoint_writes')",
+      );
+      if (existing.rows.length === 2 && (await readSchemaVersion(database)) === current) {
+        certifiedSchemaVersion.set(database, current);
+        return;
+      }
+    } catch {
+      // Fall back to idempotent DDL on backends without main.sqlite_master.
+    }
+  }
   await database.execute(`CREATE TABLE IF NOT EXISTS langgraph_checkpoints (
     thread_id TEXT NOT NULL,
     checkpoint_ns TEXT NOT NULL,
@@ -24,6 +56,8 @@ export async function createSchema(database: SqlDatabase): Promise<void> {
     value BLOB NOT NULL,
     PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
   )`);
+  const version = await readSchemaVersion(database);
+  if (version !== undefined) certifiedSchemaVersion.set(database, version);
 }
 
 export function readCheckpoint(row: Record<string, SqlValue>): StoredCheckpoint {

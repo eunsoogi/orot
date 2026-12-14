@@ -42,7 +42,7 @@ describe.each(
     expect(provider.id).toBe(id);
     expect(provider.capabilities).toEqual({
       inputTypes: ['text'],
-      streaming: false,
+      streaming: true,
       structuredOutput: true,
       structuredOutputStreaming: false,
       toolCalling: true,
@@ -52,7 +52,7 @@ describe.each(
           ? ['maxOutputTokens']
           : ['maxOutputTokens', 'temperature'],
     });
-    expect(provider.stream).toBeUndefined();
+    expect(typeof provider.stream).toBe('function');
   });
 
   it('sends one request and returns the parsed answer', async () => {

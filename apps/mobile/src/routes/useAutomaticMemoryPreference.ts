@@ -14,6 +14,7 @@ import {
   type MemoryUnlockRead,
 } from './wakeMemoryReadAfterUnlock';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import type { DeviceMemoryEnrollmentScope } from '../storage/ordinaryConversationMemoryEnrollment';
 
 export type Status =
   | 'checking'
@@ -30,8 +31,7 @@ export type Status =
  * Selection and app phase renew only the single-use write intent. */
 export function useAutomaticMemoryPreference(
   ownership: NavigationRouteOwnership | undefined,
-  general: boolean,
-  routine: boolean,
+  memoryScope: DeviceMemoryEnrollmentScope,
 ) {
   const { intent, publishAction, consumeAction } = useDailyMemoryActionIntent();
   const [status, setStatus] = useState<Status>('checking');
@@ -80,7 +80,7 @@ export function useAutomaticMemoryPreference(
           previous === 'on' || previous === 'off' ? previous : 'checking',
         );
         try {
-          const api = readMemorySettingsPort(general, routine);
+          const api = readMemorySettingsPort(memoryScope);
           stopChanges ??= api.subscribe?.(() => {
             // Own writes already read back their result before settling.
             if (!scope.attempt || scope.attempt === reading) invalidate();
@@ -182,7 +182,7 @@ export function useAutomaticMemoryPreference(
       if (routeOwner.current === scope) routeOwner.current = null;
       unsubscribe();
     };
-  }, [ownership, routine, general, publishAction]);
+  }, [ownership, memoryScope, publishAction]);
 
   return {
     routeOwner,

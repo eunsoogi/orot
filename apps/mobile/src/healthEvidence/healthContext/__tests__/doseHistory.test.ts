@@ -145,3 +145,69 @@ test('delivers selected dose events, their times and amounts from SQLite to mode
     close();
   }
 });
+
+test('pages unnamed tied doses in exact ID order before hydrating current names', async () => {
+  const { database, close } = createHealthEvidenceTestDatabase();
+  try {
+    await runMigrations(database);
+    const records = createRecordRepository(database);
+    const at = '2026-10-01T15:00:00Z';
+    const cutoff = '2026-10-02T00:00:00Z';
+    await records.put('medication_definition', {
+      ...medicationDefinition('medication-1', '2026-09-01T00:00:00Z'),
+      displayText: 'Fixture available',
+    });
+    await records.put('medication_definition', {
+      ...medicationDefinition('medication-2', '2026-10-03T00:00:00Z'),
+      displayText: 'Fixture not yet available',
+    });
+    for (const [id, medicationDefinitionId, ingestedAt, amount] of [
+      ['c', 'medication-1', at, 3],
+      ['b', 'medication-2', at, 2],
+      ['a', 'medication-1', at, 1],
+      ['late', 'medication-1', '2026-10-03T00:00:00Z', 4],
+    ] as const) {
+      await records.put('dose_event', {
+        ...importedDoseEvent(id, at, 'taken'),
+        medicationDefinitionId,
+        ingestedAt,
+        dose: { amount, unit: 'tablet' },
+      });
+    }
+    const range = {
+      fromInclusive: at,
+      toExclusive: '2026-10-02T01:00:00Z',
+      dataAvailableThrough: cutoff,
+      timeZone: 'UTC',
+    };
+    const first = await readDoseHistory(database, {
+      ...range,
+      doseHistory: { page: 0, pageSize: 1 },
+    });
+    const second = await readDoseHistory(database, {
+      ...range,
+      doseHistory: { page: 1, pageSize: 1 },
+    });
+    const last = await readDoseHistory(database, {
+      ...range,
+      doseHistory: { page: 2, pageSize: 1 },
+    });
+    expect([first.hasMore, second.hasMore, last.hasMore]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(
+      [first, second, last].map(page => [
+        page.records[0]?.medicationName,
+        page.records[0]?.dose?.amount,
+      ]),
+    ).toEqual([
+      ['Fixture available', 1],
+      [null, 2],
+      ['Fixture available', 3],
+    ]);
+  } finally {
+    close();
+  }
+});
