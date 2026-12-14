@@ -17,7 +17,7 @@ import {
   type ResolveArchivedCitation,
 } from '../../ragConversation/useArchivedCitationOpen';
 import { withSavedCitations } from '../savedCitationProjection';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference as fixtureReference } from '../../diseaseHypotheses/taskTestSupport';
 import { restoredArtifactFields } from '../../ragConversation/dailyReportSectionLayout';
 /** The same stored source before rebinding, with its keys reordered. */
 const alias = <T extends object>(reference: T) =>
@@ -184,7 +184,7 @@ test('first chat, reopened archive and bookmark count the same distinct stored s
 
 test('a restored chat counts its stored citations, not the rebound e1/e2 aliases; a different locator is separate evidence', async () => {
   const source = {
-    ...reference,
+    ...fixtureReference,
     sourceKind: 'personal_record' as const,
     sourceId: 's1',
     sourceRevision: 'r1',
