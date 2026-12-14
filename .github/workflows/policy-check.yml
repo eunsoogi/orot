@@ -51,6 +51,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
+      - name: Reject tracked local model payloads
+        run: node scripts/ci/local-model-artifact-policy.mjs
+
       # The required policy check itself must fail if path selection cannot complete.
       - name: Select checks for changed paths
         id: select

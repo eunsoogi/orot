@@ -42,8 +42,8 @@ final class RealtimeVoiceCall {
     var managedResponsesTransport = false
     var managedBackgroundOwner: (owner: LiveResponsesAdmission.Owner, audio: AudioSessionOwnership.Token, capture: UUID)?
     var captureEpoch = UUID()
-    var outputRenderStartedAt: DispatchTime?
-    var outputRenderClock = LiveManagedToolLatency.start
+    let continuationAudioAttribution = LiveContinuationAudioAttribution()
+    var outputRenderStartedAt: DispatchTime?; var outputRenderClock = LiveManagedToolLatency.start
     var reportOutputRender: (Int) -> Void = { NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=live_health stage=pcm_append_to_rendered_output elapsed_ms=%d", $0) }
     var lifecycleEpoch = UUID()
     var awaitingInputCommit = false
@@ -239,9 +239,9 @@ final class RealtimeVoiceCall {
 
     /// Valid only for the first observed nonzero render of this owned enqueue burst.
     func observeRenderedOutput() {
+        continuationAudioAttribution.observeRenderedOutput(captureEpoch: captureEpoch)
         guard let start = outputRenderStartedAt else { return }
-        outputRenderStartedAt = nil
-        let now = DispatchTime.now().uptimeNanoseconds
+        outputRenderStartedAt = nil; let now = DispatchTime.now().uptimeNanoseconds
         guard now >= start.uptimeNanoseconds else { return }
         let elapsed = (now - start.uptimeNanoseconds) / 1_000_000
         guard elapsed <= 300_000 else { return }
