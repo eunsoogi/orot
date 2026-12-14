@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 async function setup(
-  onFailed = () => {
+  onFailed: () => void = () => {
     throw new Error('Unexpected synthetic Undo failure');
   },
 ) {
@@ -218,7 +218,7 @@ test('a second deletion of the same restored meal has its own expiry focus', asy
   expect(screen.getByTestId('title-focus-request')).toBeVisible();
 });
 test('expired failed Undo waits for the original committed pop before focusing title', async () => {
-  const onFailed = jest.fn();
+  const onFailed = jest.fn<void, []>();
   const host = await setup(onFailed);
   let rejectRestore!: (reason: Error) => void;
   const restore = new Promise<void>((_, reject) => {
