@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { AppButton } from '../../layout/AppButton';
 import { MealDetailPhotoMenuAction } from '../MealDetailPhotoMenuAction';
 import type { DietMenuFindState } from '../useDietMenuFind';
 
@@ -21,6 +27,7 @@ test.each<[boolean, DietMenuFindState, RegExp, boolean]>([
     await render(
       <MealDetailPhotoMenuAction
         disabled={false}
+        searchAction={<AppButton title="음식 검색" onPress={jest.fn()} />}
         hasPhotos={hasPhotos}
         state={state}
         onFind={onFind}
@@ -35,8 +42,26 @@ test.each<[boolean, DietMenuFindState, RegExp, boolean]>([
     expect(Boolean(screen.queryByTestId('diet-menu-open-model-settings'))).toBe(
       hasSettings,
     );
+    const actions = within(screen.getByTestId('diet-meal-menu-add-actions'));
+    expect(actions.getByRole('button', { name: '음식 검색' })).toBeVisible();
+    expect(actions.getByRole('button', { name: '별 분석' })).toBeVisible();
+    expect(actions.queryByTestId('diet-menu-find-hint')).toBeNull();
+    expect(actions.queryByTestId('diet-menu-open-model-settings')).toBeNull();
+    const help = screen.getByTestId('diet-meal-photo-help');
+    expect(help).toHaveStyle({
+      alignSelf: 'stretch',
+      alignItems: 'flex-start',
+    });
+    if (hasSettings) {
+      const recovery = within(help).getByTestId(
+        'diet-menu-open-model-settings',
+      );
+      expect(recovery).toBeVisible();
+      await fireEvent.press(recovery);
+      expect(onSettings).toHaveBeenCalledTimes(1);
+    }
     expect(onFind).not.toHaveBeenCalled();
-    expect(onSettings).not.toHaveBeenCalled();
+    if (!hasSettings) expect(onSettings).not.toHaveBeenCalled();
   },
 );
 
@@ -51,9 +76,7 @@ test('an available analysis starts only from the explicit action', async () => {
       onSettings={jest.fn()}
     />,
   );
-  expect(
-    screen.getByRole('button', { name: '별이 사진을 분석해요' }),
-  ).toBeVisible();
+  expect(screen.getByRole('button', { name: '별 분석' })).toBeVisible();
   expect(onFind).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('diet-meal-ai-menu'));
   expect(onFind).toHaveBeenCalledTimes(1);
@@ -72,14 +95,12 @@ test('a configured name change updates the CTA without starting analysis', async
     />
   );
   const view = await render(action(false));
-  expect(
-    screen.getByRole('button', { name: '별이 사진을 분석해요' }),
-  ).toBeVisible();
-  mockAppearance.value.name = '보라';
+  expect(screen.getByRole('button', { name: '별 분석' })).toBeVisible();
+  mockAppearance.value.name = 'Alex';
   try {
     await view.rerender(action(true));
     const button = screen.getByRole('button', {
-      name: '보라가 사진을 분석해요',
+      name: 'Alex 분석',
     });
     expect(button).toBeVisible();
     expect(onFind).not.toHaveBeenCalled();

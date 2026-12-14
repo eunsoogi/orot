@@ -1,16 +1,10 @@
 import type { MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { t } from '../i18n';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
 import {
@@ -24,6 +18,7 @@ import {
   sharedMealPortion,
 } from './mealFoodPortion';
 import { DietMenuNutrition } from './DietNutritionSummary';
+import { MealFoodInlineNumber } from './MealFoodInlineNumber';
 import { MealFoodPortionFooter } from './MealFoodPortionFooter';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 
@@ -90,29 +85,6 @@ export function MealFoodPortionPanel({
     return `${activeMethod} · ${eaten} · ${count} · ${energy}`;
   };
 
-  function input(
-    value: string,
-    onChangeText: (text: string) => void,
-    label: string,
-    numeric = false,
-  ) {
-    return (
-      <View>
-        <Text style={styles.secondary}>{label}</Text>
-        <TextInput
-          accessibilityLabel={label}
-          editable={!saving}
-          keyboardType={numeric ? 'number-pad' : 'decimal-pad'}
-          maxLength={12}
-          onChangeText={onChangeText}
-          placeholderTextColor={appColors.secondary}
-          style={styles.input}
-          value={value}
-        />
-      </View>
-    );
-  }
-
   const personal = next
     ? t('diet.food.portionCount', { portion: next.portion })
     : '—';
@@ -122,7 +94,7 @@ export function MealFoodPortionPanel({
       style={portionStyles.surface}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
+      <DietEditorEdgeScrollView
         keyboardShouldPersistTaps="handled"
         style={portionStyles.scroll}
         contentContainerStyle={portionStyles.content}
@@ -137,80 +109,78 @@ export function MealFoodPortionPanel({
           <Text accessibilityRole="header" style={appTypography.subheadStrong}>
             {t('diet.food.portion')}
           </Text>
-          <View style={portionStyles.group}>
-            <Text style={appTypography.subheadStrong}>
-              {t('diet.food.methodPortion')}
-            </Text>
-            <View style={portionStyles.presets}>
-              {presets.map(([value, label]) => {
-                const selected =
-                  quantityMethod === 'portion' && Number(portion) === value;
-                return (
-                  <AppButton
-                    key={value}
-                    accessibilityLabel={t('diet.food.portionCount', {
-                      portion: value,
-                    })}
-                    accessibilityState={{ selected }}
-                    disabled={saving}
-                    onPress={() => {
-                      setPortion(String(value));
-                      setQuantityMethod('portion');
-                    }}
-                    size="compact"
-                    title={label}
-                    variant={selected ? 'primary' : 'secondary'}
-                  />
-                );
-              })}
-            </View>
-            {input(
-              portion,
-              value => {
+          <View style={portionStyles.presets}>
+            {presets.map(([value, label]) => {
+              const selected =
+                quantityMethod === 'portion' && Number(portion) === value;
+              return (
+                <AppButton
+                  key={value}
+                  accessibilityLabel={t('diet.food.portionCount', {
+                    portion: value,
+                  })}
+                  accessibilityState={{ selected }}
+                  disabled={saving}
+                  onPress={() => {
+                    setPortion(String(value));
+                    setQuantityMethod('portion');
+                  }}
+                  size="compact"
+                  title={label}
+                  variant={selected ? 'primary' : 'secondary'}
+                />
+              );
+            })}
+          </View>
+          <View style={portionStyles.quietFields}>
+            <MealFoodInlineNumber
+              value={portion}
+              label={t('diet.food.portionRange')}
+              saving={saving}
+              onChangeText={value => {
                 setPortion(value);
                 setQuantityMethod('portion');
-              },
-              t('diet.food.portionRange'),
-            )}
-          </View>
-          {unit !== null ? (
-            <View style={portionStyles.group}>
-              <Text style={appTypography.subheadStrong}>
-                {t('diet.food.methodMeasured')}
-              </Text>
-              {input(
-                amount,
-                value => {
+              }}
+            />
+            {unit !== null ? (
+              <MealFoodInlineNumber
+                value={amount}
+                label={t('diet.food.measuredAmount', {
+                  unit: mealFoodUnitLabel(unit),
+                })}
+                saving={saving}
+                onChangeText={value => {
                   setAmount(value);
                   setQuantityMethod('measured');
-                },
-                t('diet.food.measuredAmount', {
-                  unit: mealFoodUnitLabel(unit),
-                }),
-              )}
-            </View>
-          ) : null}
+                }}
+              />
+            ) : null}
+          </View>
           <View style={portionStyles.group}>
-            <Text style={appTypography.subheadStrong}>
-              {t('diet.food.share')}
-            </Text>
-            {input(
-              total,
-              value => {
-                setTotal(value);
-                setQuantityMethod('shared');
-              },
-              t('diet.food.shareTotal'),
-            )}
-            {input(
-              people,
-              value => {
-                setPeople(value);
-                setQuantityMethod('shared');
-              },
-              t('diet.food.sharePeople'),
-              true,
-            )}
+            <Text style={styles.secondary}>{t('diet.food.share')}</Text>
+            <View style={portionStyles.fieldPair}>
+              <MealFoodInlineNumber
+                value={total}
+                label={t('diet.food.shareTotal')}
+                saving={saving}
+                paired
+                onChangeText={value => {
+                  setTotal(value);
+                  setQuantityMethod('shared');
+                }}
+              />
+              <MealFoodInlineNumber
+                value={people}
+                label={t('diet.food.sharePeople')}
+                saving={saving}
+                paired
+                integer
+                onChangeText={value => {
+                  setPeople(value);
+                  setQuantityMethod('shared');
+                }}
+              />
+            </View>
           </View>
           <Text style={styles.secondary}>{activeMethod}</Text>
         </View>
@@ -229,7 +199,7 @@ export function MealFoodPortionPanel({
             variant="text"
           />
         ) : null}
-      </ScrollView>
+      </DietEditorEdgeScrollView>
       <MealFoodPortionFooter
         personal={personal}
         energy={energy}

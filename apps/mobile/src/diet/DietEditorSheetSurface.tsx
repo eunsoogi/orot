@@ -12,6 +12,7 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
+import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
 
@@ -26,6 +27,7 @@ type Props = {
   readonly testID?: string;
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
+  readonly edgeScrollIndicators?: boolean;
   readonly children: ReactNode;
 };
 
@@ -55,6 +57,7 @@ function DietEditorSheetStage({
   trailingAction,
   glassClose = false,
   glassBack = false,
+  edgeScrollIndicators = false,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
@@ -63,6 +66,24 @@ function DietEditorSheetStage({
   const insets = useSafeAreaInsets();
   const observedRail = useDietFoodSearchRail(frame, insets);
   const rail = glassClose && !hideHeader ? observedRail : undefined;
+  const leftInset = Math.max(
+    insets.left,
+    rail?.side === 'left' ? rail.laneWidth : 0,
+  );
+  const rightInset = Math.max(
+    insets.right,
+    rail?.side === 'right' ? rail.laneWidth : 0,
+  );
+  const remaining = (frame?.width ?? 0) - leftInset - rightInset;
+  const centeredGutter = Math.max(0, (remaining - maxWidth) / 2);
+  const scrollInsets = edgeScrollIndicators
+    ? {
+        left: remaining > 0 ? leftInset + centeredGutter : 0,
+        right: remaining > 0 ? rightInset + centeredGutter : 0,
+        mirrorIndicator: remaining > 0 && rail?.side === 'left',
+      }
+    : undefined;
+
   const close = glassClose ? (
     <DietFoodSearchClose
       back={glassBack}
@@ -155,7 +176,9 @@ function DietEditorSheetStage({
                   </View>
                 </View>
               )}
-              {children}
+              <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
+                {children}
+              </DietEditorScrollInsetsContext.Provider>
             </View>
           </View>
         </SafeAreaView>

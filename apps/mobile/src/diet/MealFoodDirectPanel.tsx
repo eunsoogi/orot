@@ -11,6 +11,7 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
+import { MealFoodInlineNumber } from './MealFoodInlineNumber';
 import { mealFoodUnitLabel } from './mealFoodDisplay';
 import { manualFoodEntry, type ManualFoodFields } from './mealFoodManualEntry';
 import { mealFoodStyles as styles } from './mealFoodStyles';
@@ -59,13 +60,23 @@ export function MealFoodDirectPanel({
     maxLength: number,
     decimal = false,
   ) {
+    if (decimal) {
+      return (
+        <MealFoodInlineNumber
+          key={label}
+          label={label}
+          value={text}
+          saving={saving}
+          onChangeText={change}
+        />
+      );
+    }
     return (
       <View key={label}>
-        <Text style={styles.secondary}>{label}</Text>
+        <Text style={appTypography.subheadStrong}>{label}</Text>
         <TextInput
           accessibilityLabel={label}
           editable={!saving}
-          keyboardType={decimal ? 'decimal-pad' : 'default'}
           style={styles.input}
           value={text}
           onChangeText={change}
