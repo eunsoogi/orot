@@ -61,11 +61,11 @@ export function MealFoodPortionPanel({
     ),
     unit: 'servings',
   }));
-  const [sharedWith, setPeople] = useState(item.sharePeople ?? partySize);
-  const people = sharedWith ?? 1;
+  const [people, setPeople] = useState(item.sharePeople ?? partySize ?? 1);
+  const sharedWith = people > 1 ? people : null;
   const [attempted, setAttempted] = useState(false);
   const [editedQuantity, setEditedQuantity] = useState(
-    item.sharePeople === null && partySize !== null,
+    item.sharePeople === null && partySize !== null && partySize > 1,
   );
   const changeAmount = (value: MealFoodAmountDraft) => {
     setEditedQuantity(true);

@@ -118,14 +118,11 @@ export function calculateMealFoodAmount(
 ) {
   const quantity = asServings(item, draft);
   if (quantity === null) return null;
-  if (people !== null && people !== 1)
-    return sharedMealPortion(quantity, people);
-  const direct = directMealPortion(
-    draft.unit === 'servings' ? quantity : Math.round(quantity * 100) / 100,
-  );
-  return direct && people === 1
-    ? { ...direct, shareTotal: direct.portion, sharePeople: 1 }
-    : direct;
+  if (people !== null)
+    return people >= 2 ? sharedMealPortion(quantity, people) : null;
+  return draft.unit === 'servings'
+    ? directMealPortion(quantity)
+    : directMealPortion(Math.round(quantity * 100) / 100);
 }
 
 /** Keep standard volume or mass choices when all four can be saved. Otherwise
