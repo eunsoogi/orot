@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
@@ -15,22 +16,12 @@ export function withConversationA2UIModal(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' Optional read-only Modal: in a single static createSurface frame, use one Modal with distinct literal trigger and content component IDs. Trigger is a body Text paragraph; content is ordinary read-only layout. Both retain their exact original answer prose order. No action, weight or native properties.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' Optional read-only Modal: in a single static createSurface frame, use one Modal with distinct literal trigger and content component IDs. Trigger is a body Text paragraph; content is ordinary read-only layout. Both retain their exact original answer prose order. No action, weight or native properties.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

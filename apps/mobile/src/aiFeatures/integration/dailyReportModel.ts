@@ -199,7 +199,9 @@ export async function selectDailyReportFacts(input: {
     const parsed = parseReportModelResponse(
       value,
       facts,
-      input.allowAnalysis !== false,
+      // Supplemental relationships may inform selection of the existing
+      // rows, but never persist model prose derived from a one-time read.
+      input.allowAnalysis !== false && !localDocumentTool?.consulted(),
     );
     if (!parsed) return invalidOutput();
     providerDiagnostic('daily_report', 'validation', 'completed');

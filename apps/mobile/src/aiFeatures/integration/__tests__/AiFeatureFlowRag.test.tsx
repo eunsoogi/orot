@@ -36,7 +36,7 @@ test('shows the insufficient-evidence response from the integrated RAG route', a
   const ragRunner = jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
       const batch = await searchFixtureEvidence(
-        options.workflow.tools,
+        options.workflow,
         'personal_record',
       );
       expect(

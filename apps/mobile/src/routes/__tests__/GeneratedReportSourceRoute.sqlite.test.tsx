@@ -33,6 +33,8 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+const pillId = 'generated-report-source-citation-0';
+const rowId = 'generated-report-conversation:records-proof';
 async function fixture() {
   const f = await setup();
   const t = possibilityReportTemplate();
@@ -64,9 +66,7 @@ async function fixture() {
   const nav = await renderRecordsRouteTest();
   await fireEvent.press(screen.getByTestId('records-open-generated-reports'));
   const list = nav.getSnapshot().currentRoute.key;
-  await fireEvent.press(
-    await screen.findByTestId('generated-report-conversation:records-proof'),
-  );
+  await fireEvent.press(await screen.findByTestId(rowId));
   const report = nav.getSnapshot().currentRoute.key;
   const pill = await screen.findByTestId('generated-report-source-citation-0');
   return {
@@ -135,9 +135,7 @@ test('tap reads the one approved original and shared Back returns to the verifie
     const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo');
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(nav.getSnapshot().currentRoute.key).toBe(report);
-    expect(
-      await screen.findByTestId('generated-report-source-citation-0'),
-    ).toBeVisible();
+    expect(await screen.findByTestId(pillId)).toBeVisible();
     expect(readReport).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(scroll).toHaveBeenCalledWith({ x: 0, y: 190, animated: false }),
@@ -145,10 +143,12 @@ test('tap reads the one approved original and shared Back returns to the verifie
     expectPageHeadingInside(reportOwner(), 'generated-material-detail-title');
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(nav.getSnapshot().currentRoute.key).toBe(list);
-    expect(
-      await screen.findByTestId('generated-report-conversation:records-proof'),
-    ).toBeVisible();
+    const row = await screen.findByTestId(rowId);
+    expect(row).toBeVisible();
     expectPageHeadingInside(listOwner(), 'generated-reports-title');
+    await fireEvent.press(row);
+    expect(await screen.findByTestId(pillId)).toBeVisible();
+    expect(readReport).toHaveBeenCalledTimes(2);
   } finally {
     f.close();
   }
@@ -157,8 +157,10 @@ test('tap reads the one approved original and shared Back returns to the verifie
 test('an original whose session was hidden and restored under a new version cannot reopen from its old pill', async () => {
   const { f, nav, pill, readRecord, selected } = await fixture();
   try {
-    const hidden = await f.storage.hideSession('selected', 0);
-    expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
+    await act(async () => {
+      const hidden = await f.storage.hideSession('selected', 0);
+      expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
+    });
     await fireEvent.press(pill);
     expect(nav.getSnapshot().currentRoute.name).toBe('generated-report-detail');
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
@@ -235,9 +237,7 @@ test('an already completed native pop synchronously cancels the canonical read b
     });
     await act(held.finish);
     expect(nav.getSnapshot().currentRoute.key).toBe(report);
-    expect(
-      await screen.findByTestId('generated-report-source-citation-0'),
-    ).toBeVisible();
+    expect(await screen.findByTestId(pillId)).toBeVisible();
     expect(screen.queryByTestId('ai-feature-source-content')).toBeNull();
   } finally {
     held.finish();

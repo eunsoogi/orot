@@ -1,4 +1,4 @@
-/** Neutral nutrition labels and coverage text used by the diet tab. */
+/** Neutral nutrition labels and estimate notes used by the diet tab. */
 export const dietNutritionKo = {
   'diet.food.backToResults': '검색 결과로 돌아가기',
   'diet.food.searchResults': '검색 결과',
@@ -19,6 +19,13 @@ export const dietNutritionKo = {
   'diet.food.source.ai_estimated': 'AI 추정',
   'diet.food.source.user_custom': '직접 입력',
   'diet.food.portion': '내가 먹은 양',
+  'diet.food.amountSection': '양',
+  'diet.food.amountUnitAccessibility': '양 단위',
+  'diet.food.unitServings': '인분',
+  'diet.food.eatAlone': '혼자',
+  'diet.food.shareGroup': '나눠 먹기',
+  'diet.food.customPeople': '직접 선택',
+  'diet.food.peopleCount': '{people}명',
   'diet.food.editExactPortion': '정확한 양 입력',
   'diet.food.finishExactPortion': '빠른 선택 보기',
   'diet.food.amountToSave': '기록할 양',
@@ -66,6 +73,7 @@ export const dietNutritionKo = {
   'diet.food.fewerNutrients': '접기',
   'diet.food.invalid': '입력한 이름, 기준량과 영양 정보를 확인해 주세요.',
   'diet.food.verifyValues': '값을 한 번 더 확인해 주세요.',
+  'diet.nutrition.portionPreview': '영양',
   'diet.nutrition.mealTotal': '식사 영양 합계',
   'diet.nutrition.dayTotal': '하루 영양 합계',
   'diet.nutrition.energyKcal': '열량',
@@ -79,8 +87,6 @@ export const dietNutritionKo = {
   'diet.nutrition.transFatG': '트랜스지방산',
   'diet.nutrition.cholesterolMg': '콜레스테롤',
   'diet.nutrition.missing': '영양 정보 없음',
-  'diet.nutrition.partial': '음식 {total}개 중 {count}개 기준',
-  'diet.nutrition.missingMeals': '메뉴를 기록하지 않은 식사 {count}건 제외',
   'diet.nutrition.estimated': 'AI 추정 포함',
   'diet.nutrition.reference':
     '영양 정보는 참고용이에요. 실제로 먹은 양과 다를 수 있어요.',

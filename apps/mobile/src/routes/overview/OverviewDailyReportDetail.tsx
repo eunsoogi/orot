@@ -1,7 +1,12 @@
-import { reportReadingLayout } from '../../layout/reportReadingLayout';
+import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppSymbol } from '../../layout/AppSymbol';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+} from '../../layout/MeasuredModalRail';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
 import { t } from '../../i18n';
@@ -9,9 +14,7 @@ import { generatedMaterialDate } from '../../generatedReports/generatedMaterialD
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
-import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
-import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
@@ -46,41 +49,79 @@ export function OverviewDailyReportDetail({
       presentationStyle="fullScreen"
     >
       {report ? (
-        <SafeAreaLayout
-          scrollable
-          outerScrollIndicator
-          scrollTestID="overview-daily-report-detail"
-        >
-          <View
-            testID="overview-daily-report-reading-column"
-            style={[
-              reportReadingLayout.column,
-              reportReadingLayout.sections,
-              styles.content,
-            ]}
-          >
+        <MeasuredModalGeometry>
+          <OverviewDailyReportModalFrame onClose={onClose}>
+            {inlineClose => (
+              <SafeAreaLayout
+                scrollable
+                outerScrollIndicator
+                scrollTestID="overview-daily-report-detail"
+              >
+                <SavedReportDetail
+                  testID="overview-daily-report-reading-column"
+                  focusKey={revision}
+                  kind="daily_report"
+                  leading={inlineClose}
+                  metadata={
+                    <AppText style={styles.subtitle}>{subtitle}</AppText>
+                  }
+                >
+                  <OverviewDailyReportContent
+                    report={report}
+                    savedSources={savedSources}
+                    sourceTimeZone={sourceTimeZone}
+                    sources={sources}
+                    onRegenerate={onRegenerate}
+                  />
+                </SavedReportDetail>
+              </SafeAreaLayout>
+            )}
+          </OverviewDailyReportModalFrame>
+        </MeasuredModalGeometry>
+      ) : null}
+    </NavigationModal>
+  );
+}
+
+function OverviewDailyReportModalFrame({
+  onClose,
+  children,
+}: {
+  readonly onClose: () => void;
+  readonly children: (inlineClose: ReactNode) => ReactNode;
+}) {
+  const rail = useMeasuredModalCloseRail(0);
+  const label = t('dailyReport.overview.closeDetails');
+  return (
+    <View
+      style={styles.window}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
+    >
+      <View style={[styles.window, rail?.content]}>
+        {children(
+          rail ? null : (
             <AppButton
-              title={t('dailyReport.overview.closeDetails')}
+              title={label}
               size="compact"
               variant="text"
               style={styles.close}
               onPress={onClose}
             />
-            <PageHeading accessibilityFocusKey={revision}>
-              {t('overview.artifact.dailyTitle')}
-            </PageHeading>
-            <AppText style={styles.subtitle}>{subtitle}</AppText>
-            <OverviewDailyReportContent
-              report={report}
-              savedSources={savedSources}
-              sourceTimeZone={sourceTimeZone}
-              sources={sources}
-              onRegenerate={onRegenerate}
-            />
-          </View>
-        </SafeAreaLayout>
+          ),
+        )}
+      </View>
+      {rail ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={onClose}
+          style={[styles.railClose, rail.control]}
+        >
+          <AppSymbol name="xmark" size={20} />
+        </Pressable>
       ) : null}
-    </NavigationModal>
+    </View>
   );
 }
 
@@ -129,7 +170,8 @@ export function OverviewDailyReportContent({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: appSpacing.lg },
+  window: { flex: 1, backgroundColor: appColors.background },
+  railClose: { alignItems: 'center', justifyContent: 'center' },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

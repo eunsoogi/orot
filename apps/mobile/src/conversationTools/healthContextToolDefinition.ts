@@ -1,3 +1,4 @@
+import { appDataReads } from './appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 
@@ -21,7 +22,7 @@ export function healthContextToolDefinition(
   feature: 'disease' | 'rag' | 'visit',
 ): HealthContextToolDefinition {
   return {
-    id: 'local-health-context',
+    id: appDataReads.health,
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     ...(feature === 'visit' ? { nativeToolIntegerMinimum: true } : {}),
@@ -106,7 +107,7 @@ export function withNativeHealthDayMinimum(
   tool: EvidenceSearchTool,
 ): EvidenceSearchTool {
   if (
-    tool.id !== 'local-health-context' ||
+    tool.id !== appDataReads.health ||
     tool.sourceKind !== 'personal_record' ||
     tool.execution !== 'local_read_only'
   )

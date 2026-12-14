@@ -1,6 +1,7 @@
 import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { appColors } from '../layout/appColors';
@@ -13,6 +14,7 @@ import type { DietMenuResult, DietSession } from './dietSession';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealFoodEditor } from './MealFoodEditor';
+import { MealSharePreview } from './MealSharePreview';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
@@ -64,6 +66,7 @@ export function MealDetailContent({
   onRemovePhoto,
 }: Props) {
   const plan = useDietMealGridPlan(2);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const sideBySide = plan.columns === 2;
   const findMenu = () => {
     menuFind.find().catch(() => undefined);
@@ -162,6 +165,35 @@ export function MealDetailContent({
         scope="meal"
         totals={mealNutritionTotals(stored.meal.menuItems)}
       />
+      <AppButton
+        disabled={!exporter.canPreview}
+        onPress={() => setPreviewOpen(true)}
+        testID="diet-meal-share-preview"
+        title={t('diet.share.openPreview')}
+        variant="secondary"
+      />
+      {previewOpen ? (
+        <Modal
+          presentationStyle="pageSheet"
+          onRequestClose={() => setPreviewOpen(false)}
+        >
+          <ScrollView
+            style={styles.sheet}
+            contentContainerStyle={styles.sheetContent}
+          >
+            <MealSharePreview {...exporter.preview} />
+            <MealDetailExportButton
+              rail={exporter.rail}
+              testID="diet-meal-preview-export"
+            />
+            <AppButton
+              onPress={() => setPreviewOpen(false)}
+              title={t('diet.cancel')}
+              variant="cancel"
+            />
+          </ScrollView>
+        </Modal>
+      ) : null}
       {exportDocked ? null : <MealDetailExportButton rail={exporter.rail} />}
       {deleteDocked ? null : (
         <AppButton
@@ -188,4 +220,6 @@ const styles = StyleSheet.create({
     borderRadius: appRadii.card,
     padding: appSpacing.md,
   },
+  sheet: { backgroundColor: appColors.background },
+  sheetContent: { padding: appSpacing.xxl, gap: appSpacing.lg },
 });

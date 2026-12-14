@@ -7,10 +7,12 @@ import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider'
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { observeNavigationTest } from '../navigation/navigationTestObservation';
 import { useNavigationOcclusion } from '../navigation/useNavigationContentInset';
+import { resolveAdaptiveColumns } from './adaptiveColumnsPlan';
 import {
-  resolveAdaptiveColumns,
-  type AdaptiveColumnsPlan,
-} from './adaptiveColumnsPlan';
+  adaptiveColumnPanelStyle,
+  adaptiveColumnsGeometry,
+  retainMeasuredBounds,
+} from './adaptiveColumnsPresentation';
 
 export interface AdaptiveColumnsProps {
   readonly primary: ReactNode;
@@ -21,18 +23,6 @@ export interface AdaptiveColumnsProps {
   readonly active?: boolean;
   readonly testID?: string;
   readonly stackedGap?: number;
-}
-
-function createPanelStyle(
-  columns: AdaptiveColumnsPlan['columns'],
-  width: number,
-) {
-  return {
-    flexGrow: columns === 1 ? 1 : 0,
-    minWidth: 0,
-    minHeight: 0,
-    width,
-  };
 }
 
 /** Reflows stable route-owned panels from measured space, native geometry, and text scale. */
@@ -75,26 +65,19 @@ export function AdaptiveColumns({
       )
         return;
       setMeasuredBounds(previous =>
-        previous !== null &&
-        Math.abs(previous.x - x) < 0.5 &&
-        Math.abs(previous.width - nextWidth) < 0.5
-          ? previous
-          : { x, width: nextWidth },
+        retainMeasuredBounds(previous, x, nextWidth),
       );
     });
   }, [measurementRoot]);
   const plan = useMemo(
     () =>
       resolveAdaptiveColumns({
-        windowWidth: width,
-        fontScale,
-        systemInsets: occlusion.systemInsets,
-        viewportInsets: occlusion.viewportInsets,
-        measuredBounds,
-        safeAreaFrame: geometry?.safeAreaFrame,
-        usableRegions: geometry?.usableRegions,
-        hasNativeDivision: geometry?.reservedRegions.some(
-          region => region.isActive && region.kind === 'division',
+        ...adaptiveColumnsGeometry(
+          width,
+          fontScale,
+          occlusion,
+          geometry,
+          measuredBounds,
         ),
         hasNativeOcclusion: geometry?.reservedRegions.some(region => {
           if (!region.isActive || region.kind !== 'occlusion') return false;
@@ -168,11 +151,11 @@ export function AdaptiveColumns({
     [plan, routeWidth, stackedGap],
   );
   const primaryPanelStyle = useMemo(
-    () => createPanelStyle(plan.columns, plan.primaryWidth),
+    () => adaptiveColumnPanelStyle(plan.columns, plan.primaryWidth),
     [plan.columns, plan.primaryWidth],
   );
   const secondaryPanelStyle = useMemo(
-    () => createPanelStyle(plan.columns, plan.secondaryWidth),
+    () => adaptiveColumnPanelStyle(plan.columns, plan.secondaryWidth),
     [plan.columns, plan.secondaryWidth],
   );
 

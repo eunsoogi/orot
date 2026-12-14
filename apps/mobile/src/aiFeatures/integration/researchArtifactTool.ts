@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   pagedArtifactQuerySchema,
   rejectsPagedArtifactRequest,
@@ -23,7 +24,7 @@ export function createResearchArtifactTool(
   const cursors = paging.state.tokens;
   onPagingState?.(cursors.size > 0);
   return {
-    id: 'local-research-artifacts',
+    id: appDataReads.research,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:

@@ -8,6 +8,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
+import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEmptySectionDiagnostic';
 
 // The on-device model has a smaller context than other configured providers.
 // Keep the private tool and clinical policies here, not inherited standalone
@@ -31,8 +32,9 @@ const onDeviceSummaryPrompt = [
 export function localOnlyHealthSummaryTask(
   providerId: string,
   registry?: LocalEvidenceReferenceRegistry,
+  diagnosticFeature?: SummaryDiagnosticFeature,
 ) {
-  const original = healthSummaryTaskForProvider(providerId);
+  const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
   const onDevice = providerId === APPLE_PROVIDER_ID;
   return withSummaryHealthPromptWitness(
     {

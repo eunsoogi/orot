@@ -1,3 +1,4 @@
+import { appDataReads } from '../conversationTools/appDataReads';
 /** Why a canonical Conversation tool is not yet registered on a Live call.
  * Each reason names the missing owner, not a weaker Voice variant. */
 export type LiveToolExclusion =
@@ -33,15 +34,15 @@ const action = (live: Policy['live']): Policy => ({ kind: 'action', live });
  * registration does not carry, fails the parity test.
  */
 export const liveConversationToolPolicy = Object.freeze({
-  'local-health-context': read('registered'),
-  'local-personal-records': read('registered'),
-  'local-reviewed-memory': read('registered'),
-  'local-medical-documents': read('registered'),
-  'local-generated-artifacts': read('registered'),
-  'local-conversation-artifacts': read('registered'),
-  'local-research-artifacts': read('registered'),
-  'artifact-personal-source': read('registered'),
-  'artifact-reviewed-memory-source': read('registered'),
+  [appDataReads.health]: read('registered'),
+  [appDataReads.personal]: read('registered'),
+  [appDataReads.memory]: read('registered'),
+  [appDataReads.documents]: read('registered'),
+  [appDataReads.generated]: read('registered'),
+  [appDataReads.conversation]: read('registered'),
+  [appDataReads.research]: read('registered'),
+  [appDataReads.personalSource]: read('registered'),
+  [appDataReads.memorySource]: read('registered'),
   'local-saved-recording-transcript': read('composer-prerequisite'),
   'local-typed-heart-rate': read('composer-prerequisite'),
   'public-web-search': read('registered-with-search-consent'),

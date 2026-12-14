@@ -4,8 +4,11 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes, appLineHeights } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
+import {
+  RecordsEntryActionContent,
+  recordsEntryActionStyles,
+} from '../layout/RecordsEntryActionContent';
 
 interface MedicalDocumentImportActionProps {
   readonly opening: boolean;
@@ -40,13 +43,11 @@ export function MedicalDocumentImportAction({
         ? 'medicalDocument.import.photosSummary'
         : 'medicalDocument.import.summary',
   );
+  const symbol = source === 'photos' ? 'photo' : 'doc.text';
   const content = compact ? (
     <>
-      <AppSymbol
-        name={source === 'photos' ? 'photo' : 'doc.text'}
-        color={appColors.primaryText}
-      />
-      <View style={styles.copy}>
+      <AppSymbol name={symbol} color={appColors.primaryText} />
+      <View style={recordsEntryActionStyles.copy}>
         <Text style={styles.compactTitle}>
           {t(
             source === 'photos'
@@ -54,23 +55,17 @@ export function MedicalDocumentImportAction({
               : 'records.importFiles',
           )}
         </Text>
-        {opening ? <Text style={styles.summary}>{summary}</Text> : null}
+        {opening ? (
+          <Text style={recordsEntryActionStyles.summary}>{summary}</Text>
+        ) : null}
       </View>
     </>
   ) : (
-    <>
-      <View style={styles.icon}>
-        <AppSymbol
-          name={source === 'photos' ? 'photo' : 'doc.text'}
-          color={appColors.primaryAction}
-        />
-      </View>
-      <View style={styles.copy}>
-        <Text style={styles.title}>{label}</Text>
-        <Text style={styles.summary}>{summary}</Text>
-      </View>
-      <AppSymbol name="chevron.right" size={16} color={appColors.secondary} />
-    </>
+    <RecordsEntryActionContent
+      symbol={symbol}
+      title={label}
+      summary={summary}
+    />
   );
   return (
     <Pressable
@@ -81,8 +76,8 @@ export function MedicalDocumentImportAction({
       disabled={disabled}
       onPress={onPress}
       style={[
-        compact ? styles.compact : styles.row,
-        showDivider && styles.divider,
+        compact ? styles.compact : recordsEntryActionStyles.row,
+        showDivider && recordsEntryActionStyles.divider,
         disabled && styles.disabled,
       ]}
       testID={
@@ -109,37 +104,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: appFontSizes.callout,
     fontWeight: '600',
-  },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: appSpacing.md,
-    minHeight: 70,
-    minWidth: 0,
-    paddingVertical: appSpacing.compact,
-  },
-  divider: {
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  icon: {
-    alignItems: 'center',
-    backgroundColor: appColors.primarySoft,
-    borderRadius: appRadii.md,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
-  copy: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
-  title: {
-    color: appColors.text,
-    fontSize: appFontSizes.body,
-    fontWeight: '700',
-  },
-  summary: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.subhead,
   },
   disabled: { opacity: 0.55 },
 });

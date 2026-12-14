@@ -30,12 +30,18 @@
 | 앱의 실제 전경 상태와 전환 | `apps/mobile/src/appEntry/appForeground.ts` | `useAppRuntimeActive`는 첫 화면 준비를 위한 별도 시작 제어 신호입니다. |
 | 건강 앱 동기화 진행과 화면 대기 한도 | `apps/mobile/src/healthkit/syncProgress.ts`, `apps/mobile/src/healthkit/useHealthKitSyncProgress.ts`           | `subscribeHealthKitSyncProgress`, `useHealthKitSyncProgress`, `HEALTHKIT_SYNC_SCREEN_WAIT_MS`                                                                                                             |
 | 모델 실행과 제공자                   | `packages/model-runtime/`, `packages/provider-*/`, `apps/mobile/src/providers/`                                |                                                                                                                                                                                                           |
+| 캘린더 분류 계약 | `packages/domain/src/calendarClassification.ts` | 분류 값과 요청 문구는 도메인이 소유하고, 각 제공자는 기존 전송 형식만 맞춥니다. |
 | 네이티브 모듈의 TypeScript 래퍼      | 그 모듈을 소유한 기능 폴더의 래퍼 파일 하나                                                                    | `ragConversation/conversationExecutionNativeModule.ts`, `providers/diagnostics.ts`                                                                                                                        |
 | iOS 네이티브 공통 코드               | `apps/mobile/ios/OrotMobile/` 안의 공통 파일. 파일 이름 규칙은 네이티브 정리 이슈에서 정하고 이 표에 적습니다. |                                                                                                                                                                                                           |
 | 앱 전체 테스트 지원                  | `apps/mobile/test-support/`                                                                                    | 모의 모듈, 공통 픽스처, 테스트 제공자                                                                                                                                                                     |
 | 한 기능의 테스트 지원                | `apps/mobile/src/<기능>/testSupport/`                                                                          |                                                                                                                                                                                                           |
 | iOS 테스트 지원                      | `apps/mobile/ios/OrotTestSupport/`                                                                             |                                                                                                                                                                                                           |
 | CI와 품질 스크립트                   | `scripts/ci/`, `scripts/quality/`                                                                              |                                                                                                                                                                                                           |
+
+| 화면 구현 내부 공통 코드 (#3275) | 위치 |
+| --- | --- |
+| A2UI 작업의 동일한 프레임과 단일 화면 표현 | `apps/mobile/src/ragConversation/conversationA2UIFrameDescription.ts`, `conversationA2UISingleSurface.ts` |
+| 접이식 화면의 측정과 기록 추가 액션 표시 | `apps/mobile/src/layout/adaptiveColumnsPresentation.ts`, `RecordsEntryActionContent.tsx` |
 
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.

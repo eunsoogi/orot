@@ -1,15 +1,12 @@
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList } from 'react-native';
+import { GeneratedMaterialPickerSurface } from './GeneratedMaterialPickerSurface';
 import { savedLabel } from './savedAttachmentLabel';
 import { t } from '../i18n';
-import { appSpacing } from '../layout/appSpacing';
-import { appColors } from '../layout/appColors';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
-import { NavigationModal } from '../navigation/NavigationModal';
 import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
 import {
   subscribeLocalDataClear,
@@ -176,47 +173,38 @@ export function useGeneratedMaterialPicker(
       return true;
     },
     surface: page ? (
-      <NavigationModal presentationStyle="pageSheet" onRequestClose={clear}>
-        <SafeAreaView style={styles.page} accessibilityViewIsModal>
-          <AppText accessibilityRole="header">
-            {t('ragConversation.material.select')}
+      <GeneratedMaterialPickerSurface close={clear}>
+        {typeof page === 'string' || !page.rows.length ? (
+          <AppText accessibilityRole="alert">
+            {t(
+              page === 'loading'
+                ? 'ragConversation.loading'
+                : page === 'failed'
+                  ? 'ragConversation.material.unavailable'
+                  : 'ragConversation.material.empty',
+            )}
           </AppText>
-          <AppButton
-            title={t('ragConversation.recording.close')}
-            variant="cancel"
-            onPress={clear}
+        ) : (
+          <FlatList
+            accessibilityLabel={t('ragConversation.material.select')}
+            data={page.rows}
+            keyExtractor={(_, i) => String(i)}
+            renderItem={({ item, index }) => {
+              const summary = savedLabel(item.savedAt, index);
+              return (
+                <AppButton
+                  variant="list"
+                  title={label(item)}
+                  summary={summary}
+                  onPress={() => {
+                    pick(item, summary).catch(clear);
+                  }}
+                />
+              );
+            }}
           />
-          {typeof page === 'string' || !page.rows.length ? (
-            <AppText accessibilityRole="alert">
-              {t(
-                page === 'loading'
-                  ? 'ragConversation.loading'
-                  : page === 'failed'
-                    ? 'ragConversation.material.unavailable'
-                    : 'ragConversation.material.empty',
-              )}
-            </AppText>
-          ) : (
-            <FlatList
-              data={page.rows}
-              keyExtractor={(_, i) => String(i)}
-              renderItem={({ item, index }) => {
-                const summary = savedLabel(item.savedAt, index);
-                return (
-                  <AppButton
-                    variant="list"
-                    title={label(item)}
-                    summary={summary}
-                    onPress={() => {
-                      pick(item, summary).catch(clear);
-                    }}
-                  />
-                );
-              }}
-            />
-          )}
-        </SafeAreaView>
-      </NavigationModal>
+        )}
+      </GeneratedMaterialPickerSurface>
     ) : selected ? (
       <>
         <AppButton
@@ -236,7 +224,3 @@ export function useGeneratedMaterialPicker(
     ) : null,
   };
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, padding: appSpacing.lg, backgroundColor: appColors.surface },
-});

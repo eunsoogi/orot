@@ -192,3 +192,51 @@ test.each(['active', 'background'] as const)(
     }
   },
 );
+
+test.each(['before tap', 'after tap'] as const)(
+  'a catalog rewrite %s shows only the unavailable notice, without source or citation access',
+  async phase => {
+    const { f, read, browser, resolve, rewrite, replaceBeforeRead } =
+      await openReport(true);
+    try {
+      expect(
+        screen.getByRole('link', { name: 'First original' }),
+      ).toBeVisible();
+      await fireEvent.press(screen.getByTestId('navigation-back'));
+      const row = await screen.findByTestId(
+        'generated-report-conversation:public-report',
+      );
+      if (phase === 'before tap') await rewrite();
+      else replaceBeforeRead();
+      await fireEvent.press(row);
+      expect(
+        await screen.findByText('현재 열 수 없는 자료예요.'),
+      ).toBeVisible();
+      const hidden = { includeHiddenElements: true };
+      expect(
+        screen.queryByText(/Synthetic paragraph 1|Replacement body/, hidden),
+      ).toBeNull();
+      expect(screen.queryByRole('link', hidden)).toBeNull();
+      expect(
+        screen.queryByRole('button', {
+          ...hidden,
+          name: /Replacement citation|Synthetic publication/,
+        }),
+      ).toBeNull();
+      expect(
+        screen.queryByText(/Replacement source|Replacement citation/, hidden),
+      ).toBeNull();
+      expect(
+        screen.queryAllByTestId(/^generated-report-source-citation-/, hidden),
+      ).toHaveLength(0);
+      expect(
+        screen.queryByTestId('ai-feature-source-content', hidden),
+      ).toBeNull();
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(resolve).not.toHaveBeenCalled();
+      expect(browser).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);

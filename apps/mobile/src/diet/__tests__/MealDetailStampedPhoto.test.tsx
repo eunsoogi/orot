@@ -125,6 +125,12 @@ test('editing the meal time refreshes the viewer stamp without changing original
     .mocked(fixture.native.ensureStampedPhotos)
     .mock.calls.at(-1)?.[0];
   expect(original).toHaveLength(1);
+  const image = screen.getByTestId(`diet-meal-photo-${photoId}-display`)
+    .children[0];
+  if (!image || typeof image === 'string')
+    throw new Error('Expected stamped cover image');
+  await fireEvent(image, 'error');
+  await screen.findByText('시각이 표시된 사진을 불러오지 못했어요.');
   const stored = (await repository.readMeal(mealId))!;
   await act(async () => {
     await repository.updateMeal({
@@ -148,6 +154,14 @@ test('editing the meal time refreshes the viewer stamp without changing original
     .mock.calls.at(-1)?.[0];
   expect(changed).toHaveLength(1);
   expect(changed?.[0]?.text).toMatch(/^09:10\n/u);
+  const replacement = screen.getByTestId(`diet-meal-photo-${photoId}-display`)
+    .children[0];
+  if (!replacement || typeof replacement === 'string')
+    throw new Error('Expected replacement stamped cover');
+  expect(replacement.props.source).toMatchObject({
+    uri: `file:///s/${photoId}`,
+    cache: 'reload',
+  });
   expect(changed?.[0]?.key).not.toBe(original?.[0]?.key);
   expect((await repository.readMeal(mealId))?.photos).toEqual(stored.photos);
 });

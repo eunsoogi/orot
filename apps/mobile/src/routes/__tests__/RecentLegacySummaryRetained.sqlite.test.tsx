@@ -43,7 +43,16 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-test.each(['retained', 'denied', 'schema changed', 'retired'] as const)(
+test.each([
+  'unsupported',
+  'unsupported locked',
+  'unsupported phase',
+  'retained',
+  'denied',
+  'schema changed',
+  'expired page',
+  'retired',
+] as const)(
   'Records legacy Health Summary uses exact prior admission after real tab return: %s',
   async mode => {
     const f = await standaloneHealthSummaryFixture();
@@ -115,10 +124,17 @@ test.each(['retained', 'denied', 'schema changed', 'retired'] as const)(
       );
       expect(revision.rows).toEqual([]);
       const confirm = jest.fn(async () => nativeAllowed);
-      jest.mocked(bindLocalProtectedDataGeneration).mockReturnValue(confirm);
       jest
-        .mocked(conversationExecutionNative)
-        .mockReturnValue(recentTestExecution);
+        .mocked(bindLocalProtectedDataGeneration)
+        .mockReturnValue(mode.startsWith('unsupported') ? null : confirm);
+      const { currentPhase, ...bridge } = recentTestExecution;
+      jest.mocked(conversationExecutionNative).mockReturnValue({
+        ...bridge,
+        ...(mode !== 'unsupported phase' && currentPhase
+          ? { currentPhase }
+          : {}),
+        protectedDataAvailable: async () => mode !== 'unsupported locked',
+      });
       jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);
       const load = jest
         .mocked(loadRecentMaterial)
@@ -142,20 +158,36 @@ test.each(['retained', 'denied', 'schema changed', 'retired'] as const)(
         await f.database.execute(
           'CREATE TABLE independent_synthetic_table(id)',
         );
-      if (mode === 'retired') alive = false;
+      const read = jest.spyOn(f.reader, 'read');
+      if (mode === 'retired' || mode === 'expired page') alive = false;
+      if (mode === 'retired') f.replaceOwner();
       await fireEvent.press(retained);
-      if (mode === 'retained') {
+      if (
+        mode === 'retained' ||
+        mode === 'unsupported' ||
+        mode === 'expired page'
+      ) {
         expect(await screen.findByText(historicalSummaryText)).toBeVisible();
         expect(nav.getSnapshot().currentRoute.name).toBe(
           'generated-report-detail',
         );
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        await fireEvent.press(await screen.findByTestId(id));
+        expect(await screen.findByText(historicalSummaryText)).toBeVisible();
+        expect(
+          screen.queryByTestId('generated-material-detail-delete'),
+        ).toBeNull();
+        expect(read).toHaveBeenCalledTimes(2);
         expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
       } else {
         expect(nav.getSnapshot().currentRoute.name).toBe('root');
         expect(screen.queryByText(historicalSummaryText)).toBeNull();
-        expect(jest.mocked(openGeneratedReportReader)).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+        expect(openGeneratedReportReader).toHaveBeenCalledTimes(
+          mode === 'retired' ? 1 : 0,
+        );
       }
-      if (mode !== 'retired') expect(confirm).toHaveBeenCalled();
+      if (!mode.startsWith('unsupported')) expect(confirm).toHaveBeenCalled();
     } finally {
       await cleanup();
       AppState.currentState = phase;

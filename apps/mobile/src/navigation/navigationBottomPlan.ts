@@ -1,4 +1,5 @@
 import type { NavigationGlassAction } from './NavigationGlassSurface';
+import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT } from './navigationRootLayout';
 
 /** Keeps primary controls direct and moves only remaining controls into More. */
 export function navigationBottomPlan({
@@ -8,6 +9,7 @@ export function navigationBottomPlan({
   pageWidths,
   moreWidth,
   primaryPageIndices = [],
+  preferCenteredRoot = false,
 }: {
   width: number;
   navigation: readonly NavigationGlassAction[];
@@ -15,6 +17,7 @@ export function navigationBottomPlan({
   pageWidths: readonly number[];
   moreWidth: number;
   primaryPageIndices?: readonly number[];
+  preferCenteredRoot?: boolean;
 }) {
   const dimensions = [width, moreWidth, ...navigationWidths, ...pageWidths];
   if (
@@ -27,41 +30,51 @@ export function navigationBottomPlan({
   const rowWidth = Math.max(0, width - 16);
   // Root tabs previously divided the full bar equally. Keep that hit width
   // when fewer destinations share the bar with page controls or More.
-  const rootOnly =
-    root &&
-    pageWidths.length === 0 &&
-    navigation.every(action => action.rootTab);
-  const baseline =
+  const onlyRootTabs = root && navigation.every(action => action.rootTab);
+  const baselineWidth = (maximum: number) =>
     root && navigation.length
       ? Math.max(
           0,
           Math.min(
-            rootOnly ? 54 : Infinity,
+            maximum,
             (rowWidth - 32 - Math.max(0, navigation.length - 1) * 4) /
               navigation.length,
           ),
         )
       : 0;
+  const rootOnly = onlyRootTabs && pageWidths.length === 0;
+  const baseline = baselineWidth(rootOnly ? 54 : Infinity);
   const allNavigation = navigation.map((_, index) => index);
   const allPages = pageWidths.map((_, index) => index);
   const geometry = (
     nav: readonly number[],
     pages: readonly number[],
     overflow: boolean,
+    centeredRoot?: 'beside' | 'above',
   ) => {
-    const navCount = nav.length + (root && overflow ? 1 : 0);
+    const navOverflow = root && overflow && !centeredRoot;
+    const pageOverflow = overflow && !navOverflow;
+    const navCount = nav.length + (navOverflow ? 1 : 0);
     const rootSlot = root
-      ? Math.max(baseline, ...navigationWidths, overflow ? moreWidth : 0)
+      ? Math.max(
+          centeredRoot ? baselineWidth(54) : baseline,
+          ...navigationWidths,
+          navOverflow ? moreWidth : 0,
+        )
       : 0;
     const navWidth = root
       ? 32 + rootSlot * navCount + Math.max(0, navCount - 1) * 4
       : rowWidth;
-    const pageCount = pages.length + (!root && overflow ? 1 : 0);
+    const pageCount = pages.length + (pageOverflow ? 1 : 0);
     const pageWidth = pageCount
       ? 4 +
         pageCount * 12 +
         pages.reduce((sum, index) => sum + pageWidths[index]!, 0) +
-        (!root && overflow ? moreWidth : 0)
+        (pageOverflow
+          ? centeredRoot
+            ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT
+            : moreWidth
+          : 0)
       : 0;
     const back = nav.find(index => navigation[index]?.id === 'back');
     const home = nav.find(index => navigation[index]?.id === 'home');
@@ -71,15 +84,54 @@ export function navigationBottomPlan({
     return {
       navWidth,
       pageWidth,
+      centeredRoot,
       // Keep the page controls at the trailing edge, leaving room for Home when present.
       pageLeft: left + 4 + Math.max(0, remaining),
       fits: root
-        ? navWidth + (pageCount ? pageWidth + 8 : 0) <= rowWidth + 0.01
+        ? centeredRoot === 'above'
+          ? navWidth <= rowWidth + 0.01 && pageWidth <= rowWidth + 0.01
+          : centeredRoot === 'beside'
+            ? navWidth + 2 * (pageWidth + 8) <= rowWidth + 0.01
+            : navWidth + (pageCount ? pageWidth + 8 : 0) <= rowWidth + 0.01
         : pageCount === 0
           ? left + right <= rowWidth
           : remaining >= 0,
     };
   };
+  // A collision with the page group never changes a stock-fit root capsule.
+  if (preferCenteredRoot && onlyRootTabs && allPages.length > 0) {
+    const beside = geometry(allNavigation, allPages, false, 'beside');
+    const above = geometry(allNavigation, allPages, false, 'above');
+    const stockFits = geometry(allNavigation, [], false, 'above').fits;
+    if (stockFits) {
+      const direct = beside.fits ? beside : above;
+      if (direct.fits) {
+        return {
+          ...direct,
+          navigationIndices: allNavigation,
+          pageIndices: allPages,
+          overflowNavigation: [],
+          overflowPages: [],
+        };
+      }
+      const pages: number[] = [];
+      for (const index of new Set([...primaryPageIndices, ...allPages])) {
+        if (
+          allPages.includes(index) &&
+          geometry(allNavigation, [...pages, index], true, 'above').fits
+        )
+          pages.push(index);
+      }
+      pages.sort((left, right) => left - right);
+      return {
+        ...geometry(allNavigation, pages, true, 'above'),
+        navigationIndices: allNavigation,
+        pageIndices: pages,
+        overflowNavigation: [],
+        overflowPages: allPages.filter(index => !pages.includes(index)),
+      };
+    }
+  }
   const full = geometry(allNavigation, allPages, false);
   if (full.fits)
     return {

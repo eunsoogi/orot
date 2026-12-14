@@ -41,6 +41,10 @@ enum MealPhotoStamper {
         else { throw Failure.renderFailed }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         try draw(clock: lines[0], date: lines[1], in: context)
+        return try jpeg(context, quality: quality)
+    }
+
+    static func jpeg(_ context: CGContext, quality: Double) throws -> Data {
         guard let stamped = context.makeImage() else { throw Failure.renderFailed }
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil)

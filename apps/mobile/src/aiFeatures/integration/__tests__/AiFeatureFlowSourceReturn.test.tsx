@@ -33,7 +33,7 @@ test('preserves the conversation and answer after opening and returning from its
   const source = localData([memoryRecord(1)]);
   const ragRunner = jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-      const current = await searchFixtureEvidence(options.workflow.tools);
+      const current = await searchFixtureEvidence(options.workflow);
       const item = current.items[0];
       if (!item) return { status: 'no_evidence' as const };
       return {
@@ -84,8 +84,7 @@ test('preserves a possibilities conversation after opening and returning from it
   const source = localData([memoryRecord(1)]);
   const ragRunner = jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-      const item = (await searchFixtureEvidence(options.workflow.tools))
-        .items[0];
+      const item = (await searchFixtureEvidence(options.workflow)).items[0];
       if (!item) return { status: 'no_evidence' as const };
       return {
         status: 'answer' as const,

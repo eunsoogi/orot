@@ -4,7 +4,11 @@ import type {
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import { symptomSummaryTask } from './symptomSummaryTask';
+import {
+  createSymptomSummaryTask,
+  symptomSummaryTask,
+} from './symptomSummaryTask';
+import type { SummaryDiagnosticFeature } from './summaryEmptySectionDiagnostic';
 import { createSymptomSummarySchema } from './symptomSummarySchema';
 import type { DiseaseHypothesisAnalysis } from './types';
 import { appleSummaryFactChecklist } from './appleSummaryFactChecklist';
@@ -164,20 +168,43 @@ const partitionedCore: TaskResponderContract<DiseaseHypothesisAnalysis> = {
 
 /** On-device context must leave room for generation, so Apple keeps the
  * partitioned adapter. Every provider shares the same source-bound handler. */
-export const partitionedSymptomSummaryTask = withSourceBoundRecordSelections(
-  partitionedCore,
-  {
+function createPartitionedSymptomSummaryTask(
+  diagnosticFeature?: SummaryDiagnosticFeature,
+  localOnly?: boolean,
+) {
+  const inner = diagnosticFeature
+    ? createSymptomSummaryTask(diagnosticFeature)
+    : symptomSummaryTask;
+  const core: TaskResponderContract<DiseaseHypothesisAnalysis> = {
+    ...partitionedCore,
+    validateResult: (value, input) => inner.validateResult(value, input),
+  };
+  return withSourceBoundRecordSelections(core, {
     partitionedFinalGroups: true,
-  },
-);
+    diagnosticFeature,
+    localOnly,
+  });
+}
+
+export const partitionedSymptomSummaryTask =
+  createPartitionedSymptomSummaryTask();
 
 /** Provider choice selects only the generation adapter; source binding,
  * selection and citation rules are the shared handler for every provider. */
-export function symptomSummaryTaskForProvider(providerId: string) {
+export function symptomSummaryTaskForProvider(
+  providerId: string,
+  diagnosticFeature?: SummaryDiagnosticFeature,
+  localOnly?: boolean,
+) {
   return withSourceBoundOverview(
     providerId === APPLE_PROVIDER_ID
-      ? partitionedSymptomSummaryTask
-      : withSourceBoundRecordSelections(symptomSummaryTask),
+      ? createPartitionedSymptomSummaryTask(diagnosticFeature, localOnly)
+      : withSourceBoundRecordSelections(
+          diagnosticFeature
+            ? createSymptomSummaryTask(diagnosticFeature)
+            : symptomSummaryTask,
+          { diagnosticFeature, localOnly },
+        ),
   );
 }
 
@@ -185,8 +212,15 @@ export function symptomSummaryTaskForProvider(providerId: string) {
  * emit a result partition. For every provider, present a recognized personal-record
  * group to the shared source-bound handler after a real lookup, without
  * partitioning the graph, changing tools or sending another model request. */
-export function healthSummaryTaskForProvider(providerId: string) {
-  const base = symptomSummaryTaskForProvider(providerId);
+export function healthSummaryTaskForProvider(
+  providerId: string,
+  diagnosticFeature?: SummaryDiagnosticFeature,
+) {
+  const base = symptomSummaryTaskForProvider(
+    providerId,
+    diagnosticFeature,
+    true,
+  );
   function privateResultInput(input: TaskResponderInput) {
     if (input.resultPartition) return input;
     const candidate: TaskResponderInput = {

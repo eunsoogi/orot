@@ -128,6 +128,38 @@ final class NavigationGlassViewManager: RCTViewManager {
 
 /// Sends only physical control geometry; a sensor ignores notifications from other windows.
 enum NavigationSurfaceGeometry {
+    @MainActor private final class MountedFrame: NSObject {
+        weak var source: UIView?
+        let bounds: CGRect
+        let insets: UIEdgeInsets
+        let side: String
+        let frame: CGRect
+
+        init(window: UIWindow, source: UIView, side: String, frame: CGRect) {
+            self.source = source
+            bounds = window.bounds
+            insets = window.safeAreaInsets
+            self.side = side
+            self.frame = frame
+        }
+    }
+
+    @MainActor private static let mountedFrames = NSMapTable<UIWindow, MountedFrame>.weakToStrongObjects()
+
+    /// A newly attached modal sensor can replay the same UIWindow's last mounted navigation frame.
+    @MainActor static func mountedFrame(in window: UIWindow) -> (side: String, frame: CGRect)? {
+        guard let mounted = mountedFrames.object(forKey: window), let source = mounted.source,
+              mounted.bounds == window.bounds, mounted.insets == window.safeAreaInsets
+        else { return nil }
+        // A full-screen modal may temporarily detach its retained presenting view.
+        // Never use the receipt if that source moved to another window or changed frame.
+        if let sourceWindow = source.window {
+            guard sourceWindow === window, source.convert(source.bounds, to: window) == mounted.frame
+            else { return nil }
+        }
+        return (mounted.side, mounted.frame)
+    }
+
     static func isVisible(_ view: UIView) -> Bool {
         var ancestor: UIView? = view
         while let current = ancestor {
@@ -137,7 +169,7 @@ enum NavigationSurfaceGeometry {
         return true
     }
 
-    static func publish(_ view: UIView, side: String, actions: [NavigationActionDescriptor], committed: () -> Void) {
+    @MainActor static func publish(_ view: UIView, side: String, actions: [NavigationActionDescriptor], committed: () -> Void) {
         #if OROT_TESTS
             // Record requests separately so a missing callback differs from a guarded-out publication.
             TestLifecycleObservation.record("navigation-frame-publication-request", fields: ["side": side, "attached": view.window != nil, "hidden": view.isHidden])
@@ -148,6 +180,7 @@ enum NavigationSurfaceGeometry {
         view.layoutIfNeeded()
         guard !view.isHidden, let window = view.window, !view.bounds.isEmpty else { return }
         let frame = view.convert(view.bounds, to: window)
+        mountedFrames.setObject(MountedFrame(window: window, source: view, side: side, frame: frame), forKey: window)
         committed()
         #if OROT_TESTS
             TestLifecycleObservation.record("navigation-frame-published", fields: ["side": side, "frame": ["x": Double(frame.minX), "y": Double(frame.minY), "width": Double(frame.width), "height": Double(frame.height)]])

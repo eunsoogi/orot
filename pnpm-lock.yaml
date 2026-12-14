@@ -335,6 +335,9 @@ importers:
 
   packages/provider-openai:
     dependencies:
+      '@orot/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@orot/model-runtime':
         specifier: workspace:*
         version: link:../model-runtime

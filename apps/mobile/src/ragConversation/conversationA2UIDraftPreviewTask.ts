@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
 import { projectConversationDraftPreview } from './conversationA2UIDraftPreviewWire';
@@ -17,23 +18,13 @@ export function withConversationDraftPreview(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!allowsOrdinaryA2UI(input) || !isObject(schema.properties))
-        return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' For a requested local scratchpad with a live preview, add a final Text after the exact existing scratchpad TextField and Reset, with text {"@path":"/local/draft"} and a distinct ID. The three frames remain one static createSurface, empty draft seed and one updateComponents containing only root, TextField, Reset Button and its label, and preview Text. The preview is not part of the accepted answer; never include its value in prose, prefill it, bind another path or add an action.',
-          },
-        },
-      };
+      if (!allowsOrdinaryA2UI(input)) return schema;
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' For a requested local scratchpad with a live preview, add a final Text after the exact existing scratchpad TextField and Reset, with text {"@path":"/local/draft"} and a distinct ID. The three frames remain one static createSurface, empty draft seed and one updateComponents containing only root, TextField, Reset Button and its label, and preview Text. The preview is not part of the accepted answer; never include its value in prose, prefill it, bind another path or add an action.',
+      );
     },
     validateResult(value, input) {
       if (!allowsOrdinaryA2UI(input) || !isObject(value))

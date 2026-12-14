@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../healthEvidence/medicalDocumentGuidance';
 import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
@@ -29,7 +30,7 @@ const sqlPageOrder = {
 export const CONVERSATION_DOCUMENT_READ_LIMIT = 8;
 
 /** Same durable ID as the Health Record Summary document tool; one tool per run. */
-export const CONVERSATION_DOCUMENT_TOOL_ID = 'local-medical-documents';
+export const CONVERSATION_DOCUMENT_TOOL_ID = appDataReads.documents;
 
 /**
  * How a date-unknown document may be used. The exam date is only what the
