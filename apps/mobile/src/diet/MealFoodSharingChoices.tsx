@@ -41,7 +41,6 @@ export function MealFoodSharingChoices({
               selected={people === count}
               disabled={saving}
               onPress={() => changePeople(count)}
-              variant="sharing"
               style={choiceStyle}
             />
           ))}
@@ -55,7 +54,6 @@ export function MealFoodSharingChoices({
             selected={people > 3}
             disabled={saving}
             onPress={() => setPickingPeople(true)}
-            variant="sharing"
             style={choiceStyle}
           />
         </View>

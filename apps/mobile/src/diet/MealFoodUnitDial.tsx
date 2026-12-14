@@ -1,20 +1,22 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ComponentRef } from 'react';
 import {
+  ActionSheetIOS,
+  Alert,
+  findNodeHandle,
+  Platform,
   Pressable,
   StyleSheet,
-  View,
-  useWindowDimensions,
-  type AccessibilityActionEvent,
 } from 'react-native';
 import { t } from '../i18n';
+import { navigationText } from '../i18n/navigation';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
-import { NativeDietWheel } from './NativeDietWheel';
 
-export type MealFoodDialUnit = 'portion' | 'g' | 'ml';
+type MealFoodDialUnit = 'portion' | 'g' | 'ml';
 type Props = {
   readonly options: readonly {
     readonly value: MealFoodDialUnit;
@@ -25,141 +27,83 @@ type Props = {
   readonly onChange: (value: MealFoodDialUnit) => void;
 };
 
-function InlineWheel({
-  options,
-  index,
-  height,
-  width,
-  label,
-  cue,
-  onChange,
-}: {
-  options: Props['options'];
-  index: number;
-  height: number;
-  width: number;
-  label: string;
-  cue: ReactNode;
-  onChange: (value: MealFoodDialUnit) => void;
-}) {
-  const active = useRef(false);
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  if (!NativeDietWheel) return null;
-  return (
-    <View style={[styles.viewport, { height, width }]}>
-      <NativeDietWheel
-        inlineDisplay
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        labels={options.map(option => option.label)}
-        initialIndex={index}
-        wheelLabel={t('diet.food.amountUnitAccessibility')}
-        style={StyleSheet.absoluteFill}
-        testID="diet-food-unit-wheel"
-        onChangeSelection={({ nativeEvent: { index: next } }) => {
-          if (!active.current || !Number.isInteger(next) || next === index)
-            return;
-          const option = options[next];
-          if (option) onChange(option.value);
-        }}
-      />
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-        style={styles.selectedUnit}
-        testID="diet-food-unit-selected-label"
-      >
-        <AppText style={[styles.unit, styles.selectedText]}>{label}</AppText>
-        {cue}
-      </View>
-    </View>
-  );
-}
-
-/** UIKit owns inline tap and swipe. The controlled value remains visible outside
- * its clipped rows, and one adjustable element exposes the current value. */
+/** Selects a display unit explicitly; the portion editor still owns conversion and save. */
 export function MealFoodUnitDial({
   options,
   value,
   disabled = false,
   onChange,
 }: Props) {
-  const { fontScale } = useWindowDimensions();
-  const index = options.findIndex(option => option.value === value);
-  const label = options[index]?.label;
+  const anchor = useRef<ComponentRef<typeof Pressable>>(null);
+  const generation = useRef(0);
+  const select = useRef(onChange);
+  select.current = onChange;
+  const signature = JSON.stringify([value, disabled, options]);
+  useLayoutEffect(() => {
+    // An already presented native menu cannot change a replaced or disabled field.
+    return () => {
+      generation.current += 1;
+    };
+  }, [signature]);
+  const label = options.find(option => option.value === value)?.label;
   if (!label) return null;
-  const ready = !disabled && options.length > 1;
-  const choose = (next: number) => {
-    const option = ready && options[next];
-    if (option && option.value !== value) onChange(option.value);
-  };
-  const adjustable = {
-    accessibilityLabel: t('diet.food.amountUnitAccessibility'),
-    accessibilityRole: 'adjustable' as const,
-    accessibilityValue: { text: label },
-    accessibilityState: { disabled: !ready },
-    accessibilityActions: ready
-      ? [{ name: 'increment' }, { name: 'decrement' }]
-      : [],
-    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
-      if (nativeEvent.actionName === 'increment') choose(index + 1);
-      if (nativeEvent.actionName === 'decrement') choose(index - 1);
-    },
-  };
-  const cue = ready ? (
-    <AppSymbol
-      name="chevron.up.chevron.down"
-      size={10}
-      color={appColors.secondary}
-    />
-  ) : null;
-  if (ready && NativeDietWheel) {
-    const height = Math.max(44, Math.ceil(fontScale * 26));
-    const width = Math.max(
-      44,
-      Math.ceil(
-        Math.max(...options.map(option => Array.from(option.label).length)) *
-          13 *
-          fontScale +
-          12,
-      ),
+  const hasChoices = options.length > 1;
+  const ready = !disabled && hasChoices;
+  const title = t('diet.food.amountUnitAccessibility');
+  const open = () => {
+    if (!ready) return;
+    const token = ++generation.current;
+    const labels = options.map(option =>
+      option.value === value
+        ? `${option.label}${navigationText.menuState.selected}`
+        : option.label,
     );
-    return (
-      <View
-        accessible
-        {...adjustable}
-        style={styles.suffix}
-        testID="diet-food-unit-dial"
-      >
-        <InlineWheel
-          key={JSON.stringify(options)}
-          options={options}
-          index={index}
-          height={height}
-          width={width + 10 + appSpacing.xs}
-          label={label}
-          cue={cue}
-          onChange={onChange}
-        />
-      </View>
-    );
-  }
+    const settle = (index: number) => {
+      if (generation.current !== token) return;
+      generation.current += 1;
+      const option = options[index];
+      if (option && option.value !== value) select.current(option.value);
+    };
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title,
+          anchor: findNodeHandle(anchor.current) ?? undefined,
+          options: [...labels, t('diet.cancel')],
+          cancelButtonIndex: labels.length,
+        },
+        settle,
+      );
+    } else {
+      Alert.alert(title, undefined, [
+        ...labels.map((text, index) => ({
+          text,
+          onPress: () => settle(index),
+        })),
+        { text: t('diet.cancel'), style: 'cancel', onPress: () => settle(-1) },
+      ]);
+    }
+  };
   return (
     <Pressable
-      {...adjustable}
+      ref={anchor}
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      accessibilityValue={{ text: label }}
+      accessibilityState={{ disabled: !ready }}
       disabled={!ready}
-      onPress={() => choose((index + 1) % options.length)}
-      style={styles.suffix}
-      testID="diet-food-unit-dial"
+      onPress={open}
+      style={[styles.suffix, hasChoices && styles.selector]}
+      testID="diet-food-unit-select"
     >
       <AppText style={styles.unit}>{label}</AppText>
-      {cue}
+      {hasChoices ? (
+        <AppSymbol
+          name="chevron.up.chevron.down"
+          size={10}
+          color={appColors.secondary}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -168,22 +112,15 @@ const styles = StyleSheet.create({
   suffix: {
     minHeight: 44,
     minWidth: 44,
+    borderRadius: appRadii.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: appSpacing.xs,
   },
-  viewport: { overflow: 'hidden' },
-  selectedUnit: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: appSpacing.xs,
+  selector: {
+    paddingHorizontal: appSpacing.sm,
+    backgroundColor: appColors.surface,
   },
-  selectedText: { flex: 1, textAlign: 'center' },
   unit: { ...appTypography.subhead, color: appColors.secondary },
 });
