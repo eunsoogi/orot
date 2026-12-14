@@ -1,14 +1,22 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Locally downloaded model payloads are not app resources or checked-in build inputs.
 const LOCAL_MODEL_PAYLOAD =
   /\.(?:litertlm|safetensors|gguf)(?:\.(?:part|partial|download|tmp|zip|gz|xz))?$/iu;
 
+// The official transfer renames its staged file to a revision receipt without
+// the publisher extension. Treat only the app-owned native namespace as such.
+const LOCAL_MODEL_RECEIPT = /(?:^|\/)OrotMedGemmaReceived\/[0-9a-f]{40}\.received$/u;
+
+function isLocalModelPath(path) {
+  return LOCAL_MODEL_PAYLOAD.test(path) || LOCAL_MODEL_RECEIPT.test(path);
+}
+
 export function findTrackedLocalModelPath(paths) {
-  return paths.find((path) => LOCAL_MODEL_PAYLOAD.test(path));
+  return paths.find(isLocalModelPath);
 }
 
 export function hasBundledLocalModelPayload(bundlePath) {
@@ -19,8 +27,10 @@ export function hasBundledLocalModelPayload(bundlePath) {
     const directory = pending.pop();
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
-      if (LOCAL_MODEL_PAYLOAD.test(entry.name)) return true;
-      if (entry.isSymbolicLink() && LOCAL_MODEL_PAYLOAD.test(readlinkSync(path))) return true;
+      if (isLocalModelPath(path)) return true;
+      if (entry.isSymbolicLink() && isLocalModelPath(resolve(directory, readlinkSync(path)))) {
+        return true;
+      }
       if (entry.isDirectory()) pending.push(path);
     }
   }

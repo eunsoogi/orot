@@ -11,9 +11,16 @@ import {
 } from '../local-model-artifact-policy.mjs';
 
 test('rejects known payload names, not runtime or metadata files', () => {
-  const clean = ['Frameworks/LiteRTLM.xcframework/Info.plist', 'fixture.json'];
+  const revision = '0123456789abcdef'.repeat(2) + '01234567';
+  const received = `OrotMedGemmaReceived/${revision}.received`;
+  const clean = [
+    'Frameworks/LiteRTLM.xcframework/Info.plist',
+    'fixture.json',
+    `Imports/${revision}.received`,
+    'OrotMedGemmaReceived/message.received',
+  ];
   assert.equal(findTrackedLocalModelPath(clean), undefined);
-  for (const name of ['fixture.litertlm', 'fixture.LITERTLM.PART', 'fixture.gguf.gz']) {
+  for (const name of ['fixture.litertlm', 'fixture.LITERTLM.PART', 'fixture.gguf.gz', received]) {
     assert.equal(findTrackedLocalModelPath([...clean, name]), name);
   }
 });
@@ -43,8 +50,12 @@ test('runs the CLI guard through a symbolic link', (context) => {
   symlinkSync(fileURLToPath(new URL('../local-model-artifact-policy.mjs', import.meta.url)), alias);
   const run = () =>
     spawnSync(process.execPath, [alias, '--app-bundle', bundle], { encoding: 'utf8' });
+  const received = join(bundle, 'OrotMedGemmaReceived');
+  const revision = '0123456789abcdef'.repeat(2) + '01234567';
+  mkdirSync(received);
+  writeFileSync(join(bundle, `${revision}.received`), '');
   assert.equal(run().status, 0);
-  writeFileSync(join(bundle, 'empty.litertlm'), '');
+  writeFileSync(join(received, `${revision}.received`), '');
   const rejected = run();
   assert.equal(rejected.status, 1);
   assert.match(rejected.stderr, /Local model payload bundled/);
