@@ -71,7 +71,7 @@ function ConfirmActionSheetBody({
   windowTestID,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const measured = usePhotoViewerRail(insets);
+  const measured = usePhotoViewerRail(insets, true);
   const rail =
     measured &&
     fitsNavigationRailSegment(

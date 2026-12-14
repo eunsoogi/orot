@@ -26,7 +26,10 @@ describe('createAiFeatureServices local evidence integration', () => {
     const source = localData([first, second]);
     const diseaseRunner = jest.fn(
       async (options: Parameters<typeof runDiseaseHypothesisAnalysis>[0]) => {
-        await options.tools[1]!.search(toolRequest);
+        await options.tools[1]!.search({
+          ...toolRequest,
+          operationRunId: options.execution.operationRunId,
+        });
         return {
           status: 'incomplete_inventory' as const,
           reason: 'unavailable' as const,
@@ -90,7 +93,10 @@ describe('createAiFeatureServices local evidence integration', () => {
         diseaseIdentityResolver = resolveIdentity;
         expect(inventory).toBeUndefined();
         expect(options.initialEvidence.items).toEqual([]);
-        const result = await options.tools[1]!.search(toolRequest);
+        const result = await options.tools[1]!.search({
+          ...toolRequest,
+          operationRunId: options.execution.operationRunId,
+        });
         if ('items' in result) diseaseBatch = result;
         return {
           status: 'incomplete_inventory',
@@ -105,7 +111,10 @@ describe('createAiFeatureServices local evidence integration', () => {
       ) => {
         ragOptions = options;
         ragInvocation = invocation;
-        const result = await options.workflow.tools[1]!.search(toolRequest);
+        const result = await options.workflow.tools[1]!.search({
+          ...toolRequest,
+          operationRunId: options.workflow.execution.operationRunId,
+        });
         if ('items' in result) ragBatch = result;
         return { status: 'no_evidence' } as const;
       },
@@ -199,7 +208,7 @@ describe('createAiFeatureServices local evidence integration', () => {
     if (!memoryTool)
       throw new Error('Expected the local reviewed-memory search tool.');
     const scopedResult = await memoryTool.search({
-      operationRunId: 'tool-run',
+      operationRunId: diseaseOptions!.execution.operationRunId,
       operationKey: 'reviewed-memory-query',
       input: { query: '기억 내용' },
       allowedScope: {
@@ -215,7 +224,7 @@ describe('createAiFeatureServices local evidence integration', () => {
       expect(scopedResult.items[0]?.content).not.toContain('source-private-1');
     }
     const boundedResult = await memoryTool.search({
-      operationRunId: 'tool-run',
+      operationRunId: diseaseOptions!.execution.operationRunId,
       operationKey: 'bounded-memory-query',
       input: { query: '기억 내용' },
       allowedScope: { sourceKinds: ['reviewed_memory'] },

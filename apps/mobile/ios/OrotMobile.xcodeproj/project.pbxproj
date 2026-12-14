@@ -2116,6 +2116,7 @@
 				"$(SRCROOT)/../../../scripts/ci/live-stock-health-attestation.mjs",
 				"$(SRCROOT)/../../../scripts/ci/verify-live-stock-health-attestation.sh",
 				"$(SRCROOT)/../src/conversationTools/healthContextToolDefinition.ts",
+				"$(SRCROOT)/../src/conversationTools/appDataReads.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",

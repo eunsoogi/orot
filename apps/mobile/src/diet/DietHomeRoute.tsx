@@ -1,12 +1,12 @@
+import { MealSharePreview } from './MealSharePreview';
+import { DayClassification } from './DayClassification';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
 import { dayNutritionTotals } from '@orot/domain';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { DietHomeEmpty } from './DietHomeEmpty';
-import { AppText as Text } from '../layout/AppText';
+import { DietHomeDayFallback } from './DietHomeEmpty';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
@@ -168,6 +168,15 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
+      {active && recoverySettled ? (
+        <DayClassification
+          key={input.state.date}
+          day={input.state.date}
+          actions={actions}
+          manual={onAdd}
+          disabled={leaving || exporting.selecting}
+        />
+      ) : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
@@ -177,29 +186,12 @@ export function DietHomeRoute({
           registerNavigationAction={!sidebar.hasDock}
         />
       ) : null}
-      {day.status === 'loading' ? (
-        <View
-          accessibilityLabel={t('diet.loading')}
-          style={styles.skeleton}
-          testID="diet-loading"
-        />
-      ) : day.status === 'error' ? (
-        <View style={styles.error} testID="diet-load-error">
-          <Text accessibilityRole="alert" style={styles.errorText}>
-            {t('diet.loadFailed')}
-          </Text>
-          <AppButton
-            onPress={guard(retry)}
-            size="compact"
-            testID="diet-retry"
-            title={t('diet.retry')}
-            variant="secondary"
-          />
-        </View>
-      ) : meals.length === 0 ? (
-        <DietHomeEmpty
-          hasAnyMeal={day.day.hasAnyMeal}
+      {day.status !== 'ready' || meals.length === 0 ? (
+        <DietHomeDayFallback
+          status={day.status === 'ready' ? 'empty' : day.status}
+          hasAnyMeal={day.status === 'ready' && day.day.hasAnyMeal}
           busy={busy}
+          onRetry={guard(retry)}
           onAdd={onAdd}
         />
       ) : (
@@ -244,6 +236,11 @@ export function DietHomeRoute({
           </DietMealGrid>
         </>
       )}
+      <View testID="diet-share-preview-slot">
+        {exporting.selecting ? (
+          <MealSharePreview {...exporting.preview} />
+        ) : null}
+      </View>
     </View>
   );
 }

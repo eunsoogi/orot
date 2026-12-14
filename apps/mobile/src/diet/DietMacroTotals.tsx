@@ -1,5 +1,5 @@
 import type { MealNutritionTotals } from '@orot/domain';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -41,68 +41,68 @@ export function DietMacroTotals({
   const keys: (keyof typeof labels)[] = [...dietMacroKeys];
   if (showEnergy) keys.push('energyKcal');
   if (showSodium) keys.push('sodiumMg');
-  return (
-    <View
-      style={
-        compact ? [styles.nutrients, styles.compactNutrients] : styles.nutrients
-      }
-    >
-      {keys.map(key => {
-        const nutrient = dietNutrientPresentation(
-          key,
-          totals?.[key],
-          totals?.mealsWithoutMenu,
-        );
-        const notes =
-          noteDetail === 'compact'
-            ? dietCompactNutrientNotes(nutrient)
-            : [
-                ...nutrient.coverage,
-                ...(nutrient.estimated ? [t('diet.overview.estimated')] : []),
-              ];
-        return (
-          <View
-            key={key}
-            style={
-              compact ? [styles.nutrient, styles.compactCell] : styles.nutrient
+  const singleRow = showEnergy || showSodium;
+  const rowStyle = [styles.nutrients, compact && styles.compactNutrients];
+  const cells = keys.map(key => {
+    const nutrient = dietNutrientPresentation(key, totals?.[key]);
+    const notes = dietCompactNutrientNotes(nutrient);
+    return (
+      <View
+        key={key}
+        style={[
+          styles.nutrient,
+          compact && styles.compactCell,
+          singleRow ? styles.singleRowCell : styles.wrappedCell,
+        ]}
+        testID={`${testIDPrefix}-${key}`}
+      >
+        <AppText style={styles.label}>{t(labels[key])}</AppText>
+        <AppText
+          style={compact ? appTypography.subheadStrong : appTypography.title3}
+          accessibilityLabel={
+            describeMissing && nutrient.amount === null
+              ? t('diet.nutrition.missing')
+              : noteDetail === 'compact' && notes.length
+                ? `${nutrient.amount} ${nutrient.unit}, ${notes.join(', ')}`
+                : undefined
+          }
+        >
+          {nutrient.amount ?? '-'}{' '}
+          <AppText style={styles.label}>{nutrient.unit}</AppText>
+        </AppText>
+        {notes.map(note => (
+          <AppText
+            key={note}
+            accessible={noteDetail === 'compact' ? false : undefined}
+            accessibilityElementsHidden={
+              noteDetail === 'compact' ? true : undefined
             }
-            testID={`${testIDPrefix}-${key}`}
+            importantForAccessibility={
+              noteDetail === 'compact' ? 'no' : undefined
+            }
+            style={styles.note}
           >
-            <AppText style={styles.label}>{t(labels[key])}</AppText>
-            <AppText
-              style={
-                compact ? appTypography.subheadStrong : appTypography.title3
-              }
-              accessibilityLabel={
-                describeMissing && nutrient.amount === null
-                  ? t('diet.nutrition.missing')
-                  : noteDetail === 'compact' && notes.length
-                    ? `${nutrient.amount} ${nutrient.unit}, ${notes.join(', ')}`
-                    : undefined
-              }
-            >
-              {nutrient.amount ?? '-'}{' '}
-              <AppText style={styles.label}>{nutrient.unit}</AppText>
-            </AppText>
-            {notes.map(note => (
-              <AppText
-                key={note}
-                accessible={noteDetail === 'compact' ? false : undefined}
-                accessibilityElementsHidden={
-                  noteDetail === 'compact' ? true : undefined
-                }
-                importantForAccessibility={
-                  noteDetail === 'compact' ? 'no' : undefined
-                }
-                style={styles.note}
-              >
-                {note}
-              </AppText>
-            ))}
-          </View>
-        );
-      })}
-    </View>
+            {note}
+          </AppText>
+        ))}
+      </View>
+    );
+  });
+
+  // Keep all selected metrics on one row without shrinking the established
+  // cells. Narrow or large-text configurations can scroll the same row.
+  return singleRow ? (
+    <ScrollView
+      horizontal
+      alwaysBounceHorizontal={false}
+      style={styles.scroll}
+      contentContainerStyle={[...rowStyle, styles.singleRow]}
+      testID={`${testIDPrefix}-strip`}
+    >
+      {cells}
+    </ScrollView>
+  ) : (
+    <View style={rowStyle}>{cells}</View>
   );
 }
 
@@ -120,9 +120,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    maxWidth: '100%',
     gap: appSpacing.xs,
   },
+  scroll: { flexGrow: 0, minWidth: 0 },
+  singleRow: { flexWrap: 'nowrap', flexShrink: 0 },
+  singleRowCell: { flexShrink: 0 },
+  wrappedCell: { maxWidth: '100%' },
   compactNutrients: { justifyContent: 'flex-start', columnGap: appSpacing.md },
   compactCell: { flexGrow: 0, gap: appSpacing.micro },
   label: { ...appTypography.subhead, color: appColors.secondary },
