@@ -2,6 +2,7 @@ import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { SelectedNativeLiteraturePress } from '../aiFeatures/integration/sceneNativeLiteratureEntry';
 import { TypedConversationRootOwner } from '../aiFeatures/integration/typedConversationRootContext';
+import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
 import type { RagConversationOutcome } from './service';
 import type {
   ConversationSender,
@@ -57,6 +58,7 @@ export function useNativeLiteratureReceiver(
   id: number,
   ownsEntry: () => boolean,
 ): NativeLiteratureReceiver | undefined {
+  const subscribeRoot = useRootConversationVisibilitySubscription();
   const typedRoot = useContext(TypedConversationRootOwner) !== undefined;
   const latest = useRef(ownsEntry);
   latest.current = ownsEntry;
@@ -74,7 +76,7 @@ export function useNativeLiteratureReceiver(
   });
   useLayoutEffect(
     () => () => admitting.current?.controller.abort(),
-    [id, store, typedRoot],
+    [id, store, subscribeRoot, typedRoot],
   );
   const receive = useCallback<NativeLiteratureReceiver>(
     async press => {
@@ -90,12 +92,19 @@ export function useNativeLiteratureReceiver(
       const foreground = subscribeToAppStateChanges(status => {
         if (status !== 'active') admission.controller.abort();
       });
+      let leaveRoot: (() => void) | undefined;
       const settledAdmission = () => {
         if (admitting.current !== admission) return;
         admitting.current = undefined;
         foreground.remove();
+        leaveRoot?.();
       };
       try {
+        // Root intent can hide and restore a retained composer before React
+        // commits. This press cannot borrow the next visible entry's admission.
+        leaveRoot = subscribeRoot?.(visible => {
+          if (!visible) admission.controller.abort();
+        });
         await store.sendSelectedNativeLiterature(id, async owner => {
           const expected = press.pressedDraft;
           const exact = () =>
@@ -113,11 +122,12 @@ export function useNativeLiteratureReceiver(
             );
           };
           admission.current = draftCurrent;
-          const { signal } = admission.controller;
+          const admissionSignal = admission.controller.signal;
           if (
+            admissionSignal.aborted ||
             !draftCurrent() ||
-            !(await press.beginGraphOwnership(signal)) ||
-            signal.aborted ||
+            !(await press.beginGraphOwnership(admissionSignal)) ||
+            admissionSignal.aborted ||
             !draftCurrent()
           )
             return;
@@ -139,7 +149,7 @@ export function useNativeLiteratureReceiver(
         press.retire();
       }
     },
-    [id, typedRoot, store],
+    [id, typedRoot, store, subscribeRoot],
   );
   return typedRoot ? receive : undefined;
 }
