@@ -26,8 +26,8 @@
         _picker.dataSource = self;
         _picker.delegate = self;
         [self addSubview:_picker];
-        _inlineTap = [[UITapGestureRecognizer alloc] initWithTarget:self
-                                                            action:@selector(cycleInlineSelection:)];
+        SEL tapAction = @selector(cycleInlineSelection:);
+        _inlineTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:tapAction];
         _inlineTap.delegate = self;
         _inlineTap.enabled = NO;
         [self addGestureRecognizer:_inlineTap];
