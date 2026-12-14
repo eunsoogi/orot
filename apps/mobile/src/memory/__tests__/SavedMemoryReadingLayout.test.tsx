@@ -99,7 +99,7 @@ test('the native detail shell keeps a centered bounded column and the Settings p
   await screen.findByTestId('saved-memory-verbatim');
   expect(
     StyleSheet.flatten(screen.getByTestId('saved-memory-detail').props.style),
-  ).toMatchObject(StyleSheet.flatten(reportReadingLayout.column));
+  ).toMatchObject(reportReadingLayout.column);
   const title = screen.getByRole('header', {
     name: t('savedMemory.detailTitle'),
   });
