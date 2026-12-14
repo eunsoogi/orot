@@ -13,8 +13,6 @@ import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { appSpacing } from '../layout/appSpacing';
-import { useSelectedOrdinaryLocalComposer } from './useSelectedOrdinaryLocalComposer';
-import { useNativeLiteratureReceiver } from './sceneNativeLiteratureDispatch';
 import { appRadii } from '../layout/appRadii';
 
 type Props = Omit<
@@ -42,7 +40,7 @@ export function ConversationRecordingComposer({
   ...composer
 }: Props) {
   const { session, store, photo } = composer;
-  const { id, busy, draft, preparingSend } = session;
+  const { id, busy, preparingSend } = session;
   const [unsupportedAttachment, setUnsupportedAttachment] = useState<number>();
   const rejectAttachment = ordinaryEntry
     ? () => setUnsupportedAttachment(id)
@@ -66,27 +64,6 @@ export function ConversationRecordingComposer({
     attachment.open ||
     !!materials.selected ||
     materials.busy;
-  const ownsUnattachedEntry = () =>
-    ordinaryEntry &&
-    isEntryCurrent?.() === true &&
-    store.getSnapshot().activeId === id &&
-    !blocked &&
-    !composer.disabled &&
-    (!photo || photo.status === 'empty') &&
-    !store.directPhotoDrafts.read(id);
-  const localOrdinary = useSelectedOrdinaryLocalComposer(
-    id,
-    routeKey,
-    modelRevision,
-    draft,
-    () => ownsUnattachedEntry() && !busy && !preparingSend,
-    store,
-  );
-  const receiveNativeLiterature = useNativeLiteratureReceiver(
-    store,
-    id,
-    ownsUnattachedEntry,
-  );
   const canOpen =
     unified &&
     attachment.enabled &&
@@ -136,11 +113,6 @@ export function ConversationRecordingComposer({
       }
     >
       {materials.surface}
-      {localOrdinary.failed && (
-        <AppText accessibilityLiveRegion="polite">
-          {t('ragConversation.preflight.failed')}
-        </AppText>
-      )}
       {attachment.selected && (
         <View style={styles.selected} testID="conversation-recording-selection">
           <AppText
@@ -165,9 +137,6 @@ export function ConversationRecordingComposer({
             ? t('ragConversation.preflight.localAttachmentsUnsupported')
             : composer.preflightError
         }
-        ownsUnattachedTypedEntry={ownsUnattachedEntry}
-        receiveNativeLiterature={receiveNativeLiterature}
-        session={localOrdinary.pending ? { ...session, busy: true } : session}
         photo={
           photo && {
             ...photo,
@@ -207,10 +176,10 @@ export function ConversationRecordingComposer({
             attachment.selected
           )
             return;
-          if (!localOrdinary.send(draft, ordinarySend)) ordinarySend();
+          // Every model enters the existing conversation service here.
+          ordinarySend();
         }}
         onCancel={() => {
-          if (localOrdinary.stop()) return;
           materials.clear();
           attachment.clear();
           store.cancel(id);
