@@ -17,7 +17,7 @@ export const first = 'https://example.org/first';
 export const second = 'https://example.org/second';
 export const article = 'https://europepmc.org/article/MED/SYNTHETIC-PAPER';
 
-export async function openReport() {
+export async function openReport(owned = false) {
   const f = await setup();
   const template = possibilityReportTemplate();
   const publication = {
@@ -73,10 +73,14 @@ export async function openReport() {
     citations: references,
   });
   const local = jest.fn(async () => ({}) as AiFeatureLocalData);
-  const reader = createGeneratedReportReader(f.db, {
-    data: local,
-    records: async () => f.repository,
-  });
+  const reader = createGeneratedReportReader(
+    f.db,
+    {
+      data: local,
+      records: async () => f.repository,
+    },
+    owned ? db => db === f.db : undefined,
+  );
   const resolve = jest.spyOn(reader.archivedSources!, 'resolve');
   const read = jest.spyOn(reader, 'read');
   jest.mocked(openGeneratedReportReader).mockResolvedValue(reader);
@@ -87,7 +91,25 @@ export async function openReport() {
     await screen.findByTestId('generated-report-conversation:public-report'),
   );
   expect(await screen.findByText('Synthetic paragraph 1.')).toBeVisible();
-  return { f, nav, local, resolve, browser, read };
+  const rewrite = async () => {
+    await f.db.execute(`UPDATE conversation_artifacts SET result_json=
+      replace(replace(replace(result_json,'Synthetic paragraph 1.','Replacement body.'),'First original','Replacement source'),'Synthetic publication','Replacement citation')
+      WHERE id='public-report'`);
+    const { rows } = await f.db
+      .execute(`SELECT json_extract(result_json,'$.answer') AS answer,
+      json_extract(result_json,'$.sources') AS sources,
+      json_extract(result_json,'$.citations') AS citations
+      FROM conversation_artifacts WHERE id='public-report'`);
+    expect(rows[0]?.answer).toContain('Replacement body.');
+    expect(rows[0]?.sources).toContain('Replacement source');
+    expect(rows[0]?.citations).toContain('Replacement citation');
+  };
+  const replaceBeforeRead = () =>
+    jest.mocked(openGeneratedReportReader).mockImplementationOnce(async () => {
+      await rewrite();
+      return reader;
+    });
+  return { f, nav, local, resolve, browser, read, rewrite, replaceBeforeRead };
 }
 
 export function installReportAppState() {

@@ -1,7 +1,14 @@
+import {
+  rememberReportDatabase,
+  verifyListedReport,
+} from './retainedReportTap';
+import { stampRecentConversationRows } from './recentConversationTapRevision';
+import { matchesCatalogRevision } from './otherCatalogExclusions';
 import { readSelected } from './readSelectedGeneratedReport';
 import {
   bindCatalogRowOwner,
   catalogRowOwner,
+  bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
@@ -31,7 +38,7 @@ export function createGeneratedReportReader(
     if (current?.() === false || (owns && !owns(database)))
       throw new Error('Report catalog owner retired.');
   };
-  return {
+  const reader: BookmarkedGeneratedReportReader = {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
@@ -63,6 +70,8 @@ export function createGeneratedReportReader(
     async list(before, selected) {
       const current = () => selected?.() !== false && (!owns || owns(database));
       checkCatalog(current);
+      // List on the caller database directly so #3644 pre-SELECT retirement
+      // checks run before any transaction, then stamp Conversation rows.
       const rows = await listGeneratedReports(
         database,
         before,
@@ -70,8 +79,29 @@ export function createGeneratedReportReader(
         current,
       );
       checkCatalog(current);
-      if (owns)
-        for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
+      if (!owns) return rows;
+      if (
+        rows.some(
+          row => row.origin === 'conversation' && row.kind === 'possibilities',
+        )
+      ) {
+        await database.transaction(async tx => {
+          checkCatalog(current);
+          await stampRecentConversationRows(tx, rows, current);
+        });
+        checkCatalog(current);
+      }
+      for (const row of rows) {
+        rememberReportDatabase(row, database);
+        bindCatalogRowOwner(row, () => owns(database));
+        if (row.origin === 'conversation') {
+          bindSelectedRecentSummary(row, {
+            database,
+            verify: live =>
+              verifyListedReport(database, row, () => live() && owns(database)),
+          });
+        }
+      }
       return rows;
     },
     async read(
@@ -89,12 +119,23 @@ export function createGeneratedReportReader(
         (!listedBy || listedBy());
       if (!admitted()) return null;
       const recent = selectedRecentSummary(row);
-      const current = () => !signal.aborted && Boolean(owns?.(database));
-      if (
-        recent &&
-        (recent.database !== database || !(await recent.verify(current)))
-      )
-        return null;
+      const current = () => admitted() && Boolean(owns);
+      // A retained list can outlive a same-ID rewrite. Compare the selected
+      // revision on both sides of the body read, never adopt a newer result.
+      const verify = recent
+        ? () => recent.database === database && recent.verify(current)
+        : retainedDisplay && owns && row.removalVersion && !row.unavailable
+          ? async () =>
+              current() &&
+              (await matchesCatalogRevision(
+                database,
+                row,
+                undefined,
+                current,
+              )) &&
+              current()
+          : undefined;
+      if (verify && !(await verify())) return null;
       // A historical body reads once; no app-side protection witness is asked.
       const prepareHistorical =
         retainedDisplay &&
@@ -137,7 +178,9 @@ export function createGeneratedReportReader(
         );
         displayed =
           result !== null &&
-          (!recent || (await recent.verify(current))) &&
+          admitted() &&
+          dataOwner?.current() !== false &&
+          (!verify || (await verify())) &&
           admitted();
         return displayed ? result : null;
       } finally {
@@ -147,6 +190,8 @@ export function createGeneratedReportReader(
       }
     },
   };
+  if (owns) rememberReportDatabase(reader, database);
+  return reader;
 }
 /** Storage opens lazily when the Records browser is used, not during application import. */
 export async function openGeneratedReportReader(current = () => true) {

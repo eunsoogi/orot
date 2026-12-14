@@ -224,7 +224,7 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   await renderDetail();
   expect(
     screen.getByTestId('diet-meal-total-macro-energyKcal'),
-  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
+  ).toHaveTextContent(/^열량\s*20 kcal$/);
   await fireEvent(screen.getByTestId('diet-meal-menu-item-0'), 'endEditing', {
     nativeEvent: { text: '순두부찌개' },
   });
@@ -241,5 +241,5 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   expect(after.photos).toEqual(stored.photos);
   expect(
     screen.getByTestId('diet-meal-total-macro-energyKcal'),
-  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
+  ).toHaveTextContent(/^열량\s*20 kcal$/);
 });

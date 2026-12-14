@@ -4,8 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { generatedMaterialDate } from './generatedMaterialDate';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
-import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { SavedReportDetail } from '../layout/SavedReportDetail';
 import { appColors } from '../layout/appColors';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
@@ -75,22 +74,13 @@ export function GeneratedReportDetailPresentation({
         : undefined
       : row.createdAt;
   const savedDate = generatedMaterialDate(createdAt);
-  const contents = (
-    <View
+  return (
+    <SavedReportDetail
       testID="generated-material-detail"
-      style={[
-        reportReadingLayout.column,
-        styles.reader,
-        !visible && styles.hidden,
-      ]}
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      pointerEvents={visible ? 'auto' : 'none'}
-    >
-      <View style={styles.header}>
-        <PageHeading testID="generated-material-detail-title">
-          {generatedReportCopy[row.kind]}
-        </PageHeading>
+      kind={row.kind}
+      focusKey={row.key}
+      hidden={!visible}
+      metadata={
         <View
           testID="generated-material-detail-metadata"
           style={styles.metadata}
@@ -104,7 +94,8 @@ export function GeneratedReportDetailPresentation({
             {detailCopy.origin[row.origin]}
           </AppText>
         </View>
-      </View>
+      }
+    >
       {state.status === 'ready' ? (
         <>
           <View style={reportReadingLayout.sections}>
@@ -179,22 +170,11 @@ export function GeneratedReportDetailPresentation({
           </AppText>
         </View>
       )}
-    </View>
+    </SavedReportDetail>
   );
-  return contents;
 }
 
 const styles = StyleSheet.create({
-  hidden: { display: 'none' },
-  reader: {
-    gap: appSpacing.xl,
-    paddingTop: pageHeadingStyles.inset.paddingTop,
-    paddingBottom: appSpacing.bottom,
-  },
-  header: {
-    gap: appSpacing.compact,
-    paddingBottom: appSpacing.xl,
-  },
   metadata: { gap: appSpacing.xs },
   metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   actions: {

@@ -186,11 +186,10 @@ export function CalendarModelSettingsPanel({
     ? undefined
     : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
   const apiFirst = saved?.providerId === calendarApiProvider;
-  const preferred = { preferredProviderId: saved?.providerId };
   const standardChoices = (
     <ProviderSelectionChoices
       key="calendar-standard-catalog"
-      {...preferred}
+      preferredProviderId={saved?.providerId}
       options={options}
       cachedOptions={savedReadOnly ? [savedReadOnly] : []}
       chatGPTSetup={chatGPTSetup}
@@ -225,6 +224,7 @@ export function CalendarModelSettingsPanel({
   );
   return (
     <View testID="calendar-model-settings">
+      <Text>{t('modelSettings.calendarPurpose')}</Text>
       {apiFirst ? api : standardChoices}
       {apiFirst ? standardChoices : api}
       {disclosureSheet}

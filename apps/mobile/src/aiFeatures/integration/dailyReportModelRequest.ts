@@ -12,7 +12,7 @@ export function buildDailyReportModelRequest(
     readonly reportContext?: ReportModelContext;
     readonly facts: readonly ReportModelFact[];
   },
-  offersLocalDocumentTool = false,
+  offersLocalReads = false,
 ): LanguageModelRequest {
   return {
     messages: [
@@ -20,7 +20,7 @@ export function buildDailyReportModelRequest(
         role: 'system',
         content: dailyReportModelPrompt(
           input.allowAnalysis !== false,
-          offersLocalDocumentTool,
+          offersLocalReads,
           input.facts.findIndex(
             fact => (fact.role ?? 'evidence') === 'evidence',
           ),

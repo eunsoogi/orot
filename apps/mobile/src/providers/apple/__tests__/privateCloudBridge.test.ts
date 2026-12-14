@@ -9,6 +9,7 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
     finishReason: 'complete',
   };
   const native = {
+    dailyProtectionEpoch: jest.fn(() => '1'),
     addListener: jest.fn(),
     removeListeners: jest.fn(),
     getAvailability: jest.fn(async () => ({ status: 'available' })),
@@ -78,6 +79,26 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
         'not registered',
       );
       expect(native.generate).toHaveBeenCalledTimes(3);
+      const { bindDailyAppleRequest } =
+        require('../dailyRequestBinding') as typeof import('../dailyRequestBinding');
+      const daily = { ...request };
+      bindDailyAppleRequest(daily, 'synthetic-run', '1');
+      await expect(pcc.generate(daily, 'wrong-route')).rejects.toThrow();
+      await local.generate(daily, 'daily');
+      expect(native.generate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          dailyOwner: 'synthetic-run',
+          dailyProtection: '1',
+          prompt: 'user: Synthetic input',
+        }),
+        'daily',
+      );
+      await expect(local.generate(daily, 'replay')).rejects.toThrow();
+      const retired = { ...request };
+      bindDailyAppleRequest(retired, 'other-run', '1');
+      native.dailyProtectionEpoch.mockReturnValue('3');
+      await expect(local.generate(retired, 'retired')).rejects.toThrow();
+      expect(native.generate).toHaveBeenCalledTimes(4);
       pcc.cancel('pcc-request');
       expect(native.cancel).toHaveBeenCalledWith('pcc-request');
     });

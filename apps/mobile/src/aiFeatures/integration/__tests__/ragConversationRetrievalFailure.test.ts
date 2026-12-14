@@ -84,7 +84,7 @@ function runnerWithLocalSearch(beforeSearch?: () => void) {
   return jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
       beforeSearch?.();
-      await searchFixtureEvidence(options.workflow.tools, 'personal_record');
+      await searchFixtureEvidence(options.workflow, 'personal_record');
       return { status: 'no_evidence' as const };
     },
   ) as unknown as typeof runRagConversationTurn;

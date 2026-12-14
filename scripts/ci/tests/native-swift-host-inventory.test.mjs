@@ -19,6 +19,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
       'testVisibleWorkoutCohortCannotOmitNativeWorkoutsOrAdmitDuplicatedRows',
     ],
     AppleNativeToolLifecycleTests: [
+      'testDailyCallbackCannotCrossRunOrProtectionChange',
       'testPrivateCloudToolResultResumesOnlyItsMatchingProducer',
       'testToolResultsCannotCrossModelRoutes',
       'testCallbackResultDrainsBeforeFreshGeneration',
