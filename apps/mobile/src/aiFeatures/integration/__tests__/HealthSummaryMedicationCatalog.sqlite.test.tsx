@@ -158,3 +158,80 @@ test.each(['status', 'dose_history'])(
     );
   },
 );
+
+test('a long catalog cannot block observed doses, other topics, or a saved source link', async () => {
+  const names = Array.from(
+    { length: 24 },
+    (_, index) => `합성 등록 ${index + 1} ${'긴이름'.repeat(25)}`,
+  );
+  const at = '2026-11-24T01:00:00.000Z';
+  const run = await runHealthSummaryGeneration({
+    withDocument: false,
+    reopen: true,
+    reply: healthSummarySelections,
+    seedAdditionalRecords: async database => {
+      const records = createRecordRepository(database);
+      await records.transaction(async writer => {
+        for (const [index, name] of names.entries())
+          await writer.put('medication_definition', {
+            ...medicationDefinition(`catalog-overflow-${index}`, at),
+            medicationConceptIdentifier: `HKMedication.synthetic.overflow-${index}`,
+            displayText: name,
+          });
+        await writer.put('medication_definition', {
+          ...medicationDefinition('medication-1', at),
+          displayText: '합성 관측 복약',
+        });
+        await writer.put('dose_event', {
+          ...importedDoseEvent('catalog-overflow-taken', at, 'taken'),
+          ingestedAt: at,
+        });
+      });
+    },
+  });
+  if ('failure' in run.outcome)
+    throw new Error(JSON.stringify(run.outcome.failure));
+  const { result } = run.outcome;
+  const retained = run.reopened!;
+  const index = retained.analysis.hypotheses.findIndex(
+    section => section.title === '복용약',
+  );
+  const medication = retained.analysis.hypotheses[index]!;
+  expect(medication.summary).toContain('합성 관측 복약');
+  expect(medication.summary).toContain('복용 완료 1건');
+  expect(medication.summary).toContain('건강 앱에 등록된 약 24개');
+  expect(medication.summary).not.toContain('긴이름');
+  expect(medication.summary.length).toBeLessThanOrEqual(1200);
+  expect(
+    retained.analysis.hypotheses.some(section => section.title === '건강 측정'),
+  ).toBe(true);
+  const reference = medication.supportingEvidence[0]!;
+  expect(retained.sources).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'health_context_period',
+        reference,
+        scope: expect.objectContaining({
+          topic: 'medications',
+          window: result.reference.window,
+        }),
+      }),
+    ]),
+  );
+  const open = jest.fn();
+  const ui = await render(
+    <HealthSummaryCard
+      result={{ ...result, analysis: retained.analysis }}
+      testIDPrefix="bounded-summary"
+      onOpenSource={open}
+      onLinkError={jest.fn()}
+    />,
+  );
+  await within(ui.getByTestId('health-summary-card')).findByText(
+    summaryProseForDisplay(medication.summary),
+  );
+  fireEvent.press(
+    ui.getByTestId(`bounded-summary-section-${index}-citation-0`),
+  );
+  expect(open).toHaveBeenCalledWith(reference);
+});

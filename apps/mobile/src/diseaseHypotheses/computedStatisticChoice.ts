@@ -42,6 +42,7 @@ export function statisticChoiceSchema(
 export function renderStatisticChoices(
   value: unknown,
   choices: readonly StatisticChoice[],
+  maxCharacters = Infinity,
 ): string | undefined {
   if (!factObject(value) || Object.keys(value).length !== choices.length)
     return;
@@ -59,9 +60,23 @@ export function renderStatisticChoices(
       texts.push(choice.texts[selected]!);
     }
   }
-  // Observed events and any individual instructions precede condensed catalog facts.
-  for (const [label, members] of groups)
-    texts.push(`${label}: ${members.join(', ')}.`);
+  // Required observations and individual instructions retain their full text.
+  // Only redundant catalog presentation can yield to the section budget.
+  let used = texts.join('\n').length;
+  for (const [label, members] of groups) {
+    const full = `${label}: ${members.join(', ')}.`;
+    const remaining = maxCharacters - used - (texts.length ? 1 : 0);
+    const line =
+      full.length <= remaining
+        ? full
+        : t('computedTopic.catalogNamesInEvidence', {
+            label,
+            count: members.length,
+          });
+    if (line.length > remaining) continue;
+    used += line.length + (texts.length ? 1 : 0);
+    texts.push(line);
+  }
   return texts.join('\n');
 }
 
