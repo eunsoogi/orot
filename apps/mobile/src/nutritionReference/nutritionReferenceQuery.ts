@@ -62,7 +62,10 @@ function grams(text: string, size: number): string[] {
   const all = [...result];
   if (all.length <= MAX_INDEX_GRAMS) return all;
   const step = (all.length - 1) / (MAX_INDEX_GRAMS - 1);
-  return Array.from({ length: MAX_INDEX_GRAMS }, (_, index) => all[Math.round(index * step)]);
+  return Array.from(
+    { length: MAX_INDEX_GRAMS },
+    (_, index) => all[Math.round(index * step)],
+  );
 }
 
 function containsCandidates(
@@ -72,7 +75,7 @@ function containsCandidates(
   const length = [...query].length;
   if (indexMode === 'trigram' && length >= 3) {
     const match = grams(query, 3)
-      .map((gram) => `"${gram.replaceAll('"', '""')}"`)
+      .map(gram => `"${gram.replaceAll('"', '""')}"`)
       .join(' AND ');
     return {
       sql: 'f.id IN (SELECT rowid FROM food_trigram WHERE food_trigram MATCH ?) AND instr(f.search_name, ?) > 0',
@@ -93,25 +96,31 @@ function containsCandidates(
  * Name order may vary by the source; named brands still require an exact source label. */
 function cafeCandidates(
   query: string,
-  options: { indexMode: NutritionReferenceIndexMode; kind?: NutritionReferenceKind },
+  options: {
+    indexMode: NutritionReferenceIndexMode;
+    kind?: NutritionReferenceKind;
+  },
   limit: number,
 ): NutritionReferenceQuery | null {
   const cafe = americanoReferenceSearch(query);
   if (!cafe) return null;
-  const names = ['아메리카노', 'americano'].map((name) =>
+  const names = ['아메리카노', 'americano'].map(name =>
     containsCandidates(name, options.indexMode),
   );
-  const nameSql = names.map((name) => `(${name.sql})`).join(' OR ');
+  const nameSql = names.map(name => `(${name.sql})`).join(' OR ');
   const cold = cafe.cold
     ? " AND (instr(f.search_name, '아이스') > 0 OR instr(f.search_name, 'iced') > 0 OR instr(f.search_name, 'iceamericano') > 0 OR instr(f.search_name, 'americanoice') > 0)"
     : '';
   // A suffix may be a product descriptor rather than a café. In that
   // literal case retain the old full-name contains match without ignoring it.
-  const nameMatch = cafe.literalLabel ? 'instr(f.search_name, ?) > 0' : 'f.search_name = ?';
+  const nameMatch = cafe.literalLabel
+    ? 'instr(f.search_name, ?) > 0'
+    : 'f.search_name = ?';
   const brand = cafe.manufacturer
     ? ` AND (f.manufacturer_id IN (SELECT id FROM label WHERE search_text = ?) OR ${nameMatch})`
     : '';
-  const kind = options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
+  const kind =
+    options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
   const exact = cafe.cold
     ? exactIcedAmericanoNames
     : ['아메리카노', '커피아메리카노', '카페아메리카노'];
@@ -140,10 +149,10 @@ ORDER BY ${featuredOrder}matches.tier, f.id
 LIMIT ?`,
     parameters: [
       ...exact,
-      ...names.flatMap((name) => name.parameters),
+      ...names.flatMap(name => name.parameters),
       ...(cafe.manufacturer ? [cafe.manufacturer, query] : []),
       ...kind,
-      ...(featured ? preferredIcedAmericanoRows.flatMap((row) => [...row]) : []),
+      ...(featured ? preferredIcedAmericanoRows.flatMap(row => [...row]) : []),
       limit,
     ],
   };
@@ -171,8 +180,10 @@ export function buildNutritionReferenceSearch(
   const cafe = cafeCandidates(query, options, limit);
   if (cafe) return cafe;
   const kindSql = options.kind === undefined ? '' : ' AND f.kind = ?';
-  const kind = options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
-  const representative = 'f.representative_id IN (SELECT id FROM label WHERE search_text = ?)';
+  const kind =
+    options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
+  const representative =
+    'f.representative_id IN (SELECT id FROM label WHERE search_text = ?)';
   // Prefix range on the indexed column: every string starting with the query sorts in [query, query + U+10FFFF).
   const prefix = 'f.search_name >= ? AND f.search_name < ?';
   const upper = `${query}\u{10FFFF}`;

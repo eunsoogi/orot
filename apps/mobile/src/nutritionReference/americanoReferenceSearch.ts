@@ -12,8 +12,8 @@ const brands = [
 ] as const;
 
 const names = ['아메리카노', '카페아메리카노', 'americano', 'cafeamericano'];
-const iced = ['아이스', 'iced', 'ice'].flatMap((temperature) =>
-  names.flatMap((name) => [`${temperature}${name}`, `${name}${temperature}`]),
+const iced = ['아이스', 'iced', 'ice'].flatMap(temperature =>
+  names.flatMap(name => [`${temperature}${name}`, `${name}${temperature}`]),
 );
 
 /** Only recognized complete expressions opt in to expanded ranking.
@@ -26,14 +26,24 @@ export function americanoReferenceSearch(query: string) {
         : query.endsWith(alias)
           ? query.slice(0, -alias.length)
           : undefined;
-      if (drink !== undefined && (names.includes(drink) || iced.includes(drink)))
-        return { manufacturer, cold: iced.includes(drink), literalLabel: false };
+      if (
+        drink !== undefined &&
+        (names.includes(drink) || iced.includes(drink))
+      )
+        return {
+          manufacturer,
+          cold: iced.includes(drink),
+          literalLabel: false,
+        };
     }
   }
-  if (iced.includes(query)) return { manufacturer: null, cold: true, literalLabel: false };
+  if (iced.includes(query))
+    return { manufacturer: null, cold: true, literalLabel: false };
   // Another café's literal name can match its own source label without adding
   // a brand alias or guessing that two businesses are the same.
-  for (const drink of [...iced].sort((left, right) => right.length - left.length)) {
+  for (const drink of [...iced].sort(
+    (left, right) => right.length - left.length,
+  )) {
     const manufacturer = query.startsWith(drink)
       ? query.slice(drink.length)
       : query.endsWith(drink)
@@ -44,7 +54,10 @@ export function americanoReferenceSearch(query: string) {
   return null;
 }
 
-export const exactIcedAmericanoNames = iced.flatMap((name) => [name, `커피${name}`]);
+export const exactIcedAmericanoNames = iced.flatMap(name => [
+  name,
+  `커피${name}`,
+]);
 
 /** One verified K-FIND item per explicitly requested café, not a replacement
  * for all sizes or an assertion that their nutrients are interchangeable. */
