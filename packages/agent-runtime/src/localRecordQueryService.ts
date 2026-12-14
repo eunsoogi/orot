@@ -87,8 +87,13 @@ export interface LocalMemoryQueryResult {
   readonly limit: number;
 }
 
-export interface LocalRecordQueryService<Health, Medication, Dose, Appointment, Transcript>
-  extends LocalRecordQueryStorage<Health, Medication, Dose, Appointment, Transcript> {
+export interface LocalRecordQueryService<
+  Health,
+  Medication,
+  Dose,
+  Appointment,
+  Transcript,
+> extends LocalRecordQueryStorage<Health, Medication, Dose, Appointment, Transcript> {
   searchMemory(query: string, limit?: number): Promise<LocalMemoryQueryResult>;
 }
 

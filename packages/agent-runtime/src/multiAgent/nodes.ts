@@ -45,9 +45,7 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
     if (state.pendingOperation?.kind !== 'model') {
       stop(
         context,
-        revised
-          ? 'The revision handoff was incomplete.'
-          : 'The responder handoff was incomplete.',
+        revised ? 'The revision handoff was incomplete.' : 'The responder handoff was incomplete.',
         'invalid_output',
       );
       return completeState();
@@ -76,7 +74,9 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
     if (request.status !== 'ready') {
       stop(
         context,
-        revised ? 'The revised task request was invalid.' : 'The task responder request was invalid.',
+        revised
+          ? 'The revised task request was invalid.'
+          : 'The task responder request was invalid.',
         'invalid_output',
       );
       return completeState();
