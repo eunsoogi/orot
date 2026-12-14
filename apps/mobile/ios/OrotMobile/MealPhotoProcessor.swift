@@ -42,7 +42,7 @@ enum MealPhotoProcessor {
         case tooLarge
     }
 
-    static func process(_ original: Data) throws -> MealPhotoProcessingResult {
+    private static func checkedSource(_ original: Data) throws -> (CGImageSource, [CFString: Any]) {
         guard !original.isEmpty else { throw Failure.unsupportedImage }
         guard original.count <= maxSourceBytes else { throw Failure.tooLarge }
         guard let source = CGImageSourceCreateWithData(original as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -53,6 +53,17 @@ enum MealPhotoProcessor {
               let height = properties[kCGImagePropertyPixelHeight] as? Int, height > 0,
               width <= maxSourcePixels / height
         else { throw Failure.unsupportedImage }
+        return (source, properties)
+    }
+
+    /// Scanning up to 300 assets must not decode a full display image for each.
+    static func classificationThumbnail(_ original: Data) throws -> Data {
+        let (source, _) = try checkedSource(original)
+        return try render(source, longestEdge: thumbnailLongestEdge, quality: 0.8).data
+    }
+
+    static func process(_ original: Data) throws -> MealPhotoProcessingResult {
+        let (source, properties) = try checkedSource(original)
         let display = try render(source, longestEdge: displayLongestEdge, quality: 0.85)
         let thumbnail = try render(source, longestEdge: thumbnailLongestEdge, quality: 0.8)
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
@@ -65,6 +76,14 @@ enum MealPhotoProcessor {
             capturedLocalDateTime: parseCaptureDateTime(exif?[kCGImagePropertyExifDateTimeOriginal]),
             capturedOffsetMinutes: parseOffsetMinutes(exif?[kCGImagePropertyExifOffsetTimeOriginal]),
         )
+    }
+
+    /// Cloud previews have no original bytes yet. Bind registration to this Photos revision,
+    /// never to a digest of a resized JPEG. Import still hashes the downloaded original.
+    static func cloudRevision(id: String, created: Date, modified: Date?) -> String? {
+        guard let modified else { return nil }
+        let identity = "\(id)|\(created.timeIntervalSince1970.bitPattern)|\(modified.timeIntervalSince1970.bitPattern)"
+        return "cloud:" + contentHash(Data(identity.utf8))
     }
 
     static func contentHash(_ original: Data) -> String {

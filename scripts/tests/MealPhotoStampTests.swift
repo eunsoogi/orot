@@ -10,6 +10,18 @@ import XCTest
 /// pixels, metadata removal, key freshness, backup exclusion, and per-photo file lifecycle.
 final class MealPhotoStampTests: XCTestCase {
     private let captureText = "09:05\n2026년 12월 14일"
+
+    func testCloudPreviewUsesBoundedPixelsAndRequiresSameAssetRevision() throws {
+        let d = Date(timeIntervalSince1970: 123), token = try XCTUnwrap(MealPhotoProcessor.cloudRevision(id: "a", created: d, modified: d))
+        XCTAssertNil(MealPhotoProcessor.cloudRevision(id: "a", created: d, modified: nil))
+        XCTAssertFalse([MealPhotoProcessor.cloudRevision(id: "b", created: d, modified: d), MealPhotoProcessor.cloudRevision(id: "a", created: d, modified: d.addingTimeInterval(1))].contains(token))
+        let src = try MealPhotoStampFixtures.jpeg(width: 1400, height: 700, white: 1), jpeg = try MealPhotoProcessor.classificationThumbnail(src)
+        let img = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil)), p = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(img, 0, nil) as? [CFString: Any])
+        XCTAssertTrue(token != MealPhotoProcessor.contentHash(src) && CGImageSourceGetType(img) as String? == UTType.jpeg.identifier)
+        XCTAssertEqual([p[kCGImagePropertyPixelWidth] as? Int, p[kCGImagePropertyPixelHeight] as? Int], [512, 256])
+        XCTAssertNil(p[kCGImagePropertyGPSDictionary] ?? p[kCGImagePropertyTIFFDictionary])
+    }
+
     private let sizes = [
         (2048, 1536), (1536, 2048), (2048, 2048), (2048, 1152), (1152, 2048),
         (800, 600), (400, 400), (2048, 682), (682, 2048), (120, 900),

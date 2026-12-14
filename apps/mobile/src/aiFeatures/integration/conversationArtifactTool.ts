@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   pagedArtifactQuerySchema,
   rejectsPagedArtifactRequest,
@@ -35,7 +36,7 @@ export function createConversationArtifactTool(
 ): EvidenceSearchTool {
   const cursorState = artifactCursorState(registry, 'conversation');
   return {
-    id: 'local-conversation-artifacts',
+    id: appDataReads.conversation,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:

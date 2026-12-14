@@ -1,4 +1,4 @@
-import { reportReadingLayout } from '../../layout/reportReadingLayout';
+import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -14,9 +14,7 @@ import { generatedMaterialDate } from '../../generatedReports/generatedMaterialD
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
-import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
-import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
@@ -59,19 +57,15 @@ export function OverviewDailyReportDetail({
                 outerScrollIndicator
                 scrollTestID="overview-daily-report-detail"
               >
-                <View
+                <SavedReportDetail
                   testID="overview-daily-report-reading-column"
-                  style={[
-                    reportReadingLayout.column,
-                    reportReadingLayout.sections,
-                    styles.content,
-                  ]}
+                  focusKey={revision}
+                  kind="daily_report"
+                  leading={inlineClose}
+                  metadata={
+                    <AppText style={styles.subtitle}>{subtitle}</AppText>
+                  }
                 >
-                  {inlineClose}
-                  <PageHeading accessibilityFocusKey={revision}>
-                    {t('overview.artifact.dailyTitle')}
-                  </PageHeading>
-                  <AppText style={styles.subtitle}>{subtitle}</AppText>
                   <OverviewDailyReportContent
                     report={report}
                     savedSources={savedSources}
@@ -79,7 +73,7 @@ export function OverviewDailyReportDetail({
                     sources={sources}
                     onRegenerate={onRegenerate}
                   />
-                </View>
+                </SavedReportDetail>
               </SafeAreaLayout>
             )}
           </OverviewDailyReportModalFrame>
@@ -178,7 +172,6 @@ export function OverviewDailyReportContent({
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
   railClose: { alignItems: 'center', justifyContent: 'center' },
-  content: { paddingVertical: appSpacing.lg },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { reopenCertifiedRecentAgentMemory } from '../generatedReports/recentMemoryTap';
+import { reportOpenExpired } from '../generatedReports/retainedReportTap';
 import { reopenCertifiedRecentSummary } from '../generatedReports/recentSummaryTap';
 import { selectedRecentSummary } from '../generatedReports/catalogRowOwner';
 import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReportAccess';
@@ -30,7 +31,6 @@ import {
   type RecentPageState,
   type RecentPageWitness,
 } from './requestRecentSavedMaterialPage';
-/** Each metadata stream owns its bounded cursor and enters the same route and privacy fences independently. */
 export function useRecentSavedMaterial<Row extends RecentPageRow>(
   active: boolean,
   ownership: NavigationRouteOwnership | undefined,
@@ -206,19 +206,21 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     if (!current() || !published.current.includes(row)) return;
     const memory = reopenCertifiedRecentAgentMemory(row, current, select);
     if (memory) return memory;
-    const certified = reopenCertifiedRecentSummary(row, current);
+    const witness = () => witnesses.current.get(row);
+    const certified = reopenCertifiedRecentSummary(row, current, witness);
     if (certified) {
       const selected = await certified;
       const proof = selected && selectedRecentSummary(selected);
       if (selected && proof && current())
         await select(selected, () => proof.verify(current), current);
+      else if (current()) reportOpenExpired();
       return;
     }
     return openRecentSavedRow(
       row,
       select,
       current,
-      () => witnesses.current.get(row),
+      witness,
       metadataOnly ? () => {} : refuse,
     );
   }

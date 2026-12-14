@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -31,6 +31,7 @@ function InlineWheel({
   height,
   width,
   label,
+  cue,
   onChange,
 }: {
   options: Props['options'];
@@ -38,6 +39,7 @@ function InlineWheel({
   height: number;
   width: number;
   label: string;
+  cue: ReactNode;
   onChange: (value: MealFoodDialUnit) => void;
 }) {
   const active = useRef(false);
@@ -73,13 +75,14 @@ function InlineWheel({
         style={styles.selectedUnit}
         testID="diet-food-unit-selected-label"
       >
-        <AppText style={styles.unit}>{label}</AppText>
+        <AppText style={[styles.unit, styles.selectedText]}>{label}</AppText>
+        {cue}
       </View>
     </View>
   );
 }
 
-/** UIKit owns the inline swipe. The controlled value remains visible outside
+/** UIKit owns inline tap and swipe. The controlled value remains visible outside
  * its clipped rows, and one adjustable element exposes the current value. */
 export function MealFoodUnitDial({
   options,
@@ -139,11 +142,11 @@ export function MealFoodUnitDial({
           options={options}
           index={index}
           height={height}
-          width={width}
+          width={width + 10 + appSpacing.xs}
           label={label}
+          cue={cue}
           onChange={onChange}
         />
-        <View pointerEvents="none">{cue}</View>
       </View>
     );
   }
@@ -178,7 +181,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.xs,
   },
+  selectedText: { flex: 1, textAlign: 'center' },
   unit: { ...appTypography.subhead, color: appColors.secondary },
 });

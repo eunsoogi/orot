@@ -42,7 +42,7 @@ test('leaves a read-only citation without confirmation and ignores its late rere
     listRecords as typeof source.data.memoryStorage.listRecords;
   const ragRunner = jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-      const reference = (await searchFixtureEvidence(options.workflow.tools))
+      const reference = (await searchFixtureEvidence(options.workflow))
         .items[0];
       if (!reference) throw new Error('Expected the local memory citation.');
       return {

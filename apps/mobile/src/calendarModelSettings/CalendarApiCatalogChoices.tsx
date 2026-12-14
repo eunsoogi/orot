@@ -14,7 +14,10 @@ import {
   calendarDecisionsModelLabel,
 } from './calendarDecisionsPresentation';
 
-export const calendarModelRequirements = { inputTypes: ['text'] } as const;
+export const calendarModelRequirements = {
+  inputTypes: ['text'],
+  showPhotoSupport: true,
+} as const;
 
 /** A cached row can display its saved checkmark without being selectable. */
 export function CalendarApiCatalogChoices({

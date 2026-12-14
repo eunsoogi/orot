@@ -94,7 +94,11 @@ test.each([
           }}
           state={{
             status: 'ready',
-            detail: { paragraphs: [], dailyReport: report },
+            detail: {
+              paragraphs: [],
+              dailyReport: report,
+              savedDailySources: {},
+            },
             generation: 1,
           }}
           onRetry={noop}
@@ -108,6 +112,25 @@ test.each([
         />
       </>,
     );
+    expect(
+      within(screen.getByTestId('overview-analysis-possibilities')).getByRole(
+        'header',
+        { name: t('overview.artifact.possibilityTitle') },
+      ),
+    ).toBeVisible();
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
+      const detail = within(screen.getByTestId(id));
+      expect(detail.getByTestId(id + '-title')).toHaveTextContent(
+        t('overview.artifact.dailyTitle'),
+      );
+      expect(detail.getAllByTestId('saved-template-text-surface')).toHaveLength(
+        1,
+      );
+      expect(detail.getByText(paragraph)).toBeVisible();
+    }
     for (const id of [
       'overview-analysis-daily-summary',
       'overview-analysis-health-summary',
@@ -115,6 +138,10 @@ test.each([
       'generated-material-detail',
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
+    expect(screen.getByTestId('overview-analysis-health-summary')).toHaveStyle({
+      gap: appSpacing.sm,
+      paddingVertical: appSpacing.sm,
+    });
 
     const summary = screen.getByTestId('overview-artifact-health-summary');
     const possibility = screen.getByTestId('overview-possibility-artifact');

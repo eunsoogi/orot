@@ -1,11 +1,13 @@
 /** Lazily open the protected local database used by the Daily Report. */
-export async function openDailyReportDatabase() {
-  const { openLocalAgentMemoryDatabase } =
-    await import('../../storage/secureDatabase');
-  return openLocalAgentMemoryDatabase();
+export async function openDailyReportDatabase(
+  captureOwner?: (current: () => boolean) => void,
+) {
+  const owner = await openDailyReportPresentationOwner();
+  captureOwner?.(owner.current);
+  return owner.database;
 }
 
-/** Bind an Overview result to the exact encrypted connection without reopening it. */
+/** Bind a Daily operation to the exact encrypted connection without reopening it. */
 export async function openDailyReportPresentationOwner() {
   const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     await import('../../storage/secureDatabase');

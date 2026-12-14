@@ -9,9 +9,6 @@ final class NavigationGeometryView: UIView {
 
     private var lastSnapshotData: Data?
     private var hasHinge = false
-    private var navigationSide: String?
-    private var navigationWidth: Double?
-    private var navigationFrame: [String: Double]?
 
     private let keyboard: NavigationDockedKeyboard
 
@@ -36,11 +33,8 @@ final class NavigationGeometryView: UIView {
             let sameWindow = (notification.object as? UIView).map { $0.window != nil && $0.window === window } ?? false
             TestLifecycleObservation.record("navigation-frame-received", fields: ["sameWindow": sameWindow, "frame": notification.userInfo?["frame"] ?? [:]])
         #endif
-        guard let source = notification.object as? UIView, source.window === window,
-              let frame = notification.userInfo?["frame"] as? [String: Double] else { return }
-        navigationFrame = frame
-        navigationSide = notification.userInfo?["side"] as? String
-        navigationWidth = navigationSide == "bottom" ? nil : frame["width"]
+        guard let source = notification.object as? UIView, let window, source.window === window
+        else { return }
         publishGeometryIfNeeded()
     }
 
@@ -68,9 +62,6 @@ final class NavigationGeometryView: UIView {
         super.didMoveToWindow()
         lastSnapshotData = nil
         keyboard.attach(to: window)
-        navigationFrame = nil
-        navigationWidth = nil
-        navigationSide = nil
         setNeedsUpdateConstraints()
         setNeedsLayout()
         publishGeometryIfNeeded()
@@ -143,14 +134,12 @@ final class NavigationGeometryView: UIView {
         if let frame = keyboard.frame(in: window) {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
         }
-        if let navigationWidth {
-            payload["navigationWidth"] = navigationWidth
-        }
-        if let navigationFrame {
-            payload["navigationFrame"] = navigationFrame
-        }
-        if let navigationSide {
-            payload["navigationSide"] = navigationSide
+        if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window) {
+            payload["navigationFrame"] = rectPayload(mounted.frame)
+            payload["navigationSide"] = mounted.side
+            if mounted.side != "bottom" {
+                payload["navigationWidth"] = Double(mounted.frame.width)
+            }
         }
         if let frame = systemTopBarFrame(in: window) {
             payload["systemTopBarFrame"] = rectPayload(frame)

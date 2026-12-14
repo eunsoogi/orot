@@ -29,7 +29,7 @@ const replacementText = 'Synthetic replacement database report text';
 // A row tapped in the catalog stays bound to the database it was listed from,
 // even when that database is replaced before the detail's first reader opens.
 
-test.each(['same', 'replace'])(
+test.each(['same', 'replace', 'revised'])(
   'catalog row is bound across first detail reader acquisition %s',
   async mode => {
     const a = await fixture(),
@@ -79,8 +79,14 @@ test.each(['same', 'replace'])(
         a.replaceOwner();
         switched = true;
       }
+      if (mode === 'revised') {
+        await a.database.execute(
+          'UPDATE symptom_summary_runs SET model_name=? WHERE id=?',
+          ['synthetic-revised', a.row.id],
+        );
+      }
       await act(async () => release());
-      if (switched)
+      if (switched || mode === 'revised')
         expect({
           shown: !!ui.queryByText(replacementText),
           withdrew: !!ui.queryByText(copy.unavailable),

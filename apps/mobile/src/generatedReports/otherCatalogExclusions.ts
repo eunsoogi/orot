@@ -18,6 +18,9 @@ export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
     : row.origin === 'visit' && row.kind === 'visit_questions';
 }
 
+// A read may compare the same catalog identity without acquiring write authority.
+export { exactRow as matchesCatalogRevision };
+
 interface RemovalAuthority {
   readonly current: () => boolean;
   readonly confirmProtected: () => Promise<boolean>;
@@ -28,15 +31,18 @@ export async function exactRow(
   database: SqlExecutor,
   row: GeneratedReportRow,
   external = Boolean(recentRemovalSelection(row)),
+  active?: () => boolean,
 ) {
+  if (active && !active()) return false;
   const [current] = await readCatalog(
     database,
     undefined,
     false,
     undefined,
     1,
-    { exact: row, forRemoval: true },
+    { exact: row, forRemoval: true, current: active },
   );
+  if (active && !active()) return false;
   // Overview and Recent select only the active Daily run. A replaced
   // head may leave the same historical run in the full catalog.
   if (external && row.kind === 'daily_report') {
@@ -46,15 +52,17 @@ export async function exactRow(
        WHERE h.deleted=0 AND h.active_run_id=d.run_id AND d.run_id=?`,
       [row.id],
     );
-    if (head.rows.length !== 1) return false;
+    if ((active && !active()) || head.rows.length !== 1) return false;
   }
   const visitStamp = recentRemovalSelection(row)?.visitStamp;
   if (visitStamp) {
     if (current?.origin !== 'visit') return false;
     await stampRecentVisitRows(database, [current]);
-    if (recentSummaryStamp(current) !== visitStamp) return false;
+    if ((active && !active()) || recentSummaryStamp(current) !== visitStamp)
+      return false;
   }
   return Boolean(
+    (!active || active()) &&
     current &&
     current.origin !== 'memory' &&
     !current.unavailable &&
