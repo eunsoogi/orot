@@ -13,8 +13,8 @@ export const dietKo = {
   'diet.overview.estimated': '추정 포함',
 
   'diet.addPhoto': '사진 추가',
-  'diet.addPhotoLabel': '새 식단 사진 추가',
   'diet.addPhotoHint': '카메라로 찍거나 앨범에서 사진을 골라요.',
+  'diet.addPhotoLabel': '새 식단 사진 추가',
   'diet.takePhoto': '사진 찍기',
   'diet.pickFromAlbum': '앨범에서 고르기',
   'diet.cancel': '취소',
@@ -212,11 +212,16 @@ export const dietKo = {
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
+  'diet.detail.photoMenuUnavailable':
+    '현재 모델은 사진 분석을 지원하지 않아요.',
+  'diet.detail.photoMenuPickModel': '사진을 분석할 모델을 선택해 주세요.',
+  'diet.detail.photoMenuChangeModel': '모델 바꾸기',
   'diet.detail.photoMenuNeedsPhoto': '분석할 식사 사진을 먼저 추가해 주세요.',
   'diet.detail.photoMenuChecking':
     '현재 모델에서 사진 분석이 가능한지 확인하고 있어요.',
   'diet.detail.menuMore': '메뉴 옵션',
   'diet.detail.partyCustom': '인원 직접 선택',
+  'diet.detail.partyConfirm': '완료',
   'diet.detail.removePhoto': '이 사진 빼기',
   'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',

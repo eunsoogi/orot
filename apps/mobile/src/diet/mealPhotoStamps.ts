@@ -1,69 +1,66 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import type { StoredMeal } from '@orot/storage';
-import { appLocaleTag, t } from '../i18n';
+import { appLocaleTag } from '../i18n';
 import type {
   MealPhotoNative,
   MealPhotoStampRequest,
   MealPhotoStampResult,
 } from './mealPhotoNative';
 
-/** Cache v2 draws exact per-photo capture/import values, not editable meal time. */
-export const MEAL_PHOTO_STAMP_FORMAT_VERSION = 2;
-type Photo = Pick<
-  StoredMeal['photos'][number],
-  'id' | 'capturedAt' | 'utcOffsetMinutes' | 'timeSource'
->;
+/** Version 3 stamps the persisted meal time; never reuse prior capture-time variants. */
+export const MEAL_PHOTO_STAMP_FORMAT_VERSION = 3;
+type Photo = Pick<StoredMeal['photos'][number], 'id'>;
+type MealTime = Pick<StoredMeal['meal'], 'occurredAt' | 'utcOffsetMinutes'>;
 
 export function mealPhotoStampRequest(
   photo: Photo,
+  meal: MealTime,
   locale: string = appLocaleTag(),
 ): MealPhotoStampRequest | undefined {
-  const { id, capturedAt, utcOffsetMinutes, timeSource } = photo;
+  const { id } = photo;
+  const { occurredAt, utcOffsetMinutes } = meal;
   if (
-    !/(?:Z|[+-]\d{2}:\d{2})$/u.test(capturedAt) ||
+    !/(?:Z|[+-]\d{2}:\d{2})$/u.test(occurredAt) ||
     !Number.isInteger(utcOffsetMinutes) ||
-    Math.abs(utcOffsetMinutes) > 14 * 60 ||
-    (timeSource !== 'camera' &&
-      timeSource !== 'exif' &&
-      timeSource !== 'asset' &&
-      timeSource !== 'imported')
+    Math.abs(utcOffsetMinutes) > 14 * 60
   )
     return;
-  const local = new Date(Date.parse(capturedAt) + utcOffsetMinutes * 60_000);
+  const local = new Date(Date.parse(occurredAt) + utcOffsetMinutes * 60_000);
   if (!Number.isFinite(local.getTime())) return;
   const clock = local.toISOString().slice(11, 16);
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateDisplayFormatter(locale, {
     calendar: 'gregory',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC',
   }).format(local);
-  const provenance =
-    timeSource === 'imported' ? ' · ' + t('diet.time.source.imported') : '';
-  const text = clock + '\n' + date + provenance;
-  // Versioned and source-bound at the exact saved photo; no prior format aliases this key.
+  const text = clock + '\n' + date;
   const key = JSON.stringify([
     MEAL_PHOTO_STAMP_FORMAT_VERSION,
     id,
-    capturedAt,
+    occurredAt,
     utcOffsetMinutes,
-    timeSource,
     locale,
     text,
   ]);
   return { id, text, key };
 }
 
-export function mealPhotoStampKey(photo: Photo): string | undefined {
-  return mealPhotoStampRequest(photo)?.key;
+export function mealPhotoStampKey(
+  photo: Photo,
+  meal: MealTime,
+): string | undefined {
+  return mealPhotoStampRequest(photo, meal)?.key;
 }
 
 export function stampMealPhotos(
   native: MealPhotoNative,
   photos: readonly Photo[],
+  meal: MealTime,
 ): Promise<Record<string, MealPhotoStampResult>> {
   const requests = photos.flatMap(photo => {
-    const request = mealPhotoStampRequest(photo);
+    const request = mealPhotoStampRequest(photo, meal);
     return request ? [request] : [];
   });
   return requests.length

@@ -1,7 +1,9 @@
 import type { CustomFood, MealMenuItem } from '@orot/domain';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
+import { appColors } from '../layout/appColors';
 import { AppText as Text } from '../layout/AppText';
 import type { MealFoodDestination } from './localMealFoodWrites';
 import { MealFoodDirectPanel } from './MealFoodDirectPanel';
@@ -22,7 +24,6 @@ export type MealFoodEditorPanel =
       kind: 'amount';
       item: MealMenuItem;
       destination: MealFoodDestination;
-      detail?: string;
       custom?: CustomFood;
     };
 
@@ -54,12 +55,38 @@ export function MealFoodEditorSheet({
     destination: NonNullable<MealFoodDestination>,
   ): void;
 }) {
+  const frame =
+    panel.kind === 'direct'
+      ? {
+          style: styles.screen,
+          keyboardShouldPersistTaps: 'handled' as const,
+          contentContainerStyle: styles.sheet,
+        }
+      : { style: styles.searchScreen };
+  const Frame = panel.kind === 'direct' ? ScrollView : View;
+
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      style={styles.screen}
-      contentContainerStyle={styles.sheet}
-    >
+    <Frame {...frame}>
+      <View style={styles.editorNavigation}>
+        <AppButton
+          accessibilityLabel={t(
+            fromSearch ? 'diet.food.backToResults' : 'diet.cancel',
+          )}
+          disabled={saving}
+          leadingContent={
+            <AppSymbol
+              name="chevron.backward"
+              size={15}
+              color={appColors.secondary}
+            />
+          }
+          onPress={close}
+          size="compact"
+          testID="diet-food-editor-back"
+          title={t(fromSearch ? 'diet.food.searchResults' : 'diet.cancel')}
+          variant="text"
+        />
+      </View>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -104,7 +131,6 @@ export function MealFoodEditorSheet({
         <MealFoodPortionPanel
           item={panel.item}
           partySize={partySize}
-          sourceDetail={panel.detail}
           saving={saving}
           onEditNutrition={
             panel.destination
@@ -116,13 +142,6 @@ export function MealFoodEditorSheet({
           }}
         />
       )}
-      <AppButton
-        disabled={saving}
-        onPress={close}
-        testID="diet-food-editor-back"
-        title={t(fromSearch ? 'diet.food.backToResults' : 'diet.cancel')}
-        variant="cancel"
-      />
-    </ScrollView>
+    </Frame>
   );
 }

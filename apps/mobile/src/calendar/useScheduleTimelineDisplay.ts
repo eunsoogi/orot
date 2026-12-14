@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   projectScheduleTimeline,
   type ScheduleTimelineSourceLease,
@@ -12,7 +13,7 @@ const inactive = () => false;
 const subscribeNever = () => () => undefined;
 const phaseActive = () => AppState.currentState === 'active';
 const subscribePhase = (notify: () => void) => {
-  const listener = AppState.addEventListener('change', notify);
+  const listener = subscribeToAppStateChanges(notify);
   return () => listener.remove();
 };
 

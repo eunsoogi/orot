@@ -51,7 +51,7 @@ beforeEach(async () => {
 afterEach(() => fixture.close());
 
 describe('식단 목록 내보내기', () => {
-  test('with two slots the undo leads, "내보내기" gives way and returns to the header', async () => {
+  test('with two slots undo leads the registered actions and export stays in the common dock', async () => {
     const mealId = await saveDuoMeal(fixture);
     await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 1);
     await render(
@@ -61,7 +61,7 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-    // Preserve the export hint beside the new photo action hint.
+    // Keep the existing export hint beside the photo action.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
       t('diet.addPhotoHint'),
       t('diet.export.selectHint'),
@@ -71,8 +71,12 @@ describe('식단 목록 내보내기', () => {
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete', 'diet-add']);
-    expect(screen.getByTestId('diet-export-select')).toBeVisible();
+    expect(railIds()).toEqual([
+      'diet-undo-delete',
+      'diet-add',
+      'diet-export-select',
+    ]);
+    expect(screen.queryByTestId('diet-export-select')).toBeNull();
   });
 
   test('three selection slots place Export, Delete and Cancel on the rail', async () => {
@@ -120,7 +124,7 @@ describe('식단 목록 내보내기', () => {
     );
   });
 
-  test('two rail slots keep Export and Delete, and pending undo retains the single Delete slot', async () => {
+  test('selection on a short rail keeps every action registered with safe priority', async () => {
     const mealId = await saveDuoMeal(fixture);
     await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 1);
     await render(
@@ -130,30 +134,35 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     await pressRail('diet-export-select');
-    await screen.findByTestId('diet-export-cancel');
-    expect(railIds()).toEqual(['diet-export-execute', 'diet-export-delete']);
+    expect(railIds()).toEqual([
+      'diet-export-cancel',
+      'diet-export-execute',
+      'diet-export-delete',
+    ]);
     expect(
       railActions().find(action => action.id === 'diet-export-delete')
         ?.disabled,
     ).toBe(true);
-    expect(screen.queryByTestId('diet-export-delete')).toBeNull();
-    expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
     await act(async () =>
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete', 'diet-export-delete']);
-    expect(screen.getByTestId('diet-export-execute')).toBeVisible();
-    expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
-    expect(screen.queryByTestId('diet-export-delete')).toBeNull();
-    await fireEvent.press(screen.getByTestId('diet-export-cancel'));
-    expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
+    expect(railIds()).toEqual([
+      'diet-undo-delete',
+      'diet-export-execute',
+      'diet-export-delete',
+      'diet-export-cancel',
+    ]);
+    expect(screen.queryByTestId('diet-export-execute')).toBeNull();
+    await pressRail('diet-export-cancel');
+    expect(railIds()).not.toContain('diet-export-cancel');
     expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   });
 });
 
 test.each(['left', 'right'] as const)(
-  'renders %s Duo Delete in the actual navigation dock and keeps inline undo at one slot',
+  'renders %s Duo actions in the common dock and keeps undo through resize',
   async railSide => {
     const undoMeal = await saveDuoMeal(fixture);
     const selected = await saveExportMeal(
@@ -180,26 +189,28 @@ test.each(['left', 'right'] as const)(
     );
     const view = await render(page(572));
     await screen.findByTestId('diet-meals');
-    if (railSide === 'left') {
-      expect(screen.getByTestId('diet-export-select')).toBeVisible();
-      await fireEvent.press(screen.getByTestId('diet-export-select'));
-    } else await pressRail('diet-export-select');
+    expect(screen.queryByTestId('diet-export-select')).not.toBeNull();
     const dock = () => screen.getByTestId('navigation-page-action-surface');
+    expect(dock().props.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'page:diet-add',
+        accessibilityHint: '카메라로 찍거나 앨범에서 사진을 골라요.',
+      }),
+    );
+    await pressRail('diet-export-select');
     expect(dock().props.layoutMode).toBe(railSide);
     expect(dock().props.actions).toEqual([
-      expect.objectContaining({ id: 'page:diet-export-execute' }),
-      expect.objectContaining({
-        id: 'page:diet-export-delete',
-        disabled: true,
-      }),
+      expect.objectContaining({ id: 'page:diet-export-cancel' }),
+      expect.objectContaining({ id: 'page:overflow' }),
     ]);
-    expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
-    expect(railIds()).not.toContain('diet-export-cancel');
-
+    expect(
+      railActions().find(action => action.id === 'diet-export-delete')
+        ?.disabled,
+    ).toBe(true);
     await fireEvent.press(
       screen.getByTestId(`diet-meal-card-${selected.mealId}`),
     );
-    expect(dock().props.actions[1]).toEqual(
+    expect(dock().props.actions[0]).toEqual(
       expect.objectContaining({
         id: 'page:diet-export-delete',
         disabled: false,
@@ -211,12 +222,17 @@ test.each(['left', 'right'] as const)(
     });
     await view.rerender(page(512));
     expect(dock().props.layoutMode).toBe(railSide);
-    expect(railIds()).toEqual(['diet-export-delete']);
+    expect(railIds()).toEqual([
+      'diet-export-delete',
+      'diet-undo-delete',
+      'diet-export-execute',
+      'diet-export-cancel',
+    ]);
     expect(dock().props.actions.map((item: { id: string }) => item.id)).toEqual(
-      ['page:diet-export-delete'],
+      ['page:overflow'],
     );
     expect(screen.getByTestId('diet-undo')).toBeVisible();
-    expect(screen.getByTestId('diet-export-execute')).toBeVisible();
+    expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     await fireEvent.press(screen.getByTestId('diet-undo'));
     await waitFor(async () =>
       expect(await fixture.repository.readMeal(undoMeal)).not.toBeNull(),

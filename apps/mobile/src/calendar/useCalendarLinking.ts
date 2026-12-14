@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
@@ -150,7 +150,7 @@ export function useCalendarLinking(
     const eventSubscription = bridge.addEventStoreListener(() => {
       verifyLinkedEvent(linkedAppointment).catch(() => undefined);
     });
-    const appStateSubscription = AppState.addEventListener('change', state => {
+    const appStateSubscription = subscribeToAppStateChanges(state => {
       if (state === 'active') {
         // EventKit can be unchanged after time passes, so refresh the time-derived visit filter too.
         setNow(Date.now());

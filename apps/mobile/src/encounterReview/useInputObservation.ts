@@ -1,5 +1,5 @@
+import { optionalNativeModule } from '../native/requireNativeModule';
 import { useEffect } from 'react';
-import { NativeModules } from 'react-native';
 
 type Event = 'changeText' | 'controlledCommit';
 type Observer = {
@@ -11,7 +11,9 @@ let sequence = 0;
 /** Only test products export a valid independent run. No content or candidate identity crosses this bridge. */
 function observer(): Observer | undefined {
   try {
-    const value = NativeModules.OrotEncounterInputObservation;
+    const value = optionalNativeModule<Observer>(
+      'OrotEncounterInputObservation',
+    );
     return typeof value?.run === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         value.run,

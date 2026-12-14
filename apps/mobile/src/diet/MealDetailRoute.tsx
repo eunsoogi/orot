@@ -39,9 +39,6 @@ function MealDetailEditor({ actions }: DetailProps) {
   // The detail keeps the meal it opened with, so a meal opened from this one sits above it
   // and Back comes back here (#3318).
   const [mealId] = useState(state.openMealId);
-  const [originCardCount] = useState(() =>
-    state.openMealGrid?.mealId === mealId ? state.openMealGrid.count : 1,
-  );
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
   const add = useMealDetailPhotoAdd(repository, mealId, detail);
@@ -99,12 +96,12 @@ function MealDetailEditor({ actions }: DetailProps) {
     startMealUndo(session, repository, mealId, { openMealId: null });
     await actions.onHome();
   };
-  // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
+  // The focused route owns the shared bottom dock or the current physical rail.
   const { deleteDocked, exportDocked } = useMealDetailSidebar({
     editable: Boolean(stored && mealId),
     disabled: busy,
     deleting,
-    onDelete: deleteMeal,
+    onDelete: () => deleteMeal(() => actions.ownership?.isCurrent() !== false),
     exportRail: exporter.rail,
   });
 
@@ -181,7 +178,6 @@ function MealDetailEditor({ actions }: DetailProps) {
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
       <MealDetailContent
-        originCardCount={originCardCount}
         stored={stored}
         files={files}
         detail={detail}
@@ -196,7 +192,9 @@ function MealDetailEditor({ actions }: DetailProps) {
         deleteDocked={deleteDocked}
         exportDocked={exportDocked}
         onOpenOtherMeal={openOtherMeal}
-        onDeleteMeal={deleteMeal}
+        onDeleteMeal={() =>
+          deleteMeal(() => actions.ownership?.isCurrent() !== false)
+        }
         onRemovePhoto={removePhoto}
       />
     </View>

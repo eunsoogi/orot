@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { appRadii } from '../../layout/appRadii';
 import { Platform } from 'react-native';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import type { RecordingLibraryService } from '../recordingLibraryService';
@@ -96,7 +97,6 @@ async function gesture(
 
 const deleteAction = (id: string) =>
   screen.queryByTestId(`recording-delete-${id}`);
-
 beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.useFakeTimers();
@@ -125,6 +125,7 @@ test('only a released horizontal swipe reveals Delete; even a full swipe never r
 
   expect(await gesture(first.id, -260)).toBe(true);
   expect(deleteAction(first.id)).toBeVisible();
+  expect(deleteAction(first.id)).toHaveStyle({ borderRadius: appRadii.full });
   expect(alert).not.toHaveBeenCalled();
   expect(service.deleteRecording).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();

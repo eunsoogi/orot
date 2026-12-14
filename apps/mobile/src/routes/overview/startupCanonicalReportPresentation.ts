@@ -5,6 +5,7 @@ import {
   type ReactElement,
 } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
@@ -71,7 +72,7 @@ export function possibilityHandoffKey(
 }
 
 function subscribePossibilityPhase(change: () => void) {
-  const subscription = AppState.addEventListener('change', change);
+  const subscription = subscribeToAppStateChanges(change);
   return () => subscription.remove();
 }
 const possibilityPhaseSnapshot = () => AppState.currentState;

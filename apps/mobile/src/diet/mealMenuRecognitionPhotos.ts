@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
 import type { MealPhoto } from '@orot/domain';
 
@@ -65,8 +65,9 @@ interface NativeRecognitionPhotos {
 /** Native source (`MealMenuRecognitionPhotoModule.swift`). */
 export const nativeMealMenuRecognitionPhotos: MealMenuRecognitionPhotoSource = {
   async cleanPhotos(photoIds) {
-    const module = NativeModules.MealMenuRecognitionPhotoModule as
-      NativeRecognitionPhotos | undefined;
+    const module = optionalNativeModule<NativeRecognitionPhotos>(
+      'MealMenuRecognitionPhotoModule',
+    );
     if (!module) throw new Error('Meal photo export is unavailable.');
     const value = await module.cleanRecognitionPhotos([...photoIds]);
     if (!Array.isArray(value) || value.some(item => typeof item !== 'string'))

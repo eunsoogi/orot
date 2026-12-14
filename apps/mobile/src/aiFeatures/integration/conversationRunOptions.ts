@@ -1,7 +1,9 @@
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import type { FreshConversationHistory } from './freshConversationDialogue';
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../../providers/diagnostics';
 import type { Stage } from '../../providers/diagnosticTypes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
@@ -149,11 +151,7 @@ type RagSend = (
   entry?: ConversationEntryContext,
 ) => Promise<RagConversationOutcome>;
 function receiptDiagnosticsEnabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 type ReceiptStage = Extract<Stage, `conversation_receipt_${string}`>;
 /** Native timestamps on fixed stage labels are for isolated, opt-in attempts.

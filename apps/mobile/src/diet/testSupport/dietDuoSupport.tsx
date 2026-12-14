@@ -28,8 +28,8 @@ export const duo = {
   systemBottomInset: 34,
 } as const;
 
-/** Render actual RN rail buttons for assertions about their accessible surface. */
-export function renderDuoPageActions(
+/** Mount the same React fallback buttons that consume the registered page actions. */
+export function renderDietPageActions(
   actions: readonly NavigationRouteAction[],
 ) {
   return (
@@ -38,7 +38,6 @@ export function renderDuoPageActions(
       disabled={false}
       isDarkAppearance={false}
       onPress={() => {}}
-      rail={{ top: duo.railTopInset, bottom: duo.railBottomInset }}
     />
   );
 }

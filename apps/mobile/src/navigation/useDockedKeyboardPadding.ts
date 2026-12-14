@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   createContext,
   useCallback,
@@ -7,7 +8,6 @@ import {
   useState,
 } from 'react';
 import {
-  AppState,
   Dimensions,
   Keyboard,
   TextInput,
@@ -196,7 +196,7 @@ export function useDockedKeyboardPadding(enabled = true) {
       Keyboard.addListener('keyboardDidShow', shown(false)),
       Keyboard.addListener('keyboardWillHide', hidden(true)),
       Keyboard.addListener('keyboardDidHide', hidden(false)),
-      AppState.addEventListener('change', phase => {
+      subscribeToAppStateChanges(phase => {
         clearTimeout(grace);
         returnEvents = undefined;
         if (phase !== 'active') return;

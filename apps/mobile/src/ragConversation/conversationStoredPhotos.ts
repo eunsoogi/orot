@@ -1,4 +1,8 @@
-import { NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import {
+  optionalConversationStoredPhotoModule,
+  type ConversationStoredPhotoFiles,
+} from './conversationStoredPhotoNativeModule';
 import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { storedPhotoReplyID } from '../storage/conversationStoredPhotoLinks';
@@ -17,16 +21,6 @@ type Links = {
   ): Promise<boolean>;
   listStoredPhotoReplies(): Promise<string[]>;
 };
-type NativeFiles = {
-  save(
-    reply: string,
-    session: string,
-    version: number,
-    images: readonly string[],
-  ): Promise<unknown>;
-  read(reply: string, session: string): Promise<unknown>;
-  reconcile(replies: readonly string[]): Promise<unknown>;
-};
 export type StoreDirectPhoto = (
   lease: Lease,
   reply: string,
@@ -34,10 +28,10 @@ export type StoreDirectPhoto = (
   current: Current,
 ) => Promise<boolean>;
 
-function nativeFiles(): NativeFiles | undefined {
-  const files = NativeModules.ConversationStoredPhotoModule;
+function nativeFiles(): ConversationStoredPhotoFiles | undefined {
+  const files = optionalConversationStoredPhotoModule();
   return Platform.OS === 'ios' && files?.save && files?.read && files?.reconcile
-    ? files
+    ? (files as ConversationStoredPhotoFiles)
     : undefined;
 }
 

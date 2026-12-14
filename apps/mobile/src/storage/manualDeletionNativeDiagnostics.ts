@@ -1,13 +1,14 @@
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 import type { GuardedMutationBoundary } from './guardedMutationBoundary';
 
 /** Resolve the fixed launch opt-in without using app data or enabling a capture. */
 export function manualDeletionNativeDiagnostics():
   GuardedMutationBoundary | undefined {
   try {
-    if (NativeModules.OrotProviderDiagnostics?.enabled !== true)
-      return undefined;
+    if (!readProviderDiagnosticsBridge()) return undefined;
     return (phase, outcome) => {
       try {
         providerDiagnostic(

@@ -1,12 +1,5 @@
-import { useContext } from 'react';
 import { t } from '../i18n';
-import { pageActionRailLayout } from '../navigation/navigationPageActionLayout';
-import { fitsRailAnchorSplit } from '../navigation/navigationRailAnchorLayout';
-import {
-  NavigationRootLayoutContext,
-  type NavigationRootLayout,
-} from '../navigation/navigationRootLayout';
-import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
+import { useNavigationPageRailCapacity } from '../navigation/useNavigationPageRailCapacity';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import {
@@ -29,39 +22,7 @@ export function dietUndoNavigationAction(
   };
 }
 
-/** Measure the contextual dock. Only home selection can use the existing left
- * single-stack dock; detail's split anchors and ordinary home placement stay unchanged. */
-function useDietRailCapacity(
-  rootTabs: boolean,
-  actionCount: number,
-  allowsLeftDock = false,
-): number {
-  const placement = useNavigationActionPlacement();
-  const layout: NavigationRootLayout = useContext(NavigationRootLayoutContext);
-  if (
-    placement !== 'contextual' ||
-    layout.placement !== 'right' ||
-    (layout.railSide === 'left' && !allowsLeftDock)
-  )
-    return 0;
-  const rail = pageActionRailLayout({
-    height: layout.windowHeight,
-    top: layout.railTopInset,
-    bottom: layout.railBottomInset,
-    rootTabs,
-    navigationCount: rootTabs ? 5 : 1,
-    actionCount,
-    hasContextualBack: !rootTabs,
-  });
-  return rail.fits ? rail.capacity : 0;
-}
-
-/**
- * 식단 목록 on the Duo rail: "사진 추가" in slot 0 and "내보내기" next, or "실행 취소" first
- * for the six-second undo, where "내보내기" gives way when only two fit. In selection
- * mode "내보내기" and "삭제" fit before "취소". Delete owns the last slot; on a one-slot
- * rail the existing inline undo remains available without taking that slot.
- */
+/** Both observed Duo edges use the common dock, including its More and bottom fallbacks. */
 export function useDietHomeSidebar({
   addBusy,
   onAdd,
@@ -90,32 +51,33 @@ export function useDietHomeSidebar({
   };
   const exports = homeExportActions(exportRail);
   const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
-  const capacity = useDietRailCapacity(
-    true,
-    undoActions.length + (exportRail.selecting ? 0 : 1) + exports.length,
-    exportRail.selecting,
-  );
-  const remove = exports.find(action => action.id === 'diet-export-delete');
-  const dockedUndo = exportRail.selecting && capacity === 1 ? [] : undoActions;
-  const visible =
-    exportRail.selecting && capacity - dockedUndo.length === 1 && remove
-      ? [remove]
-      : exports;
   const actions = [
-    ...dockedUndo,
+    ...undoActions,
     ...(exportRail.selecting ? [] : [add]),
-    ...visible,
-  ].slice(0, capacity);
-  const hasDock = useNavigationRouteActions(actions, capacity > 0);
-  const docked = (action: NavigationRouteAction) =>
-    hasDock && actions.includes(action);
-  const headerSelection = exportRail.selecting
-    ? exports.filter(action => !docked(action))
-    : [];
+    ...exports,
+  ];
+  const { admitted, capacity } = useNavigationPageRailCapacity({
+    rootTabs: true,
+    actionCount: actions.length,
+  });
+  const priority =
+    exportRail.selecting && capacity < actions.length
+      ? (exports.find(action => action.destructive && !action.disabled) ??
+        undoActions[0] ??
+        exports.find(action => action.id === 'diet-export-cancel'))
+      : undefined;
+  // The shared dock chooses the visible prefix, never spill actions into the list body.
+  const hasDock = useNavigationRouteActions(
+    priority
+      ? [priority, ...actions.filter(action => action !== priority)]
+      : actions,
+    admitted,
+  );
+  const headerSelection = exportRail.selecting && !hasDock ? exports : [];
   return {
     hasDock,
-    showsHeaderAdd: !exportRail.selecting && !docked(add),
-    showsHeaderExport: !exportRail.selecting && !docked(exports[0]!),
+    showsHeaderAdd: !exportRail.selecting && !hasDock,
+    showsHeaderExport: !exportRail.selecting && !hasDock,
     showsSelectionActions: headerSelection.length > 0,
     exportActions: headerSelection,
   };
@@ -129,12 +91,7 @@ export interface MealDetailExportRail {
   readonly onExport: () => void;
 }
 
-/**
- * 식사 상세 on the Duo rail: "내보내기" under Back (`railAnchor: 'top'`) and "이 식사 삭제"
- * alone at the rail end. When the rail cannot hold both apart, "내보내기" stays in the body and
- * the rail keeps only the delete. Registered before the screen's early returns, only while
- * editable.
- */
+/** Register saved-meal actions with the common dock on either rail or the bottom bar. */
 export function useMealDetailSidebar({
   editable,
   disabled,
@@ -148,12 +105,6 @@ export function useMealDetailSidebar({
   onDelete: () => Promise<unknown> | void;
   exportRail: MealDetailExportRail;
 }): { deleteDocked: boolean; exportDocked: boolean } {
-  const capacity = useDietRailCapacity(false, 1);
-  const layout = useContext(NavigationRootLayoutContext);
-  const split =
-    capacity > 0 &&
-    layout.placement === 'right' &&
-    fitsRailAnchorSplit({ layout, actionCount: 2 });
   const remove: NavigationRouteAction = {
     id: 'diet-meal-delete',
     label: t('diet.detail.delete'),
@@ -179,11 +130,8 @@ export function useMealDetailSidebar({
     busy: exportRail.busy,
     onPress: exportRail.onExport,
   };
-  const docked = useNavigationRouteActions(
-    split ? [share, remove] : [remove],
-    capacity > 0 && editable,
-  );
-  return { deleteDocked: docked, exportDocked: docked && split };
+  const docked = useNavigationRouteActions([share, remove], editable);
+  return { deleteDocked: docked, exportDocked: docked };
 }
 
 /** "이 식사 내보내기, 사진 3장", or without the count when no photo can be exported. */

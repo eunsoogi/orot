@@ -22,7 +22,7 @@ export function MealCardPhotos({
   onDragStart,
   stampForPhoto,
 }: {
-  readonly meal: {
+  readonly meal?: {
     readonly occurredAt: string;
     readonly utcOffsetMinutes: number;
   };
@@ -54,7 +54,7 @@ export function MealCardPhotos({
       )}
       overlay={
         <>
-          {!stampForPhoto ? (
+          {!stampForPhoto && meal ? (
             <MealPhotoCapsule
               style={styles.timestamp}
               testID="diet-meal-card-time"

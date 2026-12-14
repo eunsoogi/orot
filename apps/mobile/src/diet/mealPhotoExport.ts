@@ -69,15 +69,16 @@ export function planMealExport(
   const ordered = [...choices].sort((a, b) => byMealTime(a.stored, b.stored));
   for (const { stored, photoIds } of ordered) {
     missing += stored.photos.length - photoIds.length;
-    const base = mealExportFileBase(stored.meal);
+    let base: string | undefined;
     for (const id of photoIds) {
       if (items.length === MEAL_EXPORT_PHOTO_LIMIT) return { items, missing };
       const photo = stored.photos.find(candidate => candidate.id === id);
-      const request = photo && mealPhotoStampRequest(photo);
+      const request = photo && mealPhotoStampRequest(photo, stored.meal);
       if (!request) {
         missing++;
         continue;
       }
+      base ??= mealExportFileBase(stored.meal);
       const index = (used.get(base) ?? 0) + 1;
       used.set(base, index);
       items.push({ ...request, name: `${base}-${index}.jpg` });

@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   createContext,
   type ReactNode,
@@ -20,7 +20,7 @@ import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 const noAccepted = () => null;
 const noSubscription = () => () => {};
 const subscribeAppPhase = (listener: () => void) => {
-  const phase = AppState.addEventListener('change', listener);
+  const phase = subscribeToAppStateChanges(listener);
   return () => phase.remove();
 };
 const empty: readonly DirectPhotoPresentation[] = [];

@@ -1,10 +1,10 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter, Platform } from 'react-native';
 import { createHealthKitClient } from './client';
+import { optionalHealthKitNativeModule } from './healthKitNativeModule';
 import type { HealthKitNativeModule } from './types';
 
 // Keep unsupported platforms usable even when the iOS native module is absent.
-const nativeModule = NativeModules.HealthKitModule as
-  HealthKitNativeModule | undefined;
+const nativeModule = optionalHealthKitNativeModule<HealthKitNativeModule>();
 
 export const healthKit = createHealthKitClient(
   nativeModule,

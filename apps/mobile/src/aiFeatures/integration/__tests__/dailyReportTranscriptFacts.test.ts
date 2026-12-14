@@ -19,14 +19,16 @@ const item = {
 
 test('the observation line names the transcript range as a part of the recording', () => {
   const { detail, displayDetail } = dailyReportTranscriptFact(item);
-  expect(displayDetail).toBe('녹음 전사 (녹음 0:05–0:12 구간): 합성 전사 문장');
-  // Same wording as the model text, without the speaker note.
+  expect(displayDetail).toBe(
+    '녹음 전사 (녹음 5초부터 12초까지): 합성 전사 문장',
+  );
+  // Model-facing elapsed notation and the unknown-speaker note stay unchanged.
   expect(detail).toBe(
     '녹음 전사 (녹음 0:05–0:12 구간, 화자 미확인): 합성 전사 문장',
   );
 });
 
-test('past one hour the display range shows hours and the model text keeps its wording', () => {
+test('past one hour the display reads hours in words while model text stays unchanged', () => {
   const { detail, displayDetail } = dailyReportTranscriptFact({
     ...item,
     record: {
@@ -35,7 +37,7 @@ test('past one hour the display range shows hours and the model text keeps its w
     },
   } as TranscriptValue);
   expect(displayDetail).toBe(
-    '녹음 전사 (녹음 1:01:01–1:02:05 구간): 합성 전사 문장',
+    '녹음 전사 (녹음 1시간 1분 1초부터 1시간 2분 5초까지): 합성 전사 문장',
   );
   expect(detail).toBe(
     '녹음 전사 (녹음 61:01–62:05 구간, 화자 미확인): 합성 전사 문장',

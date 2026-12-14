@@ -12,13 +12,14 @@ const photo = {
   capturedAt: '2026-12-07T04:00:00.000Z',
   utcOffsetMinutes: 540,
 };
+const meal = { occurredAt: '2026-12-07T09:30:00.000Z', utcOffsetMinutes: 540 };
 const original = {
   display: 'file:///synthetic-original.jpg',
   thumbnail: 'file:///synthetic-thumbnail.jpg',
 };
 const stamp = {
   status: 'ready' as const,
-  stamped: 'file:///synthetic-capture-v2.jpg',
+  stamped: 'file:///synthetic-meal-v3.jpg',
 };
 const state = (result: MealPhotoStamps['results']): MealPhotoStamps => ({
   results: result,
@@ -31,22 +32,29 @@ test('uses only the exact current photo receipt, retaining explicit pending or f
   const display = (
     given: MealPhotoStamps | undefined,
   ): MealPhotoDisplayStamp | undefined =>
-    mealPhotoPresentationStamp(photo, given, original);
+    mealPhotoPresentationStamp(photo, meal, given, original);
   expect(display(undefined)).toEqual({ status: 'preparing' });
   expect(display(state({ retired: stamp }))).toEqual({ status: 'failed' });
   expect(display(state({ [photo.id]: stamp }))).toBe(stamp);
   expect(display({ ...state(null), pending: false, failed: true })).toEqual({
     status: 'failed',
   });
-  expect(mealPhotoPresentationStamp(photo, undefined, undefined)).toEqual({
-    status: 'missing',
-  });
+  expect(mealPhotoPresentationStamp(photo, meal, undefined, undefined)).toEqual(
+    {
+      status: 'missing',
+    },
+  );
 });
 
 test('declines an untrusted time and distinguishes imported time plus the stored offset', () => {
   const unknown = { ...photo, capturedAt: 'not-a-timestamp' };
   expect(
-    mealPhotoPresentationStamp(unknown, undefined, original),
+    mealPhotoPresentationStamp(
+      photo,
+      { ...meal, occurredAt: '' },
+      undefined,
+      original,
+    ),
   ).toBeUndefined();
   expect(formatMealPhotoTime(unknown)).toBeNull();
   expect(formatMealPhotoTime(photo)).toMatch(/사진 촬영 시각.*UTC\+09:00/);

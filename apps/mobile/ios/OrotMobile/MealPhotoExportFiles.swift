@@ -47,7 +47,7 @@ enum MealPhotoExportFiles {
             throw MealPhotoExportFailure.invalidName
         }
         let directory = try folder.begin()
-        do {
+        return try withCopyFailureCleanup(directory) {
             var files: [URL] = []
             for (source, name) in sources {
                 if let request {
@@ -62,9 +62,21 @@ enum MealPhotoExportFiles {
                 try throwIfCancelled(request)
             }
             return (directory, files)
-        } catch {
-            try finish(directory)
-            throw error
+        }
+    }
+
+    /// Roll back a failed copy without replacing the error reported by that operation.
+    static func withCopyFailureCleanup<T>(_ directory: URL, operation: () throws -> T) throws -> T {
+        do {
+            return try operation()
+        } catch let copyError {
+            do {
+                try finish(directory)
+            } catch {
+                // Finish already abandoned the directory. Do not log errors that can contain private paths.
+                NSLog("Meal photo export cleanup failed; the next export will retry removal.")
+            }
+            throw copyError
         }
     }
 
@@ -77,6 +89,13 @@ enum MealPhotoExportFiles {
             folder.abandon(directory)
             throw error
         }
+    }
+
+    /// Preserve the share sheet's outcome when removal fails. Finish releases the
+    /// slot, and the next export sweeps any directory still on disk.
+    static func finishAfterPresentation(_ directory: URL) -> Bool {
+        try? finish(directory)
+        return true
     }
 
     /// Bind all asynchronous phases to one request; a later request cannot revive an earlier one.

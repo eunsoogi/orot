@@ -47,7 +47,7 @@ async function traced(card: string) {
 
 /** #3150 (QA B2): the Visit card logs its screen commit under the read's
  * trace, so the log shows what the card actually displayed. */
-test.each(['sql', 'decode', 'shown'] as const)(
+test.each(['sql', 'decode', 'unsupported', 'shown'] as const)(
   'Visit questions commit to the screen: %s',
   async mode => {
     const previous = AppState.currentState;
@@ -59,7 +59,12 @@ test.each(['sql', 'decode', 'shown'] as const)(
       await f.save();
       if (mode === 'decode')
         await f.database.execute(
-          "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.legacyField', 1)",
+          "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.priority', 'synthetic-invalid-priority')",
+        );
+      if (mode === 'unsupported')
+        await f.database.execute(
+          "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.syntheticFutureField', ?)",
+          ['synthetic-value-not-for-diagnostics'],
         );
       const { database } = overviewTraceDatabase(
         f.database,
@@ -83,6 +88,12 @@ test.each(['sql', 'decode', 'shown'] as const)(
       } else if (mode === 'decode') {
         expect(log).toMatch(/ p=decode r=reject s=invalid_question\b/);
         expect(log).toMatch(/ p=commit r=unavailable$/m);
+      } else if (mode === 'unsupported') {
+        expect(screen.queryByText(f.question.questionText)).toBeNull();
+        expect(log).toMatch(/ p=decode r=reject s=unsupported_structure\b/);
+        expect(log).toMatch(/ p=commit r=unavailable$/m);
+        expect(log).not.toContain('syntheticFutureField');
+        expect(log).not.toContain('synthetic-value-not-for-diagnostics');
       } else expect(log).toMatch(/ p=commit r=shown$/m);
     } finally {
       await view?.unmount();
