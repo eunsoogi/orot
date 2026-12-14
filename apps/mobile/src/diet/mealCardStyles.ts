@@ -63,6 +63,7 @@ export const mealCardStyles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
+    minWidth: 0,
     gap: appSpacing.sm,
   },
   // Only the interactive list can show this overlay, but reserve its lane
@@ -80,6 +81,7 @@ export const mealCardStyles = StyleSheet.create({
     borderRadius: appRadii.full,
     paddingHorizontal: appSpacing.sm,
     paddingVertical: appSpacing.micro,
+    maxWidth: '100%',
   },
   partyText: {
     color: appColors.primaryText,
@@ -88,6 +90,8 @@ export const mealCardStyles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
   chip: {
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: appColors.background,
     borderRadius: appRadii.full,
     maxWidth: '100%',

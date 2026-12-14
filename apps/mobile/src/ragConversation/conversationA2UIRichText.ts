@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import type { ConversationA2UINode } from './conversationA2UI';
 import {
@@ -92,23 +93,11 @@ export function withConversationA2UIRichText(
     taskVersion: '40',
     createResultSchema(input) {
       const schema = base.createResultSchema!(input);
-      if (!allowsOrdinaryA2UI(input) || !isObject(schema.properties))
-        return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description.replace('no markup, URLs', 'no URLs') +
-              instruction,
-          },
-        },
-      };
+      if (!allowsOrdinaryA2UI(input)) return schema;
+      return describeConversationA2UIFrames(
+        schema,
+        current => current.replace('no markup, URLs', 'no URLs') + instruction,
+      );
     },
     validateResult(value, input) {
       const result = base.validateResult(value, input);
