@@ -1,5 +1,8 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
-import { compactOrdinaryConversationTask } from '../compactOrdinaryConversation';
+import {
+  compactOrdinaryConversationTask,
+  freshCompactOrdinaryConversationTask,
+} from '../compactOrdinaryConversation';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 import { isObject } from '../taskHistory';
@@ -74,4 +77,21 @@ test('stages only whole recent dialogue and labels an omitted prefix', () => {
     ],
     priorDialogueOmitted: true,
   });
+});
+
+test('restore keeps v74 separate from the fresh compact policy', () => {
+  expect(compactOrdinaryConversationTask.taskVersion).toBe('74');
+  expect(freshCompactOrdinaryConversationTask.taskVersion).toBe('76');
+  expect(compactOrdinaryConversationTask.systemPrompt).not.toContain(
+    'without comparing the sources or questioning record validity',
+  );
+  expect(freshCompactOrdinaryConversationTask.systemPrompt).toContain(
+    'without comparing the sources or questioning record validity',
+  );
+  expect(restoreConversationTask(freshCompactOrdinaryConversationTask)).toBe(
+    freshCompactOrdinaryConversationTask,
+  );
+  expect(withoutFrameGuidance(freshCompactOrdinaryConversationTask)).toEqual(
+    withoutFrameGuidance(compactOrdinaryConversationTask),
+  );
 });

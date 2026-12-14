@@ -1,3 +1,4 @@
+import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
 import {
   QUESTION_DECISION_RELEVANCE_REASON,
   clarificationQuestionsForContext,
@@ -126,7 +127,7 @@ export function createVisitQuestionTaskResponder() {
         asQuestionObject(value)?.status === 'suggestions'
       );
     },
-    systemPrompt: visitQuestionSystemPrompt,
+    systemPrompt: `${visitQuestionSystemPrompt} ${observedRecordAnswerPolicy}`,
     resultSchema: visitQuestionResultSchema,
     /** Streams only evidence-supported, clinically safe copy without exposing the evidence envelope. */
     projectStreamedText(rawOutput: string, input: VisitQuestionResponderInput) {
