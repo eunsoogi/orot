@@ -8,7 +8,6 @@ import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';
 export { extractTranscriptRecap } from './recap/extract';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
-export { runOrdinaryLocalTextGraph } from './langchain/ordinaryLocalTextGraph';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
