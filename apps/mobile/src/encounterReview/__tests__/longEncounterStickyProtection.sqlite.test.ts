@@ -129,24 +129,20 @@ test('missed native revocation inside the save transaction rolls back an approve
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
     const runTransaction = f.repository.transaction.bind(f.repository);
-    jest
-      .spyOn(f.repository, 'transaction')
-      .mockImplementationOnce(work =>
-        runTransaction((writer, sql) =>
-          work(
-            {
-              ...writer,
-              putSyncCheckpoint: async checkpoint => {
-                await writer.putSyncCheckpoint(checkpoint);
-                f.setProtectionGeneration(
-                  '2686cef9-2adf-48e6-b055-c2a1777ba952',
-                );
-              },
+    jest.spyOn(f.repository, 'transaction').mockImplementationOnce(work =>
+      runTransaction((writer, sql) =>
+        work(
+          {
+            ...writer,
+            putSyncCheckpoint: async checkpoint => {
+              await writer.putSyncCheckpoint(checkpoint);
+              f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
             },
-            sql,
-          ),
+          },
+          sql,
         ),
-      );
+      ),
+    );
     await f.controller.decide('approve');
     expect(f.controller.state.status).toBe('unavailable');
     expect(f.controller.state.pending).toBeUndefined();
