@@ -55,10 +55,12 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
       const texts = generated.map(item => item.text);
       const roles = generated.map(item => item.focus);
       const follow = generated.filter(item => item.focus === 'follow_up');
-      if (day === 'mixed' || day === 'comparableWithoutHistory')
-        expect(follow.length).toBeGreaterThanOrEqual(1);
+      if (day === 'mixed') expect(follow.length).toBeGreaterThanOrEqual(1);
       expect(follow.length).toBeLessThanOrEqual(3);
       const all = texts.join(' ');
+      expect(all).not.toMatch(
+        /측정 상황이 함께|실제보다 짧게|빠진 구간이 없는지|기록이 부족/,
+      );
       expect(all).not.toMatch(/정상이에요|건강해요|용량을 늘|용량을 줄/);
       if (day === 'mixed') {
         expect(roles.slice(0, 3)).toEqual(['takeaway', 'change', 'change']);
@@ -77,8 +79,8 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
         expect(all).not.toMatch(/[a-z]+_[a-z]+/);
         expect(roles).toEqual(['takeaway']);
       } else if (day === 'comparableWithoutHistory') {
-        expect(texts[0]).toContain('최근 체중 기록이 부족해요');
-        expect(roles).toEqual(['takeaway', 'gap', 'follow_up']);
+        expect(texts[0]).toContain('체중');
+        expect(roles).toEqual(['takeaway']);
       } else {
         expect(roles).toEqual(['takeaway']);
         expect(texts[0]).toContain('기록된 수면 시간은 4시간 12분');
