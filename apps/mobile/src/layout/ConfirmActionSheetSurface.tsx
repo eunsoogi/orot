@@ -4,9 +4,9 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { MeasuredModalGeometry } from '../layout/MeasuredModalRail';
-import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
+import { MeasuredModalGeometry } from './MeasuredModalRail';
+import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
@@ -17,9 +17,9 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
 } from '../navigation/navigationRootLayout';
-import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
+import { usePhotoViewerRail } from './usePhotoViewerRail';
 
-export type DietConfirmSheetAction = {
+export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
   readonly label: string;
   readonly testID: string;
@@ -27,8 +27,8 @@ export type DietConfirmSheetAction = {
 
 type Props = {
   readonly children: ReactNode;
-  readonly cancel: DietConfirmSheetAction;
-  readonly confirm: DietConfirmSheetAction;
+  readonly cancel: ConfirmActionSheetAction;
+  readonly confirm: ConfirmActionSheetAction;
   readonly confirmDisabled: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
@@ -36,16 +36,16 @@ type Props = {
   readonly windowTestID: string;
 };
 
-/** Titleless Diet editors share one measured physical rail or compact dock. */
-export function DietConfirmSheetSurface(props: Props) {
+/** Titleless editing sheets share one measured physical rail or compact dock. */
+export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
-      <DietConfirmSheetBody {...props} />
+      <ConfirmActionSheetBody {...props} />
     </MeasuredModalGeometry>
   );
 }
 
-function DietConfirmSheetBody({
+function ConfirmActionSheetBody({
   children,
   cancel,
   confirm,

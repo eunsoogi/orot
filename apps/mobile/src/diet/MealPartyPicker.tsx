@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { DietConfirmSheetSurface } from './DietConfirmSheetSurface';
+import { ConfirmActionSheetSurface } from '../layout/ConfirmActionSheetSurface';
 import { NativeDietWheel } from './NativeDietWheel';
 import { partyLabel } from './dietFormat';
 
@@ -49,7 +49,7 @@ export function MealPartyPicker({
       onRequestClose={cancel}
       presentationStyle={fullWindow ? 'fullScreen' : 'pageSheet'}
     >
-      <DietConfirmSheetSurface
+      <ConfirmActionSheetSurface
         cancel={{
           id: 'page:cancel-meal-party',
           label: t('diet.cancel'),
@@ -89,7 +89,7 @@ export function MealPartyPicker({
             />
           </View>
         </View>
-      </DietConfirmSheetSurface>
+      </ConfirmActionSheetSurface>
     </NavigationModal>
   );
 }

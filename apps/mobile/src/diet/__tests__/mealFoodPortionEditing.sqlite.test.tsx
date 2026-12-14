@@ -217,7 +217,7 @@ test('returning from direct nutrition retains the search query and filter withou
   await fireEvent.press(screen.getByRole('tab', { name: '내 음식' }));
   await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
   expect(screen.queryByTestId('diet-food-search-input')).not.toBeVisible();
-  await pressFoodBack('diet-food-editor-back');
+  await dismissFoodEditor('diet-food-editor-back', true);
   expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
     '국수',
   );
@@ -226,19 +226,20 @@ test('returning from direct nutrition retains the search query and filter withou
     [],
   );
 });
-async function pressFoodBack(id: string) {
-  expect(mockBackSymbols.get(id)).toBe('chevron.backward');
+async function dismissFoodEditor(id: string, back = false) {
+  const action = back ? navigationText.back : navigationText.close;
+  expect(mockBackSymbols.get(id)).toBe(back ? 'chevron.backward' : 'xmark');
   await fireEvent.press(
     screen.getByRole('button', {
-      name: navigationText.back.accessibilityLabel,
+      name: action.accessibilityLabel,
     }),
   );
 }
 
-test('search root and standalone editing both return to the meal using Back', async () => {
+test('search root and standalone editing both return to the meal using Close', async () => {
   await seedEditor([tea]);
   await fireEvent.press(screen.getByTestId('diet-meal-food-search'));
-  await pressFoodBack('diet-food-search-close');
+  await dismissFoodEditor('diet-food-search-close');
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
   await pressFoodBack('diet-food-editor-back');
   expect(screen.getByTestId('diet-meal-food-search')).toBeVisible();

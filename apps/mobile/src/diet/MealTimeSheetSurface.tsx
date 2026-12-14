@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
-import { DietConfirmSheetSurface } from './DietConfirmSheetSurface';
+import { ConfirmActionSheetSurface } from '../layout/ConfirmActionSheetSurface';
 
 type Props = {
   readonly children: ReactNode;
@@ -16,7 +16,7 @@ export function MealTimeSheetSurface({
   saveDisabled,
 }: Props) {
   return (
-    <DietConfirmSheetSurface
+    <ConfirmActionSheetSurface
       cancel={{
         id: 'page:cancel-meal-time',
         label: t('diet.cancel'),
@@ -34,6 +34,6 @@ export function MealTimeSheetSurface({
       windowTestID="diet-meal-time-window"
     >
       {children}
-    </DietConfirmSheetSurface>
+    </ConfirmActionSheetSurface>
   );
 }
