@@ -13,7 +13,10 @@ const { tmpdir } = require('node:os') as { tmpdir(): string };
  * a fresh helper-owned directory and can never alias another test's database.
  * Keep the callback's SQL/transactions awaited before returning. */
 export async function withMigratedDatabase<T>(
-  use: (fixture: { database: SqlDatabase; filename: string }) => Promise<T>,
+  runFixture: (fixture: {
+    database: SqlDatabase;
+    filename: string;
+  }) => Promise<T>,
   options: {
     file?: boolean;
     transaction?: 'immediate' | 'deferred';
@@ -27,7 +30,7 @@ export async function withMigratedDatabase<T>(
     const opened = openSqliteTestDatabase(filename, options.transaction);
     try {
       await runMigrations(opened.database);
-      return await use({ database: opened.database, filename });
+      return await runFixture({ database: opened.database, filename });
     } finally {
       opened.close();
     }
