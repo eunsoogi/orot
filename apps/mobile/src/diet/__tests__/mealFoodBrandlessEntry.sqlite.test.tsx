@@ -43,8 +43,11 @@ test('brandless direct entry stays ahead of results and persists real unknowns t
   await runMigrations(database);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
   jest.mocked(openBundledNutritionReference).mockResolvedValue({
+    dataVersion: 'synthetic',
+    indexMode: 'none',
+    readOrigin: async () => null,
     search: publicSearch,
-  } as Awaited<ReturnType<typeof openBundledNutritionReference>>);
+  });
   try {
     const id = 'synthetic-brandless-meal';
     const editor = await seedMealFoodPortionEditor(database, id, []);
