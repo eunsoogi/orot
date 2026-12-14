@@ -52,26 +52,83 @@ enum AppleNativeToolTrace {
 
     // Host lifecycle tests exercise injected producers, not SDK token measurement.
     #if canImport(FoundationModels) && !OROT_HOST_SWIFT_TESTS && !(OROT_TESTS && targetEnvironment(simulator))
-        /// Opt-in numeric measurements distinguish input pressure from model execution.
-        /// No request, evidence, schema text or native error is written to the console.
+        /// Measure only the four SDK inputs actually used by this invocation. The guided
+        /// compatibility envelope is not another input once the native tool route is selected.
         @available(iOS 26.4, macOS 26.4, *)
-        static func context(prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?) async {
-            guard ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS") else { return }
-            do {
-                let model = SystemLanguageModel.default
-                let promptTokens = try await model.tokenCount(for: Prompt(prompt))
-                let instructionTokens = try await model.tokenCount(for: Instructions(instructions))
-                let toolTokens = try await model.tokenCount(for: tools)
-                let schemaTokens: Int = if let schema {
-                    try await model.tokenCount(for: schema)
-                } else {
-                    0
-                }
-                NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple context_capacity=%d prompt_tokens=%d instruction_tokens=%d tool_tokens=%d schema_tokens=%d",
-                      model.contextSize, promptTokens, instructionTokens, toolTokens, schemaTokens)
-            } catch {
-                NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=context_measurement_unavailable")
+        private static func measureContext(
+            prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?
+        ) async throws -> (capacity: Int, prompt: Int, instructions: Int, tools: Int, schema: Int) {
+            let model = SystemLanguageModel.default
+            let promptTokens = try await model.tokenCount(for: Prompt(prompt))
+            let instructionTokens = try await model.tokenCount(for: Instructions(instructions))
+            let toolTokens = try await model.tokenCount(for: tools)
+            let schemaTokens: Int = if let schema { try await model.tokenCount(for: schema) } else { 0 }
+            return (model.contextSize, promptTokens, instructionTokens, toolTokens, schemaTokens)
+        }
+
+        /// Admission shares the exact structured/plain SDK formatting used for response.
+        @available(iOS 26.0, macOS 26.0, *)
+        static func requireAnalysisFit(
+            _ request: [String: Any], prompt: String, instructions: String, schema: GenerationSchema?
+        ) async throws {
+            guard let window = request["analysisContextWindow"] as? Int else { return }
+            guard #available(iOS 26.4, macOS 26.4, *), request["modelRoute"] == nil, request["profile"] == nil else {
+                throw appleContextLimitFailure()
             }
+            _ = try await context(
+                prompt: prompt, instructions: instructions, tools: [], schema: schema,
+                analysisWindow: window, outputLimit: request["maxOutputTokens"] as? Int,
+            )
+        }
+
+        /// Use the selected local SDK to certify admission for an explicitly budgeted
+        /// analysis. Ordinary requests keep their former diagnostics-only behavior.
+        @available(iOS 26.4, macOS 26.4, *)
+        static func context(
+            prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?,
+            analysisWindow: Int? = nil, outputLimit: Int? = nil
+        ) async throws -> Int? {
+            let diagnostic = ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS")
+            guard analysisWindow != nil || diagnostic else { return nil }
+            let usage: (capacity: Int, prompt: Int, instructions: Int, tools: Int, schema: Int)
+            do {
+                usage = try await measureContext(prompt: prompt, instructions: instructions, tools: tools, schema: schema)
+            } catch {
+                try Task.checkCancellation()
+                if analysisWindow != nil {
+                    throw appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "The selected model context could not be measured.", "unavailable")
+                }
+                if diagnostic { NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=context_measurement_unavailable") }
+                return nil
+            }
+            try Task.checkCancellation()
+            var callbackRoom: Int?
+            if let analysisWindow {
+                guard let outputLimit, (1 ... 8192).contains(analysisWindow), (1 ... analysisWindow).contains(outputLimit)
+                else { throw appleContextLimitFailure() }
+                let occupied = usage.prompt + usage.instructions + usage.tools + usage.schema + outputLimit + 256
+                let room = min(usage.capacity, analysisWindow) - occupied
+                guard room >= 0 else { throw appleContextLimitFailure() }
+                callbackRoom = room
+            }
+            if diagnostic {
+                NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple context_capacity=%d prompt_tokens=%d instruction_tokens=%d tool_tokens=%d schema_tokens=%d",
+                      usage.capacity, usage.prompt, usage.instructions, usage.tools, usage.schema)
+            }
+            return callbackRoom
+        }
+
+        /// Count the original callback's exact JSON text before feeding it to its held SDK session.
+        @available(iOS 26.4, macOS 26.4, *)
+        static func requireCallbackFit(_ text: String, room: Int) async throws {
+            let tokens: Int
+            do { tokens = try await SystemLanguageModel.default.tokenCount(for: Prompt(text)) }
+            catch {
+                try Task.checkCancellation()
+                throw appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "The selected model callback could not be measured.", "unavailable")
+            }
+            try Task.checkCancellation()
+            guard tokens <= room else { throw appleContextLimitFailure() }
         }
     #endif
 

@@ -64,14 +64,18 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       return nativeModule.getAvailability();
     },
 
-    async generate(request, requestId) {
+    async generate(request, requestId, analysisContextWindow) {
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
       if (daily === null) throw bridgeUnavailable();
       const page = takeAppleEncounterPage(request);
       if (page === null || (page && daily)) throw bridgeUnavailable();
       if (page) {
-        if (!nativeModule.generateEncounterPage) throw bridgeUnavailable();
+        if (
+          analysisContextWindow !== undefined ||
+          !nativeModule.generateEncounterPage
+        )
+          throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
           serializeAppleRequest(request),
           requestId,
@@ -79,21 +83,20 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
           page.index,
         );
       }
+      const wire = serializeAppleRequest(request, analysisContextWindow);
       if (daily) {
         if (dailyAppleProtection() !== daily.dailyProtection)
           throw bridgeUnavailable();
-        return nativeModule.generate(
-          { ...serializeAppleRequest(request), ...daily },
-          requestId,
-        );
+        return nativeModule.generate({ ...wire, ...daily }, requestId);
       }
-      return nativeModule.generate(serializeAppleRequest(request), requestId);
+      return nativeModule.generate(wire, requestId);
     },
 
-    stream(request, requestId) {
+    stream(request, requestId, analysisContextWindow) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
-        return createNativeStream(serializeAppleRequest(request), requestId);
+        const wire = serializeAppleRequest(request, analysisContextWindow);
+        return createNativeStream(wire, requestId);
       } catch (error) {
         return singleError(error);
       }

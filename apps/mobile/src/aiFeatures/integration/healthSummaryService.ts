@@ -163,7 +163,7 @@ export function createHealthSummaryService(input: {
       if (outcome.status !== 'workflow')
         return { failure: { status: 'failure', kind: 'retrieval_failed' } };
       if (outcome.result.status !== 'result') {
-        const failure = failureFromWorkflow(outcome.result);
+        const failure = failureFromWorkflow(outcome.result, 'report');
         return {
           failure:
             retrievalFailed() &&

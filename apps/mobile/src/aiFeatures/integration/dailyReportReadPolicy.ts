@@ -125,9 +125,16 @@ export async function projectDailyRead(
   groups: Groups,
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   signal: AbortSignal,
+  initialFactText?: string,
 ): Promise<
   | { index: number; text: string }
   | { index: number; text: string; kind: string; sourceCount: number }
+  | {
+      index: number;
+      kind: string;
+      sourceCount: number;
+      matchesInitialFact: true;
+    }
   | undefined
 > {
   const values = [
@@ -172,7 +179,12 @@ export async function projectDailyRead(
   if (!item?.text.trim() || utf8ByteLength(item.text) > maxSupplementBytes)
     return;
   const kind = fresh.values[members[0]!]!.kind;
-  return { index, text: item.text, kind, sourceCount: members.length };
+  const key = { index, kind, sourceCount: members.length };
+  // The initial request already carries this exact redacted text under this
+  // index. Reproof and redaction still run anew before confirming equality.
+  return item.text === initialFactText
+    ? { ...key, matchesInitialFact: true }
+    : { ...key, text: item.text };
 }
 
 export function requestedIndex(value: unknown) {

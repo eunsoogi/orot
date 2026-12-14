@@ -1,3 +1,4 @@
+import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
@@ -110,6 +111,9 @@ export function bindDailyReportLocalDocumentTool(input: {
     signal: AbortSignal,
     reprove: () => Promise<boolean>,
   ) => {
+    // Account for the current tool schema and the accumulated callback history.
+    if (!owns(signal)) return;
+    assertDailyAnalysisContext(request, selected);
     const stamp = stableJson(request);
     const current = () => owns(signal) && stableJson(request) === stamp;
     let sampled = false;
@@ -216,14 +220,21 @@ export function bindDailyReportLocalDocumentTool(input: {
                 return !!renewed && matches(renewed);
               },
             )
-          : await projectDailyRead(read, fresh, groups, input.data, signal);
+          : await projectDailyRead(
+              read,
+              fresh,
+              groups,
+              input.data,
+              signal,
+              facts[read.index]?.text,
+            );
         if (!item || !owns(signal)) return;
         messages = [
           ...messages,
           { role: 'assistant', content: '', toolCalls: [accepted] },
           { role: 'tool', toolCallId: accepted.id, result: { items: [item] } },
         ];
-        if (base && read.span)
+        if (base && read.span && 'text' in item)
           evidence = evidence.map((fact, i) =>
             i === read.index
               ? { ...fact, text: fact.text + '\n' + item.text }

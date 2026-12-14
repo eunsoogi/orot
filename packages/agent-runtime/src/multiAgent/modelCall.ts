@@ -1,3 +1,4 @@
+import { nativeAnalysisWindow } from './analysisContextBudget';
 import { observeChatGPTPromptCache } from './chatGPTPromptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
 import { observeModelStage, type ModelStageObserver } from './modelStageDiagnostics';
@@ -56,6 +57,7 @@ async function collectStream(
   request: LanguageModelRequest,
   signal: AbortSignal,
   onTextEvent?: ModelTextObserver,
+  analysisContextWindow?: number,
 ): Promise<ProviderCallOutcome> {
   let providerStop: ProviderStopObservation = 'underlying_call_unconfirmed';
   const operation = invokeProductionRequest(
@@ -74,6 +76,7 @@ async function collectStream(
       providerStop = 'iterator_return_requested';
     },
     onTextEvent?.projectOwnedTransport,
+    analysisContextWindow,
   );
   const result = await observeAdapter(operation, signal);
   return result.status === 'cancelled' ? { ...result, providerStop } : result;
@@ -141,7 +144,13 @@ export async function callModel(
   onTextEvent?: ModelTextObserver,
   onModelStage?: ModelStageObserver,
 ): Promise<ModelCallOutcome> {
-  const authorization = await authorizeModelCall(request, execution, consent, signal);
+  const authorization = await authorizeModelCall(
+    request,
+    execution,
+    consent,
+    signal,
+    provider.capabilities.contextWindowTokens,
+  );
   if (authorization.status !== 'authorized') return authorization;
   return dispatchAuthorizedModelCall(
     provider,
@@ -181,6 +190,7 @@ export async function dispatchAuthorizedModelCall(
     (listener) => authorization.subscribeInvalidation(listener),
   );
   return observeModelStage(onModelStage, 'provider_wait', async (): Promise<ModelCallOutcome> => {
+    const analysisContextWindow = nativeAnalysisWindow(execution);
     const guided = request.responseFormat !== undefined || Boolean(request.tools?.length);
     const canStreamGuidedResponse =
       provider.capabilities.structuredOutputStreaming !== false &&
@@ -193,7 +203,13 @@ export async function dispatchAuthorizedModelCall(
       const startedAt = Date.now();
       let result: ProviderCallOutcome;
       try {
-        result = await collectStream(guarded.provider, request, executionSignal, onTextEvent);
+        result = await collectStream(
+          guarded.provider,
+          request,
+          executionSignal,
+          onTextEvent,
+          analysisContextWindow,
+        );
       } catch {
         result = { status: 'unavailable', errorCode: 'internal_error' };
       }
@@ -207,7 +223,16 @@ export async function dispatchAuthorizedModelCall(
     let result: ProviderCallOutcome;
     try {
       result = await observeAdapter(
-        invokeProductionRequest(guarded.provider, request, executionSignal),
+        invokeProductionRequest(
+          guarded.provider,
+          request,
+          executionSignal,
+          false,
+          undefined,
+          undefined,
+          undefined,
+          analysisContextWindow,
+        ),
         executionSignal,
       );
     } catch {

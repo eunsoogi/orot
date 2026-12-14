@@ -198,7 +198,8 @@ function requestControls(
 ) {
   const supported = provider.capabilities.requestControls ?? [];
   return {
-    ...(supported.includes('maxOutputTokens') && budget.executionLimits !== 'unbounded'
+    ...(supported.includes('maxOutputTokens') &&
+    (budget.executionLimits !== 'unbounded' || budget.contextProfile === 'analysis_8k')
       ? { maxOutputTokens: budget.maxOutputTokens }
       : {}),
     ...(supported.includes('temperature') ? { temperature } : {}),

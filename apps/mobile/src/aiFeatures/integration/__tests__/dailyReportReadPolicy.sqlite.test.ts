@@ -3,7 +3,11 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
-import { dailyReadAt, dailyReadPolicy } from '../dailyReportReadPolicy';
+import {
+  dailyReadAt,
+  dailyReadPolicy,
+  projectDailyRead,
+} from '../dailyReportReadPolicy';
 import { prepareReportDatabase } from '../testSupport/dailyReportFailureStageFixtures';
 
 const calendar = createDailyReportCalendarWindow({
@@ -79,6 +83,40 @@ test.each([
             : [0],
       ),
     ).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});
+
+test('re-proves the exact indexed fact without replaying identical redacted text', async () => {
+  if (calendar.status !== 'ready') throw new Error('Missing calendar.');
+  const db = openSqliteTestDatabase(':memory:');
+  try {
+    await prepareReportDatabase(db.database);
+    const { context: day } = calendar;
+    const snapshot = await readDailyReportSnapshot(db.database, day, {});
+    const groups = [[0]];
+    const read = dailyReadAt(snapshot, groups, day, 0);
+    if (!read) throw new Error('Missing synthetic observation.');
+    const signal = new AbortController().signal;
+    const findIdentifiers = jest.fn(async () => []);
+    const data = { findIdentifiers };
+    const full = await projectDailyRead(read, snapshot, groups, data, signal);
+    if (!full || !('text' in full))
+      throw new Error('Missing observation text.');
+    expect(full.text.length).toBeGreaterThan(0);
+    expect(
+      await projectDailyRead(read, snapshot, groups, data, signal, full.text),
+    ).toEqual({
+      index: 0,
+      kind: 'health_observation',
+      sourceCount: 1,
+      matchesInitialFact: true,
+    });
+    expect(
+      await projectDailyRead(read, snapshot, groups, data, signal, 'different'),
+    ).toEqual(full);
+    expect(findIdentifiers).toHaveBeenCalledTimes(3);
   } finally {
     db.close();
   }

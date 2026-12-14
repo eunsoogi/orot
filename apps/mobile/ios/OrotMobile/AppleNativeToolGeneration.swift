@@ -23,6 +23,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     private var watchdog: DispatchWorkItem?
     private var call: Response?
     private var terminalError: Error?
+    private var analysisCallbackCheck: ((String) async throws -> Void)?
     private let timeoutSeconds: TimeInterval?
     // Keeps production scheduling on Dispatch while letting lifecycle tests advance deadlines virtually.
     private let watchdogScheduler: WatchdogScheduler
@@ -115,6 +116,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     func consume(call expected: Response, result: Any) async throws {
         let data = try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed, .sortedKeys])
         guard let text = String(data: data, encoding: .utf8) else { throw Self.failure("Invalid tool result encoding.") }
+        if let check = try callbackCheck(for: expected) { try await check(text) }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 lock.lock()
@@ -131,6 +133,23 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
                 callback.resume(returning: text)
             }
         } onCancel: { self.cancel(CancellationError()) }
+    }
+
+    /// After measuring, keep only admission for this generation's single callback, not content.
+    func bindAnalysisCallbackCheck(_ check: @escaping (String) async throws -> Void) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !Task.isCancelled, admitted(), phase == .generating, analysisCallbackCheck == nil else { return false }
+        analysisCallbackCheck = check
+        return true
+    }
+
+    private func callbackCheck(for expected: Response) throws -> ((String) async throws -> Void)? {
+        lock.lock(); defer { lock.unlock() }
+        guard let analysisCallbackCheck else { return nil }
+        guard !Task.isCancelled, admitted(), phase == .waiting, let call,
+              NSDictionary(dictionary: call).isEqual(to: expected), toolResult != nil
+        else { throw CancellationError() }
+        return analysisCallbackCheck
     }
 
     func permitsSnapshot() -> Bool {
@@ -160,6 +179,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         let pendingDrain = drained
         let task = producer
         reply = nil; toolResult = nil; drained = nil; producer = nil; call = nil
+        analysisCallbackCheck = nil
         watchdog?.cancel(); watchdog = nil
         lock.unlock()
         if case .failure = result {

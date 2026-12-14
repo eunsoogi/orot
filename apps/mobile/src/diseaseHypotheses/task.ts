@@ -41,6 +41,8 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
     taskVersion: '1',
     allowRankedLocalEvidence: true,
     allowBoundedExternalEvidence: true,
+    // createMessages already emits every admitted fact and exact citation ID.
+    nativeToolResultMode: 'evidence_references',
     systemPrompt:
       'Review possible disease hypotheses from the supplied app evidence. This is not a diagnosis. ' +
       'Never recommend starting, stopping, or changing medication. Use only supplied evidence, ' +

@@ -3,7 +3,7 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { visitConsentScope } from '../execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import { EVIDENCE_WORKFLOW_BUDGET } from '../evidenceWorkflowBudget';
+import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
 import type {
   MultiAgentWorkflowOptions,
   OutboundProcessingRequest,
@@ -101,7 +101,7 @@ export async function runVisitQuestionWorkflow(input: {
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
 
   // Searches and answers share cancellation and consent, not a fixed call allowance.
-  const budget = EVIDENCE_WORKFLOW_BUDGET;
+  const budget = analysisWorkflowBudget(selectedOption);
 
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,

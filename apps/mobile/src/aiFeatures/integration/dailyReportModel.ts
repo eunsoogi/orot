@@ -2,6 +2,12 @@ import type { DailyReportLocalDocumentTool } from './dailyReportLocalDocumentToo
 import { dailyReportConsentRequest } from './dailyReportConsentRequest';
 import * as reportAuth from './dailyReportAuthorizationWait';
 import { buildDailyReportModelRequest } from './dailyReportModelRequest';
+import {
+  dailyAnalysisRequest,
+  invokeDailyAnalysis,
+  fitsDailyAnalysisContext,
+  isDailyContextFailure,
+} from './dailyReportContextBudget';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import {
   parseReportModelResponse,
@@ -11,7 +17,6 @@ import {
 } from './dailyReportModelAnalysis';
 import {
   guardProviderAuthorization,
-  invokeProductionRequest,
   isExecutionConsentCurrent,
 } from '@orot/agent-runtime';
 import type {
@@ -70,7 +75,11 @@ export async function selectDailyReportFacts(input: {
   const localDocumentTool = input.selected.remoteProcessing
     ? undefined
     : input.localDocumentTool;
-  const request = buildDailyReportModelRequest(input, !!localDocumentTool);
+  const provider = input.selected.provider;
+  const request = dailyAnalysisRequest(
+    buildDailyReportModelRequest(input, !!localDocumentTool),
+    provider,
+  );
   const original = stableJson(request);
   const cancelled = () => ({
     status: 'failed' as const,
@@ -81,7 +90,7 @@ export async function selectDailyReportFacts(input: {
     providerDiagnostic('daily_report', 'validation', 'invalid_output');
     return { status: 'failed' as const, code: 'malformed_output' as const };
   };
-  const wait = <T>(operation: Promise<T>) =>
+  const wait = <T,>(operation: Promise<T>) =>
     Promise.race([
       operation,
       new Promise<never>((_, reject) => {
@@ -105,8 +114,10 @@ export async function selectDailyReportFacts(input: {
     !input.selected.remoteProcessing ||
     isExecutionConsentCurrent(input.consent, outbound);
   try {
-    // Capacity belongs to the selected provider; exact-payload consent and source
-    // revalidation still precede dispatch regardless of request size.
+    // Native document dispatch also checks each actual offer, without rewriting consent.
+    if (controller.signal.aborted) return cancelled();
+    if (!fitsDailyAnalysisContext(request, input.selected))
+      return { status: 'failed', code: 'budget_exceeded' };
     if (input.selected.remoteProcessing) {
       input.deadlineContext.stage = 'consent';
       let decision: ConsentDecision;
@@ -140,7 +151,6 @@ export async function selectDailyReportFacts(input: {
     if (controller.signal.aborted) return cancelled();
     if (stableJson(request) !== original || !consentCurrent())
       return { status: 'failed', code: 'consent_required' };
-    const provider = input.selected.provider;
     const { observed, partial } = observeDailyReportProvider(provider);
     const guarded = guardProviderAuthorization(
       observed,
@@ -162,11 +172,11 @@ export async function selectDailyReportFacts(input: {
       const result = await wait(
         localDocumentTool
           ? localDocumentTool.run(request, facts, controller.signal)
-          : invokeProductionRequest(
+          : invokeDailyAnalysis(
               guarded.provider,
               request,
               controller.signal,
-              Boolean(provider.capabilities.streaming && provider.stream),
+              input.selected,
             ).then(value => ({ response: value, facts })),
       );
       if (!result) return invalidOutput();
@@ -176,6 +186,8 @@ export async function selectDailyReportFacts(input: {
       if (controller.signal.aborted) return cancelled();
       if (guarded.wasDenied())
         return { status: 'failed', code: 'consent_required' };
+      if (isDailyContextFailure(error))
+        return { status: 'failed', code: 'budget_exceeded' };
       providerDiagnostic('daily_report', 'provider_error', 'failed');
       reportProviderException('daily_report', error);
       return {

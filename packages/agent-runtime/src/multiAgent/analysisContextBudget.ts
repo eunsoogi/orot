@@ -1,0 +1,87 @@
+import type { MultiAgentExecutionIdentity } from './contracts';
+import type { LanguageModelMessage, LanguageModelRequest } from '@orot/model-runtime';
+import { utf8ByteLength } from './protocol';
+
+export const ANALYSIS_CONTEXT_TOKENS = 8192;
+export const ANALYSIS_RESPONSE_RESERVE = 1024;
+const ENVELOPE_RESERVE = 256;
+const MESSAGE_RESERVE = 12;
+
+/** Shared admission estimate, not a model tokenizer. ASCII word runs get at most
+ * two characters per estimated token; punctuation and other scripts use UTF-8
+ * byte cost. Leave slack for provider framing and reserve output before sending.
+ * Native providers remain authoritative if the actual encoding still overflows. */
+function estimatedTextTokens(text: string): number {
+  let tokens = 0;
+  let end = 0;
+  for (const match of text.matchAll(/[A-Za-z0-9]+/g)) {
+    tokens += utf8ByteLength(text.slice(end, match.index));
+    tokens += Math.ceil(match[0].length / 2);
+    end = match.index + match[0].length;
+  }
+  return tokens + utf8ByteLength(text.slice(end));
+}
+
+function estimatedJsonTokens(value: unknown): number {
+  return estimatedTextTokens(JSON.stringify(value) ?? '');
+}
+
+/** Transport JSON escaping is not part of the model-visible content. Charge
+ * decoded prompt text once, and JSON only where the message carries structure. */
+function messageTokens(message: LanguageModelMessage): number {
+  if (message.role === 'tool')
+    return estimatedTextTokens(message.toolCallId) + estimatedJsonTokens(message.result);
+  const content =
+    typeof message.content === 'string'
+      ? estimatedTextTokens(message.content)
+      : message.content.reduce(
+          (total, part) =>
+            total +
+            (part.type === 'text' ? estimatedTextTokens(part.text) : estimatedJsonTokens(part)),
+          0,
+        );
+  return content + (message.role === 'assistant' ? estimatedJsonTokens(message.toolCalls) : 0);
+}
+
+/** Charge the whole current request again, including assistant calls and tool
+ * results in continuation history. Never trim evidence, tools, or schema here. */
+export function fitsAnalysisContext(
+  request: LanguageModelRequest,
+  contextWindowTokens = ANALYSIS_CONTEXT_TOKENS,
+  selectedWindowTokens = ANALYSIS_CONTEXT_TOKENS,
+): boolean {
+  const configured = request.maxOutputTokens ?? ANALYSIS_RESPONSE_RESERVE;
+  if (!Number.isSafeInteger(configured) || configured <= 0) return false;
+  if (!Number.isSafeInteger(contextWindowTokens) || contextWindowTokens <= 0) return false;
+  if (!Number.isSafeInteger(selectedWindowTokens) || selectedWindowTokens <= 0) return false;
+  const window = Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens, selectedWindowTokens);
+  const reserve = Math.max(ANALYSIS_RESPONSE_RESERVE, configured);
+  const messages = request.messages.reduce(
+    (total, message) => total + MESSAGE_RESERVE + messageTokens(message),
+    0,
+  );
+  const { messages: _messages, ...contract } = request;
+  return messages + estimatedJsonTokens(contract) + ENVELOPE_RESERVE + reserve <= window;
+}
+
+/** A local estimate refused this request before the next outbound provider call. */
+export class AnalysisContextBudgetError extends Error {
+  constructor() {
+    super('The analysis request exceeds its context budget.');
+  }
+}
+
+/** Only use SDK admission for the same validated local analysis execution. */
+export function nativeAnalysisWindow(execution: MultiAgentExecutionIdentity): number | undefined {
+  const { contextWindowTokens, contextProfile, nativeContextAdmission } = execution.budget;
+  if (
+    execution.remoteProcessing ||
+    contextProfile !== 'analysis_8k' ||
+    nativeContextAdmission !== true ||
+    contextWindowTokens === undefined ||
+    !Number.isSafeInteger(contextWindowTokens) ||
+    contextWindowTokens <= 0
+  )
+    return undefined;
+  return Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens);
+}

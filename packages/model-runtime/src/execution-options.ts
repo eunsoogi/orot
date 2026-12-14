@@ -1,6 +1,8 @@
 /** Invocation-local steering; acceptance is not proof the successor applied the input. */
 export interface LanguageModelExecutionOptions {
   readonly signal?: AbortSignal;
+  /** Host context budget for an authenticated in-process counter; never a provider prompt field. */
+  readonly analysisContextWindow?: number;
   /** Actual provider response processing observed, not dispatch, headers, or local readiness. */
   readonly onResponseStarted?: () => void;
   readonly midTurnSteering?: {
