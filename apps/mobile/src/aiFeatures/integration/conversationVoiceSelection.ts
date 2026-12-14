@@ -1,4 +1,5 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { explicitConversationLiteratureRoute } from './explicitConversationLiteratureRoute';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { AiProviderSelectionError, type requireSelectedAi } from './provider';
@@ -33,6 +34,27 @@ export async function resolveConversationSelection(
   )
     return null;
   return voiceSelectionMatches(observer, selected) ? selected : null;
+}
+
+/** Local typed admission is only considered for a fresh explicit public-literature turn. */
+export function resolveTextConversationSelection(
+  observer: RagConversationObserver | undefined,
+  input: {
+    readonly request: string;
+    readonly intent?: unknown;
+    readonly resolve: (
+      scope?: 'conversation',
+    ) => Promise<ReturnType<typeof requireSelectedAi>>;
+  },
+) {
+  const allowLocalLiterature =
+    !observer?.protectedLocalInput &&
+    !observer?.expectedVoiceSelection &&
+    !observer?.photoInput &&
+    explicitConversationLiteratureRoute(input.request, input.intent);
+  return resolveConversationSelection(observer, () =>
+    input.resolve(allowLocalLiterature ? 'conversation' : undefined),
+  );
 }
 
 /** The existing text and photo limits apply equally to spoken transcripts. */

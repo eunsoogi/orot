@@ -1,3 +1,4 @@
+import type { NativePublicMedicalResultReceiver } from './nativePublicMedicalResult';
 import type { JsonObject, JsonValue, LanguageModelRequest } from '@orot/model-runtime';
 import type { BaseStore } from '@langchain/langgraph/web';
 
@@ -169,6 +170,7 @@ export type ExternalMedicalQueryConsentDecision = 'authorized' | 'denied';
 
 // Query consent is separate from model-payload consent because this port crosses the network itself.
 export interface ExternalMedicalQueryConsentPort {
+  readonly publishNativePublicResult?: NativePublicMedicalResultReceiver;
   isAuthorizationCurrent?(request: ExternalMedicalQueryConsentRequest): boolean;
   subscribeAuthorizationInvalidation?(
     request: ExternalMedicalQueryConsentRequest,
@@ -200,6 +202,7 @@ export type PreparedEvidenceSearch =
   | { readonly status: 'consent_required' };
 
 export interface EvidenceSearchTool {
+  readonly requiresNativePublicResult?: true;
   prepareAuthorizedSearch?(
     request: EvidenceSearchRequest,
     runtime?: EvidenceSearchRuntime,

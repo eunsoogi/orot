@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import type { ProviderSelectionScreenNavigationState } from './providerSelectionNavigationState';
 import type {
@@ -14,6 +15,7 @@ export interface ProviderSelectionScreenProps {
   readonly presentation?: ProviderSelectionPresentation;
   readonly screenTitle?: string;
   readonly screenIntroduction?: string;
+  readonly localModelPreparation?: ReactNode;
   readonly navigationRouteKey?: string;
   readonly options: readonly ProviderSelectionOption[];
   readonly cachedOptions?: readonly ProviderSelectionOption[];

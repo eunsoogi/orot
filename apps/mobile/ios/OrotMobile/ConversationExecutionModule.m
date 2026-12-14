@@ -1,7 +1,22 @@
 #import <React/RCTBridgeModule.h>
+#include "MedGemmaNativeProof/LocalMedGemmaRuntimeLinkage.h"
 #import <React/RCTEventEmitter.h>
 
 @interface RCT_EXTERN_MODULE (ConversationExecutionModule, RCTEventEmitter)
+#if (defined(OROT_LITERT_PRODUCT_SETUP) && defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) &&            \
+     defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||                                                  \
+    OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
+RCT_EXTERN_METHOD(openOrdinaryLocalText : (NSString *)correlation resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSString *)
+                      token text : (NSString *)text resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cancelOrdinaryLocalText : (NSString *)correlation)
+RCT_EXTERN_METHOD(ordinaryStockFallbackAllowed : (RCTPromiseResolveBlock)resolve rejecter : (
+    RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(retireOrdinaryLocalModel : (BOOL)overrideCommitted resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+#endif
 RCT_EXTERN_METHOD(processIdentity : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(begin : (NSString *)requestId resolver : (RCTPromiseResolveBlock)

@@ -1,0 +1,22 @@
+{
+  "upstream": "5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83",
+  "profile": "paired-cpu-verified-stop-v2",
+  "historicalAssemblyManifestSha256": "aaaf58096b3865c531e2a49165e495b65ce4b94208c8e7a267f80b88d9f9e463",
+  "images": {
+    "GemmaModelConstraintProvider.xcframework/ios-arm64-simulator/GemmaModelConstraintProvider.framework/GemmaModelConstraintProvider": "28d287af1d0a7ddbfb84ff9727756193f3bfc8c8ca6365bf26ff76c8a22e0eb2",
+    "GemmaModelConstraintProvider.xcframework/ios-arm64/GemmaModelConstraintProvider.framework/GemmaModelConstraintProvider": "1aed4c9334aa1ce9e6c35c64bc899fe792af27e802dbf19b653c7a5878b6586e",
+    "OrotLiteRTLM.xcframework/ios-arm64-simulator/OrotLiteRTLM.framework/OrotLiteRTLM": "82a0378718e1f0afbb981d014d95fcf8637a472c195a895f8fd1d899077616b9",
+    "OrotLiteRTLM.xcframework/ios-arm64/OrotLiteRTLM.framework/OrotLiteRTLM": "b57396fa14581e484e2ad814d8ba23c4b98094b98544148d6c1bf9ef4cf9ee30"
+  },
+  "headers": {
+    "CLiteRTLM/CLiteRTLM.h": "7e1903b2730df7c43fc3a1cac1be74af24719ebcb258fdcf8e20d08833e67301",
+    "c/api_export.h": "778c200b7424013bdf5106e1f9067b60ca7863c38d4ca9f8fdad37e4e4edc182",
+    "c/conversation.h": "5ea55258af525152b8318c11e9ed15db03f812207b971bd27c4fbe092b17902b",
+    "c/embedding_engine.h": "8ed160f7e75a5b5f46bd5d8631296694fac567e927036958328e01a1a5b65c02",
+    "c/engine.h": "6fd47f1cf8556c3ac3f77d70492a2b6b05cc59865c354ed34c4c332d0f27af5e",
+    "c/error_reporter.h": "02f934f1ede54d4c9b926c16420d33b472062e0dc6ab6a9d968eb745f3b0755e",
+    "c/experimental.h": "46b1a37544f459ce268b039fdf229aea14e07d89efee5f0453788e3c60992806",
+    "c/model_info.h": "2f894113a9ad4e6ce50b23987b99e0cd1a9696075f260313b3054659cff228d4",
+    "c/model_sync.h": "89030537c9156cacdfed5198bc95fd988ad560d14561690c2f2e152a7661ebe3"
+  }
+}

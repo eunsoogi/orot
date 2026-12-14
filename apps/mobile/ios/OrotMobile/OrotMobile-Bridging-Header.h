@@ -3,3 +3,8 @@
 #import "CanonicalDatabaseFactory.h"
 #import "CanonicalEncounterStore.h"
 #import "AppleTranscriptPages.h"
+
+#import "MedGemmaNativeProof/LocalMedGemmaHashBlocks.h"
+#import "MedGemmaNativeProof/LocalMedGemmaProtectedPreparationPort.h"
+#import "MedGemmaNativeProof/LocalMedGemmaOrdinaryWorkerBridge.h"
+#import "OrotTypedSettingsReactFactory.h"

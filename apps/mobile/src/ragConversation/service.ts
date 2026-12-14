@@ -114,6 +114,20 @@ export async function runRagConversationTurn(
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
     const context = conversationWorkflowContext(options);
+    const scope = options.workflow.execution.allowedScope;
+    const requiresScopedLiterature =
+      options.entryIntent === 'medical-literature' &&
+      scope.sourceKinds.length === 1 &&
+      scope.sourceKinds[0] === 'external_medical' &&
+      scope.sourceIds?.length === 1 &&
+      scope.sourceIds[0] === 'europe-pmc';
+    const baseTask = conversationTaskForRequest(options);
+    const task = requiresScopedLiterature
+      ? {
+          ...baseTask,
+          requiredToolEvidenceKinds: ['external_medical' as const],
+        }
+      : baseTask;
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -137,7 +151,7 @@ export async function runRagConversationTurn(
         context,
         task: withCanonicalHealthPromptWitness(
           bindPossibilityClinicalRelevance(
-            conversationTaskForRequest(options),
+            task,
             options.resolveLocalEvidenceIdentity,
           ),
           options.proveCanonicalHealthPromptEvidence,

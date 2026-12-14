@@ -1,0 +1,4 @@
+module OrotLiteRTVerifiedLinkage {
+  header "LocalMedGemmaRuntimeLinkage.h"
+  export *
+}

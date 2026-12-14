@@ -1,3 +1,4 @@
+import { transferNativePublicMedicalResult } from './nativePublicMedicalResult';
 import { executionLimit } from './executionLimits';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
@@ -134,6 +135,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
       // Optional undefined fields are absent in JSON. Retain insertion order for
       // existing range/reference comparisons and checkpoint restoration after validation.
       searchedBatch = JSON.parse(JSON.stringify(outcome)) as EvidenceBatch;
+      transferNativePublicMedicalResult(outcome, searchedBatch);
       return searchedBatch;
     },
   };

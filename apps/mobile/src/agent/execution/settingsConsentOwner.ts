@@ -16,6 +16,10 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { voiceSelectionMutation } from '../../voiceSettings/voiceConsentIdentity';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentCredential } from './settingsConsentCredential';
+import {
+  readOwnedMedGemmaMedicalConsent,
+  resolveOwnedMedGemmaMedicalConsent,
+} from './ownedMedGemmaMedicalConsent';
 import type { SettingsConsentOwner } from './settingsConsentAuthorization';
 import type {
   SettingsConsentDomain,
@@ -31,6 +35,8 @@ export async function resolveSettingsConsentOwner(
 ): Promise<SettingsConsentOwner | null> {
   const purpose = request.consentScope?.purpose;
   if (!purpose || request.signal.aborted) return null;
+  const local = readOwnedMedGemmaMedicalConsent(request);
+  if (local) return resolveOwnedMedGemmaMedicalConsent(request, local);
   const domain: SettingsConsentDomain =
     purpose === 'public_web_search'
       ? 'public-web'
@@ -65,7 +71,12 @@ export async function resolveSettingsConsentTarget(
   purpose?: string,
 ): Promise<SettingsConsentOwner | null> {
   // Live Responses has its own exact device-bound receipt, never a generic text route.
-  if (target.signal.aborted || slot === 'voice-responses') return null;
+  if (
+    target.signal.aborted ||
+    slot === 'voice-responses' ||
+    slot === 'medgemma-literature'
+  )
+    return null;
   const selectionCurrent =
     slot === 'voice'
       ? voiceSelectionMutation.capture()

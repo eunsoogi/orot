@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadPrivateCloudComputeOption } from './privateCloudCompute';
 import { ProviderSelectionFlowShell } from './ProviderSelectionFlowShell';
@@ -25,6 +26,7 @@ import type {
 } from './types';
 
 interface ProviderSelectionFlowProps {
+  readonly localModelPreparation?: ReactNode;
   readonly presentation?: ProviderSelectionPresentation;
   // Settings uses route-specific screens; AI keeps the combined feature flow.
   readonly screenTitle?: string;
@@ -58,6 +60,7 @@ export default function ProviderSelectionFlow({
   presentation = 'feature',
   screenTitle,
   screenIntroduction,
+  localModelPreparation,
   navigationRouteKey,
   accountRefreshKey = 0,
   selectionStore = providerSelectionStore,
@@ -221,6 +224,7 @@ export default function ProviderSelectionFlow({
         navigationRouteKey={navigationRouteKey}
         screenTitle={screenTitle}
         screenIntroduction={screenIntroduction}
+        localModelPreparation={localModelPreparation}
         chatGPTSetup={chatGPTSetup}
         apiKeyCatalog={apiKeyCatalog}
         onBack={onBack}

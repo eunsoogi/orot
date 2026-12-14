@@ -376,3 +376,152 @@ diff --git a/scripts/codegen/generate-artifacts-executor/generateUnstableModules
 +      ...libraries,
 +    ];
 +  }
+diff --git a/ReactCommon/react/runtime/ReactInstance.h b/ReactCommon/react/runtime/ReactInstance.h
+--- a/ReactCommon/react/runtime/ReactInstance.h
++++ b/ReactCommon/react/runtime/ReactInstance.h
+@@ -49,11 +49,15 @@
+ 
+   void initializeRuntime(JSRuntimeFlags options, BindingsInstallFunc bindingsInstallFunc) noexcept;
+ 
++  using MainBundleResult = std::function<void(jsi::Runtime &, const jsi::Value &)>;
++  using PrepareMainBundleResult = std::function<MainBundleResult(const jsi::Buffer &)>;
++
+   void loadScript(
+       std::unique_ptr<const JSBigString> script,
+       const std::string &sourceURL,
+       std::function<void(jsi::Runtime &runtime)> &&beforeLoad = nullptr,
+-      std::function<void(jsi::Runtime &runtime)> &&afterLoad = nullptr);
++      std::function<void(jsi::Runtime &runtime)> &&afterLoad = nullptr,
++      PrepareMainBundleResult prepareMainBundleResult = nullptr);
+ 
+   void registerSegment(uint32_t segmentId, const std::string &segmentPath);
+ 
+diff --git a/ReactCommon/react/runtime/ReactInstance.cpp b/ReactCommon/react/runtime/ReactInstance.cpp
+--- a/ReactCommon/react/runtime/ReactInstance.cpp
++++ b/ReactCommon/react/runtime/ReactInstance.cpp
+@@ -250,7 +250,8 @@
+     std::unique_ptr<const JSBigString> script,
+     const std::string& sourceURL,
+     std::function<void(jsi::Runtime& runtime)>&& beforeLoad,
+-    std::function<void(jsi::Runtime& runtime)>&& afterLoad) {
++    std::function<void(jsi::Runtime& runtime)>&& afterLoad,
++    PrepareMainBundleResult prepareMainBundleResult) {
+   std::shared_ptr<const jsi::Buffer> buffer(std::move(script));
+   std::string scriptName = simpleBasename(sourceURL);
+ 
+@@ -262,7 +263,8 @@
+        weakBufferedRuntimeExecuter =
+            std::weak_ptr<BufferedRuntimeExecutor>(bufferedRuntimeExecutor_),
+        beforeLoad,
+-       afterLoad](jsi::Runtime& runtime) mutable {
++       afterLoad,
++       prepareMainBundleResult = std::move(prepareMainBundleResult)](jsi::Runtime& runtime) mutable {
+         if (beforeLoad) {
+           beforeLoad(runtime);
+         }
+@@ -285,7 +287,16 @@
+           hermesAPI->evaluateSHUnit(shUnitCreator);
+         } else {
+           LOG(WARNING) << "ReactInstance: evaluateJavaScript() with JS bundle";
+-          runtime.evaluateJavaScript(buffer, sourceURL);
++          if (prepareMainBundleResult) {
++            // Authenticate the normal evaluator's original buffer after module setup.
++            auto receive = prepareMainBundleResult(*buffer);
++            auto value = runtime.evaluateJavaScript(buffer, sourceURL);
++            if (receive && !jsErrorHandler->hasHandledFatalError()) {
++              receive(runtime, value);
++            }
++          } else {
++            runtime.evaluateJavaScript(buffer, sourceURL);
++          }
+         }
+ 
+         /**
+diff --git a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.h b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.h
+--- a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.h
++++ b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.h
+@@ -57,6 +57,9 @@
+                exceptionId:(NSUInteger)exceptionId
+                    isFatal:(BOOL)isFatal
+                  extraData:(NSDictionary<NSString *, id> *)extraData __attribute__((deprecated));
++@optional
++- (facebook::react::ReactInstance::PrepareMainBundleResult)
++    instance:(RCTInstance *)instance prepareMainBundleResultAtURL:(NSURL *)sourceURL;
+ @end
+ 
+ /**
+diff --git a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.h b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.h
+--- a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.h
++++ b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.h
+@@ -57,6 +57,10 @@
+  accessing the runtime from any other thread is prohibited and will result in crashes.
+  */
+ - (void)host:(RCTHost *)host didInitializeRuntime:(facebook::jsi::Runtime &)runtime;
++
++/// Native observer for the original main source and its one evaluation result.
++- (facebook::react::ReactInstance::PrepareMainBundleResult)
++    host:(RCTHost *)host prepareMainBundleResultAtURL:(NSURL *)sourceURL;
+ 
+ @end
+ 
+diff --git a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.mm b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.mm
+--- a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.mm
++++ b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTHost.mm
+@@ -521,6 +521,17 @@
+   return YES;
+ }
+ 
++- (facebook::react::ReactInstance::PrepareMainBundleResult)
++    instance:(RCTInstance *)instance prepareMainBundleResultAtURL:(NSURL *)sourceURL
++{
++  (void)instance;
++  id<RCTHostDelegate> hostDelegate = _hostDelegate;
++  if ([hostDelegate respondsToSelector:@selector(host:prepareMainBundleResultAtURL:)]) {
++    return [hostDelegate host:self prepareMainBundleResultAtURL:sourceURL];
++  }
++  return {};
++}
++
+ - (void)instance:(RCTInstance *)instance didInitializeRuntime:(facebook::jsi::Runtime &)runtime
+ {
+   if ([_hostDelegate respondsToSelector:@selector(host:didInitializeRuntime:)]) {
+diff --git a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.mm b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.mm
+--- a/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.mm
++++ b/ReactCommon/react/runtime/platform/ios/ReactCommon/RCTInstance.mm
+@@ -108,6 +108,12 @@
+ @interface RCTInstance () <RCTTurboModuleManagerDelegate>
+ @end
+ 
++// Native link witness for the opt-in typed archive. The unpatched prebuilt
++// RNCore cannot provide the observer's implementation.
++extern "C" __attribute__((visibility("default"))) uint32_t OrotReactMainBundleResultABI(void) {
++  return 1;
++}
++
+ @implementation RCTInstance {
+   std::unique_ptr<ReactInstance> _reactInstance;
+   std::shared_ptr<JSRuntimeFactory> _jsRuntimeFactory;
+@@ -606,7 +612,13 @@
+     return;
+   }
+ 
+-  auto script = std::make_unique<NSDataBigString>(source.data);
++  facebook::react::ReactInstance::PrepareMainBundleResult prepareMainBundleResult;
++  id<RCTInstanceDelegate> delegate = _delegate;
++  if ([delegate respondsToSelector:@selector(instance:prepareMainBundleResultAtURL:)]) {
++    prepareMainBundleResult = [delegate instance:self prepareMainBundleResultAtURL:source.url];
++  }
++  // Only a host opting in requires an immutable source copy.
++  auto script = std::make_unique<NSDataBigString>(prepareMainBundleResult ? [source.data copy] : source.data);
+   const auto *url = deriveSourceURL(source.url).UTF8String;
+ 
+   auto beforeLoad = [waitUntilModuleSetupComplete = self->_waitUntilModuleSetupComplete](jsi::Runtime &_) {
+@@ -629,7 +641,7 @@
+       });
+     }
+   };
+-  _reactInstance->loadScript(std::move(script), url, beforeLoad, afterLoad);
++  _reactInstance->loadScript(std::move(script), url, beforeLoad, afterLoad, std::move(prepareMainBundleResult));
+ }
+ 
+ - (void)_handleJSError:(const JsErrorHandler::ProcessedError &)error withRuntime:(jsi::Runtime &)runtime

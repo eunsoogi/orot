@@ -1,0 +1,2 @@
+#include "../Pods/Target Support Files/Pods-OrotMobile/Pods-OrotMobile.debug.xcconfig"
+#include "LocalMedGemmaRuntimeProof.xcconfig"

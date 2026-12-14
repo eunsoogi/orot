@@ -1,3 +1,4 @@
+import { rememberTypedConversationOwner } from './typedConversationServiceOwner';
 import { createBoundToolSourceRoutes } from './verifiedBoundToolRead';
 import { createArchivedCitationRouting } from './archivedCitationService';
 import { inheritConversationReadOperation } from './conversationReadOperation';
@@ -17,8 +18,8 @@ import { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import { createEuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
 import type { AiFeatureLocalData } from './localData';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { requireSelectedAi, resolveSelectedAiProvider } from './provider';
 import { executionOptions, toolsFor } from './featureServiceExecution';
+import { featureSelectedAi } from './featureSelectedAi';
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { createRagConversationService } from './ragConversationService';
 import { createConversationSummaryIntegration } from './conversationSummaryIntegration';
@@ -77,11 +78,7 @@ export function createAiFeatureServices(
     data: privateLocalData,
     storage: dependencies.summaryStorage,
   });
-  async function selectedAi() {
-    return requireSelectedAi(
-      await resolveSelectedAiProvider(dependencies.selectedAi),
-    );
-  }
+  const selectedAi = featureSelectedAi(dependencies.selectedAi);
   async function analyze(
     summary: boolean,
     signal?: AbortSignal,
@@ -209,7 +206,7 @@ export function createAiFeatureServices(
     privateLocalData,
     registry,
   });
-  return {
+  return rememberTypedConversationOwner(conversationDependencies, {
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
@@ -243,5 +240,5 @@ export function createAiFeatureServices(
     resolveSource: reference => registry.resolve(reference),
     ...createBoundToolSourceRoutes(registry),
     readSource: (reference, signal) => registry.readSource(reference, signal),
-  };
+  });
 }

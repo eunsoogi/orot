@@ -7,6 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F3102C155F16594E67DD2002 /* LocalMedGemmaOrdinaryWorkerBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = F3102C155F16594E67DD1002 /* LocalMedGemmaOrdinaryWorkerBridge.mm */; };
+		C3102C155F16594E67AA2002 /* LocalMedGemmaPublicLiteratureWorker.mm in Sources */ = {isa = PBXBuildFile; fileRef = C3102C155F16594E67AA1002 /* LocalMedGemmaPublicLiteratureWorker.mm */; };
+		F3102C155F16594E67DD2003 /* LocalMedGemmaOrdinarySelectionOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3102C155F16594E67DD1003 /* LocalMedGemmaOrdinarySelectionOwner.swift */; };
+		F3102C155F16594E67DD2004 /* LocalMedGemmaOrdinarySettingsSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3102C155F16594E67DD1004 /* LocalMedGemmaOrdinarySettingsSelection.swift */; };
+		F3102C155F16594E67DD2005 /* LocalMedGemmaOrdinarySceneSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3102C155F16594E67DD1005 /* LocalMedGemmaOrdinarySceneSelection.swift */; };
+		F3102C155F16594E67DD2006 /* ConversationExecutionModule+LocalOrdinarySelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3102C155F16594E67DD1006 /* ConversationExecutionModule+LocalOrdinarySelection.swift */; };
+		A3102EA42B204D6CAABB0012 /* LocalMedGemmaOrdinaryTurnWorker.mm in Sources */ = {isa = PBXBuildFile; fileRef = A3102EA42B204D6CAABB0011 /* LocalMedGemmaOrdinaryTurnWorker.mm */; };
+		FAE75D1A67BC08AB9D04500F /* LocalMedGemmaEngineLease.cc in Sources */ = {isa = PBXBuildFile; fileRef = FAE75D1A67BC08AB9D04400F /* LocalMedGemmaEngineLease.cc */; };
+		FAE75D1A67BC08AB9D04502F /* LocalMedGemmaHeldRuntimeAsset.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FAE75D1A67BC08AB9D04402F /* LocalMedGemmaHeldRuntimeAsset.cpp */; };
+		F7318D5B25704A318BED0000 /* LiteRTStreamLane.c in Sources */ = {isa = PBXBuildFile; fileRef = F7318D5B25704A318BEC0000 /* LiteRTStreamLane.c */; };
+		F7318D5B25704A318BED0002 /* VerifiedStopV2Outcome.cc in Sources */ = {isa = PBXBuildFile; fileRef = F7318D5B25704A318BEC0002 /* VerifiedStopV2Outcome.cc */; };
+		F7318D5B25704A318BED0004 /* LiteRTVendorStreamVerifiedStopV2.c in Sources */ = {isa = PBXBuildFile; fileRef = F7318D5B25704A318BEC0004 /* LiteRTVendorStreamVerifiedStopV2.c */; };
+		F7318D5B25704A318BED0005 /* LiteRTBoundedJSON.m in Sources */ = {isa = PBXBuildFile; fileRef = F7318D5B25704A318BEC0005 /* LiteRTBoundedJSON.m */; };
 		AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollCapture.swift */; };
 		AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */; };
 		A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */; };
@@ -140,6 +153,7 @@
 		48AF1B9230264BEAB4F2F7C1 /* OverviewReplyGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */; };
 		E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */; };
 		76907E7311B94912F40A9A07 /* ComposerGlassActionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */; };
+		FB2D91105BB145B980306030 /* ComposerTypedNativeSubmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */; };
 		D51D976B5375BE77FE424520 /* ColorlessBackdropBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */; };
 		1C46AE200C044EF5D44E944B /* TitleBlurRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */; };
 		B6A0AD4DD9097850DAA1F5F6 /* AppRenderedTitleBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */; };
@@ -181,6 +195,35 @@
 		71F4B91A31F8D6A5CB4E978F /* AutomaticSpeechPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE5FD532A41BF53E5123ED4 /* AutomaticSpeechPersistenceTests.swift */; };
 		72C4A8BB5C60CF299F9638F2 /* CalendarSelectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1C7510E3C109036CBC94DA /* CalendarSelectionUITests.swift */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		78DD9A9F4848CD613D399B40 /* LocalMedGemmaReceivedImportProof.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 57A113568B3F0ACBE37D1B5C /* LocalMedGemmaReceivedImportProof.cpp */; };
+		A2CEA0D26F2A7398B7219A03 /* LocalMedGemmaProtectedReceivedImport.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10F563CA8B55546B69FA4BF6 /* LocalMedGemmaProtectedReceivedImport.cpp */; };
+		B5F566594DD5C35E169BBF07 /* LocalMedGemmaProtectedPreparationPort.mm in Sources */ = {isa = PBXBuildFile; fileRef = F448F87C5FAAD543FE0C9403 /* LocalMedGemmaProtectedPreparationPort.mm */; };
+		258F51BFA34FB48CB90174A1 /* LocalMedGemmaInstallStore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A2D767CC081A1543175FA0C1 /* LocalMedGemmaInstallStore.cpp */; };
+		E08383866AF142A4A3CDEB43 /* LocalMedGemmaInstallPublication.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 831CFFF08D124916BD4FB979 /* LocalMedGemmaInstallPublication.cpp */; };
+		FC3334823B1194A4B71E6580 /* LocalMedGemmaInstallSHA.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB07E32D53E4DDA4443CDF78 /* LocalMedGemmaInstallSHA.swift */; };
+		613754B44210914A15D68CE5 /* LocalMedGemmaHashBlocks.c in Sources */ = {isa = PBXBuildFile; fileRef = D1960317B42A0E8BE324EEB9 /* LocalMedGemmaHashBlocks.c */; };
+		27037FB1D50241C0FCC4371C /* LocalMedGemmaTransferPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA41514C290693496B65E198 /* LocalMedGemmaTransferPhase.swift */; };
+		24071B2C7BDC4547D2467B42 /* LocalMedGemmaSettingsStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C3A8B884E9E9A484A3A8472 /* LocalMedGemmaSettingsStatus.swift */; };
+		BFDA844F191C867E0D013999 /* LocalMedGemmaSettingsScheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA57B9D51BFB7279E2FCE3BF /* LocalMedGemmaSettingsScheduling.swift */; };
+		340CFEDEE9EF63B78F83DA01 /* LocalMedGemmaSettingsRetirement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767E74DD5FA879B48CE0060A /* LocalMedGemmaSettingsRetirement.swift */; };
+		91A8C60160872E17A8DE7397 /* LocalMedGemmaSettingsControlManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A336C05A46580BC1A67421FA /* LocalMedGemmaSettingsControlManager.swift */; };
+		13A27705AC6EA9C2FBC47D28 /* LocalMedGemmaSettingsControlManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 2D075F9EF20DF18F316A501F /* LocalMedGemmaSettingsControlManager.m */; };
+		3C24000E67A7643E6F221662 /* LocalMedGemmaSettingsConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B73915AAD746B93ECB61DD /* LocalMedGemmaSettingsConfirmation.swift */; };
+		720B21F0144B3003F5808A46 /* LocalMedGemmaSettingsAcceptedWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4699D21FC066A175AF97B46B /* LocalMedGemmaSettingsAcceptedWork.swift */; };
+		B6E1DB3CD8ED584C1B3E8182 /* LocalMedGemmaReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC14B3C6A21559C2B5BB468 /* LocalMedGemmaReviewSheet.swift */; };
+		DA92A89FCCC926B0040AE9FC /* LocalMedGemmaReviewPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 190CC77A59C89D453F1E65ED /* LocalMedGemmaReviewPresentation.swift */; };
+		31A59EC1DAB8D3D463FFFA9A /* LocalMedGemmaResponseMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFFA84C12D2EB713AFAE1D45 /* LocalMedGemmaResponseMetadata.swift */; };
+		AFC18EF770B08BEAB69FA58D /* LocalMedGemmaReceivedStaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8031AA76141ECFC9F58D82FA /* LocalMedGemmaReceivedStaging.swift */; };
+		72D076577A33A41986F58D03 /* LocalMedGemmaReceivedInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */; };
+		0644DEB1624981465205B017 /* LocalMedGemmaReceivedFileChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */; };
+		93FB0FAA9B21D00E5ECB7061 /* LocalMedGemmaPublisherTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */; };
+		98D5101EDF181440AA863A48 /* LocalMedGemmaPreparationPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */; };
+		6BA96642D50298D5BD18680E /* LocalMedGemmaImportTicket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */; };
+		F0B6929153263F405408922B /* LocalMedGemmaImportProofABI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */; };
+		4199FF64FCAD25EA96C0FCC1 /* LocalMedGemmaArtifactTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FD66DE0340123FA7AAF1C3 /* LocalMedGemmaArtifactTransfer.swift */; };
+		70FC85ECBD07F51D9C507E81 /* LocalMedGemmaOrdinaryRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1CDE26CAEB04C3C46067DF /* LocalMedGemmaOrdinaryRuntime.swift */; };
+		E0AD922CB390430C559F6B72 /* LocalMedGemmaRuntimeLinkage.c in Sources */ = {isa = PBXBuildFile; fileRef = 1BAE3CAF7737DE2AF833F9E0 /* LocalMedGemmaRuntimeLinkage.c */; };
+		2277A204CBE5A3D408107822 /* LocalMedGemmaTypedSignedImageOwner.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3DCF03EE7AC6C2953E5C749F /* LocalMedGemmaTypedSignedImageOwner.mm */; };
 		7F87354DE04E4862B47213AF /* NativeForegroundDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */; };
 		761BB559E6B44B51D6F155FF /* SpeechCancellationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB9FD1211C32C178478155AE /* SpeechCancellationTests.swift */; };
 		7AB35518B76698A667A12727 /* TestFixtureCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE20E19DC0DABAC32B10AFCD /* TestFixtureCommand.swift */; };
@@ -399,6 +442,10 @@
 		0E83A54F7C834AD6BEEF550E /* SelectedEncounterDetailResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */; };
 		0E83A54F7C834AD6BEEF550B /* SelectedEncounterSettingsWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */; };
 		0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */; };
+		FB2D91105BB145B980306010 /* OrotTypedSettingsReactFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = FB2D91105BB145B980306011 /* OrotTypedSettingsReactFactory.mm */; };
+		FB2D91105BB145B980306032 /* OrotTypedConversationSubmitBinding.mm in Sources */ = {isa = PBXBuildFile; fileRef = FB2D91105BB145B980306033 /* OrotTypedConversationSubmitBinding.mm */; };
+		FB2D91105BB145B980306020 /* OrotTypedMedGemmaSettingsComponent.mm in Sources */ = {isa = PBXBuildFile; fileRef = FB2D91105BB145B980306021 /* OrotTypedMedGemmaSettingsComponent.mm */; };
+		AD3E15BF4D264963901B7710 /* OrotTypedConversationComposerComponent.mm in Sources */ = {isa = PBXBuildFile; fileRef = AD3E15BF4D264963901B7711 /* OrotTypedConversationComposerComponent.mm */; };
 		0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */; };
 		0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */; };
 		0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */; };
@@ -465,6 +512,7 @@
 		A11200000000000000000005 /* ReminderCopy.strings in Resources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000005 /* ReminderCopy.strings */; };
 		A11200000000000000000008 /* ConversationProcessingCopy.strings in Resources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000008 /* ConversationProcessingCopy.strings */; };
 		A11200000000000000000009 /* NativeInterfaceCopy.strings in Resources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000009 /* NativeInterfaceCopy.strings */; };
+		A1120000000000000000000B /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B1120000000000000000000B /* Localizable.strings */; };
 		A11200000000000000000007 /* OpenAIProviderAuthCopy.strings in Resources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000007 /* OpenAIProviderAuthCopy.strings */; };
 		B0F97BFD4EE41B662A08312E /* HermesDomainIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C6C9C343F99A62D3CF29F5 /* HermesDomainIntegrationTests.swift */; };
 		B2850AD9AAFAE36D783F2D67 /* OrotFailFastTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30BB9F6ADDD67E1E7C35C22 /* OrotFailFastTestCase.swift */; };
@@ -614,6 +662,25 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F3102C155F16594E67DD1002 /* LocalMedGemmaOrdinaryWorkerBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = "LocalMedGemmaOrdinaryWorkerBridge.mm"; path = "OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinaryWorkerBridge.mm"; sourceTree = "<group>"; };
+		C3102C155F16594E67AA1002 /* LocalMedGemmaPublicLiteratureWorker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = "LocalMedGemmaPublicLiteratureWorker.mm"; path = "OrotMobile/MedGemmaNativeProof/LocalMedGemmaPublicLiteratureWorker.mm"; sourceTree = "<group>"; };
+		F3102C155F16594E67DD1003 /* LocalMedGemmaOrdinarySelectionOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalMedGemmaOrdinarySelectionOwner.swift"; path = "OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinarySelectionOwner.swift"; sourceTree = "<group>"; };
+		F3102C155F16594E67DD1004 /* LocalMedGemmaOrdinarySettingsSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalMedGemmaOrdinarySettingsSelection.swift"; path = "OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinarySettingsSelection.swift"; sourceTree = "<group>"; };
+		F3102C155F16594E67DD1005 /* LocalMedGemmaOrdinarySceneSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalMedGemmaOrdinarySceneSelection.swift"; path = "OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinarySceneSelection.swift"; sourceTree = "<group>"; };
+		F3102C155F16594E67DD1006 /* ConversationExecutionModule+LocalOrdinarySelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ConversationExecutionModule+LocalOrdinarySelection.swift"; path = "OrotMobile/MedGemmaNativeProof/ConversationExecutionModule+LocalOrdinarySelection.swift"; sourceTree = "<group>"; };
+		A3102EA42B204D6CAABB0010 /* LocalMedGemmaOrdinaryTurnWorker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinaryTurnWorker.h; sourceTree = "<group>"; };
+		A3102EA42B204D6CAABB0011 /* LocalMedGemmaOrdinaryTurnWorker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinaryTurnWorker.mm; sourceTree = "<group>"; };
+		FAE75D1A67BC08AB9D04400F /* LocalMedGemmaEngineLease.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaEngineLease.cc; sourceTree = "<group>"; };
+		FAE75D1A67BC08AB9D04401F /* LocalMedGemmaEngineLease.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaEngineLease.h; sourceTree = "<group>"; };
+		FAE75D1A67BC08AB9D04402F /* LocalMedGemmaHeldRuntimeAsset.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaHeldRuntimeAsset.cpp; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0000 /* LiteRTStreamLane.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = OrotMobile/MedGemmaNativeProof/LiteRTStreamLane.c; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0001 /* LiteRTStreamLane.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LiteRTStreamLane.h; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0002 /* VerifiedStopV2Outcome.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = OrotMobile/MedGemmaNativeProof/VerifiedStopV2Outcome.cc; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0003 /* VerifiedStopV2Outcome.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/VerifiedStopV2Outcome.h; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0004 /* LiteRTVendorStreamVerifiedStopV2.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = OrotMobile/MedGemmaNativeProof/LiteRTVendorStreamVerifiedStopV2.c; sourceTree = "<group>"; };
+		F7318D5B25704A318BEC0005 /* LiteRTBoundedJSON.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OrotMobile/MedGemmaNativeProof/LiteRTBoundedJSON.m; sourceTree = "<group>"; };
+		F298C2DE4B749C3A75613011 /* OrotMobile.debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/OrotMobile.debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		F298C2DE4B749C3A75613012 /* OrotMobile.release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/OrotMobile.release.xcconfig; sourceTree = SOURCE_ROOT; };
 		AABB00000000000000000002 /* HealthScrollCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollCapture.swift; path = OrotMobile/HealthScrollCapture.swift; sourceTree = "<group>"; };
 		AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScrollIndicatorUITests.swift; sourceTree = "<group>"; };
 		A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationKeyboardTestTrace.swift; path = OrotMobile/ConversationKeyboardTestTrace.swift; sourceTree = "<group>"; };
@@ -732,6 +799,7 @@
 		B11200000000000000000005 /* ReminderCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = ReminderCopy.strings; path = OrotMobile/ReminderCopy.strings; sourceTree = "<group>"; };
 		B11200000000000000000008 /* ConversationProcessingCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = ConversationProcessingCopy.strings; path = OrotMobile/ConversationProcessingCopy.strings; sourceTree = "<group>"; };
 		B11200000000000000000009 /* NativeInterfaceCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = NativeInterfaceCopy.strings; path = OrotMobile/NativeInterfaceCopy.strings; sourceTree = "<group>"; };
+		B1120000000000000000000B /* Localizable.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = OrotMobile/Localizable.strings; sourceTree = "<group>"; };
 		B11200000000000000000007 /* OpenAIProviderAuthCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = OpenAIProviderAuthCopy.strings; path = OrotMobile/OpenAIProviderAuthCopy.strings; sourceTree = "<group>"; };
 		17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingFixtureUITestConditions.swift; sourceTree = "<group>"; };
 		085FC5EAD38884B437A209E1 /* RecordingTranscriptEditingUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingTranscriptEditingUITestConditions.swift; sourceTree = "<group>"; };
@@ -766,6 +834,7 @@
 		48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewReplyGlassView.swift; sourceTree = "<group>"; };
 		C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderMaterialMask.swift; sourceTree = "<group>"; };
 		6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerGlassActionView.swift; sourceTree = "<group>"; };
+		FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerTypedNativeSubmission.swift; sourceTree = "<group>"; };
 		DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorlessBackdropBlur.swift; sourceTree = "<group>"; };
 		2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleBlurRecipe.swift; sourceTree = "<group>"; };
 		02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRenderedTitleBlur.swift; sourceTree = "<group>"; };
@@ -789,6 +858,44 @@
 		722AAED194D1FE37E62E7EFC /* TestOperationBroker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TestOperationBroker.swift; path = OrotMobile/TestOperationBroker.swift; sourceTree = "<group>"; };
 		75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StorageMigrationUITests.swift; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = OrotMobile/AppDelegate.swift; sourceTree = "<group>"; };
+		57A113568B3F0ACBE37D1B5C /* LocalMedGemmaReceivedImportProof.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = LocalMedGemmaReceivedImportProof.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaReceivedImportProof.cpp; sourceTree = "<group>"; };
+		10F563CA8B55546B69FA4BF6 /* LocalMedGemmaProtectedReceivedImport.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = LocalMedGemmaProtectedReceivedImport.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaProtectedReceivedImport.cpp; sourceTree = "<group>"; };
+		F448F87C5FAAD543FE0C9403 /* LocalMedGemmaProtectedPreparationPort.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = LocalMedGemmaProtectedPreparationPort.mm; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaProtectedPreparationPort.mm; sourceTree = "<group>"; };
+		A2D767CC081A1543175FA0C1 /* LocalMedGemmaInstallStore.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = LocalMedGemmaInstallStore.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaInstallStore.cpp; sourceTree = "<group>"; };
+		831CFFF08D124916BD4FB979 /* LocalMedGemmaInstallPublication.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = LocalMedGemmaInstallPublication.cpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaInstallPublication.cpp; sourceTree = "<group>"; };
+		BB07E32D53E4DDA4443CDF78 /* LocalMedGemmaInstallSHA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaInstallSHA.swift; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaInstallSHA.swift; sourceTree = "<group>"; };
+		D1960317B42A0E8BE324EEB9 /* LocalMedGemmaHashBlocks.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = LocalMedGemmaHashBlocks.c; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaHashBlocks.c; sourceTree = "<group>"; };
+		BA41514C290693496B65E198 /* LocalMedGemmaTransferPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaTransferPhase.swift; path = OrotMobile/LocalMedGemmaTransferPhase.swift; sourceTree = "<group>"; };
+		1C3A8B884E9E9A484A3A8472 /* LocalMedGemmaSettingsStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsStatus.swift; path = OrotMobile/LocalMedGemmaSettingsStatus.swift; sourceTree = "<group>"; };
+		DA57B9D51BFB7279E2FCE3BF /* LocalMedGemmaSettingsScheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsScheduling.swift; path = OrotMobile/LocalMedGemmaSettingsScheduling.swift; sourceTree = "<group>"; };
+		767E74DD5FA879B48CE0060A /* LocalMedGemmaSettingsRetirement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsRetirement.swift; path = OrotMobile/LocalMedGemmaSettingsRetirement.swift; sourceTree = "<group>"; };
+		A336C05A46580BC1A67421FA /* LocalMedGemmaSettingsControlManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsControlManager.swift; path = OrotMobile/LocalMedGemmaSettingsControlManager.swift; sourceTree = "<group>"; };
+		2D075F9EF20DF18F316A501F /* LocalMedGemmaSettingsControlManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LocalMedGemmaSettingsControlManager.m; path = OrotMobile/LocalMedGemmaSettingsControlManager.m; sourceTree = "<group>"; };
+		08B73915AAD746B93ECB61DD /* LocalMedGemmaSettingsConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsConfirmation.swift; path = OrotMobile/LocalMedGemmaSettingsConfirmation.swift; sourceTree = "<group>"; };
+		4699D21FC066A175AF97B46B /* LocalMedGemmaSettingsAcceptedWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaSettingsAcceptedWork.swift; path = OrotMobile/LocalMedGemmaSettingsAcceptedWork.swift; sourceTree = "<group>"; };
+		CDC14B3C6A21559C2B5BB468 /* LocalMedGemmaReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReviewSheet.swift; path = OrotMobile/LocalMedGemmaReviewSheet.swift; sourceTree = "<group>"; };
+		190CC77A59C89D453F1E65ED /* LocalMedGemmaReviewPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReviewPresentation.swift; path = OrotMobile/LocalMedGemmaReviewPresentation.swift; sourceTree = "<group>"; };
+		FFFA84C12D2EB713AFAE1D45 /* LocalMedGemmaResponseMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaResponseMetadata.swift; path = OrotMobile/LocalMedGemmaResponseMetadata.swift; sourceTree = "<group>"; };
+		8031AA76141ECFC9F58D82FA /* LocalMedGemmaReceivedStaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReceivedStaging.swift; path = OrotMobile/LocalMedGemmaReceivedStaging.swift; sourceTree = "<group>"; };
+		B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReceivedInventory.swift; path = OrotMobile/LocalMedGemmaReceivedInventory.swift; sourceTree = "<group>"; };
+		DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReceivedFileChecks.swift; path = OrotMobile/LocalMedGemmaReceivedFileChecks.swift; sourceTree = "<group>"; };
+		314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaPublisherTransfer.swift; path = OrotMobile/LocalMedGemmaPublisherTransfer.swift; sourceTree = "<group>"; };
+		EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaPreparationPresentation.swift; path = OrotMobile/LocalMedGemmaPreparationPresentation.swift; sourceTree = "<group>"; };
+		2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaImportTicket.swift; path = OrotMobile/LocalMedGemmaImportTicket.swift; sourceTree = "<group>"; };
+		3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaImportProofABI.swift; path = OrotMobile/LocalMedGemmaImportProofABI.swift; sourceTree = "<group>"; };
+		E7FD66DE0340123FA7AAF1C3 /* LocalMedGemmaArtifactTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaArtifactTransfer.swift; path = OrotMobile/LocalMedGemmaArtifactTransfer.swift; sourceTree = "<group>"; };
+		B3AA039A2C4C047DF99599C0 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.module-map; name = module.modulemap; path = OrotMobile/MedGemmaNativeProof/module.modulemap; sourceTree = "<group>"; };
+		CD1CDE26CAEB04C3C46067DF /* LocalMedGemmaOrdinaryRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaOrdinaryRuntime.swift; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaOrdinaryRuntime.swift; sourceTree = "<group>"; };
+		1BAE3CAF7737DE2AF833F9E0 /* LocalMedGemmaRuntimeLinkage.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = LocalMedGemmaRuntimeLinkage.c; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaRuntimeLinkage.c; sourceTree = "<group>"; };
+		3A46578306A58F7B3AD0FEC4 /* LocalMedGemmaRuntimeLinkage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = LocalMedGemmaRuntimeLinkage.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaRuntimeLinkage.h; sourceTree = "<group>"; };
+		3DCF03EE7AC6C2953E5C749F /* LocalMedGemmaTypedSignedImageOwner.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedSignedImageOwner.mm; sourceTree = "<group>"; };
+		D83FDE607A28A15334420711 /* LocalMedGemmaTypedSignedImageOwner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedSignedImageOwner.h; sourceTree = "<group>"; };
+		E7C3656BBC7E2F4D90F37A51 /* LocalMedGemmaTypedNativeContinuation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedNativeContinuation.h; sourceTree = "<group>"; };
+		8EB568603A72F51D0A0875F7 /* LocalMedGemmaStandaloneLoadedImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaStandaloneLoadedImage.h; sourceTree = "<group>"; };
+		DB5648D220AFE9A4927003A8 /* LocalMedGemmaTypedReceiverTable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedReceiverTable.h; sourceTree = "<group>"; };
+		5855C3DFC78DBD12908C750F /* LocalMedGemmaTypedReceiverLinkage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedReceiverLinkage.h; sourceTree = "<group>"; };
+		979F33A899A4F3AEA204F139 /* LocalMedGemmaTypedRetainedOffer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedRetainedOffer.h; sourceTree = "<group>"; };
+		38B2855CD0E503A317167E7D /* LocalMedGemmaTypedFinalReplay.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OrotMobile/MedGemmaNativeProof/LocalMedGemmaTypedFinalReplay.h; sourceTree = "<group>"; };
 		C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeForegroundDiagnostics.swift; path = OrotMobile/NativeForegroundDiagnostics.swift; sourceTree = "<group>"; };
 		79E2A49F065F0A46D5EB30B2 /* RecordingMeteringBoundaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingMeteringBoundaryTests.swift; sourceTree = "<group>"; };
 		7A3F1E05C25D342E87BBFFD9 /* AutomaticTranscriptionUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomaticTranscriptionUITests.swift; sourceTree = "<group>"; };
@@ -1033,6 +1140,11 @@
 		0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterDetailResponse.swift; path = OrotMobile/SelectedEncounterDetailResponse.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterSettingsWitness.swift; path = OrotMobile/SelectedEncounterSettingsWitness.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReactNativeDelegate.swift; path = OrotMobile/ReactNativeDelegate.swift; sourceTree = "<group>"; };
+		FB2D91105BB145B980306011 /* OrotTypedSettingsReactFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OrotTypedSettingsReactFactory.mm; path = OrotMobile/OrotTypedSettingsReactFactory.mm; sourceTree = "<group>"; };
+		FB2D91105BB145B980306033 /* OrotTypedConversationSubmitBinding.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OrotTypedConversationSubmitBinding.mm; path = OrotMobile/OrotTypedConversationSubmitBinding.mm; sourceTree = "<group>"; };
+		FB2D91105BB145B980306012 /* OrotTypedSettingsReactFactory.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = OrotTypedSettingsReactFactory.h; path = OrotMobile/OrotTypedSettingsReactFactory.h; sourceTree = "<group>"; };
+		FB2D91105BB145B980306021 /* OrotTypedMedGemmaSettingsComponent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OrotTypedMedGemmaSettingsComponent.mm; path = OrotMobile/OrotTypedMedGemmaSettingsComponent.mm; sourceTree = "<group>"; };
+		AD3E15BF4D264963901B7711 /* OrotTypedConversationComposerComponent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OrotTypedConversationComposerComponent.mm; path = OrotMobile/OrotTypedConversationComposerComponent.mm; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalDatabaseFactory.mm; path = OrotMobile/CanonicalDatabaseFactory.mm; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageSession.swift; path = OrotMobile/SelectedEncounterPageSession.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = SelectedEncounterPageModule.m; path = OrotMobile/SelectedEncounterPageModule.m; sourceTree = "<group>"; };
@@ -1284,6 +1396,61 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				C1011000C1011000C1011001 /* Navigation */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				57A113568B3F0ACBE37D1B5C /* LocalMedGemmaReceivedImportProof.cpp */,
+				10F563CA8B55546B69FA4BF6 /* LocalMedGemmaProtectedReceivedImport.cpp */,
+				F448F87C5FAAD543FE0C9403 /* LocalMedGemmaProtectedPreparationPort.mm */,
+				A2D767CC081A1543175FA0C1 /* LocalMedGemmaInstallStore.cpp */,
+				831CFFF08D124916BD4FB979 /* LocalMedGemmaInstallPublication.cpp */,
+				F3102C155F16594E67DD1002 /* LocalMedGemmaOrdinaryWorkerBridge.mm */,
+				C3102C155F16594E67AA1002 /* LocalMedGemmaPublicLiteratureWorker.mm */,
+				F3102C155F16594E67DD1003 /* LocalMedGemmaOrdinarySelectionOwner.swift */,
+				F3102C155F16594E67DD1004 /* LocalMedGemmaOrdinarySettingsSelection.swift */,
+				F3102C155F16594E67DD1005 /* LocalMedGemmaOrdinarySceneSelection.swift */,
+				F3102C155F16594E67DD1006 /* ConversationExecutionModule+LocalOrdinarySelection.swift */,
+				BB07E32D53E4DDA4443CDF78 /* LocalMedGemmaInstallSHA.swift */,
+				D1960317B42A0E8BE324EEB9 /* LocalMedGemmaHashBlocks.c */,
+				BA41514C290693496B65E198 /* LocalMedGemmaTransferPhase.swift */,
+				1C3A8B884E9E9A484A3A8472 /* LocalMedGemmaSettingsStatus.swift */,
+				DA57B9D51BFB7279E2FCE3BF /* LocalMedGemmaSettingsScheduling.swift */,
+				767E74DD5FA879B48CE0060A /* LocalMedGemmaSettingsRetirement.swift */,
+				A336C05A46580BC1A67421FA /* LocalMedGemmaSettingsControlManager.swift */,
+				2D075F9EF20DF18F316A501F /* LocalMedGemmaSettingsControlManager.m */,
+				08B73915AAD746B93ECB61DD /* LocalMedGemmaSettingsConfirmation.swift */,
+				4699D21FC066A175AF97B46B /* LocalMedGemmaSettingsAcceptedWork.swift */,
+				CDC14B3C6A21559C2B5BB468 /* LocalMedGemmaReviewSheet.swift */,
+				190CC77A59C89D453F1E65ED /* LocalMedGemmaReviewPresentation.swift */,
+				FFFA84C12D2EB713AFAE1D45 /* LocalMedGemmaResponseMetadata.swift */,
+				8031AA76141ECFC9F58D82FA /* LocalMedGemmaReceivedStaging.swift */,
+				B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */,
+				DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */,
+				314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */,
+				EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */,
+				2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */,
+				3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */,
+				E7FD66DE0340123FA7AAF1C3 /* LocalMedGemmaArtifactTransfer.swift */,
+				B3AA039A2C4C047DF99599C0 /* module.modulemap */,
+				CD1CDE26CAEB04C3C46067DF /* LocalMedGemmaOrdinaryRuntime.swift */,
+				1BAE3CAF7737DE2AF833F9E0 /* LocalMedGemmaRuntimeLinkage.c */,
+				A3102EA42B204D6CAABB0010 /* LocalMedGemmaOrdinaryTurnWorker.h */,
+				A3102EA42B204D6CAABB0011 /* LocalMedGemmaOrdinaryTurnWorker.mm */,
+				FAE75D1A67BC08AB9D04400F /* LocalMedGemmaEngineLease.cc */,
+				FAE75D1A67BC08AB9D04401F /* LocalMedGemmaEngineLease.h */,
+				FAE75D1A67BC08AB9D04402F /* LocalMedGemmaHeldRuntimeAsset.cpp */,
+				F7318D5B25704A318BEC0000 /* LiteRTStreamLane.c */,
+				F7318D5B25704A318BEC0001 /* LiteRTStreamLane.h */,
+				F7318D5B25704A318BEC0002 /* VerifiedStopV2Outcome.cc */,
+				F7318D5B25704A318BEC0003 /* VerifiedStopV2Outcome.h */,
+				F7318D5B25704A318BEC0004 /* LiteRTVendorStreamVerifiedStopV2.c */,
+				F7318D5B25704A318BEC0005 /* LiteRTBoundedJSON.m */,
+				3A46578306A58F7B3AD0FEC4 /* LocalMedGemmaRuntimeLinkage.h */,
+				3DCF03EE7AC6C2953E5C749F /* LocalMedGemmaTypedSignedImageOwner.mm */,
+				D83FDE607A28A15334420711 /* LocalMedGemmaTypedSignedImageOwner.h */,
+				E7C3656BBC7E2F4D90F37A51 /* LocalMedGemmaTypedNativeContinuation.h */,
+				8EB568603A72F51D0A0875F7 /* LocalMedGemmaStandaloneLoadedImage.h */,
+				DB5648D220AFE9A4927003A8 /* LocalMedGemmaTypedReceiverTable.h */,
+				5855C3DFC78DBD12908C750F /* LocalMedGemmaTypedReceiverLinkage.h */,
+				979F33A899A4F3AEA204F139 /* LocalMedGemmaTypedRetainedOffer.h */,
+				38B2855CD0E503A317167E7D /* LocalMedGemmaTypedFinalReplay.h */,
 				C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */,
 				B62F00000000000000000001 /* AppleFoundationModelsModule.swift */,
 				B62F00000000000000000002 /* AppleFoundationModelsModule.m */,
@@ -1326,6 +1493,11 @@
 				0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */,
 				0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */,
 				0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */,
+				FB2D91105BB145B980306011 /* OrotTypedSettingsReactFactory.mm */,
+				FB2D91105BB145B980306033 /* OrotTypedConversationSubmitBinding.mm */,
+				FB2D91105BB145B980306012 /* OrotTypedSettingsReactFactory.h */,
+				FB2D91105BB145B980306021 /* OrotTypedMedGemmaSettingsComponent.mm */,
+				AD3E15BF4D264963901B7711 /* OrotTypedConversationComposerComponent.mm */,
 				0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */,
 				0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */,
 				0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */,
@@ -1516,6 +1688,7 @@
 				B11200000000000000000005 /* ReminderCopy.strings */,
 				B11200000000000000000008 /* ConversationProcessingCopy.strings */,
 				B11200000000000000000009 /* NativeInterfaceCopy.strings */,
+				B1120000000000000000000B /* Localizable.strings */,
 				B11200000000000000000007 /* OpenAIProviderAuthCopy.strings */,
 				722AAED194D1FE37E62E7EFC /* TestOperationBroker.swift */,
 				A989C53E0100000000000032 /* TestControlReplyFixture.swift */,
@@ -1587,6 +1760,8 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
+				F298C2DE4B749C3A75613011 /* OrotMobile.debug.xcconfig */,
+				F298C2DE4B749C3A75613012 /* OrotMobile.release.xcconfig */,
 				13B07FAE1A68108700A75B9A /* OrotMobile */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
@@ -1732,6 +1907,7 @@
 				48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */,
 				C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */,
 				6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */,
+				FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */,
 				DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */,
 				2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */,
 				02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */,
@@ -1950,6 +2126,7 @@
 			buildPhases = (
 				C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,
 				A9BB00000000000000000009 /* Verify generated Chat health descriptor */,
+				F298C2DE4B749C3A75613013 /* Verify optional local runtime */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
@@ -1957,6 +2134,7 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
 				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
+				F298C2DE4B749C3A75613014 /* Embed optional local runtime */,
 			);
 			buildRules = (
 			);
@@ -2066,6 +2244,7 @@
 				A11200000000000000000005 /* ReminderCopy.strings in Resources */,
 				A11200000000000000000008 /* ConversationProcessingCopy.strings in Resources */,
 				A11200000000000000000009 /* NativeInterfaceCopy.strings in Resources */,
+				A1120000000000000000000B /* Localizable.strings in Resources */,
 				A11200000000000000000007 /* OpenAIProviderAuthCopy.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2088,6 +2267,26 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		F298C2DE4B749C3A75613013 /* Verify optional local runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			name = "Verify optional local runtime";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "if [ \"${OROT_LITERT_MODE:-off}\" = off ]; then exit 0; fi\nif [ -n \"${OROT_LITERT_NODE_BINARY:-}\" ]; then export NODE_BINARY=\"$OROT_LITERT_NODE_BINARY\"; fi\nexec /bin/bash \"$SRCROOT/../../../scripts/ci/prepare-ios-model-free-runtime.sh\" preflight\n";
+		};
+		F298C2DE4B749C3A75613014 /* Embed optional local runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			name = "Embed optional local runtime";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "if [ \"${OROT_LITERT_MODE:-off}\" = off ]; then exit 0; fi\nif [ -n \"${OROT_LITERT_NODE_BINARY:-}\" ]; then export NODE_BINARY=\"$OROT_LITERT_NODE_BINARY\"; fi\nexec /bin/bash \"$SRCROOT/../../../scripts/ci/prepare-ios-model-free-runtime.sh\" embed\n";
+		};
 		4D3A2F000000000000002001 /* Build nutrition reference database */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -2148,7 +2347,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"\\\"$WITH_ENVIRONMENT\\\" \\\"$REACT_NATIVE_XCODE\\\"\"\n";
+			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\nif [ \"${OROT_LITERT_MODE:-off}\" = llguidance_v2_typed_signed_archive ] && [ \"${OROT_LITERT_TYPED_PRODUCT_MODE:-off}\" = admission ]; then\n  TYPED_BUNDLE=\"$SRCROOT/../../../scripts/ci/bundle-ios-typed-graph.sh\"\n  /bin/bash \"$WITH_ENVIRONMENT\" \"$TYPED_BUNDLE\"\n  exit 0\nfi\n\n/bin/sh -c \"\\\"$WITH_ENVIRONMENT\\\" \\\"$REACT_NATIVE_XCODE\\\"\"\n";
 		};
 		00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -2269,6 +2468,48 @@
 				9B6FABDF3DF22BD34E800544 /* RealtimeVoiceAudio.swift in Sources */,
 				CE2068000000000000000003 /* RealtimeVoiceConnectingCue.swift in Sources */,
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				78DD9A9F4848CD613D399B40 /* LocalMedGemmaReceivedImportProof.cpp in Sources */,
+				A2CEA0D26F2A7398B7219A03 /* LocalMedGemmaProtectedReceivedImport.cpp in Sources */,
+				B5F566594DD5C35E169BBF07 /* LocalMedGemmaProtectedPreparationPort.mm in Sources */,
+				258F51BFA34FB48CB90174A1 /* LocalMedGemmaInstallStore.cpp in Sources */,
+				E08383866AF142A4A3CDEB43 /* LocalMedGemmaInstallPublication.cpp in Sources */,
+				F3102C155F16594E67DD2002 /* LocalMedGemmaOrdinaryWorkerBridge.mm in Sources */,
+				C3102C155F16594E67AA2002 /* LocalMedGemmaPublicLiteratureWorker.mm in Sources */,
+				F3102C155F16594E67DD2003 /* LocalMedGemmaOrdinarySelectionOwner.swift in Sources */,
+				F3102C155F16594E67DD2004 /* LocalMedGemmaOrdinarySettingsSelection.swift in Sources */,
+				F3102C155F16594E67DD2005 /* LocalMedGemmaOrdinarySceneSelection.swift in Sources */,
+				F3102C155F16594E67DD2006 /* ConversationExecutionModule+LocalOrdinarySelection.swift in Sources */,
+				FC3334823B1194A4B71E6580 /* LocalMedGemmaInstallSHA.swift in Sources */,
+				613754B44210914A15D68CE5 /* LocalMedGemmaHashBlocks.c in Sources */,
+				27037FB1D50241C0FCC4371C /* LocalMedGemmaTransferPhase.swift in Sources */,
+				24071B2C7BDC4547D2467B42 /* LocalMedGemmaSettingsStatus.swift in Sources */,
+				BFDA844F191C867E0D013999 /* LocalMedGemmaSettingsScheduling.swift in Sources */,
+				340CFEDEE9EF63B78F83DA01 /* LocalMedGemmaSettingsRetirement.swift in Sources */,
+				91A8C60160872E17A8DE7397 /* LocalMedGemmaSettingsControlManager.swift in Sources */,
+				13A27705AC6EA9C2FBC47D28 /* LocalMedGemmaSettingsControlManager.m in Sources */,
+				3C24000E67A7643E6F221662 /* LocalMedGemmaSettingsConfirmation.swift in Sources */,
+				720B21F0144B3003F5808A46 /* LocalMedGemmaSettingsAcceptedWork.swift in Sources */,
+				B6E1DB3CD8ED584C1B3E8182 /* LocalMedGemmaReviewSheet.swift in Sources */,
+				DA92A89FCCC926B0040AE9FC /* LocalMedGemmaReviewPresentation.swift in Sources */,
+				31A59EC1DAB8D3D463FFFA9A /* LocalMedGemmaResponseMetadata.swift in Sources */,
+				AFC18EF770B08BEAB69FA58D /* LocalMedGemmaReceivedStaging.swift in Sources */,
+				72D076577A33A41986F58D03 /* LocalMedGemmaReceivedInventory.swift in Sources */,
+				0644DEB1624981465205B017 /* LocalMedGemmaReceivedFileChecks.swift in Sources */,
+				93FB0FAA9B21D00E5ECB7061 /* LocalMedGemmaPublisherTransfer.swift in Sources */,
+				98D5101EDF181440AA863A48 /* LocalMedGemmaPreparationPresentation.swift in Sources */,
+				6BA96642D50298D5BD18680E /* LocalMedGemmaImportTicket.swift in Sources */,
+				F0B6929153263F405408922B /* LocalMedGemmaImportProofABI.swift in Sources */,
+				4199FF64FCAD25EA96C0FCC1 /* LocalMedGemmaArtifactTransfer.swift in Sources */,
+				70FC85ECBD07F51D9C507E81 /* LocalMedGemmaOrdinaryRuntime.swift in Sources */,
+				E0AD922CB390430C559F6B72 /* LocalMedGemmaRuntimeLinkage.c in Sources */,
+				2277A204CBE5A3D408107822 /* LocalMedGemmaTypedSignedImageOwner.mm in Sources */,
+				A3102EA42B204D6CAABB0012 /* LocalMedGemmaOrdinaryTurnWorker.mm in Sources */,
+				FAE75D1A67BC08AB9D04500F /* LocalMedGemmaEngineLease.cc in Sources */,
+				FAE75D1A67BC08AB9D04502F /* LocalMedGemmaHeldRuntimeAsset.cpp in Sources */,
+				F7318D5B25704A318BED0000 /* LiteRTStreamLane.c in Sources */,
+				F7318D5B25704A318BED0002 /* VerifiedStopV2Outcome.cc in Sources */,
+				F7318D5B25704A318BED0004 /* LiteRTVendorStreamVerifiedStopV2.c in Sources */,
+				F7318D5B25704A318BED0005 /* LiteRTBoundedJSON.m in Sources */,
 				7F87354DE04E4862B47213AF /* NativeForegroundDiagnostics.swift in Sources */,
 				A1011000A1011000A1011001 /* NavigationGlassView.swift in Sources */,
 				BD05DBD552E74175A662EBF9 /* NavigationGeometryView.swift in Sources */,
@@ -2299,6 +2540,7 @@
 				48AF1B9230264BEAB4F2F7C1 /* OverviewReplyGlassView.swift in Sources */,
 				E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */,
 				76907E7311B94912F40A9A07 /* ComposerGlassActionView.swift in Sources */,
+				FB2D91105BB145B980306030 /* ComposerTypedNativeSubmission.swift in Sources */,
 				D51D976B5375BE77FE424520 /* ColorlessBackdropBlur.swift in Sources */,
 				1C46AE200C044EF5D44E944B /* TitleBlurRecipe.swift in Sources */,
 				B6A0AD4DD9097850DAA1F5F6 /* AppRenderedTitleBlur.swift in Sources */,
@@ -2348,6 +2590,10 @@
 				0E83A54F7C834AD6BEEF550E /* SelectedEncounterDetailResponse.swift in Sources */,
 				0E83A54F7C834AD6BEEF550B /* SelectedEncounterSettingsWitness.swift in Sources */,
 				0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */,
+				FB2D91105BB145B980306010 /* OrotTypedSettingsReactFactory.mm in Sources */,
+				FB2D91105BB145B980306032 /* OrotTypedConversationSubmitBinding.mm in Sources */,
+				FB2D91105BB145B980306020 /* OrotTypedMedGemmaSettingsComponent.mm in Sources */,
+				AD3E15BF4D264963901B7710 /* OrotTypedConversationComposerComponent.mm in Sources */,
 				0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */,
 				0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */,
 				0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */,
@@ -2843,7 +3089,7 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-OrotMobile.debug.xcconfig */;
+			baseConfigurationReference = F298C2DE4B749C3A75613011 /* OrotMobile.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -2864,12 +3110,15 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"$(OROT_LITERT_LINK_RUNTIME_$(OROT_LITERT_MODE))",
+					"$(OROT_LITERT_LINK_COMPANION_$(OROT_LITERT_MODE))",
 				);
 				OROT_APP_BUNDLE_IDENTIFIER = com.orot.mobile;
 				OROT_DEVICE_ENTITLEMENTS = OrotMobile/OrotMobile.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OROT_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = Orot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/OrotMobile/MedGemmaNativeProof");
 				SWIFT_OBJC_BRIDGING_HEADER = "OrotMobile/OrotMobile-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -2880,7 +3129,7 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5709B34CF0A7D63546082F79 /* Pods-OrotMobile.release.xcconfig */;
+			baseConfigurationReference = F298C2DE4B749C3A75613012 /* OrotMobile.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -2900,12 +3149,15 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"$(OROT_LITERT_LINK_RUNTIME_$(OROT_LITERT_MODE))",
+					"$(OROT_LITERT_LINK_COMPANION_$(OROT_LITERT_MODE))",
 				);
 				OROT_APP_BUNDLE_IDENTIFIER = com.orot.mobile;
 				OROT_DEVICE_ENTITLEMENTS = OrotMobile/OrotMobile.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OROT_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = Orot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/OrotMobile/MedGemmaNativeProof");
 				SWIFT_OBJC_BRIDGING_HEADER = "OrotMobile/OrotMobile-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

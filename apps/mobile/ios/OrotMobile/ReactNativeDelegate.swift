@@ -3,6 +3,14 @@ import React
 import React_RCTAppDelegate
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
+    func makeApplicationFactory() -> RCTReactNativeFactory {
+        #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+            OrotMakeTypedSettingsReactFactory(self)
+        #else
+            RCTReactNativeFactory(delegate: self)
+        #endif
+    }
+
     override func sourceURL(for _: RCTBridge) -> URL? {
         bundleURL()
     }

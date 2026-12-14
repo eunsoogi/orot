@@ -1,0 +1,60 @@
+// Included by the OrotMobile target only. Use a separate DerivedData for proof builds.
+OROT_LITERT_MODE = off
+OROT_LITERT_SIGNED_SETUP_MODE = off
+OROT_LITERT_SIGNED_OWNER_MODE = off
+OROT_LITERT_TYPED_PRODUCT_MODE = off
+OROT_LITERT_PROOF_SLICE[sdk=iphoneos*] = ios-arm64
+OROT_LITERT_PROOF_SLICE[sdk=iphonesimulator*] = ios-arm64-simulator
+
+OROT_LITERT_SEARCH_off =
+OROT_LITERT_SEARCH_paired_v2_proof = "$(OROT_LITERT_RUNTIME_STAGE)/OrotLiteRTLM.xcframework/$(OROT_LITERT_PROOF_SLICE)" "$(OROT_LITERT_RUNTIME_STAGE)/GemmaModelConstraintProvider.xcframework/$(OROT_LITERT_PROOF_SLICE)"
+OROT_LITERT_LINK_RUNTIME_off =
+OROT_LITERT_LINK_COMPANION_off =
+OROT_LITERT_LINK_RUNTIME_paired_v2_proof = -Wl,-needed_framework,OrotLiteRTLM
+OROT_LITERT_LINK_COMPANION_paired_v2_proof = -Wl,-needed_framework,GemmaModelConstraintProvider
+OROT_LITERT_C_off =
+OROT_LITERT_C_paired_v2_proof = OROT_LITERT_PAIRED_CPU_V2_LINKED=1
+OROT_LITERT_SWIFT_off =
+OROT_LITERT_SWIFT_paired_v2_proof = OROT_LITERT_PAIRED_CPU_V2_LINKED
+
+// The standalone LLGuidance profile is unsigned proof only, never setup or runtime readiness.
+OROT_LITERT_SEARCH_llguidance_v2_proof = "$(OROT_LITERT_RUNTIME_STAGE)/OrotLiteRTLM.xcframework/$(OROT_LITERT_PROOF_SLICE)"
+OROT_LITERT_LINK_RUNTIME_llguidance_v2_proof = -Wl,-needed_framework,OrotLiteRTLM
+OROT_LITERT_LINK_COMPANION_llguidance_v2_proof =
+OROT_LITERT_C_llguidance_v2_proof = OROT_LITERT_LLGUIDANCE_V2_LINK_PROOF=1
+OROT_LITERT_SWIFT_llguidance_v2_proof =
+
+// Archive embeds only an independently approved signed runtime; no product compile define.
+OROT_LITERT_SEARCH_llguidance_v2_signed_archive = $(OROT_LITERT_SEARCH_llguidance_v2_proof)
+OROT_LITERT_LINK_RUNTIME_llguidance_v2_signed_archive = $(OROT_LITERT_LINK_RUNTIME_llguidance_v2_proof)
+OROT_LITERT_LINK_COMPANION_llguidance_v2_signed_archive =
+// Preparing the user's own asset is a separate opt-in, not a chat or tool entitlement.
+OROT_LITERT_SIGNED_SETUP_C_off =
+OROT_LITERT_SIGNED_SETUP_C_prepare = OROT_LITERT_SIGNED_PRODUCT_SETUP=1
+OROT_LITERT_SIGNED_SETUP_SWIFT_off =
+OROT_LITERT_SIGNED_SETUP_SWIFT_prepare = OROT_LITERT_SIGNED_PRODUCT_SETUP
+// The new ordinary owner is unavailable unless the separately approved archive also opts into setup.
+OROT_LITERT_SIGNED_OWNER_C_prepare_ordinary = OROT_LITERT_SIGNED_ORDINARY_OWNER=1
+OROT_LITERT_SIGNED_OWNER_SWIFT_prepare_ordinary = OROT_LITERT_SIGNED_ORDINARY_OWNER
+OROT_LITERT_C_llguidance_v2_signed_archive = OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION=1 $(OROT_LITERT_SIGNED_SETUP_C_$(OROT_LITERT_SIGNED_SETUP_MODE)) $(OROT_LITERT_SIGNED_OWNER_C_$(OROT_LITERT_SIGNED_SETUP_MODE)_$(OROT_LITERT_SIGNED_OWNER_MODE))
+OROT_LITERT_SWIFT_llguidance_v2_signed_archive = OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION $(OROT_LITERT_SIGNED_SETUP_SWIFT_$(OROT_LITERT_SIGNED_SETUP_MODE)) $(OROT_LITERT_SIGNED_OWNER_SWIFT_$(OROT_LITERT_SIGNED_SETUP_MODE)_$(OROT_LITERT_SIGNED_OWNER_MODE))
+
+// Typed product admission is a separate opt-in in the typed archive only; it grants no tool access.
+OROT_LITERT_TYPED_PRODUCT_C_admission = OROT_LITERT_TYPED_PRODUCT_ADMISSION=1
+OROT_LITERT_TYPED_PRODUCT_SWIFT_admission = OROT_LITERT_TYPED_PRODUCT_ADMISSION
+OROT_LITERT_SEARCH_llguidance_v2_typed_signed_archive[sdk=iphoneos*] = $(OROT_LITERT_SEARCH_llguidance_v2_proof)
+OROT_LITERT_LINK_RUNTIME_llguidance_v2_typed_signed_archive[sdk=iphoneos*] = $(OROT_LITERT_LINK_RUNTIME_llguidance_v2_proof)
+OROT_LITERT_LINK_COMPANION_llguidance_v2_typed_signed_archive =
+OROT_LITERT_C_llguidance_v2_typed_signed_archive[sdk=iphoneos*] = OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION=1 OROT_LITERT_REVIEWED_TYPED_RECEIVER_HEADER=1 $(OROT_LITERT_TYPED_PRODUCT_C_$(OROT_LITERT_TYPED_PRODUCT_MODE))
+OROT_LITERT_SWIFT_llguidance_v2_typed_signed_archive[sdk=iphoneos*] = OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION OROT_LITERT_REVIEWED_TYPED_RECEIVER_HEADER $(OROT_LITERT_TYPED_PRODUCT_SWIFT_$(OROT_LITERT_TYPED_PRODUCT_MODE))
+OROT_LITERT_HEADERS_llguidance_v2_typed_signed_archive[sdk=iphoneos*] = $(OROT_LITERT_HEADERS_llguidance_v2_proof)
+
+FRAMEWORK_SEARCH_PATHS = $(inherited) $(OROT_LITERT_SEARCH_$(OROT_LITERT_MODE))
+GCC_PREPROCESSOR_DEFINITIONS = $(inherited) $(OROT_LITERT_C_$(OROT_LITERT_MODE))
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(OROT_LITERT_SWIFT_$(OROT_LITERT_MODE))
+
+OROT_LITERT_HEADERS_off =
+OROT_LITERT_HEADERS_paired_v2_proof = "$(OROT_LITERT_RUNTIME_HEADERS)"
+OROT_LITERT_HEADERS_llguidance_v2_proof = "$(OROT_LITERT_RUNTIME_HEADERS)"
+OROT_LITERT_HEADERS_llguidance_v2_signed_archive = $(OROT_LITERT_HEADERS_llguidance_v2_proof)
+HEADER_SEARCH_PATHS = $(inherited) $(OROT_LITERT_HEADERS_$(OROT_LITERT_MODE))

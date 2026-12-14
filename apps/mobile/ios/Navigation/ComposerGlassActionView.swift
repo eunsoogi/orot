@@ -2,6 +2,7 @@ import React
 import UIKit
 
 /// A pass-through host keeps the native action aligned with the trailing edge of React's growing field.
+@objc(ComposerGlassActionView)
 final class ComposerGlassActionView: UIView {
     @objc var busy = false {
         didSet { update() }
@@ -32,6 +33,18 @@ final class ComposerGlassActionView: UIView {
     private let button = UIButton(type: .system)
     private let icon = UIImageView()
     private let sendBacking = UIView()
+    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        private var typedSubmit: ComposerTypedSubmitBinding?
+        private var typedDraft = ""
+        private var typedDraftEligible = false
+
+        @objc(applyTypedDraft:eligible:graphBusy:)
+        func applyTypedDraft(_ draft: String, eligible: Bool, graphBusy: Bool) {
+            typedSubmit?.updateDraft(draft, graphBusy: graphBusy)
+            typedDraft = draft
+            typedDraftEligible = eligible
+        }
+    #endif
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -73,6 +86,13 @@ final class ComposerGlassActionView: UIView {
         ])
         button.addAction(UIAction { [weak self] _ in
             guard let self, !disabled else { return }
+            #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+                if busy {
+                    typedSubmit?.retireTurn()
+                } else if typedDraftEligible, typedSubmit?.press(from: self, button: button, draft: typedDraft) == true {
+                    return
+                }
+            #endif
             // Record only a fixed native delivery boundary; no prompt, label or view identifier.
             if busy {
                 OrotProviderDiagnostics().report("rag", stage: "stop_native", outcome: "started")
@@ -81,6 +101,57 @@ final class ComposerGlassActionView: UIView {
         }, for: .touchUpInside)
         update()
     }
+
+    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION && os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        /// Called by the private factory-owned conversation transport, not RN props.
+        func installTypedSubmit(_ binding: ComposerTypedSubmitBinding?) {
+            typedSubmit?.retireTurn()
+            typedSubmit = binding
+        }
+
+        @objc nonisolated static func hasVerifiedTypedRuntime() -> Bool {
+            LocalMedGemmaOrdinaryRuntime.explicitSelectionLinkageVerified
+        }
+
+        @objc static func makeTypedComposerContent() -> ComposerGlassActionView {
+            ComposerGlassActionView()
+        }
+
+        @objc func disconnectTypedSubmit() {
+            installTypedSubmit(nil)
+        }
+
+        @objc(bindTypedSubmitWithExecution:peerIsCurrent:receive:)
+        func bindTypedSubmit(
+            execution: ConversationExecutionModule,
+            peerIsCurrent: @escaping (UIView) -> Bool,
+            receive: @escaping (ComposerTypedNativeSubmission?) -> Void,
+        ) {
+            installTypedSubmit(.init(execution: execution, peerIsCurrent: peerIsCurrent, receive: receive))
+        }
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            if newWindow !== window {
+                installTypedSubmit(nil)
+            }
+            super.willMove(toWindow: newWindow)
+        }
+
+        override func willMove(toSuperview newSuperview: UIView?) {
+            if newSuperview !== superview {
+                installTypedSubmit(nil)
+            }
+            super.willMove(toSuperview: newSuperview)
+        }
+
+        override var isHidden: Bool {
+            didSet {
+                if isHidden {
+                    installTypedSubmit(nil)
+                }
+            }
+        }
+    #endif
 
     /// The overlay consumes only button touches, letting other input gestures reach React's text field.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

@@ -44,6 +44,8 @@ export async function saveModelSettingsConsent(input: {
 }) {
   const slot = input.slot;
   // The companion grant is never an ordinary model-settings grant.
+  if (slot === 'medgemma-literature')
+    throw new Error('Use native MedGemma literature review');
   if (slot === 'voice-responses' || slot === 'voice-responses-health-context')
     throw new Error('Use explicit Live Responses settings');
   // Only the explicit model-settings action can commit this exact Live media grant.

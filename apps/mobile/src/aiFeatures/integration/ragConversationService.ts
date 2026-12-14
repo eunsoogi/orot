@@ -25,13 +25,7 @@ import { textConversationToolProtection } from '../../ragConversation/conversati
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const {
-    consent: consentPort,
-    loadLocalData,
-    selectedAi,
-    registry,
-    createOperationRunId,
-  } = deps;
+  const { consent: consentPort, loadLocalData, selectedAi, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
@@ -76,9 +70,9 @@ export function createRagConversationService(
         }));
       if (early) return early;
       stage = 'selection';
-      const selected = await voiceSelection.resolveConversationSelection(
+      const selected = await voiceSelection.resolveTextConversationSelection(
         observer,
-        selectedAi,
+        { resolve: selectedAi, request, intent: entryContext?.intent },
       );
       if (!selected) return { status: 'failure', kind: 'consent_required' };
       const scope = { current: report?.isCurrent, entryContext };
@@ -121,7 +115,7 @@ export function createRagConversationService(
       const searchPlan = await planSearch({
         external,
         observer,
-        runId: createOperationRunId?.() ?? operationRunId(),
+        runId: deps.createOperationRunId?.() ?? operationRunId(),
         question: request,
         entryIntent: entryContext?.intent,
         signal,
@@ -246,5 +240,5 @@ export function createRagConversationService(
     }
   }
   const dispatch = isolateSelectedRecordingTurn(deps, sendRagMessage);
-  return run.observeConversationReceiptTiming(dispatch);
+  return Object.assign(run.observeConversationReceiptTiming(dispatch), {});
 }

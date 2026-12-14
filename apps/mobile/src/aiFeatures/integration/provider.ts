@@ -1,4 +1,10 @@
-import { readySelection } from './selectedAiProviderResolution';
+import { LOCAL_MEDGEMMA_PROVIDER } from '../../providers/medgemma/localMedGemmaSelection';
+import {
+  readySelection,
+  resolveMedGemmaConversation,
+  type SelectedAiResolverOptions,
+} from './selectedAiProviderResolution';
+export type { SelectedAiResolverOptions } from './selectedAiProviderResolution';
 import { t } from '../../i18n';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
@@ -18,9 +24,7 @@ import {
 import type {
   ProviderSelection,
   ProviderSelectionOption,
-  ProviderSelectionStore,
 } from '../../providers/selection/types';
-import type { ChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
@@ -64,18 +68,11 @@ export type SelectedAiResolution =
       readonly platformMessage?: string;
     };
 
-export interface SelectedAiResolverOptions {
-  readonly selectionStore?: ProviderSelectionStore;
-  readonly chatGPTServices?: ChatGPTSelectionServices;
-  readonly loadAppleOption?: typeof loadAppleSelectionOption;
-  readonly loadPccOption?: typeof loadPrivateCloudComputeOption;
-  readonly loadApiKeyOptions?: typeof loadApiKeyCatalogOptions;
-}
-
 /** Resolves only the saved provider/model pair; catalog or account failure never selects a substitute. */
 export async function resolveSelectedAiProvider(
   options: SelectedAiResolverOptions = {},
   display?: ConversationModelDisplayObserver,
+  scope?: 'conversation',
 ): Promise<SelectedAiResolution> {
   const selectionStore = options.selectionStore ?? providerSelectionStore;
   const selectionWitness = options.selectionStore
@@ -101,6 +98,14 @@ export async function resolveSelectedAiProvider(
     return { status: 'unavailable' };
   }
   if (!selection) return { status: 'selection-required' };
+  if (selection.providerId === LOCAL_MEDGEMMA_PROVIDER)
+    return resolveMedGemmaConversation(
+      selection,
+      !display && scope === 'conversation'
+        ? options.localMedGemmaPublicLiterature
+        : undefined,
+      selectionWitness ?? undefined,
+    );
 
   if (display) {
     const saved = createAppleSelectionOption('unavailable');

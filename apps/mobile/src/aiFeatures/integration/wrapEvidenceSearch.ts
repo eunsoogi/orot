@@ -23,6 +23,9 @@ export function wrapEvidenceSearch(
   return {
     id: tool.id,
     sourceKind: tool.sourceKind,
+    ...(tool.requiresNativePublicResult
+      ? { requiresNativePublicResult: true as const }
+      : {}),
     execution: tool.execution,
     approvalWait: tool.approvalWait,
     additionalModelCalls: tool.additionalModelCalls,

@@ -1,3 +1,6 @@
+import { LOCAL_MEDGEMMA_PROVIDER } from '../providers/medgemma/localMedGemmaSelection';
+import { publicMedicalQueryConsent } from '../agent/execution/publicMedicalQueryConsent';
+import { readMedGemmaMedicalSearchProvider } from '../agent/execution/ownedMedGemmaMedicalConsent';
 import type {
   ExecutionConsentPort,
   ExternalMedicalQueryConsentPort,
@@ -46,6 +49,7 @@ export function conversationExternalEvidence(input: {
       throw new Error('Conversation research owner is no longer current.');
   };
   const provider = selected.provider;
+  const ownedSearch = readMedGemmaMedicalSearchProvider(provider);
   // Scope the explanation to this turn. A failed search must never disconnect
   // the language provider or suppress another recipient's search.
   const keySearch = !!apiKeyProviderDescriptor(provider.id)?.wire.search;
@@ -91,7 +95,12 @@ export function conversationExternalEvidence(input: {
       researchInputs.recordResearch,
       { providerId: selected.provider.id, modelId: selected.modelId },
     ),
-    literatureConsent: queryConsent,
+    literatureConsent: ownedSearch
+      ? publicMedicalQueryConsent(consent, ownedSearch)
+      : provider.id === LOCAL_MEDGEMMA_PROVIDER &&
+          provider.capabilities.toolCalling
+        ? { authorize: async () => 'denied' as const }
+        : queryConsent,
     loadData: loadLocalData,
     originFeature: 'record_conversation',
     retentionSession: observer?.retentionSession,

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Prepare the downloaded MedGemma 2</key>
+	<string>다운로드한 MedGemma 2 준비</string>
+	<key>Review MedGemma 2 download</key>
+	<string>MedGemma 2 다운로드 확인</string>
+	<key
+    >This checks and copies the downloaded model into protected on-device storage. It needs about 4.8 GB of additional free space during preparation. It does not download again, select the model, or activate it.</key>
+	<string
+    >다운로드한 모델을 확인한 뒤 기기의 보호된 저장 공간에 복사해요. 준비하는 동안 약 4.8GB의 여유 공간이 더 필요해요. 다시 다운로드하거나, 모델을 선택하거나, 활성화하지 않아요.</string>
+	<key
+    >First request access on the official model page. Create a fine-grained read token for this model. When you return to Orot, open Review download again and paste the token to request the download. Orot sends the token only to Hugging Face and does not save it. The download uses about 4.7 GB of data. About 9.5 GB of free storage is needed for download and later preparation. Your selected provider does not change.</key>
+	<string
+    >먼저 공식 모델 페이지에서 접근 권한을 요청하세요. 이 모델을 읽을 수 있는 세분화된 토큰을 만드세요. 오롯으로 돌아오면 ‘다운로드 확인’을 다시 열고 토큰을 붙여넣어 다운로드를 요청하세요. 오롯은 토큰을 Hugging Face에만 보내고 저장하지 않아요. 다운로드에는 약 4.7GB의 데이터가 들고, 다운로드와 이후 준비에는 약 9.5GB의 여유 저장 공간이 필요해요. 현재 선택한 제공자는 바뀌지 않아요.</string>
+	<key>Prepare model</key>
+	<string>모델 준비</string>
+	<key>Download model</key>
+	<string>모델 다운로드</string>
+	<key>Open official model access</key>
+	<string>공식 모델 접근 페이지 열기</string>
+	<key>Open official token settings</key>
+	<string>공식 토큰 설정 열기</string>
+	<key>Hugging Face read token</key>
+	<string>Hugging Face 읽기 토큰</string>
+	<key>Cancel</key>
+	<string>취소</string>
+	<key>Enter a Hugging Face read token to continue.</key>
+	<string>계속하려면 Hugging Face 읽기 토큰을 입력하세요.</string>
+	<key
+    >About 9.5 GB of free space is needed before download and preparation. No download was started.</key>
+	<string
+    >다운로드하고 준비하려면 약 9.5GB의 여유 공간이 필요해요. 다운로드를 시작하지 않았어요.</string>
+	<key>Cancel download</key>
+	<string>다운로드 취소</string>
+	<key>Connecting to model publisher</key>
+	<string>모델 제공처에 연결하는 중</string>
+	<key>Model storage is unavailable. No download was started.</key>
+	<string
+    >모델 저장 공간을 사용할 수 없어요. 다운로드를 시작하지 않았어요.</string>
+	<key>Unable to start the download</key>
+	<string>다운로드를 시작하지 못했어요.</string>
+	<key
+    >Preparation needs about 4.8 GB of additional free space. The downloaded file was kept.</key>
+	<string
+    >준비하려면 약 4.8GB의 여유 공간이 더 필요해요. 다운로드한 파일은 그대로 두었어요.</string>
+	<key>Cancel preparation</key>
+	<string>준비 취소</string>
+	<key>Preparing the downloaded model on this device</key>
+	<string>다운로드한 모델을 이 기기에서 준비하는 중</string>
+	<key
+    >Preparation may have finished. Check setup status. The model was not activated.</key>
+	<string
+    >준비가 끝났을 수도 있어요. 설정 상태를 확인해 주세요. 모델은 활성화하지 않았어요.</string>
+	<key>Preparation did not finish. Check setup status before trying again.</key>
+	<string
+    >준비가 끝나지 않았어요. 다시 시도하기 전에 설정 상태를 확인해 주세요.</string>
+	<key
+    >Preparation stopped or was finishing. Check setup status to see what was saved.</key>
+	<string
+    >준비가 중단됐거나 마무리 중이었어요. 설정 상태에서 저장된 내용을 확인해 주세요.</string>
+	<key>Downloading model. Progress is unavailable.</key>
+	<string>모델을 다운로드하는 중이에요. 진행률은 확인할 수 없어요.</string>
+	<key>Checking downloaded data before preparation.</key>
+	<string>준비하기 전에 다운로드한 데이터를 확인하는 중이에요.</string>
+	<key>Hugging Face model access is required. Nothing was downloaded.</key>
+	<string
+    >Hugging Face 모델 접근 권한이 필요해요. 다운로드한 항목은 없어요.</string>
+	<key>Review setup</key>
+	<string>설정 확인</string>
+	<key
+    >The download stopped because device storage is full. Free up space and try again.</key>
+	<string
+    >기기 저장 공간이 부족해 다운로드가 중단됐어요. 여유 공간을 확보한 뒤 다시 시도해 주세요.</string>
+	<key>Download did not complete</key>
+	<string>다운로드를 완료하지 못했어요.</string>
+	<key>Model download is not available in this build.</key>
+	<string>이 버전에서는 모델을 다운로드할 수 없어요.</string>
+	<key>This device cannot use the on-device MedGemma 2 download.</key>
+	<string>이 기기는 온디바이스 MedGemma 2 다운로드를 지원하지 않아요.</string>
+	<key>This build is missing the on-device runtime needed for MedGemma 2.</key>
+	<string>이 버전에는 MedGemma 2에 필요한 온디바이스 실행 환경이 없어요.</string>
+	<key>Checking setup</key>
+	<string>설정 확인 중</string>
+	<key>Select MedGemma 2 for ordinary chat</key>
+	<string>일반 대화에 MedGemma 2 선택</string>
+	<key>Use MedGemma 2 for ordinary chat?</key>
+	<string>일반 대화에 MedGemma 2를 사용할까요?</string>
+	<key
+    >This chooses the prepared on-device model for ordinary text chat. It does not change the model used by other features.</key>
+	<string
+    >준비된 온디바이스 모델을 일반 텍스트 대화에 사용해요. 다른 기능에서 사용하는 모델은 바뀌지 않아요.</string>
+	<key>Select model</key>
+	<string>모델 선택</string>
+	<key
+    >The model is prepared, but its selection could not be saved. Try selecting it again.</key>
+	<string
+    >모델은 준비됐지만 선택을 저장하지 못했어요. 모델을 다시 선택해 주세요.</string>
+	<key>MedGemma 2 selected for ordinary chat</key>
+	<string>일반 대화 모델로 MedGemma 2를 선택했어요.</string>
+	<key>Select MedGemma 2 for literature search</key>
+	<string>문헌 검색에 MedGemma 2 선택</string>
+	<key>Use MedGemma 2 for literature search?</key>
+	<string>문헌 검색에 MedGemma 2를 사용할까요?</string>
+	<key
+    >This chooses the prepared on-device model for this feature in the current session. It does not change your default model or approve any search.</key>
+	<string
+    >현재 세션에서 이 기능에 사용할 온디바이스 모델을 선택해요. 기본 모델은 바뀌지 않고, 검색 권한도 부여되지 않아요.</string>
+	<key>MedGemma 2 selected for literature search</key>
+	<string>문헌 검색 모델로 MedGemma 2를 선택했어요.</string>
+	<key>Checking on-device MedGemma 2 setup.</key>
+	<string>온디바이스 MedGemma 2 설정을 확인하는 중이에요.</string>
+	<key>Model storage could not be checked. Unlock this device and try again.</key>
+	<string
+    >모델 저장 공간을 확인하지 못했어요. 기기 잠금을 해제한 뒤 다시 시도해 주세요.</string>
+	<key>Check setup status</key>
+	<string>설정 상태 확인</string>
+	<key>Setup was interrupted. Check what was saved before trying again.</key>
+	<string>설정이 중단됐어요. 다시 시도하기 전에 어디까지 저장됐는지 확인해 주세요.</string>
+	<key>Download unavailable</key>
+	<string>다운로드할 수 없음</string>
+	<key>MedGemma 2 · About 4.7 GB to download</key>
+	<string>MedGemma 2 · 약 4.7GB 다운로드</string>
+	<key>Review download</key>
+	<string>다운로드 확인</string>
+	<key
+    >Downloaded on this device. Preparation does not select or start the model.</key>
+	<string
+    >이 기기에 다운로드했어요. 준비해도 모델을 선택하거나 시작하지 않아요.</string>
+	<key>Review preparation</key>
+	<string>준비 내용 확인</string>
+	<key>Model prepared on this device. Your selected model has not changed.</key>
+	<string
+    >이 기기에서 모델 준비가 끝났어요. 현재 선택한 모델은 바뀌지 않았어요.</string>
+	<key
+    >Downloaded on this device. Preparation is not available in this build.</key>
+	<string>이 기기에 다운로드했어요. 이 빌드에서는 모델을 준비할 수 없어요.</string>
+	<key>Preparation unavailable</key>
+	<string>준비 불가</string>
+	<key>Prepared</key>
+	<string>준비 완료</string>
+	<key>Allow Europe PMC literature searches?</key>
+	<string>Europe PMC 문헌 검색을 허용할까요?</string>
+	<key
+    >Orot sends public medical literature search terms to Europe PMC. It does not send your health records or entire conversation. This permission covers future MedGemma 2 literature searches until you clear permissions in Settings.</key>
+	<string
+    >오롯은 공개 의학 문헌 검색어를 Europe PMC로 보내요. 건강 기록이나 대화 전체는 보내지 않아요. 설정에서 권한을 지울 때까지 MedGemma 2의 문헌 검색에 이 권한이 적용돼요.</string>
+	<key>Allow literature searches</key>
+	<string>문헌 검색 허용</string>
+</dict>
+</plist>

@@ -17,7 +17,6 @@ final class ConversationExecutionModule: RCTEventEmitter {
     private var listening = false
     private var deadlineTimer: Timer?
     private var pauseWarnings: [String: UUID] = [:]
-
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
@@ -39,6 +38,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
             observeConversationExecution(.foreground)
             publish(["kind": "continuation-foreground"])
         })
+        observers += observeOrdinaryLocalChoicePresentation(center) { [weak self] in self?.publish(["kind": "ordinaryLocalChoiceChanged"]) }
         observers += dailyReportReadiness.observe(center) { [weak self] kind in self?.publish(["kind": kind]) }
         observers += nativeOwnership.observeLifecycle(center,
                                                       background: { [weak self] in self?.rearmOwnedRequests() },

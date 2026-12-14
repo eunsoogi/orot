@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { useOwnedTypedConversationBinding } from '../aiFeatures/integration/typedConversationRootContext';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import { AiFeatureFlow } from '../aiFeatures/integration/AiFeatureFlow';
 import type { AiFeatureFlowProps } from '../aiFeatures/integration/AiFeatureFlow';
@@ -18,6 +19,7 @@ export function useAppAiServices(dependencies?: AiFeatureServiceDependencies) {
     const fixture = dependencies?.conversationFixture?.(production);
     return fixture ? { ...production, ...fixture } : production;
   }, [consent, dependencies]);
+  useOwnedTypedConversationBinding(dependencies ? null : services);
   return { consent, services, disclosureSheet };
 }
 

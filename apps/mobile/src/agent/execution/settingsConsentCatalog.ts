@@ -159,11 +159,18 @@ export function isCatalogPermission(value: SettingsConsentPermission): boolean {
 
 /** The selected recipient domain is part of the permission boundary, not a display label. */
 export function isCatalogDomainPermission(
-  feature: SettingsConsentFeature,
+  feature: SettingsConsentFeature | 'medgemma-literature',
   domain: 'model' | 'public-web' | 'medical-search',
   value: SettingsConsentPermission,
   providerId?: string,
 ): boolean {
+  if (feature === 'medgemma-literature')
+    return (
+      domain === 'medical-search' &&
+      providerId === 'europe-pmc' &&
+      isCatalogPermission(value) &&
+      value.purpose === publicSearchSettingsPermissions.medical.purpose
+    );
   const candidates =
     domain === 'model'
       ? feature === 'voice-responses' && providerId === liveResponsesProviderId

@@ -14,9 +14,8 @@ struct WindowPresentationAnchor {
     static func resolve(from sourceView: UIView? = nil, sourceRect: CGRect? = nil) -> Self? {
         let keyWindows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
-            .filter { $0.isKeyWindow && !$0.isHidden && $0.alpha > 0 }
+            .filter(isForegroundKeyWindow)
         return resolve(from: sourceView, sourceRect: sourceRect, foregroundKeyWindows: keyWindows)
     }
 
@@ -32,10 +31,7 @@ struct WindowPresentationAnchor {
             window = keyWindow
         }
 
-        guard window.windowScene?.activationState == .foregroundActive,
-              window.isKeyWindow, !window.isHidden, window.alpha > 0,
-              let root = window.rootViewController
-        else { return nil }
+        guard isForegroundKeyWindow(window), let root = window.rootViewController else { return nil }
 
         let presenter = topmostPresenter(from: root, in: window)
         // Do not load a controller's view just to invent an anchor when UIKit has not attached it yet.
@@ -115,6 +111,14 @@ struct WindowPresentationAnchor {
     /// Confirms UIKit attached the presented controller's view to the source window.
     func presentedControllerSharesWindow(_ controller: UIViewController) -> Bool {
         controller.viewIfLoaded?.window === window
+    }
+
+    /// An owned confirmation may accept a decision only while its controller is frontmost.
+    func presentationIsFrontmost(_ controller: UIViewController) -> Bool {
+        guard !controller.isBeingDismissed, let root = window.rootViewController,
+              Self.presentationIsOwnedByAnchorWindow(controller, window: window, eligiblePresenterIdentifiers: eligiblePresenterIdentifiers)
+        else { return false }
+        return Self.topmostPresenter(from: root, in: window) === controller
     }
 
     /// Applies automatic phone activity policy only after the full source preflight; this does not confirm presentation.
@@ -205,10 +209,7 @@ struct WindowPresentationAnchor {
         window: UIWindow,
         eligiblePresenterIdentifiers: Set<ObjectIdentifier>,
     ) -> Bool {
-        guard window.windowScene?.activationState == .foregroundActive,
-              window.isKeyWindow,
-              !window.isHidden,
-              window.alpha > 0,
+        guard isForegroundKeyWindow(window),
               let actualPresenter = controller.presentingViewController,
               eligiblePresenterIdentifiers.contains(ObjectIdentifier(actualPresenter)),
               actualPresenter.presentedViewController === controller,
@@ -216,6 +217,11 @@ struct WindowPresentationAnchor {
               presentedView.window === window
         else { return false }
         return true
+    }
+
+    /// The same foreground/window visibility gate applies before and after presentation.
+    private static func isForegroundKeyWindow(_ window: UIWindow) -> Bool {
+        window.windowScene?.activationState == .foregroundActive && window.isKeyWindow && !window.isHidden && window.alpha > 0
     }
 
     /// Rechecks the visible source region in the same active window without forcing UIKit to load controller views.
@@ -226,10 +232,7 @@ struct WindowPresentationAnchor {
         sourceRect: CGRect,
     ) -> Bool {
         guard let presenterView = presenter.viewIfLoaded,
-              window.windowScene?.activationState == .foregroundActive,
-              window.isKeyWindow,
-              !window.isHidden,
-              window.alpha > 0,
+              isForegroundKeyWindow(window),
               presenterView.window === window,
               !presenterView.isHidden,
               presenterView.alpha > 0,

@@ -17,9 +17,9 @@ export interface RagConversationServiceDependencies {
   readonly queryConsent: ExternalMedicalQueryConsentPort;
   readonly externalEvidence: EuropePmcMedicalEvidenceService;
   readonly loadLocalData: () => Promise<AiFeatureLocalData>;
-  readonly selectedAi: () => Promise<
-    Extract<SelectedAiResolution, { status: 'ready' }>
-  >;
+  readonly selectedAi: (
+    scope?: 'conversation',
+  ) => Promise<Extract<SelectedAiResolution, { status: 'ready' }>>;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly ragRunner: typeof runRagConversationTurn;
   readonly createOperationRunId?: () => string;

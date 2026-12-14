@@ -22,7 +22,7 @@ import { toolProviderStop } from './evidenceToolModelBudget';
 import { deferEvidenceAdapter } from './modelCallFreshness';
 import { observeUntilAbort } from './modelCall';
 import type { Runtime } from '@langchain/langgraph/web';
-import { appendNativeToolResultMessage } from './nativeTools';
+import { completeNativeEvidencePublication } from './nativePublicMedicalResult';
 import { evidenceIsFresh } from './toolResultEvidenceFreshness';
 // Search remains read-only; the external adapter verifies the declared outbound permission before networking.
 export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
@@ -161,46 +161,17 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
     }
     // Even an empty or incomplete search is a tool result. Let the model see it;
     // final coverage and citation validation still prevent unsupported answers.
-    if (context.pendingNativeToolCallId) {
-      const combined = {
-        items: [...context.currentEvidence.items, ...batch.items],
-        coverage: [...context.currentEvidence.coverage, ...batch.coverage],
-        conflicts: [...context.currentEvidence.conflicts, ...batch.conflicts],
-      };
-      if (hasDuplicate) {
-        stop(context, 'The tool returned duplicate evidence.', 'invalid_output');
-        return completeState();
-      }
-      if (combined.items.length && !(await evidenceIsFresh(context, combined)))
-        return completeState();
-      const callId = context.pendingNativeToolCallId;
-      const result = JSON.parse(
-        JSON.stringify(
-          context.options.task.nativeToolResultMode === 'evidence_references'
-            ? {
-                contentLocation: 'current_task_messages',
-                evidenceIds: batch.items.map((item) => item.evidenceId),
-                coverage: batch.coverage,
-                conflicts: batch.conflicts,
-              }
-            : batch,
-        ),
+    if (context.pendingNativeToolCallId)
+      return completeNativeEvidencePublication(
+        context,
+        state,
+        tool,
+        batch,
+        context.pendingNativeToolCallId,
+        next,
+        toolStatus,
+        hasDuplicate,
       );
-      if (!appendNativeToolResultMessage(context.nativeToolMessages, callId, result)) {
-        stop(context, 'The evidence result did not match one pending tool call.', 'invalid_output');
-        return completeState();
-      }
-      // The full batch is already checked and remains in currentEvidence; the ToolMessage carries only its call identity and result.
-      context.pendingNativeToolCallId = undefined;
-      if (toolStatus === 'completed') reportAcceptedSearch(context);
-      finishToolEvent(context, toolStatus, next);
-      context.currentEvidence = combined;
-      return {
-        phase: 'revised_response' as const,
-        evidenceReferences: referencesFromBatch(combined),
-        pendingOperation: undefined,
-      };
-    }
     const stops = emptySearchStops(batch, prior.length);
     if (hasDuplicate || (stops && requiresCompleteResearch(context.options, state))) {
       finishToolEvent(context, toolStatus, next);

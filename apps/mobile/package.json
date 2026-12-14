@@ -70,7 +70,7 @@
   "codegenConfig": {
     "name": "OrotScheduleAnchorCommitSpec",
     "type": "components",
-    "jsSrcsDir": "src/calendar",
+    "jsSrcsDir": "src",
     "ios": {
       "components": {
         "OrotScheduleAnchorCommit": {
@@ -78,6 +78,12 @@
         },
         "OrotScheduleTimeline": {
           "className": "OrotScheduleTimelineComponent"
+        },
+        "OrotTypedMedGemmaSettings": {
+          "className": "OrotTypedMedGemmaSettingsComponent"
+        },
+        "OrotTypedConversationComposer": {
+          "className": "OrotTypedConversationComposerComponent"
         }
       }
     }

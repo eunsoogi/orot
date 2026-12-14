@@ -1,3 +1,4 @@
+import { LocalMedGemmaSettingsPreparation } from '../providers/selection/LocalMedGemmaSettingsPreparation';
 import { useOptionalAiFeatureSharedNavigationState } from '../aiFeatures/integration/AiFeatureSharedNavigationState';
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
@@ -85,6 +86,9 @@ export function SettingsProviderRoute({
     <ProviderSelectionFlow
       presentation="settings-provider"
       navigationRouteKey={actions.route.key}
+      localModelPreparation={
+        isFocused ? <LocalMedGemmaSettingsPreparation /> : undefined
+      }
       accountRefreshKey={accountRefreshKey}
       onBack={async () => {
         await actions.onBack().catch(() => undefined);

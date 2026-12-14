@@ -9,6 +9,19 @@ require Pod::Executable.execute_command('node', ['-p',
 platform :ios, '17.0'
 prepare_react_native_project!
 
+# A prebuilt RNCore cannot contain the private original-bundle result hook.
+# Resolve this profile only in a separately provisioned local archive checkout.
+typed_graph_core = ENV['OROT_LITERT_RNCORE_PROFILE'] == 'typed-source-0.87.1'
+if typed_graph_core
+  unless ENV['OROT_LITERT_MODE'] == 'llguidance_v2_typed_signed_archive' &&
+         ENV['OROT_LITERT_TYPED_PRODUCT_MODE'] == 'admission' &&
+         ENV['CI'].to_s.empty? && ENV['GITHUB_ACTIONS'].to_s.empty?
+    raise 'Typed source RNCore requires the local typed signed archive profile'
+  end
+
+  ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
+end
+
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
@@ -38,6 +51,8 @@ target 'OrotMobile' do
     )
     # Reconcile RN's pinned artifact headers after a fresh install. Its patched
     # configuration-switch script repeats the same repair before replacing a slice.
+    next if typed_graph_core
+
     react_native_root = File.expand_path(config[:reactNativePath], __dir__)
     Pod::Executable.execute_command('node', [
                                       File.join(react_native_root, 'scripts/orot-prebuilt-headers.cjs'),

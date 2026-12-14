@@ -8,6 +8,7 @@ import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';
 export { extractTranscriptRecap } from './recap/extract';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
+export { runOrdinaryLocalTextGraph } from './langchain/ordinaryLocalTextGraph';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -185,3 +186,4 @@ export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
+export { isCanonicalNativePublicMedicalResult } from './multiAgent/nativePublicMedicalResult';

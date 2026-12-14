@@ -18,6 +18,7 @@ import {
 
 export const settingsConsentSlots = [
   'conversation',
+  'medgemma-literature',
   'calendar',
   'voice',
   'voice-responses',

@@ -1,3 +1,4 @@
+import { preserveOwnedMedGemmaMedicalSearchProvider } from '../../agent/execution/ownedMedGemmaMedicalConsent';
 import { warmConversationProviderGuard } from './warmConversationProviderGuard';
 import {
   AiProviderSelectionError,
@@ -58,9 +59,13 @@ export function conversationReceiptSelection<T extends SelectedAiResolution>(
       ? extend => observer.onExecutionState?.(extend ? 'working' : 'local')
       : undefined,
   );
+  const owned = preserveOwnedMedGemmaMedicalSearchProvider(
+    selected.provider,
+    provider,
+  );
   return {
     ...selected,
-    provider,
-    option: { ...selected.option, provider },
+    provider: owned,
+    option: { ...selected.option, provider: owned },
   };
 }

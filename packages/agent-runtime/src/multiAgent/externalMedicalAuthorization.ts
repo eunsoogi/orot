@@ -1,3 +1,4 @@
+import { bindNativePublicMedicalResult } from './nativePublicMedicalResult';
 import type { JsonObject } from '@orot/model-runtime';
 import type {
   EvidenceBatch,
@@ -56,6 +57,12 @@ export function createExternalMedicalAuthorization(options: {
     } catch {
       return { status: 'consent_required' };
     }
+    if (
+      options.consent.publishNativePublicResult &&
+      (!options.consent.isAuthorizationCurrent ||
+        !options.consent.subscribeAuthorizationInvalidation)
+    )
+      return { status: 'consent_required' };
     let consumed = false;
     return {
       status: 'authorized',
@@ -75,6 +82,7 @@ export function createExternalMedicalAuthorization(options: {
         const abort = () => controller.abort();
         signal.addEventListener('abort', abort, { once: true });
         let stop = () => {};
+        let retained = false;
         try {
           stop = options.consent.subscribeAuthorizationInvalidation?.(outbound, abort) ?? stop;
           if (signal.aborted || controller.signal.aborted || !current())
@@ -88,10 +96,33 @@ export function createExternalMedicalAuthorization(options: {
             return { status: 'consent_required' };
           if (result.status === 'unavailable')
             throw new Error('The external query was unavailable.');
-          return options.toBatch(result.status === 'available' ? result.publications : [], limit);
+          const batch = options.toBatch(
+            result.status === 'available' ? result.publications : [],
+            limit,
+          );
+          if (options.consent.publishNativePublicResult) {
+            retained = bindNativePublicMedicalResult(
+              batch,
+              outbound,
+              options.consent.publishNativePublicResult,
+              {
+                current: () => !controller.signal.aborted && current(),
+                signal: controller.signal,
+                abort,
+                close: () => {
+                  signal.removeEventListener('abort', abort);
+                  stop();
+                },
+              },
+            );
+            if (!retained) return { status: 'consent_required' };
+          }
+          return batch;
         } finally {
-          signal.removeEventListener('abort', abort);
-          stop();
+          if (!retained) {
+            signal.removeEventListener('abort', abort);
+            stop();
+          }
         }
       },
     };

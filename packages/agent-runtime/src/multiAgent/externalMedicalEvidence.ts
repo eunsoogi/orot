@@ -216,6 +216,9 @@ export function createEuropePmcEvidenceSearchTool(options: {
     inputSchema: querySchema,
     parseInput: parseQuery,
     prepareAuthorizedSearch,
+    ...(options.consent.publishNativePublicResult
+      ? { requiresNativePublicResult: true as const }
+      : {}),
     async search(request) {
       const prepared = await prepareAuthorizedSearch(request);
       return prepared.status === 'authorized' ? prepared.dispatch() : prepared;

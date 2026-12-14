@@ -34,6 +34,28 @@ function store(
 describe('resolveSelectedAiProvider', () => {
   beforeEach(() => jest.clearAllMocks());
 
+  it.each(['medgemma-2-e4b-it-litert-lm', 'unsupported-local-model'])(
+    'does not probe a different provider for a saved local runtime without a typed endpoint (%s)',
+    async modelId => {
+      const loadAppleOption = jest.fn(async () => apple);
+      const loadPccOption = jest.fn();
+      const loadApiKeyOptions = jest.fn();
+      await expect(
+        resolveSelectedAiProvider({
+          selectionStore: store({ providerId: 'medgemma-on-device', modelId }),
+          chatGPTServices,
+          loadAppleOption,
+          loadPccOption,
+          loadApiKeyOptions,
+        }),
+      ).resolves.toEqual({ status: 'unavailable' });
+      expect(loadAppleOption).not.toHaveBeenCalled();
+      expect(loadPccOption).not.toHaveBeenCalled();
+      expect(loadApiKeyOptions).not.toHaveBeenCalled();
+      expect(chatGPTServices.listAccounts).not.toHaveBeenCalled();
+    },
+  );
+
   it('requires a stored choice instead of selecting the available Apple provider', async () => {
     await expect(
       resolveSelectedAiProvider({

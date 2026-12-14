@@ -77,9 +77,17 @@
     "json": ["apps/mobile/.watchmanconfig"]
   },
   "projectMetadataSuffixes": {
+    ".modulemap": {
+      "reason": "Clang module maps declare compiler module boundaries with a dedicated syntax.",
+      "validation": "Source LOC policy counts these files; Clang parses them when the corresponding module is imported."
+    },
     ".pbxproj": {
       "reason": "Xcode serializes project structure in OpenStep property-list form; formatting this generated metadata creates broad churn.",
       "validation": "plutil -lint and the required xcodebuild jobs parse the project."
+    },
+    ".xcconfig": {
+      "reason": "Xcode build-setting files use SDK conditions and build variable expansion.",
+      "validation": "Source LOC policy counts these files; Xcode resolves the settings when the configuration is selected."
     },
     ".xcfilelist": {
       "reason": "Xcode file lists declare the inputs and outputs of build phases.",

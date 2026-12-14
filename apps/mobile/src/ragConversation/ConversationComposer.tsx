@@ -16,6 +16,8 @@ import {
   type ConversationPhotoAttachmentProps,
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
+import { explicitConversationLiteratureRoute } from '../aiFeatures/integration/explicitConversationLiteratureRoute';
+import type { NativeLiteratureReceiver } from './sceneNativeLiteratureDispatch';
 import { getRagConversationCopy } from './copy';
 import { ConversationComposerInput } from './ConversationComposerInput';
 import {
@@ -43,6 +45,8 @@ export function ConversationComposer({
   steeringControls,
   onSteer,
   steeringDisabled = false,
+  ownsUnattachedTypedEntry,
+  receiveNativeLiterature,
 }: {
   readonly inputRef?: React.ComponentProps<
     typeof ConversationComposerInput
@@ -50,6 +54,8 @@ export function ConversationComposer({
   readonly steeringControls?: ReactNode;
   readonly onSteer?: () => void;
   readonly steeringDisabled?: boolean;
+  readonly ownsUnattachedTypedEntry?: () => boolean;
+  readonly receiveNativeLiterature?: NativeLiteratureReceiver;
   readonly value: string;
   readonly busy: boolean;
   /** Acknowledgment only: the request owner retains commit/settlement ownership. */
@@ -91,6 +97,19 @@ export function ConversationComposer({
       photo?.status === 'transferring' ||
       Boolean(photo?.previewData));
   const trayHeight = hasPhoto ? conversationPhotoTrayHeight(compact) : 0;
+  // This selects a text surface, never a model or permission. The private
+  // original runtime still has to advertise its receiver and claim the tap.
+  const typedEntryCurrent =
+    !hasPhoto &&
+    (!photo || photo.status === 'empty') &&
+    ownsUnattachedTypedEntry?.() === true;
+  const admittedTypedDraft =
+    !busy &&
+    !disabled &&
+    typedEntryCurrent &&
+    explicitConversationLiteratureRoute(value)
+      ? value
+      : undefined;
   const controls = (
     <>
       <ConversationComposerInput
@@ -106,6 +125,10 @@ export function ConversationComposer({
       <View style={styles.composerSendSlot}>
         <ConversationGlassAction
           busy={stopAction}
+          admittedTypedDraft={admittedTypedDraft}
+          typedEntryDraft={typedEntryCurrent ? value : undefined}
+          typedGraphBusy={busy}
+          receiveNativeLiterature={receiveNativeLiterature}
           label={
             stopping ? copy.cancelling : stopAction ? copy.cancel : copy.send
           }

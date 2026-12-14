@@ -24,6 +24,13 @@ final class ConversationNativeSceneOwnership {
             window.windowScene === scene
     }
 
+    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+        var ordinaryModelWindow: UIWindow? {
+            guard hasVisibleForegroundOwner, scene?.activationState == .foregroundActive else { return nil }
+            return window
+        }
+    #endif
+
     var hasAttachedScene: Bool {
         hasCurrentWindow && scene?.activationState != .unattached
     }

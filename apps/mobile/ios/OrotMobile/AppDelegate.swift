@@ -12,6 +12,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             guard oldValue !== window else { return }
             dailyReportWindowGeneration = UUID()
             guard let oldValue else { return }
+            LocalMedGemmaSettingsRetirement.shared.retire(window: oldValue)
             NotificationCenter.default.post(name: ConversationNativeSceneOwnership.windowReplaced, object: oldValue)
         }
     }
@@ -45,6 +46,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
         // Retire before consulting any window or depending on a React listener.
+        LocalMedGemmaSettingsRetirement.shared.retireForProtectedDataLoss()
         OrotSetCanonicalStartupProtected(false)
         OrotSetAppleTranscriptProtected(false)
         encounterProtectionDenied = true
@@ -52,6 +54,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+        LocalMedGemmaSettingsLifecycle.observeProtection(in: application)
         encounterProtectionDenied = false
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
         OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable && application.applicationState == .active)
@@ -69,11 +72,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             guard PhysicalConversationRoutingIsolation.permitsLaunch() else { return false }
         #endif
         self.launchOptions = launchOptions
+        LocalMedGemmaSettingsLifecycle.observeProtection(in: application)
         // The bootstrap may begin before React's scene becomes active. The
         // DB needs unlocked data here; encounter dispatch separately requires
         // the active scene and its stronger route lifetime.
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
-
         // Confirm that launch opt-in reached this process before the JS bridge starts.
         if let witness = ProcessDiagnosticWitness.current {
             witness.markLaunch()
@@ -82,7 +85,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 "OROT_PROVIDER_DIAGNOSTIC layer=native feature=pipeline stage=launch_opt_in outcome=completed",
             )
         }
-
         #if OROT_TESTS && targetEnvironment(simulator)
             if TestFixtureCommand.runIfRequested() {
                 return true
@@ -91,19 +93,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 return true
             }
         #endif
-
         // Capture local reminder taps before React starts, including cold launches.
         // Registration alone never requests notification permission or starts AI work.
         UNUserNotificationCenter.current().delegate = AppointmentReminderDelivery.shared
-
         // iOS requires task handlers before launch ends. The handler only
         // signals JS; a backup needs the live JS-owned database.
         ICloudBackupScheduling.register()
-
         let delegate = ReactNativeDelegate()
-        let factory = RCTReactNativeFactory(delegate: delegate)
+        let factory = delegate.makeApplicationFactory()
         delegate.dependencyProvider = RCTAppDependencyProvider()
-
         reactNativeDelegate = delegate
         reactNativeFactory = factory
 
@@ -112,6 +110,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    #if OROT_LITERT_TYPED_PRODUCT_ADMISSION || (OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION)
+        let localMedGemmaOrdinarySelection = LocalMedGemmaOrdinarySceneSelection()
+    #endif
     var window: UIWindow?
     private var foregroundDiagnosticEpoch: UUID?
 
@@ -124,9 +125,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     #endif
 
-    /// Leaving the foreground changes protection flags only. Nothing covers,
-    /// hides or detaches the window, so the app switcher shows the real screen.
+    /// Change protection only; leave the real screen visible in the app switcher.
     func sceneWillResignActive(_ scene: UIScene) {
+        LocalMedGemmaSettingsLifecycle.retire(scene, in: window)
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
         if NativeForegroundDiagnostics.enabled {
@@ -135,6 +136,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        LocalMedGemmaSettingsLifecycle.retire(scene, in: window)
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
@@ -143,7 +145,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
-    func sceneDidDisconnect(_: UIScene) {
+    func sceneDidDisconnect(_ scene: UIScene) {
+        LocalMedGemmaSettingsRetirement.shared.retire(disconnectedScene: scene)
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
     }
@@ -229,10 +232,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         default:
             .unspecified
         }
-        // Only a region the React root has not drawn shows this, for example
-        // during a resize; it must be the system canvas, not UIWindow's default
-        // black. This is a base color, never a cover: the scene lifecycle adds
-        // nothing over the app, so the app switcher shows the real screen.
+        // The unpainted React region uses the native canvas; the app switcher has no cover.
         window.backgroundColor = .systemBackground
         self.window = window
         appDelegate.window = window

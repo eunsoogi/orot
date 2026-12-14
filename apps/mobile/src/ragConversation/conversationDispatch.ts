@@ -8,6 +8,7 @@ import {
   appendPlainHistoryToSender,
   type PlainHistoryPlan,
 } from './plainConversationSendContext';
+import { nativeSceneDispatch } from './sceneNativeLiteratureDispatch';
 import { markConversationInput } from '../providers/conversationInputDiagnostic';
 import { reserveQuickChoice } from './conversationQuickChoicePreview';
 import { t } from '../i18n';
@@ -15,11 +16,11 @@ import { startOwnedConversationRequest } from './conversationOwnedRequest';
 import type { createConversationSessionRequests } from './conversationSessionRequests';
 import type { createConversationPhotoImport } from './conversationPhotoImport';
 import type {
+  BindConversationSender,
   ConversationSession,
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-
 /** Preflight belongs to the same cancellable request as model dispatch, including voice-owned turns. */
 export function conversationDispatch(input: {
   requests: ReturnType<typeof createConversationSessionRequests>;
@@ -37,10 +38,7 @@ export function conversationDispatch(input: {
     epoch: { selection: number };
     subscribe: (listener: () => void) => () => void;
   };
-  bindSender?: (
-    sender: ConversationSender,
-    warm?: WarmConversationPreparation,
-  ) => ConversationSender;
+  bindSender?: BindConversationSender;
   beforeSend?: (
     id: number,
     signal: AbortSignal,
@@ -224,6 +222,7 @@ export function conversationDispatch(input: {
     }
   };
   return {
+    sendSelectedNativeLiterature: nativeSceneDispatch(input, preparing),
     cancelBeforeSend: cancelPreparation,
     disposeBeforeSend() {
       for (const id of preparing.keys()) cancelPreparation(id);
