@@ -5,6 +5,8 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 export interface DisplayMessage extends RagConversationMessage {
   /** Display-only origin marker; never a provider-history or persistence permission. */
   readonly savedHistoryDisplayOnly?: true;
+  /** Mount-local turn owner; never stored or eligible for model history. */
+  readonly localOrdinaryDisplay?: symbol;
   readonly previousDisplayOnly?: true;
   /** Live plain final reply eligible for the Overview overlay. Never persisted. */
   readonly overviewPlainFinal?: true;

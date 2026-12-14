@@ -1,26 +1,30 @@
 import { runOrdinaryLocalTextGraph } from '@orot/agent-runtime';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { invokeSelectedLocalMedGemmaPlainText } from '../providers/medgemma/selectedLocalMedGemmaPlainText';
 import { isLocalMedGemmaSelection } from '../providers/medgemma/localMedGemmaSelection';
-import { optionalConversationExecutionModule } from './conversationExecutionNativeModule';
-
+import type { ConversationSessions } from './conversationSessionTypes';
+import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
+import {
+  optionalConversationExecutionModule,
+  subscribeToOrdinaryLocalPresentationRetirement,
+} from './conversationExecutionNativeModule';
 type OrdinaryRun = { current(): boolean; cancel(): void };
-
 let nextCorrelation = 0;
-
 export function useSelectedOrdinaryLocalComposer(
   id: number,
   routeKey: string | undefined,
   revision: number | undefined,
   draftAtRender: string,
   eligible: () => boolean,
+  store: ConversationSessions,
 ) {
+  const subscribeRoot = useRootConversationVisibilitySubscription();
   const candidate =
-    Platform.OS === 'ios' ? optionalConversationExecutionModule() : undefined;
+    Platform.OS === 'ios' && optionalConversationExecutionModule();
   const bridge =
-    candidate?.openOrdinaryLocalText &&
+    candidate &&
+    candidate.openOrdinaryLocalText &&
     candidate.runOrdinaryLocalText &&
     candidate.cancelOrdinaryLocalText
       ? candidate
@@ -31,28 +35,42 @@ export function useSelectedOrdinaryLocalComposer(
   latestDraft.current = draftAtRender;
   const running = useRef<OrdinaryRun | null>(null);
   const [pending, setPending] = useState(false);
-  const [answer, setAnswer] = useState<string>();
+  const display = useRef<
+    ReturnType<ConversationSessions['bindOrdinaryLocalDisplay']> | undefined
+  >(undefined);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => {
-    setAnswer(undefined);
     setFailed(false);
     setPending(false);
     if (!bridge) return;
-    const observer = subscribeToAppStateChanges(status => {
-      if (status === 'active') return;
-      running.current?.cancel();
+    const mounted = store.bindOrdinaryLocalDisplay(id);
+    const retire = (reset = true) => {
+      if (display.current !== mounted) return;
+      const owner = running.current;
       running.current = null;
-      setAnswer(undefined);
-      setFailed(false);
-      setPending(false);
-    });
-    return () => {
-      observer.remove();
-      running.current?.cancel();
-      running.current = null;
+      owner?.cancel();
+      mounted.clear();
+      if (reset) {
+        setFailed(false);
+        setPending(false);
+      }
     };
-  }, [bridge, id, routeKey, revision]);
+    const unsubscribe = subscribeToOrdinaryLocalPresentationRetirement(
+      bridge,
+      retire,
+    );
+    if (!unsubscribe) return;
+    display.current = mounted;
+    const unwatch = mounted.watch(store.subscribe, retire, subscribeRoot);
+    return () => {
+      unsubscribe();
+      unwatch();
+      retire(false);
+      if (display.current === mounted) display.current = undefined;
+    };
+  }, [bridge, id, routeKey, revision, store, subscribeRoot]);
   useLayoutEffect(() => {
+    if (!eligible()) display.current?.clear();
     const owner = running.current;
     if (!owner || owner.current()) return;
     // A committed edit or lost composer eligibility retires the native turn,
@@ -61,9 +79,7 @@ export function useSelectedOrdinaryLocalComposer(
     owner.cancel();
     setPending(false);
   }, [draftAtRender, eligible]);
-
   return {
-    answer,
     failed,
     pending,
     stop() {
@@ -83,6 +99,7 @@ export function useSelectedOrdinaryLocalComposer(
       if (running.current) return true;
       const text = draft.trim();
       if (!text) return false;
+      const publish = display.current?.begin(draft);
       const correlation = `ordinary-${++nextCorrelation}`;
       const abort = new AbortController();
       const owner: OrdinaryRun = {
@@ -104,7 +121,6 @@ export function useSelectedOrdinaryLocalComposer(
       };
       running.current = owner;
       setPending(true);
-      setAnswer(undefined);
       setFailed(false);
       const current = owner.current;
       (async () => {
@@ -121,7 +137,9 @@ export function useSelectedOrdinaryLocalComposer(
           runAlreadySelectedStockRoute();
           return;
         }
+        // Only a visible, exact editor owner may use the selected native lane.
         if (
+          !publish ||
           raw.status !== 'selected' ||
           !('token' in raw) ||
           typeof raw.token !== 'string' ||
@@ -214,7 +232,7 @@ export function useSelectedOrdinaryLocalComposer(
         });
         if (!live()) return;
         if (response?.finishReason === 'complete' && response.text.trim())
-          setAnswer(response.text);
+          publish(response.text);
         else setFailed(true);
       })()
         .catch(() => {

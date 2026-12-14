@@ -31,6 +31,7 @@ export function conversationHistoryPayload(
   return messages
     .filter(
       message =>
+        !message.localOrdinaryDisplay &&
         !message.incomplete &&
         !message.historyUnavailable &&
         !message.localClarification &&
@@ -55,6 +56,7 @@ export function retainedHistoryTurns(
 ) {
   const eligible = messages.filter(
     message =>
+      !message.localOrdinaryDisplay &&
       !message.incomplete &&
       !message.historyUnavailable &&
       !message.localClarification &&

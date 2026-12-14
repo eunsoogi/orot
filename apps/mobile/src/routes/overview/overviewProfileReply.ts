@@ -37,6 +37,8 @@ export function overviewProfileReply(
   }
   if (!session.busy) {
     const latest = latestOverviewDisplayMessage(session);
+    // This private reply stays inside its owning mounted transcript.
+    if (latest?.localOrdinaryDisplay) return undefined;
     if (
       latest?.role === 'assistant' &&
       latest.incomplete &&

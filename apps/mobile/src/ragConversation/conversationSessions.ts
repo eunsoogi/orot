@@ -163,7 +163,7 @@ export function createConversationSessions(
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
     selectionEpoch,
-    ...conversationLiveDisplayActions(activeSessionId, find, update),
+    ...conversationLiveDisplayActions(selectionEpoch, find, update, requests),
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),
     prepareEntry: taskState.prepareEntry,

@@ -80,6 +80,7 @@ export function ConversationRecordingComposer({
     modelRevision,
     draft,
     () => ownsUnattachedEntry() && !busy && !preparingSend,
+    store,
   );
   const receiveNativeLiterature = useNativeLiteratureReceiver(
     store,
@@ -135,11 +136,6 @@ export function ConversationRecordingComposer({
       }
     >
       {materials.surface}
-      {localOrdinary.answer && (
-        <AppText accessibilityLiveRegion="polite">
-          {localOrdinary.answer}
-        </AppText>
-      )}
       {localOrdinary.failed && (
         <AppText accessibilityLiveRegion="polite">
           {t('ragConversation.preflight.failed')}

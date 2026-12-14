@@ -1,4 +1,5 @@
 import { NativeEventEmitter } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 type NativeExecution = {
@@ -36,6 +37,37 @@ type NativeExecution = {
 
 export function optionalConversationExecutionModule() {
   return optionalNativeModule<NativeExecution>('ConversationExecutionModule');
+}
+
+/** These existing native signals only retire a mounted local reply; a positive
+ * event must never restore prior text or grant another ordinary turn. */
+export function subscribeToOrdinaryLocalPresentationRetirement(
+  bridge: NativeExecution,
+  retire: () => void,
+) {
+  let native: { remove(): void } | undefined;
+  try {
+    native = new NativeEventEmitter(bridge).addListener(
+      'ConversationExecutionChanged',
+      (event: { kind?: unknown; available?: unknown } | null) => {
+        if (
+          event?.kind === 'ordinaryLocalChoiceChanged' ||
+          (event?.kind === 'protectedData' && event.available === false)
+        )
+          retire();
+      },
+    );
+  } catch {
+    retire();
+    return;
+  }
+  const phase = subscribeToAppStateChanges(status => {
+    if (status !== 'active') retire();
+  });
+  return () => {
+    native?.remove();
+    phase.remove();
+  };
 }
 
 // Existing native ordinary selection is a veto only; stock still authorizes its own send.
