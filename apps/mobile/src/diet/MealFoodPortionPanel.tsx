@@ -85,13 +85,14 @@ export function MealFoodPortionPanel({
   const sharing = people > 1;
   // A unit switch is presentation only. Legacy rows need not agree with
   // today's calculator; preserve their exact saved tuple until an actual edit.
-  const next = editedQuantity || (item.sharePeople === null && sharing)
-    ? calculateMealFoodAmount(item, amount, sharedWith)
-    : {
-        portion: item.portion,
-        sharePeople: item.sharePeople,
-        shareTotal: item.shareTotal,
-      };
+  const next =
+    editedQuantity || (item.sharePeople === null && sharing)
+      ? calculateMealFoodAmount(item, amount, sharedWith)
+      : {
+          portion: item.portion,
+          sharePeople: item.sharePeople,
+          shareTotal: item.shareTotal,
+        };
   const amountText = (portion: number) =>
     displayMealFoodAmount(
       item,
