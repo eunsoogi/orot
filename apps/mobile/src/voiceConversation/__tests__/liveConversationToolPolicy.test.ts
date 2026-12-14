@@ -190,7 +190,9 @@ test('remote Live mutation builder excludes the 7 composer/provider-only writes 
     },
   });
   try {
-    expect(mutation.execution.actions.map(action => action.id)).toEqual([
+    const actions =
+      'actions' in mutation.execution ? mutation.execution.actions : [];
+    expect(actions.map(action => action.id)).toEqual([
       'save-past-health-history',
     ]);
     const excludedActions = Object.entries(liveConversationToolPolicy)
