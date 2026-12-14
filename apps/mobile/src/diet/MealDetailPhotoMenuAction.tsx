@@ -7,7 +7,8 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { AppText as Text } from '../layout/AppText';
 import { appTypography } from '../layout/appTypography';
-import { t } from '../i18n';
+import { appLocaleTag, t } from '../i18n';
+import { koreanSubjectName } from '../i18n/koreanSubjectName';
 import type { DietMenuFindState } from './useDietMenuFind';
 import { mealFoodStyles } from './mealFoodStyles';
 
@@ -29,7 +30,10 @@ export function MealDetailPhotoMenuAction({
   searchAction,
 }: MealFoodPhotoOption & { readonly searchAction?: ReactNode }) {
   const name = useAssistantAppearance()?.value.name ?? defaultAssistantName;
-  const title = t('diet.detail.photoMenuByAssistant', { name });
+  const subject = /^ko(?:-|$)/iu.test(appLocaleTag())
+    ? koreanSubjectName(name)
+    : name;
+  const title = t('diet.detail.photoMenuByAssistant', { subject });
   const [showReason, setShowReason] = useState(false);
   const usable = hasPhotos && state.status === 'available';
   return (
