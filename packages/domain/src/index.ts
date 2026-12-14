@@ -242,3 +242,8 @@ export {
   isoCalendarDateKeyFromParts,
   normalizedCalendarDateKey,
 } from './localDate';
+export {
+  calendarClassificationChoiceInstructions,
+  calendarClassificationDecisions,
+  calendarClassificationRequest,
+} from './calendarClassification';

@@ -15,15 +15,14 @@ import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 export type DietMenuFindState =
   | { readonly status: 'checking' }
   | { readonly status: 'available'; readonly providerName: string }
-  | { readonly status: 'unselected' | 'unsupported' };
+  | { readonly status: 'unselected' | 'unsupported' | 'unavailable' };
 
 function findState(gate: MealMenuRecognitionGate): DietMenuFindState {
   if ('input' in gate)
     return { status: 'available', providerName: gate.input.providerName };
-  // A model that is chosen but unreachable right now keeps the hint to change it.
-  return {
-    status: gate.status === 'unselected' ? 'unselected' : 'unsupported',
-  };
+  if (gate.status === 'unselected' || gate.status === 'unsupported')
+    return { status: gate.status };
+  return { status: 'unavailable' };
 }
 
 /**
@@ -46,38 +45,47 @@ export function useDietMenuFind({
   });
   const [opening, setOpening] = useState(false);
   const [checks, setChecks] = useState(0);
+  const checkVersion = useRef(0);
+  const refresh = useCallback(() => {
+    const version = ++checkVersion.current;
+    setState({ status: 'checking' });
+    setChecks(version);
+  }, []);
+  useEffect(() => ports.subscribeModel(refresh), [ports, refresh]);
   useEffect(() => {
-    let current = true;
+    let active = true;
+    const current = () => active && checks === checkVersion.current;
     ports
       .check('manual')
-      .then(gate => current && setState(findState(gate)))
-      .catch(() => current && setState({ status: 'unsupported' }));
+      .then(gate => current() && setState(findState(gate)))
+      .catch(() => current() && setState({ status: 'unavailable' }));
     return () => {
-      current = false;
+      active = false;
     };
   }, [ports, checks]);
-  useEffect(
-    () => ports.subscribeModel(() => setChecks(count => count + 1)),
-    [ports],
-  );
 
   const find = useCallback(async () => {
-    if (!mealId || opening) return;
+    if (!mealId || opening || checks !== checkVersion.current) return;
     setOpening(true);
     try {
       const analyze = await prepareDietMenuAnalysis(
         ports,
         session,
         { mealIds: [mealId], trigger: 'manual', next: 'detail' },
-        () => actions.ownership?.isCurrent() !== false,
+        () =>
+          checks === checkVersion.current &&
+          actions.ownership?.isCurrent() !== false,
       );
-      if (!analyze) return setChecks(count => count + 1);
+      if (!analyze || checks !== checkVersion.current) {
+        if (checks === checkVersion.current) refresh();
+        return;
+      }
       session.update({ menuResult: null });
       actions.push('diet-menu-analysis');
     } finally {
       setOpening(false);
     }
-  }, [actions, mealId, opening, ports, session]);
+  }, [actions, checks, mealId, opening, ports, refresh, session]);
 
   return { state, opening, find };
 }

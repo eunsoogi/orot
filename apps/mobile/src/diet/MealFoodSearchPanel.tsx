@@ -6,9 +6,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { SectionGlassSelector } from '../layout/SectionGlassSelector';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -116,19 +117,25 @@ export function MealFoodSearchPanel({
       </View>
       {afterInput}
       {(!inline || nonEmpty) && (
-        <View style={searchStyles.filters} testID="diet-food-search-filters">
-          {filters.map(value => (
-            <AppButton
-              key={value}
-              disabled={disabled}
-              accessibilityState={{ selected: filter === value }}
-              onPress={() => setFilter(value)}
-              title={t(`diet.food.filter.${value}`)}
-              size="compact"
-              variant={filter === value ? 'secondary' : 'text'}
-            />
-          ))}
-        </View>
+        <ScrollView
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          testID="diet-food-search-filters"
+        >
+          <SectionGlassSelector
+            disabled={disabled}
+            glassTestID="diet-food-filter-glass"
+            layout="intrinsic"
+            onSelect={setFilter}
+            optionTestID={id => `diet-food-filter-${id}`}
+            options={filters.map(id => ({
+              id,
+              title: t(`diet.food.filter.${id}`),
+            }))}
+            selected={filter}
+          />
+        </ScrollView>
       )}
       {!inline && !nonEmpty ? (
         <Text style={styles.secondary}>{t('diet.food.searchStartHint')}</Text>

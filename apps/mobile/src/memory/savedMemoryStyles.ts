@@ -8,12 +8,7 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 /** Bounded local-memory presentation shared by all loading and recovery states. */
 export const savedMemoryStyles = StyleSheet.create({
   section: { gap: appSpacing.md, minWidth: 0 },
-  // Standalone detail has no Records panel ancestor to provide reading margins.
-  detail: { paddingHorizontal: hubSpacing.horizontal },
   readingDetail: {
-    width: '100%',
-    maxWidth: 736,
-    alignSelf: 'center',
     gap: appSpacing.xl,
     paddingTop: hubSpacing.top,
     paddingBottom: hubSpacing.bottom,

@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import {
   conversationA2UIFrameLimit,
@@ -111,22 +112,12 @@ export function withFinalConversationCardWeight(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' Card may use literal proportional weight 1 to 3 only as a direct Row child in one static final createSurface. This is read-only decoration; on compact views the Row may remain stacked.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' Card may use literal proportional weight 1 to 3 only as a direct Row child in one static final createSurface. This is read-only decoration; on compact views the Row may remain stacked.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

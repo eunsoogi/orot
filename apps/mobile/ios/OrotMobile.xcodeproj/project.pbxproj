@@ -254,6 +254,7 @@
 		2C23D9984D5148FD953E8DAC /* NavigationGeometryReservedRegionMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */; };
 		C48E4D8B9A064C7D850136A0 /* WindowPresentationAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */; };
 		A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */; };
+		A3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */; };
 		A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */; };
 		A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */; };
 		A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */; };
@@ -892,6 +893,7 @@
 		B3C94FA27D314E2B80A74D16 /* OrientationPresentationAnchorUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrientationPresentationAnchorUITests.swift; sourceTree = "<group>"; };
 		D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowPresentationAnchor.swift; path = OrotMobile/WindowPresentationAnchor.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheet.swift; path = OrotMobile/DateSelectionSheet.swift; sourceTree = "<group>"; };
+		B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheetActionHost.swift; path = OrotMobile/DateSelectionSheetActionHost.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DateSelectionSheet.m; path = OrotMobile/DateSelectionSheet.m; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheetDate.swift; path = OrotMobile/DateSelectionSheetDate.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionMonth.swift; path = OrotMobile/DateSelectionMonth.swift; sourceTree = "<group>"; };
@@ -1380,6 +1382,7 @@
 				B64F00000000000000000008 /* RecordingExportShare.swift */,
 				D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */,
 				B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */,
+				B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */,
 				B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */,
 				B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */,
 				B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */,
@@ -2399,6 +2402,7 @@
 				A64F00000000000000000008 /* RecordingExportShare.swift in Sources */,
 				C48E4D8B9A064C7D850136A0 /* WindowPresentationAnchor.swift in Sources */,
 				A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */,
+				A3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift in Sources */,
 				A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */,
 				A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */,
 				A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */,

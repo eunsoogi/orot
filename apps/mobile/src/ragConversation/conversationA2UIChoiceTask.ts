@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { choiceControl } from './conversationA2UIOwnedControls';
 import {
@@ -25,30 +26,20 @@ export function withFinalConversationChoice(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' If the user requests a temporary choice between two distinct answer parts, use one ChoicePicker instead of the checkbox or scratch controls. End with updateDataModel at ' +
-              JSON.stringify(localA2UIChoicePath) +
-              ' with value [], and then updateComponents appending one ChoicePicker to the root Column, with label ' +
-              JSON.stringify(localA2UIChoiceLabel) +
-              ', variant "mutuallyExclusive", options ' +
-              JSON.stringify(localA2UIChoices) +
-              ', and value ' +
-              JSON.stringify({ '@path': localA2UIChoicePath }) +
-              '. No action, extra fields, user data, or other labels.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' If the user requests a temporary choice between two distinct answer parts, use one ChoicePicker instead of the checkbox or scratch controls. End with updateDataModel at ' +
+          JSON.stringify(localA2UIChoicePath) +
+          ' with value [], and then updateComponents appending one ChoicePicker to the root Column, with label ' +
+          JSON.stringify(localA2UIChoiceLabel) +
+          ', variant "mutuallyExclusive", options ' +
+          JSON.stringify(localA2UIChoices) +
+          ', and value ' +
+          JSON.stringify({ '@path': localA2UIChoicePath }) +
+          '. No action, extra fields, user data, or other labels.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

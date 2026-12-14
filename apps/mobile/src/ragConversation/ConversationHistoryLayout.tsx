@@ -11,6 +11,11 @@ import {
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import type { HostInstance, ViewStyle } from 'react-native';
 import { resolveAdaptiveColumns } from '../layout/adaptiveColumnsPlan';
+import {
+  adaptiveColumnPanelStyle,
+  adaptiveColumnsGeometry,
+  retainMeasuredBounds,
+} from '../layout/adaptiveColumnsPresentation';
 import { rowGap, styles } from './ConversationHistoryLayout.styles';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
@@ -75,55 +80,29 @@ export function ConversationHistoryLayout({
       if (!Number.isFinite(x) || !Number.isFinite(nextWidth) || nextWidth <= 0)
         return;
       setMeasuredBounds(previous =>
-        previous !== null &&
-        Math.abs(previous.x - x) < 0.5 &&
-        Math.abs(previous.width - nextWidth) < 0.5
-          ? previous
-          : { x, width: nextWidth },
+        retainMeasuredBounds(previous, x, nextWidth),
       );
     });
   }, []);
-  const plan = useMemo(
-    () =>
-      resolveAdaptiveColumns({
-        windowWidth: width,
+  const { plan, singlePlan } = useMemo(() => {
+    const input = {
+      ...adaptiveColumnsGeometry(
+        width,
         fontScale,
-        systemInsets: occlusion.systemInsets,
-        viewportInsets: occlusion.viewportInsets,
+        occlusion,
+        geometry,
         measuredBounds,
-        safeAreaFrame: geometry?.safeAreaFrame,
-        usableRegions: geometry?.usableRegions,
-        hasNativeDivision: geometry?.reservedRegions.some(
-          region => region.isActive && region.kind === 'division',
-        ),
-        hasNativeOcclusion: geometry?.reservedRegions.some(
-          region => region.isActive && region.kind === 'occlusion',
-        ),
-        hasSecondary: true,
-      }),
-    [fontScale, geometry, measuredBounds, occlusion, width],
-  );
-  // Keep the wide-preview eligibility, but place both sections in one usable region.
-  const singlePlan = useMemo(
-    () =>
-      resolveAdaptiveColumns({
-        windowWidth: width,
-        fontScale,
-        systemInsets: occlusion.systemInsets,
-        viewportInsets: occlusion.viewportInsets,
-        measuredBounds,
-        safeAreaFrame: geometry?.safeAreaFrame,
-        usableRegions: geometry?.usableRegions,
-        hasNativeDivision: geometry?.reservedRegions.some(
-          region => region.isActive && region.kind === 'division',
-        ),
-        hasNativeOcclusion: geometry?.reservedRegions.some(
-          region => region.isActive && region.kind === 'occlusion',
-        ),
-        hasSecondary: false,
-      }),
-    [fontScale, geometry, measuredBounds, occlusion, width],
-  );
+      ),
+      hasNativeOcclusion: geometry?.reservedRegions.some(
+        region => region.isActive && region.kind === 'occlusion',
+      ),
+    };
+    // Keep wide-preview eligibility, but place both sections in one usable region.
+    return {
+      plan: resolveAdaptiveColumns({ ...input, hasSecondary: true }),
+      singlePlan: resolveAdaptiveColumns({ ...input, hasSecondary: false }),
+    };
+  }, [fontScale, geometry, measuredBounds, occlusion, width]);
   const previousColumns = useRef(plan.columns);
   useLayoutEffect(() => {
     const previous = previousColumns.current;
@@ -159,22 +138,8 @@ export function ConversationHistoryLayout({
     }),
     [singlePlan],
   );
-  const primaryStyle = useMemo<ViewStyle>(
-    () => ({
-      flexGrow: plan.columns === 1 ? 1 : 0,
-      minWidth: 0,
-      minHeight: 0,
-      width: singlePlan.primaryWidth,
-    }),
-    [plan.columns, singlePlan.primaryWidth],
-  );
-  const secondaryStyle = useMemo<ViewStyle>(
-    () => ({
-      flexGrow: plan.columns === 1 ? 1 : 0,
-      minWidth: 0,
-      minHeight: 0,
-      width: singlePlan.primaryWidth,
-    }),
+  const panelStyle = useMemo(
+    () => adaptiveColumnPanelStyle(plan.columns, singlePlan.primaryWidth),
     [plan.columns, singlePlan.primaryWidth],
   );
   const create = () => {
@@ -220,7 +185,7 @@ export function ConversationHistoryLayout({
             testID="conversation-history-layout"
           >
             <View
-              style={[styles.panel, primaryStyle]}
+              style={[styles.panel, panelStyle]}
               testID="conversation-history-layout-primary"
             >
               <ConversationHistoryListPane
@@ -236,7 +201,7 @@ export function ConversationHistoryLayout({
             </View>
             {plan.columns === 2 ? (
               <View
-                style={[styles.panel, secondaryStyle]}
+                style={[styles.panel, panelStyle]}
                 testID="conversation-history-layout-secondary"
               >
                 <ConversationHistoryPreview session={selectedSession} />

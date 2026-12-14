@@ -1,5 +1,6 @@
 import { calendarConsentScope } from '../agent/execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
+import { calendarClassificationRequest } from '@orot/domain';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../agent/evidenceWorkflowBudget';
 import type {
   ExecutionConsentPort,
@@ -132,8 +133,7 @@ export async function classifyCalendarEvents(
             budget: EVIDENCE_WORKFLOW_BUDGET,
           },
           provider: input.provider,
-          request:
-            'Classify every Calendar candidate in this batch for medical appointment relevance.',
+          request: calendarClassificationRequest,
           task: createAppointmentClassificationTask(
             batch.evidence.items.map(item => item.evidenceId),
             reason => {
