@@ -1,0 +1,173 @@
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { createSettingsConsentAuthorization } from '../../../agent/execution/settingsConsentAuthorization';
+import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
+import { conversationSettingsPermissions } from '../../../agent/execution/conversationSettingsPermissions';
+import type { SettingsConsentGrant } from '../../../agent/execution/settingsConsentGrant';
+import {
+  providerSuccess,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
+import {
+  HEALTH_PATTERN_CATALOG,
+  healthPatternPlanFor,
+} from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { createPatternRecommendations } from '../healthPatternRecommendations';
+import type { requireSelectedAi } from '../provider';
+
+const deterministic = HEALTH_PATTERN_CATALOG[0]!;
+const novel = healthPatternPlanFor(
+  'first-recorded-meal-clock',
+  'steps',
+  'same_civil_day',
+  'earlier_vs_later_observed',
+)!;
+
+function makePlan({
+  exposure,
+  outcome,
+  alignment,
+  group,
+}: typeof deterministic) {
+  return { exposure, outcome, alignment, group };
+}
+
+function example(remoteProcessing = false, settings?: ExecutionConsentPort) {
+  const native = { isCurrent: () => true, subscribe: () => () => {} };
+  const generate = jest.fn(async (_request: LanguageModelRequest) =>
+    providerSuccess({
+      text: JSON.stringify({
+        type: 'result',
+        value: {
+          plans: [makePlan(novel), makePlan(deterministic), makePlan(novel)],
+        },
+        citations: [],
+      }),
+      toolCalls: [],
+      finishReason: 'complete',
+    }),
+  );
+  const selected = {
+    provider: {
+      kind: 'language-model',
+      id: 'fixture',
+      displayName: 'fixture',
+      capabilities: {
+        inputTypes: ['text'],
+        streaming: false,
+        structuredOutput: false,
+        toolCalling: false,
+      },
+      generate,
+    },
+    modelId: 'fixture-model',
+    recipient: 'fixture-recipient',
+    remoteProcessing,
+    onDeviceSelectionWitness: native,
+  } as ReturnType<typeof requireSelectedAi>;
+  let current = true;
+  const service = createPatternRecommendations(
+    settings ?? {
+      async authorize() {
+        throw Error('No new prompt permitted');
+      },
+    },
+    async () => selected,
+    () => () => current,
+    {
+      readCommittedHealthPatternSummary: async () => ({
+        status: 'unavailable',
+      }),
+      confirmPreparedHealthPatternSummary: async () => current,
+    },
+  );
+  const recommend = (isCurrent = () => current) =>
+    service.recommendHealthPatterns({
+      isCurrent,
+      signal: new AbortController().signal,
+      summary: {
+        status: 'ready',
+        window: {
+          fromInclusive: '2026-01-01T00:00:00.000Z',
+          toExclusive: '2026-02-01T00:00:00.000Z',
+          timeZone: 'UTC',
+        },
+        availability: [
+          {
+            planId: deterministic.id,
+            comparablePairs: 8,
+            lowerCount: 4,
+            upperCount: 4,
+            coverage: 'comparable',
+          },
+          {
+            planId: novel.id,
+            comparablePairs: 10,
+            lowerCount: 5,
+            upperCount: 5,
+            coverage: 'comparable',
+          },
+        ],
+      },
+    });
+  return {
+    generate,
+    recommend,
+    retire: () => {
+      current = false;
+    },
+  };
+}
+
+test('a novel attested model proposal is combined with catalog choices using one existing graph call', async () => {
+  const fixture = example();
+  expect(HEALTH_PATTERN_CATALOG).not.toContain(novel);
+  expect(await fixture.recommend()).toEqual([novel, deterministic]);
+  expect(fixture.generate).toHaveBeenCalledTimes(1);
+  const actual = JSON.stringify(fixture.generate.mock.calls[0]?.[0]);
+  expect(actual).toContain('earlier_vs_later_observed');
+  expect(actual).not.toMatch(
+    /comparablePairs|lowerCount|upperCount|recordId|latestEvent/,
+  );
+  expect(fixture.generate.mock.calls[0]?.[0]?.tools ?? []).toEqual([]);
+});
+
+test('an unbranded remote grant never dispatches, and a retired owner returns no plan', async () => {
+  const fixture = example(true);
+  expect(await fixture.recommend()).toEqual([deterministic]);
+  fixture.retire();
+  expect(await fixture.recommend()).toEqual([]);
+  expect(fixture.generate).not.toHaveBeenCalled();
+});
+
+test('only the real existing persisted Settings grant admits the exact selected remote operation', async () => {
+  const identity = {
+    providerId: 'fixture',
+    modelId: 'fixture-model',
+    recipient: 'fixture-recipient',
+    authorityGeneration: 'fixture-generation',
+    credentialEpoch: 'fixture-epoch',
+  };
+  const readGrant = jest.fn(async (): Promise<SettingsConsentGrant | null> => ({
+    version: 1,
+    catalogVersion: 'model-settings-v1',
+    identity,
+    permissions: conversationSettingsPermissions,
+  }));
+  const port = createSettingsConsentAuthorization({
+    catalogVersion: 'model-settings-v1',
+    resolveOwner: async () => ({
+      slot: 'conversation',
+      domain: 'model',
+      identity,
+      isCurrent: () => true,
+    }),
+    readGrant,
+  });
+  markSettingsOnlyExecutionConsent(port);
+  const fixture = example(true, port);
+  expect(await fixture.recommend()).toEqual([novel, deterministic]);
+  expect(fixture.generate).toHaveBeenCalledTimes(1);
+  readGrant.mockResolvedValue(null);
+  expect(await fixture.recommend()).toEqual([deterministic]);
+  expect(fixture.generate).toHaveBeenCalledTimes(1);
+});

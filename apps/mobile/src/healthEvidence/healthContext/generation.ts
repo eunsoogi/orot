@@ -102,3 +102,13 @@ export async function readHealthContextGeneration(executor: SqlExecutor) {
     deletionGeneration: row.deletions as number,
   };
 }
+
+export function sameGeneration(
+  left: { mutationGeneration: number; deletionGeneration: number },
+  right: { mutationGeneration: number; deletionGeneration: number },
+) {
+  return (
+    left.mutationGeneration === right.mutationGeneration &&
+    left.deletionGeneration === right.deletionGeneration
+  );
+}

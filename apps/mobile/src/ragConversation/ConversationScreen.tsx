@@ -1,6 +1,7 @@
 import { createConversationScreenHeader } from './ConversationScreenHeader';
 import { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { useConversationPresentationSnapshot } from './useConversationPresentationSnapshot';
+import { usePatternAwareConversationSender } from './usePatternAwareConversationSender';
 import { useMemo } from 'react';
 import { useContinuousConversationEntry } from './useContinuousConversationEntry';
 import { useConversationSessions } from './ConversationSessionsContext';
@@ -43,7 +44,7 @@ export function ConversationScreen({
   overviewContent,
   onOpenDailyReport,
   retainedActions,
-  onSend,
+  onSend: underlyingSend,
   onOpenSource,
   resolveToolSource,
   resolveColdToolSource,
@@ -51,10 +52,11 @@ export function ConversationScreen({
   renderVisitQuestions,
   discoverManualVisits,
 }: ConversationScreenProps) {
+  const onSend = usePatternAwareConversationSender(underlyingSend);
   const copy = getRagConversationCopy();
   const { setContentHeight, composerLayout } = useConversationScreenLayout();
   const store = useConversationSessions();
-  const snapshot = useConversationPresentationSnapshot(store, isEntryCurrent);
+  const state = useConversationPresentationSnapshot(store, isEntryCurrent);
   const reportOwner = useMemo(
     () =>
       renderReportTask && navigationRouteKey
@@ -62,9 +64,7 @@ export function ConversationScreen({
         : null,
     [store, renderReportTask, navigationRouteKey],
   );
-  const session = snapshot.sessions.find(
-    item => item.id === snapshot.activeId,
-  )!;
+  const session = state.sessions.find(item => item.id === state.activeId)!;
   const canPaint = ownsConversationPresentation?.() ?? true;
   useContinuousConversationEntry(
     store,

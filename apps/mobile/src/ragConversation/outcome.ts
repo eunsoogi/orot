@@ -67,6 +67,8 @@ export type RagConversationOutcome =
       readonly citations: readonly import('@orot/agent-runtime').EvidenceReference[];
       /** Local input lineage may include sources omitted from visible citations. */
       readonly healthSources?: import('./conversationHealthDeletion').HealthSourceDependencies;
+      /** Set only after the selected comparison is accepted by the stock retention owner. */
+      readonly healthPatternResult?: true;
       readonly healthSummary?: import('./healthSummary').HealthSummaryResult;
       readonly retryHealthSummary?: () => Promise<
         import('./healthSummary').HealthSummaryResult | null

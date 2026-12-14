@@ -8,8 +8,8 @@ import type { SqlDatabase } from '@orot/storage';
 import {
   readHealthContextGeneration,
   ensureHealthContextGeneration,
+  sameGeneration,
 } from './generation';
-import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 import type {
   HealthContextReport,
   HealthContextTopic,
@@ -27,6 +27,7 @@ import {
 } from './calendarReadScope';
 import { healthContextCalendarParameter } from './calendarSql';
 import { readHealthContextReport as calculateHealthContextReport } from './healthContextReport';
+import { registerHealthPatternMeasurementAggregates } from './healthPatternMeasurementReader';
 // Preserve the original exported callable boundary for adapters and diagnostics.
 export const readHealthContextReport = calculateHealthContextReport;
 
@@ -42,6 +43,17 @@ export function createHealthContextReader(
   database: SqlDatabase,
 ): HealthContextReader {
   let ready: Promise<void> | undefined;
+  const prepare = () => {
+    ready ??= database
+      // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
+      .execute('PRAGMA temp_store = MEMORY')
+      .then(() => database.transaction(ensureHealthContextGeneration))
+      .catch(error => {
+        ready = undefined;
+        throw error;
+      });
+    return ready;
+  };
   const createRead =
     (
       cache: Map<string, HealthContextReport>,
@@ -51,20 +63,7 @@ export function createHealthContextReader(
     ): HealthContextReader =>
     async (window, topics, signal, trace) => {
       trace?.('preparation', 'started');
-      ready ??= database
-        // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
-        .execute('PRAGMA temp_store = MEMORY')
-        .then(async () => {
-          // Reuse an already-installed generation catalog instead of running 44 DDL
-          // statements inside a write transaction on every cold conversation turn.
-          if (await provePreinstalledHealthGeneration(database)) return;
-          await database.transaction(ensureHealthContextGeneration);
-        })
-        .catch(error => {
-          ready = undefined;
-          throw error;
-        });
-      await ready;
+      await prepare();
       trace?.('preparation', 'completed');
       if (signal?.aborted) throw new Error('Health context was cancelled.');
       // The binding and the later generation-fenced SQL must use the same values,
@@ -173,6 +172,12 @@ export function createHealthContextReader(
     };
   const baseCache = new Map<string, HealthContextReport>();
   const reader = createRead(baseCache, HEALTH_CONTEXT_TOPICS.length);
+  registerHealthPatternMeasurementAggregates(
+    reader,
+    database,
+    prepare,
+    baseCache,
+  );
   committedReaders.set(
     reader,
     createRead(baseCache, HEALTH_CONTEXT_TOPICS.length, undefined, true),
@@ -185,16 +190,6 @@ export function createHealthContextReader(
     return createRead(cache, undefined, calendar);
   });
   return reader;
-}
-
-function sameGeneration(
-  left: { mutationGeneration: number; deletionGeneration: number },
-  right: { mutationGeneration: number; deletionGeneration: number },
-) {
-  return (
-    left.mutationGeneration === right.mutationGeneration &&
-    left.deletionGeneration === right.deletionGeneration
-  );
 }
 
 // Only the real reader factory can provide the already committed immutable

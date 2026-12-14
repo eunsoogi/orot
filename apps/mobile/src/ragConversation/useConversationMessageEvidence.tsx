@@ -92,6 +92,7 @@ export function useConversationMessageEvidence({
       <ConversationSources
         testIDPrefix={`rag-conversation-message-${message.id}`}
         references={message.citations ?? []}
+        wrap={Boolean(message.healthPattern)}
         archived={
           message.archivedCitationTarget && message.savedCitations
             ? { citations: message.savedCitations, open: openArchived }

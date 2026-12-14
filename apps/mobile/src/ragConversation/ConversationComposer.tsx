@@ -17,6 +17,7 @@ import {
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
 import { getRagConversationCopy } from './copy';
+import { ConversationComposerFocus } from './ConversationComposerFocus';
 import { ConversationComposerInput } from './ConversationComposerInput';
 import {
   OverviewComposerKeyboardGap,
@@ -70,6 +71,7 @@ export function ConversationComposer({
     'compact' | 'disabled' | 'children'
   >;
 }) {
+  const scopedInput = useContext(ConversationComposerFocus);
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
   const omitFooter = useContext(OverviewComposerOmitsFooter);
@@ -94,7 +96,7 @@ export function ConversationComposer({
   const controls = (
     <>
       <ConversationComposerInput
-        inputRef={inputRef}
+        inputRef={inputRef ?? scopedInput}
         value={value}
         onChangeText={onChangeText}
         availableHeight={(maximumInputHeight ?? Infinity) - trayHeight}

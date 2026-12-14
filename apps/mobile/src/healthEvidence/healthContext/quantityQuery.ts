@@ -4,6 +4,13 @@ import {
   workoutDurationSqlAmount,
   workoutDurationUnit,
 } from '../../healthkit/workoutDurationAggregation';
+import {
+  selectedPatternSingleRecord,
+  healthQuantityFamilyFilter,
+  type HealthQuantityFamily,
+  healthPatternPointEvidence,
+  healthPatternPointFilter,
+} from './healthPatternPointFilter';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { defaultQuantityObservationEvidence } from '../defaultObservationEvidence';
 import {
@@ -18,11 +25,11 @@ import {
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import type {
+  HealthPatternQuantitySelector,
   HealthContextDay,
   HealthQuantityDay,
   HealthQuantitySeries,
 } from './types';
-
 /** Seek each bound, nonoverlapping local-day interval using the exact timestamp index.
  * This avoids sorting every observation together with calendar boundary events.
  * healthContextDays owns timezone/DST and clipped half-open boundaries; no samples
@@ -34,11 +41,12 @@ export async function readHealthQuantityContext(
   executor: SqlExecutor,
   days: readonly HealthContextDay[],
   signal?: AbortSignal,
-  family: 'all' | 'measurements' | 'activity' | 'ordinary-heart-rate' = 'all',
+  family: HealthQuantityFamily = 'all',
   dataAvailableThrough?: string,
   indexedLatest = false,
   calendarTimestampKeys?: string,
   presentation?: 'overviewCharts' | 'overview-display',
+  selectedPoints?: readonly HealthPatternQuantitySelector[],
 ): Promise<{ series: readonly HealthQuantitySeries[]; truncated: boolean }> {
   if (!days.length) throw new RangeError('Invalid health context days.');
   if (signal?.aborted) throw new Error('Health context was cancelled.');
@@ -54,15 +62,7 @@ export async function readHealthQuantityContext(
   // Do not silently omit a valid metric merely because its name is not a UI preset.
   const concept = "lower(json_extract(r.payload_json, '$.concept'))";
   const activity = `${concept} IN ('step_count', 'workout_duration')`;
-  const familyFilter =
-    family === 'all'
-      ? ''
-      : family === 'activity'
-        ? `AND ${activity}`
-        : family === 'ordinary-heart-rate'
-          ? // Restrict the SQL population before any sensor/measurement aggregation.
-            `AND ${concept} = 'heart_rate'`
-          : `AND NOT (${activity})`;
+  const familyFilter = healthQuantityFamilyFilter(family, concept, activity);
   parameters.push(from, to);
   if (dataAvailableThrough)
     parameters.push(localQueryTimestampKey(dataAvailableThrough));
@@ -73,6 +73,18 @@ export async function readHealthQuantityContext(
             ELSE ${concept} END`;
   const unit = "json_extract(r.payload_json, '$.value.unit')";
   const amount = "json_extract(r.payload_json, '$.value.amount')";
+  const pointFilter = selectedPoints
+    ? healthPatternPointFilter(
+        selectedPoints,
+        parameters,
+        normalizedConcept,
+        unit,
+      )
+    : '';
+  if (selectedPoints && (indexedLatest || presentation))
+    throw new Error(
+      'Selected pattern points require the exact unpooled evidence path.',
+    );
   // Retain exact protected report cohorts. Display alone pools ordinary heart samples.
   const poolWorkoutDuration = presentation !== undefined;
   const workout = `${concept} = '${workoutDurationConcept}'`;
@@ -118,6 +130,7 @@ export async function readHealthQuantityContext(
           min(amount) AS minimum, max(amount) AS maximum, avg(amount) AS mean,
           ${rankedSum} AS total, max(CASE WHEN newest = 1 THEN amount END) AS latest,
           min(CASE WHEN newest = 1 THEN at END) AS last_at,
+          ${selectedPoints ? 'CASE WHEN count(*) = 1 THEN min(id) END AS record_id,' : ''}
           min(at_key || hex(id) || '"' || at) AS first_row
         FROM ranked GROUP BY date, concept, unit, sensor
       )`;
@@ -153,7 +166,7 @@ export async function readHealthQuantityContext(
           ${sensor} AS sensor
         FROM days d CROSS JOIN health_observations r
         WHERE ${at} >= d.from_key AND ${at} < d.to_key
-          AND ${at} >= ? AND ${at} < ? AND ${admitted} ${ingestionFilter}
+          AND ${at} >= ? AND ${at} < ? AND ${admitted} ${ingestionFilter} ${pointFilter}
       ), ${indexedLatest ? indexedDaily : rankedDaily}, sensor_counts AS (
         SELECT concept, unit, sensor, sum(samples) AS n,
           row_number() OVER (PARTITION BY concept, unit ORDER BY sum(samples) DESC, sensor) AS preference
@@ -170,6 +183,7 @@ export async function readHealthQuantityContext(
       )
       SELECT d.date, d.concept, d.unit, d.sensor, d.samples,
         d.minimum, d.maximum, d.mean, d.total, d.latest, d.last_at,
+        ${selectedPoints ? `CASE WHEN ${healthPatternPointEvidence(parameters.length)} THEN (SELECT payload_json FROM health_observations r2 WHERE r2.id = d.record_id) END AS selected_payload,` : ''}
         substr(d.first_row, instr(d.first_row, '"') + 1) AS first_at, s.selected_rank
       FROM daily d JOIN selected s USING (concept, unit, sensor)
       ORDER BY s.selected_rank, d.date
@@ -219,6 +233,7 @@ export async function readHealthQuantityContext(
       latest: row.latest as number,
       firstAt: row.first_at as string,
       lastAt: row.last_at as string,
+      ...selectedPatternSingleRecord(selectedPoints && row.selected_payload),
     });
     series.set(key, entry);
   }

@@ -1,3 +1,4 @@
+import { validSavedHealthPatternArtifact } from './savedHealthPattern';
 import { decodeConversationSubmittedInput } from '../ragConversation/conversationSubmittedInput';
 
 export function artifactInputObject(
@@ -14,15 +15,18 @@ export function validConversationArtifactInput(
     value.submittedInput === undefined
       ? undefined
       : decodeConversationSubmittedInput(value.submittedInput);
-  return !(
-    (value.submittedInput !== undefined && !submitted) ||
-    (!value.question && !submitted?.ocr) ||
-    (submitted &&
-      (submitted.requestId !== value.id ||
-        submitted.sessionId !== value.sessionId ||
-        submitted.question !== value.question ||
-        (submitted.ocr &&
-          (submitted.ocr.providerId !== value.providerId ||
-            submitted.ocr.modelId !== value.modelId))))
+  return (
+    validSavedHealthPatternArtifact(value) &&
+    !(
+      (value.submittedInput !== undefined && !submitted) ||
+      (!value.question && !submitted?.ocr) ||
+      (submitted &&
+        (submitted.requestId !== value.id ||
+          submitted.sessionId !== value.sessionId ||
+          submitted.question !== value.question ||
+          (submitted.ocr &&
+            (submitted.ocr.providerId !== value.providerId ||
+              submitted.ocr.modelId !== value.modelId))))
+    )
   );
 }

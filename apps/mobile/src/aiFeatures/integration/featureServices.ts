@@ -37,6 +37,7 @@ import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServic
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceResolver } from './dailyReportSources';
+import { createHealthPatternFeatures } from './healthPatternFeatures';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 const DISEASE_REQUEST =
@@ -213,6 +214,7 @@ export function createAiFeatureServices(
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
+    ...createHealthPatternFeatures(consent, selectedAi),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
     ...createConversationSummaryIntegration({
       consent,
