@@ -28,8 +28,6 @@ export const portionStyles = StyleSheet.create({
     backgroundColor: appColors.background,
     borderRadius: appRadii.control,
     paddingHorizontal: appSpacing.md,
-    borderWidth: 1,
-    borderColor: appColors.border,
   },
   amountInput: { flex: 1, minWidth: 0 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
