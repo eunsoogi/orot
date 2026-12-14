@@ -61,15 +61,17 @@ export function MealFoodPortionPanel({
     ),
     unit: 'servings',
   }));
-  const [people, setPeople] = useState(item.sharePeople ?? partySize ?? 1);
+  const [chosenPeople, setPeople] = useState(item.sharePeople ?? partySize);
+  // An untouched new draft can receive the first saved default after refresh.
+  if (chosenPeople === null && partySize !== null) setPeople(partySize);
+  const people = chosenPeople ?? 1;
   const sharedWith = people > 1 ? people : null;
   const [attempted, setAttempted] = useState(false);
-  const [editedQuantity, setEditedQuantity] = useState(
-    item.sharePeople === null && partySize !== null && partySize > 1,
-  );
+  const [editedQuantity, setEditedQuantity] = useState(false);
   const changeAmount = (value: MealFoodAmountDraft) => {
     setEditedQuantity(true);
     setAmount(value);
+    setPeople(people);
   };
   const changePeople = (value: number) => {
     setEditedQuantity(true);
@@ -83,7 +85,7 @@ export function MealFoodPortionPanel({
   const sharing = people > 1;
   // A unit switch is presentation only. Legacy rows need not agree with
   // today's calculator; preserve their exact saved tuple until an actual edit.
-  const next = editedQuantity
+  const next = editedQuantity || (item.sharePeople === null && sharing)
     ? calculateMealFoodAmount(item, amount, sharedWith)
     : {
         portion: item.portion,
@@ -173,9 +175,10 @@ export function MealFoodPortionPanel({
                 value: id === 'servings' ? 'portion' : id,
                 label: unitLabel(id),
               }))}
-              onChange={value =>
-                setUnit(value === 'portion' ? 'servings' : value)
-              }
+              onChange={value => {
+                setPeople(people);
+                setUnit(value === 'portion' ? 'servings' : value);
+              }}
             />
           </View>
           <View style={portionStyles.presets}>
@@ -230,6 +233,7 @@ export function MealFoodPortionPanel({
           saving={saving}
           onSave={() => {
             setAttempted(true);
+            setPeople(people);
             if (next) onSave({ ...item, ...next });
           }}
         />

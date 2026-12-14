@@ -129,3 +129,44 @@ test('new menus seed only the explicit default and save one share; cancelling do
     connection.close();
   }
 });
+
+test.each([
+  [null, '3명', 3],
+  ['혼자', '혼자', null],
+  ['2명', '2명', 2],
+] as const)(
+  'a late meal default only seeds an untouched new menu (%s)',
+  async (explicit, selected, sharePeople) => {
+    const persist = jest.fn();
+    const panel = { kind: 'amount', item: drink, destination: null } as const;
+    const editor = (partySize: number | null) => (
+      <MealFoodEditorSheet
+        panel={panel}
+        partySize={partySize}
+        error={null}
+        saving={false}
+        manage={jest.fn()}
+        persist={persist}
+        show={jest.fn()}
+        editNutrition={jest.fn()}
+      />
+    );
+    const view = await render(editor(null));
+    if (explicit) {
+      await fireEvent.press(screen.getByRole('button', { name: explicit }));
+    }
+    await view.rerender(editor(3));
+    expect(screen.getByRole('button', { name: selected })).toBeSelected();
+    await view.rerender(editor(4));
+    expect(screen.getByRole('button', { name: selected })).toBeSelected();
+    expect(persist).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist.mock.calls[0]?.[0]).toMatchObject({
+      sharePeople,
+      shareTotal: sharePeople === null ? null : 1,
+      portion: sharePeople === 3 ? 0.33 : sharePeople === 2 ? 0.5 : 1,
+    });
+    await view.unmount();
+  },
+);
