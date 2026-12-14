@@ -59,10 +59,17 @@ export async function buildTaskRequest<TResult>(
             },
           }
         : input;
+    // A closed reference-only answer has no research plan to advertise. The
+    // local validator still binds every opaque ID to its full stored reference.
+    const compactFinal =
+      !nativeResearch &&
+      budget.contextProfile === 'analysis_8k' &&
+      contract.nativeToolResultMode === 'evidence_references' &&
+      effectiveInput.research?.canRequestEvidence === false;
     const taskMessages = buildTaskMessages(
       contract,
       effectiveInput,
-      provider.capabilities.structuredOutput,
+      provider.capabilities.structuredOutput || compactFinal,
     );
     // Providers without a schema channel still need the same envelope and task fields.
     // Local parsing, citation binding and task validation remain authoritative.
@@ -133,7 +140,11 @@ export async function buildTaskRequest<TResult>(
               ? 'When canRequestEvidence is false, do not search again. Never invent evidence.'
               : 'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
             // Keep stable policy before turn-varying context for exact-prefix reuse.
-            `Research planning capacity for this response: ${JSON.stringify(effectiveInput.research)}`,
+            ...(compactFinal
+              ? []
+              : [
+                  `Research planning capacity for this response: ${JSON.stringify(effectiveInput.research)}`,
+                ]),
           ]
         : []),
     ].join('\n');

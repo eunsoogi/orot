@@ -52,7 +52,16 @@ describe('comparison provider boundary', () => {
       'completed',
       'completed',
     ]);
-    expect(requests).toHaveLength(5);
+    expect(requests).toHaveLength(6);
+    expect(requests[4].messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'system',
+          content: expect.stringContaining('{"decision":"ready_to_finalize"}'),
+        }),
+      ]),
+    );
+    expect(requests[5].tools).toBeUndefined();
     expect(
       requests.every((request) => request.model === environment.OROT_VISIT_QUESTION_MODEL),
     ).toBe(true);
@@ -63,7 +72,7 @@ describe('comparison provider boundary', () => {
       ),
     ).toBe(true);
     expect(result.paths.map((row: any) => row.metrics.token_usage.totalTokens)).toEqual([
-      18, 18, 54,
+      18, 18, 72,
     ]);
     expect(result.paths.every((row: any) => row.metrics.citation_support === 1)).toBe(true);
     expect(JSON.stringify(result)).not.toContain(environment.OPENAI_API_KEY);
