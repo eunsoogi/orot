@@ -2,6 +2,7 @@
 // and page; other links keep their numbered copy. Synthetic data only.
 import { createDailyReportIdentity } from '@orot/domain';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { t } from '../../../i18n';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
 import type { DailyReportCitationPresentation } from '../dailyReportCitationPresentation';
 import { DailyReportSourceLinks } from '../DailyReportSourceLinks';
@@ -67,6 +68,13 @@ test('document links show the label, are announced as an open action, and open t
       name: `출처 열기, ${NAME}, 검사일 미확인, 1쪽`,
     }),
   ).toBeTruthy();
+  expect(screen.queryByTestId('report-sources')).toBeNull();
+  expect(screen.queryByRole('button', { name: '기록 출처 3 열기' })).toBeNull();
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: t('ragConversation.conversation.moreEvidence', { count: 1 }),
+    }),
+  );
   expect(screen.getByRole('button', { name: '기록 출처 3 열기' })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('report-individual-member-1'));
   expect(onOpen).toHaveBeenCalledWith(sources[1]);
@@ -86,6 +94,11 @@ test('a label follows its source, not its place on screen, and repeats use the o
     ],
   });
   await fireEvent.press(screen.getByTestId('report-sources'));
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: t('ragConversation.conversation.moreEvidence', { count: 2 }),
+    }),
+  );
   const shown = [0, 1, 2, 3].map(
     position =>
       screen.getByTestId(`report-individual-member-${position}`).props

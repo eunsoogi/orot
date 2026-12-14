@@ -233,7 +233,9 @@ test('restored summaries keep clinical brackets and exact source actions without
   await fireEvent.press(screen.getByLabelText('원문 근거 열기 · 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledWith(reference);
   expect(
-    screen.getByLabelText('원문 근거 열기 · Europe PMC 의학 문헌'),
+    screen.getByLabelText(
+      '원문 근거 열기 · Europe PMC 문헌 · Europe PMC · 공개 의학 문헌',
+    ),
   ).toBeTruthy();
   expect(restored.hypotheses[0].summary).toContain('[e20, e18, e19]');
   expect(onGenerate).not.toHaveBeenCalled();

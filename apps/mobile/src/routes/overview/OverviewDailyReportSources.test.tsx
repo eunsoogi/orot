@@ -1,5 +1,5 @@
 import type { DailyReportSourceRecord } from '@orot/domain';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { formatDate } from '../../i18n';
 import { SavedDailyReportSources } from '../../generatedReports/SavedDailyReportSources';
 
@@ -72,6 +72,11 @@ test('legacy malformed intervals keep category labels without fabricating dates'
     />,
   );
   expect(screen.getByText('건강 측정')).toBeVisible();
+  expect(screen.queryByText(date('2044-12-02T10:00:00Z'))).toBeNull();
+  await fireEvent.press(
+    screen.getByRole('button', { name: '근거 3개 더 보기' }),
+  );
   expect(screen.getByText(date('2044-12-02T10:00:00Z'))).toBeVisible();
+  expect(screen.queryAllByRole('button')).toHaveLength(0);
   expect(screen.queryByText(date('2044-12-01T08:00:00Z'))).toBeNull();
 });

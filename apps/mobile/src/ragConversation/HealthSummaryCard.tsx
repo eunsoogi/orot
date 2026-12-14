@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { ConversationSources } from './ConversationSources';
+import { HealthSummarySourcePills } from './HealthSummarySourcePills';
 import type { HealthSummaryResult } from './healthSummary';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
 import { t } from '../i18n';
@@ -69,123 +69,111 @@ export function HealthSummaryCard({
       }
       appearance={savedReading && savedReader ? 'savedReader' : 'healthSummary'}
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
-      evidenceCounts={result.archivedSectionEvidenceCounts}
       selectable={savedReading}
       // Only a saved summary is a success; an unsaved or failed save keeps the
       // plain sections next to its save status and retry.
       success={saved?.status === 'saved'}
-      renderSectionTail={
-        showCitations
-          ? (section, index) => (
-              <ConversationSources
-                testIDPrefix={`${identity}-section-${index}`}
-                archived={
-                  result.archivedSectionCitations && openArchivedCitation
-                    ? {
-                        citations: result.archivedSectionCitations[index] ?? [],
-                        open: openArchivedCitation,
-                      }
-                    : undefined
-                }
-                references={[
-                  ...section.supportingEvidence,
-                  ...section.contraryEvidence,
-                ]}
-                onOpenSource={onOpenSource}
-                onLinkError={onLinkError}
-                controlsDisabled={controlsDisabled}
-                // Full source names wrap at the section's left edge.
-                wrap
-              />
-            )
-          : undefined
-      }
     />
   );
   return (
-    <View
-      style={[
-        reportReadingLayout.sections,
-        presentation === 'conversation' && styles.card,
-      ]}
-      testID="health-summary-card"
-    >
-      {presentation === 'conversation' ? (
-        <AppText style={styles.title}>
-          {t('ragConversation.conversation.healthSummary.title')}
-        </AppText>
-      ) : null}
-      {showPeriod ? (
-        <AppText testID="health-summary-period">
-          {t('ragConversation.conversation.healthSummary.dateRange', {
-            from: window.fromInclusive,
-            to: window.toExclusive,
-            timeZone: window.timeZone,
-          })}
-        </AppText>
-      ) : null}
-      {result.analysis.omittedUnsupportedContent ? (
-        <AppText accessibilityRole="alert" testID="health-summary-omitted">
-          {OMITTED_SUMMARY_CONTENT_NOTE}
-        </AppText>
-      ) : null}
-      {saved?.status === 'saved'
-        ? saved.contentReviewIssues?.map(issue => (
-            <AppText key={issue} accessibilityRole="alert">
-              {issue === 'prescription'
-                ? t(
-                    'ragConversation.conversation.healthSummary.prescriptionReview',
-                  )
-                : issue === 'sleep_count'
-                  ? t(
-                      'ragConversation.conversation.healthSummary.sleepCountReview',
-                    )
-                  : issue === 'sleep_duration'
-                    ? t(
-                        'ragConversation.conversation.healthSummary.sleepDurationReview',
-                      )
-                    : t(
-                        'ragConversation.conversation.healthSummary.stepCountReview',
-                      )}
-            </AppText>
-          ))
-        : null}
-      {renderSavedSections && result.analysis.hypotheses.length
-        ? renderSavedSections(sections)
-        : sections}
-      <AppText testID="health-summary-save-status">
-        {saved?.status === 'saved'
-          ? saved.sourceChanged && !result.archivedSummaryRevision
-            ? t('ragConversation.conversation.healthSummary.sourceChanged')
-            : t('ragConversation.conversation.healthSummary.saved')
-          : saved?.status === 'source_unavailable'
-            ? t('ragConversation.conversation.healthSummary.sourceUnavailable')
-            : saved?.status === 'failed'
-              ? t('ragConversation.conversation.healthSummary.saveFailed')
-              : t(
-                  'ragConversation.conversation.healthSummary.saveStatusUnknown',
-                )}
-      </AppText>
-      {saved && saved.status !== 'saved' && retryFailed ? (
-        <AppText accessibilityLiveRegion="polite">
-          {t('ragConversation.conversation.healthSummary.retryFailed')}
-        </AppText>
-      ) : null}
-      {saved && saved.status !== 'saved' && onRetry ? (
-        <Pressable
-          accessibilityRole="button"
-          testID="health-summary-retry"
-          disabled={controlsDisabled}
-          accessibilityState={{ disabled: controlsDisabled }}
-          onPress={() => {
-            if (!controlsDisabled) onRetry();
-          }}
-          style={styles.retry}
-        >
-          <AppText>
-            {t('ragConversation.conversation.healthSummary.retrySave')}
+    <View style={reportReadingLayout.sections}>
+      <View
+        style={[
+          reportReadingLayout.sections,
+          presentation === 'conversation' && styles.card,
+        ]}
+        testID="health-summary-card"
+      >
+        {presentation === 'conversation' ? (
+          <AppText style={styles.title}>
+            {t('ragConversation.conversation.healthSummary.title')}
           </AppText>
-        </Pressable>
+        ) : null}
+        {showPeriod ? (
+          <AppText testID="health-summary-period">
+            {t('ragConversation.conversation.healthSummary.dateRange', {
+              from: window.fromInclusive,
+              to: window.toExclusive,
+              timeZone: window.timeZone,
+            })}
+          </AppText>
+        ) : null}
+        {result.analysis.omittedUnsupportedContent ? (
+          <AppText accessibilityRole="alert" testID="health-summary-omitted">
+            {OMITTED_SUMMARY_CONTENT_NOTE}
+          </AppText>
+        ) : null}
+        {saved?.status === 'saved'
+          ? saved.contentReviewIssues?.map(issue => (
+              <AppText key={issue} accessibilityRole="alert">
+                {issue === 'prescription'
+                  ? t(
+                      'ragConversation.conversation.healthSummary.prescriptionReview',
+                    )
+                  : issue === 'sleep_count'
+                    ? t(
+                        'ragConversation.conversation.healthSummary.sleepCountReview',
+                      )
+                    : issue === 'sleep_duration'
+                      ? t(
+                          'ragConversation.conversation.healthSummary.sleepDurationReview',
+                        )
+                      : t(
+                          'ragConversation.conversation.healthSummary.stepCountReview',
+                        )}
+              </AppText>
+            ))
+          : null}
+        {renderSavedSections && result.analysis.hypotheses.length
+          ? renderSavedSections(sections)
+          : sections}
+        {saved?.status !== 'saved' ||
+        (saved.sourceChanged && !result.archivedSummaryRevision) ? (
+          <AppText testID="health-summary-save-status">
+            {saved?.status === 'saved'
+              ? t('ragConversation.conversation.healthSummary.sourceChanged')
+              : saved?.status === 'source_unavailable'
+                ? t(
+                    'ragConversation.conversation.healthSummary.sourceUnavailable',
+                  )
+                : saved?.status === 'failed'
+                  ? t('ragConversation.conversation.healthSummary.saveFailed')
+                  : t(
+                      'ragConversation.conversation.healthSummary.saveStatusUnknown',
+                    )}
+          </AppText>
+        ) : null}
+        {saved && saved.status !== 'saved' && retryFailed ? (
+          <AppText accessibilityLiveRegion="polite">
+            {t('ragConversation.conversation.healthSummary.retryFailed')}
+          </AppText>
+        ) : null}
+        {saved && saved.status !== 'saved' && onRetry ? (
+          <Pressable
+            accessibilityRole="button"
+            testID="health-summary-retry"
+            disabled={controlsDisabled}
+            accessibilityState={{ disabled: controlsDisabled }}
+            onPress={() => {
+              if (!controlsDisabled) onRetry();
+            }}
+            style={styles.retry}
+          >
+            <AppText>
+              {t('ragConversation.conversation.healthSummary.retrySave')}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+      {showCitations ? (
+        <HealthSummarySourcePills
+          result={result}
+          identity={identity}
+          controlsDisabled={controlsDisabled}
+          openArchivedCitation={openArchivedCitation}
+          onOpenSource={onOpenSource}
+          onLinkError={onLinkError}
+        />
       ) : null}
     </View>
   );

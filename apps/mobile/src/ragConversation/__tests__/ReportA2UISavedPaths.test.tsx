@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyReportSavedSection';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
@@ -15,7 +10,7 @@ import { HealthSummaryCard } from '../HealthSummaryCard';
 import type { HealthSummaryResult } from '../healthSummary';
 import { daily, inside, legacyDaily } from '../testSupport/reportA2UIFixtures';
 
-test('the dedicated Daily Summary screen shows its evidence row, similar and gap roles, first and reopened', async () => {
+test('the dedicated Daily Summary screen keeps similar and gap roles outside its source controls, first and reopened', async () => {
   for (let open = 0; open < 2; open++) {
     const view = await render(
       <DailyReportSavedSection
@@ -26,12 +21,7 @@ test('the dedicated Daily Summary screen shows its evidence row, similar and gap
       />,
     );
     expect(inside('card', '합성 핵심 판단')).toBe(true);
-    expect(inside('row', '근거 기록 2건')).toBe(true);
-    expect(
-      screen
-        .getAllByTestId('report-evidence-labels')
-        .some(labels => within(labels).queryByText('근거 기록 2건') !== null),
-    ).toBe(true);
+    expect(inside('row', '근거 기록 2건')).toBe(false);
     expect(
       screen.getByRole('header', { name: t('dailyReport.focus.similar') }),
     ).toBeVisible();
@@ -54,7 +44,7 @@ test('a saved Daily Summary body stays selectable text with its existing ID, fir
     expect(body).toHaveTextContent('합성 핵심 판단');
     expect(body.props.selectable).toBe(true);
     expect(inside('card', '합성 핵심 판단')).toBe(true);
-    expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(inside('row', '근거 기록 2건')).toBe(false);
     expect(inside('list', '합성 판단 한계')).toBe(true);
     await view.unmount();
   }
@@ -78,7 +68,7 @@ test('a saved structured Disease Possibility analysis opens in Records as A2UI, 
       <GeneratedReportContent detail={detail} savedReader />,
     );
     expect(inside('card', '합성 구조형 가능성 본문')).toBe(true);
-    expect(inside('row', /뒷받침 근거 1개 · 반대 근거 0개/)).toBe(true);
+    expect(inside('row', /뒷받침 근거 1개 · 반대 근거 0개/)).toBe(false);
     expect(inside('list', '합성 가능성 불확실성')).toBe(true);
     expect(inside('list', '합성 가능성 부족 자료')).toBe(true);
     await view.unmount();
@@ -98,7 +88,7 @@ test('an older Daily Summary with only observations shows them as A2UI with thei
     );
     await fireEvent.press(screen.getByText(t('dailySynthesis.expand')));
     expect(inside('card', '합성 관측 기록')).toBe(true);
-    expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(inside('row', '근거 기록 2건')).toBe(false);
     await view.unmount();
     const widget = await render(
       <OverviewRetainedDailyWidget
@@ -117,7 +107,7 @@ test('an older Daily Summary with only observations shows them as A2UI with thei
     expect(
       await screen.findByTestId('overview-daily-report-detail'),
     ).toBeVisible();
-    expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(inside('row', '근거 기록 2건')).toBe(false);
     await widget.unmount();
   }
 });

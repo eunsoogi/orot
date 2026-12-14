@@ -154,11 +154,8 @@ export function ConversationVisitQuestionCard({
                   (!signal.aborted &&
                     (await latest.validateSource(reference, signal))),
               );
-              setNotice(
-                outcome.result.memoryStatus === 'saved'
-                  ? t('visitQuestions.conversation.save.saved')
-                  : t('visitQuestions.conversation.save.searchPending'),
-              );
+              if (outcome.result.memoryStatus !== 'saved')
+                setNotice(t('visitQuestions.conversation.save.searchPending'));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
               setNotice(t('visitQuestions.conversation.save.failed'));
           } finally {

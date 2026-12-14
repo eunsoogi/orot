@@ -1,14 +1,13 @@
 import { createContext, useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import type { DailyReportIdentity } from '@orot/domain';
+import type { DailyReportIdentity, DailyReportOutput } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import {
-  DailyReportCitationControl,
-  DailyReportCitationStrip,
-} from './DailyReportCitationControl';
+import { DailyReportCitationControl } from './DailyReportCitationControl';
 import { AppText } from '../../layout/AppText';
-import { ReportActionButton } from '../../layout/ReportActionButton';
-import { ConversationCitationStrip } from '../../ragConversation/ConversationSourcePill';
+import {
+  ConversationCitationList,
+  ConversationCitationStrip,
+  ConversationCitationWrap,
+} from '../../ragConversation/ConversationSourcePill';
 import { t } from '../../i18n';
 import type { AiFeatureServices } from './featureServices';
 import { DailyReportSourceGroups } from './DailyReportSourceGroups';
@@ -16,6 +15,15 @@ import type { DailyReportCitationPresentation } from './dailyReportCitationPrese
 
 export const DailyReportSourceResolverContext =
   createContext<AiFeatureServices['dailyReportSources']>(undefined);
+
+/** Match the same cited claims that the existing resolver uses; no extra read. */
+export function hasDailyReportCitations(
+  report: Pick<DailyReportOutput, 'observations' | 'supportedContext'>,
+): boolean {
+  return [report.observations, report.supportedContext].some(claims =>
+    claims.some(claim => claim.sourceReferences.length > 0),
+  );
+}
 
 /** Resolve every link through the active report revision before opening a source. */
 export function DailyReportSourceLinks({
@@ -31,6 +39,7 @@ export function DailyReportSourceLinks({
   testIDPrefix,
   transcript = false,
   overview = false,
+  sourceAvailable,
 }: {
   identity: DailyReportIdentity;
   runId: string;
@@ -44,6 +53,7 @@ export function DailyReportSourceLinks({
   testIDPrefix?: string;
   transcript?: boolean;
   overview?: boolean;
+  sourceAvailable?: boolean;
 }) {
   const [sources, setSources] = useState<DailyReportCitationPresentation>();
   const [expanded, setExpanded] = useState<number>();
@@ -51,10 +61,12 @@ export function DailyReportSourceLinks({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const presentationOwner = useRef<(() => boolean) | undefined>(undefined);
   // Resolving a source requires permission; expanding already loaded groups does not.
   const disabled =
     controlsDisabled || !resolve || allowPresentation?.() === false;
   useLayoutEffect(() => {
+    presentationOwner.current = undefined;
     setSources(undefined);
     setError(false);
     setExpanded(undefined);
@@ -70,6 +82,9 @@ export function DailyReportSourceLinks({
       controlsDisabled ||
       !resolve ||
       request.current ||
+      sourceAvailable === false ||
+      presentationOwner.current?.() === false ||
+      allowPresentation?.() === false ||
       allowAction?.() === false
     )
       return;
@@ -94,7 +109,10 @@ export function DailyReportSourceLinks({
           setSources(undefined);
           // A deleted report is withdrawn by its route.
           onStale();
-        } else if (allowAction?.() === false) {
+        } else if (
+          allowAction?.() === false ||
+          presentationOwner.current?.() === false
+        ) {
           return;
         } else if (
           result.status !== 'current' ||
@@ -104,6 +122,11 @@ export function DailyReportSourceLinks({
           setError(true);
         } else if (current) onOpen(current);
         else {
+          presentationOwner.current =
+            'presentationOwnerCurrent' in result
+              ? result.presentationOwnerCurrent
+              : undefined;
+          if (presentationOwner.current?.() === false) return;
           setExpanded(undefined);
           setOtherExpanded(false);
           setSources(
@@ -127,7 +150,7 @@ export function DailyReportSourceLinks({
       }
     }
   };
-  const groups = (
+  const groups = (visibleCount: number) => (
     <DailyReportSourceGroups
       {...{
         sources,
@@ -138,7 +161,8 @@ export function DailyReportSourceLinks({
         busy,
         controlsDisabled,
         sourceActionsDisabled: disabled,
-        transcript,
+        transcript: true,
+        visibleCount,
         testIDPrefix,
       }}
       onSelect={index => {
@@ -151,44 +175,47 @@ export function DailyReportSourceLinks({
   const open = () => {
     load().catch(() => undefined);
   };
+  if (
+    !resolve ||
+    sourceAvailable === false ||
+    presentationOwner.current?.() === false
+  )
+    return null;
+
+  const count = sources
+    ? sources.statistics.length +
+      sources.directSources.length +
+      (sources.otherSources.length ? 1 : 0)
+    : 0;
+  const InitialStrip =
+    transcript && !overview
+      ? ConversationCitationStrip
+      : ConversationCitationWrap;
+  // The launcher is only an entry to the existing lazy capability. Once
+  // authorized labels are present, their pills replace it without another read.
   return (
     <>
-      {overview ? (
-        <>
-          <View style={styles.sourceAction}>
-            <ReportActionButton
-              testID={controlID}
-              label={t('dailyReport.sources')}
-              compactSource
-              forward
-              busy={busy}
-              disabled={disabled}
-              onPress={open}
-            />
-          </View>
-          {sources ? (
-            <ConversationCitationStrip testID={stripID} lockToHorizontal>
-              {groups}
-            </ConversationCitationStrip>
-          ) : null}
-        </>
-      ) : (
-        <DailyReportCitationStrip
-          transcript={transcript}
-          wrap={sources?.documentLabels !== undefined}
+      {sources ? (
+        <ConversationCitationList
+          key={JSON.stringify([identity.key, runId, revision])}
+          count={count}
           testID={stripID}
+          controlsDisabled={disabled || busy}
+          wrap={overview || sources.documentLabels !== undefined || !transcript}
         >
+          {groups}
+        </ConversationCitationList>
+      ) : (
+        <InitialStrip testID={overview ? undefined : stripID}>
           <DailyReportCitationControl
             testID={controlID}
             title={t('dailyReport.sources')}
-            transcript={transcript}
-            initial
+            transcript
             busy={busy}
             disabled={disabled}
             onPress={open}
           />
-          {groups}
-        </DailyReportCitationStrip>
+        </InitialStrip>
       )}
       {error ? (
         <AppText accessibilityRole="alert">
@@ -198,5 +225,3 @@ export function DailyReportSourceLinks({
     </>
   );
 }
-
-const styles = StyleSheet.create({ sourceAction: { alignSelf: 'flex-end' } });

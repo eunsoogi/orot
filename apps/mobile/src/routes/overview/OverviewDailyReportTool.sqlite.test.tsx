@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
@@ -166,7 +167,9 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       await fireEvent.press(
         screen.getByTestId('overview-artifact-daily-report-create'),
       );
-      await screen.findByTestId('overview-artifact-daily-report-body');
+      const body = await screen.findByTestId(
+        'overview-artifact-daily-report-body',
+      );
       const before = await f.reportStorage.lookup(identity);
       if (before.status !== 'saved')
         throw new Error('No protected daily head.');
@@ -179,12 +182,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       expect(screen.queryByTestId(strip)).toBeNull();
       const citation = (name: string) => screen.getByRole('button', { name });
       await fireEvent.press(citation('기록 출처 확인'));
-      expect(screen.getByTestId(strip).props).toMatchObject({
-        horizontal: true,
-        directionalLockEnabled: true,
-        alwaysBounceVertical: false,
-        showsVerticalScrollIndicator: false,
-      });
+      expect(screen.getByTestId(strip).props.horizontal).toBeUndefined();
+      expect(within(body).queryByTestId(strip)).toBeNull();
       await fireEvent.press(citation('기록 출처 1 열기'));
       expect(opened).toHaveBeenCalledWith(refreshed);
       const modes = resolve.mock.calls.map(args => args[4]);

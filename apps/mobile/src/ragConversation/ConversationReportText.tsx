@@ -19,8 +19,7 @@ import type { ReportA2UIAppearance } from './conversationA2UIReportHeader';
 /** Render only explicit sections from a validated projection or parser. This is not
  * clinical validation; callers still own final-result and source validation.
  * Each section is an A2UI surface built from its own paragraphs: the first is
- * the key-point card, uncertainty is a list, and an evidence row appears only
- * with a stored source count. Text is used only for an invalid surface. */
+ * the key-point card and uncertainty is a list. Source controls are separate from prose. */
 export function ConversationReportText({
   report,
   passageActions,
@@ -28,7 +27,6 @@ export function ConversationReportText({
   showTitle = true,
   paragraphTestIDPrefix,
   selectable = true,
-  evidenceCount,
   appearance,
 }: {
   readonly report: NonNullable<ReturnType<typeof parseConversationReport>>;
@@ -39,11 +37,9 @@ export function ConversationReportText({
   /** The Records shell already has the same report title above its metadata. */
   readonly showTitle?: boolean;
   readonly selectable?: boolean;
-  /** Distinct stored sources behind a Disease Possibility evidence section. */
-  readonly evidenceCount?: number;
   readonly appearance?: ReportA2UIAppearance;
 }) {
-  const roles = reportSectionRoles(report, evidenceCount);
+  const roles = reportSectionRoles(report);
   return (
     <View testID={testID} style={reportReadingLayout.sections}>
       {showTitle ? (
@@ -65,7 +61,6 @@ export function ConversationReportText({
         const sourced =
           passageActions &&
           paragraphs.some(text => passageActions.sources.has(text));
-        const count = section.evidenceCount ?? roles.evidence(section.title);
         const bodyTestID = paragraphTestIDPrefix
           ? `${paragraphTestIDPrefix}-${index}`
           : undefined;
@@ -77,9 +72,6 @@ export function ConversationReportText({
               // Chat markdown keeps a newline after each heading.
               paragraphs: paragraphs.map(text => text.replace(/^\n+/u, '')),
               list: section.list ?? roles.list(section.title),
-              evidence: count
-                ? t('conversationTemplate.evidenceCount', { count })
-                : undefined,
               emphasis: index === 0,
             }}
             testID={bodyTestID}
@@ -120,14 +112,11 @@ const styles = StyleSheet.create({
 
 /** Sections are recognized only by their exact canonical headings, so chat text
  * without display metadata still shows gaps and uncertainty as lists. */
-function reportSectionRoles(
-  report: { readonly title: string },
-  evidenceCount: number | undefined,
-) {
+function reportSectionRoles(report: { readonly title: string }) {
   const template = possibilityReportTemplate();
   const possibility = report.title === template.title;
   const daily = report.title === t('dailyReport.title');
-  const [, , evidence, unknowns] = template.sections;
+  const [, , , unknowns] = template.sections;
   const dailyLists = [
     t('dailyReport.focus.gap'),
     t('dailyReport.coverage.attention'),
@@ -141,7 +130,5 @@ function reportSectionRoles(
     list: (title: string) =>
       (possibility && title === unknowns) ||
       (daily && dailyLists.includes(title)),
-    evidence: (title: string) =>
-      possibility && title === evidence ? evidenceCount : undefined,
   };
 }

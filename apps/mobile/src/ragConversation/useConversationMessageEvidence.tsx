@@ -6,6 +6,7 @@ import { DailyReportConversationSourceLinks } from '../aiFeatures/integration/Da
 import type { ColdConversationSourceOwner } from '../aiFeatures/integration/coldConversationSourceResolvers';
 import { t } from '../i18n';
 import type { DisplayMessage } from './conversationDisplayMessage';
+import { analysisSourceIdentity } from './analysisSourceIdentity';
 import { ConversationSources } from './ConversationSources';
 
 /** Own this row's evidence display and immediately suppress confirmed stale report revisions. */
@@ -74,6 +75,17 @@ export function useConversationMessageEvidence({
   // A count of 0 is only ever kept for withdrawn evidence; the archive
   // target is dropped with the last citation, so it cannot be required.
   const withdrawn = message.savedCitationSourceCount === 0;
+  // A live summary already owns these exact references below its body.
+  // Keep independent conversation citations and their original opener.
+  const summarySourceKeys = new Set(
+    summary && !summary.archivedSectionCitations
+      ? summary.analysis.hypotheses.flatMap(section =>
+          [...section.supportingEvidence, ...section.contraryEvidence].map(
+            analysisSourceIdentity,
+          ),
+        )
+      : [],
+  );
   const citations =
     showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
       <DailyReportConversationSourceLinks
@@ -91,7 +103,10 @@ export function useConversationMessageEvidence({
     ) : showCitations ? (
       <ConversationSources
         testIDPrefix={`rag-conversation-message-${message.id}`}
-        references={message.citations ?? []}
+        references={(message.citations ?? []).filter(
+          reference =>
+            !summarySourceKeys.has(analysisSourceIdentity(reference)),
+        )}
         archived={
           message.archivedCitationTarget && message.savedCitations
             ? { citations: message.savedCitations, open: openArchived }

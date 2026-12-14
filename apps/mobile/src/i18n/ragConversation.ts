@@ -208,7 +208,6 @@ export const ragConversationKo = {
     '이 요약의 걸음 수 단위는 다시 확인이 필요해요. 걸음 수를 횟수로 읽지 않도록 원문을 확인해 주세요.',
   'ragConversation.conversation.healthSummary.sourceChanged':
     '원본이 변경된 이전 요약',
-  'ragConversation.conversation.healthSummary.saved': '저장됨',
   'ragConversation.conversation.healthSummary.sourceUnavailable':
     '원본을 확인하지 못해 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveFailed': '저장하지 못했어요.',

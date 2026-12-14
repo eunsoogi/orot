@@ -74,7 +74,6 @@ export const visitQuestionsKo = {
     '저장된 질문과 처음 생성된 후보를 불러왔어요. 저장하지 않은 편집은 반영되지 않았을 수 있어요.',
   'visitQuestions.conversation.save.conflict':
     '질문 저장 중 다른 변경이 있었어요. 저장된 목록을 다시 불러와 주세요.',
-  'visitQuestions.conversation.save.saved': '질문을 저장했어요.',
   'visitQuestions.conversation.save.searchPending':
     '질문은 저장됐지만 검색 반영은 다시 시도해야 해요.',
   'visitQuestions.conversation.save.failed':

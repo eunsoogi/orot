@@ -34,5 +34,5 @@ export const summaryHistoryKo = {
   'summaryHistory.selected': '선택한 저장 기록',
   'summaryHistory.open': '저장된 요약 보기',
   'summaryHistory.title': '저장된 요약',
-  'summaryHistory.saved': '저장됨 · {date} · {model}',
+  'summaryHistory.saved': '{date} · {model}',
 } as const;

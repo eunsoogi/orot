@@ -41,6 +41,7 @@ export function DailyReportSourceGroups({
   controlsDisabled = false,
   sourceActionsDisabled = false,
   transcript,
+  visibleCount = Infinity,
   testIDPrefix,
 }: {
   readonly sources?: DailyReportCitationPresentation;
@@ -53,11 +54,16 @@ export function DailyReportSourceGroups({
   readonly controlsDisabled?: boolean;
   readonly sourceActionsDisabled?: boolean;
   readonly transcript: boolean;
+  readonly visibleCount?: number;
   readonly testIDPrefix?: string;
 }) {
-  const sourceLinks = (indices: readonly number[], group: string) => {
+  const sourceLinks = (
+    indices: readonly number[],
+    group: string,
+    limit = Infinity,
+  ) => {
     const labels = indices.map(index => sources?.documentLabels?.[index]);
-    return indices.map((index, position) => (
+    return indices.slice(0, limit).map((index, position) => (
       <DailyReportCitationControl
         key={index}
         testID={
@@ -74,9 +80,11 @@ export function DailyReportSourceGroups({
       />
     ));
   };
+  const statisticCount = sources?.statistics.length ?? 0;
+  const directCount = sources?.directSources.length ?? 0;
   return (
     <>
-      {sources?.statistics.map((members, index) => (
+      {sources?.statistics.slice(0, visibleCount).map((members, index) => (
         <Fragment key={index}>
           <DailyReportCitationControl
             testID={
@@ -99,8 +107,15 @@ export function DailyReportSourceGroups({
             : null}
         </Fragment>
       ))}
-      {sources ? sourceLinks(sources.directSources, 'individual') : null}
-      {sources?.otherSources.length ? (
+      {sources
+        ? sourceLinks(
+            sources.directSources,
+            'individual',
+            Math.max(0, visibleCount - statisticCount),
+          )
+        : null}
+      {sources?.otherSources.length &&
+      visibleCount > statisticCount + directCount ? (
         <>
           <DailyReportCitationControl
             testID={testIDPrefix ? `${testIDPrefix}-other-sources` : undefined}
