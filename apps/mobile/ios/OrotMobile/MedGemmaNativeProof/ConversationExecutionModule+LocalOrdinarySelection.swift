@@ -66,12 +66,11 @@
         @MainActor
         @objc(runOrdinaryLocalText:token:text:resolver:rejecter:)
         func runOrdinaryLocalText(
-            _ correlation: String, token: String, text: String,
+            _ correlation: String, token: String, text: Any,
             resolve: @escaping RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
         ) {
             guard let (window, sceneSelection) = ordinarySceneSelection(),
-                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  text.utf8.count <= 16 * 1024,
+                  let input = LocalMedGemmaOrdinaryRuntime.Input(text),
                   let prepared = sceneSelection.takeOrdinaryDispatch(id: correlation, token: token)
             else { resolve(["status": "unavailable"]); return }
             guard sceneSelection.committedOwner(in: window) === prepared.owner, prepared.original.isCurrent()
@@ -88,7 +87,7 @@
                     sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: prepared.leaseID, end: end)
                 }
                 let outcome = await runOfficialMedGemmaOrdinaryText(
-                    text, owned: .init(owner: prepared.owner, request: prepared.request),
+                    input, owned: .init(owner: prepared.owner, request: prepared.request),
                 ) { verified in
                     response = ["status": "complete", "text": verified]
                 }
@@ -162,14 +161,14 @@
         /// synchronous receiver may stage terminal text, not run tools or persist.
         @MainActor
         private func runOfficialMedGemmaOrdinaryText(
-            _ text: String, owned: BoundOrdinaryRequest,
+            _ input: LocalMedGemmaOrdinaryRuntime.Input, owned: BoundOrdinaryRequest,
             receiveVerifiedText: (String) -> Void,
         ) async -> LocalOrdinaryDelivery {
             guard !Task.isCancelled, owned.owner.isCurrent(owned.request) else { return .cancelled }
             defer { owned.owner.retire(owned.request) }
 
             let result = await withTaskCancellationHandler {
-                await LocalMedGemmaOrdinaryRuntime.runVerifiedWorker(text) {
+                await LocalMedGemmaOrdinaryRuntime.runVerifiedWorker(input) {
                     owned.owner.isCurrent(owned.request)
                 }
             } onCancel: {

@@ -20,7 +20,8 @@ struct CurrentOwner {
 } // namespace
 #endif
 
-NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL (^isCurrent)(void)) {
+NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL isMessageEnvelope,
+                                                BOOL (^isCurrent)(void)) {
 #if (defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) && defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||     \
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
     @autoreleasepool {
@@ -32,7 +33,8 @@ NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL (^isCurrent
         CurrentOwner context{[isCurrent copy]};
         const orot::model_install::RuntimeHashOwner witness{&context, CurrentOwner::IsCurrent};
         const auto result = orot::litert::RunOrdinaryLocalModelTurn(
-            witness, std::string_view(static_cast<const char *>(utf8.bytes), utf8.length));
+            witness, std::string_view(static_cast<const char *>(utf8.bytes), utf8.length),
+            isMessageEnvelope);
         if (result.state != orot::litert::OrdinaryTurnResult::complete || !witness.current())
             return nil;
         return [[NSString alloc] initWithBytes:result.text.data()
@@ -41,6 +43,7 @@ NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL (^isCurrent
     }
 #else
     (void)text;
+    (void)isMessageEnvelope;
     (void)isCurrent;
     return nil;
 #endif

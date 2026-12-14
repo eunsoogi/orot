@@ -1,7 +1,7 @@
 import { LOCAL_MEDGEMMA_PROVIDER } from '../../providers/medgemma/localMedGemmaSelection';
 import {
   readySelection,
-  resolveMedGemmaConversation,
+  resolveSavedMedGemma,
   type SelectedAiResolverOptions,
 } from './selectedAiProviderResolution';
 export type { SelectedAiResolverOptions } from './selectedAiProviderResolution';
@@ -99,12 +99,12 @@ export async function resolveSelectedAiProvider(
   }
   if (!selection) return { status: 'selection-required' };
   if (selection.providerId === LOCAL_MEDGEMMA_PROVIDER)
-    return resolveMedGemmaConversation(
+    return resolveSavedMedGemma(
       selection,
-      !display && scope === 'conversation'
-        ? options.localMedGemmaPublicLiterature
-        : undefined,
-      selectionWitness ?? undefined,
+      options,
+      selectionWitness,
+      Boolean(display),
+      scope === 'conversation',
     );
 
   if (display) {

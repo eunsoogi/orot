@@ -15,6 +15,26 @@ import Foundation
 #endif
 
 enum LocalMedGemmaOrdinaryRuntime {
+    struct Input: Sendable {
+        let text: String
+        let isMessageEnvelope: Bool
+
+        init?(_ value: Any) {
+            if let text = value as? String {
+                // Text entered by a person is never interpreted as role metadata.
+                self.text = text
+                isMessageEnvelope = false
+            } else if let envelope = value as? [String: Any], envelope.count == 1,
+                      let json = envelope["messageEnvelope"] as? String
+            {
+                text = json
+                isMessageEnvelope = true
+            } else { return nil }
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  text.utf8.count <= 16 * 1024
+            else { return nil }
+        }
+    }
     enum Outcome: Equatable, Sendable {
         case complete(String)
         case cancelled
@@ -88,12 +108,12 @@ enum LocalMedGemmaOrdinaryRuntime {
     }
 
     #if os(iOS) && canImport(OrotLiteRTVerifiedLinkage) && ((OROT_LITERT_PRODUCT_SETUP && OROT_LITERT_PAIRED_CPU_V2_LINKED && OROT_LITERT_ORDINARY_TURN_OWNER) || (OROT_LITERT_SIGNED_ORDINARY_OWNER && OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION))
-        static func runVerifiedWorker(_ text: String, isCurrent: @escaping @Sendable () -> Bool) async -> Outcome {
-            guard ordinaryLinkageVerified, isCurrent(), !text.isEmpty, text.utf8.count <= 16 * 1024
+        static func runVerifiedWorker(_ input: Input, isCurrent: @escaping @Sendable () -> Bool) async -> Outcome {
+            guard ordinaryLinkageVerified, isCurrent()
             else { return .unavailable }
             return await Task.detached(priority: .userInitiated) { () -> Outcome in
                 guard isCurrent() else { return .cancelled }
-                let value = OrotRunVerifiedLocalMedGemmaPlainText(text, isCurrent)
+                let value = OrotRunVerifiedLocalMedGemmaPlainText(input.text, input.isMessageEnvelope, isCurrent)
                 guard isCurrent() else { return .cancelled }
                 guard let value, value.utf8.count <= 32 * 1024,
                       !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -6,6 +6,7 @@
 #include <new>
 #include <atomic>
 #include <unistd.h>
+#include <dlfcn.h>
 
 #if defined(OROT_LITERT_TYPED_PRODUCT_ADMISSION) && OROT_LITERT_TYPED_PRODUCT_ADMISSION
 #include <pthread.h>
@@ -68,9 +69,33 @@ LocalEngineLease::OpenEngineAndSession(std::unique_ptr<model_install::HeldRuntim
 }
 
 #if defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) || OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
+// The audited first-generation text runtime did not require either optional
+// setter. Do not change its closed ABI or silently drop context on older images.
+extern "C" LiteRtLmStatusCode litert_lm_conversation_config_set_system_message(
+    LiteRtLmConversationConfig *, const char *) __attribute__((weak_import));
+extern "C" LiteRtLmStatusCode litert_lm_conversation_config_set_messages(
+    LiteRtLmConversationConfig *, const char *) __attribute__((weak_import));
+
+namespace {
+using ContextSetter = LiteRtLmStatusCode (*)(LiteRtLmConversationConfig *, const char *);
+
+bool AttachContext(LiteRtLmConversationConfig *config, const char *json,
+                   ContextSetter setter) noexcept {
+    if (!json)
+        return true;
+    Dl_info base{}, optional{};
+    return setter &&
+           dladdr(reinterpret_cast<const void *>(litert_lm_orot_conversation_create_strict), &base) &&
+           dladdr(reinterpret_cast<const void *>(setter), &optional) && base.dli_fbase &&
+           base.dli_fbase == optional.dli_fbase &&
+           setter(config, json) == kLiteRtLmStatusOk;
+}
+} // namespace
+
 std::unique_ptr<LocalEngineLease>
 LocalEngineLease::Open(std::unique_ptr<model_install::HeldRuntimeAsset> installed,
-                       int max_output_tokens, model_install::RuntimeHashOwner entry) noexcept {
+                      int max_output_tokens, model_install::RuntimeHashOwner entry,
+                      const char *system, const char *history) noexcept {
     std::unique_ptr<LocalEngineLease> result;
     Session session(nullptr, litert_lm_session_config_delete);
     result = OpenEngineAndSession(std::move(installed), max_output_tokens, entry, session);
@@ -84,6 +109,8 @@ LocalEngineLease::Open(std::unique_ptr<model_install::HeldRuntimeAsset> installe
     if (config_status != kLiteRtLmStatusOk || !config ||
         litert_lm_conversation_config_set_session_config(config.get(), session.get()) !=
             kLiteRtLmStatusOk ||
+        !AttachContext(config.get(), system, litert_lm_conversation_config_set_system_message) ||
+        !AttachContext(config.get(), history, litert_lm_conversation_config_set_messages) ||
         !entry.current() ||
         litert_lm_orot_conversation_create_strict(result->engine_, config.get(),
                                                   &result->conversation_) != kLiteRtLmStatusOk ||

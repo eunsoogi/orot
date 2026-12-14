@@ -6,12 +6,15 @@ import {
   createSelectedLocalMedGemmaPublicLiterature,
   type LocalMedGemmaPublicLiteraturePort,
 } from '../../providers/medgemma/selectedLocalMedGemmaPublicLiterature';
+import { createNativeSelectedLocalMedGemmaProvider } from '../../providers/medgemma/nativeSelectedLocalMedGemmaProvider';
 import { t } from '../../i18n';
 import { resolveProviderSelection } from '../../providers/selection/providerSelection';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { visitRecommendationRequirements } from '../../providers/selection/options';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
+  ProviderSelectionRequirements,
   ProviderSelectionStore,
 } from '../../providers/selection/types';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
@@ -25,6 +28,7 @@ export interface SelectedAiResolverOptions {
   /** Unregistered in stock. Presence never substitutes for native admission. */
   readonly localMedGemmaPublicLiterature?: LocalMedGemmaPublicLiteraturePort;
   readonly loadApiKeyOptions?: typeof loadApiKeyCatalogOptions;
+  readonly localMedGemmaProvider?: typeof createNativeSelectedLocalMedGemmaProvider;
 }
 
 /** Keep eligibility authoritative; only the exact native platform's optional
@@ -33,12 +37,9 @@ export function readySelection(
   selection: ProviderSelection,
   options: readonly ProviderSelectionOption[],
   platformPresentation = false,
+  requirements: ProviderSelectionRequirements = visitRecommendationRequirements,
 ): SelectedAiResolution {
-  const result = resolveProviderSelection(
-    selection,
-    options,
-    visitRecommendationRequirements,
-  );
+  const result = resolveProviderSelection(selection, options, requirements);
   if (!result.ok)
     return {
       status: 'unavailable',
@@ -73,6 +74,35 @@ export function readySelection(
   };
 }
 
+/** The normal model path uses the same selection resolver as every provider.
+ * The existing plain native runtime is honest about its capabilities, so
+ * feature-specific tool requirements still apply outside ordinary chat. */
+export function resolveLocalMedGemmaSelection(
+  selection: ProviderSelection,
+  owner:
+    Parameters<typeof createNativeSelectedLocalMedGemmaProvider>[1] | undefined,
+  load: typeof createNativeSelectedLocalMedGemmaProvider = createNativeSelectedLocalMedGemmaProvider,
+  conversation = false,
+): SelectedAiResolution {
+  if (!owner?.current()) return { status: 'unavailable' };
+  const provider = load(selection, owner);
+  if (!provider || !owner.current()) return { status: 'unavailable' };
+  return readySelection(
+    selection,
+    [
+      {
+        provider,
+        modelId: selection.modelId,
+        displayName: provider.displayName,
+        privacyBoundary: 'on-device',
+        availability: { status: 'available' },
+      },
+    ],
+    false,
+    conversation ? { inputTypes: ['text'] } : undefined,
+  );
+}
+
 /** Missing native admission never probes a different model or provider. */
 export async function resolveMedGemmaConversation(
   selection: ProviderSelection,
@@ -94,4 +124,41 @@ export async function resolveMedGemmaConversation(
       availability: { status: 'available' },
     },
   ]);
+}
+
+/** Resolve the ordinary model through the shared saved choice and owning
+ * Keychain witness. The opt-in historical port is not the normal model path. */
+export function resolveSavedMedGemma(
+  selection: ProviderSelection,
+  options: SelectedAiResolverOptions,
+  selectionCurrent: (() => boolean) | null | undefined,
+  display: boolean,
+  conversation: boolean,
+): SelectedAiResolution | Promise<SelectedAiResolution> {
+  if (!display && conversation && options.localMedGemmaPublicLiterature)
+    return resolveMedGemmaConversation(
+      selection,
+      options.localMedGemmaPublicLiterature,
+      selectionCurrent ?? undefined,
+    );
+  const owner = selectionCurrent && {
+    current: selectionCurrent,
+    subscribe: (listener: () => void) =>
+      providerSelectionStore.subscribeChanges(listener),
+  };
+  const ready = resolveLocalMedGemmaSelection(
+    selection,
+    owner || undefined,
+    options.localMedGemmaProvider,
+    conversation || display,
+  );
+  if (ready.status !== 'ready') return ready;
+  if (!owner?.current()) return { status: 'unavailable' };
+  return {
+    ...ready,
+    onDeviceSelectionWitness: {
+      isCurrent: owner.current,
+      subscribe: owner.subscribe,
+    },
+  };
 }

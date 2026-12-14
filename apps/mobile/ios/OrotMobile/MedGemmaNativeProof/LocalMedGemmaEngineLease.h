@@ -12,7 +12,8 @@ class LocalEngineLease final {
   public:
     static std::unique_ptr<LocalEngineLease>
     Open(std::unique_ptr<model_install::HeldRuntimeAsset> installed, int max_output_tokens,
-         model_install::RuntimeHashOwner entry) noexcept;
+         model_install::RuntimeHashOwner entry, const char *system = nullptr,
+         const char *history = nullptr) noexcept;
     ~LocalEngineLease();
     LocalEngineLease(const LocalEngineLease &) = delete;
     LocalEngineLease &operator=(const LocalEngineLease &) = delete;

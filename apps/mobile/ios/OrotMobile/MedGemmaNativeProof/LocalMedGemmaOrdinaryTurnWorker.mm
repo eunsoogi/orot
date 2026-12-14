@@ -83,34 +83,101 @@ struct TextResult {
         return out.find_first_not_of(" \f\n\r\t\v") != std::string::npos;
     }
 };
+// Keep system text and prior role-tagged messages in the engine's standard
+// prefill configuration; only the final user frame is sent as the next turn.
+struct OrdinaryInput {
+    std::string system;
+    std::string history;
+    std::string user;
+};
+
+bool encodeJSON(id value, std::string &out) {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:NULL];
+    if (!data.length)
+        return false;
+    out.assign(static_cast<const char *>(data.bytes), data.length);
+    return true;
+}
+
+bool frameIsText(id value) {
+    if (![value isKindOfClass:NSDictionary.class])
+        return false;
+    NSDictionary *frame = value;
+    if (frame.count != 2 || ![frame[@"role"] isKindOfClass:NSString.class] ||
+        ![frame[@"content"] isKindOfClass:NSArray.class] || ![frame[@"content"] count])
+        return false;
+    for (id item in frame[@"content"]) {
+        if (![item isKindOfClass:NSDictionary.class])
+            return false;
+        NSDictionary *part = item;
+        if (part.count != 2 || ![part[@"type"] isEqual:@"text"] ||
+            ![part[@"text"] isKindOfClass:NSString.class])
+            return false;
+    }
+    return true;
+}
+
+bool decodeEnvelope(NSData *data, OrdinaryInput &out) {
+    id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![parsed isKindOfClass:NSDictionary.class])
+        return false;
+    NSDictionary *packet = parsed;
+    if (packet.count != 1 || ![packet[@"messages"] isKindOfClass:NSArray.class])
+        return false;
+    NSArray *frames = packet[@"messages"];
+    if (!frames.count)
+        return false;
+    NSMutableArray *history = [NSMutableArray array];
+    for (NSUInteger i = 0; i < frames.count; ++i) {
+        if (!frameIsText(frames[i]))
+            return false;
+        NSDictionary *frame = frames[i];
+        NSString *role = frame[@"role"];
+        if (i + 1 == frames.count)
+            return [role isEqual:@"user"] && encodeJSON(frame, out.user) &&
+                   (!history.count || encodeJSON(history, out.history));
+        if ([role isEqual:@"system"]) {
+            if (i != 0 || !encodeJSON(frame[@"content"], out.system))
+                return false;
+        } else if ([role isEqual:@"user"] || [role isEqual:@"assistant"]) {
+            [history addObject:frame];
+        } else {
+            return false;
+        }
+    }
+    return false;
+}
 } // namespace
 
 OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner witness,
-                                             std::string_view userMessage) {
+                                            std::string_view input, bool isMessageEnvelope) {
     const auto now = NativeContinuousNanos();
     OrdinaryTurnResult out{OrdinaryTurnResult::unavailable, {}};
-    if (!witness.current() || !now || now > UINT64_MAX - workerBudget || userMessage.empty() ||
-        userMessage.size() > maxInputBytes || userMessage.find('\0') != std::string_view::npos)
+    if (!witness.current() || !now || now > UINT64_MAX - workerBudget || input.empty() ||
+        input.size() > maxInputBytes || input.find('\0') != std::string_view::npos)
         return out;
 
     @autoreleasepool {
-        NSString *user = [[NSString alloc] initWithBytes:userMessage.data()
-                                                  length:userMessage.size()
-                                                encoding:NSUTF8StringEncoding];
-        if (!user)
-            return out;
-        NSData *request =
-            [NSJSONSerialization dataWithJSONObject:@{@"role" : @"user", @"content" : user}
-                                            options:0
-                                              error:NULL];
-        if (!request || request.length == 0)
-            return out;
-        std::string json(static_cast<const char *>(request.bytes), request.length);
+        OrdinaryInput request;
+        if (isMessageEnvelope) {
+            NSData *data = [NSData dataWithBytes:input.data() length:input.size()];
+            if (!decodeEnvelope(data, request))
+                return out;
+        } else {
+            NSString *user = [[NSString alloc] initWithBytes:input.data()
+                                                     length:input.size()
+                                                   encoding:NSUTF8StringEncoding];
+            if (!user || !encodeJSON(@{@"role" : @"user", @"content" : user}, request.user))
+                return out;
+        }
 
         Lifetime lifetime{witness, now + workerBudget};
         const model_install::RuntimeHashOwner owner{&lifetime, Lifetime::Current};
         auto installed = model_install::HoldOfficialMedGemmaForNativeTurn(owner);
-        auto engine = LocalEngineLease::Open(std::move(installed), 512, owner);
+        auto engine = LocalEngineLease::Open(
+            std::move(installed), 512, owner,
+            request.system.empty() ? nullptr : request.system.c_str(),
+            request.history.empty() ? nullptr : request.history.c_str());
         if (!owner.current())
             return {OrdinaryTurnResult::cancelled, {}};
         if (!engine)
@@ -127,7 +194,7 @@ OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner wit
                                      {&decoded, TextResult::Append, TextResult::Seal});
         if (!owner.current())
             return {OrdinaryTurnResult::cancelled, {}};
-        const auto started = terminal.Start(engine->TransferableLaneLease(), json.c_str());
+        const auto started = terminal.Start(engine->TransferableLaneLease(), request.user.c_str());
         if (terminal.WorkerTookNativeLease())
             (void)engine.release();
         if (started != LRStarted) {

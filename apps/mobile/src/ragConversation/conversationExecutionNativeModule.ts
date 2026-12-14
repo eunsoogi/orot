@@ -7,7 +7,8 @@ type NativeExecution = {
   runOrdinaryLocalText?(
     correlation: string,
     token: string,
-    text: string,
+    // The wrapper, never a literal user string, carries ordered text roles.
+    input: string | { readonly messageEnvelope: string },
   ): Promise<unknown>;
   cancelOrdinaryLocalText?(correlation: string): void;
   ordinaryStockFallbackAllowed?(): Promise<boolean>;
