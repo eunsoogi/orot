@@ -2,17 +2,24 @@ import {
   conversationNativeToolDefinition,
   createLiveToolManifest,
 } from '@orot/agent-runtime';
+import { conversationMutationExecution } from '../../aiFeatures/integration/conversationMutationExecution';
+import { executionOptions } from '../../aiFeatures/integration/featureServiceExecution';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { conversationToolLabelKeys } from '../../ragConversation/conversationToolLabels';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { fixture } from '../../aiFeatures/integration/testSupport/ownedLiveRuntimeToolParityFixture';
+import {
+  liveResponsesProviderId,
+  liveResponsesRecipient,
+} from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
 import { conversationActionCatalog } from '../testSupport/conversationActionCatalogFixture';
 import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
+  searchGatedLiveConversationTools,
 } from '../liveConversationToolPolicy';
 
 const policyIds = (kind: 'read' | 'action') =>
@@ -101,4 +108,108 @@ test('Live registers exactly the policy tools with the text declarations', () =>
     ),
   )?.declarations;
   expect(registration.tools).toEqual(expected);
+});
+
+test.each([
+  { granted: [] as string[] },
+  { granted: ['public-web-search'] },
+  { granted: ['europe-pmc-publication-search'] },
+  { granted: [...searchGatedLiveConversationTools] },
+])(
+  'common-tools-v5 registers only granted searches and excludes every write action: $granted',
+  ({ granted }) => {
+    const registration = canonicalLiveCommonRegistration(
+      { policy: 'common-tools-v5' } as never,
+      granted,
+    );
+    const names = registration.tools.map(tool => tool.name);
+    expect(names).toEqual([...registeredLiveConversationTools, ...granted]);
+    for (const id of policyIds('action')) expect(names).not.toContain(id);
+    expect(names).not.toContain('local-saved-recording-transcript');
+    expect(names).not.toContain('local-typed-heart-rate');
+  },
+);
+
+test('remote Live mutation builder excludes the 7 composer/provider-only writes and leaves only save-past-health-history', () => {
+  const { selected, consent } = publicEvidenceFixture();
+  const base = fixture(false);
+  const liveSelected = {
+    ...selected,
+    recipient: liveResponsesRecipient,
+    provider: {
+      ...selected.provider,
+      id: liveResponsesProviderId,
+      capabilities: { ...selected.provider.capabilities, toolCalling: true },
+    },
+  };
+  const baseExecution = executionOptions({
+    registry: base.registry,
+    selected: liveSelected,
+    consent,
+    tools: [],
+    operationRunId: 'live-run',
+    consentPurpose: 'record_conversation',
+  });
+  const session = { id: 'session', version: 0 };
+  const mutation = conversationMutationExecution({
+    baseExecution,
+    photo: undefined,
+    photoEvidence: undefined,
+    selected: liveSelected,
+    data: {
+      ...base.data,
+      saveConversationHistory: base.noIO,
+      recoverConversationHistoryResult: base.noIO,
+      openConversationArtifactStorage: base.noIO,
+    } as typeof base.data,
+    registry: base.registry,
+    question: '몇 년 전 수술을 받았던 것 같아요.',
+    history: {
+      messages: [],
+      reports: [],
+      references: [],
+      sources: [],
+      priorTurns: [],
+      omitted: false,
+      excludedQuestions: [],
+    },
+    observer: {
+      retentionSession: session,
+      retentionRequestId: 'request',
+      confirmHistorySave: base.noIO,
+      expectedVoiceSelection: {
+        providerId: liveResponsesProviderId,
+        modelId: liveSelected.modelId,
+      },
+      reportBookmark: {
+        lease: session,
+        kind: 'daily-report',
+        current: () => true,
+      } as never,
+      possibilityBookmark: { lease: session, current: () => true } as never,
+    },
+  });
+  try {
+    expect(mutation.execution.actions.map(action => action.id)).toEqual([
+      'save-past-health-history',
+    ]);
+    const excludedActions = Object.entries(liveConversationToolPolicy)
+      .filter(
+        ([, policy]) =>
+          policy.kind === 'action' && policy.live !== 'write-action-pending',
+      )
+      .map(([id]) => id)
+      .sort();
+    expect(excludedActions).toEqual([
+      'remember-conversation-answer',
+      'remember-current-user-statement',
+      'remember-daily-report',
+      'remember-health-summary',
+      'remember-possibilities-report',
+      'remember-prior-user-statement',
+      'save-ordinary-conversation-memory',
+    ]);
+  } finally {
+    mutation.disposeAnswerMemory();
+  }
 });
