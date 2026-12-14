@@ -17,3 +17,11 @@ export const freshConversationTask = withVersionedConversationPrompt(
     .replace(historicalObservedRecordAnswerPolicy, observedRecordAnswerPolicy),
   '75',
 );
+
+/** Alias admission is limited to fresh app-routed Disease Possibility reports. */
+export const freshPossibilityEvidenceProseTask =
+  withVersionedConversationPrompt(
+    freshConversationTask,
+    freshConversationTask.systemPrompt,
+    '77',
+  );
