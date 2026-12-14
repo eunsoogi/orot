@@ -166,7 +166,7 @@ test('editing the meal time refreshes the viewer stamp without changing original
   expect((await repository.readMeal(mealId))?.photos).toEqual(stored.photos);
 });
 
-test('pending stamping is disclosed rather than displaying a clean cover', async () => {
+test('pending stamping shows a reduced-motion skeleton without exposing a clean cover', async () => {
   jest
     .mocked(fixture.native.ensureStampedPhotos)
     .mockReturnValue(new Promise(() => undefined));
@@ -177,7 +177,11 @@ test('pending stamping is disclosed rather than displaying a clean cover', async
       </DietProviders>
     </NavigationMotionContext.Provider>,
   );
-  await screen.findByText('시각 표시 준비 중');
+  await screen.findByTestId('diet-meal-photo-skeleton', {
+    includeHiddenElements: true,
+  });
+  expect(screen.queryByText('시각 표시 준비 중')).toBeNull();
+  expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toBeBusy();
   await open();
   expect(screen.queryByTestId(viewerImage)).toBeNull();
 });
