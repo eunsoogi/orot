@@ -78,7 +78,14 @@ export function disclosureFor(
           : t('medicalAppointments.inferenceDisclosure.title'),
     information: copy.join('\n'),
     notice: conversationTransmissionCopy('conversation').notice,
-    vendorNotices: remote ? apiKeySelectionNotices(option.provider.id) : [],
+    vendorNotices: Array.from(
+      new Set([
+        ...(remote ? apiKeySelectionNotices(option.provider.id) : []),
+        ...(calendar?.calendarProviderId
+          ? apiKeySelectionNotices(calendar.calendarProviderId)
+          : []),
+      ]),
+    ),
   };
 }
 

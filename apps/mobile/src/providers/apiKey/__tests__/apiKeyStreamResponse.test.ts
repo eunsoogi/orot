@@ -189,9 +189,8 @@ describe.each(cases)(
         { type: 'end' },
       ]);
       const controller = new AbortController();
-      const iterator = f
-        .stream(request, { signal: controller.signal })
-        [Symbol.asyncIterator]();
+      const stream = f.stream(request, { signal: controller.signal });
+      const iterator = stream[Symbol.asyncIterator]();
       await expect(iterator.next()).resolves.toMatchObject({
         value: { ok: true, value: { type: 'text_delta', text: '안녕' } },
       });

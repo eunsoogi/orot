@@ -1,6 +1,7 @@
 import {
   providerFailure,
   type LanguageModelProvider,
+  type ProviderError,
   type PublicWebSearch,
 } from '@orot/model-runtime';
 import {
@@ -44,9 +45,18 @@ export function bindApiPhoto(
     signal,
     isCurrent,
     beforeNativeStart,
+    onFailure,
   }) => {
     const photos = captureDirectPhotoGroup(jpegBase64s ?? [jpegBase64]);
     const current = () => !signal.aborted && isCurrent();
+    const report = (error: ProviderError) => {
+      if (!current()) return;
+      try {
+        onFailure?.(error);
+      } catch {
+        /* Failure observation must not alter return handling. */
+      }
+    };
     if (
       !photos ||
       (jpegBase64s && jpegBase64 !== undefined) ||
@@ -56,22 +66,44 @@ export function bindApiPhoto(
       return null;
     try {
       const key = await requestKey();
-      if (!key || !current()) return null;
+      if (!key) {
+        report({
+          code: 'credential_unavailable',
+          message: `${descriptor.displayName} is not connected.`,
+          retryable: false,
+        });
+        return null;
+      }
+      if (!current()) return null;
       const request = build(key, modelId, text, photos);
       if (!current() || beforeNativeStart?.() === false || !current())
         return null;
       const response = await transport(request, signal);
-      if (!current() || response.status < 200 || response.status >= 300)
+      if (!current()) return null;
+      if (response.status < 200 || response.status >= 300) {
+        report(
+          providerErrorFor(
+            descriptor.wire.classifyFailure(response.status, response.json),
+            descriptor.displayName,
+          ),
+        );
         return null;
+      }
       const result = descriptor.wire.parseGenerate(response.json, {
         messages: [],
       });
-      return result.ok &&
-        result.value.finishReason === 'complete' &&
+      if (!result.ok) {
+        report(result.error);
+        return null;
+      }
+      return result.value.finishReason === 'complete' &&
         !result.value.toolCalls.length
         ? result.value.text.trim() || null
         : null;
-    } catch {
+    } catch (error) {
+      report(
+        providerErrorFor(connectionErrorKind(error), descriptor.displayName),
+      );
       return null;
     }
   };
@@ -107,16 +139,21 @@ export function apiPublicSearch(
         signal,
       );
       if (signal?.aborted) return fail('cancelled');
-      if (response.status === 400)
-        return providerFailure({
-          code: 'unsupported_capability',
-          retryable: false,
-          message: 'Web search is unavailable for this key.',
-        });
-      if (response.status < 200 || response.status >= 300)
-        return fail(
-          descriptor.wire.classifyFailure(response.status, response.json),
+      if (response.status < 200 || response.status >= 300) {
+        const kind = descriptor.wire.classifyFailure(
+          response.status,
+          response.json,
         );
+        // Claude turns org-admin-disabled web search into an HTTP 400 invalid_request_error;
+        // preserve explicit errors such as workspace-required or API_KEY_INVALID.
+        if (response.status === 400 && kind === 'invalid-request')
+          return providerFailure({
+            code: 'unsupported_capability',
+            retryable: false,
+            message: 'Web search is unavailable for this key.',
+          });
+        return fail(kind);
+      }
       return wire.parse(response.json);
     } catch (error) {
       return fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));

@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalNativeModule } from '../../native/requireNativeModule';
 import { ApiConnectionError } from './apiKeyHttp';
 import type {
   ApiHttpStreamPacket,
@@ -25,8 +26,9 @@ let nextRequestId = 0;
 export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
   async function* (request, signal) {
     if (signal?.aborted) throw new ApiConnectionError('cancelled');
-    const native = NativeModules.HttpEventStreamModule as
-      NativeHttpEventStreamModule | undefined;
+    const native = optionalNativeModule<NativeHttpEventStreamModule>(
+      'HttpEventStreamModule',
+    );
     if (!native || request.method !== 'POST' || request.body === undefined)
       throw new ApiConnectionError('unavailable');
 
