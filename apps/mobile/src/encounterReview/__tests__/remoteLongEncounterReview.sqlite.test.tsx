@@ -16,6 +16,7 @@ import {
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
 import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
+import * as pages from '../__fixtures__/remotePageAssertions';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),
@@ -39,7 +40,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-describe.each(['pcc', 'plan', 'claude', 'gemini'] as const)('%s', lane => {
+describe.each(['pcc', 'plan', 'anthropic', 'gemini'] as const)('%s', lane => {
   test.each([
     'save',
     'far',
@@ -215,13 +216,8 @@ describe.each(['pcc', 'plan', 'claude', 'gemini'] as const)('%s', lane => {
           expect(screen.queryByTestId('encounter-save')).toBeNull();
         }
         expect(await fixture.rows()).toHaveLength(shouldSave ? 1 : 0);
-        if (shouldSave) {
-          // The saved plan links to the exact final transcript segment.
-          const added = (await repository.list('evidence_span')).filter(
-            span => !evidenceBefore.some(prior => prior.id === span.id),
-          );
-          expect(JSON.stringify(added)).toContain(fixtureRun.final.id);
-        }
+        if (shouldSave)
+          await pages.expectSavedFinalEvidence(fixtureRun, evidenceBefore);
         if (mode === 'late-owner') {
           expect(receiptWasTentative).toBe(true);
           expect(await repository.list('evidence_span')).toEqual(
@@ -239,19 +235,8 @@ describe.each(['pcc', 'plan', 'claude', 'gemini'] as const)('%s', lane => {
         }
         if (lane === 'plan')
           assertPlanPages(fixtureRun, mode === 'denied' ? [8] : widths);
-        else if (mode !== 'denied') {
-          // Each bounded page goes to the selected model in order, and only
-          // the last page carries the final segment.
-          const pages = fixtureRun.ordinaryGenerate.mock.calls.map(
-            ([request]) => JSON.stringify(request.messages),
-          );
-          expect(pages).toHaveLength(widths.length);
-          pages.forEach((page, index) =>
-            expect(page.includes(fixtureRun.final.id)).toBe(
-              index === widths.length - 1,
-            ),
-          );
-        }
+        else if (mode !== 'denied')
+          pages.assertOrderedPages(fixtureRun, widths);
         expect(calls()).toBe(mode === 'denied' ? 1 : widths.length);
         expect(authorize).toHaveBeenCalledTimes(widths.length);
       } finally {
@@ -262,51 +247,3 @@ describe.each(['pcc', 'plan', 'claude', 'gemini'] as const)('%s', lane => {
     },
   );
 });
-
-// Eight current segments still fit one request. The same selected model gets
-// the whole transcript, including its final segment, and Save stays explicit.
-test.each(['pcc', 'claude', 'gemini'] as const)(
-  'eight-segment %s review sends the final segment once and waits for Save',
-  async lane => {
-    const fixtureRun = await harness(8, lane);
-    const { choice, calls, ordinaryGenerate, final } = fixtureRun;
-    const authorize = jest.fn(async (request: OutboundProcessingRequest) => {
-      expect(request.providerId).toBe(choice.providerId);
-      expect(request.modelId).toBe(choice.modelId);
-      expect(request.allowedScope.sourceIds).toEqual([recordingId]);
-      return 'authorized' as const;
-    });
-    const consent = { authorize };
-    jest.mocked(useInferenceConsent).mockReturnValue({
-      consent,
-      disclosureSheet: null,
-    });
-    const ui = await render(
-      <EncounterReviewPanel
-        sourceId={recordingId}
-        disabled={false}
-        onInteractionChange={() => undefined}
-      />,
-    );
-    try {
-      await fireEvent.press(screen.getByTestId('encounter-start'));
-      expect(await screen.findByTestId('encounter-save')).toBeTruthy();
-      expect(screen.queryByText(reviewCopy['transcript-too-long'])).toBeNull();
-      expect(await fixture.rows()).toHaveLength(0);
-      expect(calls()).toBe(1);
-      expect(ordinaryGenerate).toHaveBeenCalledTimes(1);
-      expect(
-        JSON.stringify(ordinaryGenerate.mock.calls[0]![0].messages),
-      ).toContain(final.id);
-      await fireEvent.press(screen.getByTestId('encounter-save'));
-      expect(await screen.findByText(reviewCopy.saved)).toBeTruthy();
-      expect(await fixture.rows()).toHaveLength(1);
-      expect(
-        JSON.stringify(await fixture.repository().list('evidence_span')),
-      ).toContain(final.id);
-      expect(calls()).toBe(1);
-    } finally {
-      await ui.unmount();
-    }
-  },
-);

@@ -33,16 +33,11 @@ afterEach(() => {
 export const recordingId = sourceId + ':long-route';
 const dataText = 'Synthetic ninth line only.';
 
+type RemoteLane = 'pcc' | 'plan' | 'plan-no-owner' | 'anthropic' | 'gemini';
+
 export async function harness(
   count = 9,
-  lane:
-    | 'local'
-    | 'pcc'
-    | 'plan'
-    | 'plan-no-owner'
-    | 'claude'
-    | 'gemini'
-    | 'unsupported' = 'local',
+  lane: 'local' | RemoteLane | 'unsupported' = 'local',
   invalidFinalEvidence?: 'wrong-quote' | 'locked',
   beforeFirstModelReply?: () => Promise<void>,
 ) {
@@ -51,11 +46,8 @@ export async function harness(
   const choice =
     lane === 'pcc'
       ? { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID }
-      : lane === 'claude' || lane === 'gemini'
-        ? {
-            providerId: lane === 'claude' ? 'anthropic-api' : 'gemini-api',
-            modelId: 'synthetic-remote',
-          }
+      : lane === 'anthropic' || lane === 'gemini'
+        ? { providerId: lane + '-api', modelId: 'synthetic-remote' } // vendor id
         : {
             providerId: remote
               ? selectedPlan
