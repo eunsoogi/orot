@@ -1,9 +1,9 @@
 import {
   parseArtifactView,
   completeConversationArtifactView,
-  bindGeneratedArtifactViewRequest,
   rejectsGeneratedArtifactViewRequest,
 } from './artifactViewBuilder';
+import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { prepareOverviewPossibilityToolSource } from './overviewPossibilityToolSource';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';

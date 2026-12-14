@@ -196,26 +196,12 @@ export function registerConversationArtifactView(
   );
 }
 
-/** Binds presentation only; resultLimit is read when the batch is produced. */
-export function generatedArtifactViewBatch(
-  request: ViewRequest,
-  emptyGap: string,
-) {
-  return (items: EvidenceBatch['items']): EvidenceBatch =>
-    artifactViewCoverage(
-      items,
-      'generated_artifact',
-      request.resultLimit,
-      emptyGap,
-    );
-}
-
 /** Complete this view using the caller's existing admission callbacks. The last
  * check and synchronous registration stay in the same continuation. */
 export async function completeConversationArtifactView(input: {
   readonly current: () => boolean;
   readonly confirm: () => Promise<boolean>;
-  readonly batch: ReturnType<typeof generatedArtifactViewBatch>;
+  readonly batch: (items: EvidenceBatch['items']) => EvidenceBatch;
   readonly registry: () => Parameters<
     typeof registerConversationArtifactView
   >[0];
@@ -244,22 +230,4 @@ export async function completeConversationArtifactView(input: {
       discovery,
     ),
   ]);
-}
-
-/** Identifies an explicit view without performing admission or touching a reader. */
-export function bindGeneratedArtifactViewRequest(
-  view: string,
-  input: { readonly operationRunId: string; current(): boolean },
-  emptyGap: string,
-) {
-  return (request: ViewRequest) => {
-    if (request.input.view !== view) return undefined;
-    return {
-      current: () =>
-        !request.signal.aborted &&
-        input.current() &&
-        request.operationRunId === input.operationRunId,
-      batch: generatedArtifactViewBatch(request, emptyGap),
-    };
-  };
 }

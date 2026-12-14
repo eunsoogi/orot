@@ -1,9 +1,9 @@
 import {
   parseArtifactView,
   completeConversationArtifactView,
-  bindGeneratedArtifactViewRequest,
   rejectsGeneratedArtifactViewScope,
 } from './artifactViewBuilder';
+import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { readPreparedVisitToolSource } from './preparedVisitToolSource';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
