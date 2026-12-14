@@ -116,10 +116,10 @@ test('saved menus keep the stored AI name without displaying its source', async 
 test('the find button opens the analysis above the detail', async () => {
   const analysis = await renderDetail(passedGate('consent_required'));
   const button = await screen.findByRole('button', {
-    name: '별이 사진을 분석해요',
+    name: '별 분석',
   });
   expect(button).toHaveProp('testID', 'diet-meal-ai-menu');
-  expect(within(button).getByText('별이 사진을 분석해요')).toBeVisible();
+  expect(within(button).getByText('별 분석')).toBeVisible();
   await fireEvent.press(button);
   await waitFor(() =>
     expect(fixture.actions.push).toHaveBeenCalledWith('diet-menu-analysis'),

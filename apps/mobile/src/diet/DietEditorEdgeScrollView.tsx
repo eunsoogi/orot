@@ -6,6 +6,8 @@ import {
   View,
   type ScrollViewProps,
 } from 'react-native';
+import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
 
 type Insets = {
   readonly left: number;
@@ -150,7 +152,7 @@ function EdgeScrollView({
                     );
                     if (hide.current !== undefined) clearTimeout(hide.current);
                     opacity.stopAnimation();
-                    opacity.setValue(1);
+                    opacity.setValue(0.65);
                     hide.current = setTimeout(() => {
                       Animated.timing(opacity, {
                         toValue: 0,
@@ -204,7 +206,7 @@ const styles = StyleSheet.create({
     left: edge,
     top: edge,
     width: 3,
-    borderRadius: 1.5,
-    backgroundColor: 'rgba(120, 120, 128, 0.65)',
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.secondary,
   },
 });
