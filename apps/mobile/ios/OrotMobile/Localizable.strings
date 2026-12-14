@@ -154,12 +154,5 @@
     >오롯은 공개 의학 문헌 검색어를 Europe PMC로 보내요. 건강 기록이나 대화 전체는 보내지 않아요. 설정에서 권한을 지울 때까지 MedGemma 2의 문헌 검색에 이 권한이 적용돼요.</string>
 	<key>Allow literature searches</key>
 	<string>문헌 검색 허용</string>
-	<key>Allow this heart rate lookup?</key>
-	<string>이번 심박수 조회를 허용할까요?</string>
-	<key
-    >MedGemma will read your average heart rate on this device for this request.</key>
-	<string>MedGemma가 이번 요청에 한해 이 기기의 평균 심박수를 읽어요.</string>
-	<key>Allow once</key>
-	<string>이번만 허용</string>
 </dict>
 </plist>

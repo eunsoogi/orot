@@ -155,7 +155,6 @@
 		E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */; };
 		76907E7311B94912F40A9A07 /* ComposerGlassActionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */; };
 		FB2D91105BB145B980306030 /* ComposerTypedNativeSubmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */; };
-		72F0D25B14944CF6AE110201 /* ComposerLocalHeartRateConfirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72F0D25B14944CF6AE110202 /* ComposerLocalHeartRateConfirmation.swift */; };
 		D51D976B5375BE77FE424520 /* ColorlessBackdropBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */; };
 		1C46AE200C044EF5D44E944B /* TitleBlurRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */; };
 		B6A0AD4DD9097850DAA1F5F6 /* AppRenderedTitleBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */; };
@@ -838,7 +837,6 @@
 		C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderMaterialMask.swift; sourceTree = "<group>"; };
 		6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerGlassActionView.swift; sourceTree = "<group>"; };
 		FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerTypedNativeSubmission.swift; sourceTree = "<group>"; };
-		72F0D25B14944CF6AE110202 /* ComposerLocalHeartRateConfirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerLocalHeartRateConfirmation.swift; sourceTree = "<group>"; };
 		DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorlessBackdropBlur.swift; sourceTree = "<group>"; };
 		2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleBlurRecipe.swift; sourceTree = "<group>"; };
 		02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRenderedTitleBlur.swift; sourceTree = "<group>"; };
@@ -1913,7 +1911,6 @@
 				C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */,
 				6B49A8FBD62AC9890BA575AB /* ComposerGlassActionView.swift */,
 				FB2D91105BB145B980306031 /* ComposerTypedNativeSubmission.swift */,
-				72F0D25B14944CF6AE110202 /* ComposerLocalHeartRateConfirmation.swift */,
 				DA2B5686277673A87CD57EA1 /* ColorlessBackdropBlur.swift */,
 				2DB0A0805679CF4B2C53A27B /* TitleBlurRecipe.swift */,
 				02149961E6D91DF01D43E834 /* AppRenderedTitleBlur.swift */,
@@ -2562,7 +2559,6 @@
 				E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */,
 				76907E7311B94912F40A9A07 /* ComposerGlassActionView.swift in Sources */,
 				FB2D91105BB145B980306030 /* ComposerTypedNativeSubmission.swift in Sources */,
-				72F0D25B14944CF6AE110201 /* ComposerLocalHeartRateConfirmation.swift in Sources */,
 				D51D976B5375BE77FE424520 /* ColorlessBackdropBlur.swift in Sources */,
 				1C46AE200C044EF5D44E944B /* TitleBlurRecipe.swift in Sources */,
 				B6A0AD4DD9097850DAA1F5F6 /* AppRenderedTitleBlur.swift in Sources */,
