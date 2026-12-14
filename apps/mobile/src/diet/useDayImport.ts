@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { t } from '../i18n';
 import {
   persistDayExclusions,
@@ -37,15 +43,15 @@ export function useDayImport(input: {
   const { repository, actions, session, controller, locked, active } = input;
   const pending = useRef<Stage | null>(null);
   const [failed, setFailed] = useState<FailedDayPhoto[]>([]);
-  useEffect(
-    () => () => {
-      const stage = pending.current;
-      pending.current = null;
-      if (stage?.ids.length)
-        repository.discardPhotos(stage.ids).catch(() => undefined);
-    },
-    [repository],
-  );
+  /** Drops any staged originals owned by this hook when the sheet closes or backgrounds. */
+  const discard = useCallback(() => {
+    const stage = pending.current;
+    pending.current = null;
+    setFailed([]);
+    if (stage?.ids.length)
+      repository.discardPhotos(stage.ids).catch(() => undefined);
+  }, [repository]);
+  useEffect(() => discard, [discard]);
 
   async function proceed() {
     const stage = pending.current;
@@ -124,6 +130,7 @@ export function useDayImport(input: {
     failed,
     ready: pending.current?.ids.length ?? 0,
     prepare,
+    discard,
     retry: (items: DayPhoto[]) =>
       prepare(items, new Set(items.map(p => p.assetLocalId))),
     proceed: () => {

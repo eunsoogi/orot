@@ -5,6 +5,7 @@ import {
 } from '../../../test-support/safeAreaTestProviders';
 import type { CalendarBridge } from '../../calendar/types';
 import * as calendarModel from '../../calendarModelSettings/resolveCalendarModel';
+import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { bindAppointmentRepositoryOwner } from '../../storage/appointmentRepositoryOwner';
 import * as workflow from '../classificationWorkflow';
 import { medicalAppointmentCopy as copy } from '../copy.ko';
@@ -28,18 +29,26 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function openClassification() {
+async function openClassification(remote = false) {
   const candidate = event('candidate', '기존 진료 일정', '2035-06-02');
-  const option = selectedProvider();
-  jest.spyOn(calendarModel, 'resolveCalendarModel').mockResolvedValue({
-    status: 'ready',
-    selection: { providerId: option.provider.id, modelId: option.modelId },
-    option,
-    modelId: option.modelId,
-    provider: option.provider,
-    recipient: 'local',
-    remoteProcessing: false,
-  });
+  const baseOption = selectedProvider();
+  const option = remote
+    ? {
+        ...baseOption,
+        privacyBoundary: 'selected-context-remote' as const,
+      }
+    : baseOption;
+  const resolve = jest
+    .spyOn(calendarModel, 'resolveCalendarModel')
+    .mockResolvedValue({
+      status: 'ready',
+      selection: { providerId: option.provider.id, modelId: option.modelId },
+      option,
+      modelId: option.modelId,
+      provider: option.provider,
+      recipient: remote ? 'OpenAI API' : 'local',
+      remoteProcessing: remote,
+    });
   const classify = jest
     .spyOn(workflow, 'classifyCalendarEvents')
     .mockResolvedValue(result([candidate]));
@@ -80,6 +89,7 @@ async function openClassification() {
     classify,
     previous,
     loadAppointments,
+    resolve,
     replaceDatabase: () => {
       owner = {};
     },
@@ -130,4 +140,35 @@ test('retires settled and delayed results when Calendar becomes write-only', asy
   await act(async () => finish(result([candidate])));
   expect(screen.queryByText('기존 진료 일정')).toBeNull();
   expect(previous.confirmCalendarEvent).toHaveBeenCalledTimes(saves);
+});
+
+test('keeps settled remote model and results with zero rereads on unchanged focus return, and refreshes after credential change', async () => {
+  const { rerender, resolve } = await openClassification(true);
+  expect(resolve).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('기존 진료 일정')).toBeVisible();
+
+  mockFocused = false;
+  await rerender();
+  mockFocused = true;
+  await rerender();
+
+  expect(resolve).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(copy.providerResolving)).toBeNull();
+  expect(screen.getByText('기존 진료 일정')).toBeVisible();
+
+  // An authoritative credential mutation while covered invalidates and re-resolves on return.
+  mockFocused = false;
+  await rerender();
+  let finishMutation!: () => void;
+  await act(async () => {
+    finishMutation = chatGPTCredentialMutation.begin();
+  });
+  await act(async () => {
+    finishMutation();
+  });
+  expect(resolve).toHaveBeenCalledTimes(1);
+  mockFocused = true;
+  await rerender();
+
+  await waitFor(() => expect(resolve).toHaveBeenCalledTimes(2));
 });

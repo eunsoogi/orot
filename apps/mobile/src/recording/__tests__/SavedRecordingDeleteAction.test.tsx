@@ -81,6 +81,10 @@ test.each([false, true])(
         onBusyChange={busy => order.push(busy ? 'busy' : 'ready')}
       />,
     );
+    expect(screen.getByTestId(trashButton)).toHaveProp(
+      'accessibilityHint',
+      '확인 창을 연 뒤 이 녹음을 삭제해요.',
+    );
     await tapRecordingTrash();
     const destructive = alert.mock.calls[0]?.[2]?.find(
       item => item.style === 'destructive',

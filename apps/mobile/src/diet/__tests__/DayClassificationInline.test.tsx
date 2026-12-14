@@ -1,0 +1,159 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import {
+  cloudPreview,
+  deferred,
+  renderDayClassification,
+} from '../testSupport/dayClassificationSupport';
+
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalAgentMemoryDatabase: jest.fn(),
+}));
+jest.mock('../mealPhotoNative', () => ({
+  ...jest.requireActual('../mealPhotoNative'),
+  mealPhotoNative: jest.fn(),
+}));
+jest.mock('../mealMenuRecognitionConsent', () => ({
+  ...jest.requireActual('../mealMenuRecognitionConsent'),
+  localMealMenuRecognitionConsent: jest.fn(),
+}));
+jest.mock('../../calendarModelSettings/resolveCalendarModel', () => ({
+  resolveCalendarModel: async () => ({ status: 'selection-required' }),
+}));
+jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
+  ...jest.requireActual(
+    '../../aiFeatures/integration/conversationModelPhotoInput',
+  ),
+  conversationModelPhotoInput: jest.fn(),
+}));
+
+let cleanup: (() => void) | undefined;
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+});
+
+async function present(
+  options?: Parameters<typeof renderDayClassification>[0],
+) {
+  const f = await renderDayClassification(options);
+  cleanup = f.closeAll;
+  return f;
+}
+
+test('starts inline immediately when already consented and updates percentage in button', async () => {
+  const f = await present({ granted: true });
+  jest
+    .mocked(f.native.dayPhotos)
+    .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c', 'd'] });
+  f.native.dayPhoto = jest.fn(async (id: string) =>
+    cloudPreview(id),
+  ) as unknown as typeof f.native.dayPhoto;
+  const batch1 = deferred<{ status: 'text'; text: string }>();
+  const batch2 = deferred<{ status: 'text'; text: string }>();
+  f.model.send
+    .mockImplementationOnce(() => batch1.promise)
+    .mockImplementationOnce(() => batch2.promise);
+
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  await screen.findByText(/^(오늘|이날) 사진 분류 0%$/);
+  expect(screen.queryByText('사진 확인하기')).toBeNull();
+  const busyButton = screen.getByTestId('diet-day-classification-button');
+  expect(busyButton.props.accessibilityState).toMatchObject({ busy: true });
+  expect(busyButton.props.accessibilityValue).toEqual({
+    min: 0,
+    max: 100,
+    now: 0,
+    text: '0%',
+  });
+
+  await act(async () => {
+    batch1.resolve({ status: 'text', text: '["food","other","other"]' });
+  });
+  await screen.findByText(/^(오늘|이날) 사진 분류 75%$/);
+  expect(
+    screen.getByTestId('diet-day-classification-button').props
+      .accessibilityValue,
+  ).toEqual({ min: 0, max: 100, now: 75, text: '75%' });
+
+  await act(async () => {
+    batch2.resolve({ status: 'text', text: '["other"]' });
+  });
+  await screen.findByText(/분류된 사진/);
+  expect(screen.getByText('선택한 사진 1장 등록 검토')).toBeVisible();
+});
+
+test('denied access reports inline without modal and announces once', async () => {
+  const speak = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+  try {
+    const f = await present();
+    await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+    await screen.findByText('사진 보관함 접근이 허용되지 않았어요.');
+    expect(f.native.dayPhotos).toHaveBeenCalledWith('2026-12-07');
+    expect(screen.queryByText('사진 확인하기')).toBeNull();
+    expect(speak).toHaveBeenCalledWith('사진 보관함 접근이 허용되지 않았어요.');
+    await fireEvent.press(screen.getByText('직접 고르기'));
+    expect(f.manual).toHaveBeenCalled();
+    expect(f.model.send).not.toHaveBeenCalled();
+  } finally {
+    speak.mockRestore();
+  }
+});
+
+test('unsupported model reports inline without scanning or opening a modal', async () => {
+  const f = await present({ modelStatus: 'unsupported' });
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  await screen.findByText('선택한 분류 모델은 사진을 볼 수 없어요.');
+  expect(f.native.dayPhotos).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('분류 모델 설정 열기'));
+  expect(f.actions.push).toHaveBeenCalledWith('settings-provider');
+});
+
+test('inline cancel stops remaining batches and restores the default button', async () => {
+  const f = await present({ granted: true });
+  jest
+    .mocked(f.native.dayPhotos)
+    .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c', 'd'] });
+  f.native.dayPhoto = jest.fn(async (id: string) =>
+    cloudPreview(id),
+  ) as unknown as typeof f.native.dayPhoto;
+  const first = deferred<{ status: 'text'; text: string }>();
+  f.model.send.mockImplementationOnce(() => first.promise);
+
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  await screen.findByTestId('diet-day-classification-cancel');
+  await fireEvent.press(screen.getByTestId('diet-day-classification-cancel'));
+  await screen.findByText('분류를 취소했어요.');
+  expect(screen.getByText(/^(오늘|이날) 사진 분류$/)).toBeVisible();
+  expect(f.model.send).toHaveBeenCalledTimes(1);
+});
+
+test('zero food candidates stay inline with manual pick and optional view all', async () => {
+  const f = await present({ granted: true });
+  jest
+    .mocked(f.native.dayPhotos)
+    .mockResolvedValue({ access: 'full', ids: ['a'] });
+  f.native.dayPhoto = jest.fn(async (id: string) =>
+    cloudPreview(id),
+  ) as unknown as typeof f.native.dayPhoto;
+  f.model.send.mockResolvedValue({ status: 'text', text: '["other"]' });
+
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  await screen.findByText('음식 사진을 찾지 못했어요.');
+  expect(screen.queryByText(/분류된 사진/)).toBeNull();
+  await fireEvent.press(screen.getByText('모두 보기'));
+  await screen.findByText(/분류된 사진/);
+});
+
+test('empty day reports inline without opening a modal', async () => {
+  const f = await present({ granted: true });
+  jest
+    .mocked(f.native.dayPhotos)
+    .mockResolvedValue({ access: 'full', ids: [] });
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  await screen.findByText('이날 찍은 사진이 없어요.');
+  expect(screen.queryByText(/분류된 사진/)).toBeNull();
+  expect(f.model.send).not.toHaveBeenCalled();
+});

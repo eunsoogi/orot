@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 
@@ -13,9 +12,7 @@ test.each([
 ] as const)(
   '%s recursive triggers and parent %s remove all descendants',
   async (recursive, change) => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       await connection.database.execute(
         `PRAGMA recursive_triggers = ${recursive}`,
       );
@@ -121,8 +118,6 @@ test.each([
         await expect(storage.append(root)).rejects.toThrow();
       await expect(storage.append(c as never)).rejects.toThrow();
       await expect(storage.append(b as never)).rejects.toThrow();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

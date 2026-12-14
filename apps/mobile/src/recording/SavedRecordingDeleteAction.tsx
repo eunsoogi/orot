@@ -195,6 +195,7 @@ export function SavedRecordingDeleteAction(props: Props) {
         id: 'saved-recording-detail-delete',
         label,
         accessibilityLabel: label,
+        accessibilityHint: t('recording.library.deleteHint'),
         testID: 'saved-recording-detail-delete',
         systemImageName: 'trash',
         destructive: true,
