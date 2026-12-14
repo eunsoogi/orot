@@ -8,7 +8,12 @@ import { AppButton } from '../../layout/AppButton';
 import { MealDetailPhotoMenuAction } from '../MealDetailPhotoMenuAction';
 import type { DietMenuFindState } from '../useDietMenuFind';
 
-const mockAppearance = { value: { name: '별' } };
+const mockAppearance = { value: { name: '오롯' } };
+let mockLocale = 'ko-KR';
+jest.mock('../../i18n', () => ({
+  ...jest.requireActual<typeof import('../../i18n')>('../../i18n'),
+  appLocaleTag: () => mockLocale,
+}));
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => mockAppearance,
 }));
@@ -44,7 +49,7 @@ test.each<[boolean, DietMenuFindState, RegExp, boolean]>([
     );
     const actions = within(screen.getByTestId('diet-meal-menu-add-actions'));
     expect(actions.getByRole('button', { name: '음식 검색' })).toBeVisible();
-    expect(actions.getByRole('button', { name: '별 분석' })).toBeVisible();
+    expect(actions.getByRole('button', { name: '오롯이 분석' })).toBeVisible();
     expect(actions.queryByTestId('diet-menu-find-hint')).toBeNull();
     expect(actions.queryByTestId('diet-menu-open-model-settings')).toBeNull();
     const help = screen.getByTestId('diet-meal-photo-help');
@@ -76,7 +81,7 @@ test('an available analysis starts only from the explicit action', async () => {
       onSettings={jest.fn()}
     />,
   );
-  expect(screen.getByRole('button', { name: '별 분석' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '오롯이 분석' })).toBeVisible();
   expect(onFind).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('diet-meal-ai-menu'));
   expect(onFind).toHaveBeenCalledTimes(1);
@@ -95,18 +100,39 @@ test('a configured name change updates the CTA without starting analysis', async
     />
   );
   const view = await render(action(false));
-  expect(screen.getByRole('button', { name: '별 분석' })).toBeVisible();
-  mockAppearance.value.name = 'Alex';
+  expect(screen.getByRole('button', { name: '오롯이 분석' })).toBeVisible();
+  mockAppearance.value.name = '보라';
   try {
     await view.rerender(action(true));
     const button = screen.getByRole('button', {
-      name: 'Alex 분석',
+      name: '보라가 분석',
     });
     expect(button).toBeVisible();
     expect(onFind).not.toHaveBeenCalled();
     await fireEvent.press(button);
     expect(onFind).toHaveBeenCalledTimes(1);
   } finally {
-    mockAppearance.value.name = '별';
+    mockAppearance.value.name = '오롯';
+  }
+});
+
+test('non-Korean catalog formatting does not add any Korean particle', async () => {
+  mockAppearance.value.name = 'Alex';
+  mockLocale = 'en-US';
+  try {
+    await render(
+      <MealDetailPhotoMenuAction
+        disabled={false}
+        hasPhotos
+        state={available}
+        onFind={jest.fn()}
+        onSettings={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Alex 분석' })).toBeVisible();
+    expect(mockAppearance.value.name).toBe('Alex');
+  } finally {
+    mockAppearance.value.name = '오롯';
+    mockLocale = 'ko-KR';
   }
 });
