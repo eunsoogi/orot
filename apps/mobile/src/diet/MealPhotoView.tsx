@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -86,15 +86,7 @@ export type MealPhotoDisplayStamp =
  * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1). A required
  * stamp never falls through to a clean or older cached display image.
  */
-export function MealPhotoView({
-  files,
-  variant = 'thumbnail',
-  stamp,
-  resizeMode = 'cover',
-  onError,
-  style,
-  testID,
-}: {
+type MealPhotoViewProps = {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
@@ -104,21 +96,40 @@ export function MealPhotoView({
   readonly onError?: () => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
-}) {
+};
+
+export function MealPhotoView(props: MealPhotoViewProps) {
+  const { stamp, files, variant = 'thumbnail' } = props;
   const uri = stamp
     ? stamp.status === 'ready'
       ? stamp.stamped
       : undefined
     : files?.[variant];
-  // Native stamped variants can keep the same URI when the saved meal time changes.
-  const imageRevision =
-    uri &&
-    JSON.stringify([uri, stamp?.status === 'ready' ? stamp.version : null]);
-  const currentImageRevision = useRef(imageRevision);
-  currentImageRevision.current = imageRevision;
-  const [failedRevision, setFailedRevision] = useState<string | null>(null);
-  const failed =
-    imageRevision !== undefined && failedRevision === imageRevision;
+  const key = JSON.stringify([
+    uri,
+    stamp?.status === 'ready' ? stamp.version : null,
+  ]);
+  return <MealPhotoDecodeAttempt key={key} {...props} uri={uri} />;
+}
+
+function MealPhotoDecodeAttempt({
+  files,
+  stamp,
+  resizeMode = 'cover',
+  onError,
+  style,
+  testID,
+  uri,
+}: MealPhotoViewProps & { uri: string | undefined }) {
+  const active = useRef(false);
+  const [failed, setFailed] = useState(false);
+  // Committed remounts get a new attempt even if a prior revision returns.
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
@@ -139,10 +150,10 @@ export function MealPhotoView({
     <View style={[styles.frame, style]} testID={testID}>
       <Image
         accessibilityIgnoresInvertColors
-        key={imageRevision}
         onError={() => {
-          if (currentImageRevision.current !== imageRevision) return;
-          setFailedRevision(imageRevision ?? null);
+          if (!active.current) return;
+          active.current = false;
+          setFailed(true);
           onError?.();
         }}
         resizeMode={resizeMode}
