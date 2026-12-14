@@ -1,5 +1,6 @@
 node_modules/
 **/node_modules/
+.cache/
 apps/mobile/ios/Pods/
 apps/mobile/ios/build/
 apps/mobile/ios/build-detox-release/
