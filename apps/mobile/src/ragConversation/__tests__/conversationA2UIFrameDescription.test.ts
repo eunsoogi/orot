@@ -30,13 +30,20 @@ test('only rewrites the frame description without mutating the schema', () => {
   expect(schema.properties.a2uiFrames.description).toBe('original');
 });
 
-test.each([
+const unsupportedGuidanceSchemas: Parameters<
+  typeof describeConversationA2UIFrames
+>[0][] = [
   {},
   { properties: [] },
   { properties: { a2uiFrames: null } },
   { properties: { a2uiFrames: { description: 4 } } },
-])('returns the exact original for absent or unsupported guidance', schema => {
-  const rewrite = jest.fn(() => 'never');
-  expect(describeConversationA2UIFrames(schema, rewrite)).toBe(schema);
-  expect(rewrite).not.toHaveBeenCalled();
-});
+];
+
+test.each(unsupportedGuidanceSchemas)(
+  'returns the exact original for absent or unsupported guidance',
+  schema => {
+    const rewrite = jest.fn(() => 'never');
+    expect(describeConversationA2UIFrames(schema, rewrite)).toBe(schema);
+    expect(rewrite).not.toHaveBeenCalled();
+  },
+);
