@@ -157,7 +157,7 @@ export function withPossibilityClinicalRelevance(
         presence === 'all' ? [item] : [],
       );
       const hasMixedAdministrativeAlias =
-        taskVersion === '73' &&
+        (taskVersion === '73' || taskVersion === '75') &&
         classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
@@ -193,7 +193,7 @@ export function withPossibilityClinicalRelevance(
           message: possibilityAdministrativeCitation,
         };
       if (
-        taskVersion === '73' &&
+        (taskVersion === '73' || taskVersion === '75') &&
         isObject(value.answer) &&
         !('literature' in value) &&
         !('localClaims' in value)
@@ -230,4 +230,19 @@ export function bindPossibilityClinicalRelevance(
   return base && resolve
     ? withPossibilityClinicalRelevance(base, resolve, task.taskVersion)
     : task;
+}
+
+/** Fresh copy has a distinct execution identity; keep the same clinical owner gate. */
+export function withVersionedConversationPrompt(
+  task: Task,
+  systemPrompt: string,
+  taskVersion: '75',
+): Task {
+  const base = originalTasks.get(task);
+  if (!base) throw new Error('Expected a versioned Conversation task.');
+  return withPossibilityClinicalRelevance(
+    { ...base, systemPrompt },
+    undefined,
+    taskVersion,
+  );
 }

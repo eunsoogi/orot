@@ -79,11 +79,15 @@ test('brandless direct entry stays ahead of results and persists real unknowns t
 
     await fireEvent.press(direct());
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(screen.getByRole('button', { name: '2명' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: '혼자' }));
     await fireEvent.press(screen.getByRole('button', { name: '0.5인분' }));
     const item = await editor.saveAndRefresh();
     expect(item).toMatchObject({
       name: '합성 집밥',
       portion: 0.5,
+      sharePeople: null,
+      shareTotal: null,
       servingAmount: null,
       servingUnit: null,
       nutrientsPerServing: emptyMealNutrients(),

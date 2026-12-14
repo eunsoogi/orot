@@ -6,7 +6,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { partyLabel, slotLabel } from './dietFormat';
-import { setPartySize } from './mealEdits';
+import { displayedMealPartySize, setPartySize } from './mealEdits';
 import { recalculateSharedMeal } from './mealFoodPortion';
 import { MealDetailPill } from './MealDetailPill';
 import { MealPartyPicker } from './MealPartyPicker';
@@ -48,7 +48,7 @@ export function MealSlotPartySection({
     }
   }, [disabled, meal, picker]);
   const now = () => new Date().toISOString();
-  const party = meal.partySize;
+  const party = displayedMealPartySize(meal);
   const saveParty = (size: number | null) => {
     const next = setPartySize(meal, size, now());
     if (next === meal) return;
