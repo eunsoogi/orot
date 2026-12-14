@@ -111,7 +111,8 @@
     label.font = [UIFont preferredFontForTextStyle:[self wheelTextStyle]];
     label.adjustsFontForContentSizeCategory = YES;
     label.textAlignment = NSTextAlignmentCenter;
-    label.textColor = UIColor.labelColor;
+    // Inline units present the controlled suffix above this gesture surface.
+    label.textColor = self.inlineDisplay ? UIColor.clearColor : UIColor.labelColor;
     label.text = self.labels[(NSUInteger)row];
     return label;
 }

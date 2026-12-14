@@ -219,3 +219,29 @@ test('legacy single-diner sharing survives unit-only Save, but explicit solo cle
     shareTotal: null,
   });
 });
+
+test('measured presets state their unit and use the exact visible quantity', async () => {
+  await render(
+    <MealFoodPortionPanel
+      item={rawFood('녹차', '299 mL', 2)}
+      partySize={null}
+      onSave={jest.fn()}
+      saving={false}
+    />,
+  );
+  await fireEvent(
+    screen.getByTestId('diet-food-unit-wheel'),
+    'changeSelection',
+    {
+      nativeEvent: { index: 1 },
+    },
+  );
+  for (const value of [100, 200, 300, 400])
+    expect(screen.getByText(`${value} mL`)).toBeVisible();
+  const preset = screen.getByRole('button', { name: '400 밀리리터' });
+  await fireEvent.press(preset);
+  expect(preset).toBeSelected();
+  expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('400');
+  expect(screen.getByRole('header', { name: '영양' })).toBeVisible();
+  expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
+});
