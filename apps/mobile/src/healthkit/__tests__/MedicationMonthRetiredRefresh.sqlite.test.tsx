@@ -21,7 +21,6 @@ test.each(['retired', 'recoverable'] as const)(
     let reads = 0;
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const current = (owner: typeof original.database) => active === owner;
     const load: HealthRecordsMedicationLoader = async request => {
       const accepted = await readProtectedMedicationMonth(
         request!,
@@ -32,7 +31,7 @@ test.each(['retired', 'recoverable'] as const)(
           }
           return original.database;
         },
-        current,
+        owner => active === owner,
       );
       if (reads > 1) throw new Error('Synthetic recoverable refresh failure');
       return accepted;
