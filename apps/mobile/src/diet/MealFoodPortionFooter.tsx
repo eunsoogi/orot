@@ -1,3 +1,4 @@
+import { mealNutritionTotals, type MealMenuItem } from '@orot/domain';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -7,17 +8,16 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { mealFoodStyles } from './mealFoodStyles';
+import { DietMacroTotals } from './DietMacroTotals';
 
 export function MealFoodPortionFooter({
   personal,
-  energy,
   spoken,
   invalid,
   saving,
   onSave,
 }: {
   personal: string;
-  energy: string;
   spoken: string;
   invalid: boolean;
   saving: boolean;
@@ -42,13 +42,6 @@ export function MealFoodPortionFooter({
             {personal}
           </Text>
         </View>
-        <Text
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={appTypography.body}
-        >
-          {energy}
-        </Text>
       </View>
       {invalid ? (
         <Text accessibilityRole="alert" style={mealFoodStyles.error}>
@@ -60,7 +53,30 @@ export function MealFoodPortionFooter({
   );
 }
 
+/** Measures the prospective eaten portion in the shared normal-size totals grid.
+ * Place in scrollable content so large text never obscures amount or Save. */
+export function MealFoodPortionNutritionPreview({
+  previewItem,
+}: {
+  readonly previewItem: MealMenuItem | null;
+}) {
+  if (!previewItem) return null;
+  return (
+    <View style={styles.preview} testID="diet-food-portion-nutrients">
+      <DietMacroTotals
+        totals={mealNutritionTotals([previewItem])}
+        testIDPrefix="diet-food-portion-macro"
+        describeMissing
+        showEnergy
+        showSodium
+        noteDetail="compact"
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  preview: { alignSelf: 'stretch', minWidth: 0 },
   footer: {
     alignSelf: 'center',
     width: '100%',

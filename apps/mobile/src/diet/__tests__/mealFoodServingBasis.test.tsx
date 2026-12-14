@@ -91,24 +91,20 @@ test.each([
     );
     const inputUnit = unit === 'ml' ? 'mL' : 'g';
     const otherUnit = unit === 'ml' ? 'g' : 'mL';
-    expect(screen.getByLabelText(`먹은 양 (${inputUnit})`)).toHaveDisplayValue(
-      '100',
-    );
-    expect(screen.getByLabelText('전체 양 (인분)')).toBeVisible();
+    expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('1');
     expect(screen.getByLabelText('사람 수')).toBeVisible();
-    expect(screen.getByText(basis)).toBeTruthy();
+    expect(screen.getByText(`1인분 = ${basis}`)).toBeTruthy();
     expect(screen.queryByText(/공공 DB/)).toBeNull();
-    expect(screen.queryByLabelText(`먹은 양 (${otherUnit})`)).toBeNull();
+    expect(screen.queryByRole('radio', { name: otherUnit })).toBeNull();
     expect(
       measuredMealPortion(item, Number(amount), unit === 'ml' ? 'g' : 'ml'),
     ).toBeNull();
-    await fireEvent.changeText(
-      screen.getByLabelText(`먹은 양 (${inputUnit})`),
-      amount,
-    );
+    await fireEvent.press(screen.getByRole('radio', { name: inputUnit }));
+    expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('100');
+    await fireEvent.changeText(screen.getByLabelText('내가 먹은 양'), amount);
     expect(
-      screen.getByText(`${eaten} kcal`, { includeHiddenElements: true }),
-    ).toBeTruthy();
+      screen.getByTestId('diet-food-portion-macro-energyKcal'),
+    ).toHaveTextContent(`${eaten} kcal`);
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ ...item, portion });
@@ -144,8 +140,11 @@ test('an unknown new public basis hides measured fields and contributes no nutri
       saving={false}
     />,
   );
-  expect(screen.queryByLabelText(/먹은 양 \(/)).toBeNull();
-  expect(screen.getByText('—', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'g' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'mL' })).toBeNull();
+  expect(
+    screen.getByTestId('diet-food-portion-macro-energyKcal'),
+  ).toHaveTextContent('- kcal');
   expect(unknown).toMatchObject({
     servingAmount: null,
     servingUnit: null,
