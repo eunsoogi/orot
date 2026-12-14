@@ -78,7 +78,6 @@ final class DateSelectionSheetAnchor: UIView {
             value: value, suggested: request["initial"] as? String, today: DateSelectionSheetDate.today(), bounds: bounds,
         )
         let preservesOriginal = !value.isEmpty && original == nil
-        // Dismiss the keyboard before UIKit lays out the modal; no underlying input remains active.
         anchor.window.endEditing(true)
         let controller = DateSelectionSheetController(
             initial: initial, bounds: bounds, hasOriginal: !value.isEmpty, showsOriginalNotice: preservesOriginal,
@@ -122,6 +121,7 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     private let copy: DateSelectionSheetCopy
     private var rail: DateSelectionSheetRail?
     private var actionHost: DateSelectionSheetActionHost?
+    private var announcedTitle = false
     private var changed = false
     private var finish: ((String?) -> Void)?
 
@@ -139,8 +139,6 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         self.rail = rail
         self.finish = finish
         super.init(nibName: nil, bundle: nil)
-        // Choose once on the authenticated presenting window. Later geometry
-        // updates may relocate Done within this controller, never replace it.
         modalPresentationStyle = fullWindow ? .overFullScreen : .pageSheet
         if let sheet = sheetPresentationController {
             sheet.detents = [.large()]
@@ -156,10 +154,8 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        // VoiceOver reads the sheet and the calendar in the app language.
         view.accessibilityLanguage = locale.identifier
         view.accessibilityViewIsModal = modalPresentationStyle == .overFullScreen
-        // A new value starts selected so Done commits it; an existing value stays until a day is tapped.
         let calendar = DateSelectionCalendarView(
             selected: initial, initial: initial, bounds: bounds, today: DateSelectionSheetDate.today(),
             locale: locale, copy: copy.calendar,
@@ -192,7 +188,6 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
             calendar.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             calendar.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
             calendar.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-            // A 6pt inset leaves 308pt for seven 44pt days on a 320pt screen.
             calendar.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.leadingAnchor, constant: 6),
             calendar.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
             {
@@ -202,6 +197,13 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
             }(),
             scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
         ])
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !announcedTitle else { return }
+        announcedTitle = true
+        UIAccessibility.post(notification: .screenChanged, argument: copy.title)
     }
 
     func updateRail(_ rail: DateSelectionSheetRail?) {
