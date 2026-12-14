@@ -65,7 +65,7 @@ export function NavigationBarHost({
           : singleRow
             ? hasRootTabs
               ? centeredRoot === 'above'
-                ? { alignSelf: 'flex-end', width: pageWidth }
+                ? [styles.raisedPage, { width: pageWidth }]
                 : centeredRoot === 'beside'
                   ? [
                       styles.trailingPage,

@@ -19,6 +19,7 @@ export const navigationActionBarStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  raisedPage: { alignSelf: 'flex-end' },
   trailingPage: { position: 'absolute', top: 0, zIndex: 1 },
   statusHost: { justifyContent: 'center', minHeight: 60 },
   measurementHost: {

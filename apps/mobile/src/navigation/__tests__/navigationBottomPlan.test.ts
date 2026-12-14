@@ -213,8 +213,8 @@ test('keeps the same centered tab width on wide Diet without hiding page actions
     overflowNavigation: [],
     overflowPages: [],
   });
-  for (const width of [466, 390]) {
-    const compact = { ...input, width };
+  for (const compactWidth of [466, 390]) {
+    const compact = { ...input, width: compactWidth };
     const baseline = navigationBottomPlan(compact);
     expect(
       navigationBottomPlan({
