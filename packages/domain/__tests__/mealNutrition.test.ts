@@ -3,6 +3,8 @@ import {
   customFoodServingKey,
   dayNutritionTotals,
   displayNutrientValue,
+  eatenNutrientValue,
+  effectiveMealPortion,
   emptyMealNutrients,
   MealEntrySchema,
   MealMenuItemSchema,
@@ -86,6 +88,32 @@ describe('meal nutrition totals', () => {
     expect(totals.energyKcal.includesAiEstimate).toBe(true);
     expect(totals.includesAiEstimate).toBe(true);
     expect(totals.sodiumMg.includesAiEstimate).toBe(false);
+  });
+
+  it('uses the exact shared amount of 299 mL for one food, meal, and day', () => {
+    const shared = MealMenuItemSchema.parse(
+      item({
+        servingAmount: 500,
+        servingUnit: 'ml',
+        nutrientsPerServing: nutrients({ energyKcal: 500 }),
+        portion: 0.3,
+        shareTotal: 299 / 500,
+        sharePeople: 2,
+      }),
+    );
+    expect(shared.portion).toBe(0.3);
+    expect(effectiveMealPortion(shared)).toBeCloseTo(299 / 500 / 2);
+    expect(eatenNutrientValue(shared, 'energyKcal')).toBeCloseTo(149.5);
+    expect(mealNutritionTotals([shared])?.energyKcal.value).toBe(149.5);
+    expect(dayNutritionTotals([{ menuItems: [shared] }])?.energyKcal.value).toBe(149.5);
+
+    expect(effectiveMealPortion({ ...shared, sharePeople: null })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, shareTotal: null })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, sharePeople: 1 })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, sharePeople: 1.5 })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, shareTotal: Infinity })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, shareTotal: 101 })).toBe(0.3);
+    expect(effectiveMealPortion({ ...shared, portion: 0.4 })).toBe(0.4);
   });
 
   it('keeps sugars separate and includes unlogged meals in day coverage', () => {

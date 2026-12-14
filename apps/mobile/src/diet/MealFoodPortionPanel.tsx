@@ -1,4 +1,4 @@
-import type { MealMenuItem } from '@orot/domain';
+import { effectiveMealPortion, type MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { t } from '../i18n';
@@ -87,10 +87,14 @@ export function MealFoodPortionPanel({
       { text: String(portion), unit: 'servings' },
       unit,
     );
+  // A shared item's stored portion is rounded, but its measured amount uses
+  // the same unrounded share that is used to calculate nutrients.
+  const measuredPersonal =
+    next && unit !== 'servings' ? amountText(effectiveMealPortion(next)) : '';
   const personal = next
     ? unit === 'servings'
       ? t('diet.food.portionCount', { portion: next.portion })
-      : `${amountText(next.portion)} ${unitLabel(unit)}`
+      : `${measuredPersonal} ${unitLabel(unit)}`
     : '—';
   const amountLabel = t('diet.food.amountSection');
   const spokenUnit =
@@ -108,7 +112,7 @@ export function MealFoodPortionPanel({
           count:
             unit === 'servings'
               ? personal
-              : `${amountText(next.portion)} ${spokenUnit}`,
+              : `${measuredPersonal} ${spokenUnit}`,
         })
       : '',
   ]
