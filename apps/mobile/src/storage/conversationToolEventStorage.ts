@@ -1,7 +1,9 @@
+import { createToolEventDiscard } from './toolEventDiscard';
 import { boundConversationToolReads } from './boundConversationToolReads';
 import {
   beginToolEventWriteStage,
   observeToolEventTransaction,
+  rejectToolEventEntry,
 } from './toolEventWriteDiagnostic';
 import { toolEventRecovery } from './toolEventRecovery';
 import {
@@ -12,6 +14,7 @@ import {
 import { conversationToolSnapshotReader } from './conversationToolSnapshot';
 import type { SqlDatabase } from '@orot/storage';
 import {
+  inspectConversationToolEvent,
   mergeConversationToolEvents,
   projectConversationToolEvent,
   type ConversationToolEvent,
@@ -53,43 +56,7 @@ export function createConversationToolEventStorage(
   const readSnapshot = conversationToolSnapshotReader(database, ensure);
   const storage = {
     readUnavailableToolMetadata: unavailableToolMetadata(database, ensure),
-    /** A source that cannot be retained must not leave a permanently running call. */
-    async discardToolEvent(input: {
-      sessionId: string;
-      messageId: string;
-      sessionVersion: number;
-      operationRunId: string;
-      callId: string;
-    }) {
-      await ensure();
-      await database.transaction(async tx => {
-        const session = await tx.execute(
-          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0 AND s.version = ?',
-          [input.sessionId, input.sessionVersion],
-        );
-        if (!session.rows.length)
-          throw new Error('Conversation is unavailable.');
-        const call = await tx.execute(
-          'SELECT message_id FROM conversation_tool_events WHERE session_id = ? AND run_id = ? AND call_id = ?',
-          [input.sessionId, input.operationRunId, input.callId],
-        );
-        if (call.rows.length && call.rows[0]?.message_id !== input.messageId)
-          throw new Error('Tool call belongs to a different message.');
-        await tx.execute(
-          'DELETE FROM conversation_tool_events WHERE session_id = ? AND message_id = ? AND run_id = ? AND call_id = ?',
-          [
-            input.sessionId,
-            input.messageId,
-            input.operationRunId,
-            input.callId,
-          ],
-        );
-        await tx.execute(
-          'INSERT OR IGNORE INTO conversation_tool_removed_calls VALUES (?, ?, ?)',
-          [input.sessionId, input.operationRunId, input.callId],
-        );
-      });
-    },
+    discardToolEvent: createToolEventDiscard(database, ensure),
     async appendToolEvent(input: {
       sessionId: string;
       messageId: string;
@@ -100,15 +67,15 @@ export function createConversationToolEventStorage(
     }) {
       const { sessionId, sessionVersion, messageId, createdAt } = input;
       const identity = { sessionId, messageId, createdAt };
-      const event = projectConversationToolEvent(input.event);
+      const event = inspectConversationToolEvent(input.event);
+      if (typeof event === 'string') rejectToolEventEntry(event);
+      if (!messageId || messageId.length > 200)
+        rejectToolEventEntry('message_id');
       if (
-        !event ||
-        !messageId ||
-        messageId.length > 200 ||
         !Number.isFinite(Date.parse(createdAt)) ||
         new Date(createdAt).toISOString() !== createdAt
       )
-        throw new Error('Invalid conversation tool identity.');
+        rejectToolEventEntry('created_at');
       const finishSetup = beginToolEventWriteStage('setup');
       try {
         await ensure();

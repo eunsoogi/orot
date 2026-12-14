@@ -1,10 +1,28 @@
+import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import {
   readProviderDiagnosticsBridge,
   providerDiagnostic,
 } from '../providers/diagnostics';
 
+type EntryFailure =
+  | Extract<ReturnType<typeof inspectConversationToolEvent>, string>
+  | 'message_id'
+  | 'created_at';
+
+export class RejectedToolSourceError extends Error {}
+
+/** Entry rejection precedes setup. Keep the original error even if diagnostics fail. */
+export function rejectToolEventEntry(phase: EntryFailure): never {
+  if (diagnosticsEnabled()) reportWritePhase(phase, 'failed');
+  const message = 'Invalid conversation tool identity.';
+  if (phase.startsWith('source_') || phase.startsWith('evidence_'))
+    throw new RejectedToolSourceError(message);
+  throw new Error(message);
+}
+
 type WritePhase =
+  | EntryFailure
   | 'setup'
   | 'decode'
   | 'admission'
