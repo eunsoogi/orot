@@ -10,12 +10,19 @@ import { checkHealthEvidenceAbort } from './localEvidenceQueries';
  * Spaces, punctuation, Unicode and overlapping IDs retain instr semantics.
  * Table names come only from the fixed storage registry.
  */
+const canonicalTableColumns = [
+  '(id TEXT PRIMARY KEY NOT NULL, effective_at TEXT NOT NULL, recorded_at TEXT, ' +
+    'ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))',
+  '(id TEXT PRIMARY KEY NOT NULL, effective_at TEXT, recorded_at TEXT, ' +
+    'ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))',
+  '(id TEXT PRIMARY KEY NOT NULL, effective_at TEXT NOT NULL, recorded_at TEXT NOT NULL, ' +
+    'ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))',
+];
+
 function identifiersInTable(table: string): string {
-  // Apply only to the high-volume observations table. BINARY endpoints
-  // with the same literal prefix prove every TEXT primary key is between
-  // them; the indexed equality in the stock lookup cannot match BLOB IDs.
-  // Density only selects a query plan. It never authorizes a redaction skip.
-  const maySharePrefix = table === STORAGE_TABLES.health_observation.table;
+  // Canonical BINARY tables can prove their 4-byte ID starts and jump directly
+  // via instr() instead of scanning every payload byte position. A custom
+  // collation or TEMP shadow falls back to the exhaustive lookup.
   const payload = '(SELECT bytes FROM identifier_payload)';
   const payloadSize = '(SELECT size FROM identifier_payload)';
   const payloadText = '(SELECT text FROM identifier_payload)';
@@ -24,19 +31,17 @@ function identifiersInTable(table: string): string {
   ) => `lengths CROSS JOIN ${positions} CROSS JOIN ${table} r
         ON r.id = CAST(substr(${payload}, ${positions}.position, lengths.size) AS TEXT)
        WHERE ${positions}.position + lengths.size - 1 <= ${payloadSize}`;
-  // Match the fresh and v5-rebuilt storage table definitions. A custom
-  // collation or a TEMP shadow (whose name resolves case-insensitively)
-  // must keep the original equality lookup.
-  const columns =
-    '(id TEXT PRIMARY KEY NOT NULL, effective_at TEXT NOT NULL, recorded_at TEXT, ' +
-    'ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))';
-  // A single outlier used to force a full probe for every length and byte.
+  const canonicalSqls = canonicalTableColumns
+    .flatMap(columns => [
+      `'CREATE TABLE ${table} ${columns}'`,
+      `'CREATE TABLE "${table}" ${columns}'`,
+    ])
+    .join(', ');
   // Collect up to 16 distinct four-byte starts plus one overflow witness.
-  // Only the canonical BINARY table can use this proof. Short keys or overflow
-  // keep the exhaustive plan. Scan positions once, never group hits by prefix:
-  // changing first-match order would change the redaction aliases.
-  const prefixPlan = maySharePrefix
-    ? `, bounds AS MATERIALIZED (
+  // Short keys, overflow, NUL bytes, or non-canonical schemas keep the
+  // exhaustive plan. Jump with instr() and sort positions ascending so
+  // length-first/position-second alias registration order stays identical.
+  const prefixPlan = `, bounds AS MATERIALIZED (
         SELECT (SELECT substr(CAST(id AS BLOB), 1, 4) FROM ${table}
                  WHERE typeof(id) = 'text' ORDER BY id COLLATE BINARY LIMIT 1) AS first,
                (SELECT substr(CAST(id AS BLOB), 1, 4) FROM ${table}
@@ -44,7 +49,7 @@ function identifiersInTable(table: string): string {
         FROM cardinality WHERE total > 1024
           AND NOT EXISTS (SELECT 1 FROM temp.sqlite_schema WHERE lower(name) = '${table}')
           AND EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = '${table}'
-            AND sql IN ('CREATE TABLE ${table} ${columns}', 'CREATE TABLE "${table}" ${columns}'))
+            AND sql IN (${canonicalSqls}))
       ), mixed_starts AS MATERIALIZED (
         SELECT DISTINCT substr(CAST(id AS BLOB), 1, 4) AS bytes
         FROM bounds CROSS JOIN ${table}
@@ -63,13 +68,23 @@ function identifiersInTable(table: string): string {
           AND instr(${payloadText}, char(0)) = 0
       ), unfiltered AS MATERIALIZED (
         SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM sparse_prefix)
+      ), sparse_targets(bytes) AS MATERIALIZED (
+        SELECT bytes FROM sparse_prefix WHERE bytes IS NOT NULL
+        UNION ALL
+        SELECT m.bytes FROM sparse_prefix s JOIN mixed_starts m ON s.bytes IS NULL
+      ), sparse_hits(prefix, position) AS (
+        SELECT t.bytes, instr(${payload}, t.bytes)
+        FROM sparse_targets t
+        WHERE instr(${payload}, t.bytes) > 0
+        UNION ALL
+        SELECT h.prefix,
+          h.position + instr(substr(${payload}, h.position + 1), h.prefix)
+        FROM sparse_hits h
+        WHERE h.position < ${payloadSize}
+          AND instr(substr(${payload}, h.position + 1), h.prefix) > 0
       ), filtered AS MATERIALIZED (
-        SELECT position FROM sparse_prefix CROSS JOIN positions
-        WHERE CASE WHEN sparse_prefix.bytes IS NULL
-          THEN substr(${payload}, position, 4) IN (SELECT bytes FROM mixed_starts)
-          ELSE substr(${payload}, position, 4) = sparse_prefix.bytes END
-      )`
-    : '';
+        SELECT DISTINCT position FROM sparse_hits ORDER BY position
+      )`;
   // Keep the unused search arm empty. The sparse branch retains the same
   // length-first/position-second lookup order for alias registration.
   return `SELECT id FROM (
@@ -87,13 +102,9 @@ function identifiersInTable(table: string): string {
       SELECT id FROM cardinality CROSS JOIN ${table}
       WHERE total BETWEEN 1 AND 1024 AND instr(${payloadText}, id) > 0
       UNION ALL
-      ${
-        maySharePrefix
-          ? `SELECT DISTINCT r.id FROM unfiltered CROSS JOIN ${lookup('positions')}
+      SELECT DISTINCT r.id FROM unfiltered CROSS JOIN ${lookup('positions')}
       UNION ALL
-      SELECT DISTINCT r.id FROM sparse_prefix CROSS JOIN ${lookup('filtered')}`
-          : `SELECT DISTINCT r.id FROM ${lookup('positions')}`
-      }
+      SELECT DISTINCT r.id FROM sparse_prefix CROSS JOIN ${lookup('filtered')}
     ) AS exact_identifier_candidates`;
 }
 
