@@ -9,6 +9,7 @@ import type {
   RealtimeTranscript,
 } from './nativeRealtimeVoiceTypes';
 import { NativeEventEmitter } from 'react-native';
+import { createVoiceEventSubscriber } from './voiceNativeEvents';
 import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 import {
   captureObservedVoiceCloseAuthority,
@@ -50,16 +51,7 @@ function nativeOwnedVoice(
   const module = optionalVoiceRealtimeModule();
   if (!(live ? hasLiveVoiceRuntime() : hasRealtimeVoiceRuntime())) return null;
   const events = new NativeEventEmitter(module);
-  const subscribe = (
-    name: string,
-    listener: (event: Record<string, unknown>) => void,
-  ) => {
-    const sub = events.addListener(name, (event: unknown) => {
-      if (event && typeof event === 'object')
-        listener(event as Record<string, unknown>);
-    });
-    return () => sub.remove();
-  };
+  const subscribe = createVoiceEventSubscriber(events);
   let voiceEnd:
     | {
         id: string;

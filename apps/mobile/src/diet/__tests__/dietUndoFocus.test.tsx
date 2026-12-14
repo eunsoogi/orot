@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
-import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
+import { DIET_UNDO_MS, startMealUndo, undoMealDelete } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
@@ -177,4 +177,47 @@ test('a home under another screen moves focus to undo once it is back on top', a
   await view.rerender(home(true));
   expect(focus).toHaveBeenCalledTimes(1);
   expect(announce).not.toHaveBeenCalled();
+});
+
+test('failed Undo stays retryable only until the original deletion deadline', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
+  const mealId = await deleteOnHome();
+  const restore = jest
+    .spyOn(fixture.repository, 'undoDelete')
+    .mockRejectedValueOnce(new Error('Synthetic write failed'));
+  await act(async () => {
+    jest.advanceTimersByTime(DIET_UNDO_MS - 1);
+    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(
+      false,
+    );
+  });
+  expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
+  const commit = jest.spyOn(fixture.repository, 'commitDelete');
+  await act(async () => {
+    jest.advanceTimersByTime(1);
+  });
+  expect(fixture.session.getState().pendingUndoMealId).toBeNull();
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit).toHaveBeenCalledWith(mealId);
+  expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(false);
+  expect(restore).toHaveBeenCalledTimes(1);
+});
+
+test('only the deleting repository can restore the active Undo offer', async () => {
+  const mealId = await deleteOnHome();
+  const restore = jest.spyOn(fixture.repository, 'undoDelete');
+  const successor = { ...fixture.repository };
+  expect(await undoMealDelete(fixture.session, successor)).toBe(false);
+  expect(restore).not.toHaveBeenCalled();
+  expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
+  await act(async () => {
+    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(
+      true,
+    );
+  });
+  expect(restore).toHaveBeenCalledTimes(1);
+  expect(fixture.session.getState().pendingUndoMealId).toBeNull();
+  expect((await fixture.repository.readMeal(mealId))?.deletedAt).toBeNull();
 });

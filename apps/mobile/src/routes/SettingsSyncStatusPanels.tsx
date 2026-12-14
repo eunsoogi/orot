@@ -8,8 +8,8 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
+import { settingsSyncCardStyles } from './settingsSyncCardStyles';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 type SavedSyncSnapshot = {
@@ -46,8 +46,8 @@ export function SettingsSyncStatusHealthPanel({
       <PageHeading testID="settings-sync-status-title">
         {t('settings.syncStatus.title')}
       </PageHeading>
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
+      <View style={settingsSyncCardStyles.card}>
+        <Text style={settingsSyncCardStyles.sectionTitle}>
           {t('settings.healthData.lastSync')}
         </Text>
         {/* While running, the progress line below lists the same categories. */}
@@ -64,7 +64,7 @@ export function SettingsSyncStatusHealthPanel({
         <Text
           accessibilityLiveRegion="polite"
           accessibilityRole={loadFailed ? 'alert' : undefined}
-          style={styles.message}
+          style={settingsSyncCardStyles.message}
           testID="settings-sync-status-message"
         >
           {message}
@@ -100,7 +100,7 @@ export function SettingsSyncStatusHealthPanel({
         ) : null}
         {snapshot && !retryReadbackFailed ? (
           <Text
-            style={styles.timestamp}
+            style={settingsSyncCardStyles.timestamp}
             testID="settings-sync-status-updated-at"
           >
             {t('settings.syncStatus.updatedAt', {
@@ -137,8 +137,8 @@ export function SettingsSyncStatusRecoveryPanel({
 }) {
   return (
     <View style={styles.panel} testID="settings-sync-status-secondary">
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
+      <View style={settingsSyncCardStyles.card}>
+        <Text style={settingsSyncCardStyles.sectionTitle}>
           {t('settings.syncStatus.recovery')}
         </Text>
         <AppButton
@@ -159,32 +159,9 @@ export function SettingsSyncStatusRecoveryPanel({
 
 const styles = StyleSheet.create({
   panel: { flexGrow: 1, gap: appSpacing.lg },
-  card: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: appRadii.card,
-    borderWidth: 0,
-    gap: appSpacing.sm,
-    padding: appSpacing.lg,
-  },
-  sectionTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-  },
   featureList: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.subhead,
-  },
-  message: {
-    color: appColors.text,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
-  timestamp: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.footnote,
     lineHeight: appLineHeights.subhead,
   },
   error: {

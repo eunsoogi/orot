@@ -142,19 +142,17 @@ test('adding a photo keeps the meal and refuses one that belongs to it already',
   fixture.enqueue([storedResult('b')]);
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   await waitFor(async () => expect((await stored()).photos).toHaveLength(2));
-  // VoiceOver swipes up and down to change the photo.
-  const [firstPhoto, secondPhoto] = (await stored()).photos;
-  const pager = await screen.findByTestId(
-    `diet-meal-photo-open-${firstPhoto!.id}`,
-  );
-  expect(pager.props.accessibilityLabel).toBe('식사 사진 1/2');
+  // The unstamped repository cannot open a marked image, but VoiceOver can page.
+  const failure = '시각이 표시된 사진을 불러오지 못했어요.';
+  const pager = await screen.findByRole('image', {
+    name: `식사 사진 1/2. ${failure}`,
+  });
   await fireEvent(pager, 'accessibilityAction', {
     nativeEvent: { actionName: 'increment' },
   });
   expect(
-    screen.getByTestId(`diet-meal-photo-open-${secondPhoto!.id}`).props
-      .accessibilityLabel,
-  ).toBe('식사 사진 2/2');
+    await screen.findByRole('image', { name: `식사 사진 2/2. ${failure}` }),
+  ).toBeVisible();
 
   const duplicate = { ...storedResult('a') };
   fixture.enqueue([duplicate]);

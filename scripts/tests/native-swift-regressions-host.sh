@@ -29,13 +29,13 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 
 # The temporary package compiles shipping sources and original assertions without
 # changing the iOS inventory or leaving host build products in the checkout.
-for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness \
+for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests ProcessDiagnosticWitnessTests \
+for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
   ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
@@ -46,7 +46,7 @@ for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtecti
   MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'

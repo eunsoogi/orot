@@ -73,7 +73,22 @@ function retainedMedicationIdentity(source: ToolSourceReference): boolean {
 
 /** Project supplied objects so extra provider content cannot enter storage. */
 export function projectConversationToolEvent(value: unknown): ConversationToolEvent | null {
-  if (!value || typeof value !== 'object') return null;
+  const result = inspectConversationToolEvent(value);
+  return typeof result === 'string' ? null : result;
+}
+
+/** Return only a closed rejection code, never the provider value or source position. */
+export function inspectConversationToolEvent(
+  value: unknown,
+):
+  | ConversationToolEvent
+  | 'projection'
+  | 'source_kind'
+  | 'source_id'
+  | 'source_revision'
+  | 'evidence_id'
+  | 'evidence_revision' {
+  if (!value || typeof value !== 'object') return 'projection';
   const e = value as ConversationToolEvent;
   if (
     e.version !== 1 ||
@@ -89,20 +104,17 @@ export function projectConversationToolEvent(value: unknown): ConversationToolEv
     (e.resultSummary !== undefined &&
       (!Number.isSafeInteger(e.resultSummary.referenceCount) || e.resultSummary.referenceCount < 0))
   )
-    return null;
+    return 'projection';
   const sources: ToolSourceReference[] = [];
   for (const source of e.sources) {
+    if (!source || !kinds.includes(source.sourceKind)) return 'source_kind';
+    if (!identity(source.sourceRevision)) return 'source_revision';
+    if (!identity(source.evidenceRevision)) return 'evidence_revision';
     if (
-      !source ||
-      !kinds.includes(source.sourceKind) ||
-      !identity(source.sourceRevision) ||
-      !identity(source.evidenceRevision) ||
-      !(
-        (identity(source.sourceId) && identity(source.evidenceId)) ||
-        retainedMedicationIdentity(source)
-      )
+      !(identity(source.sourceId) && identity(source.evidenceId)) &&
+      !retainedMedicationIdentity(source)
     )
-      return null;
+      return !identity(source.sourceId) ? 'source_id' : 'evidence_id';
     sources.push({
       sourceKind: source.sourceKind,
       sourceId: source.sourceId,

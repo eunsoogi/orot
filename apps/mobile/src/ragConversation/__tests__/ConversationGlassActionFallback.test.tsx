@@ -107,7 +107,7 @@ test('uses the shared compact icon size and preserves fallback action states', a
   expect(onPress).toHaveBeenCalledTimes(2);
 });
 
-test('backs only Overview Send with a smaller circle inside the full-size control', async () => {
+test('shares the Overview circle between Send and Stop inside the full-size control', async () => {
   const activate = jest.fn();
   const action = (busy: boolean, disabled: boolean) => (
     <OverviewComposerOmitsFooter.Provider value={true}>
@@ -128,7 +128,8 @@ test('backs only Overview Send with a smaller circle inside the full-size contro
     minHeight: 44,
   });
   expect(glyph().props.tintColor).toBe(appColors.onPrimary);
-  expect(StyleSheet.flatten(glyph().parent?.props.style)).toMatchObject({
+  const sendBacking = StyleSheet.flatten(glyph().parent?.props.style);
+  expect(sendBacking).toMatchObject({
     backgroundColor: appColors.primaryAction,
     width: 32,
     height: 32,
@@ -144,7 +145,9 @@ test('backs only Overview Send with a smaller circle inside the full-size contro
 
   await view.rerender(action(true, false));
   const stop = screen.getByRole('button', { name: 'Stop', busy: true });
-  expect(glyph().props.tintColor).toBe(appColors.text);
+  expect(glyph().props.tintColor).toBe(appColors.onPrimary);
+  expect(glyph().props.pointSize).toBe(18);
+  expect(StyleSheet.flatten(glyph().parent?.props.style)).toEqual(sendBacking);
   expect(StyleSheet.flatten(stop.props.style).backgroundColor).toBe(
     'transparent',
   );

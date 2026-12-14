@@ -73,6 +73,8 @@ test('menu grants cannot send day photos, cancellation keeps only returned resul
         () => job.abort(),
         async () => input,
         consent,
+        undefined,
+        1,
       );
     await f.consent.grant(input);
     expect((await run()).results.size).toBe(0);
@@ -120,6 +122,8 @@ test('a revoked receipt or a different model cannot send the next batch', async 
       () => f.receipts.digests.clear(),
       async () => input,
       consent,
+      undefined,
+      1,
     );
     expect(partial.results.size).toBe(3);
     expect(partial.reason).toBe('unavailable');

@@ -33,7 +33,11 @@ function decisions(text: string, count: number): Verdict[] {
   return Array<Verdict>(count).fill('unsure');
 }
 
-// An interrupted batch is never retried. Keep only results that actually arrived.
+export const DAY_CLASSIFICATION_BATCH_SIZE = 3;
+export const DAY_CLASSIFICATION_CONCURRENCY = 4;
+
+// Interrupted batches are never retried. Keep only results that actually arrived,
+// preserving deterministic input order while dispatching batches with bounded concurrency.
 export async function classifyDay(
   photos: DayPhoto[],
   target: SupportedPhotoInput,
@@ -42,20 +46,57 @@ export async function classifyDay(
   resolve = dayModel,
   consent = dayConsent(),
   stillAllowed?: (batch: DayPhoto[]) => Promise<boolean>,
+  concurrency = DAY_CLASSIFICATION_CONCURRENCY,
 ) {
   const valid = captureMealMenuConsentValidity();
-  const current = () => !signal.aborted && valid();
-  const results: Verdicts = new Map();
-  const stop = (reason: string) => ({ results, reason });
-  try {
-    for (let i = 0; i < photos.length; i += 3) {
-      if (!current()) return stop('cancelled');
-      const batch = photos.slice(i, i + 3);
-      if (stillAllowed && !(await stillAllowed(batch)))
-        return stop('accessChanged');
-      if (!current()) return stop('cancelled');
+  if (signal.aborted || !valid()) {
+    return { results: new Map<string, Verdict>(), reason: 'cancelled' };
+  }
+  const batches: DayPhoto[][] = [];
+  for (let i = 0; i < photos.length; i += DAY_CLASSIFICATION_BATCH_SIZE) {
+    batches.push(photos.slice(i, i + DAY_CLASSIFICATION_BATCH_SIZE));
+  }
+  if (!batches.length) {
+    return { results: new Map<string, Verdict>(), reason: 'complete' };
+  }
+  const runAbort = new AbortController();
+  const onAbort = () => runAbort.abort();
+  signal.addEventListener('abort', onAbort, { once: true });
+  const current = () => !signal.aborted && !runAbort.signal.aborted && valid();
+  const batchVerdicts: Array<Verdict[] | undefined> = Array(
+    batches.length,
+  ).fill(undefined);
+  let nextBatchIndex = 0;
+  let completedCount = 0;
+  let stopReason: string | null = null;
+  const halt = (reason: string) => {
+    if (!stopReason || (reason === 'cancelled' && stopReason !== 'cancelled')) {
+      stopReason = reason;
+    }
+    if (!runAbort.signal.aborted) runAbort.abort();
+  };
+  const runWorker = async () => {
+    while (true) {
+      if (!current()) {
+        if (signal.aborted || !valid()) halt('cancelled');
+        return;
+      }
+      const batchIndex = nextBatchIndex++;
+      if (batchIndex >= batches.length) return;
+      const batch = batches[batchIndex]!;
+      if (stillAllowed && !(await stillAllowed(batch))) {
+        halt('accessChanged');
+        return;
+      }
+      if (!current()) {
+        if (signal.aborted || !valid()) halt('cancelled');
+        return;
+      }
       const input = await resolve();
-      if (!current()) return stop('cancelled');
+      if (!current()) {
+        if (signal.aborted || !valid()) halt('cancelled');
+        return;
+      }
       if (
         input.status !== 'supported' ||
         input.providerId !== target.providerId ||
@@ -64,32 +105,61 @@ export async function classifyDay(
         !batch.every(item => isSendablePhotoJPEG(item.jpeg)) ||
         !(await consent.has(input)) ||
         !current()
-      )
-        return stop('unavailable');
+      ) {
+        halt(signal.aborted || !valid() ? 'cancelled' : 'unavailable');
+        return;
+      }
       const reply = await sendUntilAborted(
         () =>
           input.send({
             jpegBase64s: batch.map(item => item.jpeg),
             prompt,
-            signal,
+            signal: runAbort.signal,
             isCurrent: current,
           }),
-        signal,
+        runAbort.signal,
       );
-      if (!current() || reply.status === 'cancelled') return stop('cancelled');
-      if (reply.status === 'failed' && reply.reason !== 'refused')
-        return stop(reply.reason);
-      const labels = decisions(
+      if (signal.aborted || !valid()) {
+        halt('cancelled');
+        return;
+      }
+      if (reply.status === 'cancelled') {
+        if (!stopReason) halt('cancelled');
+        return;
+      }
+      if (reply.status === 'failed' && reply.reason !== 'refused') {
+        halt(reply.reason);
+        return;
+      }
+      if (!current()) return;
+      batchVerdicts[batchIndex] = decisions(
         reply.status === 'text' ? reply.text : '',
         batch.length,
       );
-      batch.forEach((photo, index) =>
-        results.set(photo.assetLocalId, labels[index]!),
-      );
-      progress(results.size);
+      completedCount += batch.length;
+      progress(completedCount);
     }
-    return stop('complete');
+  };
+  const workerCount = Math.max(
+    1,
+    Math.min(Math.trunc(concurrency) || 1, batches.length),
+  );
+  try {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   } catch {
-    return stop('unavailable');
+    halt('unavailable');
+  } finally {
+    signal.removeEventListener('abort', onAbort);
   }
+  const results: Verdicts = new Map();
+  batches.forEach((batch, batchIndex) => {
+    const labels = batchVerdicts[batchIndex];
+    if (!labels) return;
+    batch.forEach((photo, index) => {
+      results.set(photo.assetLocalId, labels[index]!);
+    });
+  });
+  const reason =
+    signal.aborted || !valid() ? 'cancelled' : (stopReason ?? 'complete');
+  return { results, reason };
 }

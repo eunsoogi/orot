@@ -75,6 +75,33 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try assertMedicalDocumentCompleteProtection(root.appendingPathComponent("\(stagedKept).jpg"))
     }
 
+    func testReconcileContinuesAfterEarlierRetainedPhotoCannotBeRestored() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        let blocked = "00000000-0000-4000-8000-000000000001"
+        let recoverable = "00000000-0000-4000-8000-000000000002"
+        for id in [blocked, recoverable] {
+            try store.store(display: display, thumbnail: thumbnail, id: id)
+            try store.stage(id)
+        }
+        let permanent = root.appendingPathComponent("\(blocked).jpg")
+        let pending = root.appendingPathComponent("\(MealPhotoFileStore.pendingPrefix)\(blocked).jpg")
+        let collision = Data("Synthetic existing display".utf8)
+        try collision.write(to: permanent, options: .withoutOverwriting)
+
+        XCTAssertThrowsError(try store.reconcile(retainedIDs: [recoverable, blocked])) {
+            XCTAssertEqual($0 as? MealPhotoFileStoreFailure, .cleanupFailed)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: permanent), collision)
+        XCTAssertEqual(try Data(contentsOf: pending), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(recoverable, .display)), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(recoverable, .thumbnail)), thumbnail)
+        try assertMedicalDocumentCompleteProtection(store.existingFileURL(recoverable, .display))
+    }
+
     /// Deleting one meal photo moves or removes only its own stamped copy, which stays protected
     /// and out of device backup through undo; another meal's three files are never touched.
     func testStampedCopyFollowsOnlyItsPhotoAndStaysOutOfDeviceBackup() throws {
@@ -88,18 +115,23 @@ final class MealPhotoFileStoreTests: XCTestCase {
             try store.store(display: display, thumbnail: thumbnail, id: id)
             _ = try store.writeStamped(Data("Synthetic stamped bytes".utf8), id: id, key: "key")
         }
-        let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other).stamped.jpg"]
+        let stampedSuffix = MealPhotoFileStore.Variant.stamped.suffix
+        let legacySuffix = MealPhotoFileStore.Variant.legacyStamp.suffix
+        let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other)\(stampedSuffix)"]
         try store.stage(deleted)
         XCTAssertNil(try store.freshStampedFileURL(deleted, key: "key"))
         try store.restore(deleted)
         let stamped = try XCTUnwrap(store.freshStampedFileURL(deleted, key: "key"))
+        XCTAssertEqual(stamped.lastPathComponent, "\(deleted)\(stampedSuffix)")
         try assertMedicalDocumentCompleteProtection(stamped)
         XCTAssertEqual(try stamped.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
         XCTAssertEqual(try store.existingFileURL(deleted, .display).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, false)
         try store.stage(deleted)
         try store.commit(deleted)
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
-        try Data("leftover".utf8).write(to: root.appendingPathComponent("\(deleted).stamped.jpg"))
+        // Reconcile must remove both current and retired legacy stamped leftovers for deleted photos.
+        try Data("leftover".utf8).write(to: root.appendingPathComponent("\(deleted)\(stampedSuffix)"))
+        try Data("legacy-leftover".utf8).write(to: root.appendingPathComponent("\(deleted)\(legacySuffix)"))
         try store.reconcile(retainedIDs: [other])
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
         XCTAssertNotNil(try store.freshStampedFileURL(other, key: "key"))

@@ -79,6 +79,15 @@ test.each(appleVisitPeriodCases)(
       const nativeTool = serializeAppleRequest(first).nativeTools.find(
         tool => tool.name === 'local-health-context',
       );
+      expect(nativeTool?.description).toContain(
+        'Never send days or window at the top level.',
+      );
+      expect(nativeTool?.description).toContain(
+        'period {mode:"relative",days:7}',
+      );
+      expect(nativeTool?.description).not.toContain(
+        'Specify positive calendar days or an explicit window',
+      );
       const parameters = nativeTool?.parameters;
       if (parameters?.kind !== 'object')
         throw Error('Missing Visit tool schema');

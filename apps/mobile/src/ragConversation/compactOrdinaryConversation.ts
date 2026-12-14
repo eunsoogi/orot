@@ -4,6 +4,10 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { priorDialogue } from './priorDialogue';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
+import {
+  freshConversationTask,
+  freshPossibilityEvidenceProseTask,
+} from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
 // Project only whole recent dialogue entries. This is a deterministic wire-size
@@ -52,21 +56,22 @@ function compactDialogue(
 const compactFrameDescription =
   'Optional A2UI 1.0 presentation. Use [] when plain prose is best. Otherwise return an ordered array of JSON message strings, with version 1.0 and the same surfaceId orot:response:draft; create the surface before updating it. Use the basic catalog at https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Preserve the accepted answer verbatim and in reading order. Keep only app-supported frames, components and data bindings. An action must match the app-supplied action scope; never invent permissions, values or actions. If unsure, return [].';
 
-export const compactOrdinaryConversationTask: TaskResponderContract<GroundedRagAnswer> =
-  {
-    ...ragConversationTask,
-    // The previous task and its persisted exact requests remain restorable.
-    taskVersion: '74',
+function compactOrdinaryTask(
+  base: TaskResponderContract<GroundedRagAnswer>,
+  taskVersion: '74' | '76',
+): TaskResponderContract<GroundedRagAnswer> {
+  return {
+    ...base,
+    taskVersion,
     createMessages(input) {
-      return ragConversationTask.createMessages({
+      return base.createMessages({
         ...input,
         context: compactDialogue(input.context),
       });
     },
     createResultSchema(input, jsonPrompt) {
       const schema =
-        ragConversationTask.createResultSchema?.(input, jsonPrompt) ??
-        ragConversationTask.resultSchema;
+        base.createResultSchema?.(input, jsonPrompt) ?? base.resultSchema;
       const properties = schema.properties;
       if (!isObject(properties)) return schema;
       const frames = properties.a2uiFrames;
@@ -81,8 +86,27 @@ export const compactOrdinaryConversationTask: TaskResponderContract<GroundedRagA
       };
     },
   };
+}
+
+/** Keep any protected historical 74 input distinct from the new writing policy. */
+export const compactOrdinaryConversationTask = compactOrdinaryTask(
+  ragConversationTask,
+  '74',
+);
+export const freshCompactOrdinaryConversationTask = compactOrdinaryTask(
+  freshConversationTask,
+  '76',
+);
 
 export function conversationTaskForRequest(options: RagConversationRunOptions) {
+  if (
+    options.entryIntent === 'possibilities' &&
+    !options.photoEvidence?.length &&
+    (options.explicitPossibilityChoice === true ||
+      (options.authoredCurrentRequest === true &&
+        options.typedPossibilityReport === true))
+  )
+    return freshPossibilityEvidenceProseTask;
   return options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true &&
     options.workflow.execution.remoteProcessing === false &&
@@ -92,6 +116,6 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
     !options.typedPossibilityReport &&
     !options.explicitPossibilityChoice &&
     !options.suppressA2UIPresentation
-    ? compactOrdinaryConversationTask
-    : ragConversationTask;
+    ? freshCompactOrdinaryConversationTask
+    : freshConversationTask;
 }

@@ -66,7 +66,7 @@ extension RealtimeVoiceCall {
                         session["delegation"] = configuration
                         session["instructions"] = Self.instructions(language: language, tools: registry.eligible)
                         event["session"] = session
-                        managedResponses = LiveResponsesToolBridge(admission: managedAdmission, registry: registry, sendBatch: { [weak self] batch in
+                        managedResponses = LiveResponsesToolBridge(admission: managedAdmission, registry: registry, attribution: continuationAudioAttribution, sendBatch: { [weak self] batch in
                             self?.socket.sendTicketedToolBatch(batch) == true
                         }) { [weak self] in
                             guard let self, liveSocketEpoch == epoch else { return }
@@ -193,7 +193,7 @@ extension RealtimeVoiceCall {
     }
 
     private func cancelLivePlayback() {
-        outputRenderStartedAt = nil
+        outputRenderStartedAt = nil; continuationAudioAttribution.retire()
         _ = audio.cancel()
         if ready, !paused {
             state("listening")

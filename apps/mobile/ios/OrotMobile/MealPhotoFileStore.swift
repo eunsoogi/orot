@@ -69,7 +69,7 @@ struct MealPhotoFileStore {
         }
     }
 
-    /// Hides both variants behind the pending prefix while a deletion can still be undone.
+    /// Hides all variants behind the pending prefix while a deletion can still be undone.
     func stage(_ identifier: String) throws {
         let id = try normalizedIdentifier(identifier)
         var moved: [(pending: URL, original: URL)] = []
@@ -159,8 +159,20 @@ struct MealPhotoFileStore {
                 try removeIfPresent(entry)
             }
         }
+        var firstRestoreError: Error?
         for id in restoreIDs.sorted() {
-            try restore(id)
+            do {
+                try restore(id)
+            } catch {
+                // Another retained photo may still be recoverable. Keep the
+                // failed staged copy and report the failure after the pass.
+                if firstRestoreError == nil {
+                    firstRestoreError = error
+                }
+            }
+        }
+        if let firstRestoreError {
+            throw firstRestoreError
         }
     }
 
@@ -209,8 +221,9 @@ struct MealPhotoFileStore {
         return id.uuidString.lowercased()
     }
 
-    /// Recognizes only `<uuid>.stamped.jpg`, `<uuid>.thumb.jpg`, and `<uuid>.jpg`. The longer
-    /// suffixes are checked first, so `<uuid>.stamped.jpg` never reads as an unknown `.jpg` name.
+    /// Recognizes only `<uuid>.capture-v2.jpg`, `<uuid>.stamped.jpg`, `<uuid>.thumb.jpg`, and
+    /// `<uuid>.jpg`. The longer suffixes are checked first, so derived and thumbnail variants
+    /// never read as an unknown `.jpg` name.
     static func identity(_ name: String) -> String? {
         for variant in [Variant.stamped, .legacyStamp, .thumbnail, .display] where name.hasSuffix(variant.suffix) {
             return UUID(uuidString: String(name.dropLast(variant.suffix.count)))?.uuidString.lowercased()

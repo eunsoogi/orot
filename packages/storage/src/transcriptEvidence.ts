@@ -6,6 +6,7 @@ import {
 } from '@orot/domain';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { insertStoredRecord, readStoredRecord } from './recordPersistence';
+import { noteDatabaseEvidenceMutation } from './evidenceChunkCacheState';
 import { STORAGE_TABLES } from './contracts';
 import type { RecordKind } from './contracts';
 import type { SqlDatabase, SqlExecutor } from './sql';
@@ -21,8 +22,32 @@ export interface StaleTranscriptArtifact {
 export interface TranscriptEvidenceRepository {
   append(segments: readonly TranscriptEvidenceSegment[]): Promise<void>;
   listForRecording(recordingSourceId: string): Promise<TranscriptEvidenceSegment[]>;
+  listForRecordings(recordingSourceIds: readonly string[]): Promise<TranscriptEvidenceSegment[]>;
   correct(segmentId: string, text: string, recordedAt: string): Promise<TranscriptEvidenceSegment>;
   listStaleArtifacts(transcriptId: string): Promise<StaleTranscriptArtifact[]>;
+  listStaleArtifactsForTranscripts(
+    transcriptIds: readonly string[],
+  ): Promise<StaleTranscriptArtifact[]>;
+}
+
+function decodeStaleTranscriptArtifact(row: Record<string, unknown>): StaleTranscriptArtifact {
+  if (
+    typeof row.artifact_kind !== 'string' ||
+    !Object.hasOwn(STORAGE_TABLES, row.artifact_kind) ||
+    typeof row.artifact_id !== 'string' ||
+    typeof row.superseded_segment_id !== 'string' ||
+    typeof row.current_segment_id !== 'string' ||
+    typeof row.invalidated_at !== 'string'
+  ) {
+    throw new Error('A transcript invalidation record is invalid.');
+  }
+  return {
+    kind: row.artifact_kind as RecordKind,
+    id: row.artifact_id,
+    supersededSegmentId: row.superseded_segment_id,
+    currentSegmentId: row.current_segment_id,
+    invalidatedAt: row.invalidated_at,
+  };
 }
 
 async function requireAudioRecording(
@@ -85,6 +110,28 @@ async function invalidateDerivedArtifacts(
 export function createTranscriptEvidenceRepository(
   database: SqlDatabase,
 ): TranscriptEvidenceRepository {
+  const defaultListForRecording: TranscriptEvidenceRepository['listForRecording'] = async (
+    recordingSourceId,
+  ) => {
+    const id = RecordIdSchema.parse(recordingSourceId);
+    const result = await database.execute(
+      "SELECT payload_json FROM transcript_segments WHERE json_extract(payload_json, '$.recordingSourceId') = ? ORDER BY json_extract(payload_json, '$.segmentOrdinal'), json_extract(payload_json, '$.revision')",
+      [id],
+    );
+    return result.rows.map((row) =>
+      TranscriptEvidenceSegmentSchema.parse(JSON.parse(String(row.payload_json))),
+    );
+  };
+  const defaultListStaleArtifacts: TranscriptEvidenceRepository['listStaleArtifacts'] = async (
+    transcriptId,
+  ) => {
+    const id = RecordIdSchema.parse(transcriptId);
+    const result = await database.execute(
+      'SELECT artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at FROM transcript_artifact_staleness WHERE transcript_id = ? ORDER BY artifact_kind, artifact_id',
+      [id],
+    );
+    return result.rows.map(decodeStaleTranscriptArtifact);
+  };
   return {
     async append(input) {
       if (input.length === 0) throw new Error('A transcription must contain at least one segment.');
@@ -115,12 +162,20 @@ export function createTranscriptEvidenceRepository(
           await insertStoredRecord(transaction, 'transcript_segment', segment);
         }
       });
+      noteDatabaseEvidenceMutation(database);
     },
-    async listForRecording(recordingSourceId) {
-      const id = RecordIdSchema.parse(recordingSourceId);
+    listForRecording: defaultListForRecording,
+    async listForRecordings(recordingSourceIds) {
+      if (this.listForRecording !== defaultListForRecording) {
+        return (
+          await Promise.all(recordingSourceIds.map((id) => this.listForRecording(id)))
+        ).flat();
+      }
+      const ids = [...new Set(recordingSourceIds.map((id) => RecordIdSchema.parse(id)))];
+      if (ids.length === 0) return [];
       const result = await database.execute(
-        "SELECT payload_json FROM transcript_segments WHERE json_extract(payload_json, '$.recordingSourceId') = ? ORDER BY json_extract(payload_json, '$.segmentOrdinal'), json_extract(payload_json, '$.revision')",
-        [id],
+        "SELECT segment.payload_json FROM json_each(?) AS requested JOIN transcript_segments AS segment ON json_extract(segment.payload_json, '$.recordingSourceId') = requested.value ORDER BY json_extract(segment.payload_json, '$.recordingSourceId'), json_extract(segment.payload_json, '$.segmentOrdinal'), json_extract(segment.payload_json, '$.revision')",
+        [JSON.stringify(ids)],
       );
       return result.rows.map((row) =>
         TranscriptEvidenceSegmentSchema.parse(JSON.parse(String(row.payload_json))),
@@ -166,33 +221,21 @@ export function createTranscriptEvidenceRepository(
         corrected = next;
       });
       if (!corrected) throw new Error('Transcript correction returned no revision.');
+      noteDatabaseEvidenceMutation(database);
       return corrected;
     },
-    async listStaleArtifacts(transcriptId) {
-      const id = RecordIdSchema.parse(transcriptId);
+    listStaleArtifacts: defaultListStaleArtifacts,
+    async listStaleArtifactsForTranscripts(transcriptIds) {
+      if (this.listStaleArtifacts !== defaultListStaleArtifacts) {
+        return (await Promise.all(transcriptIds.map((id) => this.listStaleArtifacts(id)))).flat();
+      }
+      const ids = [...new Set(transcriptIds.map((id) => RecordIdSchema.parse(id)))];
+      if (ids.length === 0) return [];
       const result = await database.execute(
-        'SELECT artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at FROM transcript_artifact_staleness WHERE transcript_id = ? ORDER BY artifact_kind, artifact_id',
-        [id],
+        'SELECT stale.artifact_kind, stale.artifact_id, stale.superseded_segment_id, stale.current_segment_id, stale.invalidated_at FROM json_each(?) AS requested JOIN transcript_artifact_staleness AS stale ON stale.transcript_id = requested.value ORDER BY stale.transcript_id, stale.artifact_kind, stale.artifact_id',
+        [JSON.stringify(ids)],
       );
-      return result.rows.map((row) => {
-        if (
-          typeof row.artifact_kind !== 'string' ||
-          !Object.hasOwn(STORAGE_TABLES, row.artifact_kind) ||
-          typeof row.artifact_id !== 'string' ||
-          typeof row.superseded_segment_id !== 'string' ||
-          typeof row.current_segment_id !== 'string' ||
-          typeof row.invalidated_at !== 'string'
-        ) {
-          throw new Error('A transcript invalidation record is invalid.');
-        }
-        return {
-          kind: row.artifact_kind as RecordKind,
-          id: row.artifact_id,
-          supersededSegmentId: row.superseded_segment_id,
-          currentSegmentId: row.current_segment_id,
-          invalidatedAt: row.invalidated_at,
-        };
-      });
+      return result.rows.map(decodeStaleTranscriptArtifact);
     },
   };
 }

@@ -3,7 +3,10 @@
 // use `presentEvidenceSource`; see medicalDocumentSourcePresentation.sqlite.test.ts
 // for the unchanged model presentation itself.
 
-import ts from 'typescript';
+import {
+  scanPossibleModuleImports,
+  scanRuntimeModuleImports,
+} from '../../../../test-support/displayOnlyModuleImports';
 
 // The mobile tsconfig has no Node types; Jest runs this test in Node.
 declare const require: (specifier: string) => unknown;
@@ -70,42 +73,24 @@ function resolveImport(from: string, specifier: string): string | undefined {
   ].find(path => existsSync(path) && statSync(path).isFile());
 }
 
-/**
- * Relative modules that a file loads at run time. The file is compiled first,
- * so type-only links (`import type`, `export type`, imports used only as
- * types, type-position `import('...')`) are gone, as they are in the app
- * bundle (QA F1, F3). Static and dynamic imports become `require` calls with
- * a quoted or template-literal path (QA E1).
- *
- * Limit: a computed path such as `require(path)` is not followed (QA E2).
- * The app does not load its own modules that way.
- */
-const REQUIRE = /\brequire\s*\(\s*(['"`])(\.{1,2}\/[^'"`$]+)\1\s*\)/gu;
-
-function runtimeSpecifiers(source: string, fileName: string): string[] {
-  const { outputText } = ts.transpileModule(source, {
-    fileName,
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-  });
-  return [...outputText.matchAll(REQUIRE)].map(match => match[2]!);
-}
-
 const runtimeImports = (file: string) =>
-  runtimeSpecifiers(readFileSync(file, 'utf8'), file);
+  scanRuntimeModuleImports(readFileSync(file, 'utf8'), file);
+
+const possibleImports = (file: string) =>
+  scanPossibleModuleImports(readFileSync(file, 'utf8'), file);
 
 /** Every local module reachable from the entries through relative imports, with one import chain from an entry. */
-function reachable(entries: readonly string[]) {
+function reachable(entries: readonly string[], scan = runtimeImports) {
   const parents = new Map<string, string | null>(
     entries.map(entry => [entry, null]),
   );
+  const computed = new Set<string>();
   const queue = [...entries];
-  while (queue.length) {
-    const file = queue.shift()!;
-    for (const specifier of runtimeImports(file)) {
+  for (let index = 0; index < queue.length; index++) {
+    const file = queue[index]!;
+    const result = scan(file);
+    if (result.computed) computed.add(file);
+    for (const specifier of result.specifiers) {
       const target = resolveImport(file, specifier);
       if (!target || parents.has(target)) continue;
       parents.set(target, file);
@@ -118,7 +103,21 @@ function reachable(entries: readonly string[]) {
       path.unshift(relative(mobileSrc, at));
     return path.join(' -> ');
   };
-  return { files: parents, chain };
+  const runtimeChain = (target: string) => {
+    if (!parents.has(target)) return false;
+    for (let child = target; ;) {
+      const parent = parents.get(child);
+      if (!parent) return true;
+      if (
+        !runtimeImports(parent).specifiers.some(
+          specifier => resolveImport(parent, specifier) === child,
+        )
+      )
+        return false;
+      child = parent;
+    }
+  };
+  return { files: parents, computed, chain, runtimeChain };
 }
 
 test('the import scan follows only links that load at run time', () => {
@@ -133,10 +132,12 @@ test('the import scan follows only links that load at run time', () => {
     "export { other } from './reexported';",
     "const lazy = () => import('./lazy');",
     'const template = require(`./template`);',
-    "const esm = require('./esm.js');",
+    "const esm = require(('./esm.js'));",
     'export const use = (c: C): E | undefined => (value(c), lazy, template, esm, undefined as never);',
   ].join('\n');
-  expect(runtimeSpecifiers(source, 'fixture.ts').sort()).toEqual(
+  expect(
+    scanRuntimeModuleImports(source, 'fixture.ts').specifiers.sort(),
+  ).toEqual(
     [
       './esm.js',
       './lazy',
@@ -157,6 +158,25 @@ test('the import scan follows only links that load at run time', () => {
   );
 });
 
+test('a nonliteral runtime call is not silently treated as a missing link', () => {
+  for (const code of [
+    'const value = require(path);',
+    'const value = import(path);',
+    'const value = (require)(path);',
+    'const value = require(`./${name}`);',
+    'const value = import(`./${name}`);',
+  ]) {
+    expect(scanPossibleModuleImports(code, 'fixture.ts').computed).toBe(true);
+    expect(scanRuntimeModuleImports(code, 'fixture.ts').computed).toBe(true);
+  }
+  const code =
+    "type T = import('./typePosition').T; const example = 'import(path)';";
+  expect(scanPossibleModuleImports(code, 'fixture.ts')).toEqual({
+    computed: false,
+    specifiers: [],
+  });
+});
+
 test('type-only links in a real file are not followed', () => {
   // ConversationScreenProps.ts imports conversation display components such
   // as ConversationToolEventSources.tsx and ConversationMessage.tsx as types
@@ -167,18 +187,33 @@ test('type-only links in a real file are not followed', () => {
 
 test('the import scan finds a display helper from its own display screen', () => {
   // Guards the guard: a broken scan would make the next test pass vacuously.
-  const { files } = reachable([
+  const entries = [
     join(mobileSrc, 'aiFeatures/integration/EvidenceSourceDetailScreen.tsx'),
     join(mobileSrc, 'nextVisitQuestions/EvidenceCaveats.tsx'),
     join(mobileSrc, 'nextVisitQuestions/CitationSourceButton.tsx'),
-  ]);
-  for (const helper of DISPLAY_ONLY) expect(files.has(helper)).toBe(true);
+  ];
+  const possible = reachable(entries, possibleImports);
+  // Confirm the candidate chains by eliding types only on their parents.
+  // If the first candidate is type-only, the full original walk remains authoritative.
+  const missing = DISPLAY_ONLY.filter(helper => !possible.runtimeChain(helper));
+  if (missing.length) {
+    const { files } = reachable(entries);
+    for (const helper of missing) expect(files.has(helper)).toBe(true);
+  }
 });
 
 test('display-only source helpers are unreachable from the model input path', () => {
   expect(MODEL_ENTRIES.every(entry => existsSync(entry))).toBe(true);
   expect(MODEL_ENTRIES.length).toBeGreaterThan(MOBILE_MODEL_ENTRIES.length);
-  const { files, chain } = reachable(MODEL_ENTRIES);
+  const possible = reachable(MODEL_ENTRIES, possibleImports);
+  // The syntax pass is a conservative superset; only a possible concern
+  // triggers compiler elision, preserving implicit type-only imports exactly.
+  const { files, computed, chain } =
+    possible.computed.size ||
+    DISPLAY_ONLY.some(helper => possible.files.has(helper))
+      ? reachable(MODEL_ENTRIES)
+      : possible;
+  expect([...computed].map(chain)).toEqual([]);
   // Sanity: the walk follows the shared model presentation.
   expect(
     files.has(

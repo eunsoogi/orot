@@ -15,7 +15,10 @@ export type {
   StructuredRecordKind,
   TranscriptRevisionMetadata,
 } from './chunking';
-export { buildPersistedEvidenceChunks } from './persistedRecords';
+export {
+  buildPersistedEvidenceChunks,
+  invalidatePersistedEvidenceChunkCache,
+} from './persistedRecords';
 export type { PersistedEvidenceReader } from './persistedRecords';
 // Expose conversion at the package boundary while retaining evidence IDs and citation metadata.
 export { documentToEvidenceChunk, evidenceChunkToDocument } from './langchain/documents';
@@ -58,3 +61,5 @@ export type {
   HybridCandidateRequest,
   CandidateRetriever,
 } from './hybridRetriever';
+export { callerStreamHandlers, eligibleHybridChunks } from './hybridRetriever/eligibility';
+export type { EvidenceRemovalReader } from './hybridRetriever/eligibility';
