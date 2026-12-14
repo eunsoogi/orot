@@ -206,7 +206,7 @@ test('meal food edit buttons name the individual portions and energy without sou
   await openAmount('수제 음료, 1인분, 영양 정보 없음');
   expect(screen.queryByText('먹은 양 직접 입력')).toBeNull();
   expect(screen.getByLabelText(portionLabel)).toHaveDisplayValue('1');
-  personalAmount(1);
+  personalAmount('1인분');
 });
 test('returning from direct nutrition retains the search query and filter without a write', async () => {
   await seedEditor([]);
