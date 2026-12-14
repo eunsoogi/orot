@@ -4,9 +4,8 @@
 RCT_EXTERN_METHOD(pickFile : (NSString *)draftKey maximumBytes : (nonnull NSNumber *)
                       maximumBytes resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(removeFile : (NSString *)draftKey receiptId : (NSString *)
-                      receiptId resolver : (RCTPromiseResolveBlock)
-                          resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(removeFile : (NSString *)draftKey receiptId : (NSString *)receiptId resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(invalidateDraft : (NSString *)draftKey resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(consumeVerifiedOriginal : (NSString *)draftKey receiptId : (NSString *)

@@ -55,8 +55,6 @@ test('stages a selected file from the attachment chooser, preserves draft text, 
         session={session}
         store={store}
         send={send}
-        value={session.draft}
-        busy={false}
         onChangeText={value => store.setDraft(id, value)}
         compact={false}
         preflightError=""
@@ -139,8 +137,6 @@ test('reports unsupported format error without clearing draft text', async () =>
         session={session}
         store={store}
         send={send}
-        value={session.draft}
-        busy={false}
         onChangeText={value => store.setDraft(id, value)}
         compact={false}
         preflightError=""
