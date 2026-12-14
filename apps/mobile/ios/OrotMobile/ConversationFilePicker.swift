@@ -48,7 +48,12 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard controller === self.controller, !reading, completion != nil, draft.isPending(id) else { return }
+        guard controller === self.controller, !reading, completion != nil else { return }
+        // Settle with cancellation if the owning draft was invalidated or cancelled before selection arrived.
+        guard draft.isPending(id) else {
+            cancel()
+            return
+        }
         guard urls.count == 1, let url = urls.first,
               let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
         else {

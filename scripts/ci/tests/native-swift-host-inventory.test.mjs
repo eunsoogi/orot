@@ -50,6 +50,9 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   ]);
   // Schedule resume and thumbnail first-read hosts run on this Mac job.
   assert.match(runner, /node scripts\/tests\/native-return-hosts\.mjs /);
+  // Conversation file validation and picker lifecycle host regressions run on this Mac job.
+  assert.match(runner, /scripts\/tests\/ConversationFileValidationHostRegression\.swift/);
+  assert.match(runner, /scripts\/tests\/ConversationFilePickerHostRegression\.swift/);
   // Recording export copies run here; protected-file cases skip only through the shared guard.
   assert.match(runner, /scripts\/tests\/recording-export-files-host\.sh/);
   assert.match(
