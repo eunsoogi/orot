@@ -42,15 +42,18 @@ class ProductionComposerSession final
                                            invoker_);
     }
 
-    static void Reply(WeakCallback callback, Runtime &runtime, jsi::Value value) {
-        if (auto live = callback.lock()) {
-            try {
-                live->callback().call(runtime, std::move(value));
-            } catch (...) {
-                live->destroy();
-                throw;
-            }
+    // Consume the native callback before entering JS; reentrant Stop cannot reuse it.
+    static bool Reply(WeakCallback &callback, Runtime &runtime, jsi::Value value) noexcept {
+        auto live = callback.lock();
+        callback.reset();
+        if (!live)
+            return false;
+        try {
             live->destroy();
+            live->callback().call(runtime, std::move(value));
+            return true;
+        } catch (...) {
+            return false;
         }
     }
 
@@ -66,10 +69,11 @@ class ProductionComposerSession final
             return jsi::Value(false);
         if (key == "runSignedGraph" && count == 1 && args[0].isObject())
             return RunSignedGraph(runtime, args[0].getObject(runtime));
-        if (key == "begin" && count == 1 && Function(runtime, args[0])) {
+        if (key == "begin" && count == 1 && prepare_.expired() && Function(runtime, args[0])) {
             prepare_ = Once(runtime, args[0]);
-            if (operation_->Prepare(runtime, [callback = prepare_](Runtime &rt, bool ok) {
-                    Reply(callback, rt, jsi::Value(ok));
+            if (operation_->Prepare(runtime, [weak = weak_from_this()](Runtime &rt, bool ok) {
+                    if (auto self = weak.lock(); self && !Reply(self->prepare_, rt, jsi::Value(ok)))
+                        self->Retire();
                 }))
                 return jsi::Value(true);
             Drop(prepare_);
@@ -125,14 +129,16 @@ class ProductionComposerSession final
                                            jsi::String::createFromUtf8(rt, self->call_));
                         result.setProperty(rt, "arguments",
                                            jsi::String::createFromUtf8(rt, pending.arguments));
-                        Reply(self->offered_, rt, std::move(result));
+                        if (!Reply(self->offered_, rt, std::move(result)))
+                            self->Retire();
                     }
                 },
                 [weak](Runtime &rt, Outcome outcome) {
                     if (auto self = weak.lock()) {
                         self->verified_ = outcome == Outcome::kVerifiedStop;
                         Reply(self->offered_, rt, jsi::Value(false));
-                        Reply(self->publication_, rt, jsi::Value(self->verified_));
+                        if (!Reply(self->publication_, rt, jsi::Value(self->verified_)))
+                            self->Retire();
                     }
                 })) {
             Drop(offered_);

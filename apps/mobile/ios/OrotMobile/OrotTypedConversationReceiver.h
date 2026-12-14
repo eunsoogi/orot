@@ -84,7 +84,12 @@ std::shared_ptr<SurfaceDelivery> ConnectTypedComposer(RCTReactNativeFactory *fac
                           // press.
                           auto operation = std::make_shared<TypedComposerWorkerOperation>(
                               origin, submission, std::move(draft));
-                          live->conversation(rt, std::move(operation), mounted->callback());
+                          try {
+                              live->conversation(rt, operation, mounted->callback());
+                          } catch (...) {
+                              // A failed mounted callback cannot leave an owned turn alive.
+                              operation->Retire();
+                          }
                       } else if (submission) {
                           dispatch_async(dispatch_get_main_queue(), ^{
                             [submission retire];
