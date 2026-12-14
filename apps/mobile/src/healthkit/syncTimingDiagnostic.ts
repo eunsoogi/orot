@@ -167,7 +167,7 @@ type CapturedTimingSink = {
 
 function nativeTimingSink(): CapturedTimingSink | undefined {
   try {
-    const sink = readProviderDiagnosticsBridge();
+    const sink = readProviderDiagnosticsBridge('healthSyncPhaseTimingEnabled');
     if (sink?.healthSyncPhaseTimingEnabled !== true) return;
     const report = sink.report;
     if (typeof report === 'function') return { owner: sink, report };

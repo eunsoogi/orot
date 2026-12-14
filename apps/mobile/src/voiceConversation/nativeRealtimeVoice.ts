@@ -8,7 +8,8 @@ import type {
   NativeRealtimeVoice,
   RealtimeTranscript,
 } from './nativeRealtimeVoiceTypes';
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 import {
   captureObservedVoiceCloseAuthority,
   splitLiveVoiceClose,
@@ -46,8 +47,7 @@ function nativeOwnedVoice(
   captureEnd?: CaptureVoiceEndReceipt,
   commonRegistration?: (callId: string) => LiveCommonRegistration | undefined,
 ): NativeRealtimeVoice | null {
-  const module =
-    Platform.OS === 'ios' ? NativeModules.VoiceRealtimeModule : null;
+  const module = optionalVoiceRealtimeModule();
   if (!(live ? hasLiveVoiceRuntime() : hasRealtimeVoiceRuntime())) return null;
   const events = new NativeEventEmitter(module);
   const subscribe = (

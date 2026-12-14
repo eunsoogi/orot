@@ -1,5 +1,6 @@
 import type { CaptureVoiceEndReceipt } from './voiceStopReceipts';
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter, Platform } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import {
   nativeDuplexVoice,
   type DuplexNativeModule,
@@ -17,8 +18,10 @@ interface VoiceNativeModule extends Partial<DuplexNativeModule> {
 
 /** Only the native module holds audio buffers; the bridge returns recognized text and status. */
 export function nativeVoiceConversation(captureEnd?: CaptureVoiceEndReceipt) {
-  const module: VoiceNativeModule | undefined =
-    Platform.OS === 'ios' ? NativeModules.VoiceConversationModule : undefined;
+  const module =
+    Platform.OS === 'ios'
+      ? optionalNativeModule<VoiceNativeModule>('VoiceConversationModule')
+      : undefined;
   if (!module) return null;
   const events = new NativeEventEmitter(module);
   const voice = {

@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -78,7 +79,7 @@ export function NavigationContentTransition({
       veilOpacity.stopAnimation();
       veilOpacity.setValue(0);
     };
-    const appState = AppState.addEventListener('change', state => {
+    const appState = subscribeToAppStateChanges(state => {
       if (state === 'active' || state === 'inactive' || state === 'background')
         settle();
     });

@@ -1,3 +1,4 @@
+import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import {
   createRecordRepository,
   type SqlDatabase,
@@ -20,6 +21,8 @@ export type SelectedOverviewSnapshot = {
   selection: OverviewMetricChoice[];
   widgets?: OverviewWidgetChoice[];
   workoutChoiceWitness?: string | null;
+  stepsScope?: string;
+  settledSteps?: 'partial-empty' | 'unavailable';
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
 
@@ -59,6 +62,7 @@ async function snapshotOverviewPreferences(tx: SqlExecutor) {
 export async function readSelectedOverviewProjection(
   tx: SqlExecutor,
   now: Date,
+  settleSteps = false,
 ): Promise<SelectedOverviewSnapshot> {
   const preferences = await snapshotOverviewPreferences(tx);
   const { selection, witness } =
@@ -67,18 +71,56 @@ export async function readSelectedOverviewProjection(
     preferences,
     selection,
   );
-  return {
+  const chart = await projectOverviewMetricSnapshot(
+    tx,
+    now,
+    snapshotOverviewMetricSelection(selection),
+    undefined,
+    'overview-display',
+  );
+  const snapshot = {
     selection,
     ...(widgets ? { widgets } : {}),
     workoutChoiceWitness: witness,
-    chart: await projectOverviewMetricSnapshot(
-      tx,
-      now,
-      snapshotOverviewMetricSelection(selection),
-      undefined,
-      'overview-display',
-    ),
+    chart,
   };
+  if (!settleSteps || !chart.deferredSteps) return snapshot;
+  // On first display or a silent commit, present all selected local values
+  // together. A failed Steps projection is distinct from a verified empty day.
+  const { deferredSteps, ...settledChart } = chart;
+  const { fromInclusive, timeZone } = deferredSteps.window;
+  const widgetRevision =
+    await preferences.getSyncCheckpoint(widgetSelectionKey);
+  // The upper instant advances within the same civil window. The same
+  // selection and persisted revisions must still select this exact query.
+  const stepsScope = JSON.stringify([
+    fromInclusive,
+    timeZone,
+    selection,
+    widgets,
+    witness,
+    widgetRevision?.updatedAt,
+    widgetRevision?.value,
+  ]);
+  const metrics = { ...settledChart.metrics };
+  delete metrics.steps;
+  try {
+    const steps = await projectOverviewDisplaySteps(tx, deferredSteps);
+    if (steps && steps !== 'partial-empty') metrics.steps = steps;
+    return {
+      ...snapshot,
+      stepsScope,
+      chart: { ...settledChart, metrics },
+      ...(steps === 'partial-empty' ? { settledSteps: steps } : {}),
+    };
+  } catch {
+    return {
+      ...snapshot,
+      stepsScope,
+      chart: { ...settledChart, metrics },
+      settledSteps: 'unavailable',
+    };
+  }
 }
 
 export async function loadSelectedOverviewSnapshot(

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import {
   errorFields,
@@ -39,12 +39,16 @@ export type OverviewReadTrace = {
 const failedQueries = new WeakMap<object, string>();
 const registeredReasons = new Set<string>(overviewTraceReasons);
 /** Only registered reasons leave JS; the native witness drops any other. */
-const reasonToken = (reason: string | undefined) =>
-  reason === undefined
-    ? undefined
-    : registeredReasons.has(reason)
-      ? reason
-      : 'unregistered';
+const reasonToken = (reason: string | undefined) => {
+  if (reason === undefined) return undefined;
+  // A same-schema future DTO is rejected before display. Reuse a native
+  // structure token without emitting unknown keys, values, or errors.
+  const token =
+    reason === 'unsupported_saved_question_format'
+      ? 'unsupported_structure'
+      : reason;
+  return registeredReasons.has(token) ? token : 'unregistered';
+};
 
 /** Tag a failed shared-database statement's error with its fixed query
  * name, so a card trace can name the query without wrapping the database. */
@@ -82,11 +86,7 @@ export function noteOverviewSchemaVersion(
 }
 
 function enabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 
 function randomId() {
@@ -109,7 +109,7 @@ export function beginOverviewReadTrace(
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${key}=${value}`)
         .join(' ');
-      NativeModules.OrotProviderDiagnostics?.report(
+      readProviderDiagnosticsBridge()?.report(
         'overview_trace',
         card,
         `t=${id} path=${path} ${body}`,

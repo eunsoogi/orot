@@ -53,7 +53,7 @@ test('shows localized snapshot counts, states and report-timezone freshness', as
   ).toBeTruthy();
   expect(view.getByText('확인된 기록 없음')).toBeTruthy();
   expect(view.getByText('불러온 원본 기록 0건')).toBeTruthy();
-  expect(view.getByText('일부만 포함')).toBeTruthy();
+  expect(view.queryByText('일부만 포함')).toBeNull();
   expect(view.getByText('동기화 재시도 필요')).toBeTruthy();
   expect(
     view.queryByText(
@@ -152,10 +152,10 @@ test('reveals limitations and localized check times on demand', async () => {
     view.getByRole('button', { name: '복약: 제한과 확인 시각 보기' }),
   );
   expect(
-    view.getByText(
+    view.queryByText(
       '자료가 많거나 범위가 제한되어 일부 기록만 포함됐을 수 있어요.',
     ),
-  ).toBeTruthy();
+  ).toBeNull();
   expect(
     view.getByText('마지막 확인 시도: 2026년 11월 10일 12:00'),
   ).toBeTruthy();

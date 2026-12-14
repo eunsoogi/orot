@@ -16,7 +16,7 @@ test.each([
       ],
     },
     { q0: 'mean' },
-    '측정 출처 수',
+    '측정 출처가 집계 한도를 넘었어요.',
   ],
   [
     'medication_catalog_limit_reached',
@@ -27,13 +27,13 @@ test.each([
       ],
     },
     { m0: 'status' },
-    '복용약',
+    '복용약이 집계 한도를 넘었어요. 전체 복용약 목록을 확인한 결과는 아니에요.',
   ],
   [
     'unsupported_sleep_categories_excluded_from_duration',
     { topic: 'sleep', sleep: { meanRecordedDailyMinutes: 420 } },
     { sleep: 'mean' },
-    '수면',
+    '해석할 수 없는 수면 분류는 수면 시간 계산에 넣지 않았어요.',
   ],
 ] as const)(
   'preserves the supplied aggregate limitation %s in saved-result uncertainty',
@@ -59,11 +59,7 @@ test.each([
     const result = task.validateResult(generated, input);
     expect(result.status).toBe('valid');
     if (result.status !== 'valid') throw new Error('Expected bounded summary');
-    expect(result.value.hypotheses[0].uncertainty).toMatch(
-      /(?:일부|제외|제한)/u,
-    );
-    expect(result.value.hypotheses[0].uncertainty).not.toContain(code);
-    expect(result.value.hypotheses[0].uncertainty).toContain(label);
+    expect(result.value.hypotheses[0].uncertainty).toBe(label);
     const merged = task.finalResultPartition!.mergeValues([generated], input);
     const accepted = task.validateResult(merged, {
       ...input,
@@ -157,7 +153,7 @@ test('the task stream entry does not build calendars for incomplete selector pre
               topic: 'measurements',
               period: {
                 fromInclusive: '2026-10-01T00:00:00Z',
-                toExclusive: '2026-10-02T00:00:00Z',
+                toExclusive: '2026-10-02T00:00:00.0005Z',
                 timeZone: 'UTC',
               },
               quantities: [
@@ -192,7 +188,7 @@ test('the task stream entry does not build calendars for incomplete selector pre
       input,
     );
     expect(build).toHaveBeenCalled();
-    expect(complete).toContain('2026-10-01 ~ 2026-10-01');
+    expect(complete).toContain('2026-10-01 ~ 2026-10-02 (UTC).');
     expect(complete).toContain('70 bpm');
     build.mockClear();
     const rawInput = {

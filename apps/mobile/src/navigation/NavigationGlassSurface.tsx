@@ -50,6 +50,7 @@ export type NavigationGlassActionEventHandler = (
 export interface NavigationGlassSurfaceProps {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
+  readonly fallbackStyle?: StyleProp<ViewStyle>;
   readonly testID: string;
   readonly actions?: readonly NavigationGlassAction[];
   readonly onAction?: NavigationGlassActionEventHandler;
@@ -121,6 +122,7 @@ export function NavigationGlassSurface({
   pageMetricsRequest,
   onPageMetrics,
   style,
+  fallbackStyle,
   testID,
 }: NavigationGlassSurfaceProps) {
   const overlay = useContext(NavigationOverlayLayoutContext);
@@ -212,7 +214,7 @@ export function NavigationGlassSurface({
     <NavigationGlassFallbackSurface
       actions={actions}
       layoutMode={layoutMode}
-      style={style}
+      style={fallbackStyle ? [style, fallbackStyle] : style}
       testID={testID}
     >
       {children}

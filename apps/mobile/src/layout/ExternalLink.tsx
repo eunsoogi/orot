@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AppSymbol } from './AppSymbol';
 import { AppText as Text } from './AppText';
 import { appColors } from './appColors';
 import { appSpacing } from './appSpacing';
@@ -59,7 +60,10 @@ export function ExternalLink({
         style={styles.link}
         testID={testID}
       >
-        <Text style={styles.label}>{label}</Text>
+        <View style={styles.caption}>
+          <Text style={styles.label}>{label}</Text>
+          <AppSymbol name="arrow.up.right" color={appColors.primaryText} />
+        </View>
       </Pressable>
       {failed ? (
         <Text accessibilityRole="alert">{t('apiKeyCard.linkFailed')}</Text>
@@ -74,5 +78,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: appSpacing.compact,
   },
-  label: { color: appColors.primaryText, textDecorationLine: 'underline' },
+  // Keep the glyph decorative and leave the localized link name on the touch target.
+  caption: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.xs,
+  },
+  label: {
+    color: appColors.primaryText,
+    flexShrink: 1,
+    textDecorationLine: 'underline',
+  },
 });

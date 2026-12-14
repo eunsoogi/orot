@@ -1,19 +1,18 @@
+import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
+
 /** Korean presentation copy for the saved-output browser, separate from stored content. */
 export const generatedReportCopy = {
-  title: '생성한 보고서와 진료 질문',
+  title: '대화에서 생성한 자료',
   evidenceCounts: (title: string, supporting: number, contrary: number) =>
     `${title}: 뒷받침 근거 ${supporting}개 · 반대 근거 ${contrary}개`,
   sourceNavigationUnavailable:
     '이 화면은 저장된 결과를 열람하는 화면이에요. 근거의 원문 링크는 제공하지 않아요.',
-  open: '보고서·진료 질문 보기',
+  open: '생성한 자료 보기',
   description:
     '저장한 결과를 확인해요. 목록에서는 보고서 내용을 미리 표시하지 않아요.',
-  possibilities: '질병 가능성 보고서',
-  health_summary: '내 건강 정보 요약',
-  daily_report: '오늘의 보고서',
-  visit_questions: '진료 질문',
+  ...generatedMaterialTitles,
   loading: '저장한 결과를 확인하고 있어요.',
-  empty: '저장된 보고서나 진료 질문이 없어요.',
+  empty: '저장된 자료가 없어요.',
   failed: '저장한 결과를 불러오지 못했어요.',
   retry: '다시 확인',
   more: '더 보기',

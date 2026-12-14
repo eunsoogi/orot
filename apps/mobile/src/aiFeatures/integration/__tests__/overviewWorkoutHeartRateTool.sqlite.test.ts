@@ -36,6 +36,7 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
 
 test.each([
   'approved',
+  'approved-narrow-period',
   'denied',
   'healthkit-revoked',
   'device-locked',
@@ -45,6 +46,7 @@ test.each([
   'the registered Overview workout evidence admits provider dispatch only while current (%s)',
   async scenario => {
     const approved = scenario !== 'denied';
+    const narrow = scenario === 'approved-narrow-period';
     const lane = await setup();
     const before = NativeModules.OrotConsentFingerprint;
     NativeModules.OrotConsentFingerprint = {
@@ -69,10 +71,25 @@ test.each([
     const generic = jest.fn(async () => {
       throw new Error('Unexpected generic heart rate read.');
     });
+    const workoutStart = Date.parse(lane.first.effectiveAt);
     let revision = 'v1:' + 'a'.repeat(64);
     lane.queryWorkoutPeriodHeartRate.mockImplementation(async request =>
       nativeAuthorized
-        ? { ...resultFor(request), membershipRevision: revision }
+        ? {
+            ...resultFor(request),
+            membershipRevision: revision,
+            // This bridge fixture supplies an already aggregated value.
+            ...(narrow
+              ? {
+                  minimum: 90,
+                  maximum: 122,
+                  sampleCount: 3,
+                  mean: 302 / 3,
+                  firstSampleAtMs: workoutStart + 10_000,
+                  lastSampleAtMs: workoutStart + 50_000,
+                }
+              : {}),
+          }
         : {
             ...resultFor(request),
             status: 'unavailable',
@@ -115,18 +132,21 @@ test.each([
           },
         },
       });
-      const proposed = {
-        category: 'workout_heart_rate',
-        ...period,
-        toExclusive: new Date(
-          Date.parse(period.toExclusive) + 60_000,
-        ).toISOString(),
-      };
+      const approvedPeriod = narrow
+        ? {
+            fromInclusive: new Date(workoutStart - 15 * 60_000).toISOString(),
+            toExclusive: new Date(workoutStart + 15 * 60_000).toISOString(),
+          }
+        : {
+            ...period,
+            toExclusive: new Date(
+              Date.parse(period.toExclusive) + 60_000,
+            ).toISOString(),
+          };
+      const proposed = { category: 'workout_heart_rate', ...approvedPeriod };
       expect(tool.parseInput(proposed)).toBeUndefined();
-      const input = tool.parseInput({
-        ...proposed,
-        view: 'overview_heart_rate',
-      });
+      const scoped = { ...proposed, view: 'overview_heart_rate' };
+      const input = tool.parseInput(scoped);
       if (!input) throw new Error('Missing approved Overview workout scope.');
       const result = await tool.search({
         operationRunId,
@@ -138,7 +158,7 @@ test.each([
         maxPayloadBytes: 4096,
       });
       expect(confirm).toHaveBeenCalledWith(
-        { ...proposed, view: 'overview_heart_rate' },
+        scoped,
         expect.anything(),
         abort.signal,
       );
@@ -152,7 +172,10 @@ test.each([
       }
       if (!('items' in result)) throw new Error('Missing workout evidence.');
       expect(result.items).toHaveLength(1);
-      expect(result.items[0]?.content).toContain('"meanBpm":120');
+      const expectedFact = { ...proposed, meanBpm: narrow ? 100 : 120 };
+      expect(result.items[0]?.content).toBe(
+        'overview_workout_heart_rate: ' + JSON.stringify(expectedFact),
+      );
       expect(JSON.stringify(result)).not.toContain(one.toLowerCase());
       expect(hasTypedHeartRateSource(result.items, registry)).toBe(true);
       const reprove = () =>
@@ -191,7 +214,20 @@ test.each([
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         nativeReadsBeforeDispatch + (scenario === 'device-locked' ? 0 : 1),
       );
-      if (scenario === 'approved') {
+      if (narrow) {
+        // The tool, local reproof and dispatch check must use the same approved bounds
+        // and leave the older workout out of the native cohort.
+        const calls = lane.queryWorkoutPeriodHeartRate.mock.calls;
+        expect(calls.length).toBeGreaterThan(1);
+        for (const [workoutQuery] of calls) {
+          expect(workoutQuery).toMatchObject({
+            ...approvedPeriod,
+            workoutCohortPolicy: 'exact-visible-native-cohort',
+            workouts: [expect.objectContaining({ id: one.toLowerCase() })],
+          });
+        }
+      }
+      if (scenario === 'approved' || narrow) {
         expect(dispatched).toMatchObject({ ok: true });
         expect(generate).toHaveBeenCalledTimes(1);
       } else {

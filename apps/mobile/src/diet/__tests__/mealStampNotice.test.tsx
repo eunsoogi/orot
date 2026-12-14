@@ -195,6 +195,11 @@ test('the detail merges its own left-out and full-device notices, and an edit cl
   expect(await screen.findByText(`${tooLarge}\n${message}`)).toBeVisible();
   expect(screen.getAllByTestId('diet-notice')).toHaveLength(1);
   expect(announce).toHaveBeenCalledTimes(1);
+  jest
+    .mocked(Alert.alert)
+    .mockImplementationOnce((_title, _message, buttons) =>
+      buttons?.find(button => button.style === 'destructive')?.onPress?.(),
+    );
   await fireEvent.press(screen.getByTestId('diet-meal-remove-photo'));
   await waitFor(() => expect(screen.queryByTestId('diet-notice')).toBeNull());
 });

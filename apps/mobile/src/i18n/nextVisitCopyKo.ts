@@ -93,7 +93,7 @@ export const nextVisitCopyKo = {
   'nextVisit.generation.providerUnavailable':
     '선택한 AI를 사용할 수 없어요. 다른 AI를 직접 선택해 주세요.',
   'nextVisit.generation.consentRequired':
-    '모델 설정에서 선택한 제공자의 전송 범위를 확인하고 동의해 주세요.',
+    '모델 설정에서 선택한 제공자의 보내는 정보를 확인하고 동의해 주세요.',
   'nextVisit.generation.unavailable': '질문 추천을 사용할 수 없어요.',
   'nextVisit.generation.cancelled': '질문 생성을 취소했어요.',
   'nextVisit.generation.providerChanged':
@@ -140,10 +140,7 @@ export const nextVisitCopyKo = {
   'nextVisit.evidence.unreviewed': '아직 검토되지 않은 자료',
   'nextVisit.evidence.unknown': '검토 상태를 확인할 수 없는 자료',
   'nextVisit.evidence.noDate': '날짜 정보 없음',
-  'nextVisit.caveat.incomplete_coverage':
-    '일부 자료를 확인하지 못해 놓친 정보가 있을 수 있어요.',
-  'nextVisit.caveat.truncated_results':
-    '확인 가능한 자료가 많아 일부 결과가 생략됐을 수 있어요.',
+  'nextVisit.caveat.incomplete_coverage': '읽을 수 없는 자료가 있어요.',
   'nextVisit.caveat.conflicting_records':
     '기록에 서로 다른 내용이 있어 질문을 저장하기 전에 확인해 주세요.',
   'nextVisit.caveat.insufficient_evidence':

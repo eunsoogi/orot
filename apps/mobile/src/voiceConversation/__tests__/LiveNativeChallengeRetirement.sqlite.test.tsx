@@ -33,7 +33,10 @@ import {
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
-import { fixture } from '../testSupport/liveResponsesProtectedFixture';
+import {
+  fixture,
+  mockAllowedLiveRead,
+} from '../testSupport/liveResponsesProtectedFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
 import {
   cancelFakeLiveChallenge,
@@ -57,11 +60,9 @@ jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
 }));
 
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
-  liveConversationToolsAuthorization: (
-    _settings: unknown,
-    current: () => boolean,
-  ) => ({
+  liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: async () => 'authorized',
+    reviewRead: mockAllowedLiveRead,
     isAuthorizationCurrent: current,
   }),
 }));

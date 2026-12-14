@@ -187,13 +187,12 @@ export function createRecordingLibraryService(
     async listSummaries() {
       return (await listOwnedSummaries()).summaries;
     },
-    async deleteRecordingFromDetail(sourceId) {
-      let owner: RecordRepository | undefined;
-      const result = await deleteQueued(sourceId, undefined, repository => {
-        owner = repository;
+    deleteRecordingFromDetail(sourceId) {
+      // Retained lists can discard the committed row while the audio queue
+      // still owns cleanup and the detail screen awaits its recovery result.
+      return deleteQueued(sourceId, undefined, repository => {
+        notifySavedRecordingDetailDeleted(repository, sourceId);
       });
-      if (owner) notifySavedRecordingDetailDeleted(owner, sourceId);
-      return result;
     },
     deleteRecording: deleteQueued,
     deleteRecordingWithCommit(sourceId, onCommitted, timingProbe) {

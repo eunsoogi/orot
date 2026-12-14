@@ -14,9 +14,8 @@ jest.mock('react-native-chart-kit/v2', () => ({
 }));
 const mocked = jest.mocked(useOverviewMetrics);
 
-type State = 'ready' | 'refreshing';
+type State = 'failed' | 'loading' | 'ready';
 function read(state: State, retry: () => void) {
-  // No workout result yet: the heart panel's workout row times out on its own.
   return {
     selection: ['steps', 'sleep', 'heartRate'] as const,
     metrics: {},
@@ -27,7 +26,7 @@ function read(state: State, retry: () => void) {
   };
 }
 
-const workoutRetry = 'overview-metric-workoutHeartRate-retry';
+const retryAction = 'overview-metric-load-retry';
 // The shared 10 s time-out as a literal, so the tests do not restate it.
 const timeout = 10_000;
 const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
@@ -43,7 +42,7 @@ function heldPress(): () => void {
     return?: Fiber | null;
   };
   let fiber = (
-    screen.getByTestId(workoutRetry) as unknown as { unstable_fiber?: Fiber }
+    screen.getByTestId(retryAction) as unknown as { unstable_fiber?: Fiber }
   ).unstable_fiber;
   while (fiber && typeof fiber.memoizedProps?.onPress !== 'function') {
     fiber = fiber.return ?? undefined;
@@ -61,9 +60,9 @@ async function show(
   await act(async () => view.rerender(<OverviewMetrics />));
 }
 
-test('the workout re-read starts one section read per burst until that read settles', async () => {
+test('the shared action starts one read per burst until that read settles', async () => {
   const retry = jest.fn();
-  mocked.mockReturnValue(read('ready', retry));
+  mocked.mockReturnValue(read('failed', retry));
   const view = await render(<OverviewMetrics />);
   await advance(timeout);
   const press = heldPress();
@@ -77,7 +76,7 @@ test('the workout re-read starts one section read per burst until that read sett
   expect(retry).toHaveBeenCalledTimes(1);
 
   // A tap that arrives while the new read is shown as a refresh is ignored.
-  await show(view, 'refreshing', retry);
+  await show(view, 'loading', retry);
   await act(async () => press());
   expect(retry).toHaveBeenCalledTimes(1);
 
@@ -87,17 +86,16 @@ test('the workout re-read starts one section read per burst until that read sett
   expect(retry).toHaveBeenCalledTimes(2);
 });
 
-test('a refresh that never ends leaves the workout re-read usable after the time-out', async () => {
+test('a read that never ends leaves the section retry usable at timeout', async () => {
   const retry = jest.fn();
-  mocked.mockReturnValue(read('ready', retry));
+  mocked.mockReturnValue(read('failed', retry));
   const view = await render(<OverviewMetrics />);
   await advance(timeout);
   await act(async () => heldPress()());
   expect(retry).toHaveBeenCalledTimes(1);
 
-  // The producer stays refreshing; the row times out again and offers the
-  // re-read, which must start a new read each time it is shown.
-  await show(view, 'refreshing', retry);
+  // The producer stays loading, so the shared section timing exposes Retry.
+  await show(view, 'loading', retry);
   await advance(timeout);
   await act(async () => heldPress()());
   expect(retry).toHaveBeenCalledTimes(2);
@@ -106,21 +104,18 @@ test('a refresh that never ends leaves the workout re-read usable after the time
   expect(retry).toHaveBeenCalledTimes(3);
 });
 
-test('an ignored workout tap does not restart the row time-out', async () => {
+test('an ignored tap does not restart the shared section timeout', async () => {
   const retry = jest.fn();
-  mocked.mockReturnValue(read('ready', retry));
-  await render(<OverviewMetrics />);
-  await advance(timeout);
+  mocked.mockReturnValue(read('failed', retry));
+  const view = await render(<OverviewMetrics />);
   const press = heldPress();
   await act(async () => press());
-
-  // Halfway through the new read, a late tap through the old handler is
-  // ignored, so the row still times out at the original 10 s, not later.
+  await show(view, 'loading', retry);
   await advance(timeout / 2);
   await act(async () => press());
   await advance(timeout / 2 - 1);
-  expect(screen.queryByTestId(workoutRetry)).toBeNull();
+  expect(screen.queryByTestId(retryAction)).toBeNull();
   await advance(1);
-  expect(screen.getByTestId(workoutRetry)).toBeTruthy();
+  expect(screen.getByTestId(retryAction)).toBeTruthy();
   expect(retry).toHaveBeenCalledTimes(1);
 });

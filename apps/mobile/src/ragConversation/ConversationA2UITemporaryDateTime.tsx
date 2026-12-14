@@ -1,3 +1,5 @@
+import { deviceLocalDateKey } from '@orot/domain';
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
@@ -19,18 +21,9 @@ type Props = Readonly<{
   current: () => boolean;
 }>;
 
-const two = (part: number) => String(part).padStart(2, '0');
-
 /** The device-local civil day of an instant, as `YYYY-MM-DD`. */
 export function localDayOf(instant: number): string {
-  const date = new Date(instant);
-  return (
-    String(date.getFullYear()).padStart(4, '0') +
-    '-' +
-    two(date.getMonth() + 1) +
-    '-' +
-    two(date.getDate())
-  );
+  return deviceLocalDateKey(new Date(instant), { padYear: true });
 }
 
 /**
@@ -69,7 +62,7 @@ export function ConversationA2UITemporaryDateTime({
   const sheet = useRef<number | undefined>(undefined);
   const generation = useRef(0);
   const shown = value
-    ? new Date(value).toLocaleString(undefined, {
+    ? formatLocaleDateTime(new Date(value), undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
       })

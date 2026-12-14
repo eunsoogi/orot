@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type {
   createScheduleTimelineAdmission,
   ScheduleTimelineProjection,
@@ -19,7 +19,7 @@ export function useScheduleTimelineRowAdmission(
 ) {
   const attempt = useRef(0);
   useLayoutEffect(() => {
-    const sub = AppState.addEventListener('change', phase => {
+    const sub = subscribeToAppStateChanges(phase => {
       if (phase !== 'active') attempt.current += 1;
     });
     return () => {

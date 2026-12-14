@@ -139,6 +139,7 @@ describe('app navigation route adapter', () => {
       useNavigationBackAction(onBack);
       return <Text testID="saved-document-detail">Synthetic saved detail</Text>;
     }
+    const renderContent = jest.fn(() => <RecordsScreen />);
     function RecordsScreen() {
       const [showDetail, setShowDetail] = useState(true);
       return showDetail ? (
@@ -154,13 +155,14 @@ describe('app navigation route adapter', () => {
         leaveState={leaveState}
         surface={FallbackSurface}
       >
-        {() => <RecordsScreen />}
+        {renderContent}
       </NavigationRouteAdapter>,
     );
 
     expect(screen.getByTestId('saved-document-detail')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(screen.getByTestId('records-list')).toBeTruthy();
+    expect(renderContent).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('navigation-back')).toBeNull();
   });
 

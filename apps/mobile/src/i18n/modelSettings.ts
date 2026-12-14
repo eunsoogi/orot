@@ -1,5 +1,11 @@
 /** App-owned model settings copy; privacy and billing notices retain their original meaning. */
 export const modelSettingsKo = {
+  'modelSettings.apiCatalogFailed':
+    '모델 목록을 불러오지 못했어요. 새로고침해 주세요.',
+  'modelSettings.apiCatalogReconnect':
+    '모델 목록을 불러오지 못했어요. 계정 설정에서 API 키를 확인하고 다시 연결해 주세요.',
+  'modelSettings.apiCatalogSavedUnavailable':
+    '저장한 모델이 현재 목록에 없어요. 기존 선택은 그대로 유지됩니다.',
   'modelSettings.searchConsentLoading': '저장된 검색 동의를 확인하고 있어요.',
   'modelSettings.searchConsentUnavailable':
     '저장된 검색 동의를 확인하지 못했어요. 취소한 뒤 다시 시도해 주세요.',

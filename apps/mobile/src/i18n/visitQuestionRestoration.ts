@@ -22,6 +22,8 @@ export const visitQuestionRestorationKo = {
     '건강 기록이 바뀌었거나 근거를 확인할 수 없어 저장된 질문을 불러오지 못했어요. 다시 생성해 주세요.',
   'visitQuestions.restore.staleTranscript':
     '녹취 내용이 수정되어 저장된 질문의 원문 근거를 불러오지 못했어요.',
+  'visitQuestions.restore.unsupportedSavedFormat':
+    '이 버전의 오롯에서는 저장된 질문 형식을 읽을 수 없어요. 오롯을 업데이트한 뒤 다시 열어 주세요.',
   'visitQuestions.restore.invalidQuestion':
     '저장된 질문의 정보가 올바르지 않아 불러오지 못했어요.',
   'visitQuestions.restore.retry':

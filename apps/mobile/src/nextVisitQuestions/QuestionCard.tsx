@@ -1,8 +1,7 @@
 import { OverviewQuestionBullet } from './OverviewQuestionBullet';
 import { t } from '../i18n';
 import { ActionButton } from './QuestionCardActionButton';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
@@ -23,6 +22,7 @@ interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly compact?: boolean;
   readonly presentation?: 'overview-widget';
   readonly readOnlyArchive?: boolean;
+  readonly savedQuestionTestID?: string;
   readonly index: number;
   readonly count: number;
   readonly editable: boolean;
@@ -48,6 +48,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   compact = false,
   presentation,
   readOnlyArchive = false,
+  savedQuestionTestID,
   index,
   count,
   editable,
@@ -108,7 +109,9 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
         ) : (
           <Text
             style={styles.questionText}
-            testID={`next-visit-saved-question-text-${index}`}
+            testID={
+              savedQuestionTestID ?? `next-visit-saved-question-text-${index}`
+            }
           >
             {question.questionText}
           </Text>
@@ -175,7 +178,6 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
       ) : null}
       {editable && detailsOpen ? (
         <View style={styles.inputGroup}>
-          {/* Keep the editable rationale field understandable without relying on VoiceOver alone. */}
           <Text style={styles.inputLabel}>
             {copy.review.rationaleLabel(number)}
           </Text>

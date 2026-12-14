@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -38,7 +39,7 @@ jest.mock('../../voiceConversation/ConversationVoiceEntry', () => {
   };
 });
 
-test('the mounted composer no longer shows a saved recording picker', async () => {
+test('the mounted composer routes photos via the plus sheet without a separate recording icon', async () => {
   let signal: AbortSignal | undefined;
   const send = jest.fn<
     ReturnType<ConversationScreenProps['onSend']>,
@@ -65,7 +66,13 @@ test('the mounted composer no longer shows a saved recording picker', async () =
   );
   expect(screen.queryByTestId('conversation-recording-choose')).toBeNull();
   expect(screen.queryByTestId('conversation-recording-selection')).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
+  await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
+  const dismissed = screen.getByTestId('conversation-attachment-sheet').props
+    .onDismiss;
+  await fireEvent.press(screen.getByRole('button', { name: '사진' }));
+  await act(async () => {
+    await dismissed();
+  });
   expect(mockPickImage).toHaveBeenCalledTimes(1);
   await fireEvent.press(
     screen.getByRole('button', { name: 'Synthetic Live voice' }),

@@ -79,7 +79,7 @@ export function GeneratedReportBrowser({
     async (append = false) => {
       if (!canAccess()) return;
       const last = append ? rows.at(-1) : undefined;
-      if (append && !last) return;
+      if (append && (!last || catalogRowOwner(last)?.() === false)) return;
       request.current?.abort();
       removal.current?.abort();
       const controller = new AbortController();
@@ -87,7 +87,8 @@ export function GeneratedReportBrowser({
       const current = () =>
         request.current === controller &&
         !controller.signal.aborted &&
-        ownsRoute();
+        ownsRoute() &&
+        (!last || catalogRowOwner(last)?.() !== false);
       if (append) {
         setPagination('loading');
       } else {
@@ -103,9 +104,12 @@ export function GeneratedReportBrowser({
         if (reader.catalogOwnerCurrent?.() === false)
           throw new Error('Catalog access unavailable.');
         if (!current()) return;
-        const page = await reader.list(
-          last ? { createdAt: last.createdAt, key: last.key } : undefined,
-        );
+        const cursor = last
+          ? { createdAt: last.createdAt, key: last.key }
+          : undefined;
+        const page = await (reader.catalogOwnerCurrent
+          ? reader.list(cursor, current)
+          : reader.list(cursor));
         if (!current()) return;
         if (!admit(reader.catalogOwnerCurrent))
           throw new Error('Catalog owner changed.');

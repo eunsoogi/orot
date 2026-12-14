@@ -71,6 +71,7 @@ const providerErrors: Readonly<
 > = {
   'invalid-key': { code: 'authentication_required', retryable: false },
   permission: { code: 'credential_unavailable', retryable: false },
+  'workspace-required': { code: 'invalid_request', retryable: false },
   quota: { code: 'rate_limited', retryable: false },
   'rate-limited': { code: 'rate_limited', retryable: true },
   network: { code: 'provider_unavailable', retryable: true },

@@ -1,10 +1,8 @@
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { setup } from '../testSupport/possibilityEvidenceWorkflow';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import { t } from '../../i18n';
-import { runRagConversationTurn } from '../service';
-import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 import {
   answer,
   input,
@@ -102,76 +100,6 @@ function dosePage(...statuses: string[]): EvidenceItem {
   };
 }
 
-function setup(
-  originals: EvidenceItem[],
-  originalCitations: string[],
-  output = answer,
-) {
-  const registry = new LocalEvidenceReferenceRegistry();
-  const items = originals.map(({ content, ...reference }) =>
-    registry.add({
-      reference,
-      content,
-      validate: async () => true,
-      readSource: async () => ({ status: 'unavailable' }),
-    }),
-  );
-  const citations = originalCitations.map(
-    id =>
-      items[originals.findIndex(item => item.evidenceId === id)]!.evidenceId,
-  );
-  const f = fixture();
-  f.generate.mockReset().mockResolvedValue(
-    response({
-      type: 'result',
-      value: { answerKind: 'grounded', answer: output },
-      citations,
-    }),
-  );
-  const chunks = items.map(item => ({
-    id: item.evidenceId,
-    text: item.content,
-    metadata: { sourceId: item.sourceId, evidenceId: item.evidenceId },
-  }));
-  const result = runRagConversationTurn({
-    ...f.options,
-    question: input.request,
-    entryIntent: 'possibilities',
-    explicitPossibilityChoice: true,
-    workflow: {
-      ...f.options.workflow,
-      execution: {
-        ...f.options.workflow.execution,
-        allowedScope: { sourceKinds: ['personal_record'] },
-      },
-    },
-    loadCurrentEvidence: async () => ({
-      batch: {
-        items,
-        coverage: [
-          {
-            sourceKind: 'personal_record',
-            searchedSourceIds: [...new Set(items.map(item => item.sourceId))],
-            returnedCount: items.length,
-            resultLimit: items.length,
-            gaps: [],
-            truncated: false,
-          },
-        ],
-        conflicts: [],
-      },
-      chunks: chunks as never,
-    }),
-    rag: {
-      search: jest.fn(
-        async () => chunks.map(chunk => ({ chunk, score: 1 })) as never,
-      ),
-    },
-    resolveLocalEvidenceIdentity: ref => registry.resolve(ref),
-  });
-  return { result, generate: f.generate, items };
-}
-
 test.each([metadata, reminder, dosePage('snoozed', 'not_logged')])(
   'administrative-only records produce a symptom clarification (%#)',
   async row => {
@@ -240,4 +168,80 @@ test('a typed dose page with actual intake remains eligible despite a reminder o
     ],
   });
   expect(f.generate).toHaveBeenCalledTimes(1);
+});
+
+// A registered ID of "record" also redacts the "records" key. Keep that
+// synthetic collision separate from intact projections with a unique ID.
+const uniqueSymptom = { ...symptom, sourceId: 'synthetic-unique-symptom' };
+const reminders = dosePage('snoozed', 'not_logged');
+const mixed = dosePage('snoozed', 'taken');
+const unsupported = '등록된 일정에 따라 오전 8시에 약을 복용했어요.';
+const scheduled = '오전 7시에 약을 복용했어요.';
+test.each<[string, EvidenceItem[], EvidenceItem, string]>([
+  ['symptom alone', [symptom], symptom, unsupported],
+  ['uncited registration', [symptom, metadata], symptom, unsupported],
+  ['uncited reminder', [symptom, reminder], symptom, unsupported],
+  ['uncited page', [symptom, reminders], symptom, unsupported],
+  ['synthetic key collision', [symptom, reminders], reminders, unsupported],
+  ['mixed page with key collision', [symptom, mixed], mixed, scheduled],
+  ['mixed page with intact keys', [uniqueSymptom, mixed], mixed, scheduled],
+])(
+  'rejects an unsupported intake statement: %s',
+  async (_, rows, cited, explanations) => {
+    const f = setup(rows, [cited.evidenceId], { ...answer, explanations });
+    if (cited === mixed || cited === reminders)
+      expect(f.items[1]?.content === cited.content).toBe(
+        rows[0] === uniqueSymptom,
+      );
+    expect(await f.result).toEqual({
+      status: 'answer',
+      answer: t('ragConversation.possibilityUnverifiedIntake'),
+      citations: [],
+    });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([
+  '오전 8시에 약을 복용했어요.',
+  '오전 7시는 예약 시각이며 오전 8시에 약을 복용했어요.',
+])('preserves the actual event time: %s', async explanations => {
+  const f = setup([uniqueSymptom, mixed], [mixed.evidenceId], {
+    ...answer,
+    explanations,
+  });
+  expect(await f.result).toMatchObject({
+    status: 'answer',
+    answer: expect.stringContaining(explanations),
+    citations: [
+      expect.objectContaining({ evidenceId: f.items[1]!.evidenceId }),
+    ],
+  });
+});
+
+test('a symptom report without an intake assertion still keeps its citation', async () => {
+  const f = setup([symptom, metadata], [symptom.evidenceId]);
+  expect(await f.result).toMatchObject({
+    status: 'answer',
+    answer: expect.stringContaining(answer.explanations),
+    citations: [
+      expect.objectContaining({ evidenceId: f.items[0]!.evidenceId }),
+    ],
+  });
+});
+
+test('restores the earlier clinical relevance validator for saved v71 reports', () => {
+  const saved = restoreConversationTask({
+    taskType: ragConversationTask.taskType,
+    taskVersion: '71',
+  });
+  expect(saved?.taskVersion).toBe('71');
+  const value = {
+    answerKind: 'grounded',
+    answer: { ...answer, explanations: unsupported },
+  };
+  expect(saved?.validateResult(value, input, [record]).status).toBe('valid');
+  expect(
+    ragConversationTask.validateResult(value, input, [record]).status,
+  ).toBe('needs_clarification');
 });

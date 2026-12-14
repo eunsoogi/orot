@@ -6,7 +6,7 @@ export const aiActivityKo = {
   'aiActivity.phase.revised': '검토 결과를 반영하고 있어요.',
   'aiActivity.evidence.started': '필요한 자료를 찾고 있어요.',
   'aiActivity.evidence.completed': '자료 확인을 마쳤어요.',
-  'aiActivity.evidence.failed': '일부 자료를 확인하지 못했어요.',
+  'aiActivity.evidence.failed': '자료 검색을 완료하지 못했어요.',
   'aiActivity.evidence.cancelled': '자료 확인을 취소했어요.',
   'aiActivity.draft.heading': '검증 중인 응답 초안',
   'aiActivity.draft.incompleteHeading': '완료되지 않은 응답 초안',

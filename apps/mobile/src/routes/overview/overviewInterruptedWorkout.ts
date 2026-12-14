@@ -103,9 +103,37 @@ export function createOverviewInterruptedWorkout(input: {
       return true;
     },
   };
+  function withRetry(
+    receipt: OverviewHeartWorkoutSnapshot,
+  ): OverviewHeartWorkoutSnapshot {
+    const prove = continuity;
+    const scoped = () =>
+      current() &&
+      selectionCurrent() &&
+      sameWindow() &&
+      prove?.ownerCurrent?.() === true;
+    if (!receipt.timedOut || !prove || !scoped()) return receipt;
+    // A timeout has no dispatched receipt to replay. Use the still-admitted
+    // chart scope and require the independent reader to reprove current
+    // selection and cohort before publishing anything.
+    return {
+      ...receipt,
+      recoveryOwnerCurrent: scoped,
+      retryWorkout: async () => {
+        if (!scoped() || !(await prove()) || !scoped()) return;
+        const retry = createOverviewHeartGeneration(
+          signal,
+          scoped,
+          initial.now,
+        );
+        const next = await retry.settled;
+        if (next && scoped()) return withRetry(next);
+      },
+    };
+  }
   const chart = bindWorkoutChartDiscard({
     current: () => current() && selectionCurrent() && !interrupted,
-    publish,
+    publish: receipt => publish(withRetry(receipt)),
     decline: input.decline,
   });
   return {

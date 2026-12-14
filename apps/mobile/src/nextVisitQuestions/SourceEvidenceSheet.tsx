@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -21,12 +22,6 @@ export function SourceEvidenceSheet<
   TReference extends NextVisitEvidenceReference,
 >({ reference, theme, onClose }: SourceEvidenceSheetProps<TReference>) {
   const styles = createEvidenceStyles(theme);
-  const time = reference?.effectiveTime
-    ? formatEvidenceTime(reference.effectiveTime)
-    : copy.evidence.noDate;
-  const documentLabel = reference
-    ? documentCitationLabel(reference)
-    : undefined;
 
   return (
     <NavigationModal
@@ -45,11 +40,9 @@ export function SourceEvidenceSheet<
                 {copy.evidence.heading}
               </Text>
               <Text style={textStyle(theme)}>
-                {sourceLabel(reference.sourceKind)} · {time}
+                {documentCitationLabel(reference) ??
+                  genericSourceLabel(reference)}
               </Text>
-              {documentLabel ? (
-                <Text style={textStyle(theme)}>{documentLabel}</Text>
-              ) : null}
               <Text style={textStyle(theme)}>
                 {reviewStateLabel(reference.reviewState)}
               </Text>
@@ -120,6 +113,13 @@ function textStyle(theme: NextVisitQuestionsTheme, heading = false) {
   } as const;
 }
 
+function genericSourceLabel(reference: NextVisitEvidenceReference): string {
+  const time = reference.effectiveTime
+    ? formatEvidenceTime(reference.effectiveTime)
+    : copy.evidence.noDate;
+  return `${sourceLabel(reference.sourceKind)} · ${time}`;
+}
+
 function sourceLabel(kind: NextVisitEvidenceReference['sourceKind']): string {
   switch (kind) {
     case 'personal_record':
@@ -149,7 +149,7 @@ function reviewStateLabel(
 function formatEvidenceTime(value: string): string {
   const instant = new Date(value);
   if (!Number.isFinite(instant.getTime())) return copy.evidence.noDate;
-  return new Intl.DateTimeFormat('ko-KR', {
+  return dateDisplayFormatter('ko-KR', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(instant);

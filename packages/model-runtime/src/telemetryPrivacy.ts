@@ -22,6 +22,7 @@ const providerErrorCodes = new Set<ProviderErrorCode>([
   'duplicate_provider',
   'internal_error',
   'malformed_response',
+  'required_tool_missing',
   'invalid_provider',
   'invalid_request',
   'provider_unavailable',

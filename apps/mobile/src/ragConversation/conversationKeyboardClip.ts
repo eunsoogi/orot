@@ -1,5 +1,5 @@
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { useEffect, useRef } from 'react';
-import { NativeModules } from 'react-native';
 import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
 
 type Panel = {
@@ -56,8 +56,8 @@ export function useReportConversationKeyboardClip(
   useEffect(() => {
     if (!routed || last.current === clip || count.current >= 12) return;
     try {
-      const sink = NativeModules.OrotProviderDiagnostics;
-      if (sink?.conversationKeyboardEnabled !== true) return;
+      const sink = readProviderDiagnosticsBridge('conversationKeyboardEnabled');
+      if (!sink) return;
       last.current = clip;
       count.current++;
       sink.report('navigation', 'conversation_keyboard_clip', clip);

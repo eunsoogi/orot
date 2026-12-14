@@ -9,10 +9,11 @@ import {
   recentMaterialTimestamp,
   recentMaterialTimestampExpression,
 } from './recentMaterialTimestamp';
+import { conversationRemovalVersion } from '../storage/removedMaterialQuestion';
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
-import { rememberRecentSummaryStamp } from './catalogRowOwner';
+import { catalogRows } from './catalogRows';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 import { conversationCatalogArtifactPredicate } from './conversationCatalogExclusions';
 
@@ -34,9 +35,13 @@ export async function listGeneratedReports(
   database: SqlDatabase,
   before?: CatalogCursor,
   forRemoval = false,
+  current?: () => boolean,
 ) {
   return (
-    await readCatalog(database, before, false, undefined, 20, { forRemoval })
+    await readCatalog(database, before, false, undefined, 20, {
+      forRemoval,
+      current,
+    })
   ).filter((row): row is GeneratedReportRow => row.origin !== 'memory');
 }
 
@@ -58,9 +63,11 @@ export async function readCatalog(
   options?: {
     exact?: Pick<GeneratedReportRow, 'key' | 'createdAt'>;
     forRemoval?: boolean;
+    current?: () => boolean;
   },
 ): Promise<readonly RecentMaterialRow[]> {
-  if (signal?.aborted) return [];
+  const current = () => !signal?.aborted && options?.current?.() !== false;
+  if (!current()) return [];
   const exact = options?.exact;
   const tables = new Set(
     (
@@ -70,7 +77,7 @@ export async function readCatalog(
     ).rows.map(r => r.name),
   );
   // An already-running native read can finish, but a retired page cannot start its content query.
-  if (signal?.aborted) return [];
+  if (!current()) return [];
   const queries: string[] = [];
   if (tables.has('symptom_summary_runs')) {
     const daily = tables.has('daily_report_revisions');
@@ -164,7 +171,8 @@ export async function readCatalog(
   )
     queries.push(`
     SELECT 'conversation:'||a.id AS key,a.id,'conversation' AS origin,'possibilities' AS kind,
-      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,NULL AS removalVersion
+      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,
+      ${options?.forRemoval && !feed ? conversationRemovalVersion(tables) : 'NULL'} AS removalVersion
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
     WHERE (${conversationCatalogArtifactPredicate})
@@ -213,32 +221,6 @@ export async function readCatalog(
       before?.key ?? null,
     ],
   );
-  return result.rows
-    .filter(
-      r =>
-        typeof r.createdAt === 'string' &&
-        Number.isFinite(Date.parse(r.createdAt)),
-    )
-    .map(r =>
-      r.origin === 'memory'
-        ? {
-            key: String(r.key),
-            id: 'manual-history:' + String(r.id),
-            origin: 'memory',
-            createdAt: String(r.createdAt),
-          }
-        : rememberRecentSummaryStamp(feed, r.removalVersion, {
-            key: String(r.key),
-            id: String(r.id),
-            origin: r.origin as GeneratedReportRow['origin'],
-            kind: r.kind as GeneratedReportRow['kind'],
-            createdAt: String(r.createdAt),
-            unavailable: r.unavailable === 1,
-            ...(!feed &&
-            options?.forRemoval &&
-            typeof r.removalVersion === 'string'
-              ? { removalVersion: r.removalVersion }
-              : {}),
-          }),
-    );
+  if (!current()) return [];
+  return catalogRows(result.rows, feed, options?.forRemoval);
 }

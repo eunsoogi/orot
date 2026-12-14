@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { renderVoiceTabsWithLanguageAlternatives } from '../testSupport/voiceSettingsLanguageAlternatives';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 jest.mock('../saveReviewedOpenAiVoicePair', () => ({
@@ -58,8 +59,19 @@ beforeEach(() => {
 });
 it('does not present a static catalog or credentials and refreshes only explicitly', async () => {
   const accounts = jest.fn();
-  const view = await render(<VoiceSettingsPanel onOpenAccounts={accounts} />);
+  const view = await renderVoiceTabsWithLanguageAlternatives(accounts);
+  await fireEvent.press(view.getByTestId('model-tab-voice'));
   await waitForRefreshEnabled(view);
+  expect(
+    view
+      .getAllByTestId(/-account-details$/u)
+      .map(header => header.props.testID),
+  ).toEqual(['voice-account-details']);
+  expect(view.queryByTestId('anthropic-api-account')).toBeNull();
+  expect(view.queryByTestId('gemini-api-account')).toBeNull();
+  expect(
+    view.queryByText(/Claude|Gemini|synthetic-claude|synthetic-gemini/u),
+  ).toBeNull();
   expect(view.queryByTestId('voice-api-key')).toBeNull();
   expect(view.queryByTestId('voice-model-gpt-live-1.1')).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();

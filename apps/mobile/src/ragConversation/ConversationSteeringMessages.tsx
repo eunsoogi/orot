@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { View, StyleSheet } from 'react-native';
 import { ConversationBubbleEntrance } from './ConversationBubbleEntrance';
 import { conversationBubbleKey } from './conversationBubbleEntrances';
@@ -39,7 +40,7 @@ export function ConversationSteeringMessages({
               : undefined;
         const formatTime = (value?: string) =>
           value && Number.isFinite(Date.parse(value))
-            ? new Intl.DateTimeFormat('ko-KR', {
+            ? dateDisplayFormatter('ko-KR', {
                 hour: 'numeric',
                 minute: '2-digit',
               }).format(new Date(value))

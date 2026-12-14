@@ -9,7 +9,7 @@ export const openAIApiKeyAccountAdapter: ApiKeyAccountAdapter = {
   async connect(key) {
     // Reject before touching storage so a typo never replaces a working key.
     if (!isAcceptableApiKey(key.trim()))
-      return { status: 'failed', kind: 'invalid-key' };
+      return { status: 'failed', kind: 'invalid-key-format' };
     try {
       await voiceSettingsStore.setAccountKey(key);
       return { status: 'connected', modelCount: 0 };

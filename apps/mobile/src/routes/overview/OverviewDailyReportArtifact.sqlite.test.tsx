@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../i18n';
 import {
   act,
   fireEvent,
@@ -89,8 +90,11 @@ test('protected Home reads an existing report, creates only through the shared o
       reportRequest: identity,
       directDailyReportRequest: true,
     });
-    expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
-    expect(screen.getByText('1/1')).toBeVisible();
+    const saved = await f.reportStorage.lookup(identity);
+    if (saved.status !== 'saved') throw new Error('Missing saved fixture');
+    expect(
+      screen.getByText(formatDateTime(new Date(saved.report.generatedAt))),
+    ).toBeVisible();
     expect(screen.queryByText(/선택한 보고서|기록 확인 기준 시각/)).toBeNull();
     await view.rerender(
       <Mounted active={false} store={f.store} services={f.services} />,

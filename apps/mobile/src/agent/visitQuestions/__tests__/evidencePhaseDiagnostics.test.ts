@@ -9,6 +9,7 @@ import {
 import { appointment, now, ports } from '../testing/evidenceServiceFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),
 }));
 

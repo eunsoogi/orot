@@ -1,6 +1,8 @@
 import { createSettingsPermissionContinuation } from '../routes/settingsPermissionContinuation';
 import type { DietNoticeContent } from './DietNotice';
 import type { DietRepository } from './dietRepository';
+import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
+import { openSavedMeal } from './dietMenuAnalysisStart';
 import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
@@ -25,6 +27,7 @@ export function useDietHomeAdd({
   readonly setNotice: (notice: DietNoticeContent | null) => void;
 }) {
   const add = useDietPhotoAdd(repository);
+  const ports = useDietMenuAnalysis();
   // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
   const lock = useDietAddLock();
   const startAdd = () =>
@@ -75,11 +78,14 @@ export function useDietHomeAdd({
             actions.push('diet-review');
             return;
           case 'saved':
-            session.changed({
-              openMealId: step.mealId,
-              mealNotice: step.notice ?? null,
+            await openSavedMeal({
+              ports,
+              session,
+              actions,
+              isMounted: () => isMounted() && (actionCurrent?.() ?? true),
+              mealId: step.mealId,
+              notice: step.notice ?? null,
             });
-            actions.push('diet-meal');
             return;
         }
       } finally {

@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { protectedSqlRead } from './guardedMutationBoundary';
 
 /**
  * Runs `work` alone on the connection: statements and transactions from the
@@ -16,6 +17,7 @@ export type ExclusiveDatabaseSection = <T>(
 ) => Promise<T>;
 
 const sections = new WeakMap<SqlDatabase, ExclusiveDatabaseSection>();
+const sharedReads = new WeakMap<SqlDatabase, ExclusiveDatabaseSection>();
 
 export function registerExclusiveDatabaseSection(
   database: SqlDatabase,
@@ -24,12 +26,27 @@ export function registerExclusiveDatabaseSection(
   sections.set(database, section);
 }
 
-export function aliasExclusiveDatabaseSection(
+/** Share one admitted read slot across a short dependent SELECT sequence.
+ * This is not an exclusive reservation or a transaction. */
+export function registerSharedDatabaseReadSection(
+  database: SqlDatabase,
+  section: ExclusiveDatabaseSection,
+) {
+  sharedReads.set(database, section);
+}
+
+export function sharedDatabaseReadSection(database: SqlDatabase) {
+  return sharedReads.get(database);
+}
+
+export function aliasDatabaseSections(
   database: SqlDatabase,
   facade: SqlDatabase,
 ) {
   const section = sections.get(database);
   if (section) sections.set(facade, section);
+  const sharedRead = sharedReads.get(database);
+  if (sharedRead) sharedReads.set(facade, sharedRead);
 }
 
 /** The guarded connection's exclusive section, or undefined for any other
@@ -58,4 +75,23 @@ export function sectionExecutor(
       open = false;
     },
   };
+}
+
+export async function runDatabaseSection<T>(
+  work: (executor: SqlExecutor) => Promise<T>,
+  execute: SqlExecutor['execute'],
+  readOnly = false,
+): Promise<T> {
+  const executor = sectionExecutor((sql, binds) =>
+    readOnly && !protectedSqlRead(sql)
+      ? Promise.reject(
+          new Error('A shared read section accepts only read statements.'),
+        )
+      : execute(sql, binds),
+  );
+  try {
+    return await work(executor);
+  } finally {
+    executor.close();
+  }
 }

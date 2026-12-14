@@ -1,6 +1,7 @@
 import {
   possibilityAdministrativeCitation,
   possibilityAdministrativeOnly,
+  possibilityUnverifiedIntake,
 } from './possibilityClinicalRelevance';
 import { t } from '../i18n';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
@@ -16,6 +17,7 @@ export type RagConversationFailureKind =
   | 'provider_unavailable'
   | 'provider_internal'
   | 'provider_response_malformed'
+  | 'required_evidence_tool_missing'
   | 'consent_required'
   | 'cancelled'
   | 'retrieval_failed'
@@ -113,6 +115,8 @@ export function providerFailureKind(
       return 'provider_configuration';
     case 'safety_refusal':
       return 'provider_refused';
+    case 'required_tool_missing':
+      return 'required_evidence_tool_missing';
     case 'malformed_response':
       return 'provider_response_malformed';
     case 'internal_error':
@@ -136,6 +140,12 @@ export function failureFromWorkflow(
 
   switch (result.status) {
     case 'needs_clarification':
+      if (result.message === possibilityUnverifiedIntake)
+        return {
+          status: 'answer',
+          answer: t('ragConversation.possibilityUnverifiedIntake'),
+          citations: [],
+        };
       if (result.message === possibilityAdministrativeCitation)
         return {
           status: 'answer',
