@@ -25,3 +25,19 @@ export const nativeChatGPTSelectionServices: ChatGPTSelectionServices & {
   signOut: signOutFromOpenAI,
   cancelSignIn: cancelOpenAISignIn,
 };
+
+const accountChangeListeners = new Set<() => void>();
+
+/** Signals retained provider routes that a ChatGPT sign-in or sign-out ran. */
+export function notifyChatGPTAccountChanged(): void {
+  for (const listener of accountChangeListeners) listener();
+}
+
+export function subscribeChatGPTAccountChanges(
+  listener: () => void,
+): () => void {
+  accountChangeListeners.add(listener);
+  return () => {
+    accountChangeListeners.delete(listener);
+  };
+}

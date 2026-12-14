@@ -12,6 +12,7 @@ import { fingerprint, stableJson } from './evidenceUtils';
 import { t } from '../../i18n';
 import type { CalendarRangeSnapshot } from '../../calendar/calendarRangeSnapshot';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
+import type { DailyReportCalendarCheckStatus } from '../../storage/dailyReportInvalidation';
 
 export type ReportCalendarReader = (
   from: string,
@@ -76,6 +77,37 @@ export async function openReportCalendarCandidate(
   }
 }
 
+/** Revalidate a live Calendar snapshot under the single status classification
+ * shared by post-commit checks and strict lookups. */
+export async function revalidateReportCalendarSnapshot(
+  snapshot: CalendarRangeSnapshot,
+  signal?: AbortSignal,
+): Promise<DailyReportCalendarCheckStatus> {
+  let withdrawn = false;
+  let unavailable = false;
+  try {
+    const revalidated = await snapshot.revalidate(
+      signal,
+      () => {
+        unavailable = true;
+      },
+      () => {
+        withdrawn = true;
+      },
+    );
+    if (revalidated && snapshot.isCurrent()) return 'ready';
+    // A store-wide notice after a matching proof cannot prove the range changed.
+    if (revalidated) unavailable = true;
+  } catch {
+    unavailable = true;
+  }
+  return withdrawn
+    ? 'withdrawn'
+    : unavailable || signal?.aborted
+      ? 'unavailable'
+      : 'invalid';
+}
+
 /** Keep a native change listener alive across the caller's asynchronous
  * storage operation, and say why none could be kept. Lost access is
  * `withdrawn`, at the first read or at its revalidation: it ends Calendar
@@ -102,20 +134,10 @@ export async function openReportCalendarGuard(
   const candidate = await openReportCalendarCandidate(binding, read, signal);
   if (candidate.status !== 'ready') return { status: candidate.status };
   const { snapshot } = candidate;
-  let withdrawn = false;
-  try {
-    const current = await snapshot.revalidate(signal, undefined, () => {
-      withdrawn = true;
-    });
-    if (current && snapshot.isCurrent())
-      return { status: 'ready' as const, guard: snapshot };
-  } catch {
-    /* A failed revalidation never authorizes a retained report. */
-  }
+  const status = await revalidateReportCalendarSnapshot(snapshot, signal);
+  if (status === 'ready') return { status: 'ready' as const, guard: snapshot };
   snapshot.dispose();
-  return {
-    status: withdrawn ? ('withdrawn' as const) : ('unavailable' as const),
-  };
+  return { status };
 }
 
 /** Keep a native change listener alive across the caller's asynchronous storage operation. */

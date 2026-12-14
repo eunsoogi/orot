@@ -1,6 +1,7 @@
 import { mergePhotoRows } from './conversationDirectPhotoReplies';
 import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
+import { attachmentArtifactSelection } from './removedAttachmentArtifact';
 
 /** Authored-only history follows the session's physical lifetime even with foreign keys disabled. */
 export async function setupRemovedMaterialQuestion(tx: SqlExecutor) {
@@ -55,6 +56,7 @@ export function conversationRemovalVersion(tables: ReadonlySet<SqlValue>) {
   )
     return 'NULL';
   return `CASE WHEN EXISTS (${authoredSelection('SELECT a.id')})
+    OR EXISTS (${attachmentArtifactSelection('SELECT a.id')})
     THEN json_array(s.id,s.version,s.generation) END`;
 }
 
