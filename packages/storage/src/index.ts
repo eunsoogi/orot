@@ -27,6 +27,7 @@ export {
   insertAbsentDoseEvents,
   insertAbsentHealthObservations,
   listReadableStoredRecords,
+  readStoredRecordsByIds,
 } from './recordPersistence';
 export { createVisitQuestionRecordRepository } from './visitQuestionRecords';
 export { readVisitQuestionRevision } from './visitQuestionRecordValidation';

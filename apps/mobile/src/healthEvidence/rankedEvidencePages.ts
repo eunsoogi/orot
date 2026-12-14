@@ -15,6 +15,7 @@ import {
 } from './localEvidenceQueries';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_PRIORITY_SQL } from './healthOverviewScope';
+import { buildPrunedObservationDiversitySql } from './prunedObservationRankingSql';
 import {
   EVIDENCE_SPAN_MATCH_TEXT,
   medicalDocumentAdmission,
@@ -100,12 +101,25 @@ export async function readRankedEvidencePage(
     kind === 'health_observation'
       ? []
       : terms;
-  const parameters: SqlValue[] = [
-    ...scoreParameters,
-    ...scope.parameters,
-    // The document match filter binds only terms that may admit a document.
-    ...(admission?.parameters ?? []),
-  ];
+  const pruneZeroScore =
+    kind === 'health_observation' &&
+    !cursor &&
+    !browse &&
+    terms.length > 0 &&
+    options.scope?.selection !== 'health_overview';
+  const parameters: SqlValue[] = pruneZeroScore
+    ? [
+        ...scoreParameters,
+        ...scope.parameters,
+        ...scoreParameters,
+        ...scope.parameters,
+      ]
+    : [
+        ...scoreParameters,
+        ...scope.parameters,
+        // The document match filter binds only terms that may admit a document.
+        ...(admission?.parameters ?? []),
+      ];
   // A browse page is read once to fill one tool result; it is never paged.
   if (cursor && browse) throw new RangeError('A document browse is not paged.');
   if (cursor) {
@@ -160,8 +174,13 @@ export async function readRankedEvidencePage(
   // every document's best excerpt (its first page on a tie) precedes any
   // document's second excerpt and a long or date-unknown document is not
   // crowded out by another document's pages.
-  const diversity =
-    kind === 'health_observation' || browse
+  const diversity = pruneZeroScore
+    ? buildPrunedObservationDiversitySql({
+        scoreSql: score,
+        scopeSql: scope.sql,
+        limit,
+      })
+    : kind === 'health_observation' || browse
       ? `WITH scored AS MATERIALIZED (${scored})
         SELECT id, score, sort_time, row_number() OVER (
           PARTITION BY concept ORDER BY score DESC, ${
