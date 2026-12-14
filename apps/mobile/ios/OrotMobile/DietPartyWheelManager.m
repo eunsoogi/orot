@@ -3,7 +3,8 @@
 #import <UIKit/UIKit.h>
 
 @interface DietPartyWheelView
-    : UIView <UIPickerViewDataSource, UIPickerViewDelegate, UIPickerViewAccessibilityDelegate>
+    : UIView <UIPickerViewDataSource, UIPickerViewDelegate, UIPickerViewAccessibilityDelegate,
+              UIGestureRecognizerDelegate>
 @property(nonatomic, copy) NSArray<NSString *> *labels;
 @property(nonatomic, copy) NSString *wheelLabel;
 @property(nonatomic, assign) NSInteger initialIndex;
@@ -15,6 +16,7 @@
 
 @implementation DietPartyWheelView {
     UIPickerView *_picker;
+    UITapGestureRecognizer *_inlineTap;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -24,6 +26,11 @@
         _picker.dataSource = self;
         _picker.delegate = self;
         [self addSubview:_picker];
+        _inlineTap = [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                            action:@selector(cycleInlineSelection:)];
+        _inlineTap.delegate = self;
+        _inlineTap.enabled = NO;
+        [self addGestureRecognizer:_inlineTap];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(contentSizeChanged:)
                                                    name:UIContentSizeCategoryDidChangeNotification
@@ -54,8 +61,30 @@
         return;
     }
     _inlineDisplay = inlineDisplay;
+    _inlineTap.enabled = inlineDisplay;
     [_picker reloadAllComponents];
     [self selectInitialRow];
+}
+
+// The clipped inline wheel shows only the current row. A tap anywhere in
+// that suffix explicitly changes units; moving the finger still scrolls UIKit.
+- (void)cycleInlineSelection:(UITapGestureRecognizer *)gesture {
+    NSInteger count = (NSInteger)self.labels.count;
+    if (gesture.state != UIGestureRecognizerStateRecognized || !self.inlineDisplay ||
+        self.window == nil || self.onChangeSelection == nil || count < 2 || _initialIndex < 0 ||
+        _initialIndex >= count) {
+        return;
+    }
+    self.onChangeSelection(@{@"index" : @((_initialIndex + 1) % count)});
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+    shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    // Give this explicit tap precedence only over the picker's own tap. Its
+    // pan recognizers stay independent, as does the full-size party wheel.
+    return gestureRecognizer == _inlineTap &&
+           [otherGestureRecognizer isKindOfClass:UITapGestureRecognizer.class] &&
+           [otherGestureRecognizer.view isDescendantOfView:_picker];
 }
 
 - (UIFontTextStyle)wheelTextStyle {
