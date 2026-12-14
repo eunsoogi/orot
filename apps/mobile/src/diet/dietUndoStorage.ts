@@ -1,4 +1,9 @@
-import { commitMealDeletion, readMeal, undoMealDeletion, type SqlDatabase } from '@orot/storage';
+import {
+  commitMealDeletion,
+  readMeal,
+  undoMealDeletion,
+  type SqlDatabase,
+} from '@orot/storage';
 import type { createSelectedMealDeletion } from './dietSelectedMealDeletion';
 import type { MealPhotoNative } from './mealPhotoNative';
 
@@ -38,12 +43,13 @@ export function createDietUndoStorage(
           throw new Error('Undo storage unavailable');
         requireCurrent();
         let ids: string[] = [];
-        await database.transaction(async (transaction) => {
+        await database.transaction(async transaction => {
           requireCurrent();
           await undoMealDeletion(transaction, mealId);
           const stored = await readMeal(transaction, mealId);
-          if (!stored || stored.deletedAt !== null) throw new Error('Undo meal unavailable');
-          ids = stored.photos.map((photo) => photo.id);
+          if (!stored || stored.deletedAt !== null)
+            throw new Error('Undo meal unavailable');
+          ids = stored.photos.map(photo => photo.id);
           if ((await protection?.confirmAvailable()) === false)
             throw new Error('Undo storage unavailable');
           requireCurrent();

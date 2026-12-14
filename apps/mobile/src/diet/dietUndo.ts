@@ -35,7 +35,9 @@ export function startMealUndo(
   const earlier = session.getState().pendingUndoMealId;
   const previous = offers.get(session);
   if (earlier && earlier !== mealId && !previous?.restoring)
-    (previous?.repository ?? repository).commitDelete(earlier).catch(() => undefined);
+    (previous?.repository ?? repository)
+      .commitDelete(earlier)
+      .catch(() => undefined);
   const offer = { repository, mealId, restoring: false, expired: false };
   offers.set(session, offer);
   session.changed({ ...change, pendingUndoMealId: mealId });
@@ -50,7 +52,10 @@ export function startMealUndo(
 }
 
 function expire(session: DietSession, offer: Offer) {
-  if (offers.get(session) !== offer || session.getState().pendingUndoMealId !== offer.mealId)
+  if (
+    offers.get(session) !== offer ||
+    session.getState().pendingUndoMealId !== offer.mealId
+  )
     return;
   offers.delete(session);
   session.update({ pendingUndoMealId: null });
@@ -64,12 +69,21 @@ export async function undoMealDelete(
 ): Promise<boolean> {
   const { pendingUndoMealId: mealId } = session.getState();
   const offer = offers.get(session);
-  if (!mealId || !offer || offer.mealId !== mealId || offer.repository !== repository) return false;
+  if (
+    !mealId ||
+    !offer ||
+    offer.mealId !== mealId ||
+    offer.repository !== repository
+  )
+    return false;
   if (offer.restoring || offer.expired) return false;
   offer.restoring = true;
   try {
     await repository.undoDelete(mealId);
-    if (offers.get(session) !== offer || session.getState().pendingUndoMealId !== mealId)
+    if (
+      offers.get(session) !== offer ||
+      session.getState().pendingUndoMealId !== mealId
+    )
       return false;
     stopTimer(session);
     offers.delete(session);

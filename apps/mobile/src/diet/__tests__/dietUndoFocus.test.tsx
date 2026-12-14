@@ -189,7 +189,9 @@ test('failed Undo stays retryable only until the original deletion deadline', as
     .mockRejectedValueOnce(new Error('Synthetic write failed'));
   await act(async () => {
     jest.advanceTimersByTime(DIET_UNDO_MS - 1);
-    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(false);
+    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(
+      false,
+    );
   });
   expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   const commit = jest.spyOn(fixture.repository, 'commitDelete');
@@ -211,7 +213,9 @@ test('only the deleting repository can restore the active Undo offer', async () 
   expect(restore).not.toHaveBeenCalled();
   expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   await act(async () => {
-    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(true);
+    expect(await undoMealDelete(fixture.session, fixture.repository)).toBe(
+      true,
+    );
   });
   expect(restore).toHaveBeenCalledTimes(1);
   expect(fixture.session.getState().pendingUndoMealId).toBeNull();
