@@ -91,7 +91,8 @@ export function useRetainedAppointmentList({
     [repository],
   );
   useEffect(() => {
-    if (active && admitted.current !== repository) void reload();
+    if (active && admitted.current !== repository)
+      reload().catch(() => undefined);
   }, [active, repository, reload]);
   useEffect(() => {
     const current = () => live.current.repository === repository;
@@ -100,7 +101,7 @@ export function useRetainedAppointmentList({
       pendingReminder.current = undefined;
       setManualSelectionId(null);
       invalidate();
-      void reload();
+      reload().catch(() => undefined);
     });
     const changed = subscribeAppointmentChanges(source => {
       if (
@@ -112,7 +113,7 @@ export function useRetainedAppointmentList({
       invalidate();
       const write = writes.current.get(repository);
       if (write) write.refresh = true;
-      else if (live.current.active) void reload();
+      else if (live.current.active) reload().catch(() => undefined);
     });
     return () => {
       generation.current += 1;
