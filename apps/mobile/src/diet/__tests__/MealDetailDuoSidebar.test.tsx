@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { pageActionDescriptor } from '../../navigation/navigationActionDescriptor';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { confirmMealDeletion } from '../dietPrompts';
@@ -10,6 +11,7 @@ import {
   pressRail,
   railActions,
   railIds,
+  renderDietPageActions,
   saveDuoMeal,
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
@@ -53,17 +55,49 @@ afterEach(() => {
 });
 
 describe('식사 상세', () => {
-  async function renderDetail(layout: NavigationRootLayout = duo) {
+  async function renderDetail(
+    layout: NavigationRootLayout = duo,
+    renderButtons = false,
+  ) {
     const mealId = await saveDuoMeal(fixture);
     fixture.session.update({ openMealId: mealId });
     await render(
-      <DuoHost fixture={fixture} layout={layout}>
+      <DuoHost
+        fixture={fixture}
+        layout={layout}
+        renderActions={renderButtons ? renderDietPageActions : undefined}
+      >
         <MealDetailRoute actions={fixture.actions} />
       </DuoHost>,
     );
     await screen.findByTestId('diet-meal-photos');
     return mealId;
   }
+
+  test.each(['left', 'right', 'compact'] as const)(
+    '%s uses one hinted delete button and retains the unhinted export',
+    async mode => {
+      const layout: NavigationRootLayout =
+        mode === 'compact'
+          ? { placement: 'bottom', reservedRightWidth: 0 }
+          : { ...duo, railSide: mode };
+      await renderDetail(layout, true);
+      const hint = '확인 창을 연 뒤 이 식사 기록을 삭제해요.';
+      expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
+      expect(pageActionDescriptor(railActions()[1]!, false)).toHaveProperty(
+        'accessibilityHint',
+        hint,
+      );
+      expect(pageActionDescriptor(railActions()[0]!, false)).not.toHaveProperty(
+        'accessibilityHint',
+      );
+      expect(screen.getAllByTestId('diet-meal-delete')).toHaveLength(1);
+      expect(screen.getByTestId('diet-meal-delete')).toHaveProp(
+        'accessibilityHint',
+        hint,
+      );
+    },
+  );
 
   test('Duo docks a destructive bottom-anchored delete and hides the body button', async () => {
     await renderDetail();

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NavigationPageActionButtons } from '../../navigation/NavigationPageActionButtons';
 import { act } from '@testing-library/react-native';
 import {
   NavigationRootLayoutContext,
@@ -26,6 +27,20 @@ export const duo = {
   railRightInset: 12,
   systemBottomInset: 34,
 } as const;
+
+/** Mount the same React fallback buttons that consume the registered page actions. */
+export function renderDietPageActions(
+  actions: readonly NavigationRouteAction[],
+) {
+  return (
+    <NavigationPageActionButtons
+      actions={actions}
+      disabled={false}
+      isDarkAppearance={false}
+      onPress={() => {}}
+    />
+  );
+}
 
 let rail: readonly NavigationRouteAction[] = [];
 
