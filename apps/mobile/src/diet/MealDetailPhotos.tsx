@@ -129,6 +129,7 @@ export function MealDetailPhotos({
                 file,
               );
               const uri = selected ? viewerUri : undefined;
+              const loading = selected && stamp?.status === 'preparing';
               const label = t('diet.photoLabel', {
                 index: pager.page + 1,
                 count: photos.length,
@@ -141,9 +142,14 @@ export function MealDetailPhotos({
                   }
                   accessibilityLabel={label}
                   accessibilityHint={
-                    uri ? t('diet.detail.photoView') : undefined
+                    loading
+                      ? t('diet.photoStampLoading')
+                      : uri
+                        ? t('diet.detail.photoView')
+                        : undefined
                   }
                   accessibilityRole={uri ? 'button' : 'image'}
+                  accessibilityState={loading ? { busy: true } : undefined}
                   accessibilityActions={
                     photos.length > 1
                       ? [
@@ -179,6 +185,7 @@ export function MealDetailPhotos({
                       files={file}
                       variant="display"
                       resizeMode="cover"
+                      animateLoading={selected}
                       stamp={stamp}
                       style={StyleSheet.absoluteFill}
                       testID={`diet-meal-photo-${photo.id}${file ? '-display' : ''}`}

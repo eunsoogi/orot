@@ -1,4 +1,4 @@
-import { useRef, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -89,6 +89,7 @@ export function MealCard({
     mediaCurrent,
     stampCurrent !== undefined,
   );
+  const [photoLoading, setPhotoLoading] = useState(false);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const totals = mealNutritionTotals(meal.menuItems);
@@ -135,15 +136,17 @@ export function MealCard({
       }
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityRole="button"
+      accessibilityHint={photoLoading ? t('diet.photoStampLoading') : undefined}
       disabled={cardDisabled}
       accessibilityState={
         selection
           ? {
               selected: selection.selected,
+              busy: photoLoading,
               disabled: cardDisabled,
             }
-          : disabled
-            ? { disabled: true }
+          : disabled || photoLoading
+            ? { disabled, busy: photoLoading }
             : undefined
       }
       accessibilityValue={
@@ -207,6 +210,7 @@ export function MealCard({
         selected={selection?.selected}
         current={stampCurrent ?? mediaCurrent}
         onDragStart={mediaDragStart}
+        onPhotoLoading={setPhotoLoading}
       />
       <View style={styles.body}>
         <View style={[styles.titleRow, styles.exportTitleReserve]}>

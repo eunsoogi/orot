@@ -5,7 +5,7 @@ import type { MealPhotoStampResult } from './mealPhotoNative';
 import { mealPhotoStampKey } from './mealPhotoStamps';
 import { hasMealPhotoStamps } from './stampedDietRepository';
 
-/** How long making stamped copies may take before the detail shows "시각 표시 준비 중". */
+/** How long making stamped copies may take before reporting a slow stamp attempt. */
 export const STAMP_PREPARING_DELAY_MS = 300;
 
 export interface MealPhotoStamps {
