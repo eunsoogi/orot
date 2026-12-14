@@ -8,7 +8,7 @@ struct DateSelectionSheetRail: Equatable {
 
     let side: Side
     let laneWidth: CGFloat
-    let edge: CGFloat
+    let railRightInset: CGFloat
     let top: CGFloat
     let bottom: CGFloat
     let windowWidth: CGFloat
@@ -22,15 +22,15 @@ struct DateSelectionSheetRail: Equatable {
             return CGFloat(value)
         }
         guard let name = payload?["side"] as? String, let side = Side(rawValue: name),
-              let laneWidth = measurement("laneWidth"), let edge = measurement("edge"),
+              let laneWidth = measurement("laneWidth"), let railRightInset = measurement("railRightInset"),
               let top = measurement("top"), let bottom = measurement("bottom"),
               let windowWidth = measurement("windowWidth"), let windowHeight = measurement("windowHeight"),
               laneWidth > 0, laneWidth < windowWidth,
-              edge < laneWidth, top + bottom < windowHeight
+              railRightInset < laneWidth, top + bottom < windowHeight
         else { return nil }
         self.side = side
         self.laneWidth = laneWidth
-        self.edge = edge
+        self.railRightInset = railRightInset
         self.top = top
         self.bottom = bottom
         self.windowWidth = windowWidth
@@ -38,28 +38,28 @@ struct DateSelectionSheetRail: Equatable {
     }
 }
 
-/// Keeps one pair of native Glass controls in the calendar's current UIKit owner.
+/// Uses the same native window-owned page capsule as route actions. The
+/// date sheet controls presentation and validation, not rail centering.
 final class DateSelectionSheetActionHost: UIView {
     private struct Placement: Equatable {
         let side: DateSelectionSheetRail.Side
-        let edge: CGFloat
+        let inset: CGFloat
         let top: CGFloat
+        let bottom: CGFloat
+        let availableHeight: CGFloat
         let reserved: CGFloat
     }
 
     private static let grabberClearance: CGFloat = 16
     private static let calendarMinimumWidth: CGFloat = 7 * 44 + 12
     private static let controlSize = NavigationRootGlassBar.exteriorWidth
-    private static let actionGap: CGFloat = 12
-    private let actions = UIStackView()
+    private let actions = NavigationGlassSurfaceView(frame: .zero)
     private var placement: Placement?
     private var bodyLeft: NSLayoutConstraint?
     private var bodyRight: NSLayoutConstraint?
-    private var railLeft: NSLayoutConstraint?
-    private var railRight: NSLayoutConstraint?
-    private var railTop: NSLayoutConstraint?
     private var railBodyTop: NSLayoutConstraint?
     private var compactConstraints: [NSLayoutConstraint] = []
+    private var surfaceRailConstraints: [NSLayoutConstraint] = []
     var rail: DateSelectionSheetRail? {
         didSet { setNeedsLayout() }
     }
@@ -80,30 +80,45 @@ final class DateSelectionSheetActionHost: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
-        actions.axis = .horizontal
-        actions.spacing = Self.actionGap
+        actions.isPageDock = true
         actions.translatesAutoresizingMaskIntoConstraints = false
+        actions.onAction = { event in
+            switch (event as NSDictionary?)?["id"] as? String {
+            case "page:date-selection-cancel": cancel()
+            case "page:date-selection-done": done()
+            default: break
+            }
+        }
+        actions.actions = [
+            Self.action(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false),
+            Self.action(id: "done", label: copy.done, symbol: "checkmark", primary: true),
+        ] as NSArray
         addSubview(actions)
-        addAction(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false, perform: cancel)
-        addAction(id: "done", label: copy.done, symbol: "checkmark", primary: true, perform: done)
 
         let safe = safeAreaLayoutGuide
         let left = stack.leftAnchor.constraint(equalTo: safe.leftAnchor)
         let right = stack.rightAnchor.constraint(equalTo: safe.rightAnchor)
         bodyLeft = left
         bodyRight = right
-        railLeft = actions.leftAnchor.constraint(equalTo: leftAnchor)
-        railRight = actions.rightAnchor.constraint(equalTo: rightAnchor)
-        railTop = actions.topAnchor.constraint(equalTo: topAnchor)
         railBodyTop = stack.topAnchor.constraint(equalTo: safe.topAnchor, constant: Self.grabberClearance)
         compactConstraints = [
-            actions.rightAnchor.constraint(equalTo: safe.rightAnchor, constant: -Self.actionGap),
+            actions.rightAnchor.constraint(equalTo: safe.rightAnchor, constant: -actions.innerActions.spacing),
             actions.topAnchor.constraint(equalTo: safe.topAnchor, constant: Self.grabberClearance),
-            stack.topAnchor.constraint(equalTo: actions.bottomAnchor, constant: Self.actionGap),
+            // Two circular page actions, the native flexible spacer, and the page dock's 2pt outer insets.
+            actions.widthAnchor.constraint(equalToConstant: 2 * Self.controlSize + 2 * actions.innerActions.spacing + 4),
+            actions.heightAnchor.constraint(equalToConstant: Self.controlSize),
+            stack.topAnchor.constraint(equalTo: actions.bottomAnchor, constant: actions.innerActions.spacing),
+        ]
+        // The canonical portal may only move controls when this modal itself owns
+        // a full-size window region. Its local surface consumes only control hits.
+        surfaceRailConstraints = [
+            actions.leftAnchor.constraint(equalTo: leftAnchor),
+            actions.rightAnchor.constraint(equalTo: rightAnchor),
+            actions.topAnchor.constraint(equalTo: topAnchor),
+            actions.bottomAnchor.constraint(equalTo: bottomAnchor),
         ]
         NSLayoutConstraint.activate([
-            left, right,
-            stack.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            left, right, stack.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
         ] + compactConstraints)
     }
 
@@ -111,17 +126,12 @@ final class DateSelectionSheetActionHost: UIView {
         nil
     }
 
-    private func addAction(
-        id: String, label: String, symbol: String, primary: Bool, perform: @escaping () -> Void,
-    ) {
-        guard let action = NavigationActionDescriptor([
+    private static func action(id: String, label: String, symbol: String, primary: Bool) -> [String: Any] {
+        [
             "id": "page:date-selection-\(id)", "label": label,
             "accessibilityLabel": label, "testID": "date-selection-\(id)",
-            "systemImageName": symbol, "primary": primary,
-        ]) else { return }
-        let button = NavigationGlassButton.make(for: action) { _ in perform() }
-        actions.addArrangedSubview(button)
-        button.widthAnchor.constraint(equalToConstant: Self.controlSize).isActive = true
+            "systemImageName": symbol, "primary": primary, "railAnchor": "top",
+        ]
     }
 
     override func didMoveToWindow() {
@@ -139,32 +149,25 @@ final class DateSelectionSheetActionHost: UIView {
         let next = measuredPlacement()
         guard next != placement else { return }
         placement = next
-        NSLayoutConstraint.deactivate(compactConstraints)
-        railLeft?.isActive = false
-        railRight?.isActive = false
-        railTop?.isActive = false
+        NSLayoutConstraint.deactivate(compactConstraints + surfaceRailConstraints)
         railBodyTop?.isActive = false
-
-        actions.axis = next == nil ? .horizontal : .vertical
         bodyLeft?.constant = next?.side == .left ? next?.reserved ?? 0 : 0
         bodyRight?.constant = next?.side == .right ? -(next?.reserved ?? 0) : 0
         if let next {
-            railTop?.constant = next.top
-            railTop?.isActive = true
             railBodyTop?.isActive = true
-            if next.side == .left {
-                railLeft?.constant = next.edge
-                railLeft?.isActive = true
-            } else {
-                railRight?.constant = -next.edge
-                railRight?.isActive = true
-            }
+            NSLayoutConstraint.activate(surfaceRailConstraints)
+            actions.railRightInset = next.inset
+            actions.railTopInset = next.top
+            actions.railBottomInset = next.bottom
+            actions.railAvailableHeight = next.availableHeight
+            actions.layoutMode = next.side.rawValue
         } else {
+            actions.layoutMode = "bottom"
             NSLayoutConstraint.activate(compactConstraints)
         }
     }
 
-    /// Choose the UIKit style once. The mounted host still has to prove its physical edges.
+    /// Choose the UIKit style once. The mounted owner still has to prove the full physical viewport.
     static func canPresentOnPhysicalRail(_ rail: DateSelectionSheetRail?, in window: UIWindow) -> Bool {
         guard let rail else { return false }
         return measuredPlacement(
@@ -189,18 +192,23 @@ final class DateSelectionSheetActionHost: UIView {
               abs(windowFrame.height - rail.windowHeight) <= 1,
               abs(hostFrame.minX - windowFrame.minX) <= 1,
               abs(hostFrame.maxX - windowFrame.maxX) <= 1,
-              rail.edge + controlSize <= rail.laneWidth + 1
+              abs(hostFrame.minY - windowFrame.minY) <= 1,
+              abs(hostFrame.maxY - windowFrame.maxY) <= 1,
+              rail.railRightInset + controlSize <= rail.laneWidth + 1
         else { return nil }
 
-        // The shared geometry already validates the rail segment. UIKit's
-        // content safe area sizes the calendar, not the physical rail itself.
         let safeEdge = rail.side == .left ? safe.minX - hostBounds.minX : hostBounds.maxX - safe.maxX
         let reserved = max(0, rail.laneWidth - safeEdge)
-        let top = max(hostBounds.minY, safe.minY, windowFrame.minY + rail.top - hostFrame.minY + hostBounds.minY)
-        let bottom = min(safe.maxY, windowFrame.maxY - rail.bottom - hostFrame.minY + hostBounds.minY)
+        let top = max(rail.top, safe.minY - hostBounds.minY)
+        let bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        // The shared vertical stack has a spacer after the two pinned controls.
+        let required = 2 * controlSize + 24
         guard safe.width - reserved >= calendarMinimumWidth,
-              bottom - top >= 2 * controlSize + actionGap
+              windowFrame.height - top - bottom >= required
         else { return nil }
-        return Placement(side: rail.side, edge: rail.edge, top: top - hostBounds.minY, reserved: reserved)
+        return Placement(
+            side: rail.side, inset: rail.railRightInset, top: top, bottom: bottom,
+            availableHeight: windowFrame.height, reserved: reserved,
+        )
     }
 }

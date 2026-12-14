@@ -38,7 +38,7 @@ interface NativeDateSelectionRequest extends DateSelectionRequest {
   readonly rail: {
     readonly side: 'left' | 'right';
     readonly laneWidth: number;
-    readonly edge: number;
+    readonly railRightInset: number;
     readonly top: number;
     readonly bottom: number;
     readonly windowWidth: number;
@@ -94,11 +94,8 @@ export function DateSelectionSheet({
           ? {
               side,
               laneWidth: lane.laneWidth,
-              // The root inset starts at the lane's left side on both rails.
-              edge:
-                side === 'left'
-                  ? layout.railRightInset
-                  : lane.laneWidth - lane.width - layout.railRightInset,
+              // The native page capsule consumes the same inset as the app rail.
+              railRightInset: layout.railRightInset,
               top: layout.railTopInset,
               bottom: layout.railBottomInset,
               windowWidth: geometry.windowBounds.width,
