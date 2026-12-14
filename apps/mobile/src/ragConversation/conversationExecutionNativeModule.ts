@@ -3,7 +3,11 @@ import { optionalNativeModule } from '../native/requireNativeModule';
 
 type NativeExecution = {
   openOrdinaryLocalText?(correlation: string): Promise<unknown>;
-  runOrdinaryLocalText?(correlation: string, token: string, text: string): Promise<unknown>;
+  runOrdinaryLocalText?(
+    correlation: string,
+    token: string,
+    text: string,
+  ): Promise<unknown>;
   cancelOrdinaryLocalText?(correlation: string): void;
   ordinaryStockFallbackAllowed?(): Promise<boolean>;
   retireOrdinaryLocalModel?(overrideCommitted: boolean): Promise<void>;
@@ -17,7 +21,9 @@ type NativeExecution = {
   answered?(requestId: string): void;
   reportStatus?(
     requestId: string,
-    stage: import('./conversationBackgroundStatus').ConversationBackgroundStage | 'answered',
+    stage:
+      | import('./conversationBackgroundStatus').ConversationBackgroundStage
+      | 'answered',
   ): void;
   committed?(requestId: string): void;
   isActive(requestId: string): Promise<boolean>;
@@ -35,7 +41,8 @@ export function optionalConversationExecutionModule() {
 // Existing native ordinary selection is a veto only; stock still authorizes its own send.
 export function observeOrdinaryStockAttachment() {
   const bridge = optionalConversationExecutionModule();
-  if (!bridge?.openOrdinaryLocalText && !bridge?.ordinaryStockFallbackAllowed) return undefined;
+  if (!bridge?.openOrdinaryLocalText && !bridge?.ordinaryStockFallbackAllowed)
+    return undefined;
   const controller = new AbortController();
   const stop = () => controller.abort();
   let observe: { remove(): void } | undefined;
@@ -77,12 +84,12 @@ export function runWithOrdinaryStockAttachment(
 ) {
   const fence = onUnsupported ? observeOrdinaryStockAttachment() : undefined;
   if (!fence) {
-    if (current()) void run();
+    if (current()) Promise.resolve(run()).catch(() => {});
     return;
   }
-  void fence
+  fence
     .allowed()
-    .then((allowed) => {
+    .then(allowed => {
       if (!current()) return;
       if (!allowed || fence.signal.aborted) {
         onUnsupported?.();
