@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { prepareDietDayOffer, recordDietDayOwner } from '../dietDayHandoff';
 import type { DietRepository } from '../dietRepository';
@@ -23,9 +23,9 @@ test('an adopted day survives ordinary inactivity but not protected-data loss', 
     recover: jest.fn(async () => undefined),
   } as unknown as DietRepository;
   const original = AppState.currentState;
-  const listeners = new Set<(state: typeof original) => void>();
+  const listeners = new Set<(state: AppStateStatus) => void>();
   const protectionLoss = new Set<() => void>();
-  const phase = (state: typeof original) => {
+  const phase = (state: AppStateStatus) => {
     AppState.currentState = state;
     for (const listener of [...listeners]) listener(state);
   };
