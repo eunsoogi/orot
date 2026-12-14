@@ -1,6 +1,10 @@
 import { stableJson } from '../evidenceUtils';
 import { observedRecordAnswerPolicy } from '../../../agent/execution/observedRecordAnswerPolicy';
-import { recordFirstResponsePrompt } from '../../../agent/execution/recordFirstResponsePrompt';
+import {
+  historicalRecordFirstResponsePrompt,
+  recordFirstResponsePrompt,
+} from '../../../agent/execution/recordFirstResponsePrompt';
+import { freshConversationTask } from '../../../ragConversation/freshConversationTask';
 import { restoreConversationTask } from '../../../ragConversation/conversationTaskVersions';
 import { ragConversationTask } from '../../../ragConversation/task';
 import { input } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -52,13 +56,16 @@ test('new Chat and actual Daily request share a record-first system prompt witho
     facts: [{ text: fact, role: 'evidence' }],
     allowAnalysis: false,
   });
-  const historicalPrompt = `${recordFirstResponsePrompt} ${old.systemPrompt}`;
+  const historicalPrompt = `${historicalRecordFirstResponsePrompt} ${old.systemPrompt}`;
   const beforeObservedRecords = restoreConversationTask({
     taskType: ragConversationTask.taskType,
     taskVersion: '69',
   })!;
   expect(beforeObservedRecords.systemPrompt).toBe(historicalPrompt);
-  const currentPrompt = ragConversationTask.systemPrompt;
+  const currentPrompt = freshConversationTask.systemPrompt;
+  expect(restoreConversationTask(freshConversationTask)).toBe(
+    freshConversationTask,
+  );
   expect(currentPrompt.startsWith(recordFirstResponsePrompt)).toBe(true);
   expect(currentPrompt).toContain(observedRecordAnswerPolicy);
   expect(currentPrompt).not.toContain(
@@ -77,10 +84,10 @@ test('new Chat and actual Daily request share a record-first system prompt witho
   ).toContain('answerTemplate');
   expect(
     JSON.stringify(
-      ragConversationTask.createMessages(sameTitleWithoutAppChoice),
+      freshConversationTask.createMessages(sameTitleWithoutAppChoice),
     ),
   ).not.toContain('answerTemplate');
-  expect(JSON.stringify(ragConversationTask.createMessages(input))).toContain(
+  expect(JSON.stringify(freshConversationTask.createMessages(input))).toContain(
     'answerTemplate',
   );
   const v18 = restoreConversationTask({
@@ -99,13 +106,15 @@ test('new Chat and actual Daily request share a record-first system prompt witho
   })!;
   expect(v18.createMessages).toBe(beforePossibilityRelevance.createMessages);
   // Compare wire messages rather than function identity after the routed wrapper.
-  expect(ragConversationTask.createMessages(routine)).toEqual(
+  expect(freshConversationTask.createMessages(routine)).toEqual(
     beforePossibilityRelevance.createMessages(routine),
   );
-  expect(ragConversationTask.createMessages(sameTitleWithoutAppChoice)).toEqual(
+  expect(
+    freshConversationTask.createMessages(sameTitleWithoutAppChoice),
+  ).toEqual(
     beforePossibilityRelevance.createMessages(sameTitleWithoutAppChoice),
   );
-  expect(JSON.stringify(ragConversationTask.createMessages(input))).toContain(
+  expect(JSON.stringify(freshConversationTask.createMessages(input))).toContain(
     'reportRelevance',
   );
   expect(
@@ -115,7 +124,7 @@ test('new Chat and actual Daily request share a record-first system prompt witho
     'rememberCurrentStatement',
   );
   expect(
-    ragConversationTask.createResultSchema?.(routine)?.properties,
+    freshConversationTask.createResultSchema?.(routine)?.properties,
   ).toHaveProperty('rememberCurrentStatement');
   expect(recordFirstResponsePrompt).toContain('why these observations matter');
   expect(recordFirstResponsePrompt).toContain('concrete, feasible next step');
