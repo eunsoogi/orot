@@ -1,5 +1,6 @@
-import { IOS_LIBRARY_PATH, open } from '@op-engineering/op-sqlite';
+import { IOS_LIBRARY_PATH, open, type DB } from '@op-engineering/op-sqlite';
 import { AppState } from 'react-native';
+import { overviewShortCommitLock } from '../testSupport/overviewShortCommitLock';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
 import {
   fixture,
@@ -208,3 +209,36 @@ test('a held chart publishes its committed snapshot once while a shared-connecti
   expect(f.events.join(',')).toBe('begin,settled,close,publish');
   expect(publish).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  ['ordinary', true],
+  ['committed', true],
+  ['ordinary', false],
+] as const)(
+  '%s protected chart reads only once with a SQLite commit lock (release=%s)',
+  async (mode, releaseDuringRead) => {
+    const f = fixture();
+    const locked = await overviewShortCommitLock(releaseDuringRead);
+    const publish = jest.fn();
+    jest.mocked(open).mockReturnValue({
+      ...locked.handle,
+      closeOwnedPhysical: locked.close,
+    } as unknown as DB);
+    try {
+      const read = mode === 'ordinary' ? f.read : f.read.readCommitted;
+      const snapshot = read(new Date(), new AbortController().signal, publish);
+      if (releaseDuringRead) {
+        await expect(snapshot).resolves.toBe('published');
+        expect(publish).toHaveBeenCalledTimes(1);
+      } else {
+        await expect(snapshot).rejects.toThrow(
+          'Protected Overview read unavailable.',
+        );
+        expect(publish).not.toHaveBeenCalled();
+      }
+      locked.verifySingleWait();
+    } finally {
+      await locked.finish();
+    }
+  },
+);
