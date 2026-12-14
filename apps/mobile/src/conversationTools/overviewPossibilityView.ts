@@ -1,3 +1,9 @@
+import {
+  parseArtifactView,
+  artifactViewCoverage,
+  registerConversationArtifactView,
+  rejectsGeneratedArtifactViewRequest,
+} from './artifactViewBuilder';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import { prepareOverviewPossibilityToolSource } from './overviewPossibilityToolSource';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -39,22 +45,9 @@ export function withOverviewPossibilityView(
       ? existing.enum
       : [];
 
-  const parseInput: EvidenceSearchTool['parseInput'] = value => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      !('view' in value) ||
-      value.view !== view
-    )
-      return base.parseInput(value);
-    if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
-      return undefined;
-    const plain = base.parseInput({
-      query: 'query' in value ? value.query : undefined,
-    });
-    return plain ? { ...plain, view } : undefined;
-  };
+  const parseInput = parseArtifactView(base, candidate =>
+    candidate === view ? view : undefined,
+  );
   return {
     ...base,
     description:
@@ -74,34 +67,17 @@ export function withOverviewPossibilityView(
         !request.signal.aborted &&
         input.current() &&
         request.operationRunId === input.operationRunId;
-      const batch = (items: EvidenceBatch['items']): EvidenceBatch => ({
-        items,
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: items.length ? [] : ['overview_possibility_unavailable'],
-            truncated: false,
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-            // Reported to the model, but never blocks an answer from other evidence.
-            ...(items.length ? {} : { unavailable: true as const }),
-          },
-        ],
-        conflicts: [],
-      });
+      const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
+        artifactViewCoverage(
+          items,
+          'generated_artifact',
+          request.resultLimit,
+          'overview_possibility_unavailable',
+        );
       if (
         !current() ||
         !parseInput(request.input) ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
-        !Number.isSafeInteger(request.resultLimit) ||
-        request.resultLimit < 1 ||
-        request.resultLimit > 8 ||
-        (request.executionLimits !== 'unbounded' &&
-          (!Number.isSafeInteger(request.maxPayloadBytes) ||
-            request.maxPayloadBytes < 2048))
+        rejectsGeneratedArtifactViewRequest(request)
       )
         return batch([]);
       const prepared = await read({
@@ -141,46 +117,13 @@ export function withOverviewPossibilityView(
       )
         return batch([]);
       return batch([
-        input.registry.add({
-          reference: {
-            sourceKind: 'generated_artifact',
-            sourceId: metadata.id,
-            evidenceId: metadata.id,
-            sourceRevision: metadata.revision,
-            evidenceRevision: metadata.revision,
-            locator: {
-              kind: 'generated_artifact',
-              type: 'conversation_turn',
-              view,
-            },
-            effectiveTime: null,
-            reviewState: 'unreviewed',
-          },
-          content: prepared.content,
-          async readSource(signal) {
-            if (!(await prepared.revalidate(signal)))
-              return { status: 'changed' };
-            const fresh = await discovery.read(metadata.id, signal);
-            if (
-              !fresh ||
-              fresh.metadata.revision !== metadata.revision ||
-              fresh.sourceStatus !== 'current' ||
-              !(await prepared.revalidate(signal))
-            )
-              return { status: 'changed' };
-            return {
-              status: 'available',
-              document: {
-                sourceKind: 'generated_artifact',
-                metadata: fresh.metadata,
-                conversation: fresh.content,
-                sources: fresh.sources,
-                sourceStatus: fresh.sourceStatus,
-              },
-            };
-          },
-          validate: prepared.revalidate,
-        }),
+        registerConversationArtifactView(
+          input.registry,
+          metadata,
+          view,
+          prepared,
+          discovery,
+        ),
       ]);
     },
   };
