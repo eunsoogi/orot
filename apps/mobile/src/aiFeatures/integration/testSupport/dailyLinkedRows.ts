@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
@@ -124,4 +124,18 @@ export async function prepareLinkedRows(database: SqlDatabase) {
     await research.currentGeneration(),
   );
   return { memory, memories, conversations };
+}
+
+export const linkedWorkoutId = 'synthetic-linked-denial-workout';
+/** Overlaps the seeded heart reading without adding any linked source. */
+export function seedLinkedWorkout(database: SqlDatabase) {
+  return createRecordRepository(database).put('health_observation', {
+    ...reportObservation,
+    id: linkedWorkoutId,
+    concept: 'workout_duration',
+    effectiveAt: '2035-01-01T00:45:00Z',
+    endedAt: '2035-01-01T01:15:00Z',
+    value: { kind: 'quantity', amount: 30, unit: 'min' },
+    workout: { activityType: 37, activityName: 'running' },
+  });
 }
