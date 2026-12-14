@@ -39,6 +39,10 @@ jest.mock('../localMealFoodSearch', () => ({
   searchLocalMealFoods: jest.fn(),
 }));
 
+jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
+  useAssistantAppearance: () => ({ value: { name: '보라' } }),
+}));
+
 const native =
   jest.requireActual<typeof import('react-native')>('react-native');
 
@@ -142,9 +146,13 @@ test.each([
       expect(
         within(primary).getByTestId('diet-meal-food-search'),
       ).toHaveAccessibleName('음식 검색');
+      const analysisButton = within(primary).getByRole('button', {
+        name: '보라가 사진을 분석해요',
+      });
+      expect(analysisButton).toHaveProp('testID', 'diet-meal-ai-menu');
       expect(
-        within(primary).getByTestId('diet-meal-ai-menu'),
-      ).toHaveAccessibleName('사진으로 AI 분석');
+        within(analysisButton).getByText('보라가 사진을 분석해요'),
+      ).toBeVisible();
       expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
       expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
       expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
@@ -202,11 +210,11 @@ test.each([
         within(surface).getByTestId('diet-food-search-close'),
       ).toBeEnabled();
       expect(
-        within(surface).getByRole('header', { name: t('diet.food.search') }),
-      ).toBeVisible();
-      expect(
-        within(search).getByTestId('diet-food-search-input'),
-      ).toBeEnabled();
+        within(surface).queryByRole('header', { name: t('diet.food.search') }),
+      ).toBeNull();
+      const input = within(search).getByTestId('diet-food-search-input');
+      expect(input).toBeEnabled();
+      expect(input).toHaveAccessibleName(t('diet.food.search'));
       await fireEvent.changeText(
         within(search).getByTestId('diet-food-search-input'),
         '합성 메뉴',

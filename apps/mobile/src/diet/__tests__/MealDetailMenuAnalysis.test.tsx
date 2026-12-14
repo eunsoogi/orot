@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { mealIdsFor } from '../dietRegistration';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -26,6 +27,10 @@ jest.mock('../../navigation', () => ({
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
+}));
+
+jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
+  useAssistantAppearance: () => ({ value: { name: '별' } }),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
@@ -110,8 +115,11 @@ test('saved menus keep the stored AI name without displaying its source', async 
 
 test('the find button opens the analysis above the detail', async () => {
   const analysis = await renderDetail(passedGate('consent_required'));
-  const button = await screen.findByTestId('diet-meal-ai-menu');
-  expect(button).toHaveAccessibleName('사진으로 AI 분석');
+  const button = await screen.findByRole('button', {
+    name: '별이 사진을 분석해요',
+  });
+  expect(button).toHaveProp('testID', 'diet-meal-ai-menu');
+  expect(within(button).getByText('별이 사진을 분석해요')).toBeVisible();
   await fireEvent.press(button);
   await waitFor(() =>
     expect(fixture.actions.push).toHaveBeenCalledWith('diet-menu-analysis'),
