@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type { DatabaseFileState } from '@orot/storage';
 
 export type DatabaseKeyMigrationResult =
@@ -12,8 +12,9 @@ interface BackupMigrationNativeModule {
 }
 
 function nativeModule(): BackupMigrationNativeModule {
-  const module = NativeModules.BackupMigrationModule as
-    BackupMigrationNativeModule | undefined;
+  const module = optionalNativeModule<BackupMigrationNativeModule>(
+    'BackupMigrationModule',
+  );
   if (!module) {
     throw new Error('The native backup preparation module is unavailable.');
   }

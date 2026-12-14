@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type {
   NativeSpeechTranscriptionBridge,
   NativeSpeechTranscriptionRequest,
@@ -19,8 +19,9 @@ interface NativeSpeechModule {
 }
 
 function requireNativeModule(): NativeSpeechModule {
-  const module = NativeModules.SpeechTranscriptionModule as
-    NativeSpeechModule | undefined;
+  const module = optionalNativeModule<NativeSpeechModule>(
+    'SpeechTranscriptionModule',
+  );
   if (!module) {
     // A missing build registration must surface distinctly instead of looking like unsupported hardware.
     const error = new Error(

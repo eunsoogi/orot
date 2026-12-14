@@ -1,6 +1,7 @@
+import { optionalICloudBackupModule } from './iCloudBackupNativeModule';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { AppState, NativeEventEmitter } from 'react-native';
 import { t } from '../i18n';
 import {
   readICloudBackupAccountState,
@@ -9,18 +10,9 @@ import {
 import {
   createICloudBackupController,
   type ICloudBackupController,
-  type ICloudBackupSchedulingNative,
   type ICloudBackupSnapshot,
 } from './iCloudBackupController';
 import type { ICloudBackupNoticeCause } from './iCloudBackupStatus';
-
-type ICloudBackupEventModule = ICloudBackupSchedulingNative & {
-  addListener(eventType: string): void;
-  removeListeners(count: number): void;
-};
-
-const nativeModule = () =>
-  NativeModules.ICloudBackupModule as ICloudBackupEventModule | undefined;
 
 /** Notice copy: never health data or record content (design §1-A). */
 export function iCloudBackupNoticeCopy(cause: ICloudBackupNoticeCause) {
@@ -40,7 +32,7 @@ let shared: ICloudBackupController | undefined;
 /** The app's one backup controller. */
 export function iCloudBackupController(): ICloudBackupController {
   shared ??= createICloudBackupController({
-    native: nativeModule(),
+    native: optionalICloudBackupModule(),
     availability: () => readICloudBackupAvailability(),
     accountState: () => readICloudBackupAccountState(),
     // Loaded on first run: the runner opens the database file, which
@@ -79,7 +71,7 @@ export function useICloudBackup(active: boolean): void {
         controller.leave().catch(() => undefined);
       previous = next;
     });
-    const module = nativeModule();
+    const module = optionalICloudBackupModule();
     const task = module
       ? new NativeEventEmitter(module).addListener(
           'backgroundTask',

@@ -4,6 +4,8 @@ import { workflowUnavailableDiagnostic } from './workflowUnavailableDiagnostic';
 import { staleEvidenceDiagnostic } from './staleEvidenceDiagnostic';
 import { NativeModules } from 'react-native';
 
+import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
+
 import type { Feature, Stage, Outcome } from './diagnosticTypes';
 
 type ProviderDiagnosticsBridge = {
@@ -47,7 +49,7 @@ export function readProviderDiagnosticsBridge(
     const bridge = readBridge();
     if (!bridge) return;
     if (scope === 'coldOverview') {
-      const manager = NativeModules.SettingsManager;
+      const manager = optionalSettingsManagerModule();
       const settings = manager?.settings ?? manager?.getConstants?.().settings;
       return settings?.OROT_COLD_OVERVIEW_TRACE === 'enabled' &&
         typeof bridge.report === 'function'
