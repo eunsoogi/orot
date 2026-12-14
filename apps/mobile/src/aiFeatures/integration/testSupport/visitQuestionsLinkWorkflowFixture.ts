@@ -136,7 +136,7 @@ export async function runVisitLinkWorkflow(
     history: emptyHistory,
     observer: {
       inputOrigin: 'composer',
-      retentionSession: { id: 'session-1', version: 0 },
+      retentionSession: { id: 'selected', version: 0 },
       confirmHistorySave,
       expectedConversationModel: { ...selection, isCurrent: () => true },
       templateProposalOwner: {
@@ -148,7 +148,7 @@ export async function runVisitLinkWorkflow(
       visitQuestionsBookmark: {
         artifactId,
         displayed,
-        lease: { id: 'session-1', version: 0 },
+        lease: { id: 'selected', version: 0 },
         current: () => true,
         confirmProtected: async () => {
           protectCalls++;

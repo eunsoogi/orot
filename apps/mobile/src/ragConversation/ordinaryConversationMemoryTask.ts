@@ -121,9 +121,9 @@ export function beginOrdinaryConversationMemoryTask(
       try {
         unwatch = owner.watch(discard);
       } catch {
-        return void discard();
+        return discard();
       }
-      if (!active) return void discard();
+      if (!active) return discard();
       return createOrdinaryMemorySidecar({
         question,
         runId,
@@ -214,8 +214,10 @@ export function beginOrdinaryConversationMemoryTask(
       finishing = true;
       const exact = source;
       source = undefined;
-      if (!exact || !proposed || !current() || !ownerCurrent())
-        return (void discard(), false);
+      if (!exact || !proposed || !current() || !ownerCurrent()) {
+        discard();
+        return false;
+      }
       proposed = false;
       try {
         if (!selectedScope) return false;

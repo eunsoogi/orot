@@ -1,5 +1,6 @@
 import '../testSupport/activeMemorySettings';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -102,7 +103,7 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
     ).toBeUndefined();
 
     // Disclosure alert explains scope without writing Keychain.
-    fireEvent.press(screen.getByTestId(`${visitId}-info`));
+    await fireEvent.press(screen.getByTestId(`${visitId}-info`));
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(h.write).not.toHaveBeenCalled();
 
@@ -131,7 +132,7 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
     ).toBeUndefined();
 
     // Reopen preserves ON state.
-    view.unmount();
+    await view.unmount();
     const reopened = await render(<SettingsMemoryRoute ownership={owner} />);
     const toggle2 = await screen.findByTestId(`${visitId}-toggle`);
     expect(toggle2).toHaveProp('value', true);
@@ -148,7 +149,7 @@ test('default-off, disclosure alert, device-only write, scope isolation, reopen,
     expect(
       await visitQuestionsLinkMemoryDeviceOwner.captureAdmission(),
     ).toBeUndefined();
-    reopened.unmount();
+    await reopened.unmount();
   } finally {
     alertSpy.mockRestore();
     h.fixture.close();
@@ -205,23 +206,23 @@ test('Keychain revoke error still clears SQLite, foreign device fails closed, an
     expect(
       await visitQuestionsLinkMemoryDeviceOwner.captureAdmission(),
     ).toBeUndefined();
-    view.unmount();
+    await view.unmount();
 
     // Route-owner change during enable cancels without authorizing.
     h.keychain.clear();
     const view2 = await render(<SettingsMemoryRoute ownership={owner} />);
     const toggle2 = await screen.findByTestId(`${visitId}-toggle`);
     const release = h.deferWrite();
-    fireEvent(toggle2, 'valueChange', true);
-    active = false;
-    listeners.forEach(cb => cb());
-    release();
-    await waitFor(async () =>
-      expect(
-        await visitQuestionsLinkMemoryDeviceOwner.captureAdmission(),
-      ).toBeUndefined(),
-    );
-    view2.unmount();
+    await act(async () => {
+      fireEvent(toggle2, 'valueChange', true);
+      active = false;
+      listeners.forEach(cb => cb());
+      release();
+    });
+    expect(
+      await visitQuestionsLinkMemoryDeviceOwner.captureAdmission(),
+    ).toBeUndefined();
+    await view2.unmount();
   } finally {
     h.fixture.close();
   }

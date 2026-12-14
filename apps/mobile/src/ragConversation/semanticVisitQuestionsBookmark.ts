@@ -26,11 +26,18 @@ export function prepareSemanticVisitQuestionsBookmark(
 ) {
   type DeviceModule =
     typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
-  const admissionPromise = (
-    require('../storage/ordinaryConversationMemoryDeviceOwner') as DeviceModule
-  ).visitQuestionsLinkMemoryDeviceOwner
-    .captureAdmission()
-    .catch(() => undefined);
+  let admissionPromise: ReturnType<
+    BoundVisitQuestionsBookmark['captureLinkAdmission']
+  >;
+  try {
+    admissionPromise = (
+      require('../storage/ordinaryConversationMemoryDeviceOwner') as DeviceModule
+    ).visitQuestionsLinkMemoryDeviceOwner
+      .captureAdmission()
+      .catch(() => undefined);
+  } catch {
+    admissionPromise = Promise.resolve(undefined);
+  }
   return {
     bind(signal: AbortSignal) {
       const stillVisible = () => {

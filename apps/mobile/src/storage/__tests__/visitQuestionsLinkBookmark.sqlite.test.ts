@@ -87,7 +87,7 @@ test('default-off, separate grants, non-canonical DB, and failed Keychain revoke
       await unguarded.bookmarkAutomaticVisitQuestions({
         artifactId,
         displayed: f.displayed,
-        lease: { id: 'session-1', version: 0 },
+        lease: { id: 'selected', version: 0 },
         current: () => true,
         admission,
         confirmProtected: async () => true,
@@ -104,7 +104,7 @@ test('default-off, separate grants, non-canonical DB, and failed Keychain revoke
       await f.storage.bookmarkAutomaticVisitQuestions({
         artifactId,
         displayed: f.displayed,
-        lease: { id: 'session-1', version: 0 },
+        lease: { id: 'selected', version: 0 },
         current: () => true,
         admission,
         confirmProtected: async () => true,
@@ -123,7 +123,7 @@ test('happy path saves link without copying prose, reopens, and revokes on sourc
     const receipt = await f.storage.bookmarkAutomaticVisitQuestions({
       artifactId,
       displayed: f.displayed,
-      lease: { id: 'session-1', version: 0 },
+      lease: { id: 'selected', version: 0 },
       current: () => true,
       admission,
       confirmProtected: async () => true,
@@ -184,7 +184,7 @@ test('direct same-primary appointment correction during Keychain await fails clo
     const receipt = await f.storage.bookmarkAutomaticVisitQuestions({
       artifactId,
       displayed: f.displayed,
-      lease: { id: 'session-1', version: 0 },
+      lease: { id: 'selected', version: 0 },
       current: () => true,
       admission,
       confirmProtected: async () => true,
@@ -212,7 +212,7 @@ test('source mutation during post-readback protection await blocks terminal acce
     const receipt = await f.storage.bookmarkAutomaticVisitQuestions({
       artifactId,
       displayed: f.displayed,
-      lease: { id: 'session-1', version: 0 },
+      lease: { id: 'selected', version: 0 },
       current: () => true,
       admission,
       confirmProtected: async () => true,

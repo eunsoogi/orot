@@ -10,15 +10,15 @@ import {
   visitLinkToolId,
 } from '../testSupport/visitQuestionsLinkWorkflowFixture';
 
-let openStorageMock: ReturnType<typeof createConversationArtifactStorage>;
+let mockOpenStorage: ReturnType<typeof createConversationArtifactStorage>;
 jest.mock('../../../memory/openSavedGeneratedReportReferences', () => ({
-  openSavedGeneratedReportReferences: jest.fn(async () => openStorageMock),
+  openSavedGeneratedReportReferences: jest.fn(async () => mockOpenStorage),
 }));
 
 const setStorage = (
   storage: ReturnType<typeof createConversationArtifactStorage>,
 ) => {
-  openStorageMock = storage;
+  mockOpenStorage = storage;
 };
 
 test('enabled on-device Visit link terminal saves without modal and reopens', async () => {
