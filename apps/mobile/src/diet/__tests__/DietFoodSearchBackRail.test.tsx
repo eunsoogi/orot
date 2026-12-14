@@ -34,6 +34,7 @@ test.each(['left', 'right'] as const)(
           edge: 0,
           height: 480,
           controlWidth: 72,
+          laneWidth: 320,
         }}
         testID="food-rail-back"
       />,
