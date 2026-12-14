@@ -133,9 +133,9 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     const schemaCookieChanged = (await cookie()) !== cookieBefore;
     if (scenario.intent === 'ordinary') expect(model.toolCalls()).toBe(1);
 
-    const stages = (name: string, ...keys: string[]) =>
+    const stages = (label: string, ...keys: string[]) =>
       keys.flatMap(key =>
-        stageSpans(diagnostics, key).map(span => ({ ...span, name })),
+        stageSpans(diagnostics, key).map(span => ({ ...span, name: label })),
       );
     return {
       overlap: legacyToolOverlap(trace.spans, diagnostics, t0, visibleAt),
