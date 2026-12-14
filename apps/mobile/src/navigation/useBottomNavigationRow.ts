@@ -76,6 +76,9 @@ export function useBottomNavigationRow({
           pageWidths: metrics.widths.slice(actions.length, -1),
           moreWidth: metrics.widths.at(-1)!,
           primaryPageIndices: primaryIndices,
+          preferCenteredRoot: actions.some(
+            action => action.id === 'tab-diet' && action.selected,
+          ),
         },
         taskActions.map(action => Boolean(action.systemImageName)),
         metrics.baselineWidths?.slice(actions.length, -1),
@@ -183,6 +186,7 @@ export function useBottomNavigationRow({
   useEffect(() => {
     observeNavigationTest('bottom-navigation-allocation', { diagnostic });
   }, [diagnostic]);
+  const bottomHeight = Math.max(0, ...visibleHeights);
   return {
     status: !enabled
       ? ('disabled' as const)
@@ -202,7 +206,13 @@ export function useBottomNavigationRow({
     overflowPages: plan
       ? plan.overflowPages.map(index => taskActions[index]!)
       : [],
-    bottomHeight: Math.max(0, ...visibleHeights),
+    bottomHeight,
+    navigationHeight: plan?.centeredRoot
+      ? Math.max(
+          0,
+          ...plan.navigationIndices.map(index => activeMetrics!.heights[index]!),
+        )
+      : bottomHeight,
     pageWidths: plan?.pageIndices.map(
       index => measuredConstrained[actions.length + index]?.layoutWidth,
     ),

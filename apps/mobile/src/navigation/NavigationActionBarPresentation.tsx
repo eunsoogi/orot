@@ -206,7 +206,7 @@ export function NavigationActionBarPresentation({
         }
         testID={isRightRail ? 'navigation-right-rail' : surfaceTestID}
         style={nativeSurfaceStyle}
-        bottomHeight={managedBottom ? row.bottomHeight : undefined}
+        bottomHeight={managedBottom ? row.navigationHeight : undefined}
         pageMetricsRequest={row.measurement}
         onPageMetrics={managedBottom ? row.onMetrics : undefined}
         {...railProps}
@@ -227,6 +227,7 @@ export function NavigationActionBarPresentation({
   return (
     <NavigationBarHost
       hasRootTabs={hasRootTabs}
+      centeredRoot={row.plan?.centeredRoot}
       pageLeft={pageLeft}
       hostStyle={hostStyle}
       isRightRail={isRightRail}

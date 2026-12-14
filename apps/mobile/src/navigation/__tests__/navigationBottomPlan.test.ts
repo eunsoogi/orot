@@ -188,3 +188,33 @@ test('caps the width of the root-only bottom capsule without changing its destin
   expect(plan?.navigationIndices).toEqual([0, 1, 2, 3, 4]);
   expect(plan?.navWidth).toBe(318);
 });
+
+test('keeps the same centered tab width on wide Diet without hiding page actions', () => {
+  const tabs = root.slice(0, 4);
+  const width = 760;
+  const input = {
+    width,
+    navigation: tabs,
+    navigationWidths: [48, 48, 56, 50],
+    pageWidths: [],
+    moreWidth: 48,
+  };
+  const stock = navigationBottomPlan(input);
+  const diet = navigationBottomPlan({
+    ...input,
+    pageWidths: [48, 48],
+    preferCenteredRoot: true,
+  });
+  expect(diet).toMatchObject({
+    centeredRoot: true,
+    navWidth: stock?.navWidth,
+    navigationIndices: [0, 1, 2, 3],
+    pageIndices: [0, 1],
+    overflowNavigation: [],
+    overflowPages: [],
+  });
+  const tight = { ...input, width: 390, pageWidths: [88, 88] };
+  expect(navigationBottomPlan({ ...tight, preferCenteredRoot: true })).toEqual(
+    navigationBottomPlan(tight),
+  );
+});
