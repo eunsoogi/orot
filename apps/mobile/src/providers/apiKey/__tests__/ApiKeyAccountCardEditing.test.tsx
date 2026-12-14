@@ -20,8 +20,13 @@ function ConnectedCard({ adapter }: { adapter: ApiKeyAccountAdapter }) {
 const setup = async () => {
   const adapter: ApiKeyAccountAdapter = {
     status: jest.fn(async () => ({ connected: true })),
-    connect: jest.fn(async () => ({ status: 'connected', modelCount: 1 })),
-    disconnect: jest.fn(async () => ({ status: 'disconnected' })),
+    connect: jest.fn(async (): Promise<ApiKeyConnectionResult> => ({
+      status: 'connected',
+      modelCount: 1,
+    })),
+    disconnect: jest.fn(async (): Promise<ApiKeyConnectionResult> => ({
+      status: 'disconnected',
+    })),
   };
   const view = await render(<ConnectedCard adapter={adapter} />);
   const edit = await view.findByTestId(`${id}-edit`);
