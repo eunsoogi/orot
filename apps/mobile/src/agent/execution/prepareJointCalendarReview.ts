@@ -48,7 +48,7 @@ export async function prepareJointCalendarReview(
   const originalSelectionWitness = providerSelectionStore.liveWitness();
   const api = apiCredentialMutation.capture();
   const chat = chatGPTCredentialMutation.capture();
-  const apiKeys = new Map(
+  const apiKeys = new Map<string, (() => boolean) | null | undefined>(
     apiKeyProviders.map(
       descriptor =>
         [

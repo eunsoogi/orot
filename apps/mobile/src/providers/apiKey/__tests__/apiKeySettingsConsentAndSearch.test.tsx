@@ -107,7 +107,6 @@ test('settings cards list only the remaining unsupported features and Gemini not
   );
   expect(claude.queryByTestId('anthropic-api-notice')).toBeNull();
   await claude.unmount();
-
   const gemini = await renderCard('gemini-api');
   expect(gemini.getByTestId('gemini-api-unsupported')).toHaveTextContent(
     '실시간 스트리밍, 음성 대화, 공개 웹 검색에는 아직 쓸 수 없어요.',
@@ -141,7 +140,6 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(claudeDisclosure.vendorNotices).toEqual([
     t('apiKeyProvider.selectionFreeTier'),
   ]);
-
   const geminiDisclosure = disclosureFor(
     'conversation',
     gemini.option,
@@ -154,7 +152,6 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   expect(geminiDisclosure.vendorNotices).toEqual([
     t('apiKeyProvider.selectionFreeTier'),
   ]);
-
   const permissions = settingsPermissionsForFeature(
     'conversation',
     claude.descriptor.id,
@@ -175,7 +172,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
     recipient: claude.descriptor.recipient,
     remoteProcessing: true,
     consentScope: directPhotoPermission,
-    allowedScope: { sourceKinds: [] as string[] },
+    allowedScope: { sourceKinds: [] as const },
     payload: directPhotoScopePayload,
     signal: new AbortController().signal,
   };
@@ -237,7 +234,9 @@ test('distinguishes Claude workspace-required HTTP 400 from disabled web search'
   const outcome = await finishRagConversation({
     outcome: { status: 'answer', answer: '본문', citations: [] },
     publicSearch: { status: 'unavailable', keySearchUnavailable: true },
-    retention: { finish: async o => ({ outcome: o, retained: true }) } as never,
+    retention: {
+      finish: async (o: unknown) => ({ outcome: o, retained: true }),
+    } as never,
     signal: new AbortController().signal,
     continuation: false,
   });
