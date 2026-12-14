@@ -57,7 +57,7 @@ export function AppOverviewRoute({
     : undefined;
   const openRecentChanges: OpenOverviewRecentChanges | null = recentChanges
     ? (value, current) => {
-        void recentChanges.open(
+        recentChanges.open(
           actions.route,
           value,
           () =>

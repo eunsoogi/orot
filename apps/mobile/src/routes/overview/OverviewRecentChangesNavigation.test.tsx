@@ -63,7 +63,7 @@ async function setup(metric: OverviewMetricProjection, foreground = true) {
         {currentRoute === origin ? (
           <OverviewRecentChangesOpen.Provider
             value={(snapshot, current) => {
-              void owner.open(origin, snapshot, current);
+              owner.open(origin, snapshot, current);
             }}
           >
             <OverviewCompactChanges
