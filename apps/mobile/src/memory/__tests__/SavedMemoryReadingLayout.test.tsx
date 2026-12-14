@@ -5,6 +5,7 @@ import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { SavedMemoryContent } from '../SavedMemoryContent';
 import type { AgentSavedMemory } from '../unifiedSavedMemories';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 
 const memory: AgentSavedMemory = {
   id: 'synthetic-historical',
@@ -98,12 +99,7 @@ test('the native detail shell keeps a centered bounded column and the Settings p
   await screen.findByTestId('saved-memory-verbatim');
   expect(
     StyleSheet.flatten(screen.getByTestId('saved-memory-detail').props.style),
-  ).toMatchObject({
-    width: '100%',
-    alignSelf: 'center',
-    maxWidth: 736,
-    paddingHorizontal: 20,
-  });
+  ).toMatchObject(StyleSheet.flatten(reportReadingLayout.column));
   const title = screen.getByRole('header', {
     name: t('savedMemory.detailTitle'),
   });

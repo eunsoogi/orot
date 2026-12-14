@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { appTypography } from '../layout/appTypography';
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { AppText as Text } from '../layout/AppText';
 import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import { t } from '../i18n';
@@ -49,11 +52,13 @@ export function SavedConversationAnswerDetail({
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;
   return (
-    <>
-      <Text accessibilityRole="header">
+    <View style={reportReadingLayout.sections}>
+      <Text accessibilityRole="header" style={appTypography.title3}>
         {t('historyDisplay.answerMemoryTitle')}
       </Text>
-      <Text selectable>{value.answer ?? t('savedMemory.notFound')}</Text>
-    </>
+      <Text selectable style={appTypography.body}>
+        {value.answer ?? t('savedMemory.notFound')}
+      </Text>
+    </View>
   );
 }
