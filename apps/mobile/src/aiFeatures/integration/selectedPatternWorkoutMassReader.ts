@@ -39,15 +39,24 @@ export function createSelectedPatternWorkoutMassReader(
       scope.window.doseHistory
     )
       return nonComparable;
-    const days = healthContextDays(scope.window).filter((day) => !day.partial);
+    const days = healthContextDays(scope.window).filter(day => !day.partial);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
       input,
       async (tx, current) => {
         if (!days.length) return;
-        const mass = await readSelectedPatternBodyMassOperand(tx, scope, input.signal);
-        if (!mass || !current() || mass.points.length < plan.minimumComparablePairs) return;
+        const mass = await readSelectedPatternBodyMassOperand(
+          tx,
+          scope,
+          input.signal,
+        );
+        if (
+          !mass ||
+          !current() ||
+          mass.points.length < plan.minimumComparablePairs
+        )
+          return;
         const dates = new Set(mass.points.map(({ row }) => row.date));
         const workout = await readSelectedPatternWorkoutOperand(
           tx,
@@ -58,9 +67,9 @@ export function createSelectedPatternWorkoutMassReader(
         );
         if (!workout || !current()) return;
         const matchedDates = new Set(
-          workout.days.flatMap((row) => {
+          workout.days.flatMap(row => {
             const date = days.find(
-              (day) =>
+              day =>
                 compareTimestamps(row.from, day.fromInclusive) >= 0 &&
                 compareTimestamps(row.through, day.toExclusive) < 0,
             )?.date;
@@ -99,8 +108,16 @@ export function createSelectedPatternWorkoutMassReader(
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternWorkoutOperand(workout, scope, references);
-    const outcome = projectSelectedPatternBodyMassOperand(mass, scope, references);
+    const exposure = projectSelectedPatternWorkoutOperand(
+      workout,
+      scope,
+      references,
+    );
+    const outcome = projectSelectedPatternBodyMassOperand(
+      mass,
+      scope,
+      references,
+    );
     if (!exposure || !outcome) return nonComparable;
     return {
       status: 'ready',

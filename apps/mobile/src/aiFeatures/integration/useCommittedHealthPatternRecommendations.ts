@@ -35,7 +35,7 @@ export function useCommittedHealthPatternRecommendations({
     if (!window || !readCommitted || !isCurrent()) return;
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && isCurrent();
-    void Promise.resolve()
+    Promise.resolve()
       .then(async () => {
         if (!current()) return;
         const summary = await readCommitted({

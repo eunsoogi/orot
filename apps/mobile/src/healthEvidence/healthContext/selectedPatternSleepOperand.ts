@@ -149,7 +149,7 @@ export async function readSelectedPatternSleepOperand(
         Math.round(candidate.asleepSeconds * 1000)
     )
       return;
-    const from = members
+    const episodeFrom = members
       .map(record => record.effectiveAt)
       .sort(compareTimestamps)[0]!;
     const through = members
@@ -173,7 +173,7 @@ export async function readSelectedPatternSleepOperand(
       if (seconds <= 0) return;
     }
     episodes.push({
-      from,
+      from: episodeFrom,
       through,
       seconds,
       members,

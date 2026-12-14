@@ -206,10 +206,10 @@ const novelTimingPlans = cross(
   followingDayMetrics,
   'same_civil_day',
 ).filter(
-  plan =>
-    plan.outcome !== 'steps' ||
-    (plan.exposure !== 'workout-start-clock' &&
-      plan.exposure !== 'workout-end-clock'),
+  value =>
+    value.outcome !== 'steps' ||
+    (value.exposure !== 'workout-start-clock' &&
+      value.exposure !== 'workout-end-clock'),
 );
 const supported = Object.freeze([
   ...HEALTH_PATTERN_CATALOG,

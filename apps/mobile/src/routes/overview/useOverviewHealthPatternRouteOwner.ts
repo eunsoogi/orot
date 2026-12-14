@@ -73,7 +73,7 @@ export function useOverviewHealthPatternRouteOwner({
         setRevision(value => value + 1);
       }
     });
-    void capability
+    capability
       .acquire({
         signal: operation.signal,
         store,
@@ -211,17 +211,17 @@ export function useOverviewHealthPatternRouteOwner({
         };
       },
       launchSelected(question, scope) {
-        const { options, weeks, window } = live.current;
+        const current = live.current;
         return active() &&
-          window &&
-          scope.weeks === weeks &&
-          options.some(
+          current.window &&
+          scope.weeks === current.weeks &&
+          current.options.some(
             candidate =>
-              candidate.weeks === weeks &&
+              candidate.weeks === current.weeks &&
               candidate.questions.includes(question),
           ) &&
           owned
-          ? owned.read.launch(question, window, scope)
+          ? owned.read.launch(question, current.window, scope)
           : Promise.resolve({ status: 'cancelled' });
       },
       openSource: (result, reference) =>

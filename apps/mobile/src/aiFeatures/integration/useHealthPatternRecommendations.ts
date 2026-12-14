@@ -42,7 +42,7 @@ export function useHealthPatternRecommendations({
     const current = () => !controller.signal.aborted && isCurrent();
     // Deferring launch one turn also cancels development effect replay without
     // starting a second provider operation or withholding local suggestions.
-    void Promise.resolve()
+    Promise.resolve()
       .then(async () => {
         if (!current()) return;
         const plans = await recommend({

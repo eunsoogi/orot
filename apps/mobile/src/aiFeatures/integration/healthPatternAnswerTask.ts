@@ -89,7 +89,7 @@ export function runHealthPatternPresentation(input: {
     result,
     registry,
     references,
-    signal,
+    signal: operationSignal,
     actionCurrent,
     selectedCurrent,
   } = input;
@@ -152,6 +152,6 @@ export function runHealthPatternPresentation(input: {
         (await base.revalidateEvidence(citations, signal)) &&
         actionCurrent(),
     },
-    { signal },
+    { signal: operationSignal },
   );
 }

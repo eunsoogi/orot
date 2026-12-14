@@ -1,4 +1,7 @@
-import { healthPatternPlanById, type HealthPatternPlan } from './healthPatternCatalog';
+import {
+  healthPatternPlanById,
+  type HealthPatternPlan,
+} from './healthPatternCatalog';
 import type { HealthPatternAvailability } from './healthPatternEligibility';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 import {
@@ -34,12 +37,16 @@ export function workoutMassAvailability(
   const pairs = [...workouts].flatMap(([date, workout]) =>
     singletonMassDays.has(date) ? [workout] : [],
   );
-  if (pairs.reduce((sum, day) => sum + day.sessions, 0) > maximumSelectedWorkoutMembers) return [];
+  if (
+    pairs.reduce((sum, day) => sum + day.sessions, 0) >
+    maximumSelectedWorkoutMembers
+  )
+    return [];
   return workoutMetrics.flatMap(([metric, amount]) =>
     measuredAvailability(
       metric,
       'body-mass',
-      pairs.map((workout) => ({
+      pairs.map(workout => ({
         exposure: workout[amount],
         selectedReferenceCount: workout.sessions + 1,
       })),

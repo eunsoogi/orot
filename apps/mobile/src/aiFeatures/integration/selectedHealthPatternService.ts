@@ -1,7 +1,4 @@
-import {
-  type EvidenceReference,
-  type MultiAgentWorkflowOptions,
-} from '@orot/agent-runtime';
+import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { MAX_SELECTED_HEALTH_PATTERN_REFERENCES } from '../../healthEvidence/healthContext/healthPatternEligibility';
 import { compareHealthPattern } from '../../healthEvidence/healthContext/healthPatternComparison';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
@@ -92,13 +89,13 @@ export function createSelectedHealthPatternService({
       prepared.delete(question);
       active?.abort();
       const linked = createLinkedAbortController(input.signal);
-      const { signal } = (active = linked.controller);
+      const { signal: launchSignal } = (active = linked.controller);
       let retired = false;
       let selectionCurrent = () => true;
       let unsubscribeSelection: (() => void) | undefined;
       const actionCurrent = () => {
         retired ||=
-          signal.aborted ||
+          launchSignal.aborted ||
           !selectionCurrent() ||
           !input.isCurrent() ||
           !owner.isCurrent() ||
@@ -131,7 +128,7 @@ export function createSelectedHealthPatternService({
           actionCurrent();
         const scope = Object.freeze({ window: owner.window });
         const details = await owner.readSelectedSeries(question.plan, scope, {
-          signal,
+          signal: launchSignal,
           isCurrent: actionCurrent,
         });
         if (!actionCurrent()) return cancelled;
@@ -174,7 +171,7 @@ export function createSelectedHealthPatternService({
           (await reproveScope(signal)) &&
           (await registry.revalidateEvidence(references, signal)) &&
           actionCurrent();
-        if (!(await reprove(signal))) return cancelled;
+        if (!(await reprove(launchSignal))) return cancelled;
 
         const response = await runHealthPatternPresentation({
           selected,
@@ -183,10 +180,10 @@ export function createSelectedHealthPatternService({
           result,
           registry,
           references,
-          signal,
+          signal: launchSignal,
           actionCurrent,
           selectedCurrent: async () =>
-            (await selectedCurrent()) && (await reproveScope(signal)),
+            (await selectedCurrent()) && (await reproveScope(launchSignal)),
         });
         if (!actionCurrent()) return cancelled;
         if (response.status === 'cancelled') return cancelled;
@@ -194,7 +191,7 @@ export function createSelectedHealthPatternService({
           return response.status === 'consent_required'
             ? { status: 'denied' }
             : safeFailure;
-        if (!(await reprove(signal))) return cancelled;
+        if (!(await reprove(launchSignal))) return cancelled;
         const { lower, upper, ...comparison } = result;
         const ready: PatternResult = Object.freeze({
           status:

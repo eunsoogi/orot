@@ -152,7 +152,7 @@ export function OverviewHealthPatternContent({
                 disabled={disabled}
                 onPress={() => {
                   if (selectedWindow.current === window)
-                    void select(selected, weeks);
+                    select(selected, weeks).catch(() => {});
                 }}
               />
             ))

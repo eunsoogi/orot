@@ -159,15 +159,15 @@ export function createSelectedPatternQuantityReader(
     const { registry, references: ids } = evidence;
     function project(
       which: 'body' | 'pressure',
-      metric: HealthPatternSeries['metric'],
+      projectedMetric: HealthPatternSeries['metric'],
       sourceKey: string,
       unit: HealthPatternSeries['unit'],
     ): HealthPatternSeries {
       return {
         scope,
-        metric,
+        metric: projectedMetric,
         sourceKey,
-        projection: HEALTH_PATTERN_PROJECTION[metric],
+        projection: HEALTH_PATTERN_PROJECTION[projectedMetric],
         unit,
         observations: matched.map(pair => {
           const row = pair[which];

@@ -14,7 +14,8 @@ import {
   reportObservation,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-const at = (day: number, time: string) => `2035-01-${String(day).padStart(2, '0')}T${time}:00Z`;
+const at = (day: number, time: string) =>
+  `2035-01-${String(day).padStart(2, '0')}T${time}:00Z`;
 
 test('workout minutes and session counts use precisely paired measured mass and current originals', async () => {
   const fixture = openFinalSaveSqlite(true);
@@ -98,7 +99,8 @@ test('workout minutes and session counts use precisely paired measured mass and 
         canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
       },
     );
-    if (summary.status !== 'ready') throw Error('Missing canonical availability');
+    if (summary.status !== 'ready')
+      throw Error('Missing canonical availability');
     for (const [metric, values] of [
       ['workout-active-minutes', [30, 60]],
       ['workout-elapsed-minutes', [60, 120]],
@@ -112,11 +114,14 @@ test('workout minutes and session counts use precisely paired measured mass and 
       )!;
       expect(supportsSelectedHealthPatternPlan(plan)).toBe(true);
       expect(summary.availability).toContainEqual(
-        expect.objectContaining({ planId: plan.id, selectedReferenceCount: 20 }),
+        expect.objectContaining({
+          planId: plan.id,
+          selectedReferenceCount: 20,
+        }),
       );
       const result = await reader(plan, scope, selection);
       if (result.status !== 'ready') throw Error(metric + ': ' + result.status);
-      expect(result.exposure.observations.map((point) => point.value)).toEqual([
+      expect(result.exposure.observations.map(point => point.value)).toEqual([
         values[0],
         values[0],
         values[0],
@@ -126,11 +131,13 @@ test('workout minutes and session counts use precisely paired measured mass and 
         values[1],
         values[1],
       ]);
-      expect(result.outcome.observations.map((point) => point.value)).toEqual([
+      expect(result.outcome.observations.map(point => point.value)).toEqual([
         61, 62, 63, 64, 65, 66, 67, 68,
       ]);
       expect(result.exposure.observations[4]?.references).toHaveLength(2);
-      expect(compareHealthPattern(plan, result.exposure, result.outcome)).toMatchObject({
+      expect(
+        compareHealthPattern(plan, result.exposure, result.outcome),
+      ).toMatchObject({
         status: 'difference',
       });
       expect(await result.reproveScope(signal)).toBe(true);
