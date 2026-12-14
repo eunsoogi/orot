@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SavedGeneratedReportDetail } from '../../memory/SavedGeneratedReportDetail';
@@ -171,14 +170,12 @@ export async function expectConversationPossibilityBookmark(
       ownedDatabase,
       candidate => candidate === ownedDatabase,
     );
-    expect(
-      JSON.stringify(
-        await reopened.readBookmarkedConversationPossibility(
-          saved.id,
-          original,
-        ),
-      ),
-    ).toContain(visibleBody);
+    const bookmark = await reopened.readBookmarkedConversationPossibility(
+      saved.id,
+      original,
+    );
+    expect(JSON.stringify(bookmark)).toContain(visibleBody);
+    expect(bookmark?.citationCount).toBeGreaterThan(0);
     expect(await reopened.listSavedConversationAnswers()).toEqual([]);
     jest
       .mocked(openSavedGeneratedReportReferences)
@@ -204,14 +201,17 @@ export async function expectConversationPossibilityBookmark(
     expect(
       await reopened.readSavedDiseasePossibilitiesPin(decoy.id, () => true),
     ).toBe(fingerprint(decoy));
-    // First open and reopen both show the bookmark's stored evidence row,
-    // and never wait for a check: it was validated when saved.
+    // Reopening retains the verified body, not a source action the bookmark
+    // projection does not own. Its stored citation count was checked above.
     await withoutSavedReportChecks(async () => {
       for (let open = 0; open < 2; open++) {
         const opened = await openMemory();
         try {
-          const [row] = await screen.findAllByTestId('conversation-a2ui-row');
-          expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
+          expect(await screen.findByText(visibleBody)).toBeVisible();
+          expect(screen.queryByTestId('conversation-a2ui-row')).toBeNull();
+          expect(
+            screen.queryAllByTestId(/^generated-report-source-citation-/u),
+          ).toHaveLength(0);
         } finally {
           await opened.unmount();
         }

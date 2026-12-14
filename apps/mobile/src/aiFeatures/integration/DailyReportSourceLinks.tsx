@@ -21,7 +21,11 @@ export function hasDailyReportCitations(
   report: Pick<DailyReportOutput, 'observations' | 'supportedContext'>,
 ): boolean {
   return [report.observations, report.supportedContext].some(claims =>
-    claims.some(claim => claim.sourceReferences.length > 0),
+    claims.some(
+      claim =>
+        Array.isArray(claim?.sourceReferences) &&
+        claim.sourceReferences.length > 0,
+    ),
   );
 }
 
