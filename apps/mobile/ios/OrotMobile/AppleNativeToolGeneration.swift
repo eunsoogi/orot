@@ -116,7 +116,9 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     func consume(call expected: Response, result: Any) async throws {
         let data = try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed, .sortedKeys])
         guard let text = String(data: data, encoding: .utf8) else { throw Self.failure("Invalid tool result encoding.") }
-        if let check = try callbackCheck(for: expected) { try await check(text) }
+        if let check = try callbackCheck(for: expected) {
+            try await check(text)
+        }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 lock.lock()

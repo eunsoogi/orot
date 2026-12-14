@@ -1,6 +1,6 @@
 import Foundation
-import XCTest
 @testable import NativeSwiftRegressions
+import XCTest
 
 /// An injected counter tests producer handoff, without SDK generation or personal data.
 final class AppleNativeContextBudgetTests: XCTestCase {
@@ -12,7 +12,9 @@ final class AppleNativeContextBudgetTests: XCTestCase {
             let first = try await registry.run([:], requestId: "previous") { generation in
                 XCTAssertTrue(generation.bindAnalysisCallbackCheck { text in
                     XCTAssertEqual(text, "{\"result\":\"synthetic\"}")
-                    if !shouldFit { throw Refusal.syntheticContextLimit }
+                    if !shouldFit {
+                        throw Refusal.syntheticContextLimit
+                    }
                 })
                 let result = try await generation.invoke(name: "lookup", arguments: [:])
                 XCTAssertTrue(shouldFit, "A refused result must never reach the old producer")

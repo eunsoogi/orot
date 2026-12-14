@@ -41,6 +41,7 @@ export function compactRequiredEvidenceLookup<TResult>(
   if (!messages?.length) return;
   // Reuse the existing dispatcher: consent and replay checks see the exact new
   // lookup input. Tool arguments still pass the normal scope and parser gates.
-  const { responseFormat: _finalSchema, ...lookup } = offered;
+  const lookup = { ...offered };
+  Reflect.deleteProperty(lookup, 'responseFormat');
   return { ...lookup, messages };
 }

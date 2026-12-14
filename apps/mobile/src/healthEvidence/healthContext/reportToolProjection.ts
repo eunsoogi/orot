@@ -54,11 +54,9 @@ function compactQuantities(quantities: Projection['quantities']) {
     quantities: quantities
       .filter(item => retained.has(item.sensorSeries))
       .map(item => {
-        const {
-          previousDates: _previous,
-          recentDates: _recent,
-          ...comparison
-        } = item.comparison;
+        const comparison = { ...item.comparison };
+        Reflect.deleteProperty(comparison, 'previousDates');
+        Reflect.deleteProperty(comparison, 'recentDates');
         return { ...item, comparison };
       }),
     ...(omittedSensorSeriesByConcept.length

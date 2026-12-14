@@ -56,20 +56,24 @@ enum AppleNativeToolTrace {
         /// compatibility envelope is not another input once the native tool route is selected.
         @available(iOS 26.4, macOS 26.4, *)
         private static func measureContext(
-            prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?
+            prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?,
         ) async throws -> (capacity: Int, prompt: Int, instructions: Int, tools: Int, schema: Int) {
             let model = SystemLanguageModel.default
             let promptTokens = try await model.tokenCount(for: Prompt(prompt))
             let instructionTokens = try await model.tokenCount(for: Instructions(instructions))
             let toolTokens = try await model.tokenCount(for: tools)
-            let schemaTokens: Int = if let schema { try await model.tokenCount(for: schema) } else { 0 }
+            let schemaTokens: Int = if let schema {
+                try await model.tokenCount(for: schema)
+            } else {
+                0
+            }
             return (model.contextSize, promptTokens, instructionTokens, toolTokens, schemaTokens)
         }
 
         /// Admission shares the exact structured/plain SDK formatting used for response.
         @available(iOS 26.0, macOS 26.0, *)
         static func requireAnalysisFit(
-            _ request: [String: Any], prompt: String, instructions: String, schema: GenerationSchema?
+            _ request: [String: Any], prompt: String, instructions: String, schema: GenerationSchema?,
         ) async throws {
             guard let window = request["analysisContextWindow"] as? Int else { return }
             guard #available(iOS 26.4, macOS 26.4, *), request["modelRoute"] == nil, request["profile"] == nil else {
@@ -86,7 +90,7 @@ enum AppleNativeToolTrace {
         @available(iOS 26.4, macOS 26.4, *)
         static func context(
             prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?,
-            analysisWindow: Int? = nil, outputLimit: Int? = nil
+            analysisWindow: Int? = nil, outputLimit: Int? = nil,
         ) async throws -> Int? {
             let diagnostic = ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS")
             guard analysisWindow != nil || diagnostic else { return nil }
@@ -98,7 +102,9 @@ enum AppleNativeToolTrace {
                 if analysisWindow != nil {
                     throw appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "The selected model context could not be measured.", "unavailable")
                 }
-                if diagnostic { NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=context_measurement_unavailable") }
+                if diagnostic {
+                    NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=context_measurement_unavailable")
+                }
                 return nil
             }
             try Task.checkCancellation()

@@ -76,7 +76,8 @@ export async function prepareRevisionFinalization<TResult>(
   };
   const final = await buildTaskRequest(options.provider, options.task, finalInput, state.budget);
   if (final.status !== 'ready' || !fits(final.request)) return;
-  const { responseFormat: _responseFormat, ...requestControls } = original;
+  const requestControls = { ...original };
+  Reflect.deleteProperty(requestControls, 'responseFormat');
   const decision: LanguageModelRequest = {
     ...requestControls,
     messages: [

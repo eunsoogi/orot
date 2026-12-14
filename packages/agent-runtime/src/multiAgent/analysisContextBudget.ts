@@ -60,7 +60,8 @@ export function fitsAnalysisContext(
     (total, message) => total + MESSAGE_RESERVE + messageTokens(message),
     0,
   );
-  const { messages: _messages, ...contract } = request;
+  const contract = { ...request };
+  Reflect.deleteProperty(contract, 'messages');
   return messages + estimatedJsonTokens(contract) + ENVELOPE_RESERVE + reserve <= window;
 }
 
