@@ -1,6 +1,4 @@
 import { localQueryTimestampKeyExpression } from '@orot/storage';
-// Intentional duplicate: The pre-refactor SQL guard oracle pins historical predicates independently of the current builder in synthetic differential tests.
-/* jscpd:ignore-start */
 /** The same contributor rules govern summaries and visit questions, including sleep intervals crossing midnight. */
 export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
   const time = localQueryTimestampKeyExpression('OLD.effective_at');
@@ -33,4 +31,3 @@ export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
     symptom_entries: `p.topic = 'symptoms' AND ${point(symptom)}`,
   };
 }
-/* jscpd:ignore-end */

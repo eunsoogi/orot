@@ -1,11 +1,10 @@
 import type { MeasureHealthSyncOperation } from '../syncTimingDiagnostic';
-import type { RecordMap } from '@orot/storage';
-import type { HealthKitSampleChangesResult } from '../types';
+import type { RecordMap, RecordRepository } from '@orot/storage';
 import type {
-  ObservationSyncAuthorization,
-  ObservationSyncRepository,
-  ObservationSyncRequestClient,
-} from '../observationSyncTypes';
+  HealthKitAuthorizationResult,
+  HealthKitNativeModule,
+  HealthKitSampleChangesResult,
+} from '../types';
 
 export const bloodPressureSampleTypeIdentifiers = {
   correlation: 'HKCorrelationTypeIdentifierBloodPressure',
@@ -24,9 +23,15 @@ export type BloodPressureChangePage = Extract<
   { readonly status: 'completed' }
 >;
 
-export type BloodPressureHealthKitClient = ObservationSyncRequestClient;
+export type BloodPressureHealthKitClient = Pick<
+  HealthKitNativeModule,
+  'requestReadAuthorization' | 'querySampleChanges'
+>;
 
-export type BloodPressureRepository = ObservationSyncRepository;
+export type BloodPressureRepository = Pick<
+  RecordRepository,
+  'getSyncCheckpoint' | 'transaction'
+>;
 
 interface BloodPressureSyncSharedOptions {
   readonly measureCommit?: MeasureHealthSyncOperation;
@@ -36,7 +41,26 @@ interface BloodPressureSyncSharedOptions {
 
 /** A selected batch may pass its result; standalone screens still request one feature. */
 export type BloodPressureSyncOptions = BloodPressureSyncSharedOptions &
-  ObservationSyncAuthorization;
+  (
+    | {
+        readonly authorization: HealthKitAuthorizationResult;
+        readonly permissionPreviouslyRequested?: never;
+        readonly rememberForAutoSync?: true;
+        readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
+      }
+    | {
+        readonly authorization?: undefined;
+        readonly permissionPreviouslyRequested: true;
+        readonly rememberForAutoSync?: never;
+        readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
+      }
+    | {
+        readonly authorization?: undefined;
+        readonly permissionPreviouslyRequested?: false;
+        readonly rememberForAutoSync?: true;
+        readonly healthKit: BloodPressureHealthKitClient;
+      }
+  );
 
 export interface BloodPressureSyncResult {
   readonly status: 'completed' | 'notRun' | 'partial';

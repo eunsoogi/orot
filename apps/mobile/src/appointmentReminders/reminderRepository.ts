@@ -1,5 +1,4 @@
 import type { AppointmentRepository } from '@orot/storage';
-import { appointmentMutationRepository } from '../appointments/appointmentMutationRepository';
 import type { AppointmentReminderCoordinator } from './reminderCoordinator';
 
 /**
@@ -21,5 +20,16 @@ export function withAppointmentReminders(
     return result;
   }
 
-  return appointmentMutationRepository(repository, committed);
+  return {
+    // Preserve exact local verdict reuse; only appointment mutations reconcile reminders.
+    classificationCache: repository.classificationCache,
+    list: () => repository.list(),
+    create: input => committed(() => repository.create(input)),
+    confirmCalendarEvent: input =>
+      committed(() => repository.confirmCalendarEvent(input)),
+    reconfirmCalendarEvent: (id, input) =>
+      committed(() => repository.reconfirmCalendarEvent(id, input)),
+    update: (id, changes) => committed(() => repository.update(id, changes)),
+    cancel: id => committed(() => repository.cancel(id)),
+  };
 }

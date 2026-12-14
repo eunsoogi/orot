@@ -2,14 +2,16 @@ import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import type { RecordRepository, SqlExecutor } from '@orot/storage';
-import type { HealthKitNativeModule } from '../types';
 import type {
-  ObservationSyncAuthorization,
-  ObservationSyncRepository,
-} from '../observationSyncTypes';
+  HealthKitAuthorizationResult,
+  HealthKitNativeModule,
+} from '../types';
 import type { CommonObservationFeature } from './types';
 
-export type CommonObservationRepository = ObservationSyncRepository;
+export type CommonObservationRepository = Pick<
+  RecordRepository,
+  'getSyncCheckpoint' | 'transaction'
+>;
 
 export type CommonObservationSyncStatus =
   | 'complete'
@@ -67,7 +69,30 @@ interface SyncCommonObservationChangesSharedOptions {
 }
 
 export type SyncCommonObservationChangesOptions =
-  SyncCommonObservationChangesSharedOptions & ObservationSyncAuthorization;
+  SyncCommonObservationChangesSharedOptions &
+    (
+      | {
+          readonly authorization: HealthKitAuthorizationResult;
+          readonly permissionPreviouslyRequested?: never;
+          readonly rememberForAutoSync?: true;
+          readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
+        }
+      | {
+          readonly authorization?: undefined;
+          readonly permissionPreviouslyRequested: true;
+          readonly rememberForAutoSync?: never;
+          readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
+        }
+      | {
+          readonly authorization?: undefined;
+          readonly permissionPreviouslyRequested?: false;
+          readonly rememberForAutoSync?: true;
+          readonly healthKit: Pick<
+            HealthKitNativeModule,
+            'requestReadAuthorization' | 'querySampleChanges'
+          >;
+        }
+    );
 
 /** Use the page transaction when checking whether a queued recovery write is still authorized. */
 export async function requireWorkoutAnchorRecovery(

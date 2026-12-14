@@ -11,7 +11,6 @@ import {
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { readStandaloneSavedHealthSummaryRow } from './standaloneSavedHealthSummary';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
-import { projectArchivedSummaryAnalysis } from './archivedSummaryAnalysis';
 
 export type HistoricalBookmarkedHealthSummary = HealthSummaryResult & {
   readonly historicalSnapshot: true;
@@ -134,7 +133,21 @@ async function readSelected(
       healthSummaryEvidenceCount,
     ),
     analysis: {
-      ...projectArchivedSummaryAnalysis(analysis),
+      presentation: 'symptom_summary',
+      ...(analysis.omittedUnsupportedContent === true
+        ? { omittedUnsupportedContent: true }
+        : {}),
+      ...(analysis.incompleteEvidence === true
+        ? { incompleteEvidence: true }
+        : {}),
+      hypotheses: analysis.hypotheses.map(section => ({
+        title: section.title,
+        summary: section.summary,
+        missingData: section.missingData,
+        uncertainty: section.uncertainty,
+        supportingEvidence: [],
+        contraryEvidence: [],
+      })),
       savedSummary: {
         status: 'saved',
         id: summaryId,

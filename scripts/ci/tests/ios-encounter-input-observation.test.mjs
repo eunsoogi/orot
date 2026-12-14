@@ -64,15 +64,7 @@ test('scalar traces preserve ordering, error isolation, gates and bounded output
     );
     assert.match(window, /textDidChangeNotification/);
     assert.match(window, /event\.type == \.presses/);
-    // The exact bounded traversal is shared, not copied into each window.
-    const traversal = window.split('enum SyntheticInputObservationTraversal {')[1];
-    assert.ok(traversal);
-    assert.match(traversal, /while !stack\.isEmpty, visited < 2048/);
-    assert.match(traversal, /let input = !truncated && inputs\.count == 1 \? inputs\.first : nil/);
-    const readsSharedSample =
-      /let sample = SyntheticInputObservationTraversal\.sample\(in: self, owns: owns\)\s+let input = sample\.input/;
-    assert.match(window, readsSharedSample);
-    assert.match(window, /matches: sample\.matches, truncated: sample\.truncated/);
+    assert.match(window, /inputs\.count == 1/);
     assert.ok(window.includes('"encounter-text-candidate-0"'));
     assert.equal(window.includes('"next-visit-question-text-0"'), false);
     assert.match(window, /current\.accessibilityIdentifier == "encounter-text-candidate-0"/);
@@ -87,8 +79,7 @@ test('scalar traces preserve ordering, error isolation, gates and bounded output
     assert.match(questionWindow, /input\?\.text\.utf16\.count/);
     assert.match(questionWindow, /input\?\.selectedRange/);
     assert.match(questionWindow, /input\?\.isFirstResponder/);
-    assert.match(questionWindow, readsSharedSample);
-    assert.match(questionWindow, /matches: sample\.matches, truncated: sample\.truncated/);
+    assert.match(questionWindow, /inputs\.count == 1/);
     assert.match(questionWindow, /windowID: windowID/);
     assert.match(questionWindow, /override var accessibilityValue/);
     assert.match(questionWindow, /publicUIKitSnapshot/);

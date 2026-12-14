@@ -21,7 +21,6 @@ import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedC
 import * as documents from '../generatedReports/medicalDocumentReportDisplay';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
-import { projectArchivedSummaryAnalysis } from './archivedSummaryAnalysis';
 
 export type ArchivedHealthSummaryOwner = {
   readonly conversationId: string;
@@ -155,7 +154,21 @@ export async function readArchivedHealthSummaryPresentation(
       ),
       archivedSummaryRevision: fingerprint(summary),
       analysis: {
-        ...projectArchivedSummaryAnalysis(analysis),
+        presentation: 'symptom_summary',
+        ...(analysis.omittedUnsupportedContent === true
+          ? { omittedUnsupportedContent: true }
+          : {}),
+        ...(analysis.incompleteEvidence === true
+          ? { incompleteEvidence: true }
+          : {}),
+        hypotheses: analysis.hypotheses.map(section => ({
+          title: section.title,
+          summary: section.summary,
+          missingData: section.missingData,
+          uncertainty: section.uncertainty,
+          supportingEvidence: [],
+          contraryEvidence: [],
+        })),
         savedSummary: {
           status: 'saved',
           id: summary.id,

@@ -212,7 +212,7 @@ export const dietKo = {
   'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
-  'diet.detail.photoMenuByAssistant': '{name} 분석',
+  'diet.detail.photoMenuByAssistant': '{subject} 분석',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
   'diet.detail.photoMenuUnavailable':
     '현재 모델은 사진 분석을 지원하지 않아요.',

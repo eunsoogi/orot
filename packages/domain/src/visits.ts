@@ -79,25 +79,6 @@ export const CalendarAppointmentSnapshotSchema = z.strictObject({
   recurrenceRules: z.array(CalendarRecurrenceRuleSchema).max(1),
 });
 
-function checkCalendarEventPair(
-  appointment: {
-    calendarEventIdentifier?: string;
-    calendarEventSnapshot?: z.infer<typeof CalendarAppointmentSnapshotSchema>;
-  },
-  context: z.RefinementCtx,
-): void {
-  if (
-    (appointment.calendarEventIdentifier === undefined) !==
-    (appointment.calendarEventSnapshot === undefined)
-  ) {
-    context.addIssue({
-      code: 'custom',
-      path: ['calendarEventSnapshot'],
-      message: 'A Calendar event identifier and snapshot must be stored together.',
-    });
-  }
-}
-
 export const AppointmentSchema = RecordMetadataSchema.safeExtend({
   status: AppointmentStatusSchema,
   // Absent on legacy records; only an actual new manual start edit changes authority.
@@ -110,7 +91,16 @@ export const AppointmentSchema = RecordMetadataSchema.safeExtend({
   calendarEventIdentifier: NonEmptyTextSchema.optional(),
   calendarEventSnapshot: CalendarAppointmentSnapshotSchema.optional(),
 }).superRefine((appointment, context) => {
-  checkCalendarEventPair(appointment, context);
+  if (
+    (appointment.calendarEventIdentifier === undefined) !==
+    (appointment.calendarEventSnapshot === undefined)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['calendarEventSnapshot'],
+      message: 'A Calendar event identifier and snapshot must be stored together.',
+    });
+  }
   if (appointment.endsAt && compareTimestamps(appointment.endsAt, appointment.effectiveAt) < 0) {
     context.addIssue({
       code: 'custom',
@@ -129,7 +119,18 @@ export const AppointmentCreateInputSchema = RecordMetadataSchema.safeExtend({
   encounterId: RecordIdSchema.optional(),
   calendarEventIdentifier: NonEmptyTextSchema.optional(),
   calendarEventSnapshot: CalendarAppointmentSnapshotSchema.optional(),
-}).superRefine(checkCalendarEventPair);
+}).superRefine((appointment, context) => {
+  if (
+    (appointment.calendarEventIdentifier === undefined) !==
+    (appointment.calendarEventSnapshot === undefined)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['calendarEventSnapshot'],
+      message: 'A Calendar event identifier and snapshot must be stored together.',
+    });
+  }
+});
 
 export const AppointmentUpdateInputSchema = z
   .strictObject({
