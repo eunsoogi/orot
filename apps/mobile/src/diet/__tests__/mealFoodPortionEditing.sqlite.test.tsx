@@ -1,17 +1,21 @@
 import {
   emptyMealNutrients,
-  newMealFromPhotos,
-  type MealEntry,
+  mealNutritionTotals,
   type MealMenuItem,
 } from '@orot/domain';
-import { insertMeal, readMeal, runMigrations } from '@orot/storage';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { readMeal, runMigrations } from '@orot/storage';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { navigationText } from '../../i18n/navigation';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { manualMenuItem } from '../mealEdits';
-import { MealFoodEditor } from '../MealFoodEditor';
-import { preparedPhoto } from '../testSupport/dietTestSupport';
+import {
+  changeUnit,
+  openAmount,
+  personalAmount,
+  portionLabel,
+  seedMealFoodPortionEditor,
+} from '../testSupport/mealFoodPortionEditorFixture';
 
 const mockBackSymbols = new Map<string, string>();
 jest.mock('../../navigation/NavigationGlassSurface', () => {
@@ -60,92 +64,37 @@ beforeEach(async () => {
     .mockResolvedValue(connection.database);
 });
 afterEach(() => connection.close());
-async function seedEditor(menuItems: readonly MealMenuItem[]) {
-  const photo = preparedPhoto('a');
-  const meal = {
-    ...newMealFromPhotos(mealId, [photo], '2026-12-12T03:00:00.000Z'),
-    menuItems: [...menuItems],
-    partySize: 2,
-  };
-  await insertMeal(connection.database, meal, [{ ...photo, mealId, order: 0 }]);
-  const onChanged = jest.fn();
-  const editor = (current: MealEntry) => (
-    <MealFoodEditor
-      meal={current}
-      disabled={false}
-      onChanged={onChanged}
-      onSave={jest.fn()}
-    />
-  );
-  const view = await render(editor(meal));
-  return {
-    async saveAndRefresh() {
-      await fireEvent.press(screen.getByRole('button', { name: '저장' }));
-      expect(onChanged).toHaveBeenCalledTimes(1);
-      const stored = await readMeal(connection.database, mealId);
-      if (!stored) throw new Error('Missing saved meal');
-      await view.rerender(editor(stored.meal));
-      return stored.meal.menuItems[0];
-    },
-  };
-}
-const measuredPreview = 1.5;
-const halfPreview = 0.5;
-const measuredLabel = '먹은 양 (mL)';
-const portionLabel = '인분 (0.1~20)';
-const measure = () => screen.getByLabelText(measuredLabel);
+const measure = () => screen.getByLabelText(portionLabel);
 const halfButton = () => screen.getByRole('button', { name: '0.5인분' });
-const sharedTotal = () => screen.getByLabelText('전체 양 (인분)');
-const sharedPeople = () => screen.getByLabelText('사람 수');
-const personalAmount = (portion: number) =>
-  expect(
-    screen.getByTestId('diet-food-personal-amount', {
-      includeHiddenElements: true,
-    }),
-  ).toHaveTextContent(`${portion}인분`);
-async function openAmount(label: string) {
-  await fireEvent.press(screen.getByRole('button', { name: label }));
-  await screen.findByRole('button', { name: '저장' });
-}
-test('all applicable amount fields are present; only an edit changes the method and one value saves', async () => {
+const seedEditor = (menuItems: readonly MealMenuItem[]) =>
+  seedMealFoodPortionEditor(connection.database, mealId, menuItems);
+
+test('one amount stays equivalent across units and invalid edits do not restore old values', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
-  expect(screen.getByLabelText(portionLabel)).toHaveDisplayValue('1');
+  expect(measure()).toHaveDisplayValue('1');
+  expect(screen.queryByLabelText('사람 수')).toBeNull();
+  expect(screen.getByRole('button', { name: '혼자' })).toBeSelected();
+  await changeUnit(1);
   expect(measure()).toHaveDisplayValue('100');
-  expect(sharedTotal()).toHaveDisplayValue('1');
-  expect(sharedPeople()).toHaveDisplayValue('2');
-  expect(measure()).toHaveProp('keyboardType', 'decimal-pad');
-  expect(sharedPeople()).toHaveProp('keyboardType', 'number-pad');
-  expect(
-    screen.queryByRole('button', { name: '먹은 양 직접 입력' }),
-  ).toBeNull();
-  expect(screen.queryByRole('button', { name: '나눠 먹었어요' })).toBeNull();
-  personalAmount(1);
-  expect(screen.queryByText('kr-food-2026-12-12')).toBeNull();
-
   await fireEvent(measure(), 'focus');
-  personalAmount(1);
+  personalAmount('100 mL');
   await fireEvent.changeText(measure(), '150');
-  personalAmount(measuredPreview);
+  personalAmount('150 mL');
+  await changeUnit(0);
+  expect(measure()).toHaveDisplayValue('1.5');
+  await fireEvent.changeText(measure(), 'not numeric');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(screen.getByRole('alert')).toBeVisible();
   expect(
-    screen.getByLabelText(
-      '적용 중: 먹은 양 직접 입력 · 먹은 양 150 밀리리터 · 1.5인분 · 3킬로칼로리',
-    ),
-  ).toBeVisible();
+    (await readMeal(connection.database, mealId))?.meal.menuItems[0]?.portion,
+  ).toBe(1);
+
   await fireEvent.press(halfButton());
-  personalAmount(halfPreview);
-  expect(halfButton()).toBeSelected();
-  expect(measure()).toHaveDisplayValue('150');
-  await fireEvent.changeText(sharedTotal(), '3');
-  await fireEvent.changeText(sharedPeople(), '3');
-  personalAmount(1);
-  expect(
-    screen.getByLabelText(
-      '적용 중: 나눠 먹었어요 · 저장할 양 1인분 · 2킬로칼로리',
-    ),
-  ).toBeVisible();
+  personalAmount('0.5인분');
+  await changeUnit(1);
+  expect(measure()).toHaveDisplayValue('50');
   await fireEvent.changeText(measure(), '125');
-  personalAmount(1.25);
   expect(await editor.saveAndRefresh()).toMatchObject({
     portion: 1.25,
     nutritionSource: 'official_db',
@@ -154,19 +103,65 @@ test('all applicable amount fields are present; only an edit changes the method 
     shareTotal: null,
   });
 });
-test('reopening a saved shared calculation shows its saved inputs', async () => {
+test('400 mL shared by two previews and saves the same personal 200 mL', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
-  await fireEvent.changeText(screen.getByLabelText('전체 양 (인분)'), '3');
+  await changeUnit(1);
+  await fireEvent.changeText(measure(), '400');
+  await fireEvent.press(screen.getByRole('button', { name: '2명' }));
+  expect(measure()).toHaveDisplayValue('400');
+  personalAmount('200 mL');
+  expect(
+    screen.getByTestId('diet-food-portion-macro-energyKcal'),
+  ).toHaveTextContent('열량4 kcal');
   expect(await editor.saveAndRefresh()).toMatchObject({
-    portion: 1.5,
+    portion: 2,
     sharePeople: 2,
-    shareTotal: 3,
+    shareTotal: 4,
   });
-  await openAmount('녹차 추출, 1.5인분, 3킬로칼로리');
-  expect(screen.getByLabelText('전체 양 (인분)')).toHaveDisplayValue('3');
-  expect(screen.getByLabelText('사람 수')).toHaveDisplayValue('2');
-  personalAmount(1.5);
+  await openAmount('녹차 추출, 2인분, 4킬로칼로리');
+  expect(measure()).toHaveDisplayValue('4');
+  expect(screen.getByRole('button', { name: '2명' })).toBeSelected();
+  personalAmount('2인분');
+});
+
+test('a 299 mL serving basis preserves the exact shared amount after saving and reopening', async () => {
+  const editor = await seedEditor([
+    {
+      ...tea,
+      servingLabel: '299 mL',
+      servingAmount: 299,
+      nutrientsPerServing: { ...tea.nutrientsPerServing, energyKcal: 750 },
+    },
+  ]);
+  await openAmount('녹차 추출, 1인분, 750킬로칼로리');
+  await changeUnit(1);
+  await fireEvent.changeText(measure(), '400');
+  await fireEvent.press(screen.getByRole('button', { name: '2명' }));
+
+  const expectMeasuredShare = () => {
+    expect(measure()).toHaveDisplayValue('400');
+    expect(
+      screen.getByTestId('diet-food-personal-amount', {
+        includeHiddenElements: true,
+      }),
+    ).toHaveTextContent(/^200 mL$/);
+    expect(
+      screen.getByTestId('diet-food-portion-macro-energyKcal'),
+    ).toHaveTextContent(/^열량502 kcal$/);
+  };
+  expectMeasuredShare();
+  const stored = await editor.saveAndRefresh();
+  if (!stored) throw new Error('Missing stored menu item');
+  expect(stored).toMatchObject({
+    portion: 0.67,
+    sharePeople: 2,
+    shareTotal: 400 / 299,
+  });
+  expect(mealNutritionTotals([stored])?.energyKcal.value).toBe(501.67);
+  await openAmount('녹차 추출, 0.67인분, 502킬로칼로리');
+  await changeUnit(1);
+  expectMeasuredShare();
 });
 
 test('meal food edit buttons name the individual portions and energy without sources', async () => {
@@ -210,7 +205,7 @@ test('meal food edit buttons name the individual portions and energy without sou
   await openAmount('수제 음료, 1인분, 영양 정보 없음');
   expect(screen.queryByText('먹은 양 직접 입력')).toBeNull();
   expect(screen.getByLabelText(portionLabel)).toHaveDisplayValue('1');
-  personalAmount(1);
+  personalAmount('1인분');
 });
 test('returning from direct nutrition retains the search query and filter without a write', async () => {
   await seedEditor([]);

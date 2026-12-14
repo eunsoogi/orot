@@ -89,26 +89,21 @@ test.each([
         saving={false}
       />,
     );
-    const inputUnit = unit === 'ml' ? 'mL' : 'g';
-    const otherUnit = unit === 'ml' ? 'g' : 'mL';
-    expect(screen.getByLabelText(`먹은 양 (${inputUnit})`)).toHaveDisplayValue(
-      '100',
-    );
-    expect(screen.getByLabelText('전체 양 (인분)')).toBeVisible();
-    expect(screen.getByLabelText('사람 수')).toBeVisible();
-    expect(screen.getByText(basis)).toBeTruthy();
+    expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('1');
     expect(screen.queryByText(/공공 DB/)).toBeNull();
-    expect(screen.queryByLabelText(`먹은 양 (${otherUnit})`)).toBeNull();
     expect(
       measuredMealPortion(item, Number(amount), unit === 'ml' ? 'g' : 'ml'),
     ).toBeNull();
-    await fireEvent.changeText(
-      screen.getByLabelText(`먹은 양 (${inputUnit})`),
-      amount,
+    await fireEvent(
+      screen.getByTestId('diet-food-unit-wheel'),
+      'changeSelection',
+      { nativeEvent: { index: 1 } },
     );
+    expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('100');
+    await fireEvent.changeText(screen.getByLabelText('내가 먹은 양'), amount);
     expect(
-      screen.getByText(`${eaten} kcal`, { includeHiddenElements: true }),
-    ).toBeTruthy();
+      screen.getByTestId('diet-food-portion-macro-energyKcal'),
+    ).toHaveTextContent(`열량${eaten} kcal`);
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ ...item, portion });
@@ -144,8 +139,10 @@ test('an unknown new public basis hides measured fields and contributes no nutri
       saving={false}
     />,
   );
-  expect(screen.queryByLabelText(/먹은 양 \(/)).toBeNull();
-  expect(screen.getByText('—', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('1');
+  expect(
+    screen.getByTestId('diet-food-portion-macro-energyKcal'),
+  ).toHaveTextContent('열량- kcal');
   expect(unknown).toMatchObject({
     servingAmount: null,
     servingUnit: null,
@@ -188,4 +185,37 @@ test('saved values survive a reference update and older ml labels are formatted 
     servingLabel: '1개',
   };
   expect(mealNutritionTotals([perPiece])?.energyKcal.value).toBe(3);
+});
+
+test('legacy single-diner sharing survives unit-only Save, but explicit solo clears it', async () => {
+  const item = {
+    ...rawFood('녹차', '100 mL', 2),
+    portion: 1.5,
+    sharePeople: 1,
+    shareTotal: 1.5,
+  };
+  const onSave = jest.fn();
+  await render(
+    <MealFoodPortionPanel
+      item={item}
+      partySize={null}
+      onSave={onSave}
+      saving={false}
+    />,
+  );
+  await fireEvent(
+    screen.getByTestId('diet-food-unit-wheel'),
+    'changeSelection',
+    { nativeEvent: { index: 1 } },
+  );
+  expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('150');
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(onSave).toHaveBeenNthCalledWith(1, item);
+  await fireEvent.press(screen.getByRole('button', { name: '혼자' }));
+  await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+  expect(onSave).toHaveBeenNthCalledWith(2, {
+    ...item,
+    sharePeople: null,
+    shareTotal: null,
+  });
 });

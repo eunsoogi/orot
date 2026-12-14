@@ -13,7 +13,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { formatMealTimestamp } from './dietFormat';
-import { DietEditorSheetSurface } from './DietEditorSheetSurface';
+import { MealTimeSheetSurface } from './MealTimeSheetSurface';
 import { MealDetailPill } from './MealDetailPill';
 import {
   canRestoreTime,
@@ -89,19 +89,12 @@ export function MealTimeSection({
         presentationStyle="pageSheet"
         visible={value !== null}
       >
-        <DietEditorSheetSurface
-          cancelTestID="diet-meal-time-cancel"
+        <MealTimeSheetSurface
+          saveDisabled={disabled || !value}
           onCancel={() => setValue(null)}
-          title={t('diet.time.edit')}
-          trailingAction={
-            <AppButton
-              disabled={disabled}
-              onPress={() => save().catch(() => undefined)}
-              size="compact"
-              testID="diet-meal-time-save"
-              title={t('diet.time.save')}
-            />
-          }
+          onSave={() => {
+            save().catch(() => undefined);
+          }}
         >
           <ScrollView
             contentContainerStyle={styles.sheet}
@@ -147,7 +140,7 @@ export function MealTimeSection({
               />
             ) : null}
           </ScrollView>
-        </DietEditorSheetSurface>
+        </MealTimeSheetSurface>
       </NavigationModal>
     </View>
   );
