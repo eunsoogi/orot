@@ -1,6 +1,6 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Keyboard, ScrollView, type TextInput, View } from 'react-native';
+import { Keyboard, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -8,6 +8,7 @@ import { NavigationModal } from '../navigation/NavigationModal';
 import { appTypography } from '../layout/appTypography';
 import { appSpacing } from '../layout/appSpacing';
 import type { MealFoodDestination } from './localMealFoodWrites';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { DietEditorSheetSurface } from './DietEditorSheetSurface';
 import { MealFoodSearchPanel } from './MealFoodSearchPanel';
 import {
@@ -106,6 +107,19 @@ export function MealFoodEditor({
     />
   ) : null;
 
+  const searchAction = (
+    <AppButton
+      disabled={disabled || saving || full || panel !== null}
+      onPress={() => {
+        setError(null);
+        setSearchOpen(true);
+      }}
+      testID="diet-meal-food-search"
+      title={t('diet.food.search')}
+      variant="secondary"
+    />
+  );
+
   return (
     <View style={{ gap: appSpacing.lg }}>
       {!searchOpen && !panel && error ? (
@@ -130,29 +144,20 @@ export function MealFoodEditor({
           }
         />
       </View>
-      <View
-        style={[styles.wrap, styles.menuActions]}
-        testID="diet-meal-menu-add-actions"
-      >
-        <AppButton
-          disabled={disabled || saving || full || panel !== null}
-          onPress={() => {
-            setError(null);
-            setSearchOpen(true);
-          }}
-          testID="diet-meal-food-search"
-          title={t('diet.food.search')}
-          variant="secondary"
+      {photoOption ? (
+        <MealDetailPhotoMenuAction
+          {...photoOption}
+          searchAction={searchAction}
+          disabled={disabled || photoOption.disabled || full || panel !== null}
         />
-        {photoOption ? (
-          <MealDetailPhotoMenuAction
-            {...photoOption}
-            disabled={
-              disabled || photoOption.disabled || full || panel !== null
-            }
-          />
-        ) : null}
-      </View>
+      ) : (
+        <View
+          style={[styles.wrap, styles.menuActions]}
+          testID="diet-meal-menu-add-actions"
+        >
+          {searchAction}
+        </View>
+      )}
       {searchOpen || panel ? (
         <NavigationModal
           visible
@@ -168,6 +173,7 @@ export function MealFoodEditor({
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
           <DietEditorSheetSurface
+            edgeScrollIndicators
             glassClose
             glassBack
             onCancel={() => {
@@ -182,7 +188,7 @@ export function MealFoodEditor({
             cancelDisabled={saving}
           >
             {searchOpen ? (
-              <ScrollView
+              <DietEditorEdgeScrollView
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
                 style={[
@@ -231,7 +237,7 @@ export function MealFoodEditor({
                     });
                   }}
                 />
-              </ScrollView>
+              </DietEditorEdgeScrollView>
             ) : null}
             {editorSheet}
           </DietEditorSheetSurface>

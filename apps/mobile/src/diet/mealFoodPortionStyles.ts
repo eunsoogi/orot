@@ -12,5 +12,7 @@ export const portionStyles = StyleSheet.create({
     gap: appSpacing.lg,
   },
   group: { gap: appSpacing.sm },
+  quietFields: { gap: appSpacing.xs },
+  fieldPair: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
 });

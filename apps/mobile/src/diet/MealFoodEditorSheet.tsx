@@ -1,5 +1,6 @@
 import type { CustomFood, MealMenuItem } from '@orot/domain';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppText as Text } from '../layout/AppText';
 import type { MealFoodDestination } from './localMealFoodWrites';
 import { MealFoodDirectPanel } from './MealFoodDirectPanel';
@@ -56,7 +57,7 @@ export function MealFoodEditorSheet({
           contentContainerStyle: styles.sheet,
         }
       : { style: styles.searchScreen };
-  const Frame = panel.kind === 'direct' ? ScrollView : View;
+  const Frame = panel.kind === 'direct' ? DietEditorEdgeScrollView : View;
 
   return (
     <Frame {...frame}>

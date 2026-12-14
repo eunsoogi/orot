@@ -1,15 +1,15 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
-import { koreanSubjectName } from '../i18n/koreanSubjectName';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { AppText as Text } from '../layout/AppText';
 import { appTypography } from '../layout/appTypography';
 import { t } from '../i18n';
 import type { DietMenuFindState } from './useDietMenuFind';
+import { mealFoodStyles } from './mealFoodStyles';
 
 export interface MealFoodPhotoOption {
   disabled: boolean;
@@ -26,29 +26,34 @@ export function MealDetailPhotoMenuAction({
   state,
   onFind,
   onSettings,
-}: MealFoodPhotoOption) {
+  searchAction,
+}: MealFoodPhotoOption & { readonly searchAction?: ReactNode }) {
   const name = useAssistantAppearance()?.value.name ?? defaultAssistantName;
-  const title = t('diet.detail.photoMenuByAssistant', {
-    subject: koreanSubjectName(name),
-  });
+  const title = t('diet.detail.photoMenuByAssistant', { name });
   const [showReason, setShowReason] = useState(false);
   const usable = hasPhotos && state.status === 'available';
   return (
     <View style={styles.root} testID="diet-meal-photo-ai">
-      <AppButton
-        accessibilityState={usable ? undefined : { expanded: showReason }}
-        disabled={disabled}
-        onPress={() => {
-          if (usable) onFind();
-          else setShowReason(value => !value);
-        }}
-        testID="diet-meal-ai-menu"
-        title={title}
-        size="compact"
-        variant="primary"
-      />
+      <View
+        style={[mealFoodStyles.wrap, mealFoodStyles.menuActions]}
+        testID="diet-meal-menu-add-actions"
+      >
+        {searchAction}
+        <AppButton
+          accessibilityState={usable ? undefined : { expanded: showReason }}
+          disabled={disabled}
+          onPress={() => {
+            if (usable) onFind();
+            else setShowReason(value => !value);
+          }}
+          testID="diet-meal-ai-menu"
+          title={title}
+          size="compact"
+          variant="primary"
+        />
+      </View>
       {showReason && !usable ? (
-        <View style={styles.help}>
+        <View style={styles.help} testID="diet-meal-photo-help">
           <Text
             accessibilityLiveRegion="polite"
             style={styles.reason}
@@ -81,17 +86,15 @@ export function MealDetailPhotoMenuAction({
 }
 
 const styles = StyleSheet.create({
-  root: { alignItems: 'flex-start' },
+  root: { alignSelf: 'stretch', gap: appSpacing.sm },
   help: {
-    alignItems: 'center',
-    columnGap: appSpacing.sm,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    maxWidth: 408,
+    alignSelf: 'stretch',
+    alignItems: 'flex-start',
+    gap: appSpacing.xs,
   },
   reason: {
     ...appTypography.footnote,
     color: appColors.secondary,
-    flexShrink: 1,
+    alignSelf: 'stretch',
   },
 });

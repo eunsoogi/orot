@@ -143,12 +143,10 @@ test.each([
         within(primary).getByTestId('diet-meal-food-search'),
       ).toHaveAccessibleName('음식 검색');
       const analysisButton = within(primary).getByRole('button', {
-        name: '보라가 사진을 분석해요',
+        name: '보라 분석',
       });
       expect(analysisButton).toHaveProp('testID', 'diet-meal-ai-menu');
-      expect(
-        within(analysisButton).getByText('보라가 사진을 분석해요'),
-      ).toBeVisible();
+      expect(within(analysisButton).getByText('보라 분석')).toBeVisible();
       expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
       expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
       expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
