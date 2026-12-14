@@ -70,6 +70,17 @@ final class ConversationFileDraft: @unchecked Sendable {
         }
     }
 
+    /// Consumes and returns the in-memory validated bytes only when the live receipt matches.
+    /// Callers must check recipient capability and explicit file consent before invoking this.
+    func consumeVerifiedOriginal(_ receipt: Receipt) -> Data? {
+        lock.withLock {
+            guard active, let stored, stored.0 == receipt else { return nil }
+            let bytes = stored.1
+            self.stored = nil
+            return bytes
+        }
+    }
+
     func isPending(_ id: UUID) -> Bool {
         lock.withLock { pending == id }
     }

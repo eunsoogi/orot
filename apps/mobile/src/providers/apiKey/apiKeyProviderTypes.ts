@@ -90,6 +90,14 @@ export interface ApiKeyStreamWire {
   createDecoder(): ApiKeyStreamDecoder;
 }
 
+export interface SelectedApiDocument {
+  readonly mediaType: 'application/pdf' | 'text/plain';
+  readonly base64: string;
+  readonly byteCount: number;
+  /** UTF-8 text decoded from the validated original when mediaType is text/plain. */
+  readonly utf8Text?: string;
+}
+
 /** Vendor wire format: pure request builders and response parsers with no I/O. */
 export interface ApiKeyWireFormat {
   modelsRequest(apiKey: string, pageToken?: string): ApiHttpRequest;
@@ -111,6 +119,13 @@ export interface ApiKeyWireFormat {
     model: string,
     text: string,
     photos: readonly string[],
+  ) => ApiHttpRequest;
+  /** Separate approval-only document transport for verified PDF or UTF-8 TXT originals. */
+  readonly documentRequest?: (
+    key: string,
+    model: string,
+    text: string,
+    document: SelectedApiDocument,
   ) => ApiHttpRequest;
   readonly search?: {
     request(key: string, model: string, query: string): ApiHttpRequest;

@@ -4,6 +4,7 @@ import { createContext } from 'react';
 // Never expose row IDs, storage handles, permissions or a sender to the sheet.
 export const ReferencePickerEnabled = createContext(true);
 export const ConversationReferenceActions = createContext<{
+  files?: () => void;
   recordings(): void;
   materials(): void;
 } | null>(null);

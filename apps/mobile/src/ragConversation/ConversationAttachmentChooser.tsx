@@ -19,7 +19,7 @@ import type { ConversationSessions } from './conversationSessionTypes';
 // Ordinary Conversation opts in with its own protected source owner.
 export const AttachmentChooserEnabled = createContext(false);
 
-type ReferenceSource = 'recordings' | 'materials';
+type ReferenceSource = 'files' | 'recordings' | 'materials';
 type Choice = {
   editor: ComposerInputInstance | null;
 };
@@ -100,6 +100,7 @@ export function ConversationAttachmentChooser({
     setSheet(null);
     try {
       if (current() && photoAvailable && outcome === 'photos') await pick();
+      if (current() && outcome === 'files') references?.files?.();
       if (current() && (outcome === 'recordings' || outcome === 'materials'))
         references?.[outcome]();
     } finally {
@@ -150,7 +151,9 @@ export function ConversationAttachmentChooser({
                 variant="list"
                 title={t(`ragConversation.attachment.${source}`)}
                 {...(references &&
-                (source === 'recordings' || source === 'materials')
+                ((source === 'files' && references.files) ||
+                  source === 'recordings' ||
+                  source === 'materials')
                   ? { onPress: () => close(source) }
                   : {
                       disabled: true,

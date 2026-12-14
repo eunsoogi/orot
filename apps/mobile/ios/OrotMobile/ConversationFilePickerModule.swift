@@ -1,0 +1,165 @@
+import Foundation
+import React
+import UIKit
+
+/// React Native bridge for explicit local document selection bound to one Conversation draft.
+/// Staging returns display-safe metadata only; bytes leave native memory only via
+/// `consumeVerifiedOriginal` at approved send time.
+@objc(ConversationFilePickerModule)
+public final class ConversationFilePickerModule: NSObject {
+    private var drafts = [String: ConversationFileDraft]()
+    private var activePickers = [String: ConversationFilePicker]()
+
+    @objc public static func requiresMainQueueSetup() -> Bool {
+        false
+    }
+
+    @objc(pickFile:maximumBytes:resolver:rejecter:)
+    public func pickFile(
+        _ draftKey: String,
+        maximumBytes: NSNumber,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        let limit = maximumBytes.intValue
+        Task { @MainActor [weak self] in
+            guard let self else {
+                reject("UNAVAILABLE", "The file picker is unavailable.", nil)
+                return
+            }
+            invalidateOnMain(draftKey)
+            guard let draft = ConversationFileDraft(maximumBytes: limit) else {
+                reject("INVALID_SIZE", "A positive recipient file size limit is required.", nil)
+                return
+            }
+            guard let presenter = Self.activePresenter() else {
+                draft.invalidate()
+                reject("UNAVAILABLE", "The document picker cannot be presented right now.", nil)
+                return
+            }
+            guard let picker = ConversationFilePicker(draft: draft, completion: { [weak self] outcome in
+                Task { @MainActor in
+                    self?.activePickers.removeValue(forKey: draftKey)
+                    switch outcome {
+                    case let .selected(receipt):
+                        resolve([
+                            "id": receipt.id.uuidString,
+                            "mediaType": receipt.mediaType,
+                            "byteCount": receipt.byteCount,
+                        ])
+                    case .cancelled:
+                        resolve(NSNull())
+                    case let .rejected(failure):
+                        let code = Self.errorCode(for: failure)
+                        reject(code, "The selected file could not be staged.", nil)
+                    }
+                }
+            }) else {
+                draft.invalidate()
+                reject("UNAVAILABLE", "A file selection is already active for this draft.", nil)
+                return
+            }
+
+            drafts[draftKey] = draft
+            activePickers[draftKey] = picker
+            presenter.present(picker.controller, animated: true) {
+                guard picker.controller.presentingViewController === presenter else {
+                    picker.cancel()
+                    return
+                }
+            }
+        }
+    }
+
+    @objc(removeFile:receiptId:resolver:rejecter:)
+    public func removeFile(
+        _ draftKey: String,
+        receiptId: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        Task { @MainActor [weak self] in
+            if let uuid = UUID(uuidString: receiptId) {
+                self?.drafts[draftKey]?.remove(uuid)
+            }
+            resolve(NSNull())
+        }
+    }
+
+    @objc(invalidateDraft:resolver:rejecter:)
+    public func invalidateDraft(
+        _ draftKey: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        Task { @MainActor [weak self] in
+            self?.invalidateOnMain(draftKey)
+            resolve(NSNull())
+        }
+    }
+
+    @objc(consumeVerifiedOriginal:receiptId:mediaType:byteCount:resolver:rejecter:)
+    public func consumeVerifiedOriginal(
+        _ draftKey: String,
+        receiptId: String,
+        mediaType: String,
+        byteCount: NSNumber,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        let expectedBytes = byteCount.intValue
+        Task { @MainActor [weak self] in
+            guard let self,
+                  let uuid = UUID(uuidString: receiptId),
+                  let draft = drafts[draftKey]
+            else {
+                reject("UNAVAILABLE", "No active file draft matches this request.", nil)
+                return
+            }
+            let receipt = ConversationFileDraft.Receipt(
+                id: uuid,
+                mediaType: mediaType,
+                byteCount: expectedBytes,
+            )
+            guard let bytes = draft.consumeVerifiedOriginal(receipt),
+                  bytes.count == expectedBytes
+            else {
+                reject("UNAVAILABLE", "The staged file no longer matches the live draft receipt.", nil)
+                return
+            }
+            invalidateOnMain(draftKey)
+            resolve([
+                "base64": bytes.base64EncodedString(),
+                "mediaType": receipt.mediaType,
+                "byteCount": bytes.count,
+            ])
+        }
+    }
+
+    @MainActor
+    private func invalidateOnMain(_ draftKey: String) {
+        activePickers.removeValue(forKey: draftKey)?.cancel()
+        drafts.removeValue(forKey: draftKey)?.invalidate()
+    }
+
+    private static func errorCode(for failure: ConversationFileValidation.Failure) -> String {
+        switch failure {
+        case .unsupportedType: "UNSUPPORTED_TYPE"
+        case .invalidSize: "INVALID_SIZE"
+        case .invalidContent: "INVALID_CONTENT"
+        case .unavailable: "UNAVAILABLE"
+        }
+    }
+
+    @MainActor
+    private static func activePresenter() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let activeScene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        let keyWindow = activeScene?.windows.first(where: \.isKeyWindow) ?? activeScene?.windows.first
+        var presenter = keyWindow?.rootViewController
+        while let presented = presenter?.presentedViewController {
+            presenter = presented
+        }
+        return presenter
+    }
+}
