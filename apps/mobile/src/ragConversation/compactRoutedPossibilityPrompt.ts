@@ -7,13 +7,22 @@ import { isObject } from './taskHistory';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
 export const routedPossibilityAnalysisVersion = '79';
+export const routedPortableResearchVersion = '80';
+
+/** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
+export function routedPossibilityTaskVersion(version: string) {
+  return version === routedPossibilityAnalysisVersion ||
+    version === routedPortableResearchVersion
+    ? version
+    : undefined;
+}
 const supportedClinicalVersions = new Set(['77', '78']);
 export function routedPossibilityAnalysisBaseVersion(identity: {
   readonly taskVersion: string;
   readonly analysisClinicalVersion?: unknown;
 }) {
   const value = identity.analysisClinicalVersion;
-  return identity.taskVersion === routedPossibilityAnalysisVersion &&
+  return routedPossibilityTaskVersion(identity.taskVersion) &&
     typeof value === 'string' &&
     supportedClinicalVersions.has(value)
     ? value
@@ -36,6 +45,9 @@ export function withRoutedPossibilityAnalysisTask<T>(
   task: TaskResponderContract<T>,
   input: Pick<TaskResponderInput, 'context'>,
   budget: MultiAgentBudget,
+  version:
+    | typeof routedPossibilityAnalysisVersion
+    | typeof routedPortableResearchVersion = routedPossibilityAnalysisVersion,
 ) {
   if (
     !supportedClinicalVersions.has(task.taskVersion) ||
@@ -45,7 +57,10 @@ export function withRoutedPossibilityAnalysisTask<T>(
     return task;
   return {
     ...task,
-    taskVersion: routedPossibilityAnalysisVersion,
+    taskVersion: version,
+    ...(version === routedPortableResearchVersion
+      ? { portableResearchPlanner: true as const }
+      : {}),
     analysisClinicalVersion: task.taskVersion,
     systemPrompt: compactRoutedPossibilityPrompt,
     nativeToolDescriptions: compactRoutedPossibilityToolDescriptions,

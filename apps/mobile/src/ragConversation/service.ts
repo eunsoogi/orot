@@ -1,4 +1,7 @@
-import { withRoutedPossibilityAnalysisTask } from './compactRoutedPossibilityPrompt';
+import {
+  routedPortableResearchVersion,
+  withRoutedPossibilityAnalysisTask,
+} from './compactRoutedPossibilityPrompt';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
@@ -144,6 +147,7 @@ export async function runRagConversationTurn(
             ),
             { context },
             options.workflow.execution.budget,
+            routedPortableResearchVersion,
           ),
           options.proveCanonicalHealthPromptEvidence,
         ),

@@ -7,7 +7,7 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import {
   routedPossibilityAnalysisBaseVersion,
-  routedPossibilityAnalysisVersion,
+  routedPossibilityTaskVersion,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
@@ -50,8 +50,9 @@ export function restoreColdRagInvocation({
   };
   if (!original || typeof original !== 'object' || !original.task)
     throw new Error('Cold invocation snapshot missing.');
-  const routedAnalysis =
-    original.task.taskVersion === routedPossibilityAnalysisVersion;
+  const routedAnalysis = routedPossibilityTaskVersion(
+    original.task.taskVersion,
+  );
   const clinicalVersion = routedPossibilityAnalysisBaseVersion(original.task);
   if (
     routedAnalysis &&

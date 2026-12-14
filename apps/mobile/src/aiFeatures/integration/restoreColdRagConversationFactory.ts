@@ -1,10 +1,7 @@
 import { routedPossibilityBudget } from './routedPossibilityBudget';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealthPromptWitness';
-import {
-  routedPossibilityAnalysisVersion,
-  withRoutedPossibilityAnalysisTask,
-} from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityAnalysisTask } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
@@ -183,8 +180,9 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       options.task,
       { context: original.context },
       options.execution.budget,
+      routedAnalysis,
     );
-    if (analysisTask.taskVersion !== routedPossibilityAnalysisVersion)
+    if (analysisTask.taskVersion !== routedAnalysis)
       throw new Error('Unsupported cold analysis budget.');
     options = {
       ...options,
