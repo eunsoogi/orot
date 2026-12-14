@@ -42,14 +42,12 @@ test('deleting a Saved Memory note notifies source-deletion subscribers and remo
       title: 'Target note',
       details: 'Synthetic target',
       effectiveDate: { status: 'unknown' },
-      recordedAt: '2035-01-02T00:00:00.000Z',
     });
     const peer = await repository.manualHistory.create({
       kind: 'note',
       title: 'Peer note',
       details: 'Synthetic peer',
       effectiveDate: { status: 'unknown' },
-      recordedAt: '2035-01-01T00:00:00.000Z',
     });
     const targetId = `${localConversationMemoryIdPrefix}target-note`;
     const peerId = `${localConversationMemoryIdPrefix}peer-note`;
@@ -73,6 +71,8 @@ test('deleting a Saved Memory note notifies source-deletion subscribers and remo
     expect(notified).toEqual([]);
 
     expect(await deletion.deleteCurrent(targetId, () => true)).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
     expect(notified).toEqual(['local']);
     expect(
       (await listRecentMaterial(connection.database)).map(row => row.id),

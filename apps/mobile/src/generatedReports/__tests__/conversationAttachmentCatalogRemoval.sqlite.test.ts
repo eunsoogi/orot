@@ -15,7 +15,7 @@ import { prepareConversationCatalogRemoval } from '../conversationCatalogExclusi
 
 const exclusivePhotoId = '11111111-1111-4111-8111-111111111111';
 const importedDocumentId = '22222222-2222-4222-8222-222222222222';
-const syntheticHash = `sha256:${'a'.repeat(64)}`;
+const syntheticHash: `sha256:${string}` = `sha256:${'a'.repeat(64)}`;
 
 function ocrInput(
   requestId: string,
