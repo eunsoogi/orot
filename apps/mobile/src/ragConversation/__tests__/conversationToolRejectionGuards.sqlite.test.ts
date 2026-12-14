@@ -17,7 +17,7 @@ const baseEvent: ConversationToolEvent = {
 const createdAt = '2026-11-06T00:00:00.000Z';
 const badId = 'raw-secret-' + 'x'.repeat(201);
 const validSource = {
-  sourceKind: 'personal_record',
+  sourceKind: 'personal_record' as const,
   sourceId: 'record-1',
   sourceRevision: '1',
   evidenceId: 'item-1',
@@ -46,7 +46,7 @@ test('retires only matching started call across five source rejections and prese
           ...value,
           ...eventPatch,
           sources: [source],
-        } as ConversationToolEvent,
+        } as unknown as ConversationToolEvent,
         dependencies: [],
       }),
     }).recordToolEvent(incoming);
@@ -64,22 +64,25 @@ test('retires only matching started call across five source rejections and prese
     });
     const keepEvent = { ...baseEvent, callId: 'keep-start', order: 2 };
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
-    for (const args of [
-      [
-        { ...keepEvent, status: 'completed' },
-        validSource,
-        {},
-        { toolName: badId },
-      ],
-      [{ ...keepEvent, status: 'completed' }, validSource, { turnId: badId }],
-      [
-        { ...keepEvent, status: 'completed' },
-        validSource,
-        { createdAt: '2026-11-06T00:00:00Z' },
-      ],
-      [keepEvent, { ...validSource, sourceId: badId }],
-    ] as const) {
-      await expect(reject(...args)).rejects.toThrow(
+    for (const run of [
+      () =>
+        reject(
+          { ...keepEvent, status: 'completed' },
+          validSource,
+          {},
+          { toolName: badId },
+        ),
+      () =>
+        reject({ ...keepEvent, status: 'completed' }, validSource, {
+          turnId: badId,
+        }),
+      () =>
+        reject({ ...keepEvent, status: 'completed' }, validSource, {
+          createdAt: '2026-11-06T00:00:00Z',
+        }),
+      () => reject(keepEvent, { ...validSource, sourceId: badId }),
+    ]) {
+      await expect(run()).rejects.toThrow(
         'Invalid conversation tool identity.',
       );
     }
