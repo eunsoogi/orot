@@ -11,10 +11,12 @@ export function mealPhotoPresentationStamp(
   state: MealPhotoStamps | undefined,
   files: MealPhotoFiles | null | undefined,
 ): MealPhotoDisplayStamp | undefined {
-  if (!mealPhotoStampRequest(photo, meal)) return undefined;
+  const request = mealPhotoStampRequest(photo, meal);
+  if (!request) return undefined;
   if (files === undefined) return { status: 'missing' };
   const stamp = state?.results?.[photo.id];
-  if (stamp?.status === 'ready' || stamp?.status === 'missing') return stamp;
+  if (stamp?.status === 'ready') return { ...stamp, version: request.key };
+  if (stamp?.status === 'missing') return stamp;
   if (stamp?.status === 'failed' || state?.failed || (state?.results && !stamp))
     return { status: 'failed' };
   return { status: 'preparing' };
