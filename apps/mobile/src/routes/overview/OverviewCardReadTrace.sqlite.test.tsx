@@ -84,7 +84,7 @@ test.each(['sql', 'decode'] as const)('Visit questions: %s', async mode => {
     );
     if (mode === 'decode')
       await f.database.execute(
-        "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.legacyField', 1)",
+        "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.priority', 'synthetic-invalid-priority')",
       );
     const state = await loadSavedVisitQuestionState({
       appointmentId: f.prepared.appointment.id,

@@ -9,6 +9,7 @@ export const mealPhotoCoreTests = [
 
 /** Protected meal photo files join the separate supported-host protected-store runner. */
 export const mealPhotoProtectionTests = [
+  'OrotIntegrationTests/RecordingExportIntegrationTests/testMealExportCopiesCurrentCaptureJPEGAndRetiredQueueDiscardsIt',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStoredPhotoUsesCompleteProtectionAndStaysInDeviceBackup',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStageRestoreAndCommitMoveBothVariantsTogether',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testReconcileRemovesOrphansAndRestoresRetainedStagedPhotos',

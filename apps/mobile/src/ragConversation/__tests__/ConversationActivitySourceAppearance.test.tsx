@@ -45,7 +45,7 @@ const event: ConversationToolEvent = {
 const toggle = 'rag-tool-event-synthetic-run-tool-1-toggle';
 const details = 'rag-tool-event-synthetic-run-tool-1-details';
 
-test('keeps all six sidebar source rows rounded without a persistent stroke; opening still requires exact proof', async () => {
+test('keeps all inline and sidebar source rows rounded without a persistent stroke and still checks exact opening proof', async () => {
   const onOpenSource = jest.fn();
   const onLinkError = jest.fn();
   const resolveToolSource = jest.fn(
@@ -111,8 +111,10 @@ test('keeps all six sidebar source rows rounded without a persistent stroke; ope
   expect(transcript.getByTestId(details)).toHaveStyle({ borderTopWidth: 1 });
   const sourceLabel = /원문 출처 확인/u;
   const rows = pane.getAllByRole('button', { name: sourceLabel });
+  const inlineRows = transcript.getAllByRole('button', { name: sourceLabel });
   expect(rows).toHaveLength(6);
-  for (const row of rows) {
+  expect(inlineRows).toHaveLength(6);
+  for (const row of [...rows, ...inlineRows]) {
     expect(row).toHaveStyle({
       borderWidth: 0,
       minHeight: 44,
@@ -121,9 +123,6 @@ test('keeps all six sidebar source rows rounded without a persistent stroke; ope
     });
     expect(row.props.accessibilityState.disabled).toBe(false);
   }
-  expect(
-    transcript.getAllByRole('button', { name: sourceLabel })[0],
-  ).toHaveStyle({ borderWidth: 1 });
   await fireEvent.press(rows[4]!);
   expect(resolveToolSource).toHaveBeenCalledWith(
     event.sources[4],

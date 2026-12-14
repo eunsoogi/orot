@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useVoiceTranscript } from './useVoiceTranscript';
 import { voiceStatus } from './voiceStatus';
 import { canActivateVoiceModel } from '../voiceSettings/voiceActivation';
@@ -76,7 +77,7 @@ export function LocalConversationVoiceEntry(
       clear();
       voice.stop();
     });
-    const subscription = AppState.addEventListener('change', value => {
+    const subscription = subscribeToAppStateChanges(value => {
       if (value === 'background' && !voice.isSystemCallActive()) voice.stop();
     });
     return () => {

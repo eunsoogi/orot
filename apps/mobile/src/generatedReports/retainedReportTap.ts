@@ -72,7 +72,7 @@ export async function verifyListedReport(
   }
   return (
     Boolean(row.removalVersion) &&
-    (await matchesCatalogRevision(database, row)) &&
+    (await matchesCatalogRevision(database, row, undefined, current)) &&
     current()
   );
 }

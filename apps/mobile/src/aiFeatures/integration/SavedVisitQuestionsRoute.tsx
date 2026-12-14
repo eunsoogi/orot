@@ -72,6 +72,7 @@ export function SavedVisitQuestionsRoute(props: NextVisitQuestionsRouteProps) {
         <SavedQuestionsSection
           caveats={saved.savedCaveats}
           errorMessage={saved.savedError?.message}
+          failureReason={saved.savedError?.failureReason}
           isReviewing={false}
           hasSharedAction
           onEdit={() => undefined}

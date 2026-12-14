@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../../i18n/dateDisplay';
 import {
   StyleSheet,
   View,
@@ -78,9 +79,9 @@ export function OverviewSleepStageTimeline({
     hour: 'numeric',
     minute: '2-digit',
   } as const;
-  const axisTime = new Intl.DateTimeFormat(undefined, clockOptions);
+  const axisTime = dateDisplayFormatter(undefined, clockOptions);
   // VoiceOver interval labels still disambiguate repeated local times at a DST fold.
-  const intervalTime = new Intl.DateTimeFormat(undefined, {
+  const intervalTime = dateDisplayFormatter(undefined, {
     ...clockOptions,
     timeZoneName: 'shortOffset',
   });

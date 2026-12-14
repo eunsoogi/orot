@@ -133,7 +133,10 @@ it.each([
     const panel = within(
       await screen.findByTestId(`settings-provider-api-panel-${providerId}`),
     );
-    expect(panel.getAllByText(modelId).length).toBeGreaterThan(0);
+    expect(panel.getAllByText(modelId)).toHaveLength(1);
+    expect(
+      panel.getByText('모델 목록을 불러오지 못했어요. 새로고침해 주세요.'),
+    ).toBeTruthy();
     // Read-only: shown as the selection, never pressable or sendable.
     const row = panel
       .getAllByTestId(/^provider-option-/)
@@ -220,4 +223,23 @@ it('names each vendor in its refresh label and locks the headers while saving', 
     screen.getByTestId('gemini-api-model-refresh').props.accessibilityState
       ?.disabled,
   ).toBe(true);
+});
+
+it('keeps a missing saved model checked alongside the same vendor’s live choices', async () => {
+  jest.mocked(calendarModelStore.load).mockResolvedValue({
+    providerId: 'anthropic-api',
+    modelId: 'claude-removed',
+  } as never);
+  const { options, states } = await loadVendors(id =>
+    id === 'anthropic-api'
+      ? { status: 200, json: { data: [{ id: 'claude-current' }] } }
+      : 'offline',
+  );
+  await mount(options, states);
+  const row = await screen.findByRole('radio', { name: 'claude-removed' });
+  expect(row).toBeDisabled();
+  expect(row.props.accessibilityState.selected).toBe(true);
+  expect(screen.getAllByText('claude-removed')).toHaveLength(1);
+  expect(screen.getAllByText('claude-current').length).toBeGreaterThan(0);
+  expect(calendarModelStore.save).not.toHaveBeenCalled();
 });

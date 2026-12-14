@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { localDateKey } from './dietSession';
 
 /** The active timer reaches local midnight (including short and long DST days).
@@ -23,7 +23,7 @@ export function useLocalToday() {
       );
     };
     reschedule();
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active') reschedule();
     });
     return () => {

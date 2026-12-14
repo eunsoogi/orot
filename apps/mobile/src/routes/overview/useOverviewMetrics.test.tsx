@@ -93,7 +93,7 @@ test('does not let an older refresh overwrite a later saved selection', async ()
   subscription.mockRestore();
 });
 
-test('keeps the last successful metrics visible while refreshing and after a refresh failure', async () => {
+test('withdraws the compatibility chart when refresh fails without a protected owner proof', async () => {
   jest.clearAllMocks();
   const subscription = jest
     .spyOn(AppState, 'addEventListener')
@@ -132,8 +132,8 @@ test('keeps the last successful metrics visible while refreshing and after a ref
   expect(hook.result.current.metrics.steps).toEqual(metric);
 
   await act(async () => fail(new Error('storage unavailable')));
-  await waitFor(() => expect(hook.result.current.state).toBe('stale'));
-  expect(hook.result.current.metrics.steps).toEqual(metric);
+  await waitFor(() => expect(hook.result.current.state).toBe('failed'));
+  expect(hook.result.current.metrics).toEqual({});
 
   await hook.unmount();
   subscription.mockRestore();

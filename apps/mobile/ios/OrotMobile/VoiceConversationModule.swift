@@ -99,9 +99,9 @@ final class VoiceConversationModule: RCTEventEmitter {
     }
 
     private func requestMicrophone(_ identifier: String, language: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        let undetermined = AVAudioSession.sharedInstance().recordPermission == .undetermined
+        let undetermined = AVAudioApplication.shared.recordPermission == .undetermined
         let epoch = activationEpoch
-        AVAudioSession.sharedInstance().requestRecordPermission { allowed in
+        AVAudioApplication.requestRecordPermission { allowed in
             DispatchQueue.main.async {
                 guard self.turn == identifier, let token = self.token else { reject("VOICE_CANCELLED", "Voice was stopped.", nil); return }
                 guard allowed else { self.stopOwned(); reject("VOICE_PERMISSION", "Microphone permission is unavailable.", nil); return }

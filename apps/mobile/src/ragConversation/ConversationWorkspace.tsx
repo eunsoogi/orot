@@ -223,7 +223,6 @@ function ActivityPane({
               onOpenSource={props.onOpenSource}
               onLinkError={props.onLinkError}
               allowSourceActions
-              inActivityPane
             />
           ) : null,
         )}

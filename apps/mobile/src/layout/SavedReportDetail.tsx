@@ -1,4 +1,4 @@
-import { savedReportTitles } from '../generatedReports/text';
+import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PageHeading } from './PageHeading';
@@ -19,7 +19,7 @@ export function SavedReportDetail({
   hidden = false,
 }: {
   readonly testID: string;
-  readonly kind: keyof typeof savedReportTitles;
+  readonly kind: keyof typeof generatedMaterialTitles;
   readonly focusKey?: string;
   readonly leading?: ReactNode;
   readonly metadata: ReactNode;
@@ -47,7 +47,7 @@ export function SavedReportDetail({
           testID={testID + '-title'}
           accessibilityFocusKey={active ? focusKey : undefined}
         >
-          {savedReportTitles[kind]}
+          {generatedMaterialTitles[kind]}
         </PageHeading>
         {metadata}
       </View>

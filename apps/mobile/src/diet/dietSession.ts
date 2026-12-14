@@ -1,3 +1,4 @@
+import { deviceLocalDateKey as localDateKey } from '@orot/domain';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
@@ -47,6 +48,11 @@ export interface DietSessionState {
   /** Local day `YYYY-MM-DD` shown on the home screen. */
   readonly date: string;
   readonly openMealId: string | null;
+  /** Rendering hint from the chosen list; never an authorization or a persisted meal field. */
+  readonly openMealGrid?: {
+    readonly mealId: string;
+    readonly count: number;
+  } | null;
   readonly review: DietReview | null;
   /** A deleted meal whose deletion can still be undone from the home screen. */
   readonly pendingUndoMealId: string | null;
@@ -72,16 +78,13 @@ export interface DietSession {
   changed(change?: Partial<Omit<DietSessionState, 'revision'>>): void;
 }
 
-export function localDateKey(at: Date = new Date()): string {
-  const month = String(at.getMonth() + 1).padStart(2, '0');
-  const day = String(at.getDate()).padStart(2, '0');
-  return `${at.getFullYear()}-${month}-${day}`;
-}
+export { localDateKey };
 
 export function createDietSession(today: string = localDateKey()): DietSession {
   let state: DietSessionState = {
     date: today,
     openMealId: null,
+    openMealGrid: null,
     review: null,
     pendingUndoMealId: null,
     mealNotice: null,

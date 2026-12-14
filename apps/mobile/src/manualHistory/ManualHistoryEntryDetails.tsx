@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
@@ -24,7 +25,7 @@ interface ManualHistoryEntryDetailsProps {
 
 function recordedAtLabel(recordedAt: string): string {
   return t('manualHistory.detail.recordedAt', {
-    date: new Date(recordedAt).toLocaleString(),
+    date: formatLocaleDateTime(new Date(recordedAt)),
   });
 }
 

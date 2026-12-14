@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 /**
  * Typed access to the native meal photo module (`MealPhotoModule.swift`).
@@ -36,7 +36,7 @@ export interface MealPhotoFiles {
 }
 
 /**
- * One stamped-copy request: the photo id, the meal time text to draw, and the opaque key that
+ * One stamped-copy request: the photo id, its two-line capture/import mark, and the opaque key that
  * names what the text was made from (see `mealPhotoStamps.ts`). Native code keeps the key with
  * the stamped file and only returns a stamped copy whose key matches.
  */
@@ -116,7 +116,7 @@ export function mealPhotoErrorCode(error: unknown): MealPhotoErrorCode {
 }
 
 export function mealPhotoNative(): MealPhotoNative {
-  const module = NativeModules.MealPhotoModule as MealPhotoNative | undefined;
+  const module = optionalNativeModule<MealPhotoNative>('MealPhotoModule');
   if (!module) {
     throw Object.assign(new Error('The meal photo module is unavailable.'), {
       code: 'MEAL_PHOTO_UNAVAILABLE',

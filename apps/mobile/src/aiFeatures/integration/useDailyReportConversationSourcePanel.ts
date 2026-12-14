@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { AppState, Platform } from 'react-native';
 import {
   useCallback,
@@ -126,7 +127,7 @@ export function useDailyReportConversationSourcePanel({
     // A return re-checks only the report owner (no re-read, no witness).
     track(
       (() => {
-        const app = AppState.addEventListener('change', () => {
+        const app = subscribeToAppStateChanges(() => {
           if (slot.ownerCurrent?.() === false) lost();
         });
         return () => app.remove();

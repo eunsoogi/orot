@@ -1,7 +1,7 @@
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { useContext } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { formatDateTime } from '../i18n';
+import { generatedMaterialDate } from './generatedMaterialDate';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { SavedReportDetail } from '../layout/SavedReportDetail';
@@ -29,7 +29,6 @@ export type GeneratedReportDetailPresentationState =
     };
 
 const detailCopy = {
-  body: '저장된 내용',
   recordedAt: (value: string) => `기록 시각: ${value}`,
   origin: {
     conversation: '보관 위치: 대화',
@@ -74,7 +73,7 @@ export function GeneratedReportDetailPresentation({
         ? state.detail.savedReportCreatedAt
         : undefined
       : row.createdAt;
-  const created = createdAt ? new Date(createdAt) : null;
+  const savedDate = generatedMaterialDate(createdAt);
   return (
     <SavedReportDetail
       testID="generated-material-detail"
@@ -86,9 +85,9 @@ export function GeneratedReportDetailPresentation({
           testID="generated-material-detail-metadata"
           style={styles.metadata}
         >
-          {created && Number.isFinite(created.getTime()) ? (
+          {savedDate ? (
             <AppText style={styles.metadataText}>
-              {detailCopy.recordedAt(formatDateTime(created))}
+              {detailCopy.recordedAt(savedDate)}
             </AppText>
           ) : null}
           <AppText style={styles.metadataText}>
@@ -100,15 +99,9 @@ export function GeneratedReportDetailPresentation({
       {state.status === 'ready' ? (
         <>
           <View style={reportReadingLayout.sections}>
-            {state.detail.dailyReport ? null : (
-              <AppText accessibilityRole="header" style={styles.sectionTitle}>
-                {detailCopy.body}
-              </AppText>
-            )}
             <GeneratedReportContent
               detail={state.detail}
-              // Possibility uses the same unframed analysis as Overview.
-              savedReader={row.kind !== 'possibilities'}
+              savedReader
               controlsDisabled={controlsDisabled}
               onOpenCitation={
                 onOpenCitation &&
@@ -184,11 +177,6 @@ export function GeneratedReportDetailPresentation({
 const styles = StyleSheet.create({
   metadata: { gap: appSpacing.xs },
   metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
-  sectionTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.title3,
-    fontWeight: '700',
-  },
   actions: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,

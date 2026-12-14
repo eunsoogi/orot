@@ -3,7 +3,6 @@ import { styles } from '../ConversationScreen.styles';
 import { HealthSummaryCard } from '../HealthSummaryCard';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
 
 test('shows the admitted period, sections, source and retry without claiming a save', async () => {
   const onOpenSource = jest.fn();
@@ -60,7 +59,7 @@ test('shows the admitted period, sections, source and retry without claiming a s
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
-test('shows incomplete and restored content-review warnings', async () => {
+test('keeps actual content-review warnings without a generic incomplete notice', async () => {
   await render(
     <HealthSummaryCard
       result={{
@@ -95,6 +94,8 @@ test('shows incomplete and restored content-review warnings', async () => {
     />,
   );
   expect(screen.getByText(OMITTED_SUMMARY_CONTENT_NOTE)).toBeTruthy();
-  expect(screen.getByText(INCOMPLETE_SUMMARY_EVIDENCE_NOTE)).toBeTruthy();
-  expect(screen.getAllByRole('alert')).toHaveLength(6);
+  expect(
+    screen.queryByText('일부 자료를 확인하지 못해 제공된 기록만 요약했어요.'),
+  ).toBeNull();
+  expect(screen.getAllByRole('alert')).toHaveLength(5);
 });

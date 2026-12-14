@@ -66,12 +66,12 @@ test.each([
       ).toBeVisible();
       expect(
         screen.getByTestId('overview-artifact-health-summary'),
-      ).toHaveStyle({ paddingHorizontal: appSpacing.lg, gap: appSpacing.xs });
+      ).toHaveStyle({ minWidth: 0, gap: appSpacing.md });
       for (const name of ['저장 다시 시도', '분석하기']) {
         const button = screen.getByRole('button', { name });
         expect(button).toBeEnabled();
         expect(button).toHaveStyle({
-          alignSelf: 'stretch',
+          alignSelf: 'flex-start',
           minHeight: 44,
           maxWidth: '100%',
         });

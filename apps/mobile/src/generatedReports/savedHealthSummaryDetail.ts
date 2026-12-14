@@ -2,7 +2,6 @@ import type { SqlDatabase } from '@orot/storage';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { readStandaloneSavedHealthSummary } from '../storage/standaloneSavedHealthSummary';
@@ -50,16 +49,19 @@ export async function readSavedHealthSummaryDetail(
   _data?: () => Promise<AiFeatureLocalData>,
   confirmHistorical?: () => Promise<boolean>,
   retentionGuardsPrepared = false,
+  selected?: () => boolean,
 ) {
-  if (row.key !== `summary:${row.id}` || signal.aborted) return null;
+  const current = () => !signal.aborted && selected?.() !== false;
+  if (row.key !== `summary:${row.id}` || !current()) return null;
   if (!retentionGuardsPrepared)
     await createSymptomSummaryStorage(database).prepareRetentionGuards();
   const original = await readStandaloneSavedHealthSummary(
     database,
     row,
     signal,
+    current,
   );
-  if (!original || signal.aborted) return null;
+  if (!original || !current()) return null;
   // Only a retained display passes its owner check (an access witness).
   const confirm = confirmHistorical ?? (async () => !signal.aborted);
   if (original.sourceRevision && !(await confirm())) return null;
@@ -71,7 +73,6 @@ export async function readSavedHealthSummaryDetail(
     analysis.omittedUnsupportedContent
       ? OMITTED_SUMMARY_CONTENT_NOTE
       : undefined,
-    analysis.incompleteEvidence ? INCOMPLETE_SUMMARY_EVIDENCE_NOTE : undefined,
   ].filter(Boolean);
   return {
     ...detail,

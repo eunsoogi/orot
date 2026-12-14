@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from './appForeground';
 import { StartupInitialEntry } from './StartupOverviewCanonicalEntry';
 import { useContext, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -93,7 +94,7 @@ export function RootURLDeliveryHost({
     } catch {
       /* A later lifecycle wake retries the native inbox. */
     }
-    const lifecycle = AppState.addEventListener('change', state => {
+    const lifecycle = subscribeToAppStateChanges(state => {
       if (state === 'active') drain();
     });
     const navigation = controller.subscribe(() => {

@@ -1,10 +1,9 @@
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 import { render, screen, within } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { ConversationMessageText } from '../../ragConversation/ConversationMessageText';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
@@ -116,7 +115,7 @@ test.each([
     expect(
       within(screen.getByTestId('overview-analysis-possibilities')).getByRole(
         'header',
-        { name: t('conversationTemplate.possibilities.title') },
+        { name: t('overview.artifact.possibilityTitle') },
       ),
     ).toBeVisible();
     for (const id of [
@@ -144,17 +143,11 @@ test.each([
       paddingVertical: appSpacing.sm,
     });
 
-    expect(
-      within(
-        screen.getByTestId('overview-analysis-health-summary'),
-      ).getByTestId('overview-artifact-health-summary'),
-    ).toHaveStyle({
-      paddingHorizontal: appSpacing.none,
-      padding: appSpacing.lg,
-      // Keep the intentional analysis surface and its rounded geometry.
+    const summary = screen.getByTestId('overview-artifact-health-summary');
+    const possibility = screen.getByTestId('overview-possibility-artifact');
+    expect(summary).toHaveStyle(StyleSheet.flatten(possibility.props.style));
+    expect(summary).not.toHaveStyle({
       backgroundColor: appColors.overviewWidgetSurface,
-      borderRadius: appRadii.card,
-      borderWidth: 0,
     });
     expect(
       screen.getByTestId('overview-artifact-health-summary-body'),

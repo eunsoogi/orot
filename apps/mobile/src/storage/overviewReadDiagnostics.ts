@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 
 /** The At a Glance saved-report read boundaries that can turn a failure into
  * an error or empty widget (#3150). Fixed labels only. */
@@ -73,8 +73,8 @@ export function reportOverviewRead(
   failure: OverviewReadOutcome | { readonly error: unknown },
 ) {
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled !== true) return;
+    const sink = readProviderDiagnosticsBridge();
+    if (!sink) return;
     const outcome =
       typeof failure === 'string'
         ? failure

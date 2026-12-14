@@ -122,7 +122,7 @@ export function GeneratedReportDetailDestination({
       if (!refresh?.keepVisible) setState({ status: 'loading' });
       const verify = refresh?.verify;
       try {
-        const reader = await openGeneratedReportReader();
+        const reader = await openGeneratedReportReader(current);
         selectedOwner.current ??= reader.catalogOwnerCurrent;
         if (ownerLost()) return invalidate();
         if (!current() || (verify && (!(await verify()) || !current()))) return;

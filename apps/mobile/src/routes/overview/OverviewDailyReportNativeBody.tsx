@@ -3,6 +3,7 @@ import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFe
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -104,7 +105,7 @@ export function OverviewDailyReportNativeBody({
       if (sharedPublication.epoch() !== epoch) revoke();
       else refresh();
     });
-    const phase = AppState.addEventListener('change', wake);
+    const phase = subscribeToAppStateChanges(wake);
     wake();
     return () => {
       current = false;
@@ -186,9 +187,7 @@ export function OverviewDailyReportNativeBody({
       .then(finish, finish);
   };
   const report = saved && dailyReportPresentation(saved);
-  const subtitle = useDailyReportDetailSubtitle(
-    saved?.context.identity.localDate,
-  );
+  const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   return (
     <OverviewReportDetail
       kind="daily-summary"

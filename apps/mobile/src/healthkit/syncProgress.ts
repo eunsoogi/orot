@@ -51,6 +51,10 @@ export type HealthKitSyncProgressEvent =
       readonly feature: HealthKitAutoSyncFeature;
     }
   | {
+      readonly type: 'featureExcluded';
+      readonly feature: HealthKitAutoSyncFeature;
+    }
+  | {
       readonly type: 'featureSettled';
       readonly feature: HealthKitAutoSyncFeature;
       readonly outcome: 'complete' | 'retryable';

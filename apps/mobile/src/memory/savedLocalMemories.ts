@@ -24,7 +24,9 @@ export async function loadSavedLocalMemories() {
 export async function readSavedLocalMemoryDatabase(
   database: SqlDatabase,
   current: () => boolean,
+  selected?: () => boolean,
 ) {
+  const canRead = () => current() && selected?.() !== false;
   const { listSavedMemories } =
     require('@orot/agent-memory') as typeof import('@orot/agent-memory');
   const { SqlCipherAgentMemoryStorage } =
@@ -32,13 +34,16 @@ export async function readSavedLocalMemoryDatabase(
   return observeSavedMemoryRead(
     'saved_memory_read',
     async (): Promise<AgentSavedMemory[]> => {
+      if (!canRead()) throw new Error('Saved memory list owner retired.');
       const exact = new Map<string, string>();
       const storage = new SqlCipherAgentMemoryStorage(
         database,
         (id, serialized) => exact.set(id, serialized),
+        canRead,
       );
       const memories = await listSavedMemories(storage);
       const hidden = await storage.listUnavailableMetadata();
+      if (!canRead()) throw new Error('Saved memory list owner retired.');
       const hiddenIds = new Set(hidden.map(row => row.id));
       const visible = memories.filter(row => !hiddenIds.has(row.id));
       const rows: AgentSavedMemory[] = [

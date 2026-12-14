@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   appointmentRepositoryOwnerKey,
   isCurrentAppointmentRepository,
@@ -47,7 +48,7 @@ export function AppointmentManagementRoute({
           refreshing = false;
         });
     };
-    const phase = AppState.addEventListener('change', value => {
+    const phase = subscribeToAppStateChanges(value => {
       if (value === 'active') check();
     });
     if (AppState.currentState === 'active') check();

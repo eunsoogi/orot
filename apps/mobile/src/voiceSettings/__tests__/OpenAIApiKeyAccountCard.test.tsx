@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { t } from '../../i18n';
+import { apiKeyConnectionError } from '../../providers/apiKey/useApiKeyAccount';
 import { OpenAIApiKeyAccountCard } from '../OpenAIApiKeyAccountCard';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 jest.mock('../voiceSettingsStore', () => ({
@@ -59,10 +60,16 @@ it('rejects a malformed key before touching storage', async () => {
   await fireEvent.press(view.getByTestId(`${id}-connect`));
   await waitFor(() =>
     expect(view.getByTestId(`${id}-error`)).toHaveTextContent(
-      t('apiKeyProvider.error.invalid-key'),
+      '키 형식이 올바르지 않아요. 키를 다시 확인해 주세요.',
     ),
   );
   expect(voiceSettingsStore.setAccountKey).not.toHaveBeenCalled();
+});
+
+it('keeps the provider rejection message for an invalid or expired key', () => {
+  expect(apiKeyConnectionError({ status: 'failed', kind: 'invalid-key' })).toBe(
+    '키가 올바르지 않거나 만료됐어요. 키를 다시 확인해 주세요.',
+  );
 });
 
 it('keeps the old connection and redacts storage errors on failure', async () => {

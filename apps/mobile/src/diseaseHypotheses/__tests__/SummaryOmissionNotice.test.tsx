@@ -29,6 +29,6 @@ test('shows a separate omission notice without changing retained uncertainty', a
   ).toHaveTextContent('일부 내용은 근거를 확인할 수 없어 제외했어요.');
   expect(screen.getByText('기록된 기간에 한정돼요.')).toBeTruthy();
   expect(
-    screen.getByTestId('symptom-summary-incomplete-evidence'),
-  ).toHaveTextContent('일부 자료를 확인하지 못해 제공된 기록만 요약했어요.');
+    screen.queryByTestId('symptom-summary-incomplete-evidence'),
+  ).toBeNull();
 });

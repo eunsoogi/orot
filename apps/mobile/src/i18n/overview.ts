@@ -2,6 +2,8 @@ import { healthMetricNamesKo } from './healthMetricNamesKo';
 import { overviewBloodPressureKo } from './overviewBloodPressureKo';
 import { overviewMetricStatesKo } from './overviewMetricStatesKo';
 
+import { generatedMaterialTitles } from './generatedMaterialTitles';
+
 export const overviewKo = {
   ...overviewBloodPressureKo,
   ...overviewMetricStatesKo,
@@ -19,7 +21,7 @@ export const overviewKo = {
   'visitDayQuestions.unknownDate': '연결 날짜를 확인할 수 없는 질문',
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
-  'overview.analysis.savedReportDate': '{date}에 저장한 보고서',
+  'overview.analysis.savedReportDate': '기록 시각: {date}',
   'overview.analysis.sevenDays': '지난 7일 기록',
   'overview.analysis.open': '분석 화면 열기',
   'overview.analysis.needsRecords': '건강 기록이 필요해요',
@@ -99,9 +101,9 @@ export const overviewKo = {
   'overview.noChanges': '비교할 기록이 쌓이면 달라진 점을 알려드려요.',
   'overview.sourceUnknown': '출처 정보 없음',
   'overview.measurementUnknown': '측정 시각 알 수 없음',
-  'overview.artifact.visitTitle': '진료 질문',
-  'overview.artifact.dailyTitle': '일일 요약',
-  'overview.artifact.possibilityTitle': '질병 가능성',
+  'overview.artifact.visitTitle': generatedMaterialTitles.visit_questions,
+  'overview.artifact.dailyTitle': generatedMaterialTitles.daily_report,
+  'overview.artifact.possibilityTitle': generatedMaterialTitles.possibilities,
   'overview.artifact.summarySourceChanged':
     '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
   'overview.artifact.summaryRegenerate': '요약 다시 만들기',

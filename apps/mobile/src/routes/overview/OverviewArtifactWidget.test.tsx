@@ -21,8 +21,8 @@ import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
 test.each([
   ['visit-questions', '진료 질문 만들기'],
-  ['daily-report', '일일 보고서 만들기'],
-  ['possibilities', '질병 가능성 보고서 만들기'],
+  ['daily-report', '일일 요약 만들기'],
+  ['possibilities', '질병 가능성 만들기'],
   ['health-summary', '건강 기록 요약 만들기'],
 ] as const)(
   'requests the same typed feature from its labeled action: %s',

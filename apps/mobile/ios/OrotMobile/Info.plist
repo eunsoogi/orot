@@ -17,7 +17,11 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true />
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>ko</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ko</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>오롯</string>
 	<key>CFBundleExecutable</key>

@@ -7,7 +7,11 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.saveFailed': '키를 저장하거나 지우지 못했어요.',
   'apiKeyProvider.error.invalid-key':
     '키가 올바르지 않거나 만료됐어요. 키를 다시 확인해 주세요.',
+  'apiKeyProvider.error.invalid-key-format':
+    '키 형식이 올바르지 않아요. 키를 다시 확인해 주세요.',
   'apiKeyProvider.error.permission': '이 키에는 모델을 사용할 권한이 없어요.',
+  'apiKeyProvider.error.workspace-required':
+    '조직 범위 키에는 워크스페이스 지정이 필요해요. 관리 콘솔에서 사용할 워크스페이스 범위로 키를 발급한 뒤 다시 연결해 주세요. 입력한 키는 저장하지 않았어요.',
   'apiKeyProvider.error.quota':
     '사용 한도나 결제 상태 때문에 요청이 거절됐어요.',
   'apiKeyProvider.error.rate-limited':

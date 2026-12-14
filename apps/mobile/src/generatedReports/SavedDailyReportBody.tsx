@@ -1,5 +1,5 @@
-import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
+import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import type { ConversationReport } from '../ragConversation/conversationReportTemplate';
 import {
   SavedDailyReportSources,
@@ -18,13 +18,15 @@ export function SavedDailyReportBody({
   timeZone,
   testID,
   paragraphTestIDPrefix,
+  readingSurface = true,
 }: SavedDailySources & {
   readonly report: ConversationReport;
   readonly testID?: string;
   readonly paragraphTestIDPrefix?: string;
+  readonly readingSurface?: boolean;
 }) {
-  return (
-    <SavedTemplateTextSurface>
+  const body = (
+    <>
       <ConversationReportText
         report={report}
         showTitle={false}
@@ -33,6 +35,11 @@ export function SavedDailyReportBody({
         paragraphTestIDPrefix={paragraphTestIDPrefix}
       />
       <SavedDailyReportSources records={savedSources} timeZone={timeZone} />
-    </SavedTemplateTextSurface>
+    </>
+  );
+  return readingSurface ? (
+    <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
+  ) : (
+    body
   );
 }

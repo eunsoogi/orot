@@ -185,3 +185,42 @@ it('opens each vendor key page from the registry', async () => {
   }
   open.mockRestore();
 });
+
+it('explains an organization-scoped Claude key and preserves a working key', async () => {
+  const store = createApiKeyCredentialStore(anthropic!);
+  await store.saveKey('synthetic-saved');
+  const http = syntheticApiHttp({
+    status: 400,
+    json: {
+      type: 'error',
+      error: {
+        type: 'invalid_request_error',
+        message:
+          'This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header. Synthetic vendor detail.',
+      },
+    },
+  });
+  const view = await render(
+    <RegistryApiKeyAccountCard store={store} transport={http.transport} />,
+  );
+  try {
+    await waitFor(() =>
+      expect(view.getByTestId('anthropic-api-edit')).toBeEnabled(),
+    );
+    await fireEvent.press(view.getByTestId('anthropic-api-edit'));
+    await fireEvent.changeText(
+      view.getByTestId('anthropic-api-key'),
+      'synthetic-organization',
+    );
+    await fireEvent.press(view.getByTestId('anthropic-api-connect'));
+    await waitFor(() =>
+      expect(view.getByRole('alert')).toHaveTextContent(
+        t('apiKeyProvider.error.workspace-required'),
+      ),
+    );
+    expect(view.queryByText(/Synthetic vendor detail/)).toBeNull();
+    expect(await store.requestKey()).toBe('synthetic-saved');
+  } finally {
+    await view.unmount();
+  }
+});

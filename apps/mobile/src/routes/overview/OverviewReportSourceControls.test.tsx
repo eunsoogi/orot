@@ -124,16 +124,26 @@ test.each([320, 1024])(
         StyleSheet.flatten(shell.props.style),
       );
       expect(recordsStyle).toEqual(overviewStyle);
+      const bodyStyles: unknown[] = [];
       for (const shell of shells) {
         const reader = within(shell);
         await waitFor(() =>
           expect(reader.getByText(detail.paragraphs[0])).toBeVisible(),
         );
-        expect(reader.queryByTestId('saved-template-text-surface')).toBeNull();
+        const surfaces = reader.getAllByTestId('saved-template-text-surface');
+        expect(surfaces).toHaveLength(1);
+        const paragraph = within(surfaces[0]!).getByTestId(
+          'generated-report-paragraph-0',
+        );
+        bodyStyles.push([
+          StyleSheet.flatten(surfaces[0]!.props.style),
+          StyleSheet.flatten(paragraph.props.style),
+        ]);
         const source = reader.getByTestId('generated-report-source-citation-0');
         expect(source.props.accessibilityRole).toBe('button');
         await fireEvent.press(source);
       }
+      expect(bodyStyles[1]).toEqual(bodyStyles[0]);
       for (const open of [overview, records]) {
         expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith({ target, ordinal: 0 }, citations[0]);

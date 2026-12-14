@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -121,7 +122,7 @@ export function createOverviewDailyPublication() {
           scene = bindDailyReportSceneAdmission(retire);
           if (!scene) return { fail, publish: async () => fail() };
           const admission = scene;
-          const phase = AppState.addEventListener('change', state => {
+          const phase = subscribeToAppStateChanges(state => {
             if (state !== 'active' && state !== 'unknown' && staged) {
               staged.abort();
               staged = undefined;

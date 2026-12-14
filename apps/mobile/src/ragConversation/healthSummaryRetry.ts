@@ -10,20 +10,40 @@ export function healthSummaryRetry(input: {
   update: (id: number, change: Partial<ConversationSession>) => void;
 }) {
   let running = false;
-  return async () => {
-    if (running) return null;
+  function findOwned() {
+    const session = input.find(input.id);
+    if (session?.quarantined) return;
+    const message = session?.messages.find(
+      item => item.id === input.messageId && item.retryHealthSummary === retry,
+    );
+    return session && message ? { session, message } : undefined;
+  }
+  async function retry() {
+    if (running || !findOwned()) return null;
     running = true;
     try {
-      const result = await input.retry();
-      const session = input.find(input.id);
-      if (result && session && !session.quarantined) {
+      const before = findOwned();
+      if (before?.message.healthSummaryRetryFailed)
         input.update(input.id, {
-          messages: session.messages.map(message =>
-            message.id === input.messageId
+          messages: before.session.messages.map(message =>
+            message === before.message
+              ? { ...message, healthSummaryRetryFailed: false }
+              : message,
+          ),
+        });
+      const result = await input.retry();
+      const after = findOwned();
+      if (result && after) {
+        const status = result.analysis.savedSummary?.status;
+        input.update(input.id, {
+          messages: after.session.messages.map(message =>
+            message === after.message
               ? {
                   ...message,
                   healthSummary: result,
-                  ...(result.analysis.savedSummary?.status === 'saved'
+                  healthSummaryRetryFailed:
+                    status === 'failed' || status === 'source_unavailable',
+                  ...(status === 'saved'
                     ? { retryHealthSummary: undefined }
                     : {}),
                 }
@@ -35,5 +55,6 @@ export function healthSummaryRetry(input: {
     } finally {
       running = false;
     }
-  };
+  }
+  return retry;
 }
