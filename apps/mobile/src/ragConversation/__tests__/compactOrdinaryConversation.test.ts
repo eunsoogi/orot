@@ -12,7 +12,7 @@ const input: TaskResponderInput = {
 };
 
 function withoutFrameGuidance(task: typeof ragConversationTask) {
-  const schema = task.createResultSchema!(input, false);
+  const schema = task.createResultSchema!(input);
   const { properties } = schema;
   if (!isObject(properties))
     throw new Error('Expected ordinary response properties');
@@ -64,8 +64,9 @@ test('stages only whole recent dialogue and labels an omitted prefix', () => {
       },
     })
     .find(message => message.role === 'user');
-  expect(body?.content).toEqual(expect.any(String));
-  expect(JSON.parse(body!.content as string)).toMatchObject({
+  if (body?.role !== 'user' || typeof body.content !== 'string')
+    throw new Error('Expected the projected user request body');
+  expect(JSON.parse(body.content)).toMatchObject({
     question: input.request,
     previousConversation: [{ role: 'user', content: '최근 질문' }],
     priorDialogue: [
