@@ -1,3 +1,4 @@
+import { earlierSavedPossibilityDisplay } from '../../generatedReports/earlierSavedPossibilityDisplay';
 import type { SqlDatabase } from '@orot/storage';
 import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwnedPossibility';
 import type { SelectedPossibilityAdmission } from '../../generatedReports/selectedPossibilityAdmission';
@@ -34,10 +35,5 @@ export async function readOverviewEarlierSessionPossibility(
   // Owner-only check (database and session selection), not a re-read.
   if (!current() || detail.possibilityOriginalCurrent?.() !== true)
     throw new Error('The earlier report owner was retired.');
-  return {
-    paragraphs: detail.paragraphs,
-    savedReportCreatedAt: detail.savedReportCreatedAt,
-    conversationPossibility: detail.conversationPossibility,
-    possibilityOriginalCurrent: detail.possibilityOriginalCurrent,
-  };
+  return earlierSavedPossibilityDisplay(detail);
 }

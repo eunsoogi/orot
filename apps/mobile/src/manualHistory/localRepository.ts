@@ -6,6 +6,8 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
+import { notifyCommittedAgentMemoryVisibility } from '../storage/agentMemoryVisibilityEvents';
+import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 import { selectedSavedMemoryExecutor } from '../storage/savedMemoryReadScope';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
 import type {
@@ -104,6 +106,15 @@ async function openHistoryActions(
         trace?.('saved_memory_delete_commit', 'started');
       });
       trace?.('saved_memory_delete_commit', 'completed');
+      // Publish after SQLite commits. Defer source-deletion broadcast by one
+      // microtask so the active detail view can record its own deletion receipt
+      // before retained Recent Records and report readers invalidate.
+      if (deleted) {
+        notifyCommittedAgentMemoryVisibility(database);
+        Promise.resolve().then(() =>
+          Promise.resolve().then(() => notifyLocalSourceDeleted('local')),
+        );
+      }
     } catch (error) {
       trace?.(`saved_memory_delete_${phase}`, 'failed');
       throw error;

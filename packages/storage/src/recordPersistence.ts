@@ -48,6 +48,27 @@ export async function readStoredRecord<K extends RecordKind>(
   return result.rows.length === 0 ? null : decodeStoredRecord(kind, result.rows[0].payload_json);
 }
 
+/** Batch-load existing rows for a bounded page in one transaction-local read. */
+export async function readStoredRecordsByIds<K extends RecordKind>(
+  executor: SqlExecutor,
+  kind: K,
+  ids: readonly string[],
+): Promise<Map<string, RecordMap[K]>> {
+  const unique = [...new Set(ids)];
+  const found = new Map<string, RecordMap[K]>();
+  if (unique.length === 0) return found;
+  const result = await executor.execute(
+    `SELECT existing.payload_json FROM json_each(?) incoming
+      CROSS JOIN ${STORAGE_TABLES[kind].table} existing WHERE existing.id = incoming.value`,
+    [JSON.stringify(unique)],
+  );
+  for (const row of result.rows) {
+    const decoded = decodeStoredRecord(kind, row.payload_json);
+    found.set(decoded.id, decoded);
+  }
+  return found;
+}
+
 export async function listStoredRecords<K extends RecordKind>(
   executor: SqlExecutor,
   kind: K,
