@@ -1,4 +1,5 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import { supportsSelectedHealthPatternPlan } from '../../../aiFeatures/integration/selectedPatternQuantityReader';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
