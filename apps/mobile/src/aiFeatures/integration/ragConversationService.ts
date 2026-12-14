@@ -9,7 +9,7 @@ import type { RagConversationMessage } from '../../ragConversation/task';
 import * as background from './conversationBackgroundProvider';
 import { operationRunId } from './featureRunIdentity';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
-import { isolateSelectedRecordingTurn } from './selectedRecordingConversation';
+import { isolateSelectedRecordingTurn as isolate } from './selectedRecordingConversation';
 import { withProviderStage } from '../../providers/diagnostics';
 import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
@@ -199,6 +199,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext,
           inputOrigin: observer?.inputOrigin,
+          analysisOption: selected.option,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
           history,
@@ -245,6 +246,5 @@ export function createRagConversationService(
       linked.dispose();
     }
   }
-  const dispatch = isolateSelectedRecordingTurn(deps, sendRagMessage);
-  return run.observeConversationReceiptTiming(dispatch);
+  return run.observeConversationReceiptTiming(isolate(deps, sendRagMessage));
 }

@@ -1,10 +1,10 @@
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
-  coldSelectedModelIdentity,
+  coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
 } from './coldPromptDialogue';
-import { restoreConversationRequestBudget } from './restoreConversationRequestBudget';
+import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
 import { readColdPhotoBinding } from './coldPhotoBinding';
@@ -67,7 +67,6 @@ export async function restoreColdRagConversationFactory(input: {
     throw new Error('Unsupported cold task or photo.');
   const photo = readColdPhotoBinding(d, input.observer?.confirmPhotoResume);
   const selected = await deps.selectedAi();
-  const expectedSelection = coldSelectedModelIdentity(selected);
   const data = await deps.loadLocalData();
   const dialogueCurrent = await createColdPromptDialogueGuard(
     saved.completion,
@@ -194,7 +193,7 @@ export async function restoreColdRagConversationFactory(input: {
         deps.deletionRevalidationStorage,
       ),
   };
-  options = restoreConversationRequestBudget(options, d.exactInput);
+  options = restoreBudget(options, d.exactInput, selected.option);
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as EvidenceBatch[],
     options,
@@ -202,6 +201,7 @@ export async function restoreColdRagConversationFactory(input: {
     signal,
     registry,
   );
+  const expectedSelection = modelIdentity(selected, options.execution.budget);
   if (
     continuationInput(options) !== d.exactInput ||
     !(await historyIsCurrent())
@@ -218,7 +218,7 @@ export async function restoreColdRagConversationFactory(input: {
     async validateSelection(current: AbortSignal) {
       if (
         current.aborted ||
-        coldSelectedModelIdentity(await deps.selectedAi()) !==
+        modelIdentity(await deps.selectedAi(), options.execution.budget) !==
           expectedSelection ||
         current.aborted ||
         !(await historyIsCurrent())
