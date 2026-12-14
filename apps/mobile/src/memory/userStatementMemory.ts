@@ -69,6 +69,9 @@ export function declinesStatementRetention(text: string): boolean {
     /(?:(?:보관|보존|간직|수집|기록|저장|기억)\s*하고|남기고)\s*싶지(?:는|도)?\s*않/u.test(
       text,
     ) ||
+    /(?:don['’]?t|do\s+not)\s+want\s+(?:this|it|to\s+(?:keep|save|store|retain|preserve|remember|memorize|archive|log)\b)/iu.test(
+      text,
+    ) ||
     /\b(?:never|not|don't)\s+(?:retain|preserve|memorize|archive|log)\b|(?:보관|간직|수집)\s*하지(?:는|도)?\s*(?:말|않|마)/iu.test(
       text,
     ) ||

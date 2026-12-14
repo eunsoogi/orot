@@ -56,10 +56,8 @@ export function beginOrdinaryConversationMemoryTask(
   >();
   for (const scope of scopes) {
     try {
-      admissions.set(
-        scope,
-        port.capture(scope).catch(() => undefined),
-      );
+      const pending = port.capture(scope).catch(() => undefined);
+      admissions.set(scope, pending);
     } catch {
       /* Optional scope unavailable; never substitute the other grant. */
     }
@@ -87,11 +85,8 @@ export function beginOrdinaryConversationMemoryTask(
   };
   const current = () => active && !signal.aborted;
   return {
-    async hasStandingAuthoredNote(consumedLocalDaily = false) {
-      if (mixedNote) {
-        mixedAdmitted = consumedLocalDaily;
-        if (!mixedAdmitted) return false;
-      }
+    async hasStandingAuthoredNote(allowMixedLocalNote = false) {
+      if (mixedNote && !(mixedAdmitted = allowMixedLocalNote)) return false;
       const receipt = await admissions.get('authored-note');
       return (
         current() && receipt?.scope === 'authored-note' && receipt.isCurrent()
@@ -126,13 +121,9 @@ export function beginOrdinaryConversationMemoryTask(
       try {
         unwatch = owner.watch(discard);
       } catch {
-        discard();
-        return;
+        return void discard();
       }
-      if (!active) {
-        discard();
-        return;
-      }
+      if (!active) return void discard();
       return createOrdinaryMemorySidecar({
         question,
         runId,
@@ -146,13 +137,12 @@ export function beginOrdinaryConversationMemoryTask(
               return false;
             }
           }
+          if (!current() || !modelCurrent?.() || toolSignal.aborted)
+            return false;
           if (
             nominated ||
             issued ||
             terminalAdmitted ||
-            !current() ||
-            !modelCurrent?.() ||
-            toolSignal.aborted ||
             !receipt?.isCurrent() ||
             (receipt.scope ?? 'reply-preferences') !== witness.scope
           )
@@ -224,10 +214,8 @@ export function beginOrdinaryConversationMemoryTask(
       finishing = true;
       const exact = source;
       source = undefined;
-      if (!exact || !proposed || !current() || !ownerCurrent()) {
-        discard();
-        return false;
-      }
+      if (!exact || !proposed || !current() || !ownerCurrent())
+        return (void discard(), false);
       proposed = false;
       try {
         if (!selectedScope) return false;

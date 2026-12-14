@@ -20,26 +20,46 @@ export async function prepareConversationMutation(
   const observer = await protectedColdPossibilityObserver(unprepared, signal);
   // Unlike the existing narrow tool, never tell the model to nominate a broad
   // note before this exact composer has a current separately enrolled grant.
-  const context = unprepared.remoteMemory;
-  const consumedLocalDaily =
-    typeof context === 'object' &&
-    context.intent === 'conversation' &&
-    !!context.reportRequest &&
-    !context.dailyReport &&
-    !context.appointmentId &&
-    !context.directDailyReportRequest &&
-    !context.typedPossibilityReport &&
+  const context =
+    typeof unprepared.remoteMemory === 'object'
+      ? unprepared.remoteMemory
+      : undefined;
+  const allowMixedLocalNote =
     selected.provider.id === APPLE_PROVIDER_ID &&
-    !selected.remoteProcessing;
+    !selected.remoteProcessing &&
+    unprepared.remoteMemory !== false &&
+    !unprepared.photo &&
+    !observer?.selectedRecordingTranscript &&
+    !observer?.protectedLocalInput &&
+    !observer?.expectedVoiceSelection &&
+    (!context ||
+      (!context.dailyReport &&
+        !context.appointmentId &&
+        !context.directDailyReportRequest &&
+        !context.typedPossibilityReport &&
+        (context.intent === 'conversation' ||
+          (context.intent === 'possibilities' && !context.reportRequest))));
   const standingAuthoredNote =
     !signal.aborted &&
     (await observer
-      ?.hasStandingAuthoredNote?.(consumedLocalDaily)
+      ?.hasStandingAuthoredNote?.(allowMixedLocalNote)
       .catch(() => false)) === true;
+  const visitAdmission =
+    !signal.aborted &&
+    selected.provider.id === APPLE_PROVIDER_ID &&
+    !selected.remoteProcessing &&
+    observer?.visitQuestionsBookmark?.current()
+      ? await observer.visitQuestionsBookmark
+          .captureLinkAdmission()
+          .catch(() => undefined)
+      : undefined;
   const input = {
     ...unprepared,
     observer,
     standingAuthoredNote: standingAuthoredNote && !signal.aborted,
+    ...(visitAdmission?.isCurrent() && !signal.aborted
+      ? { visitQuestionsLinkAdmission: visitAdmission }
+      : {}),
   };
   const target = observer?.archivedAnswerMemoryTarget;
   const entry =
