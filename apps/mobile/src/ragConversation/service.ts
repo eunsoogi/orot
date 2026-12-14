@@ -21,7 +21,7 @@ import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/de
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { conversationWorkflowContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
-import { ragConversationTask } from './task';
+import { conversationTaskForRequest } from './compactOrdinaryConversation';
 import type {
   GroundedRagAnswer,
   RagConversationCurrentEvidence,
@@ -137,7 +137,7 @@ export async function runRagConversationTurn(
         context,
         task: withCanonicalHealthPromptWitness(
           bindPossibilityClinicalRelevance(
-            ragConversationTask,
+            conversationTaskForRequest(options),
             options.resolveLocalEvidenceIdentity,
           ),
           options.proveCanonicalHealthPromptEvidence,

@@ -1,7 +1,6 @@
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
@@ -10,11 +9,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { appColors } from '../layout/appColors';
 import type { AppointmentRepository } from '@orot/storage';
-import { resolveCalendarModel } from '../calendarModelSettings/resolveCalendarModel';
-import type {
-  SelectedAiResolution,
-  SelectedAiResolverOptions,
-} from '../aiFeatures/integration/provider';
+import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import type { CalendarBridge } from '../calendar/types';
 import type { ClassificationCalendarSync } from './medicalAppointmentClassificationScreenProps';
 import { t } from '../i18n';
@@ -24,6 +19,7 @@ import type { NavigationLeaveState } from '../navigation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import MedicalAppointmentClassificationScreen from './MedicalAppointmentClassificationScreen';
+import { useCalendarClassificationModel } from './useCalendarClassificationModel';
 import { useMedicalAppointmentRepository } from './useMedicalAppointmentRepository';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { appSpacing } from '../layout/appSpacing';
@@ -66,45 +62,11 @@ export default function MedicalAppointmentRoute({
   const focused = useIsFocused();
   const { repository, repositoryLoadError, retryRepository } =
     useMedicalAppointmentRepository(loadAppointments, focused);
-  const [selectedAi, setSelectedAi] = useState<SelectedAiResolution | null>(
-    null,
+  const { selectedAi, providerChecking } = useCalendarClassificationModel(
+    focused,
+    manual,
+    selectedAiResolverOptions,
   );
-
-  const [providerChecking, setProviderChecking] = useState(true);
-
-  useEffect(() => {
-    // The retained scene must reload selection after returning from the model settings page.
-    if (!focused) return;
-    if (manual) {
-      // Manual entry is local-only and must not trigger provider/account reads.
-      setSelectedAi(null);
-      return;
-    }
-
-    let active = true;
-    setProviderChecking(true);
-    setSelectedAi(current =>
-      current?.status === 'ready' &&
-      current.option.privacyBoundary === 'on-device'
-        ? current
-        : null,
-    );
-    // Provider and account lookups are independent from the local manual repository.
-    Promise.resolve()
-      .then(() => resolveCalendarModel(selectedAiResolverOptions))
-      .then(value => {
-        if (active) setSelectedAi(value);
-      })
-      .catch(() => {
-        if (active) setSelectedAi({ status: 'unavailable' });
-      })
-      .finally(() => {
-        if (active) setProviderChecking(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [focused, manual, selectedAiResolverOptions]);
 
   const retryLabel = t('appointments.retry');
   const hasDock = useNavigationRouteActions(

@@ -39,6 +39,22 @@ export async function readOverviewPossibilitySelection({
     !admission.isCurrentDatabase(database)
   )
     throw new Error('Report database owner is unavailable.');
+  // Unstamped display can select and decode the global winner once under
+  // the exact existing display owner. Never reuse an unprotected locator result.
+  if (!stamp && admission.overviewContinuity)
+    return readLatestOwnedPossibility(
+      database,
+      activeLease,
+      signal,
+      admission,
+      undefined,
+      observeExactOriginal,
+      'overview',
+      {
+        observeShown: (owner, exact) =>
+          observeShown?.(owner.id, exact.artifactId),
+      },
+    );
   // The latest saved report wins whichever model's conversation saved it,
   // also when the active conversation has an older report of its own.
   const latest = await locateLatestOverviewPossibilitySession(database);

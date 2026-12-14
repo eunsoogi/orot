@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 import { operationRunId } from '../aiFeatures/integration/featureRunIdentity';
 import { t } from '../i18n';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -85,4 +86,6 @@ export async function deleteSavedTreatment(
       [item.id, lease.id],
     );
   });
+  // Publish only after SQLite commits so retained tabs drop the removed artifact.
+  notifyLocalSourceDeleted('local');
 }

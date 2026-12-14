@@ -104,7 +104,7 @@ final class ComposerGlassActionView: UIView {
         )
         button.configuration = configuration
         button.isEnabled = !disabled
-        sendBacking.isHidden = busy || sendBackgroundColor == nil
+        sendBacking.isHidden = sendBackgroundColor == nil
         sendBacking.backgroundColor = sendBackgroundColor
         sendBacking.alpha = disabled ? 0.45 : 1
         button.accessibilityLabel = actionLabel
@@ -113,7 +113,7 @@ final class ComposerGlassActionView: UIView {
     }
 
     private func updateIconTint(for button: UIButton) {
-        if !busy, sendBackgroundColor != nil, let sendForegroundColor {
+        if sendBackgroundColor != nil, let sendForegroundColor {
             icon.tintColor = sendForegroundColor
             icon.alpha = button.isEnabled ? 1 : 0.7
             return

@@ -24,10 +24,7 @@ export async function withPossibilityDocuments(
         !isConversationPhotoSource(source),
     )
     .find(isPeriodSummarySource);
-  // Its document read is bounded, so a partly read set still names the rest.
-  return withMedicalDocumentContext(database, value, period?.scope.window, {
-    listUnreadWhenPartial: true,
-  });
+  return withMedicalDocumentContext(database, value, period?.scope.window);
 }
 
 const needsDocuments = (value: ConversationArtifact) =>
