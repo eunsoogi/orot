@@ -47,7 +47,7 @@ enum MealPhotoExportFiles {
             throw MealPhotoExportFailure.invalidName
         }
         let directory = try folder.begin()
-        do {
+        return try withCopyFailureCleanup(directory) {
             var files: [URL] = []
             for (source, name) in sources {
                 if let request {
@@ -62,9 +62,21 @@ enum MealPhotoExportFiles {
                 try throwIfCancelled(request)
             }
             return (directory, files)
-        } catch {
-            try finish(directory)
-            throw error
+        }
+    }
+
+    /// Roll back a failed copy without replacing the error reported by that operation.
+    static func withCopyFailureCleanup<T>(_ directory: URL, operation: () throws -> T) throws -> T {
+        do {
+            return try operation()
+        } catch let copyError {
+            do {
+                try finish(directory)
+            } catch {
+                // Finish already abandoned the directory. Do not log errors that can contain private paths.
+                NSLog("Meal photo export cleanup failed; the next export will retry removal.")
+            }
+            throw copyError
         }
     }
 
