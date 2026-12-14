@@ -74,6 +74,7 @@ export function hasPendingFailedReportEntry(
 export function releaseFailedReportEntry(
   store: ConversationSessions,
   id: number,
+  origin: 'composer' | 'voice' = 'composer',
 ) {
   const snapshot = store.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === id);
@@ -104,7 +105,9 @@ export function releaseFailedReportEntry(
       .find(row => row.role === 'user');
   // Sending the exact app-restored failed prompt is a retry. Any edit (even
   // retyping identical text), different message, or different owner is new input.
+  // A separate voice turn never sends that composer draft, even if it remains visible.
   if (
+    origin === 'composer' &&
     retry?.store === store &&
     retry.id === id &&
     retry.selectionEpoch === store.selectionEpoch(id) &&

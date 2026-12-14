@@ -125,7 +125,8 @@ export function conversationVoiceDependencies(input: {
       )
         throw new Error('Voice report action requires foreground ownership');
       const released =
-        foreground && releaseFailedReportEntry(live.store, identity.sessionId);
+        foreground &&
+        releaseFailedReportEntry(live.store, identity.sessionId, 'voice');
       transcript({ id: `${identity.turnId}:user`, role: 'user', text });
       const entry = conversationEntryForSession(live.store, identity.sessionId);
       const today = released ? todayIdentity() : null;

@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import type { ConversationSender } from '../../ragConversation/conversationSessionTypes';
+import { releaseFailedReportEntry } from '../../ragConversation/attemptedPossibilityEntry';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import {
   conversationEntryForSession,
@@ -22,8 +23,16 @@ test.each(['active', 'background'] as const)(
       value: phase,
     });
     const signal = new AbortController();
+    const draft = 'synthetic edited summary retry';
+    const session = {
+      id: 1,
+      draft,
+      messages: [{ id: 42, role: 'user', failed: true, content: draft }],
+      requestActivity: { userMessageId: 42 },
+    };
     const store = {
-      getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1 }] }),
+      getSnapshot: () => ({ activeId: 1, sessions: [session] }),
+      selectionEpoch: () => 0,
       setEntryPrompt: jest.fn(),
       sendOwnedPrompt: (
         _id: number,
@@ -37,12 +46,16 @@ test.each(['active', 'background'] as const)(
         })),
       }),
     } as unknown as ConversationSessions;
-    const entry = { intent: 'daily-report' as const, entryKey: 'report' };
+    const entry = { intent: 'health-summary' as const, entryKey: 'report' };
     setConversationEntryForSession(store, 1, entry);
-    await entryIntentSender(store, 1, async () => ({ status: 'unavailable' }))(
-      'synthetic report',
-      [],
-    );
+    await entryIntentSender(
+      store,
+      1,
+      async () => ({ status: 'failure', kind: 'retrieval_failed' }),
+      'composer',
+    )(draft, []);
+    expect(releaseFailedReportEntry(store, 1)).toBe(false);
+    expect(conversationEntryForSession(store, 1)).toBe(entry);
     let observer: RagConversationObserver | undefined;
     const onSend = jest.fn<
       ReturnType<ConversationScreenProps['onSend']>,
