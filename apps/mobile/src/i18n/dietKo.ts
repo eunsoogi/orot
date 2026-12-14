@@ -214,8 +214,10 @@ export const dietKo = {
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
   'diet.detail.photoMenuByAssistant': '{subject} 분석',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
-  'diet.detail.photoMenuUnavailable':
+  'diet.detail.photoMenuUnsupported':
     '현재 모델은 사진 분석을 지원하지 않아요.',
+  'diet.detail.photoMenuUnavailable':
+    '지금은 선택한 모델로 사진을 분석할 수 없어요.',
   'diet.detail.photoMenuPickModel': '사진을 분석할 모델을 선택해 주세요.',
   'diet.detail.photoMenuChangeModel': '모델 바꾸기',
   'diet.detail.photoMenuNeedsPhoto': '분석할 식사 사진을 먼저 추가해 주세요.',

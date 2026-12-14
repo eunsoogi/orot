@@ -136,6 +136,7 @@ test('the find button opens the analysis above the detail', async () => {
 test.each([
   ['unselected', '사진을 분석할 모델을 선택해 주세요.'],
   ['unsupported', '현재 모델은 사진 분석을 지원하지 않아요'],
+  ['unavailable', '지금은 선택한 모델로 사진을 분석할 수 없어요'],
 ] as const)(
   'without a photo model (%s) one line explains it',
   async (status, text) => {

@@ -70,7 +70,9 @@ export function MealDetailPhotoMenuAction({
                   ? 'diet.detail.photoMenuChecking'
                   : state.status === 'unselected'
                     ? 'diet.detail.photoMenuPickModel'
-                    : 'diet.detail.photoMenuUnavailable',
+                    : state.status === 'unsupported'
+                      ? 'diet.detail.photoMenuUnsupported'
+                      : 'diet.detail.photoMenuUnavailable',
             )}
           </Text>
           {hasPhotos && state.status !== 'checking' ? (
