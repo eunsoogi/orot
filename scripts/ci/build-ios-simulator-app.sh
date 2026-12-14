@@ -7,6 +7,9 @@ if [[ $# -gt 1 || ("$mode" != pods && "$mode" != build) ]]; then
   exit 2
 fi
 
+# Check only repository path names before Pods or Xcode.
+node scripts/ci/local-model-artifact-policy.mjs
+
 if [[ "$mode" == pods ]]; then
   pnpm --filter @orot/mobile ios:pods
   exit 0
@@ -48,3 +51,6 @@ node scripts/ci/fail-on-warning.mjs -- xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   ARCHS="$host_arch" \
   ONLY_ACTIVE_ARCH=YES
+
+node scripts/ci/local-model-artifact-policy.mjs --app-bundle \
+  apps/mobile/ios/build-production/Build/Products/Debug-iphonesimulator/Orot.app

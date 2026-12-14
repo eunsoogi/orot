@@ -84,6 +84,17 @@ export function removeMenuItem(
   };
 }
 
+/** The explicit meal preference is the add-menu default, not a summary of its items. */
+export function displayedMealPartySize(
+  meal: Pick<MealEntry, 'partySize' | 'menuItems'>,
+): number | null {
+  let maximum: number | null = null;
+  for (const { sharePeople } of meal.menuItems)
+    if (sharePeople !== null)
+      maximum = Math.max(maximum ?? sharePeople, sharePeople);
+  return maximum ?? meal.partySize;
+}
+
 /** Party size is 1 to 20 or unset; it never changes portions or nutrition (SPEC 7). */
 export function setPartySize(
   meal: MealEntry,
