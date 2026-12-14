@@ -98,17 +98,23 @@ export function ConversationAttachmentChooser({
     if (!outcome || outcome === 'handled') return;
     active.current.outcome = 'handled';
     setSheet(null);
+    let openedReference = false;
     try {
       if (current() && photoAvailable && outcome === 'photos') await pick();
-      if (current() && (outcome === 'recordings' || outcome === 'materials'))
-        references?.[outcome]();
+      if (
+        current() &&
+        references &&
+        (outcome === 'recordings' || outcome === 'materials')
+      ) {
+        openedReference = true;
+        references[outcome]();
+      }
     } finally {
       if (active.current?.choice === sheet) {
         active.current = null;
         const editor = sheet.editor;
         if (
-          outcome !== 'recordings' &&
-          outcome !== 'materials' &&
+          !openedReference &&
           editor &&
           editor === input.current &&
           current() &&
@@ -141,6 +147,11 @@ export function ConversationAttachmentChooser({
             variant="list"
             title={t('ragConversation.attachment.photos')}
             disabled={!photoAvailable}
+            summary={
+              photoAvailable
+                ? undefined
+                : t('ragConversation.photo.pickerUnavailable')
+            }
             onPress={() => close('photos')}
           />
           {(['files', 'recordings', 'materials', 'health'] as const).map(

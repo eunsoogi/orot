@@ -90,3 +90,64 @@ test('the mounted composer routes photos via the plus sheet without a separate r
   await waitFor(() => expect(signal?.aborted).toBe(true));
   await view.unmount();
 });
+
+test('the Overview Conversation home opens the unified attachment sheet and preserves drafts on dismiss', async () => {
+  mockPickImage.mockClear();
+  const send = jest.fn();
+  const view = await render(
+    <ConversationScreen
+      navigationRouteKey="overview-home"
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={send}
+      overviewContent={<></>}
+      voiceSelection={{ revision: 1, resolve: jest.fn() }}
+    />,
+  );
+  try {
+    expect(screen.queryByTestId('conversation-recording-choose')).toBeNull();
+    await fireEvent.changeText(
+      screen.getByTestId('rag-conversation-input'),
+      '홈 초안 유지',
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: '첨부 항목 선택' }),
+    );
+    const sheet = screen.getByTestId('conversation-attachment-sheet');
+    const dismissCancel = sheet.props.onDismiss;
+    expect(screen.getByRole('button', { name: '사진' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '녹음' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '생성된 자료' })).toBeEnabled();
+    for (const name of ['파일', '건강 기록']) {
+      expect(
+        screen.getByRole('button', { name: new RegExp('^' + name) }),
+      ).toBeDisabled();
+    }
+    await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+    await act(async () => {
+      await dismissCancel();
+    });
+    expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+      '홈 초안 유지',
+    );
+    expect(mockPickImage).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: '첨부 항목 선택' }),
+    );
+    const dismissPhoto = screen.getByTestId('conversation-attachment-sheet')
+      .props.onDismiss;
+    await fireEvent.press(screen.getByRole('button', { name: '사진' }));
+    await act(async () => {
+      await dismissPhoto();
+    });
+    expect(mockPickImage).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+      '홈 초안 유지',
+    );
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
+});

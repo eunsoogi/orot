@@ -144,8 +144,7 @@ export function ConversationScreen({
             <ConversationOwnedComposer
               referenceRouteKey={navigationRouteKey}
               referenceRevision={
-                !overviewContent &&
-                (!entryContext || entryContext.intent === 'conversation')
+                !entryContext || entryContext.intent === 'conversation'
                   ? voiceSelection?.revision
                   : undefined
               }
