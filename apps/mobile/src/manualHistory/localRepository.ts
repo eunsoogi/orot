@@ -6,6 +6,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
+import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 import { selectedSavedMemoryExecutor } from '../storage/savedMemoryReadScope';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
 import type {
@@ -104,6 +105,9 @@ async function openHistoryActions(
         trace?.('saved_memory_delete_commit', 'started');
       });
       trace?.('saved_memory_delete_commit', 'completed');
+      // Publish only after SQLite commits so retained Recent Records and
+      // report readers drop the deleted manual-history note immediately.
+      if (deleted) notifyLocalSourceDeleted('local');
     } catch (error) {
       trace?.(`saved_memory_delete_${phase}`, 'failed');
       throw error;
