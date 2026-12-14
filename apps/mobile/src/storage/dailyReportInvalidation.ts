@@ -39,6 +39,19 @@ export async function invalidDailyReportStatus(tx: SqlExecutor, runId: string) {
   return retained.rows.length ? ('stale' as const) : ('deleted' as const);
 }
 
+export type DailyReportCalendarCheckStatus =
+  'ready' | 'withdrawn' | 'unavailable' | 'invalid';
+
+/** Single invalidation rule shared by post-commit checks and strict lookups:
+ * only a proven Calendar range change invalidates a saved report. Withdrawn
+ * access keeps it as saved, and cancelled or unavailable checks fail closed
+ * without writing an invalidation marker. */
+export function dailyReportCalendarInvalidated(
+  status: DailyReportCalendarCheckStatus,
+): boolean {
+  return status === 'invalid';
+}
+
 /** Reuse the existing ancestry fence when a new revision replaces an active run. */
 export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
   await tx.execute(

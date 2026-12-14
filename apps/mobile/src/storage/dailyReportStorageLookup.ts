@@ -14,13 +14,16 @@ import type {
 } from '@orot/storage';
 import {
   openReportCalendarCandidate,
+  revalidateReportCalendarSnapshot,
   type ReportCalendarReader,
 } from '../aiFeatures/integration/dailyReportSystemCalendar';
 import { validateDailyReportCompletion } from './dailyReportValidation';
 import { parseDailyReportLineage } from './dailyReportLineage';
 import {
+  dailyReportCalendarInvalidated,
   dailyReportSourcesChanged,
   invalidateDailyReportRun,
+  type DailyReportCalendarCheckStatus,
 } from './dailyReportInvalidation';
 import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
 import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
@@ -130,34 +133,30 @@ export function dailyReportStorageLookup(
         };
         const finish = async (owner: SqlExecutor, invalid: boolean) => {
           if (signal?.aborted) return;
-          let calendarCurrent = !binding || asSaved;
-          let calendarUnavailable = false;
-          const markCalendarUnavailable = () => {
-            calendarUnavailable = true;
-          };
+          let calendarStatus: DailyReportCalendarCheckStatus = !binding
+            ? 'ready'
+            : asSaved
+              ? 'withdrawn'
+              : 'invalid';
           if (binding && !invalid && lease.current) {
             const proof = beginReportCalendarProof(owner, true);
             try {
-              calendarCurrent =
-                (await lease.current.revalidate(
-                  signal,
-                  markCalendarUnavailable,
-                  () => {
-                    asSaved = true;
-                  },
-                )) && lease.current.isCurrent();
+              calendarStatus = await revalidateReportCalendarSnapshot(
+                lease.current,
+                signal,
+              );
             } finally {
               proof?.();
             }
             // Access withdrawn during this proof ends sync; it is no change.
-            if (asSaved) calendarCurrent = true;
+            if (calendarStatus === 'withdrawn') asSaved = true;
             if (signal?.aborted) return;
             // The installed driver permits direct same-connection dispatch
             // while a transaction callback waits. Readmit after the native
             // await, before any retained source can become publishable.
-            const current = await readmitted(owner);
-            if (!current) return;
-            invalid = current.invalid;
+            const latest = await readmitted(owner);
+            if (!latest) return;
+            invalid = latest.invalid;
           }
           if (signal?.aborted) return;
           const sourceStatus = await dailyReportSourcesChanged(
@@ -168,17 +167,15 @@ export function dailyReportStorageLookup(
           );
           if (signal?.aborted) return;
           if (
-            calendarCurrent &&
+            calendarStatus === 'ready' &&
             binding &&
             !asSaved &&
             !lease.current?.isCurrent()
-          ) {
-            calendarCurrent = false;
-            calendarUnavailable = true;
-          }
+          )
+            calendarStatus = 'unavailable';
           if (
             sourceStatus !== 'current' ||
-            (!calendarCurrent && !calendarUnavailable)
+            dailyReportCalendarInvalidated(calendarStatus)
           ) {
             await invalidateDailyReportRun(owner, chosen.runId);
             result = {
@@ -191,7 +188,7 @@ export function dailyReportStorageLookup(
           }
           // A transient Calendar failure masks this read, but does not revoke
           // an otherwise unchanged durable report.
-          if (!calendarCurrent) return;
+          if (calendarStatus === 'unavailable') return;
           result = {
             status: 'saved',
             runId: chosen.runId,
