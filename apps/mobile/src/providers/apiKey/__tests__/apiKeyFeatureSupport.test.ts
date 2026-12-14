@@ -28,8 +28,8 @@ describe('derived API-key feature support', () => {
   it.each(apiKeyProviders.map(descriptor => [descriptor.id, descriptor]))(
     '%s lists only the features its capabilities cannot serve',
     (_id, descriptor) => {
+      expect(descriptor.capabilities.streaming).toBe(true);
       expect(descriptor.unsupportedFeatures).toEqual([
-        'streaming',
         'voice',
         ...(descriptor.wire.search ? [] : ['publicWebSearch']),
       ]);

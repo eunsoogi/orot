@@ -64,12 +64,23 @@ export function streamApiKeyResponse(
       }
       const readFrame = createSseFrameReader();
       const decoder = wire.createDecoder();
+      let started = false;
+      // Only signal response start on the first emitted model output event,
+      // never on HTTP headers alone, so unanswered streams stay unacknowledged.
+      const markStarted = () => {
+        if (started) return;
+        started = true;
+        try {
+          execution?.onResponseStarted?.();
+        } catch {
+          /* Optional observation cannot fail the stream. */
+        }
+      };
       for await (const packet of streamTransport(
         wire.request(key, modelId, request),
         signal,
       )) {
         if (signal?.aborted) throw new ApiConnectionError('cancelled');
-        if (packet.type === 'open') execution?.onResponseStarted?.();
         if (packet.type === 'failure') throw new ApiConnectionError('network');
         if (packet.type === 'httpError') {
           let body: unknown;
@@ -94,8 +105,10 @@ export function streamApiKeyResponse(
             for (const delta of decoder.push(json)) {
               if (signal?.aborted) throw new ApiConnectionError('cancelled');
               // Partial JSON is neither a displayable answer nor a validated tool input.
-              if (delta && !request.responseFormat)
+              if (delta && !request.responseFormat) {
+                markStarted();
                 yield providerSuccess({ type: 'text_delta', text: delta });
+              }
             }
           }
         }
@@ -122,9 +135,11 @@ export function streamApiKeyResponse(
             throw new ApiConnectionError('malformed');
           for (const toolCall of calls) {
             if (signal?.aborted) throw new ApiConnectionError('cancelled');
+            markStarted();
             yield providerSuccess({ type: 'tool_call', toolCall });
           }
           if (signal?.aborted) throw new ApiConnectionError('cancelled');
+          markStarted();
           yield providerSuccess({ type: 'completed', response: result.value });
           return;
         }

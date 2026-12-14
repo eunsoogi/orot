@@ -202,7 +202,7 @@ export function createPublicWebEvidence(input: {
             reviewState: 'unknown' as const,
             locator: {
               kind: 'public_web_search',
-              provider: 'ChatGPT web search',
+              provider: selected.recipient,
               title: t('externalMedicalEvidence.publicSearchSourceTitle'),
               retrievedAt: at,
               revisionBasis: 'retrieval_snapshot',

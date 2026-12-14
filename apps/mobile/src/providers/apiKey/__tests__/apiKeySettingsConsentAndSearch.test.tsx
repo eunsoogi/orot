@@ -103,13 +103,13 @@ test('settings cards list only the remaining unsupported features and Gemini not
     );
   const claude = await renderCard('anthropic-api');
   expect(claude.getByTestId('anthropic-api-unsupported')).toHaveTextContent(
-    '실시간 스트리밍, 음성 대화에는 아직 쓸 수 없어요.',
+    '음성 대화에는 아직 쓸 수 없어요.',
   );
   expect(claude.queryByTestId('anthropic-api-notice')).toBeNull();
   await claude.unmount();
   const gemini = await renderCard('gemini-api');
   expect(gemini.getByTestId('gemini-api-unsupported')).toHaveTextContent(
-    '실시간 스트리밍, 음성 대화, 공개 웹 검색에는 아직 쓸 수 없어요.',
+    '음성 대화, 공개 웹 검색에는 아직 쓸 수 없어요.',
   );
   expect(
     gemini.getAllByTestId('gemini-api-notice').map(n => n.props.children),

@@ -8,11 +8,11 @@ import type {
 } from './apiKeyProviderTypes';
 
 /** General messages remain text-only. Separate photo and public-search
- * ports are opt-in per catalog model. Streaming requires the conversation
- * presentation and retention guards before it can be enabled here. */
+ * ports are opt-in per catalog model. Streaming emits plain text deltas and
+ * validates structured or tool outputs only on terminal vendor completion. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
-  streaming: false,
+  streaming: true,
   structuredOutput: true,
   structuredOutputStreaming: false,
   toolCalling: true,
