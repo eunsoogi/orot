@@ -1,10 +1,9 @@
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import type { SqlExecutor } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { assertRetainedRecordsCurrent } from '../retainedRecordFreshness';
@@ -15,9 +14,7 @@ const ref = (
 ) => ({ kind, id: record.id, revision: fingerprint(record) });
 
 test('validates every selected sensor with one bound ID query, independent of tombstone count', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const selected: ReturnType<typeof ref>[] = [];
     await database.transaction(async tx => {
       for (let i = 0; i < 1200; i++) {
@@ -67,15 +64,11 @@ test('validates every selected sensor with one bound ID query, independent of to
     await expect(
       assertRetainedRecordsCurrent(database, selected, history),
     ).rejects.toMatchObject({ reason: 'deleted' });
-  } finally {
-    close();
-  }
+  });
 });
 
 test('rejects changed, stale, missing and conflicting revisions on every invocation', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const repository = createRecordRepository(database);
     const history = createManualHistoryRepository(database);
     const row = healthObservation(
@@ -116,15 +109,11 @@ test('rejects changed, stale, missing and conflicting revisions on every invocat
     await expect(
       assertRetainedRecordsCurrent(database, [reference], history),
     ).rejects.toMatchObject({ reason: 'deleted' });
-  } finally {
-    close();
-  }
+  });
 });
 
 test('retains typed symptom and reviewed-memory quarantine without conflating same-ID sensor records', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const repository = createRecordRepository(database);
     const history = createManualHistoryRepository(database);
     const sensor = healthObservation(
@@ -224,7 +213,5 @@ test('retains typed symptom and reviewed-memory quarantine without conflating sa
         history,
       ),
     ).rejects.toMatchObject({ reason: 'deleted' });
-  } finally {
-    close();
-  }
+  });
 });

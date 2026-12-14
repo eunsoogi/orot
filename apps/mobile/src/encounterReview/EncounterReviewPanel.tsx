@@ -49,7 +49,12 @@ export function EncounterReviewPanel({
     [sourceId, service, routeOwner],
   );
   const { consent, disclosureSheet } = useInferenceConsent();
-  const title = useRecordingTitleProposal(sourceId, routeOwner, onTitleSaved);
+  const title = useRecordingTitleProposal(
+    sourceId,
+    routeOwner,
+    onTitleSaved,
+    consent,
+  );
   const titleEligible = useRecordingTitleEligibility(
     sourceId,
     routeOwner,

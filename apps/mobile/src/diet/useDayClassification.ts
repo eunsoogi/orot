@@ -1,223 +1,247 @@
 import { t } from '../i18n';
-import { useEffect, useRef, useState } from 'react';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
-import { useDayImport } from './useDayImport';
-import { filterDay, scanDay } from './dayPhotoLibrary';
-import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
-import { mealPhotoNative } from './mealPhotoNative';
-import { useDietRepository, useDietSession } from './dietSession';
+import { useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
+import { dayConsent } from './classifyDayPhotos';
+import {
+  cancelledInline,
+  idleUi,
+  phaseUi,
+  prepareDayClassification,
+  resolveDayBatchOutcome,
+  runDayPhotoBatches,
+  unavailableInline,
+  type DayInlineOutcome,
+  type DayPhotoVerdict,
+  type DayScanInfo,
+  type DayUiState,
+} from './dayClassificationState';
 import type { DietRouteActions } from './dietRouteActions';
+import { localDateKey, useDietRepository, useDietSession } from './dietSession';
+import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
+import { useDayImport } from './useDayImport';
+import { useDayLifecycle } from './useDayLifecycle';
 
-export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
+export type { DayPhotoVerdict } from './dayClassificationState';
 
-const problems: Record<string, string> = {
-  accessChanged: t('diet.day.accessChanged'),
-  unselected: t('diet.day.unselected'),
-  unsupported: t('diet.day.unsupported'),
-  unavailable: t('diet.day.unavailable'),
-  offline: t('diet.day.offline'),
-  auth: t('diet.day.auth'),
-  quota: t('diet.day.quota'),
-  cancelled: t('diet.day.cancelled'),
-  complete: '',
+type PendingSend = {
+  model: SupportedPhotoInput;
+  info: DayScanInfo;
+  again: boolean;
 };
+type FlowData = {
+  scan?: DayScanInfo;
+  target?: SupportedPhotoInput;
+  results?: Map<string, DayPhotoVerdict>;
+  checked: Set<string>;
+};
+const emptyData: FlowData = { checked: new Set() };
 
-export function useDayClassification(
-  day: string,
-  actions: DietRouteActions,
-  close: () => void,
-) {
+/**
+ * Manages inline day-photo classification on Diet home: immediate scan and batched
+ * send with live progress, first-time consent gating, inline outcomes, and
+ * conditional candidate selection or download-retry sheets.
+ */
+export function useDayClassification(day: string, actions: DietRouteActions) {
   const repository = useDietRepository();
   const [, session] = useDietSession();
-  const [scan, setScan] = useState<Awaited<ReturnType<typeof scanDay>>>();
-  const [target, setTarget] = useState<SupportedPhotoInput>();
-  const [includeExcluded, setIncludeExcluded] = useState(false);
-  const [granted, setGranted] = useState(false);
-  const [phase, setPhase] = useState<
-    'intro' | 'loading' | 'confirm' | 'sending' | 'result' | 'saving'
-  >('intro');
-  const [message, setMessage] = useState('');
-  const [checked, setChecked] = useState(new Set<string>());
-  const withheld = useRef(new Set<string>());
-  const [results, setResults] = useState<Map<string, DayPhotoVerdict>>();
-  const [count, setCount] = useState(0);
-  const controller = useRef(new AbortController());
-  const locked = useRef(false);
+  const [data, setData] = useState<FlowData>(emptyData);
+  const [ui, setUi] = useState<DayUiState>(idleUi);
+  const [progress, setProgress] = useState({ count: 0, total: 0 });
+  const pendingSend = useRef<PendingSend | null>(null);
   const active = () =>
     actions.ownership?.isCurrent() !== false && session.getState().date === day;
-  const photos = scan?.fresh ?? [];
-  const chosen = photos.filter(p => checked.has(p.assetLocalId));
-  async function load(again: boolean, extend = false) {
-    controller.current.abort();
-    const job = new AbortController();
-    controller.current = job;
-    setIncludeExcluded(again);
-    setPhase('loading');
-    setResults(undefined);
-    setScan(undefined);
-    setMessage('');
-    setTarget(undefined);
-    try {
-      if (extend) await mealPhotoNative().extendDayAccess();
-      const model = await dayModel();
-      if (job.signal.aborted) return;
-      if (model.status !== 'supported') {
-        setMessage(problems[model.status]!);
-        return;
-      }
-      setTarget(model);
-      setGranted(await dayConsent().has(model));
-      if (job.signal.aborted) return;
-      const info = await scanDay(day, again, job.signal);
-      if (job.signal.aborted) return;
-      setScan(info);
-      setChecked(
-        new Set(
-          info.fresh
-            .map(p => p.assetLocalId)
-            .filter(id => !withheld.current.has(id)),
-        ),
-      );
-    } catch {
-      if (!job.signal.aborted) setMessage(t('diet.day.scanError'));
-    } finally {
-      if (!job.signal.aborted) setPhase('confirm');
-    }
+  const photos = data.scan?.fresh ?? [];
+  const isToday = day === localDateKey();
+
+  const discardRef = useRef(() => {});
+  const { controller, locked, withJob } = useDayLifecycle(
+    actions,
+    active,
+    () => {
+      pendingSend.current = null;
+      discardRef.current();
+      setUi(idleUi);
+    },
+  );
+
+  function finishInline(inline: DayInlineOutcome) {
+    setUi({ phase: 'idle', sheetOpen: false, inline, sheetMessage: '' });
+    if (inline.message)
+      AccessibilityInfo.announceForAccessibility(inline.message);
   }
-  useEffect(() => {
-    // Wait on the pre-permission intro step until the user explicitly starts library access (SPEC §8.3).
-    const sub = subscribeToAppStateChanges(s => {
-      if (s === 'background') {
-        controller.current.abort();
-        close();
-      }
-    });
-    const off = actions.ownership?.subscribe(() => {
-      if ((actions.ownership?.isRouteActive?.() ?? active()) === false) {
-        controller.current.abort();
-        close();
-      }
-    });
-    return () => {
-      controller.current.abort();
-      sub.remove();
-      off?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- One scan per mounted, date-keyed presentation.
-  }, []);
-  async function start() {
-    if (!target || locked.current || !active()) return;
-    locked.current = true;
-    const { signal } = controller.current;
-    try {
-      if (!granted) {
-        if (!(await dayConsent().grant(target))) throw new Error();
-        setGranted(true);
-        return;
-      }
-      setCount(0);
-      setPhase('sending');
-      const { fresh } = await filterDay(chosen, includeExcluded);
-      if (fresh.length !== chosen.length || !active()) throw new Error();
-      const outcome = await classifyDay(
-        fresh,
-        target,
-        signal,
-        setCount,
-        dayModel,
-        dayConsent(),
-        async batch => {
-          const allowed = await mealPhotoNative().dayPhotos(day);
-          return (
-            active() &&
-            (allowed.access === 'full' || allowed.access === 'limited') &&
-            batch.every(p => allowed.ids?.includes(p.assetLocalId))
-          );
-        },
-      );
-      if (signal.aborted && controller.current.signal === signal)
-        controller.current = new AbortController();
-      if (!active()) return;
-      const verdicts = new Map<string, DayPhotoVerdict>(outcome.results);
-      if (outcome.reason === 'accessChanged') {
-        setScan(undefined);
-        setChecked(new Set());
-        setMessage(problems.accessChanged!);
-        setPhase('confirm');
-        return;
-      }
-      // Distinguish photos excluded before sending from sent photos the model could not classify.
-      for (const p of photos)
-        if (!checked.has(p.assetLocalId))
-          verdicts.set(p.assetLocalId, 'notSent');
-      setResults(verdicts);
-      setChecked(
-        new Set(
-          [...verdicts].filter(([, v]) => v === 'food').map(([id]) => id),
-        ),
-      );
-      const notice = problems[outcome.reason] ?? problems.unavailable!;
-      setMessage(
-        notice && outcome.results.size > 0
-          ? t('diet.day.partial', { notice })
-          : notice,
-      );
-      setPhase('result');
-    } catch {
-      setMessage(problems.unavailable!);
-      setPhase('confirm');
-    } finally {
-      locked.current = false;
-    }
+
+  function closeSheet() {
+    if (ui.phase === 'saving') return;
+    imports.discard();
+    setUi(prev => ({ ...prev, phase: 'idle', sheetOpen: false }));
   }
+
   const imports = useDayImport({
     day,
     repository,
     actions,
     session,
-    close,
+    close: () => setUi(idleUi),
     active,
     controller,
     locked,
-    registered: scan?.registered ?? 0,
-    saving: () => {
-      setMessage('');
-      setPhase('saving');
-    },
-    finished: (error: boolean) => {
-      setPhase('result');
-      setMessage(error ? t('diet.day.saveError') : '');
-    },
+    registered: data.scan?.registered ?? 0,
+    saving: () =>
+      setUi(prev => ({ ...prev, phase: 'saving', sheetMessage: '' })),
+    finished: (error: boolean) =>
+      setUi(phaseUi('result', true, error ? t('diet.day.saveError') : '')),
   });
+  discardRef.current = imports.discard;
+
+  async function executeSend(
+    model: SupportedPhotoInput,
+    info: DayScanInfo,
+    again: boolean,
+    job: AbortController,
+  ) {
+    const { signal } = job;
+    setProgress({ count: 0, total: info.fresh.length });
+    setUi(phaseUi('sending'));
+    const batch = await runDayPhotoBatches({
+      day,
+      model,
+      info,
+      again,
+      signal,
+      active,
+      onTotal: total => setProgress(prev => ({ ...prev, total })),
+      onCount: count => setProgress(prev => ({ ...prev, count })),
+    });
+    if (signal.aborted && controller.current.signal === signal)
+      controller.current = new AbortController();
+    if (!active()) return;
+    const resolved = resolveDayBatchOutcome(batch, isToday);
+    if (resolved.kind === 'accessChanged') {
+      setData(prev => ({ ...prev, scan: undefined, checked: new Set() }));
+      return finishInline(resolved.outcome);
+    }
+    if (resolved.kind === 'sheet') {
+      setData(prev => ({
+        ...prev,
+        results: resolved.verdicts,
+        checked: new Set(resolved.foodIds),
+      }));
+      setUi(phaseUi('result', true, resolved.message));
+      return;
+    }
+    if (resolved.verdicts) {
+      setData(prev => ({
+        ...prev,
+        results: resolved.verdicts,
+        checked: new Set(),
+      }));
+    }
+    finishInline(resolved.outcome);
+  }
+
+  const run = (again = false, extend = false) =>
+    withJob(
+      async job => {
+        pendingSend.current = null;
+        imports.discard();
+        setProgress({ count: 0, total: 0 });
+        setData(emptyData);
+        setUi(phaseUi('loading'));
+        const prepared = await prepareDayClassification({
+          day,
+          isToday,
+          again,
+          extend,
+          signal: job.signal,
+        });
+        if (!active()) return;
+        if (prepared.status === 'aborted') return finishInline(cancelledInline);
+        if (prepared.status === 'stop') {
+          setData({
+            scan: prepared.info,
+            target: prepared.model,
+            checked: new Set(),
+          });
+          return finishInline(prepared.stop);
+        }
+        setData({
+          scan: prepared.info,
+          target: prepared.model,
+          checked: new Set(),
+        });
+        setProgress({ count: 0, total: prepared.info.fresh.length });
+        if (!prepared.hasConsent) {
+          pendingSend.current = {
+            model: prepared.model,
+            info: prepared.info,
+            again,
+          };
+          setUi(phaseUi('consent'));
+          return;
+        }
+        await executeSend(prepared.model, prepared.info, again, job);
+      },
+      job =>
+        finishInline(
+          job.signal.aborted
+            ? cancelledInline
+            : {
+                kind: 'error',
+                message: t('diet.day.scanError'),
+                reason: 'scanError',
+              },
+        ),
+    );
+
+  const acceptConsent = () => {
+    const pending = pendingSend.current;
+    if (!pending) return;
+    return withJob(
+      async job => {
+        pendingSend.current = null;
+        const digest = await dayConsent().grant(pending.model);
+        if (!digest || job.signal.aborted || !active()) {
+          if (active()) finishInline(unavailableInline);
+          return;
+        }
+        await executeSend(pending.model, pending.info, pending.again, job);
+      },
+      () => finishInline(unavailableInline),
+    );
+  };
+
+  const declineConsent = () => {
+    pendingSend.current = null;
+    setUi(idleUi);
+  };
+
   return {
-    load,
-    start,
+    run,
+    acceptConsent,
+    declineConsent,
+    openAllResults: () => data.results?.size && setUi(phaseUi('result', true)),
+    closeSheet,
+    cancel: () =>
+      ui.phase === 'consent' ? declineConsent() : controller.current.abort(),
     imports,
     review: () =>
-      results &&
+      data.results &&
       imports.prepare(
-        photos.filter(p => results.has(p.assetLocalId)),
-        checked,
+        photos.filter(p => data.results?.has(p.assetLocalId)),
+        data.checked,
       ),
-    scan,
-    phase,
-    message,
-    checked,
-    setChecked(next: Set<string>) {
-      // Registration choices never change permission to send a photo.
-      if (phase === 'confirm') {
-        for (const { assetLocalId: id } of photos) {
-          if (next.has(id)) withheld.current.delete(id);
-          else withheld.current.add(id);
-        }
-      }
-      setChecked(next);
-    },
-    results,
-    target,
-    granted,
-    count,
-    cancel: () => controller.current.abort(),
+    scan: data.scan,
+    target: data.target,
+    results: data.results,
+    checked: data.checked,
+    setChecked: (checked: Set<string>) =>
+      setData(prev => ({ ...prev, checked })),
+    phase: ui.phase,
+    sheetOpen: ui.sheetOpen,
+    inlineKind: ui.inline.kind,
+    errorReason: ui.inline.reason,
+    message: ui.sheetOpen ? ui.sheetMessage : ui.inline.message,
+    count: progress.count,
+    total: progress.total,
   };
 }
