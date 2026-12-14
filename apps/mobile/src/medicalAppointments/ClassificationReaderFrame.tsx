@@ -6,13 +6,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Modal, Pressable, StyleSheet } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appColors } from '../layout/appColors';
 import { AppSymbol } from '../layout/AppSymbol';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+} from '../layout/MeasuredModalRail';
 
 /** Optional non-layout reader observation; ordinary app routes provide none. */
 export const ClassificationReaderObservationContext =
@@ -114,27 +118,58 @@ export function ClassificationReaderFrame({
         testID="classification-expanded-reader"
       >
         {expanded || closing ? (
-          <SafeAreaView style={styles.fill}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('medicalAppointments.closeReader')}
-              accessibilityState={{ disabled: closing }}
-              disabled={closing}
-              onPress={close}
-              testID="classification-close-reader"
-              style={styles.close}
-            >
-              <AppSymbol name="xmark" size={20} />
-            </Pressable>
-            {children}
-            {observation}
-          </SafeAreaView>
+          <MeasuredModalGeometry>
+            <ClassificationReaderBody closing={closing} close={close}>
+              {children}
+              {observation}
+            </ClassificationReaderBody>
+          </MeasuredModalGeometry>
         ) : null}
       </Modal>
     </>
   );
 }
+
+function ClassificationReaderBody({
+  children,
+  close,
+  closing,
+}: {
+  readonly children: ReactNode;
+  readonly close: () => void;
+  readonly closing: boolean;
+}) {
+  const rail = useMeasuredModalCloseRail(appSpacing.lg);
+  const closeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('medicalAppointments.closeReader')}
+      accessibilityState={{ disabled: closing }}
+      disabled={closing}
+      onPress={close}
+      testID="classification-close-reader"
+      style={[styles.close, rail?.control]}
+    >
+      <AppSymbol name="xmark" size={20} />
+    </Pressable>
+  );
+  return (
+    <View
+      style={styles.window}
+      accessibilityViewIsModal
+      onAccessibilityEscape={closing ? undefined : close}
+    >
+      <SafeAreaView style={[styles.fill, rail?.content]}>
+        {!rail ? closeButton : null}
+        {children}
+      </SafeAreaView>
+      {rail ? closeButton : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  window: { flex: 1, backgroundColor: appColors.background },
   fill: {
     flex: 1,
     paddingHorizontal: appSpacing.lg,

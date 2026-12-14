@@ -59,7 +59,7 @@ export function useTreatmentConversationAction({
     setSubmitFailed(false);
     setOpen(false);
   }, [initialSaved]);
-  useTreatmentSourceInvalidation(close);
+  const runOwnDeletion = useTreatmentSourceInvalidation(close);
 
   const run = async (
     perform: (signal: AbortSignal) => Promise<void>,
@@ -188,7 +188,7 @@ export function useTreatmentConversationAction({
       const database = await openTreatmentDatabase();
       const lease = ownership.lease(sessionId);
       if (signal.aborted || !lease) return;
-      await deleteSavedTreatment(database, item, lease);
+      await runOwnDeletion(() => deleteSavedTreatment(database, item, lease));
       if (signal.aborted) return;
       onDeletedItem?.(item);
       setSaved(null);

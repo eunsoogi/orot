@@ -87,6 +87,10 @@ test.each(['save', 'retire', 'return'] as const)(
       }
       await render(<Harness />);
       expect(model).not.toHaveBeenCalled();
+      expect(screen.getByTestId('recording-analysis-menu')).toHaveProp(
+        'accessibilityHint',
+        t('recording.detail.analysisActionsHint'),
+      );
       if (scenario === 'return') {
         await fireEvent.press(screen.getByTestId('recording-analysis-menu'));
         const [staleMenu, staleSelect] = show.mock.lastCall!;

@@ -34,13 +34,13 @@ export function useMealDetailExport({
   clearError: () => void;
   owner?: NavigationRouteOwnership;
 }) {
-  const selected = useRef({ stored, files, owner });
-  selected.current = { stored, files, owner };
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   useEffect(() => {
     if (busy) setNotice(null);
   }, [busy]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const selected = useRef({ stored, files, owner, busy, pickerOpen });
+  selected.current = { stored, files, owner, busy, pickerOpen };
   const announceExport = useAnnounceDietExportNotice();
   const exporter = useMealPhotoExport(shown => {
     setNotice(shown);
@@ -49,7 +49,8 @@ export function useMealDetailExport({
   });
   const choice = stored ? mealExportChoice(stored, files) : null;
   const photos = choice?.photoIds.length ?? 0;
-  const disabled = photos === 0 || busy || pickerOpen || exporter.busy;
+  const disabled =
+    files === null || photos === 0 || busy || pickerOpen || exporter.busy;
   const onExport = () => {
     if (!choice || disabled) return;
     let retired = false;
@@ -58,6 +59,8 @@ export function useMealDetailExport({
       selected.current.stored === stored &&
       selected.current.files === files &&
       selected.current.owner === owner &&
+      !selected.current.busy &&
+      !selected.current.pickerOpen &&
       owner?.isCurrent() !== false;
     const subscribe = owner
       ? (notify: () => void) =>

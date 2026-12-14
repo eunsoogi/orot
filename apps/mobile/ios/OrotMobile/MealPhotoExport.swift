@@ -25,7 +25,7 @@ extension MealPhotoModule {
                 reject("MEAL_PHOTO_EXPORT_UNAVAILABLE", "The meal photo export control is no longer available.", nil)
                 return
             }
-            self.prepareStampedPhotoExport(
+            self.renderMealPhotos(
                 items,
                 request: request,
                 ownedAnchor: ownedAnchor,
@@ -35,7 +35,7 @@ extension MealPhotoModule {
         }
     }
 
-    private func prepareStampedPhotoExport(
+    private func renderMealPhotos(
         _ items: [[String: Any]],
         request: MealPhotoExportFiles.Request,
         ownedAnchor: @escaping @MainActor () -> WindowPresentationAnchor?,
@@ -52,7 +52,8 @@ extension MealPhotoModule {
                           let key = item["key"] as? String, let name = item["name"] as? String
                     else { throw MealPhotoExportFailure.invalidName }
                     switch self.store.ensureStamped(id, text: text, key: key) {
-                    case let .ready(url): sources.append((url, name))
+                    case let .ready(url):
+                        sources.append((url, name))
                     case .missing: missing += 1
                     case let .failed(reason):
                         let code = reason == .storageFull ? "MEAL_PHOTO_STORAGE_FULL" : "MEAL_PHOTO_EXPORT_STAMP_FAILED"

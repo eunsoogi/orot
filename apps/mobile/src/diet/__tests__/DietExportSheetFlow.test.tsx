@@ -125,7 +125,7 @@ test('an open sheet past one second shows no banner, and the button waits for it
     expect(fixture.native.exportStampedPhotos).toHaveBeenCalled(),
   );
   // Stamped copies are ready and the sheet is up; wait past the banner delay.
-  await act(async () => new Promise(done => setTimeout(done, 1200)));
+  await act(async () => new Promise<void>(done => setTimeout(done, 1200)));
   expect(screen.queryByTestId('diet-export-preparing')).toBeNull();
   expect(execute()).toBeDisabled();
 
@@ -191,4 +191,44 @@ test('leaving the tab drops the selection', async () => {
   await screen.findByTestId('diet-meals');
   expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
   expect(screen.getByTestId('diet-export-select')).toBeVisible();
+});
+
+test('selection shares four stamped photo files directly; cancellation keeps the exact selection', async () => {
+  const meals = [];
+  for (const [hour, count] of [
+    [1, 1],
+    [2, 2],
+    [3, 1],
+  ] as const)
+    meals.push(
+      await saveExportMeal(
+        fixture,
+        '2026-12-07T0' + hour + ':00:00.000Z',
+        count,
+      ),
+    );
+  const send = jest
+    .mocked(fixture.native.exportStampedPhotos)
+    .mockResolvedValue({
+      status: 'cancelled',
+      missing: 0,
+    });
+  await renderHome();
+  await startSelection();
+  for (const meal of meals) await fireEvent.press(card(meal.mealId));
+  expect(screen.queryByTestId('diet-share-preview-slot')).toBeNull();
+  expect(screen.queryByTestId('diet-rendered-preview')).toBeNull();
+  expect(execute()).toBeEnabled();
+  expect(send).not.toHaveBeenCalled();
+  await fireEvent.press(execute());
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  const first = send.mock.calls[0]!;
+  expect(first[1]).toBe('diet-export-execute');
+  expect(first[0]).toHaveLength(4);
+  for (const item of first[0])
+    expect(Object.keys(item).sort()).toEqual(['id', 'key', 'name', 'text']);
+  await waitFor(() => expect(execute()).toBeEnabled());
+  await fireEvent.press(execute());
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]).toEqual(first);
 });

@@ -21,6 +21,7 @@ export function MealCardPhotos({
   selected,
   onDragStart,
   stampForPhoto,
+  animateLoading = true,
 }: {
   readonly meal?: {
     readonly occurredAt: string;
@@ -31,6 +32,7 @@ export function MealCardPhotos({
   readonly pager: ReturnType<typeof useMealPhotoPager>;
   readonly selected?: boolean;
   readonly onDragStart?: () => void;
+  readonly animateLoading?: boolean;
   readonly stampForPhoto?: (id: string) => MealPhotoDisplayStamp | undefined;
 }) {
   return (
@@ -50,6 +52,7 @@ export function MealCardPhotos({
           files={files === null ? null : files[photo.id]}
           style={styles.photoArea}
           stamp={stampForPhoto?.(photo.id)}
+          animateLoading={animateLoading && photos[pager.page]?.id === photo.id}
         />
       )}
       overlay={

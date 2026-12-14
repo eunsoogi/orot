@@ -78,7 +78,7 @@ export function useDietHomeExport({
       selection.choices,
       () =>
         selecting &&
-        selection.deletionCurrent() &&
+        selection.selectionCurrent() &&
         eligibleToDelete() &&
         !exporter.isRunning() &&
         routeOwner?.isCurrent() !== false,
@@ -115,23 +115,24 @@ export function useDietHomeExport({
       selection.start(stored)
     );
   };
+  const busy = exporter.busy || deletion.busy;
   const onExport = () => {
     let retired = false;
     const isAdmitted = () =>
       !retired &&
       !deletion.pending.current &&
       admission.current &&
+      selection.selectionCurrent() &&
       actionCurrent?.() !== false &&
-      (!actionCurrent || routeOwner?.isCurrent() !== false);
-    if (!selecting || !isAdmitted()) return;
-    const subscribeOwner =
-      actionCurrent && routeOwner
-        ? (notify: () => void) =>
-            routeOwner.subscribe(() => {
-              if (routeOwner.isCurrent() === false) retired = true;
-              notify();
-            })
-        : undefined;
+      routeOwner?.isCurrent() !== false;
+    if (!selecting || !selection.photos || !isAdmitted()) return;
+    const subscribeOwner = routeOwner
+      ? (notify: () => void) =>
+          routeOwner.subscribe(() => {
+            if (routeOwner.isCurrent() === false) retired = true;
+            notify();
+          })
+      : undefined;
     exporter
       .run(
         selection.choices,
@@ -154,7 +155,7 @@ export function useDietHomeExport({
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
-    exporting: exporter.busy,
+    exporting: busy,
     onExport,
     deleting: deletion.busy,
     canDelete:
@@ -188,7 +189,7 @@ export function useDietHomeExport({
         };
   return {
     selecting,
-    busy: exporter.busy || deletion.busy,
+    busy,
     preparing: selecting && exporter.preparing,
     rail,
     cardProps,

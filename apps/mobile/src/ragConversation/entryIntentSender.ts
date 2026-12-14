@@ -8,7 +8,12 @@ import {
   conversationEntryForSession,
   consumeConversationEntryForSession,
 } from './useConversationEntryIntent';
-import { markQuickEntryAttempted } from './attemptedPossibilityEntry';
+import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
+import { bindExplicitRecentHealthSummary } from './explicitRecentHealthSummary';
+import {
+  markReportEntryFailed,
+  releasedReportEntry,
+} from './attemptedPossibilityEntry';
 
 /** Retain entry intent for failed retries; a committed summary survives late cancellation. */
 export function entryIntentSender(
@@ -64,6 +69,11 @@ function buildEntryIntentSender(
   // Freeze the selected source before storage preflight can yield to another selection.
   const selected = conversationEntryForSession(store, id);
   const restored = store.getSnapshot().sessions.find(item => item.id === id);
+  const released = releasedReportEntry(selected, restored);
+  const composerSelection =
+    inputOrigin === 'composer' && selected?.intent === 'health-summary'
+      ? store.selectionEpoch(id)
+      : undefined;
   const dispatch: ConversationSender = async (
     question,
     history,
@@ -71,8 +81,9 @@ function buildEntryIntentSender(
     observer,
   ) => {
     // Restored targets keep priority and never acquire model-suggested coordinates.
-    const context =
-      selected && selected.intent !== 'conversation'
+    const context = released
+      ? selected
+      : selected && selected.intent !== 'conversation'
         ? {
             ...selected,
             ...(restored?.dailyReport
@@ -91,28 +102,46 @@ function buildEntryIntentSender(
             : selected;
     let committed = false;
     let diagnosticOwnerRetired = false;
+    const ownsSummaryChoice =
+      selected?.intent === 'health-summary' &&
+      selected.entryKey === `conversation-choice:${id}` &&
+      healthSummaryShortcutCurrent
+        ? () => {
+            diagnosticOwnerRetired ||=
+              signal?.aborted === true ||
+              !healthSummaryShortcutCurrent() ||
+              conversationEntryForSession(store, id) !== selected;
+            return !diagnosticOwnerRetired;
+          }
+        : undefined;
     const scopedObserver = {
       ...observer,
       inputOrigin,
-      explicitHealthSummaryDiagnosticShortcut:
-        selected?.intent === 'health-summary' &&
-        selected.entryKey === `conversation-choice:${id}` &&
-        healthSummaryShortcutCurrent
-          ? () => {
-              diagnosticOwnerRetired ||=
-                signal?.aborted === true ||
-                !healthSummaryShortcutCurrent() ||
-                conversationEntryForSession(store, id) !== selected;
-              return !diagnosticOwnerRetired;
-            }
-          : undefined,
+      explicitHealthSummaryDiagnosticShortcut: ownsSummaryChoice,
       onSummarySaveSettled(value: boolean) {
         committed = value;
         observer?.onSummarySaveSettled?.(value);
       },
     };
+    if (
+      ownsSummaryChoice &&
+      question === conversationIntentRequests['health-summary'] &&
+      restored?.entryPrompt === question
+    )
+      bindExplicitRecentHealthSummary(scopedObserver, {
+        current: ownsSummaryChoice,
+        subscribe: listener => store.subscribe(listener),
+      });
     if (reportOrigin && reportTap)
       bindDailyReportMemoryTap(scopedObserver, reportTap);
+    const composerMessageId =
+      composerSelection !== undefined &&
+      !observer?.photoInput &&
+      restored?.draft.trim() === question
+        ? store.getSnapshot().sessions.find(item => item.id === id)
+            ?.requestActivity?.userMessageId
+        : undefined;
+    let retryComposer = false;
     let consumed = false;
     try {
       const outcome = context
@@ -135,14 +164,50 @@ function buildEntryIntentSender(
         consumeConversationEntryForSession(store, id);
         store.setEntryPrompt(id, undefined);
       }
+      retryComposer =
+        outcome.status === 'failure' &&
+        (outcome.kind === 'provider_configuration' ||
+          outcome.kind === 'consent_required' ||
+          outcome.kind === 'retrieval_failed');
       return outcome;
     } finally {
-      // The kept entry serves the choice's own retry, never a typed turn.
-      if (!consumed && inputOrigin === 'shortcut' && selected)
-        markQuickEntryAttempted(selected);
+      // Failed shortcuts and cancelled sends never authorize a composer retry.
+      // Only the exact live composer attempt can lend its intent to its restored draft.
+      if (
+        !consumed &&
+        selected &&
+        conversationEntryForSession(store, id) === selected
+      ) {
+        const now = store.getSnapshot();
+        const active = now.sessions.find(item => item.id === id);
+        const currentMessageId = active?.requestActivity?.userMessageId;
+        if (
+          composerMessageId === undefined ||
+          currentMessageId === undefined ||
+          composerMessageId === currentMessageId
+        )
+          markReportEntryFailed(
+            selected,
+            restored,
+            retryComposer &&
+              !signal?.aborted &&
+              composerSelection !== undefined &&
+              store.selectionEpoch(id) === composerSelection &&
+              composerMessageId !== undefined &&
+              currentMessageId === composerMessageId
+              ? {
+                  store,
+                  id,
+                  userMessageId: composerMessageId,
+                  selectionEpoch: composerSelection,
+                  draftEditRevision: restored?.draftEditRevision,
+                }
+              : undefined,
+          );
+      }
     }
   };
-  return !restored?.dailyReport &&
+  return (released || !restored?.dailyReport) &&
     !selected?.dailyReport &&
     (!selected?.reportRequest || selected.intent === 'conversation') &&
     !selected?.appointmentId &&

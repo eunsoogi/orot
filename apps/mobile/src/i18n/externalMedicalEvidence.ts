@@ -2,6 +2,8 @@
 export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.publicSearchRecipient': '{recipient} · 공개 웹검색',
   'externalMedicalEvidence.publicSearchSourceTitle': '공개 웹검색',
+  'externalMedicalEvidence.publicSearchKeyUnavailable':
+    '이 키에서는 웹 검색을 쓸 수 없어요.',
   'externalMedicalEvidence.publicSearchEmptyNotice':
     '공개 웹검색에서 결과를 찾지 못했어요.',
   'externalMedicalEvidence.publicSearchConsentNotice':

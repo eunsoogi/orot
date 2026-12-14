@@ -1,8 +1,5 @@
-import {
-  chatGPTPlanDirectPhoto,
-  captureDirectPhotoGroup,
-} from '@orot/provider-openai';
-import { t } from '../../i18n';
+import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import { directPhotoPort } from '../../providers/directPhotoPort';
 import type { SelectedAiResolution } from './provider';
 
 type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -52,7 +49,7 @@ export function createConversationPhotoImageSend(input: {
       : captureDirectPhotoGroup(input.jpegBase64s ?? [input.jpegBase64]);
   const prompt = input.prompt.trim();
   const { provider, modelId, recipient } = selected;
-  const sender = chatGPTPlanDirectPhoto(provider);
+  const sender = directPhotoPort(provider);
   const eligible =
     sender?.model === modelId &&
     selected.remoteProcessing &&
@@ -61,7 +58,7 @@ export function createConversationPhotoImageSend(input: {
     selected.option.provider === provider &&
     selected.option.modelId === modelId &&
     selected.option.privacyBoundary === 'selected-context-remote' &&
-    recipient === t('nextVisit.recipient.chatgpt') &&
+    recipient === sender?.recipient &&
     Boolean(selected.option.displayName.trim());
   const decision = Object.freeze({
     providerName: provider.displayName,

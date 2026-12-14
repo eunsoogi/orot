@@ -6,6 +6,10 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { t } from '../../../i18n';
 import { dailyReportEmptyActivity } from '../dailyReportEmptyActivity';
 import {
+  dailyReportVisibleSourceErrors,
+  dailyReportPresentation,
+} from '../conversationDailyReportText';
+import {
   calendarFixture,
   calendarReportService,
   calendarTestObservation,
@@ -125,13 +129,29 @@ describe.each(['generated', 'stored'] as const)('%s sleep failure', surface => {
         expect(dailyReportEmptyActivity(saved.report.coverage)).toEqual(
           emptyWorkout ? ['기록된 운동: 0회'] : [],
         );
-        if (surface === 'generated')
+        // A typed failed read is a source-coverage notice, never a model
+        // claim cited to the unrelated measured step count.
+        const failureNotice = '수면 기록: 확인 실패';
+        expect(dailyReportVisibleSourceErrors(saved)).toContain(failureNotice);
+        const sections = dailyReportPresentation(saved).sections;
+        const coverageSection = sections.find(
+          section => section.title === t('dailyReport.coverage.attention'),
+        );
+        expect(coverageSection?.content).toContain(failureNotice);
+        expect(coverageSection?.evidenceCount).toBeUndefined();
+        expect(
+          sections.some(section => section.content.includes(claim.text)),
+        ).toBe(false);
+        if (surface === 'generated') {
           expect(saved.report.supportedContext).toEqual(
             result.report.supportedContext,
           );
-        expect(saved.report.supportedContext).toContainEqual(
-          expect.objectContaining(claim),
-        );
+          expect(
+            saved.report.supportedContext.filter(
+              item => item.section === 'model',
+            ),
+          ).toEqual([]);
+        }
       } finally {
         coverage.mockRestore();
         connection.close();

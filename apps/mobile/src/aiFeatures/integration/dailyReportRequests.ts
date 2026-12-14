@@ -1,3 +1,4 @@
+import { consumeDailyPrompt } from './dailyLinkConsent';
 import { dailyReportExecutionObservers } from './dailyReportExecutionObservers';
 import { dailyReportReceiptObservers } from './dailyReportReceiptObservers';
 import type { DailyReportIdentity } from '@orot/domain';
@@ -17,6 +18,7 @@ export function createDailyReportRequests(input: {
     mode: Mode,
     signal: AbortSignal,
     observer?: Observer,
+    interactive?: boolean,
   ) => ReturnType<Runner>;
   currentIdentity: (timeZone: string) => DailyReportIdentity | null;
 }) {
@@ -61,10 +63,13 @@ export function createDailyReportRequests(input: {
       observer?: Observer,
       observerSignal?: AbortSignal,
     ) {
+      const interactive =
+        consumeDailyPrompt(mode) && !observer && !observerSignal;
       const modeKey =
-        mode.kind === 'revise'
+        (interactive ? 'interactive:' : '') +
+        (mode.kind === 'revise'
           ? `${mode.kind}:${mode.expectedRunId}`
-          : mode.kind;
+          : mode.kind);
       // New requests for an old day are lookup-only, even across midnight.
       if (input.currentIdentity(identity.timeZone)?.key !== identity.key)
         return { status: 'not_today' as const };
@@ -92,7 +97,9 @@ export function createDailyReportRequests(input: {
         onExecutionState: execution.observe,
       };
       const result = Promise.resolve()
-        .then(() => input.run(identity, mode, controller.signal, observing))
+        .then(() =>
+          input.run(identity, mode, controller.signal, observing, interactive),
+        )
         .finally(() => {
           receipts.dispose();
           execution.dispose();

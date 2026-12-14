@@ -9,6 +9,7 @@ import {
   readHealthContextGeneration,
   ensureHealthContextGeneration,
 } from './generation';
+import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 import type {
   HealthContextReport,
   HealthContextTopic,
@@ -53,7 +54,12 @@ export function createHealthContextReader(
       ready ??= database
         // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
         .execute('PRAGMA temp_store = MEMORY')
-        .then(() => database.transaction(ensureHealthContextGeneration))
+        .then(async () => {
+          // Reuse an already-installed generation catalog instead of running 44 DDL
+          // statements inside a write transaction on every cold conversation turn.
+          if (await provePreinstalledHealthGeneration(database)) return;
+          await database.transaction(ensureHealthContextGeneration);
+        })
         .catch(error => {
           ready = undefined;
           throw error;

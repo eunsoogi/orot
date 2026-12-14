@@ -55,6 +55,8 @@ test.each([
       await fireEvent.press(button('첨부 항목 선택'));
       const sheet = await screen.findByTestId('conversation-attachment-sheet');
       const dismiss = sheet.props.onDismiss;
+      expect(screen.queryByRole('header')).toBeNull();
+      expect(screen.getAllByRole('button', { name: '취소' })).toHaveLength(1);
       for (const name of ['파일', '녹음', '생성된 자료', '건강 기록']) {
         const row = screen.getByRole('button', {
           name: new RegExp('^' + name),

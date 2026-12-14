@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import type { StoredMeal } from '@orot/storage';
 import { View } from 'react-native';
 import type { DietRepository } from './dietRepository';
@@ -17,6 +18,7 @@ type Props = {
   selected?: boolean;
   current: (() => boolean) | undefined;
   onDragStart: () => void;
+  onPhotoLoading: (loading: boolean) => void;
 };
 
 export function MealCardMedia(props: Props) {
@@ -48,6 +50,7 @@ function SavedMealCardPhotos({
   selected,
   current,
   onDragStart,
+  onPhotoLoading,
 }: {
   repository: DietRepository;
   stored: StoredMeal;
@@ -56,6 +59,7 @@ function SavedMealCardPhotos({
   selected?: boolean;
   current: () => boolean;
   onDragStart: () => void;
+  onPhotoLoading: (loading: boolean) => void;
 }) {
   const viewport = useMealCardStampViewport(current);
   const currentPhoto = stored.photos[pager.page];
@@ -70,6 +74,20 @@ function SavedMealCardPhotos({
     ),
     current: viewport.isCurrent,
   });
+  const currentStamp = currentPhoto
+    ? mealPhotoPresentationStamp(
+        currentPhoto,
+        stored.meal,
+        stamps,
+        files === null ? null : files[currentPhoto.id],
+      )
+    : undefined;
+  const loading = currentStamp?.status === 'preparing';
+  // Carousel children are hidden to VoiceOver; the grouped card owns status.
+  useLayoutEffect(() => {
+    onPhotoLoading(loading);
+    return () => onPhotoLoading(false);
+  }, [loading, onPhotoLoading]);
   return (
     <View
       collapsable={false}
@@ -82,14 +100,16 @@ function SavedMealCardPhotos({
         files={files}
         pager={pager}
         selected={selected}
+        animateLoading={viewport.visible}
         onDragStart={onDragStart}
         stampForPhoto={id => {
+          if (id === photoId) return currentStamp;
           const photo = stored.photos.find(candidate => candidate.id === id);
           return photo
             ? mealPhotoPresentationStamp(
                 photo,
                 stored.meal,
-                photoId === id ? stamps : undefined,
+                undefined,
                 files === null ? null : files[id],
               )
             : undefined;

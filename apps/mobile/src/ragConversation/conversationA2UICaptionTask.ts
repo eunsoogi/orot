@@ -1,9 +1,8 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { isObject } from './taskHistory';
-import {
-  conversationA2UIFrameLimit,
-  type ConversationA2UINode,
-} from './conversationA2UI';
+import type { ConversationA2UINode } from './conversationA2UI';
+import { parseSingleConversationA2UISurface } from './conversationA2UISingleSurface';
 import { conversationA2UIFrameProse } from './conversationA2UIPresentation';
 import type { GroundedRagAnswer } from './task';
 
@@ -15,15 +14,11 @@ export function markFinalConversationCaption(node: ConversationA2UINode) {
 }
 
 function closedCaptionFrame(value: unknown) {
-  if (!Array.isArray(value) || value.length !== 1) return;
-  const raw: unknown = value[0];
-  if (typeof raw !== 'string' || raw.length > conversationA2UIFrameLimit)
-    return;
+  const surface = parseSingleConversationA2UISurface(value);
+  if (!surface) return;
+  const { message, frame } = surface;
   try {
-    const message: unknown = JSON.parse(raw);
-    if (!isObject(message)) return;
-    const frame = message.createSurface;
-    if (!isObject(frame) || !Array.isArray(frame.components)) return;
+    if (!Array.isArray(frame.components)) return;
     const components: unknown[] = frame.components;
     const texts = components.filter(
       node =>
@@ -74,22 +69,12 @@ export function withFinalConversationCaption(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' Optional Text variant caption: one trailing literal answer paragraph, after at least one body paragraph, in a single static final createSurface. No weight, Tab or Modal with this caption. Retain every paragraph unchanged.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' Optional Text variant caption: one trailing literal answer paragraph, after at least one body paragraph, in a single static final createSurface. No weight, Tab or Modal with this caption. Retain every paragraph unchanged.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

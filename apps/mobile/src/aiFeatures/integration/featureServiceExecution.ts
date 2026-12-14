@@ -1,3 +1,5 @@
+import { bindScopedAppReads } from './scopedAppReads';
+import { appDataReads } from '../../conversationTools/appDataReads';
 import { guardTypedHeartRateProvider } from './typedHeartRateProviderGuard';
 import {
   hasTypedHeartRateSource,
@@ -39,7 +41,7 @@ export function toolsFor(
   return [
     ...(healthContext ? [healthContext] : []),
     createLocalEvidenceSearchTool({
-      id: 'local-personal-records',
+      id: appDataReads.personal,
       sourceKind: 'personal_record',
       maxResults: localResultLimit,
       snapshot,
@@ -76,7 +78,7 @@ export function toolsFor(
       },
     }),
     createLocalEvidenceSearchTool({
-      id: 'local-reviewed-memory',
+      id: appDataReads.memory,
       sourceKind: 'reviewed_memory',
       maxResults: localResultLimit,
       snapshot,
@@ -122,7 +124,7 @@ export function executionOptions(input: {
   const generatedArtifacts = input.tools.some(
     tool => tool.sourceKind === 'generated_artifact',
   );
-  return {
+  const options = {
     execution: {
       operationRunId: input.operationRunId,
       providerId: input.selected.provider.id,
@@ -166,6 +168,7 @@ export function executionOptions(input: {
     consent: input.consent,
     revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };
+  return { ...options, tools: bindScopedAppReads(options) };
 }
 
 /** Reprove source ownership with the same registry and turn-scoped evidence grant. */

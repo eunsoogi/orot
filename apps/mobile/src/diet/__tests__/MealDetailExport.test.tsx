@@ -157,3 +157,27 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
   expect(button()).toBeEnabled();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 });
+
+test('shares stamped photos directly and retries preparation without hidden metadata', async () => {
+  const meal = await renderDetail(1);
+  await waitFor(() => expect(button()).toBeEnabled());
+  expect(screen.queryByTestId('diet-meal-share-preview')).toBeNull();
+  expect(screen.queryByTestId('diet-rendered-preview')).toBeNull();
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockRejectedValueOnce(new Error());
+  await fireEvent.press(button());
+  const retry = await screen.findByText('다시 시도');
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  await fireEvent.press(retry);
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  const [items, anchor] = jest.mocked(fixture.native.exportStampedPhotos).mock
+    .calls[0]!;
+  expect(anchor).toBe('diet-meal-export');
+  expect(items.map(({ id }) => id)).toEqual([meal.photoIds[0]]);
+  for (const item of items)
+    expect(Object.keys(item).sort()).toEqual(['id', 'key', 'name', 'text']);
+});

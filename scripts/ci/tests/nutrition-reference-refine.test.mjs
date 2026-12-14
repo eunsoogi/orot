@@ -87,6 +87,28 @@ test('a refined record keeps search fields and drops import and origin columns',
   assert.equal(JSON.stringify(entry).includes('어느나라'), false);
 });
 
+test('the official dish operator header stays separate from processed manufacturer', () => {
+  const input = record({
+    식품코드: 'D-1',
+    식품명: '커피_아메리카노 아이스(ICED)',
+    업체명: '합성 카페',
+    제조사명: '합성 제조사',
+    '에너지(kcal)': '3',
+  });
+  assert.equal(refineRecord(input, dish).entry.manufacturer, '합성 카페');
+  assert.equal(
+    refineRecord(
+      input,
+      DATASETS.find((dataset) => dataset.id === 'processed'),
+    ).entry.manufacturer,
+    '합성 제조사',
+  );
+  assert.equal(
+    refineRecord({ ...input, 업체명: '해당없음', 제조사명: '' }, dish).entry.manufacturer,
+    null,
+  );
+});
+
 test('rows without a code, a name, or every main nutrient are dropped with a reason', () => {
   assert.equal(
     refineRecord(record({ 식품명: '밥', '에너지(kcal)': '1' }), dish).dropped,

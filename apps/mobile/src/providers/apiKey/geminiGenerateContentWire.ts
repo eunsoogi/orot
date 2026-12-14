@@ -4,6 +4,7 @@ import {
   rememberThoughtSignature,
 } from './geminiThoughtSignatures';
 import { providerFailure } from '@orot/model-runtime';
+import { createGeminiStreamDecoder } from './geminiStreamDecoder';
 import type {
   ApiConnectionErrorKind,
   ApiKeyWireFormat,
@@ -65,6 +66,17 @@ function hasInvalidKeyReason(error: Record<string, unknown>): boolean {
   );
 }
 
+// Each exact model lists Image under Inputs at https://aistudio.google.com/docs/models/<id>.
+// Catalog membership and generateContent support are independently required.
+const imageModels = new Set([
+  'gemini-4-carbon',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
+]);
+
 export const geminiGenerateContentWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -95,7 +107,13 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         typeof entry.displayName === 'string' && entry.displayName.trim()
           ? entry.displayName.trim().slice(0, 200)
           : id;
-      return [{ id, displayName }];
+      return [
+        {
+          id,
+          displayName,
+          ...(imageModels.has(id) ? { directPhoto: true as const } : {}),
+        },
+      ];
     });
     return typeof json.nextPageToken === 'string' && json.nextPageToken
       ? { models, nextPageToken: json.nextPageToken }
@@ -108,6 +126,39 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
       body: JSON.stringify(requestBody(request)),
     };
+  },
+  photoRequest(key, model, text, photos) {
+    return {
+      url:
+        baseUrl + '/models/' + encodeURIComponent(model) + ':generateContent',
+      method: 'POST',
+      headers: headers(key),
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              ...photos.map(data => ({
+                inlineData: { mimeType: 'image/jpeg', data },
+              })),
+              ...(text ? [{ text }] : []),
+            ],
+          },
+        ],
+      }),
+    };
+  },
+  stream: {
+    request(apiKey, modelId, request) {
+      return {
+        url: `${baseUrl}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`,
+        method: 'POST',
+        headers: { ...headers(apiKey), accept: 'text/event-stream' },
+        body: JSON.stringify(requestBody(request)),
+      };
+    },
+    createDecoder: () =>
+      createGeminiStreamDecoder(geminiGenerateContentWire.parseGenerate),
   },
   parseGenerate(json, request) {
     if (!isRecord(json))

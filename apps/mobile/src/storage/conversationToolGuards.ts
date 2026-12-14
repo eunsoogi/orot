@@ -97,11 +97,17 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
       ['INSERT', next],
       ['DELETE', guard],
       ['UPDATE', update],
-    ] as const)
+    ] as const) {
+      // Skip per-row tool period scans on inserts when no tool periods exist.
+      const whenClause =
+        event === 'INSERT'
+          ? ' WHEN EXISTS (SELECT 1 FROM conversation_tool_periods LIMIT 1)'
+          : '';
       await replaceHealthPeriodTrigger(
         tx,
-        `CREATE TRIGGER IF NOT EXISTS tool_period_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} BEGIN ${erase('conversation_tool_periods', condition)} END`,
+        `CREATE TRIGGER IF NOT EXISTS tool_period_${table}_${event.toLowerCase()} AFTER ${event} ON ${table}${whenClause} BEGIN ${erase('conversation_tool_periods', condition)} END`,
       );
+    }
     const kinds: Record<string, string> = {
       health_observations: 'health_observation',
       medication_definitions: 'medication_definition',

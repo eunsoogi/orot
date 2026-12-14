@@ -19,6 +19,8 @@ export function sourceLabel(value: string) {
   switch (value) {
     case 'health_observation':
       return t('dailyReport.source.health');
+    case 'local_sleep_records':
+      return t('healthContextCopy.sleepRecords');
     case 'symptom_entry':
       return t('dailyReport.source.symptom');
     case 'dose_event':

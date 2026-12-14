@@ -25,11 +25,22 @@ export type ManualHistoryEvidenceLaneReader = (
 ) => Promise<{ recent: ManualHistoryEvidence[]; matching: ManualHistoryEvidence[][] }>;
 
 const manualHistoryListOrder = 'date_known DESC, effective_date DESC, recorded_at DESC, id ASC';
+const manualHistoryColumns =
+  'entry.id, entry.entry_kind, entry.effective_date, entry.date_known, ' +
+  'entry.recorded_at, entry.ingested_at, entry.supersedes_id, entry.payload_json';
 
 /** Builds an individual history lane for both the list and bounded evidence reads. */
 export function manualHistoryListSql(
   query: ParsedManualHistoryQuery,
   excludedIdPrefix?: string,
+): { sql: string; parameters: SqlValue[] } {
+  return manualHistoryLaneSql(query, excludedIdPrefix, false);
+}
+
+function manualHistoryLaneSql(
+  query: ParsedManualHistoryQuery,
+  excludedIdPrefix: string | undefined,
+  identitiesOnly: boolean,
 ): { sql: string; parameters: SqlValue[] } {
   const conditions = ['1 = 1'];
   const parameters: SqlValue[] = [];
@@ -71,9 +82,9 @@ export function manualHistoryListSql(
   if (query.limit !== undefined) parameters.push(query.limit);
   return {
     sql:
-      'SELECT entry.id, entry.entry_kind, entry.effective_date, entry.date_known, ' +
-      'entry.recorded_at, entry.ingested_at, entry.supersedes_id, entry.payload_json ' +
-      'FROM manual_history_entries AS entry WHERE ' +
+      'SELECT ' +
+      (identitiesOnly ? 'entry.id' : manualHistoryColumns) +
+      ' FROM manual_history_entries AS entry WHERE ' +
       conditions.join(' AND ') +
       ' ORDER BY ' +
       manualHistoryListOrder +
@@ -104,7 +115,9 @@ export async function readManualHistoryEvidenceLanes(
   const queries = [
     { ...scope, limit: limits.candidates + 1 },
     ...terms.map((search) => ({ ...scope, search, limit: limits.matches })),
-  ].map((query) => manualHistoryListSql(ManualHistoryQuerySchema.parse(query), excludedIdPrefix));
+  ].map((query) =>
+    manualHistoryLaneSql(ManualHistoryQuerySchema.parse(query), excludedIdPrefix, terms.length > 0),
+  );
   if (queries.length === 1) {
     // No batching win for the recent-only lane. Keep the original SELECT and
     // its single ordering step instead of sorting a wrapped lane again.
@@ -116,20 +129,35 @@ export async function readManualHistoryEvidenceLanes(
     };
   }
   const statements = queries.map(
-    ({ sql }, index) => `SELECT ${index} AS lane, bounded.* FROM (${sql}) bounded`,
+    ({ sql }, index) => `SELECT ${2 ** index} AS membership, bounded.id FROM (${sql}) bounded`,
   );
-  // The guarded connection admits this as read-only SELECT, as with each
-  // original lane. Keep each branch bounded before the outer lane ordering.
+  // Bound each independently ranked lane first, then hydrate each selected
+  // identity once in this same statement. The membership mask retains
+  // duplicates for lane limits/coverage without copying their payloads.
   const { rows } = await database.execute(
-    statements.join(' UNION ALL ') + ' ORDER BY lane ASC, ' + manualHistoryListOrder,
+    `SELECT * FROM (
+      WITH lane_ids AS (${statements.join(' UNION ALL ')}),
+      selected AS (SELECT id, sum(membership) AS membership FROM lane_ids GROUP BY id)
+      SELECT ${manualHistoryColumns}, selected.membership
+      FROM selected JOIN manual_history_entries AS entry USING (id)
+      ORDER BY ${manualHistoryListOrder}
+    )`,
     queries.flatMap(({ parameters }) => parameters),
   );
   const lanes: ManualHistoryEvidence[][] = queries.map(() => []);
-  for (const { lane, ...values } of rows) {
-    if (typeof lane !== 'number' || !Number.isInteger(lane) || !lanes[lane]) {
+  for (const { membership, ...values } of rows) {
+    if (
+      typeof membership !== 'number' ||
+      !Number.isInteger(membership) ||
+      membership < 1 ||
+      membership >= 2 ** lanes.length
+    ) {
       throw new Error('Invalid manual history evidence lane.');
     }
-    lanes[lane].push(toManualHistoryEvidence(decodeManualHistoryRow(values)));
+    const evidence = toManualHistoryEvidence(decodeManualHistoryRow(values));
+    // A lane is present when its position in the summed binary mask is odd.
+    for (const [index, lane] of lanes.entries())
+      if (Math.floor(membership / 2 ** index) % 2 === 1) lane.push(evidence);
   }
   const [recent, ...matching] = lanes;
   return { recent: recent!, matching };

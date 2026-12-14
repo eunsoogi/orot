@@ -3,7 +3,7 @@ import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSession } from './conversationSessionTypes';
 import { conversationEntryForSession } from './useConversationEntryIntent';
-import { releasePossibilityEntryForTypedTurn } from './attemptedPossibilityEntry';
+import { releaseFailedReportEntry } from './attemptedPossibilityEntry';
 import {
   pendingVisits,
   visitPreparationSender,
@@ -136,19 +136,16 @@ export function sendConversationMessage(
     !pendingVisits.get(store)?.has(id)
   )
     releaseCompletedVisitEntry(store, id, priorVisit.retainedTurnId);
-  if (
-    session &&
-    !session.busy &&
+  const released =
+    Boolean(session?.draft.trim()) &&
     isEntryCurrent?.() !== false &&
-    store.getSnapshot().activeId === id
-  )
-    releasePossibilityEntryForTypedTurn(store, id);
+    releaseFailedReportEntry(store, id);
   const selectedAtSend = conversationEntryForSession(store, id);
   const sendEntry = entryIntentSender(store, id, onSend, 'composer');
   if (
     session &&
     (!selectedAtSend || selectedAtSend.intent === 'conversation') &&
-    !session.entryIntent &&
+    (released || !session.entryIntent) &&
     !pendingVisits.get(store)?.has(id) &&
     isWarmConversationSender(sendEntry)
   ) {

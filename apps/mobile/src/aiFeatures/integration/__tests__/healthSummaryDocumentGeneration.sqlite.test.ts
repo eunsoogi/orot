@@ -5,6 +5,8 @@
 // With OROT_HEALTH_SUMMARY_PROFILE=1 it also prints closed stage names, model
 // call counts and host durations in milliseconds (no prompt, value or ID).
 // OROT_HEALTH_SUMMARY_MODEL_MS delays each stand-in model call.
+import { profileHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationProfile';
+import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
 import {
   currentHarnessRecords,
@@ -65,6 +67,61 @@ test.each(providers)(
     expect(run.saved).toHaveLength(1);
   },
 );
+
+test('an exact saved summary lists whole imported documents omitted by the document limit', async () => {
+  const run = await runHealthSummaryGeneration({
+    provider: 'on-device',
+    withDocument: true,
+    extraDocuments: { count: 10 },
+    reply: selections,
+  });
+  expect(run.modelCalls).toBe(3);
+  expect(run.saved).toHaveLength(1);
+  const saved = parseSavedMedicalDocumentContext(
+    run.reopened?.medicalDocuments,
+  );
+  expect(saved?.notices.map(notice => notice.reason)).toEqual(['not_read']);
+  const [wholeUnread] = saved!.notices;
+  const read = new Set(
+    Object.values(saved!.citations).map(entry => entry.title),
+  );
+  expect(read.size).toBeGreaterThan(0);
+  const imported = [
+    'synthetic-checkup.pdf',
+    ...Array.from({ length: 10 }, (_, i) => `synthetic-overflow-${i}.pdf`),
+  ];
+  expect(wholeUnread!.documents.map(item => item.title)).toEqual(
+    imported.filter(title => !read.has(title)),
+  );
+  if ('failure' in run.outcome) throw new Error('The summary did not save.');
+  const active = run.outcome.result.analysis.savedSummary;
+  const reopened = run.restored?.analysis.savedSummary;
+  expect(active).toMatchObject({ status: 'saved' });
+  expect(reopened).toMatchObject({ status: 'saved' });
+  if (active?.status !== 'saved' || reopened?.status !== 'saved')
+    throw new Error('The same saved summary could not be opened.');
+  expect(reopened.documentNotices).toEqual(active.documentNotices);
+  expect(run.deniedRestore).toBeNull();
+  expect(active.documentNotices?.[0]).toContain('반영되지 않았어요');
+  expect(active.documentNotices?.[0]).toContain(
+    wholeUnread!.documents[0]!.title,
+  );
+  // The persisted notice stays outside the reported evidence sections.
+  expect(JSON.stringify(run.outcome.result.analysis.hypotheses)).not.toContain(
+    wholeUnread!.documents[0]!.title,
+  );
+
+  const cancelled = await runHealthSummaryGeneration({
+    provider: 'on-device',
+    withDocument: true,
+    extraDocuments: { count: 10 },
+    cancelBeforeSave: true,
+    reply: selections,
+  });
+  expect(cancelled.saved).toHaveLength(0);
+  expect(cancelled.restored).toBeNull();
+  expect(JSON.stringify(cancelled.outcome)).not.toContain('documentNotices');
+});
 
 test.each(providers)(
   'records without documents keep the two-call source-bound path (%s)',
@@ -179,39 +236,5 @@ test.each([true, false])(
 test('stage profile', async () => {
   if (env.OROT_HEALTH_SUMMARY_PROFILE !== '1') return;
   const samples = Number(env.OROT_HEALTH_SUMMARY_SAMPLES ?? 5);
-  for (const [provider, withDocument] of providers.flatMap(kind =>
-    [false, true].map(value => [kind, value] as const),
-  )) {
-    const runs: Awaited<ReturnType<typeof runHealthSummaryGeneration>>[] = [];
-    for (let index = 0; index < samples; index++)
-      runs.push(
-        await runHealthSummaryGeneration({
-          provider,
-          withDocument,
-          reply: selections,
-          modelMs,
-        }),
-      );
-    const median = (key: keyof (typeof runs)[0]['stages']) => {
-      const values = runs.map(run => run.stages[key]).sort((a, b) => a - b);
-      return Math.round(values[Math.floor(values.length / 2)]! * 10) / 10;
-    };
-    console.info(
-      JSON.stringify({
-        provider,
-        scenario: withDocument ? 'records+document' : 'records',
-        samples,
-        modelMs,
-        outcome: runs.map(run =>
-          'failure' in run.outcome ? run.outcome.failure : 'saved',
-        )[0],
-        modelCalls: runs[0]!.modelCalls,
-        ms: Object.fromEntries(
-          (
-            Object.keys(runs[0]!.stages) as (keyof (typeof runs)[0]['stages'])[]
-          ).map(key => [key, median(key)]),
-        ),
-      }),
-    );
-  }
+  await profileHealthSummaryGeneration(providers, samples, modelMs);
 }, 600_000);

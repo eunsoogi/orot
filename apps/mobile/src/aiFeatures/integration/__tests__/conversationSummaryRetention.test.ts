@@ -110,7 +110,7 @@ test('retains and reopens a conversation referencing a summary, then removes it 
           item => item.id === 'local-generated-artifacts',
         )!;
         const result = await tool.search({
-          operationRunId: 'run',
+          operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'search',
           input: { query: 'Synthetic' },
           allowedScope: { sourceKinds: ['generated_artifact'] },

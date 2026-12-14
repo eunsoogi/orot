@@ -50,6 +50,9 @@
 		A10940000000000000000003 /* CalendarDecisionsTransport.m in Sources */ = {isa = PBXBuildFile; fileRef = B10940000000000000000003 /* CalendarDecisionsTransport.m */; };
 		A10940000000000000000002 /* CalendarDecisionsTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10940000000000000000002 /* CalendarDecisionsTransport.swift */; };
 		A10940000000000000000001 /* CalendarDecisionsRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10940000000000000000001 /* CalendarDecisionsRequest.swift */; };
+		A10941000000000000000003 /* HttpEventStreamModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000003 /* HttpEventStreamModule.m */; };
+		A10941000000000000000002 /* HttpEventStreamModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000002 /* HttpEventStreamModule.swift */; };
+		A10941000000000000000001 /* HttpEventStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10941000000000000000001 /* HttpEventStream.swift */; };
 		AF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift */; };
 		AA6951880050E87283AFD1C0 /* NavigationPageDockGeometryAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */; };
 		4B38B93A2CC33C401A30EB38 /* SavedDocumentNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */; };
@@ -251,6 +254,7 @@
 		2C23D9984D5148FD953E8DAC /* NavigationGeometryReservedRegionMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */; };
 		C48E4D8B9A064C7D850136A0 /* WindowPresentationAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */; };
 		A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */; };
+		A3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */; };
 		A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */; };
 		A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */; };
 		A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */; };
@@ -653,6 +657,9 @@
 		B10940000000000000000003 /* CalendarDecisionsTransport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = CalendarDecisionsTransport.m; path = OrotMobile/CalendarDecisionsTransport.m; sourceTree = "<group>"; };
 		B10940000000000000000002 /* CalendarDecisionsTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CalendarDecisionsTransport.swift; path = OrotMobile/CalendarDecisionsTransport.swift; sourceTree = "<group>"; };
 		B10940000000000000000001 /* CalendarDecisionsRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CalendarDecisionsRequest.swift; path = OrotMobile/CalendarDecisionsRequest.swift; sourceTree = "<group>"; };
+		B10941000000000000000003 /* HttpEventStreamModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HttpEventStreamModule.m; path = OrotMobile/HttpEventStreamModule.m; sourceTree = "<group>"; };
+		B10941000000000000000002 /* HttpEventStreamModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HttpEventStreamModule.swift; path = OrotMobile/HttpEventStreamModule.swift; sourceTree = "<group>"; };
+		B10941000000000000000001 /* HttpEventStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HttpEventStream.swift; path = OrotMobile/HttpEventStream.swift; sourceTree = "<group>"; };
 		BF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModelCatalog.swift; path = OrotMobile/OpenAIProviderModelCatalog.swift; sourceTree = "<group>"; };
 		AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationPageDockGeometryAssertions.swift; sourceTree = "<group>"; };
 		AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SavedDocumentNavigationUITests.swift; sourceTree = "<group>"; };
@@ -886,6 +893,7 @@
 		B3C94FA27D314E2B80A74D16 /* OrientationPresentationAnchorUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrientationPresentationAnchorUITests.swift; sourceTree = "<group>"; };
 		D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowPresentationAnchor.swift; path = OrotMobile/WindowPresentationAnchor.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheet.swift; path = OrotMobile/DateSelectionSheet.swift; sourceTree = "<group>"; };
+		B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheetActionHost.swift; path = OrotMobile/DateSelectionSheetActionHost.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DateSelectionSheet.m; path = OrotMobile/DateSelectionSheet.m; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheetDate.swift; path = OrotMobile/DateSelectionSheetDate.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionMonth.swift; path = OrotMobile/DateSelectionMonth.swift; sourceTree = "<group>"; };
@@ -1304,6 +1312,9 @@
 				B10940000000000000000003 /* CalendarDecisionsTransport.m */,
 				B10940000000000000000002 /* CalendarDecisionsTransport.swift */,
 				B10940000000000000000001 /* CalendarDecisionsRequest.swift */,
+				B10941000000000000000003 /* HttpEventStreamModule.m */,
+				B10941000000000000000002 /* HttpEventStreamModule.swift */,
+				B10941000000000000000001 /* HttpEventStream.swift */,
 				B63F00000000000000000001 /* OpenAIProviderModule.swift */,
 				0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */,
 				0E83A54F7C834AD6BEEF5518 /* CanonicalEncounterStore.mm */,
@@ -1371,6 +1382,7 @@
 				B64F00000000000000000008 /* RecordingExportShare.swift */,
 				D72B3E5A114C4F95AA230786 /* WindowPresentationAnchor.swift */,
 				B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */,
+				B3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift */,
 				B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */,
 				B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */,
 				B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */,
@@ -2104,6 +2116,7 @@
 				"$(SRCROOT)/../../../scripts/ci/live-stock-health-attestation.mjs",
 				"$(SRCROOT)/../../../scripts/ci/verify-live-stock-health-attestation.sh",
 				"$(SRCROOT)/../src/conversationTools/healthContextToolDefinition.ts",
+				"$(SRCROOT)/../src/conversationTools/appDataReads.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
@@ -2321,6 +2334,9 @@
 				A10940000000000000000003 /* CalendarDecisionsTransport.m in Sources */,
 				A10940000000000000000002 /* CalendarDecisionsTransport.swift in Sources */,
 				A10940000000000000000001 /* CalendarDecisionsRequest.swift in Sources */,
+				A10941000000000000000003 /* HttpEventStreamModule.m in Sources */,
+				A10941000000000000000002 /* HttpEventStreamModule.swift in Sources */,
+				A10941000000000000000001 /* HttpEventStream.swift in Sources */,
 				A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */,
 				0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */,
 				0E83A54F7C834AD6BEEF5508 /* CanonicalEncounterStore.mm in Sources */,
@@ -2387,6 +2403,7 @@
 				A64F00000000000000000008 /* RecordingExportShare.swift in Sources */,
 				C48E4D8B9A064C7D850136A0 /* WindowPresentationAnchor.swift in Sources */,
 				A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */,
+				A3D8E7F491204AB5812C0429 /* DateSelectionSheetActionHost.swift in Sources */,
 				A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */,
 				A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */,
 				A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */,

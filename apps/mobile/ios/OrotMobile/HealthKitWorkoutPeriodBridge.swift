@@ -160,7 +160,7 @@ private enum WorkoutPeriodBridgeOperations {
                 call.resolve(["status": "unavailable"])
             case .emptyVisible:
                 WorkoutPeriodDiagnostics.report(.empty, since: started)
-                call.resolve(["status": "emptyVisible"])
+                call.resolve(call.requireVisiblePeriodMatch ? ["status": "emptyVisible", "workoutCohortPolicy": "exact-visible-native-cohort"] : ["status": "emptyVisible"])
             case let .available(witness):
                 WorkoutPeriodDiagnostics.report(.available, since: started)
                 var result: [String: Any] = [

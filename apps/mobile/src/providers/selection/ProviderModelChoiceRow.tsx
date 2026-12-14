@@ -9,6 +9,7 @@ export function ProviderModelChoiceRow({
   testID,
   title,
   detail,
+  photoSupport,
   icon = 'brain',
   blockedMessage,
   selected,
@@ -18,6 +19,7 @@ export function ProviderModelChoiceRow({
   readonly testID: string;
   readonly title: string;
   readonly detail?: string;
+  readonly photoSupport?: string;
   readonly icon?: 'sparkles' | 'brain' | 'wrench.and.screwdriver';
   readonly blockedMessage?: string | null;
   readonly selected: boolean;
@@ -43,6 +45,9 @@ export function ProviderModelChoiceRow({
         <Text style={shared.title}>{title}</Text>
         {detail !== undefined ? (
           <Text style={shared.detail}>{detail}</Text>
+        ) : null}
+        {photoSupport ? (
+          <Text style={shared.detail}>{photoSupport}</Text>
         ) : null}
         {blockedMessage ? (
           <Text accessibilityRole="alert" style={styles.unavailable}>

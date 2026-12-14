@@ -2,6 +2,11 @@ import { useMemo } from 'react';
 import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
+import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
+import {
+  navigationSideLane,
+  resolveNavigationRootLayout,
+} from '../navigation/navigationRootLayout';
 
 /**
  * One request to open the shared monthly date sheet. Dates are civil
@@ -30,6 +35,15 @@ export type DateSelectionResult = { date?: string; error?: string };
 
 interface NativeDateSelectionRequest extends DateSelectionRequest {
   readonly locale: string;
+  readonly rail: {
+    readonly side: 'left' | 'right';
+    readonly laneWidth: number;
+    readonly railRightInset: number;
+    readonly top: number;
+    readonly bottom: number;
+    readonly windowWidth: number;
+    readonly windowHeight: number;
+  } | null;
   readonly copy: Readonly<Record<string, string>>;
 }
 
@@ -66,10 +80,28 @@ export function DateSelectionSheet({
   readonly testID?: string;
 }) {
   const locale = appLocaleTag();
-  const native = useMemo<NativeDateSelectionRequest>(
-    () => ({
+  const geometry = useNavigationGeometry();
+  const native = useMemo<NativeDateSelectionRequest>(() => {
+    const layout = resolveNavigationRootLayout(geometry);
+    const side =
+      layout.placement === 'right' ? (layout.railSide ?? 'right') : null;
+    const lane = geometry && side ? navigationSideLane(geometry, side) : null;
+    return {
       ...request,
       locale,
+      rail:
+        geometry && side && lane && layout.placement === 'right'
+          ? {
+              side,
+              laneWidth: lane.laneWidth,
+              // The native page capsule consumes the same inset as the app rail.
+              railRightInset: layout.railRightInset,
+              top: layout.railTopInset,
+              bottom: layout.railBottomInset,
+              windowWidth: geometry.windowBounds.width,
+              windowHeight: geometry.windowBounds.height,
+            }
+          : null,
       copy: {
         title: request.title ?? t('dateSelection.referenceDate'),
         cancel: t('dateSelection.cancel'),
@@ -87,9 +119,8 @@ export function DateSelectionSheet({
         monthColumn: t('dateSelection.monthColumn'),
         yearColumn: t('dateSelection.yearColumn'),
       },
-    }),
-    [request, locale],
-  );
+    };
+  }, [request, locale, geometry]);
   return (
     <NativeDateSelectionSheetAnchor
       pointerEvents="none"

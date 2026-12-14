@@ -205,13 +205,12 @@ export function createLongEncounterReview(
         JSON.stringify(approval),
       ) as EncounterApproval;
       const stop = () => owner.lease.dispose();
+      // Recheck remote and Apple native admission across storage open and SQL commit.
+      const live = () =>
+        owner.reviewIsCurrent?.() !== false && owner.appleCurrent?.() !== false;
       signal.addEventListener('abort', stop, { once: true });
       try {
-        if (
-          signal.aborted ||
-          !(await owner.lease.confirm()) ||
-          owner.appleCurrent?.() === false
-        )
+        if (signal.aborted || !(await owner.lease.confirm()) || !live())
           return { status: signal.aborted ? 'cancelled' : 'unavailable' };
         if (
           encounterCanonical(decision.pending) !== encounterCanonical(pending)
@@ -220,7 +219,7 @@ export function createLongEncounterReview(
         validateEncounterApproval(pending, decision);
         if (decision.decision === 'deny') return { status: 'denied' };
         const repository = await openLocalStorage();
-        if (!(await owner.lease.confirm()) || signal.aborted)
+        if (!(await owner.lease.confirm()) || !live() || signal.aborted)
           return { status: signal.aborted ? 'cancelled' : 'unavailable' };
         const recordIds = await persistEncounterApproval(
           repository,
@@ -229,7 +228,7 @@ export function createLongEncounterReview(
           owner.lease.signal,
           true,
           readLongTranscriptReview,
-          owner.reviewIsCurrent,
+          live,
         );
         return { status: 'saved', recordIds };
       } catch {

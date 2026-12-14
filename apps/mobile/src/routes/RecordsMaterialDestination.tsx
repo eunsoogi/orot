@@ -97,7 +97,9 @@ export function RecordsMaterialDestination({
           (row => {
             position?.preserve();
             awaitingRestore.current = true;
-            if (!openReport(row)) awaitingRestore.current = false;
+            const opened = openReport(row);
+            if (!opened) awaitingRestore.current = false;
+            return opened;
           })
         }
       />

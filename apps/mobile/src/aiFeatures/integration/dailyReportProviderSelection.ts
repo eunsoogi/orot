@@ -1,3 +1,4 @@
+import { appleFoundationModelsProvider } from '../../providers/apple';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import {
@@ -8,6 +9,16 @@ import type {
   DailyReportRunInput,
   DailyReportServiceRequest,
 } from './dailyReportTypes';
+
+// Observer wrappers preserve request options but replace the provider object.
+// Attest only the exact wrapped selection produced from the trusted local adapter.
+const localSelections = new WeakMap<object, object>();
+export function ownsDailyAppleSelection(selected: SelectedAiResolution) {
+  return (
+    selected.status === 'ready' &&
+    localSelections.get(selected) === selected.provider
+  );
+}
 
 /** Look up only the selected provider. No consent or model work starts here. */
 export async function selectDailyReportProvider(
@@ -27,6 +38,14 @@ export async function selectDailyReportProvider(
       )();
       if (!current()) return { status: 'cancelled' as const };
       selected = conversationReceiptSelection(resolved, request.observer);
+      if (
+        selected.status === 'ready' &&
+        resolved.status === 'ready' &&
+        !resolved.remoteProcessing &&
+        resolved.provider === appleFoundationModelsProvider &&
+        resolved.option.provider === resolved.provider
+      )
+        localSelections.set(selected, selected.provider);
     } catch {
       if (!current()) return { status: 'cancelled' as const };
       providerDiagnostic('daily_report', 'selection', 'unavailable');

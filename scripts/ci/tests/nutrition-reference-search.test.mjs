@@ -2,14 +2,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { DatabaseSync } from 'node:sqlite';
-import { INDEX_MODES, writeReferenceDatabase } from '../../nutrition-reference/database.mjs';
-import { compareEntries, refineRecord } from '../../nutrition-reference/refine.mjs';
-import { DATASETS } from '../../nutrition-reference/sources.mjs';
+import { INDEX_MODES } from '../../nutrition-reference/database.mjs';
 import { createNutritionReferenceSearch } from '../../../apps/mobile/src/nutritionReference/nutritionReferenceSearch.ts';
+import { openNutritionSearchFixture } from './nutrition-reference-search-fixture.mjs';
 
 // Invented foods covering each ranking tier; no real meal records are involved.
-const dataset = (id) => DATASETS.find((item) => item.id === id);
 const FOODS = [
   ['dish', 'D1', '돼지고기 김치찌개', '김치찌개', { '에너지(kcal)': '320', '나트륨(mg)': '' }],
   ['dish', 'D2', '김치찌개', '김치찌개', { '에너지(kcal)': '250', '단백질(g)': '0' }],
@@ -23,37 +20,7 @@ const FOODS = [
   ['processed', 'P4', 'ＡＢＣ 쿠키', null, { '에너지(kcal)': '480' }],
 ];
 
-function syntheticEntries(foods = FOODS) {
-  return foods
-    .map(
-      ([kind, code, name, representative, values]) =>
-        refineRecord(
-          {
-            식품코드: code,
-            식품명: name,
-            대표식품명: representative ?? '',
-            데이터생성일자: '2026-11-30',
-            ...values,
-          },
-          dataset(kind),
-        ).entry,
-    )
-    .sort(compareEntries);
-}
-
-function openSearch(indexMode, foods = FOODS) {
-  const database = new DatabaseSync(':memory:');
-  writeReferenceDatabase(database, syntheticEntries(foods), {
-    indexMode,
-    metadata: { dataVersion: 'kr-food-2026-12-01' },
-  });
-  const executor = {
-    async execute(sql, parameters = []) {
-      return { rows: database.prepare(sql).all(...parameters) };
-    },
-  };
-  return createNutritionReferenceSearch(executor);
-}
+const openSearch = (indexMode, foods = FOODS) => openNutritionSearchFixture(indexMode, foods);
 
 for (const indexMode of INDEX_MODES) {
   test(`${indexMode}: exact, representative, prefix, then contains, each in dataset order`, async () => {

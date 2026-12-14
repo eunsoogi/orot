@@ -7,12 +7,12 @@ import type {
   ApiKeyUnsupportedFeature,
 } from './apiKeyProviderTypes';
 
-/** Both vendor connections expose the same verified surface: one non-streaming text
- * request with official tool calling and JSON-schema output. Features this surface
- * cannot serve are derived as unsupported so feature selection refuses them. */
+/** General messages remain text-only. Separate photo and public-search
+ * ports are opt-in per catalog model. Streaming emits plain text deltas and
+ * validates structured or tool outputs only on terminal vendor completion. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
-  streaming: false,
+  streaming: true,
   structuredOutput: true,
   structuredOutputStreaming: false,
   toolCalling: true,
@@ -48,7 +48,10 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://platform.claude.com/docs/en/api/models/list',
     },
     capabilities: anthropicCapabilities,
-    unsupportedFeatures: unsupportedApiKeyFeatures(anthropicCapabilities),
+    unsupportedFeatures: unsupportedApiKeyFeatures(
+      anthropicCapabilities,
+      anthropicMessagesWire,
+    ),
     connectionNotices: [],
     selectionNotices: [],
     wire: anthropicMessagesWire,
@@ -71,7 +74,10 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://ai.google.dev/api/models',
     },
     capabilities: sharedCapabilities,
-    unsupportedFeatures: unsupportedApiKeyFeatures(sharedCapabilities),
+    unsupportedFeatures: unsupportedApiKeyFeatures(
+      sharedCapabilities,
+      geminiGenerateContentWire,
+    ),
     // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.

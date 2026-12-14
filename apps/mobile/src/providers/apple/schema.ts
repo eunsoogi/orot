@@ -6,9 +6,14 @@ import {
   enumSchema,
   integerSchema,
   ensureOnly,
-  numberOption,
+  arraySchema,
   objectSchema,
   schemaMetadata,
+  stringSchema,
+  ensureSupportedSchemaKeywords,
+  isVisitInstantField,
+  visitGuideRoot,
+  type VisitGuidePath,
 } from './schema-helpers';
 import type { AppleNativeSchema } from './schema-types';
 export type { AppleNativeRequest, AppleNativeSchema } from './schema-types';
@@ -37,7 +42,11 @@ export function compileResponseSchema(
     );
   }
   const toolVariants = tools.map((tool, index) => {
-    const args = compileSchema(tool.inputSchema, 'ToolArguments' + index);
+    const args = compileSchema(
+      tool.inputSchema,
+      'ToolArguments' + index,
+      visitGuideRoot(tool),
+    );
     if (args.kind !== 'object') {
       throw codedError(
         'INVALID_REQUEST',
@@ -79,32 +88,32 @@ export function compileResponseSchema(
   return { kind: 'union', name: 'OrotResponse', choices };
 }
 
-function compileSchema(raw: JsonObject, name: string): AppleNativeSchema {
-  return schemaMetadata(compileSchemaValue(raw, name), raw);
+export function compileNativeToolSchema(
+  tool: ToolDefinition,
+  index: number,
+): AppleNativeSchema {
+  return compileSchema(
+    tool.inputSchema,
+    'NativeTool' + index,
+    visitGuideRoot(tool),
+  );
 }
 
-function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
+function compileSchema(
+  raw: JsonObject,
+  name: string,
+  path?: VisitGuidePath,
+): AppleNativeSchema {
+  return schemaMetadata(compileSchemaValue(raw, name, path), raw);
+}
+
+function compileSchemaValue(
+  raw: JsonObject,
+  name: string,
+  path?: VisitGuidePath,
+): AppleNativeSchema {
   const value = raw as Record<string, unknown>;
-  const allowed = new Set([
-    'type',
-    'title',
-    'description',
-    'properties',
-    'required',
-    'items',
-    'enum',
-    'minItems',
-    'minimum',
-    'maxItems',
-    'additionalProperties',
-    'anyOf',
-  ]);
-  if (Object.keys(value).some(key => !allowed.has(key))) {
-    throw codedError(
-      'UNSUPPORTED_CAPABILITY',
-      'Schema uses an unsupported JSON Schema keyword.',
-    );
-  }
+  ensureSupportedSchemaKeywords(value, isVisitInstantField(path));
   if (value.anyOf !== undefined) {
     ensureOnly(value, ['anyOf', 'title', 'description']);
     if (!Array.isArray(value.anyOf) || value.anyOf.length === 0) {
@@ -114,7 +123,11 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
       kind: 'union',
       name,
       choices: value.anyOf.map((choice, index) =>
-        compileSchema(asSchema(choice), name + 'Choice' + index),
+        compileSchema(
+          asSchema(choice),
+          name + 'Choice' + index,
+          path && [...path, index],
+        ),
       ),
     };
   }
@@ -142,40 +155,15 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
     case 'integer':
       return integerSchema(value);
     case 'string':
+      return stringSchema(value);
     case 'number':
     case 'boolean':
       ensureOnly(value, ['type', 'title', 'description']);
       return { kind: value.type };
-    case 'array': {
-      ensureOnly(value, [
-        'type',
-        'title',
-        'description',
-        'items',
-        'minItems',
-        'maxItems',
-      ]);
-      if (!value.items)
-        throw codedError('INVALID_REQUEST', 'Array schema needs items.');
-      const minimumElements = numberOption(value.minItems, 'minItems');
-      const maximumElements = numberOption(value.maxItems, 'maxItems');
-      if (
-        minimumElements !== undefined &&
-        maximumElements !== undefined &&
-        minimumElements > maximumElements
-      ) {
-        throw codedError(
-          'INVALID_REQUEST',
-          'Array schema has an invalid item range.',
-        );
-      }
-      return {
-        kind: 'array',
-        item: compileSchema(asSchema(value.items), name + 'Item'),
-        minimumElements,
-        maximumElements,
-      };
-    }
+    case 'array':
+      return arraySchema(value, item =>
+        compileSchema(item, name + 'Item', path && [...path, 'items']),
+      );
     case 'object': {
       ensureOnly(value, [
         'type',
@@ -230,7 +218,11 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
           const schema = asSchema(properties[key]);
           return {
             name: key,
-            schema: compileSchema(schema, name + 'Field' + index),
+            schema: compileSchema(
+              schema,
+              name + 'Field' + index,
+              path && [...path, key],
+            ),
             optional: !required.has(key),
             description:
               typeof schema.description === 'string'

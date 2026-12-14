@@ -21,7 +21,7 @@ import {
   checkHealthEvidenceAbort,
   decodeHealthEvidenceRecord,
 } from './localEvidenceQueries';
-import { readSelectedEvidenceRows } from './readSelectedEvidenceRows';
+import { visitTypedHeartRateRows } from './typedHeartRateRows';
 
 export type TypedHeartRateCategory =
   'ordinary_average' | AppleDerivedHeartRateCategory;
@@ -136,45 +136,38 @@ export async function readTypedHeartRateSnapshot(
   const sourceReferences: Evidence['sourceReferences'][number][] = [];
   const memberRevisions: Readonly<[string, string]>[] = [];
   const generation = startGeneration ?? (await readHealthContextGeneration(tx));
-  const query = `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
-     FROM health_observations r WHERE ${condition} ORDER BY (${at}), r.id`;
-  const { rows } = await readSelectedEvidenceRows(
+  const fits = await visitTypedHeartRateRows(
     tx,
-    maximumCandidates === undefined
-      ? query
-      : `SELECT * FROM (${query} LIMIT ?)`,
-    maximumCandidates === undefined
-      ? parameters
-      : [...parameters, maximumCandidates + 1],
+    { condition, at, parameters },
     signal,
+    maximumCandidates,
+    row => {
+      const entry = decodeHealthEvidenceRecord('health_observation', row);
+      if (entry.kind !== 'health_observation') return;
+      const { id, provenance, value } = entry.record;
+      if (
+        value.kind !== 'quantity' ||
+        (category !== 'ordinary_average' &&
+          classifyAppleDerivedHeartRate(entry.record) !== category)
+      )
+        return;
+      memberRevisions.push([id, fingerprint(entry.record)]);
+      // Keep exact observation membership and don't confuse a manual origin with a wearable measurement.
+      sourceReferences.push(
+        Object.freeze({
+          observationId: id,
+          sourceRecordIds: Object.freeze([...provenance.sourceRecordIds]),
+          effectiveAt: entry.record.effectiveAt,
+          origin: provenance.origin,
+          ...(provenance.source
+            ? { sourceSystem: provenance.source.system }
+            : {}),
+        }),
+      );
+      mean += (value.amount - mean) / sourceReferences.length;
+    },
   );
-  if (maximumCandidates !== undefined && rows.length > maximumCandidates)
-    return null;
-  for (const row of rows) {
-    const entry = decodeHealthEvidenceRecord('health_observation', row);
-    if (entry.kind !== 'health_observation') continue;
-    const { id, provenance, value } = entry.record;
-    if (
-      value.kind !== 'quantity' ||
-      (category !== 'ordinary_average' &&
-        classifyAppleDerivedHeartRate(entry.record) !== category)
-    )
-      continue;
-    memberRevisions.push([id, fingerprint(entry.record)]);
-    // Keep exact observation membership and don't confuse a manual origin with a wearable measurement.
-    sourceReferences.push(
-      Object.freeze({
-        observationId: id,
-        sourceRecordIds: Object.freeze([...provenance.sourceRecordIds]),
-        effectiveAt: entry.record.effectiveAt,
-        origin: provenance.origin,
-        ...(provenance.source
-          ? { sourceSystem: provenance.source.system }
-          : {}),
-      }),
-    );
-    mean += (value.amount - mean) / sourceReferences.length;
-  }
+  if (!fits) return null;
   checkHealthEvidenceAbort(signal);
   if (!sourceReferences.length || !Number.isFinite(mean)) return null;
   return Object.freeze({

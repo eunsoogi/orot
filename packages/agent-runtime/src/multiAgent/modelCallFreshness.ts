@@ -9,6 +9,7 @@ import type { ModelCallOutcome } from './modelCall';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
+import type { VerifiedModelReplay } from './verifiedModelReplay';
 
 /** Lets an abort stop local reads or network queries before an evidence adapter starts. */
 export function deferEvidenceAdapter<TResult>(
@@ -54,6 +55,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
   onTextEvent?: (
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
+  decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options } = context;
   const ensureCurrent = (providerStop: 'not_started' | 'underlying_call_unconfirmed') =>
@@ -186,8 +188,12 @@ export async function callModelWithEvidenceFreshness<TResult>(
     onTextEvent,
     prepare,
     () => ensureCurrent('underlying_call_unconfirmed'),
+    decideVerifiedReplay,
   );
   if (staleAfterConsent || context.outcome || !outcome) return;
   if (outcome.status !== 'response') return outcome;
-  return (await ensureCurrent('underlying_call_unconfirmed')) ? outcome : undefined;
+  if (!(await ensureCurrent('underlying_call_unconfirmed'))) return;
+  if (outcome.confirmAuthorization && !outcome.confirmAuthorization())
+    return { status: 'consent_required' };
+  return outcome;
 }

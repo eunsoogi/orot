@@ -1,3 +1,10 @@
+import { createHealthContextTool } from '../../conversationTools/healthContextTool';
+import {
+  createMedicalDocumentSearchTool,
+  resolveSummaryHistoryWindow,
+} from './medicalDocumentSearchTool';
+import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import type { AiFeatureLocalData } from './localData';
 import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
@@ -113,4 +120,52 @@ export function bindSummaryWindow(
       },
     },
   };
+}
+
+/** Wire the existing period-bound health and document readers for one Summary run. */
+export function summaryPeriodTools(
+  data: AiFeatureLocalData,
+  registry: LocalEvidenceReferenceRegistry,
+  read: NonNullable<AiFeatureLocalData['readHealthContext']>,
+  explicitWindow: HealthContextWindow | undefined,
+  createdAt: string,
+  timeZone: string,
+  current?: () => boolean,
+) {
+  let retrievalFailed = false;
+  const bound = bindSummaryWindow(
+    createHealthContextTool(
+      async (...args) => {
+        try {
+          if (current?.() === false)
+            throw new Error('The summary request was retired.');
+          const report = await read(...args);
+          if (current?.() === false)
+            throw new Error('The summary request was retired.');
+          return report;
+        } catch (error) {
+          if (!args[2]?.aborted) retrievalFailed = true;
+          throw error;
+        }
+      },
+      registry,
+      'rag',
+      false,
+      data.resolveHealthContextWindow,
+    ),
+    {
+      window: explicitWindow,
+      endAt: createdAt,
+      timeZone,
+      resolveWindow: resolveSummaryHistoryWindow(data),
+    },
+  );
+  // local-health-context cannot read imported documents; this companion tool
+  // follows the same admitted period so checkup results can join the summary.
+  const documents = createMedicalDocumentSearchTool({
+    data,
+    registry: registry,
+    period: () => bound.chosenWindow() ?? explicitWindow,
+  });
+  return { bound, documents, retrievalFailed: () => retrievalFailed };
 }

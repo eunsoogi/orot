@@ -1,10 +1,8 @@
-import type { SqlDatabase } from '@orot/storage';
+import { cachedSchemaInstaller } from './schemaCookieReuse';
 
 /** Conversation graph writes must not resurrect deleted work; private metadata follows request removal. */
-export async function setupConversationWorkflowCheckpointGuards(
-  database: SqlDatabase,
-) {
-  await database.transaction(async sql => {
+export const setupConversationWorkflowCheckpointGuards = cachedSchemaInstaller(
+  async sql => {
     for (const table of [
       'langgraph_checkpoints',
       'langgraph_checkpoint_writes',
@@ -25,5 +23,12 @@ export async function setupConversationWorkflowCheckpointGuards(
       AFTER DELETE ON conversation_workflow_resumes BEGIN
       DELETE FROM langgraph_checkpoint_writes WHERE thread_id = json_extract(OLD.manifest, '$.threadId');
       DELETE FROM langgraph_checkpoints WHERE thread_id = json_extract(OLD.manifest, '$.threadId'); END`);
-  });
-}
+  },
+  {
+    names: [
+      'conversation_langgraph_checkpoints_live',
+      'conversation_langgraph_checkpoint_writes_live',
+      'conversation_workflow_removed',
+    ],
+  },
+);

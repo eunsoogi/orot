@@ -3,6 +3,7 @@ import { routedVisitRequests } from './urgentTemplateKindRequests';
 import { captureNativeConversationSelectionWitness } from '../conversationNativeSelectionWitness';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
+import * as nativeApiHttpStream from '../../../providers/apiKey/nativeApiHttpStream';
 import {
   syntheticAnthropicKey,
   syntheticGeminiKey,
@@ -32,8 +33,9 @@ function wireOpeningText(
   if (claude) {
     const [message] = wire.messages ?? [];
     const [part] = message?.content ?? [];
+    const expectedKeys = wire.stream === true ? 5 : 4;
     if (
-      Object.keys(wire).length === 4 &&
+      Object.keys(wire).length === expectedKeys &&
       wire.model === modelId &&
       wire.max_tokens === 128 &&
       openingSystem(wire.system) &&
@@ -111,6 +113,36 @@ export function stockApiUrgentTemplateTransport(
   const generateUrl = claude
     ? 'https://api.anthropic.com/v1/messages'
     : `${catalogUrl}/${modelId}:generateContent`;
+  const streamUrl = claude
+    ? generateUrl
+    : `${catalogUrl}/${modelId}:streamGenerateContent?alt=sse`;
+  const matchOpeningPost = (body: string) => {
+    try {
+      if (hasTemplateTool(body, claude)) proposals.push(templateTool);
+      else return wireOpeningText(body, claude, modelId);
+    } catch {
+      // A malformed wire body is an unexpected request, never an opening.
+    }
+    return undefined;
+  };
+  jest
+    .spyOn(nativeApiHttpStream, 'nativeApiHttpStreamTransport')
+    .mockImplementation(async function* (request) {
+      if (
+        request.url === streamUrl &&
+        request.method === 'POST' &&
+        typeof request.body === 'string'
+      ) {
+        const opening = matchOpeningPost(request.body);
+        if (opening !== undefined) {
+          openings.push(opening);
+          yield { type: 'httpError', status: 503, body: '{}' };
+          return;
+        }
+      }
+      unexpectedRequests++;
+      throw new Error('Unexpected synthetic API stream request.');
+    });
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
     const url = String(resource);
     if (
@@ -118,13 +150,7 @@ export function stockApiUrgentTemplateTransport(
       init?.method === 'POST' &&
       typeof init.body === 'string'
     ) {
-      let opening: string | undefined;
-      try {
-        if (hasTemplateTool(init.body, claude)) proposals.push(templateTool);
-        else opening = wireOpeningText(init.body, claude, modelId);
-      } catch {
-        // A malformed wire body is an unexpected request, never an opening.
-      }
+      const opening = matchOpeningPost(init.body);
       if (opening !== undefined) {
         openings.push(opening);
         // Keep the optional preview unavailable so no review or preview

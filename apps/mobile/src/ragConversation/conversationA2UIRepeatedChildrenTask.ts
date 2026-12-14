@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type {
   TaskResponderContract,
   TaskResponderInput,
@@ -24,22 +25,12 @@ export function withFinalConversationRepeatedChildren(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' One final List, Row, or Column may instead repeat an owned template using one createSurface with children {"path":"/items","componentId":"template"} and dataModel {"items":[...]}, optionally followed by one full updateDataModel at "/items". Template is an isolated Text, Card, Row or Column tree with Text bound as {"@path":"field"} to literal whole paragraphs in each row. Each row must supply exactly the bound fields; maximum 12 rows, eight template nodes, four template levels. Use this only when final repetition renders every accepted answer part in order. Do not use nested templates, absolute bindings, functions or actions.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' One final List, Row, or Column may instead repeat an owned template using one createSurface with children {"path":"/items","componentId":"template"} and dataModel {"items":[...]}, optionally followed by one full updateDataModel at "/items". Template is an isolated Text, Card, Row or Column tree with Text bound as {"@path":"field"} to literal whole paragraphs in each row. Each row must supply exactly the bound fields; maximum 12 rows, eight template nodes, four template levels. Use this only when final repetition renders every accepted answer part in order. Do not use nested templates, absolute bindings, functions or actions.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);
@@ -63,22 +54,12 @@ export function withComposedConversationSections(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' One final surface can also compose two repeated List, Row, or Column sections using the same child template form. The second section uses "/secondaryItems" and dataModel.secondaryItems. The sections must have distinct template trees with no shared nodes or bindings. Each array can be replaced at most once, by its whole path. Both sections together must render the exact accepted answer in order.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' One final surface can also compose two repeated List, Row, or Column sections using the same child template form. The second section uses "/secondaryItems" and dataModel.secondaryItems. The sections must have distinct template trees with no shared nodes or bindings. Each array can be replaced at most once, by its whole path. Both sections together must render the exact accepted answer in order.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

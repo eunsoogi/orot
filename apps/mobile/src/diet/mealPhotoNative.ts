@@ -66,7 +66,27 @@ export interface MealPhotoExportResult {
   readonly missing: number;
 }
 
+export interface DayPhoto {
+  readonly revision?: string;
+  assetLocalId: string;
+  assetAt: string;
+  jpeg: string;
+  contentHash: string;
+}
+
 export interface MealPhotoNative {
+  dayPhotos(day: string): Promise<{
+    access: 'denied' | 'restricted' | 'limited' | 'full';
+    ids?: string[];
+    more?: boolean;
+  }>;
+  extendDayAccess(): Promise<void>;
+  dayPhoto(id: string, day: string, saveHash: null): Promise<DayPhoto | null>;
+  dayPhoto(
+    id: string,
+    day: string,
+    saveHash: string,
+  ): Promise<MealPhotoImportResult | null>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;

@@ -1,10 +1,26 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
+  'dailyReport.link.title': '오늘의 보고서에 연결된 자료를 확인할까요?',
+  'dailyReport.link.titleStep': '연결된 자료 확인 ({current}/{max})',
+  'dailyReport.link.detail':
+    '{source}에서 오늘 기록과 같은 출처를 확인해요. 이 기기에서 이번 보고서에만 연결 여부와 시각을 사용하며, 원문과 허용 기록은 보고서에 저장하지 않아요. 허용하면 선택한 건강 기록과 출처만 저장되고 AI 해석 문구는 보고서에 저장되지 않아요. 건너뛰면 남은 연결 확인을 묻지 않고 바로 보고서를 만들어요. 생성 중 취소하면 허용도 끝나요.',
+  'dailyReport.link.allow': '이번만 허용',
+  'dailyReport.link.deny': '건너뛰기',
+  'dailyReport.link.memory': '검토한 기억',
+  'dailyReport.link.summary': '저장한 AI 요약',
+  'dailyReport.link.conversation': '저장한 대화 답변',
+  'dailyReport.link.research': '저장한 조사 결과',
+  'dailyReport.link.personalSource': '이전 결과에 연결된 개인 기록',
+  'dailyReport.link.memorySource': '이전 결과에 연결된 기억',
+  'dailyReport.interpretation.heartDuringWorkout':
+    '심박을 측정한 시각({point})은 기록된 운동 구간({start}–{end})에 들어 있어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
   'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',
   'dailyReport.focus.observation': '함께 볼 기록',
+  'dailyReport.analysis.measuredStepInterval':
+    '이 측정 구간({minutes}분)에 {count}걸음이 기록됐어요. 하루 합계는 아니에요.',
   'dailyReport.focus.follow_up': '내일 해 볼 일',
   // Headings already persisted in older saved chat answers; parse-only.
   'dailyReport.focus.legacyChange': '눈여겨볼 변화와 예외',

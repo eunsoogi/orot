@@ -8,6 +8,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
+import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEmptySectionDiagnostic';
 
 // The on-device model has a smaller context than other configured providers.
 // Keep the private tool and clinical policies here, not inherited standalone
@@ -31,26 +32,22 @@ const onDeviceSummaryPrompt = [
 export function localOnlyHealthSummaryTask(
   providerId: string,
   registry?: LocalEvidenceReferenceRegistry,
+  diagnosticFeature?: SummaryDiagnosticFeature,
 ) {
-  const original = healthSummaryTaskForProvider(providerId);
+  const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
   const onDevice = providerId === APPLE_PROVIDER_ID;
   return withSummaryHealthPromptWitness(
     {
       ...original,
-      ...(onDevice
-        ? {
-            createResultSchema(input: TaskResponderInput) {
-              const schema = original.createResultSchema(input);
-              if (canProveSummarySymptomCoverage(input.evidence.items))
-                return schema;
-              // Guided generation must not offer a supplied-subset note which
-              // the existing validator cannot prove. Do not drop an invalid reply.
-              const properties = { ...(schema.properties as JsonObject) };
-              delete properties.coverageNotes;
-              return { ...schema, properties };
-            },
-          }
-        : {}),
+      createResultSchema(input: TaskResponderInput) {
+        const schema = original.createResultSchema(input);
+        if (canProveSummarySymptomCoverage(input.evidence.items)) return schema;
+        // The service only offers notes its evidence validator can prove,
+        // regardless of which transport encodes the response schema.
+        const properties = { ...(schema.properties as JsonObject) };
+        delete properties.coverageNotes;
+        return { ...schema, properties };
+      },
       // Keep the existing result validator and bound sources.
       systemPrompt: onDevice
         ? onDeviceSummaryPrompt

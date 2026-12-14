@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { mealIdsFor } from '../dietRegistration';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -26,6 +27,10 @@ jest.mock('../../navigation', () => ({
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
+}));
+
+jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
+  useAssistantAppearance: () => ({ value: { name: '별' } }),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
@@ -110,8 +115,11 @@ test('saved menus keep the stored AI name without displaying its source', async 
 
 test('the find button opens the analysis above the detail', async () => {
   const analysis = await renderDetail(passedGate('consent_required'));
-  const button = await screen.findByTestId('diet-meal-ai-menu');
-  expect(button).toHaveAccessibleName('사진으로 AI 분석');
+  const button = await screen.findByRole('button', {
+    name: '별이 분석',
+  });
+  expect(button).toHaveProp('testID', 'diet-meal-ai-menu');
+  expect(within(button).getByText('별이 분석')).toBeVisible();
   await fireEvent.press(button);
   await waitFor(() =>
     expect(fixture.actions.push).toHaveBeenCalledWith('diet-menu-analysis'),
@@ -128,6 +136,7 @@ test('the find button opens the analysis above the detail', async () => {
 test.each([
   ['unselected', '사진을 분석할 모델을 선택해 주세요.'],
   ['unsupported', '현재 모델은 사진 분석을 지원하지 않아요'],
+  ['unavailable', '지금은 선택한 모델로 사진을 분석할 수 없어요'],
 ] as const)(
   'without a photo model (%s) one line explains it',
   async (status, text) => {
@@ -215,7 +224,7 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   await renderDetail();
   expect(
     screen.getByTestId('diet-meal-total-macro-energyKcal'),
-  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
+  ).toHaveTextContent(/^열량\s*20 kcal$/);
   await fireEvent(screen.getByTestId('diet-meal-menu-item-0'), 'endEditing', {
     nativeEvent: { text: '순두부찌개' },
   });
@@ -232,5 +241,5 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   expect(after.photos).toEqual(stored.photos);
   expect(
     screen.getByTestId('diet-meal-total-macro-energyKcal'),
-  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
+  ).toHaveTextContent(/^열량\s*20 kcal$/);
 });

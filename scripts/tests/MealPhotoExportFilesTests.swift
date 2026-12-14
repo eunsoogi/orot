@@ -7,6 +7,19 @@ import XCTest
 /// request leaves no directory behind, that a failed copy or cleanup never blocks the next
 /// export, and that cancellation is per request. The share sheet itself needs a device.
 final class MealPhotoExportFilesTests: XCTestCase {
+    func testExportCopiesTheAlreadyStampedJPEGWithoutReencoding() throws {
+        try XCTSkipUnless(MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore(), "host lacks protected files")
+        let source = try syntheticSource()
+        let plain = try Data(contentsOf: source)
+        let stamped = try MealPhotoStamper.stamp(plain, text: "12:00\n2026년 12월 7일")
+        XCTAssertNotEqual(stamped, plain)
+        try stamped.write(to: source)
+        let request = MealPhotoExportFiles.beginRequest()
+        let copy = try MealPhotoExportFiles.copy([(source, "orot-meal-20261207-1200-1.jpg")], request: request)
+        defer { try? MealPhotoExportFiles.finish(copy.directory) }
+        XCTAssertEqual(try Data(contentsOf: copy.files[0]), stamped)
+    }
+
     override func tearDown() {
         MealPhotoExportFiles.beginRequest()
         super.tearDown()
