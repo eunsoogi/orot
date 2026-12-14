@@ -177,10 +177,20 @@ function moduleMemberVisitors(source, names, report) {
   };
 }
 
+// Resolve a name through the ESLint scopes so local shadows don't inherit module or global policy.
+function findBinding(scope, name) {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable) return variable;
+  }
+  return undefined;
+}
+
 module.exports = {
   appColorToken,
   attributeExpression,
   findAttribute,
+  findBinding,
   hasSpread,
   isStylePropName,
   isRequireOf,

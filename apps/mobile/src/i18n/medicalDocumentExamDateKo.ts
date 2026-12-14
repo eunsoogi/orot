@@ -25,6 +25,8 @@ export const medicalDocumentExamDateKo = {
   'medicalDocument.notice.more': '외 {count}건',
   'medicalDocument.notice.notRead':
     '이 보고서에는 가져온 문서가 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
+  'medicalDocument.notice.partiallyRead':
+    '{title}({date}): 검색 가능한 {indexed}쪽 중 {admitted}쪽을 참고 자료로 제공했어요. 필요한 쪽은 원본 문서에서 확인해 주세요.',
   'medicalDocument.notice.notSaved':
     '가져온 문서 정보 없이 저장된 보고서예요. 새 문서를 반영하려면 보고서를 다시 만들어 주세요.',
   'medicalDocument.notice.outsidePeriod':
