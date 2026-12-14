@@ -1,3 +1,4 @@
+import { supportsSelectedHealthPatternPlan } from '../../../aiFeatures/integration/selectedPatternQuantityReader';
 import {
   HEALTH_PATTERN_CATALOG,
   healthPatternPlanById,
@@ -36,8 +37,11 @@ const claim = (
 const first = HEALTH_PATTERN_CATALOG[0]!;
 const second = HEALTH_PATTERN_CATALOG[1]!;
 
-test('catalog covers more than one hundred distinct observable questions without inverse same-day padding', () => {
-  expect(HEALTH_PATTERN_CATALOG.length).toBeGreaterThanOrEqual(100);
+test('catalog covers at least one hundred executable questions without inverse same-day padding', () => {
+  const executable = HEALTH_PATTERN_CATALOG.filter(
+    supportsSelectedHealthPatternPlan,
+  );
+  expect(executable.length).toBeGreaterThanOrEqual(100);
   expect(new Set(HEALTH_PATTERN_CATALOG.map(row => row.id)).size).toBe(
     HEALTH_PATTERN_CATALOG.length,
   );
@@ -52,7 +56,13 @@ test('catalog covers more than one hundred distinct observable questions without
   );
   expect(new Set(semantic).size).toBe(HEALTH_PATTERN_CATALOG.length);
   for (const row of HEALTH_PATTERN_CATALOG) {
-    expect(row.exposure).not.toBe(row.outcome);
+    if (row.group === 'weekday_vs_weekend_observed') {
+      expect(row.exposure).toBe(row.outcome);
+      expect(row.alignment).toBe('same_civil_day');
+      expect(supportsSelectedHealthPatternPlan(row)).toBe(true);
+    } else {
+      expect(row.exposure).not.toBe(row.outcome);
+    }
     expect(row.minimumComparablePairs).toBeGreaterThanOrEqual(
       row.minimumPerGroup * 2,
     );

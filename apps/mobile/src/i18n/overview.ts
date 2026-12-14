@@ -174,6 +174,11 @@ export const overviewKo = {
   'overview.comparisonRowCoverage': '· {count}일 기록',
   'overview.partialToday': '오늘 진행 중',
   'overview.recentChanges': '최근 달라진 점',
+  'overview.recentChangesOpenHint': '최근 변화의 비교 기간과 내용을 열어요.',
+  'overview.recentChangesPeriod': '{previous}와 {recent} 비교',
+  'overview.recentChangesEmpty':
+    '비교할 수 있는 기록에서 뚜렷한 변화가 없어요.',
+  'overview.recentChangesUnavailable': '지금은 최근 변화를 확인할 수 없어요.',
   'overview.recentChangesLoading': '최근 달라진 점을 확인하고 있어요.',
   'overview.recentChangesUp': '{amount} 늘었어요',
   'overview.recentChangesDown': '{amount} 줄었어요',

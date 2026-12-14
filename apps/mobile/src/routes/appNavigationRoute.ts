@@ -3,6 +3,7 @@ export type AppNavigationRoute =
   | AiFeatureRouteName
   | 'root'
   | 'overview-metric-selection'
+  | 'overview-recent-changes'
   | 'recording'
   | 'saved-recordings'
   | 'medical-documents'

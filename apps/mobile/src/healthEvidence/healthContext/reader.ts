@@ -10,6 +10,7 @@ import {
   ensureHealthContextGeneration,
   sameGeneration,
 } from './generation';
+import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 import type {
   HealthContextReport,
   HealthContextTopic,
@@ -47,7 +48,12 @@ export function createHealthContextReader(
     ready ??= database
       // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
       .execute('PRAGMA temp_store = MEMORY')
-      .then(() => database.transaction(ensureHealthContextGeneration))
+      .then(async () => {
+        // Both ordinary reports and Pattern aggregates reuse the installed
+        // catalog; the shared initializer repairs missing generation objects.
+        if (await provePreinstalledHealthGeneration(database)) return;
+        await database.transaction(ensureHealthContextGeneration);
+      })
       .catch(error => {
         ready = undefined;
         throw error;

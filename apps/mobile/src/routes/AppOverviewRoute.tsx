@@ -3,6 +3,11 @@ import { useWindowDimensions } from 'react-native';
 import { TodayMealsSection } from '../diet/TodayMealsSection';
 import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
 import { DailySummaryEligibilityContext } from './overview/DailySummaryEligibilityContext';
+import {
+  OverviewRecentChangesOpen,
+  OverviewRecentChangesRegistration,
+  type OpenOverviewRecentChanges,
+} from './overview/overviewRecentChangesRegistration';
 import OverviewRoute from './OverviewRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -28,6 +33,7 @@ export function AppOverviewRoute({
   | 'discoverManualVisits'
 > & { readonly active: boolean }) {
   const layout = useContext(NavigationRootLayoutContext);
+  const recentChanges = useContext(OverviewRecentChangesRegistration);
   const { width, fontScale } = useWindowDimensions();
   // A fold can update the RN window before the native rail measurement.
   // Clamp the prior content lane to what fits beside the rail in this frame.
@@ -49,33 +55,45 @@ export function AppOverviewRoute({
   const onOpenHealthData = canOpenFromOverview()
     ? () => pushFromOverview('settings-privacy')
     : undefined;
+  const openRecentChanges: OpenOverviewRecentChanges | null = recentChanges
+    ? (value, current) => {
+        recentChanges.open(
+          actions.route,
+          value,
+          () =>
+            current() && canOpenFromOverview() && ownsHomeEntry?.() !== false,
+        );
+      }
+    : null;
   return (
-    <DailySummaryEligibilityContext.Provider value={{ onOpenHealthData }}>
-      <OverviewRoute
-        footer={
-          onOpenDiet ? (
-            <TodayMealsSection
-              compact={compactMealAction}
-              onOpenDiet={prepare => {
-                if (!canOpenFromOverview()) return;
-                prepare();
-                onOpenDiet();
-              }}
-            />
-          ) : undefined
-        }
-        appointment={nextAppointment}
-        appointmentState={appointmentState}
-        onConnectHealthData={onOpenHealthData}
-        onOpenSchedule={() => {
-          if (ownsHomeEntry?.() !== false) pushFromOverview('schedule');
-        }}
-        onEditMetricSelection={() =>
-          pushFromOverview('overview-metric-selection')
-        }
-        loadSavedVisitQuestions={loadSavedVisitQuestions}
-        discoverManualVisits={discoverManualVisits}
-      />
-    </DailySummaryEligibilityContext.Provider>
+    <OverviewRecentChangesOpen.Provider value={openRecentChanges}>
+      <DailySummaryEligibilityContext.Provider value={{ onOpenHealthData }}>
+        <OverviewRoute
+          footer={
+            onOpenDiet ? (
+              <TodayMealsSection
+                compact={compactMealAction}
+                onOpenDiet={prepare => {
+                  if (!canOpenFromOverview()) return;
+                  prepare();
+                  onOpenDiet();
+                }}
+              />
+            ) : undefined
+          }
+          appointment={nextAppointment}
+          appointmentState={appointmentState}
+          onConnectHealthData={onOpenHealthData}
+          onOpenSchedule={() => {
+            if (ownsHomeEntry?.() !== false) pushFromOverview('schedule');
+          }}
+          onEditMetricSelection={() =>
+            pushFromOverview('overview-metric-selection')
+          }
+          loadSavedVisitQuestions={loadSavedVisitQuestions}
+          discoverManualVisits={discoverManualVisits}
+        />
+      </DailySummaryEligibilityContext.Provider>
+    </OverviewRecentChangesOpen.Provider>
   );
 }
