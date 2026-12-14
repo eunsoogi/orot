@@ -1,6 +1,8 @@
 import { useOptionalAiFeatureSharedNavigationState } from '../aiFeatures/integration/AiFeatureSharedNavigationState';
-import { useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { useEffect, useRef, useState } from 'react';
 import ProviderSelectionFlow from '../providers/selection/ProviderSelectionFlow';
+import { subscribeChatGPTAccountChanges } from '../providers/selection/chatGPTServices';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -28,6 +30,12 @@ export function SettingsProviderRoute({
   onSelectionCommitted,
 }: SettingsProviderRouteProps) {
   const sharedAi = useOptionalAiFeatureSharedNavigationState();
+  const isFocused = useIsFocused();
+  const wasFocused = useRef(isFocused);
+  const focusedRef = useRef(isFocused);
+  focusedRef.current = isFocused;
+  const pendingAccountRefresh = useRef(false);
+  const [accountRefreshKey, setAccountRefreshKey] = useState(0);
   const [state, setState] = useState<ProviderSelectionNavigationState>({
     hasPendingSelection: false,
     isSavingSelection: false,
@@ -36,8 +44,21 @@ export function SettingsProviderRoute({
     inputRevision: 0,
   });
   const [returnAfterSelection, setReturnAfterSelection] = useState(false);
-  // Child account/API-key mutations notify ProviderSelectionFlow directly via
-  // credential stores, so an unchanged focus return keeps settled options without re-reading.
+  useEffect(
+    () =>
+      subscribeChatGPTAccountChanges(() => {
+        // Refresh on return only when a child account screen actually ran sign-in or sign-out.
+        if (!focusedRef.current) pendingAccountRefresh.current = true;
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (isFocused && !wasFocused.current && pendingAccountRefresh.current) {
+      pendingAccountRefresh.current = false;
+      setAccountRefreshKey(key => key + 1);
+    }
+    wasFocused.current = isFocused;
+  }, [isFocused]);
   useEffect(() => {
     if (
       !returnAfterSelection ||
@@ -64,6 +85,7 @@ export function SettingsProviderRoute({
     <ProviderSelectionFlow
       presentation="settings-provider"
       navigationRouteKey={actions.route.key}
+      accountRefreshKey={accountRefreshKey}
       onBack={async () => {
         await actions.onBack().catch(() => undefined);
       }}
