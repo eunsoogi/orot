@@ -58,6 +58,8 @@ export const recordingKo = {
   'recording.transcript.title': '전사 검토',
   'recording.transcript.detailTitle': '전사',
   'recording.detail.analysisActions': 'AI 분석',
+  'recording.detail.analysisActionsHint':
+    'AI 분석이나 제목 만들기 메뉴를 열어요.',
   'recording.detail.aiTitle': 'AI로 제목 만들기',
   'recording.detail.aiTitleSave': '이 제목 저장',
   'recording.detail.aiTitleUnavailable':
@@ -109,6 +111,8 @@ export const recordingKo = {
     '수정으로 관련 파생 자료 {count}개가 다시 확인 대기 상태예요.',
   // Keep export labels with recording strings after the Korean catalog was split by feature.
   'recording.export.title': '녹음 내보내기',
+  'recording.export.menuHint':
+    '원본 음성이나 최신 전사 내보내기 메뉴를 열어요.',
   'recording.export.audio': '원본 음성 내보내기',
   'recording.export.audioDescription':
     '녹음한 원본 음성 파일을 선택한 앱으로 공유해요.',
@@ -139,10 +143,11 @@ export const recordingKo = {
   'recording.library.loadError': '녹음 목록을 불러오지 못했어요.',
   'recording.library.empty': '저장된 녹음이 없어요.',
   'recording.library.details': '상세 보기',
-  'recording.library.openDetailsHint': '녹음과 전사 검토 내용을 엽니다.',
+  'recording.library.openDetailsHint': '녹음과 전사 내용을 엽니다.',
   'recording.library.closeDetails': '상세 닫기',
   'recording.library.share': '공유',
   'recording.library.delete': '녹음 삭제',
+  'recording.library.deleteHint': '확인 창을 연 뒤 이 녹음을 삭제해요.',
   'recording.library.untitled': '이름 없는 녹음',
   'recording.library.durationUnavailable': '길이 확인 불가',
   'recording.library.transcriptNotStarted': '전사 전',
