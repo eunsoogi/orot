@@ -122,7 +122,7 @@ export function NavigationActionBarPresentation({
   const displayedNavigation = keyboardSuspended
     ? compactRail.actions
     : singleRow
-      ? hasRootTabs && row.overflow
+      ? hasRootTabs && !row.plan?.centeredRoot && row.overflow
         ? [
             ...row.directNavigation,
             { ...row.more, disabled: pageActionsDisabled },
@@ -150,13 +150,12 @@ export function NavigationActionBarPresentation({
     : styles.safeArea;
   // Keep transiently occluded controls out of native hit testing and VoiceOver.
   const pageDock = keyboardSuspended ? null : managedBottom ? (
-    singleRow &&
-    (row.directPage.length > 0 || (!hasRootTabs && row.overflow)) ? (
+    singleRow && (row.directPage.length > 0 || row.includePageMore) ? (
       <NavigationBottomPageActions
         actions={row.directPage}
         disabled={pageActionsDisabled}
         height={row.bottomHeight}
-        includeMore={!hasRootTabs && row.overflow}
+        includeMore={row.includePageMore}
         isDarkAppearance={isDarkAppearance}
         onMore={showMore}
         pageWidths={row.pageWidths}

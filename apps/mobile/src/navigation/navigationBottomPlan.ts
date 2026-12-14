@@ -1,4 +1,5 @@
 import type { NavigationGlassAction } from './NavigationGlassSurface';
+import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT } from './navigationRootLayout';
 
 /** Keeps primary controls direct and moves only remaining controls into More. */
 export function navigationBottomPlan({
@@ -49,25 +50,31 @@ export function navigationBottomPlan({
     nav: readonly number[],
     pages: readonly number[],
     overflow: boolean,
-    centeredRoot = false,
+    centeredRoot?: 'beside' | 'above',
   ) => {
-    const navCount = nav.length + (root && overflow ? 1 : 0);
+    const navOverflow = root && overflow && !centeredRoot;
+    const pageOverflow = overflow && !navOverflow;
+    const navCount = nav.length + (navOverflow ? 1 : 0);
     const rootSlot = root
       ? Math.max(
           centeredRoot ? baselineWidth(54) : baseline,
           ...navigationWidths,
-          overflow ? moreWidth : 0,
+          navOverflow ? moreWidth : 0,
         )
       : 0;
     const navWidth = root
       ? 32 + rootSlot * navCount + Math.max(0, navCount - 1) * 4
       : rowWidth;
-    const pageCount = pages.length + (!root && overflow ? 1 : 0);
+    const pageCount = pages.length + (pageOverflow ? 1 : 0);
     const pageWidth = pageCount
       ? 4 +
         pageCount * 12 +
         pages.reduce((sum, index) => sum + pageWidths[index]!, 0) +
-        (!root && overflow ? moreWidth : 0)
+        (pageOverflow
+          ? centeredRoot
+            ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT
+            : moreWidth
+          : 0)
       : 0;
     const back = nav.find(index => navigation[index]?.id === 'back');
     const home = nav.find(index => navigation[index]?.id === 'home');
@@ -81,23 +88,51 @@ export function navigationBottomPlan({
       // Keep the page controls at the trailing edge, leaving room for Home when present.
       pageLeft: left + 4 + Math.max(0, remaining),
       fits: root
-        ? centeredRoot
-          ? navWidth + 2 * (pageWidth + 8) <= rowWidth + 0.01
-          : navWidth + (pageCount ? pageWidth + 8 : 0) <= rowWidth + 0.01
+        ? centeredRoot === 'above'
+          ? navWidth <= rowWidth + 0.01 && pageWidth <= rowWidth + 0.01
+          : centeredRoot === 'beside'
+            ? navWidth + 2 * (pageWidth + 8) <= rowWidth + 0.01
+            : navWidth + (pageCount ? pageWidth + 8 : 0) <= rowWidth + 0.01
         : pageCount === 0
           ? left + right <= rowWidth
           : remaining >= 0,
     };
   };
-  // A separate page dock must fit beside the centered, unchanged tab capsule.
-  // Tight widths retain the original priority, labels and overflow policy.
-  const centered =
-    preferCenteredRoot && onlyRootTabs && allPages.length > 0
-      ? geometry(allNavigation, allPages, false, true)
-      : undefined;
-  const full = centered?.fits
-    ? centered
-    : geometry(allNavigation, allPages, false);
+  // A collision with the page group never changes a stock-fit root capsule.
+  if (preferCenteredRoot && onlyRootTabs && allPages.length > 0) {
+    const beside = geometry(allNavigation, allPages, false, 'beside');
+    const above = geometry(allNavigation, allPages, false, 'above');
+    const stockFits = geometry(allNavigation, [], false, 'above').fits;
+    if (stockFits) {
+      const direct = beside.fits ? beside : above;
+      if (direct.fits) {
+        return {
+          ...direct,
+          navigationIndices: allNavigation,
+          pageIndices: allPages,
+          overflowNavigation: [],
+          overflowPages: [],
+        };
+      }
+      const pages: number[] = [];
+      for (const index of new Set([...primaryPageIndices, ...allPages])) {
+        if (
+          allPages.includes(index) &&
+          geometry(allNavigation, [...pages, index], true, 'above').fits
+        )
+          pages.push(index);
+      }
+      pages.sort((left, right) => left - right);
+      return {
+        ...geometry(allNavigation, pages, true, 'above'),
+        navigationIndices: allNavigation,
+        pageIndices: pages,
+        overflowNavigation: [],
+        overflowPages: allPages.filter(index => !pages.includes(index)),
+      };
+    }
+  }
+  const full = geometry(allNavigation, allPages, false);
   if (full.fits)
     return {
       ...full,

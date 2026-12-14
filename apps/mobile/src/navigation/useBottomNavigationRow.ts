@@ -198,6 +198,7 @@ export function useBottomNavigationRow({
     plan,
     more,
     overflow: Boolean(overflow),
+    includePageMore: Boolean(overflow && (!hasRootTabs || plan?.centeredRoot)),
     directNavigation,
     directPage,
     overflowNavigation: plan
@@ -210,7 +211,9 @@ export function useBottomNavigationRow({
     navigationHeight: plan?.centeredRoot
       ? Math.max(
           0,
-          ...plan.navigationIndices.map(index => activeMetrics!.heights[index]!),
+          ...plan.navigationIndices.map(
+            index => activeMetrics!.heights[index]!,
+          ),
         )
       : bottomHeight,
     pageWidths: plan?.pageIndices.map(
