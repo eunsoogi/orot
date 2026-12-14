@@ -6,7 +6,7 @@ import { mealCardStyles as styles } from './mealCardStyles';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoCarousel } from './MealPhotoCarousel';
-import { MealPhotoView } from './MealPhotoView';
+import { MealPhotoView, type MealPhotoDisplayStamp } from './MealPhotoView';
 import type { useMealPhotoPager } from './useMealPhotoPager';
 
 type Photo = { readonly id: string };
@@ -20,8 +20,9 @@ export function MealCardPhotos({
   pager,
   selected,
   onDragStart,
+  stampForPhoto,
 }: {
-  readonly meal: {
+  readonly meal?: {
     readonly occurredAt: string;
     readonly utcOffsetMinutes: number;
   };
@@ -30,6 +31,7 @@ export function MealCardPhotos({
   readonly pager: ReturnType<typeof useMealPhotoPager>;
   readonly selected?: boolean;
   readonly onDragStart?: () => void;
+  readonly stampForPhoto?: (id: string) => MealPhotoDisplayStamp | undefined;
 }) {
   return (
     <MealPhotoCarousel
@@ -47,15 +49,18 @@ export function MealCardPhotos({
         <MealPhotoView
           files={files === null ? null : files[photo.id]}
           style={styles.photoArea}
+          stamp={stampForPhoto?.(photo.id)}
         />
       )}
       overlay={
         <>
-          <MealPhotoCapsule
-            style={styles.timestamp}
-            testID="diet-meal-card-time"
-            text={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
-          />
+          {!stampForPhoto && meal ? (
+            <MealPhotoCapsule
+              style={styles.timestamp}
+              testID="diet-meal-card-time"
+              text={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
+            />
+          ) : null}
           {selected ? (
             <View style={styles.selectedBadge} testID="diet-meal-card-selected">
               <Text style={styles.selectedText}>

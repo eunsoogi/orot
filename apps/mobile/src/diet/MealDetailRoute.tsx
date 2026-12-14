@@ -51,7 +51,13 @@ function MealDetailEditor({ actions }: DetailProps) {
   const busy = detail.busy || add.busy || menuFind.opening;
   // A finished export or its notice clears the detail notice; an edit clears the export one.
   const clearError = () => detail.setError(null);
-  const exporter = useMealDetailExport({ stored, files, busy, clearError });
+  const exporter = useMealDetailExport({
+    stored,
+    files,
+    busy,
+    clearError,
+    owner: actions.ownership,
+  });
   const leaving = busy || exporter.rail.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
@@ -90,12 +96,12 @@ function MealDetailEditor({ actions }: DetailProps) {
     startMealUndo(session, repository, mealId, { openMealId: null });
     await actions.onHome();
   };
-  // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
+  // The focused route owns the shared bottom dock or the current physical rail.
   const { deleteDocked, exportDocked } = useMealDetailSidebar({
     editable: Boolean(stored && mealId),
     disabled: busy,
     deleting,
-    onDelete: deleteMeal,
+    onDelete: () => deleteMeal(() => actions.ownership?.isCurrent() !== false),
     exportRail: exporter.rail,
   });
 
@@ -186,7 +192,9 @@ function MealDetailEditor({ actions }: DetailProps) {
         deleteDocked={deleteDocked}
         exportDocked={exportDocked}
         onOpenOtherMeal={openOtherMeal}
-        onDeleteMeal={deleteMeal}
+        onDeleteMeal={() =>
+          deleteMeal(() => actions.ownership?.isCurrent() !== false)
+        }
         onRemovePhoto={removePhoto}
       />
     </View>

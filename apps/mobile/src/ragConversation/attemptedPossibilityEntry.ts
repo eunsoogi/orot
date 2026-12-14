@@ -52,6 +52,23 @@ export function releasedReportEntry(
   );
 }
 
+/** The background voice path must not consume or dispatch an exact failed report. */
+export function hasPendingFailedReportEntry(
+  store: ConversationSessions,
+  id: number,
+) {
+  const snapshot = store.getSnapshot();
+  const session = snapshot.sessions.find(item => item.id === id);
+  if (snapshot.activeId !== id || !session) return false;
+  const entry = conversationEntryForSession(store, id);
+  const target = entry && failed.get(entry);
+  return Boolean(
+    target &&
+    target.dailyReport === session.dailyReport &&
+    target.entryIntent === session.entryIntent,
+  );
+}
+
 /** Explicit report actions can retry the original entry. The next ordinary
  * input releases it once, without changing the saved cards or transcript. */
 export function releaseFailedReportEntry(

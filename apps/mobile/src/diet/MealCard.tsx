@@ -6,42 +6,43 @@ import {
   type NativeTouchEvent,
 } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
-import { mealNutritionTotals } from '@orot/domain';
+import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
+import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
 import {
-  formatMealClock,
-  menuSummary,
-  partyLabel,
-  slotLabel,
-} from './dietFormat';
-import { MealMenuAiBadge, mealMenuAiChip } from './MealMenuAiBadge';
+  MealCardMenuNutrition,
+  mealCardMenuAccessibilityLabel,
+  projectMealCardMenu,
+} from './MealCardMenuNutrition';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
-import { MealCardPhotos } from './MealCardPhotos';
+import { MealCardMedia } from './SavedMealCardPhotos';
+import type { DietRepository } from './dietRepository';
 import type { MealCardSelection } from './useDietExportSelection';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
-import { dietNutrientSummary } from './DietNutritionSummary';
-
-function mealCardEnergy(meal: StoredMeal['meal']): string | null {
-  const total = mealNutritionTotals(meal.menuItems);
-  return total ? dietNutrientSummary('energyKcal', total.energyKcal) : null;
-}
+import { dietMacroKeys, dietNutrientSummary } from './DietNutritionSummary';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
-export function mealCardAccessibilityLabel({
-  meal,
-  photos,
-}: StoredMeal): string {
-  const menu = menuSummary(meal);
-  const energy = mealCardEnergy(meal);
+export function mealCardAccessibilityLabel(
+  { meal, photos }: StoredMeal,
+  total = mealNutritionTotals(meal.menuItems),
+  menu = projectMealCardMenu(meal.menuItems),
+): string {
+  const items = menu
+    .slice(0, MEAL_LIMITS.menuItemsPerMeal)
+    .map(mealCardMenuAccessibilityLabel)
+    .join('; ');
+  const energy = total
+    ? dietNutrientSummary('energyKcal', total.energyKcal)
+    : null;
   return t('diet.card.accessibility', {
     slot: slotLabel(meal.slot),
     time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),
-    menu: menu ? `, ${menu}` : '',
+    menu: items ? `, ${items}` : '',
     energy: energy ? `, ${energy}` : '',
     party:
       meal.partySize === null
@@ -65,6 +66,8 @@ export function MealCard({
   selection,
   focusKey,
   mediaCurrent,
+  stampRepository,
+  stampCurrent,
   onMediaDragStart,
 }: {
   readonly stored: StoredMeal;
@@ -75,14 +78,34 @@ export function MealCard({
   readonly selection?: MealCardSelection;
   readonly focusKey?: string | null;
   readonly mediaCurrent?: () => boolean;
+  readonly stampRepository?: DietRepository;
+  readonly stampCurrent?: () => boolean;
   readonly onMediaDragStart?: () => void;
 }) {
   const { meal, photos } = stored;
-  const pager = useMealPhotoPager(meal.id, photos, mediaCurrent);
+  const pager = useMealPhotoPager(
+    meal.id,
+    photos,
+    mediaCurrent,
+    stampCurrent !== undefined,
+  );
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
-  const energy = mealCardEnergy(meal);
-  const label = [mealCardAccessibilityLabel(stored), selection?.reason];
+  const totals = mealNutritionTotals(meal.menuItems);
+  const menu = projectMealCardMenu(meal.menuItems);
+  const label = [
+    mealCardAccessibilityLabel(stored, totals, menu),
+    selection?.reason,
+  ];
+  if (totals)
+    label.push(
+      dietMacroKeys
+        .map(
+          key =>
+            `${t(`diet.nutrition.${key}`)} ${dietNutrientSummary(key, totals[key])}`,
+        )
+        .join(', '),
+    );
   const cardDisabled =
     disabled ||
     Boolean(selection && !selection.selected && !selection.selectable);
@@ -90,6 +113,10 @@ export function MealCard({
   const consumedTouch = useRef<NativeTouchEvent['identifier']>(undefined);
   const cancelPendingLongPress = () => {
     dragStarted.current = true;
+  };
+  const mediaDragStart = () => {
+    cancelPendingLongPress();
+    onMediaDragStart?.();
   };
   const selectForExport = !cardDisabled ? onSelectForExport : undefined;
   const accessibilityActions = [
@@ -174,16 +201,14 @@ export function MealCard({
       ]}
       testID={`diet-meal-card-${meal.id}`}
     >
-      <MealCardPhotos
-        meal={meal}
-        photos={photos}
+      <MealCardMedia
+        repository={stampRepository}
+        stored={stored}
         files={files}
         pager={pager}
         selected={selection?.selected}
-        onDragStart={() => {
-          cancelPendingLongPress();
-          onMediaDragStart?.();
-        }}
+        current={stampCurrent ?? mediaCurrent}
+        onDragStart={mediaDragStart}
       />
       <View style={styles.body}>
         <View style={[styles.titleRow, styles.exportTitleReserve]}>
@@ -207,30 +232,7 @@ export function MealCard({
         {selection?.reason ? (
           <Text style={styles.reason}>{selection.reason}</Text>
         ) : null}
-        {energy ? <Text style={styles.chipText}>{energy}</Text> : null}
-        {meal.menuItems.length > 0 ? (
-          <View style={styles.chips}>
-            {meal.menuItems.map((item, index) => (
-              <View
-                key={`${item.name}-${index}`}
-                style={[
-                  styles.chip,
-                  item.nameSource === 'ai'
-                    ? [styles.aiChip, mealMenuAiChip]
-                    : null,
-                ]}
-                testID={
-                  item.nameSource === 'ai' ? 'diet-card-menu-ai' : undefined
-                }
-              >
-                {item.nameSource === 'ai' ? (
-                  <MealMenuAiBadge label={false} />
-                ) : null}
-                <Text style={styles.chipText}>{item.name}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
+        <MealCardMenuNutrition items={menu} totals={totals} />
       </View>
       {selection?.selected ? (
         <View

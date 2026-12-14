@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { optionalConversationExecutionModule } from '../../ragConversation/conversationExecutionNativeModule';
+import { NativeEventEmitter, Platform } from 'react-native';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 export type DailyReportScenePhase = 'suspended' | 'wake';
@@ -13,7 +14,7 @@ export type ConfirmDailyReportScene = (
 ) => Promise<boolean>;
 
 function nativeModule() {
-  const module = NativeModules.ConversationExecutionModule;
+  const module = optionalConversationExecutionModule();
   return Platform.OS === 'ios' &&
     typeof module?.dailyReportPresentationState === 'function'
     ? module
@@ -30,7 +31,7 @@ export function bindDailyReportSceneAdmission(retire: () => void) {
     {
       sample: () =>
         nativeModule() === module
-          ? module.dailyReportPresentationState()
+          ? module.dailyReportPresentationState!()
           : Promise.resolve({ status: 'denied' }),
       subscribe: listener => {
         const subscription = emitter.addListener(

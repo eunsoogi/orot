@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { StyleSheet, View } from 'react-native';
@@ -65,9 +64,7 @@ export function MealDetailContent({
   onRemovePhoto,
 }: Props) {
   const plan = useDietMealGridPlan(2);
-  const [photoTime, setPhotoTime] = useState<string | null>(null);
-  const wide = plan.columns === 2;
-  const panel = wide ? { width: plan.cardWidth } : styles.single;
+  const sideBySide = plan.columns === 2;
   const findMenu = () => {
     menuFind.find().catch(() => undefined);
   };
@@ -88,42 +85,16 @@ export function MealDetailContent({
         testID="diet-meal-detail-layout"
       >
         <View
+          testID="diet-meal-detail-content"
           style={[
-            styles.overview,
-            wide && { width: plan.width, marginLeft: plan.leadingInset },
+            styles.content,
+            plan.availableWidth !== undefined && {
+              width: plan.availableWidth,
+              marginLeft: plan.leadingInset,
+            },
           ]}
         >
-          <View
-            style={[styles.panel, panel, styles.menu]}
-            testID="diet-meal-menu-primary"
-          >
-            <MealFoodEditor
-              disabled={busy}
-              meal={stored.meal}
-              onSave={detail.save}
-              onChanged={() => session.changed()}
-              onSources={() => actions.push('settings-data-sources')}
-              photoOption={{
-                hasPhotos: stored.photos.length > 0,
-                disabled: !canFindPhotoMenu,
-                state: menuFind.state,
-                onFind: findMenu,
-                onSettings: () => actions.push('settings-provider'),
-              }}
-            />
-            <DietMenuRecognitionNotice
-              actions={actions}
-              onRetry={findMenu}
-              result={menuResult}
-              retrying={leaving}
-              session={session}
-              stored={stored}
-            />
-          </View>
-          <View
-            style={[styles.panel, panel]}
-            testID="diet-meal-detail-secondary"
-          >
+          <View style={styles.photoCell} testID="diet-meal-detail-photo-cell">
             <MealDetailPhotos
               adding={add.busy}
               disabled={busy}
@@ -135,21 +106,55 @@ export function MealDetailContent({
               onRemove={(id, current) =>
                 onRemovePhoto(id, current).catch(() => undefined)
               }
-              onCurrentPhotoTime={setPhotoTime}
               stored={stored}
             />
-            <MealTimeSection
-              disabled={busy}
-              photoTime={photoTime}
-              onPickerOpenChange={exporter.onPickerOpenChange}
-              onSave={detail.save}
-              stored={stored}
-            />
-            <MealSlotPartySection
-              disabled={busy}
-              meal={stored.meal}
-              onSave={detail.save}
-            />
+          </View>
+          <View
+            style={[styles.content, sideBySide && styles.sideBySide]}
+            testID="diet-meal-detail-panels"
+          >
+            <View
+              style={[styles.metadata, sideBySide && styles.column]}
+              testID="diet-meal-detail-secondary"
+            >
+              <MealTimeSection
+                disabled={busy}
+                onPickerOpenChange={exporter.onPickerOpenChange}
+                onSave={detail.save}
+                stored={stored}
+              />
+              <MealSlotPartySection
+                disabled={busy}
+                meal={stored.meal}
+                onSave={detail.save}
+              />
+            </View>
+            <View
+              style={[styles.menu, sideBySide && styles.column]}
+              testID="diet-meal-menu-primary"
+            >
+              <MealFoodEditor
+                disabled={busy}
+                meal={stored.meal}
+                onSave={detail.save}
+                onChanged={() => session.changed()}
+                photoOption={{
+                  hasPhotos: stored.photos.length > 0,
+                  disabled: !canFindPhotoMenu,
+                  state: menuFind.state,
+                  onFind: findMenu,
+                  onSettings: () => actions.push('settings-provider'),
+                }}
+              />
+              <DietMenuRecognitionNotice
+                actions={actions}
+                onRetry={findMenu}
+                result={menuResult}
+                retrying={leaving}
+                session={session}
+                stored={stored}
+              />
+            </View>
           </View>
         </View>
       </View>
@@ -172,17 +177,15 @@ export function MealDetailContent({
 }
 
 const styles = StyleSheet.create({
-  overview: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.lg,
-  },
-  panel: { gap: appSpacing.sm, minWidth: 0 },
+  content: { gap: appSpacing.lg },
+  sideBySide: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0 },
+  photoCell: { width: '100%' },
+  metadata: { gap: appSpacing.md },
   menu: {
     backgroundColor: appColors.surface,
+    gap: appSpacing.sm,
     borderRadius: appRadii.card,
     padding: appSpacing.md,
   },
-  single: { width: '100%' },
 });

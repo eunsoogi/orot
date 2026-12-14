@@ -13,6 +13,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { formatMealTimestamp } from './dietFormat';
+import { DietEditorSheetSurface } from './DietEditorSheetSurface';
 import { MealDetailPill } from './MealDetailPill';
 import {
   canRestoreTime,
@@ -33,14 +34,12 @@ export function MealTimeSection({
   disabled,
   onSave,
   onPickerOpenChange,
-  photoTime,
 }: {
   readonly stored: StoredMeal;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   /** Tells the detail while "시각 고치기" is open, so export waits for the final time. */
   readonly onPickerOpenChange?: (open: boolean) => void;
-  readonly photoTime?: string | null;
 }) {
   const { meal, photos } = stored;
   const mealTime = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
@@ -70,82 +69,31 @@ export function MealTimeSection({
 
   return (
     <View style={styles.section} testID="diet-meal-time">
+      <Text accessibilityRole="header" style={styles.heading}>
+        {t('diet.time.mealTime')}
+      </Text>
       <MealDetailPill
-        accessibilityLabel={`${t('diet.time.edit')}, ${mealTime}`}
+        accessibilityLabel={`${t('diet.time.edit')}, ${mealTime}, ${t(`diet.time.source.${meal.timeSource}`)}`}
         disabled={disabled}
         onPress={() => {
           setError(null);
           setValue(pickerValueFor(meal));
         }}
         testID="diet-meal-time-edit"
-        title={photoTime === mealTime ? t('diet.time.edit') : mealTime}
+        title={mealTime}
         valueTestID={'diet-meal-time-value'}
       />
-      <Text style={styles.timeSource} testID="diet-meal-time-source">
-        {t(`diet.time.source.${meal.timeSource}`)}
-      </Text>
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
         presentationStyle="pageSheet"
         visible={value !== null}
       >
-        {/* The inline picker is tall: scroll so the buttons stay reachable on small screens or large text. */}
-        <ScrollView
-          contentContainerStyle={styles.sheet}
-          style={styles.sheetScroll}
-          testID="diet-meal-time-sheet"
-        >
-          <Text accessibilityRole="header" style={styles.sheetTitle}>
-            {t('diet.time.edit')}
-          </Text>
-          {meal.timeSource === 'imported' ? (
-            <View style={styles.notice} testID="diet-meal-time-imported">
-              <Text style={styles.noticeText}>
-                {t('diet.time.importedNotice')}
-              </Text>
-            </View>
-          ) : null}
-          {value ? (
-            <DateTimePicker
-              display="inline"
-              locale={appLocaleTag()}
-              maximumDate={maximum}
-              mode="datetime"
-              onChange={(_, selected) => selected && setValue(selected)}
-              testID="diet-meal-time-picker"
-              value={value}
-            />
-          ) : null}
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-          {canRestoreTime(meal) ? (
-            <AppButton
-              disabled={disabled}
-              onPress={() => {
-                onSave(restoreTime(meal, photos, new Date().toISOString()))
-                  .then(saved => {
-                    if (saved) setValue(null);
-                  })
-                  .catch(() => undefined);
-              }}
-              size="compact"
-              testID="diet-meal-time-restore"
-              title={t('diet.time.restore')}
-              variant="text"
-            />
-          ) : null}
-          <View style={styles.actions}>
-            <AppButton
-              onPress={() => setValue(null)}
-              size="compact"
-              testID="diet-meal-time-cancel"
-              title={t('diet.cancel')}
-              variant="cancel"
-            />
+        <DietEditorSheetSurface
+          cancelTestID="diet-meal-time-cancel"
+          onCancel={() => setValue(null)}
+          title={t('diet.time.edit')}
+          trailingAction={
             <AppButton
               disabled={disabled}
               onPress={() => save().catch(() => undefined)}
@@ -153,16 +101,65 @@ export function MealTimeSection({
               testID="diet-meal-time-save"
               title={t('diet.time.save')}
             />
-          </View>
-        </ScrollView>
+          }
+        >
+          <ScrollView
+            contentContainerStyle={styles.sheet}
+            testID="diet-meal-time-sheet"
+          >
+            {meal.timeSource === 'imported' ? (
+              <View style={styles.notice} testID="diet-meal-time-imported">
+                <Text style={styles.noticeText}>
+                  {t('diet.time.importedNotice')}
+                </Text>
+              </View>
+            ) : null}
+            {value ? (
+              <DateTimePicker
+                display="inline"
+                locale={appLocaleTag()}
+                maximumDate={maximum}
+                mode="datetime"
+                onChange={(_, selected) => selected && setValue(selected)}
+                testID="diet-meal-time-picker"
+                value={value}
+              />
+            ) : null}
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+            {canRestoreTime(meal) ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => {
+                  onSave(restoreTime(meal, photos, new Date().toISOString()))
+                    .then(saved => {
+                      if (saved) setValue(null);
+                    })
+                    .catch(() => undefined);
+                }}
+                size="compact"
+                testID="diet-meal-time-restore"
+                title={t('diet.time.restore')}
+                variant="text"
+              />
+            ) : null}
+          </ScrollView>
+        </DietEditorSheetSurface>
       </NavigationModal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { alignItems: 'flex-start', gap: appSpacing.tight },
-  timeSource: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  section: { alignItems: 'flex-start', gap: appSpacing.sm },
+  heading: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '600',
+  },
   notice: {
     backgroundColor: appColors.warningSurface,
     borderRadius: appRadii.md,
@@ -173,17 +170,12 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  sheetScroll: { backgroundColor: appColors.background, flex: 1 },
   sheet: {
-    flexGrow: 1,
+    alignSelf: 'center',
     gap: appSpacing.lg,
+    maxWidth: 456,
     padding: appSpacing.xl,
-  },
-  sheetTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.title2,
-    fontWeight: '700',
+    width: '100%',
   },
   error: { color: appColors.danger, fontSize: appFontSizes.callout },
 });

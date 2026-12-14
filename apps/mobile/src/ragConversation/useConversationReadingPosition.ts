@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   flushConversationReadingPosition,
   saveConversationReadingPosition,
@@ -102,7 +103,7 @@ export function useConversationReadingPosition(input: {
     };
     const clear = subscribeLocalDataClear(stop);
     const deleted = subscribeLocalSourceDeletion(stop);
-    const subscription = AppState.addEventListener('change', next => {
+    const subscription = subscribeToAppStateChanges(next => {
       if (next !== 'active') {
         state.cancelled = true;
         state.target = undefined;

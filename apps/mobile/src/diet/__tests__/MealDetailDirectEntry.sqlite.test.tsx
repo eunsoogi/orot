@@ -9,6 +9,7 @@ import {
 import { StyleSheet, View } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { searchLocalMealFoods } from '../localMealFoodSearch';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -25,6 +26,10 @@ import {
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
@@ -43,11 +48,16 @@ test.each([
   { width: 920, fontScale: 1, rtl: false, photos: 3 },
   { width: 320, fontScale: 3.12, rtl: true, photos: 1 },
 ])(
-  'shows search and photo AI directly with secondary cover and pills at $width',
+  'leads with a full-width photo and opens dedicated search at $width',
   async ({ width, fontScale, rtl, photos }) => {
     const dimensions = jest
       .spyOn(native, 'useWindowDimensions')
-      .mockReturnValue({ width: width + 32, height: 680, scale: 3, fontScale });
+      .mockReturnValue({
+        width: width + 40,
+        height: 680,
+        scale: 3,
+        fontScale,
+      });
     const fixture = await dietScreenFixture();
     const analysis = fakeDietMenuAnalysis({ gate: passedGate() });
     jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
@@ -56,7 +66,9 @@ test.each([
       '2026-12-07T03:44:00.000Z',
       photos,
     );
-    fixture.session.update({ openMealId: mealId });
+    fixture.session.update({
+      openMealId: mealId,
+    });
     jest.mocked(searchLocalMealFoods).mockResolvedValue([
       {
         kind: 'public',
@@ -93,64 +105,68 @@ test.each([
     );
     try {
       const layout = await screen.findByTestId('diet-meal-detail-layout');
-      await fireEvent(layout, 'layout', { nativeEvent: { layout: { width } } });
+      await fireEvent(layout, 'layout', {
+        nativeEvent: { layout: { width } },
+      });
       const primary = within(layout).getByTestId('diet-meal-menu-primary');
       const secondary = within(layout).getByTestId(
         'diet-meal-detail-secondary',
       );
-      expect(layout.children[0]).not.toBeUndefined();
+      const photo = within(layout).getByTestId('diet-meal-detail-photo-cell');
       expect(primary.parent).toBe(secondary.parent);
-      expect(primary.parent?.children.indexOf(primary)).toBeLessThan(
-        secondary.parent?.children.indexOf(secondary) ?? 0,
+      const content = within(layout).getByTestId('diet-meal-detail-content');
+      const fields = within(content).getByTestId('diet-meal-detail-panels');
+      const wide = fontScale === 1 && width >= 690;
+      expect(photo.parent?.props.testID).toBe('diet-meal-detail-content');
+      expect(fields.parent?.props.testID).toBe('diet-meal-detail-content');
+      expect(photo.parent?.children.indexOf(photo)).toBe(0);
+      expect(content).toHaveStyle({ width });
+      expect(photo).toHaveStyle({ width: '100%' });
+      expect(StyleSheet.flatten(fields.props.style).flexDirection).toBe(
+        wide ? 'row' : undefined,
+      );
+      expect(
+        within(primary).getByTestId('diet-meal-menu-add-actions'),
+      ).toHaveStyle({
+        alignItems: 'flex-start',
+      });
+      expect(primary.parent?.children.indexOf(primary)).toBeGreaterThan(
+        secondary.parent?.children.indexOf(secondary) ?? -1,
       );
       expect(StyleSheet.flatten(primary.props.style).padding).toBeGreaterThan(
         0,
       );
-      expect(within(primary).getByTestId('diet-food-search-input')).toHaveProp(
-        'editable',
-        true,
-      );
+      expect(
+        within(primary).getByRole('header', { name: '등록한 메뉴' }),
+      ).toBeVisible();
+      expect(
+        within(primary).getByTestId('diet-meal-food-search'),
+      ).toHaveAccessibleName('음식 검색');
       expect(
         within(primary).getByTestId('diet-meal-ai-menu'),
       ).toHaveAccessibleName('사진으로 AI 분석');
-      expect(screen.queryByTestId('diet-meal-menu-add')).toBeNull();
-      expect(
-        within(secondary).getByTestId('diet-meal-photo-pager'),
-      ).toHaveStyle({
+      expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+      expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
+      expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
+      expect(within(photo).getByTestId('diet-meal-photo-pager')).toHaveStyle({
         width: '100%',
-        height: fontScale > 1.5 ? Math.ceil(104 + 70 * fontScale) : 168,
+        aspectRatio: 4 / 3,
       });
-      const time = within(secondary).getByTestId(
-        'diet-meal-photo-capture-time',
-      );
-      expect(time).toHaveStyle({
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        justifyContent: 'center',
-      });
-      expect(within(time).getByTestId('diet-meal-capture-clock')).toHaveStyle({
-        fontWeight: '700',
-      });
-      expect(within(time).getByTestId('diet-meal-capture-date')).toHaveStyle({
-        fontWeight: '700',
-      });
+      expect(
+        within(photo).queryByTestId('diet-meal-photo-time-value'),
+      ).toBeNull();
       expect(
         within(secondary).getByTestId('diet-meal-time-edit'),
       ).toBeEnabled();
-      expect(
-        within(secondary).getByTestId('diet-meal-add-photo'),
-      ).toBeEnabled();
-      expect(
-        within(secondary).getByTestId('diet-meal-remove-photo'),
-      ).toBeEnabled();
+      expect(within(photo).getByTestId('diet-meal-add-photo')).toBeEnabled();
+      expect(within(photo).getByTestId('diet-meal-remove-photo')).toBeEnabled();
       expect(screen.queryByTestId('diet-meal-photo-manage')).toBeNull();
       for (const id of ['diet-meal-add-photo', 'diet-meal-remove-photo']) {
-        expect(within(secondary).getByTestId(id)).toHaveStyle({
+        expect(within(photo).getByTestId(id)).toHaveStyle({
           width: 44,
           height: 44,
         });
-        expect(within(secondary).getByTestId(`${id}-glyph`)).toHaveStyle({
+        expect(within(photo).getByTestId(`${id}-glyph`)).toHaveStyle({
           width: 28,
           height: 28,
         });
@@ -172,17 +188,39 @@ test.each([
           (await fixture.repository.readMeal(mealId))?.meal.partySize,
         ).toBe(2),
       );
+      await fireEvent.press(
+        within(primary).getByTestId('diet-meal-food-search'),
+      );
+      const search = await screen.findByTestId('diet-food-search-screen');
+      expect(screen.getByTestId('diet-food-search-sheet')).toHaveProp(
+        'presentationStyle',
+        'pageSheet',
+      );
+      const surface = screen.getByTestId('diet-food-search-surface');
+      expect(surface).toHaveStyle({ backgroundColor: appColors.background });
+      expect(
+        within(surface).getByTestId('diet-food-search-close'),
+      ).toBeEnabled();
+      expect(
+        within(surface).getByRole('header', { name: t('diet.food.search') }),
+      ).toBeVisible();
+      expect(
+        within(search).getByTestId('diet-food-search-input'),
+      ).toBeEnabled();
       await fireEvent.changeText(
-        within(primary).getByTestId('diet-food-search-input'),
+        within(search).getByTestId('diet-food-search-input'),
         '합성 메뉴',
       );
       expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
         '합성 메뉴',
       );
-      await fireEvent.press(await screen.findByText('합성 음식 검색 결과'));
+      const result = await within(search).findByText('합성 음식 검색 결과');
+      expect(within(search).queryByText(/공공 DB|synthetic/)).toBeNull();
+      await fireEvent.press(result);
       expect(
         screen.getByRole('header', { name: '합성 음식 검색 결과' }),
       ).toBeVisible();
+      expect(within(surface).queryByText(/공공 DB|synthetic/)).toBeNull();
       await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
       expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
         '합성 메뉴',

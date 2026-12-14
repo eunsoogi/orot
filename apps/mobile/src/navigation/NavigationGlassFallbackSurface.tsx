@@ -19,7 +19,7 @@ export function NavigationGlassFallbackSurface({
   const sideRail = layoutMode === 'right' || layoutMode === 'left';
   return (
     <View
-      pointerEvents={layoutMode === 'right' ? 'box-none' : undefined}
+      pointerEvents={sideRail ? 'box-none' : undefined}
       style={[
         styles.fallback,
         isDarkAppearance && styles.darkFallback,

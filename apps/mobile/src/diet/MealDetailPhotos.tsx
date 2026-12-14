@@ -1,15 +1,12 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
-import { AppText as Text } from '../layout/AppText';
 import { FullScreenPhotoViewer } from '../layout/FullScreenPhotoViewer';
-import { appTypography } from '../layout/appTypography';
 import { useDietRepository } from './dietSession';
-import { formatMealTimestamp } from './dietFormat';
-import { MealPhotoCaptureStamp } from './MealPhotoCaptureStamp';
+import { mealCardStyles } from './mealCardStyles';
 import { MealDetailPhotoActions } from './MealDetailPhotoActions';
 import { MealPhotoCarousel } from './MealPhotoCarousel';
 import type { MealPhotoFiles } from './mealPhotoNative';
@@ -17,6 +14,7 @@ import { MealPhotoView } from './MealPhotoView';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { mealPhotoStampKey } from './mealPhotoStamps';
 import { useMealPhotoStamps } from './useMealPhotoStamps';
+import { mealPhotoPresentationStamp } from './mealPhotoPresentationStamp';
 import { mealDetailPhotoStyles as styles } from './mealDetailPhotoStyles';
 
 export function MealDetailPhotos({
@@ -27,7 +25,6 @@ export function MealDetailPhotos({
   currentOwner,
   onAdd,
   onRemove,
-  onCurrentPhotoTime,
 }: {
   readonly stored: StoredMeal;
   readonly files: Record<string, MealPhotoFiles> | null;
@@ -36,41 +33,50 @@ export function MealDetailPhotos({
   readonly currentOwner: () => boolean;
   readonly onAdd: (remaining: number) => void;
   readonly onRemove: (photoId: string, current: () => boolean) => void;
-  readonly onCurrentPhotoTime: (time: string | null) => void;
 }) {
   const { photos } = stored;
   const pager = useMealPhotoPager(stored.meal.id, photos, currentOwner);
   const current = photos[pager.page];
   const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
-  const { fontScale } = useWindowDimensions();
-  const photoFrame = {
-    height: fontScale > 1.5 ? Math.ceil(104 + 70 * fontScale) : 168,
-  };
-  const selectedTime = current
-    ? formatMealTimestamp(current.capturedAt, current.utcOffsetMinutes)
+  const stampKey = current
+    ? (mealPhotoStampKey(current, stored.meal) ?? null)
     : null;
-  useEffect(
-    () => onCurrentPhotoTime(selectedTime),
-    [onCurrentPhotoTime, selectedTime],
-  );
   const selection = useRef({ photo: current, disabled });
   selection.current = { photo: current, disabled };
-  const stamps = useMealPhotoStamps(useDietRepository(), stored);
-  const stampKey = mealPhotoStampKey(stored.meal);
+  const stamps = useMealPhotoStamps(useDietRepository(), stored, {
+    photoId: current?.id,
+    enabled: Boolean(stampKey && current && files?.[current.id]),
+    current: currentOwner,
+  });
+  const selectedFile = current ? files?.[current.id] : undefined;
+  const selectedStamp = current
+    ? mealPhotoPresentationStamp(
+        current,
+        stored.meal,
+        stamps,
+        files === null ? null : selectedFile,
+      )
+    : undefined;
+  const viewerUri = selectedStamp
+    ? selectedStamp.status === 'ready'
+      ? selectedStamp.stamped
+      : undefined
+    : selectedFile?.display;
   const [viewing, setViewing] = useState<{
     id: string;
-    display: string;
     uri: string;
-    stampKey: string;
+    stampKey: string | null;
   } | null>(null);
   const activeViewer =
     viewing &&
     currentOwner() &&
     current?.id === viewing.id &&
-    files?.[viewing.id]?.display === viewing.display &&
+    viewerUri === viewing.uri &&
     viewing.stampKey === stampKey
       ? viewing
       : null;
+  const selectedViewer = useRef(activeViewer);
+  selectedViewer.current = activeViewer;
   useEffect(() => {
     if (viewing && !activeViewer) setViewing(null);
   }, [activeViewer, viewing]);
@@ -92,7 +98,7 @@ export function MealDetailPhotos({
           <MealPhotoCarousel
             photos={photos}
             pager={pager}
-            style={[styles.pager, photoFrame]}
+            style={[mealCardStyles.photoArea, styles.pager]}
             overlay={
               <MealDetailPhotoActions
                 adding={adding}
@@ -115,8 +121,14 @@ export function MealDetailPhotos({
             testID="diet-meal-photo-pager"
             renderPhoto={photo => {
               const file = files === null ? null : files[photo.id];
-              const uri = file?.display;
               const selected = current?.id === photo.id;
+              const stamp = mealPhotoPresentationStamp(
+                photo,
+                stored.meal,
+                selected ? stamps : undefined,
+                file,
+              );
+              const uri = selected ? viewerUri : undefined;
               const label = t('diet.photoLabel', {
                 index: pager.page + 1,
                 count: photos.length,
@@ -129,16 +141,17 @@ export function MealDetailPhotos({
                   }
                   accessibilityLabel={label}
                   accessibilityHint={
-                    uri
-                      ? `${t('diet.detail.photoView')}, ${t(photo.timeSource === 'imported' ? 'diet.detail.photoImportedTime' : 'diet.detail.photoCaptureTime', { time: formatMealTimestamp(photo.capturedAt, photo.utcOffsetMinutes) })}`
-                      : undefined
+                    uri ? t('diet.detail.photoView') : undefined
                   }
                   accessibilityRole={uri ? 'button' : 'image'}
                   accessibilityActions={
                     photos.length > 1
                       ? [
                           { name: 'increment', label: t('diet.photoNext') },
-                          { name: 'decrement', label: t('diet.photoPrevious') },
+                          {
+                            name: 'decrement',
+                            label: t('diet.photoPrevious'),
+                          },
                         ]
                       : undefined
                   }
@@ -149,11 +162,9 @@ export function MealDetailPhotos({
                   }}
                   onPress={() => {
                     if (!selected || !uri || !pager.isCurrent()) return;
-                    const stamp = stamps.results?.[photo.id];
                     setViewing({
                       id: photo.id,
-                      display: uri,
-                      uri: stamp?.status === 'ready' ? stamp.stamped : uri,
+                      uri,
                       stampKey,
                     });
                   }}
@@ -168,26 +179,15 @@ export function MealDetailPhotos({
                       files={file}
                       variant="display"
                       resizeMode="cover"
+                      stamp={stamp}
                       style={StyleSheet.absoluteFill}
                       testID={`diet-meal-photo-${photo.id}${file ? '-display' : ''}`}
                     />
                   </View>
-                  {selected && selectedTime ? (
-                    <MealPhotoCaptureStamp photo={photo} />
-                  ) : null}
                 </Pressable>
               );
             }}
           />
-          {stamps.slow ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={appTypography.footnote}
-              testID="diet-meal-stamp-preparing"
-            >
-              {t('diet.photoStampPreparing')}
-            </Text>
-          ) : null}
         </>
       ) : (
         addAction
@@ -201,14 +201,25 @@ export function MealDetailPhotos({
             )
           }
           onError={() =>
-            setViewing(previous => {
-              if (previous !== activeViewer) return previous;
-              return previous.uri !== previous.display
-                ? { ...previous, uri: previous.display }
-                : null;
-            })
+            setViewing(previous =>
+              previous === activeViewer ? null : previous,
+            )
           }
-          closeLabel={t('diet.cancel')}
+          deletePhoto={
+            disabled || adding
+              ? undefined
+              : {
+                  label: t('diet.detail.removePhoto'),
+                  onPress: () => {
+                    const admitted = () =>
+                      selectedViewer.current === activeViewer &&
+                      !selection.current.disabled &&
+                      pager.isCurrent();
+                    if (admitted()) onRemove(activeViewer.id, admitted);
+                  },
+                }
+          }
+          imageCache={stampKey ? 'reload' : undefined}
           imageLabel={t('diet.photoLabel', {
             index: pager.page + 1,
             count: photos.length,

@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appSpacing } from '../layout/appSpacing';
-import { dietMealCardMaximumWidth as maximumCardWidth } from './mealCardStyles';
+import { dietMealGridCellStyle } from './mealCardStyles';
 import { useDietMealGridPlan } from './useDietMealGridPlan';
 
 const gap = appSpacing.lg;
@@ -42,5 +42,5 @@ export function DietMealGrid({ children }: { children: ReactElement[] }) {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap },
-  card: { width: '100%', maxWidth: maximumCardWidth, minWidth: 0 },
+  card: dietMealGridCellStyle,
 });

@@ -14,7 +14,7 @@ import {
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
-/** #3246: Duo 식사 상세 moves "이 식사 삭제" to the bottom of the right rail. */
+/** #3246: Duo 식사 상세 uses the shared meal page dock, never duplicate body actions. */
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
@@ -128,7 +128,7 @@ describe('식사 상세', () => {
 
   test.each([
     ['일반 iPhone', 'header', { placement: 'bottom', reservedRightWidth: 0 }],
-    // Without the hinge the screen keeps body controls even if the layout reports a right rail.
+    // Even a transient root layout transition uses the same action registration.
     ['일반 iPhone(오른쪽 레이아웃)', 'header', duo],
     [
       'Duo 하단 막대',
@@ -137,13 +137,16 @@ describe('식사 상세', () => {
     ],
     ['Duo 왼쪽 분할', 'contextual', { ...duo, railSide: 'left' }],
     ['Duo 좁은 높이', 'contextual', { ...duo, windowHeight: 350 }],
-  ] as const)('%s keeps the body delete', async (_name, placement, layout) => {
-    jest.mocked(useNavigationActionPlacement).mockReturnValue(placement);
-    await renderDetail(layout as NavigationRootLayout);
-    expect(screen.getByTestId('diet-meal-delete')).toBeVisible();
-    expect(screen.getByTestId('diet-meal-export')).toBeVisible();
-    expect(railIds()).toEqual([]);
-  });
+  ] as const)(
+    '%s registers both actions without body duplicates',
+    async (_name, placement, layout) => {
+      jest.mocked(useNavigationActionPlacement).mockReturnValue(placement);
+      await renderDetail(layout as NavigationRootLayout);
+      expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
+      expect(screen.queryByTestId('diet-meal-delete')).toBeNull();
+      expect(screen.queryByTestId('diet-meal-export')).toBeNull();
+    },
+  );
 
   test('Duo puts "내보내기" under Back, apart from the delete, and drops the body button', async () => {
     await renderDetail();
@@ -163,10 +166,10 @@ describe('식사 상세', () => {
     );
   });
 
-  test('a rail too short to hold both apart keeps "내보내기" in the body', async () => {
+  test('a short rail delegates both actions to the shared More or bottom dock', async () => {
     await renderDetail({ ...duo, windowHeight: 420 });
-    expect(railIds()).toEqual(['diet-meal-delete']);
-    expect(screen.getByTestId('diet-meal-export')).toBeVisible();
+    expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
+    expect(screen.queryByTestId('diet-meal-export')).toBeNull();
     expect(screen.queryByTestId('diet-meal-delete')).toBeNull();
   });
 });

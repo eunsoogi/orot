@@ -66,68 +66,93 @@ const open = () =>
   fireEvent.press(screen.getByTestId(`diet-meal-photo-open-${photoId}`));
 const viewerImage = 'diet-meal-photo-viewer-image';
 
-test('shows a full-cover preview and opens then dismisses the uncropped clean photo', async () => {
-  await renderDetail(fixture.repository);
+test('shows the same selected current stamp in the cover and expanded viewer', async () => {
+  await renderDetail(stamped());
   const display = screen.getByTestId(`diet-meal-photo-${photoId}-display`);
-  const [image] = display.children as { props: { resizeMode?: string } }[];
-  expect(image?.props.resizeMode).toBe('cover');
+  await waitFor(() => {
+    const [image] = display.children as {
+      props: { resizeMode?: string; source?: unknown };
+    }[];
+    expect(image?.props.resizeMode).toBe('cover');
+    expect(image?.props.source).toMatchObject({
+      uri: `file:///s/${photoId}`,
+      cache: 'reload',
+    });
+  });
   expect(screen.getByTestId('diet-meal-remove-photo')).toBeEnabled();
   await open();
-  expect(await screen.findByTestId(viewerImage)).toHaveProp(
-    'resizeMode',
-    'contain',
-  );
+  const viewer = await screen.findByTestId(viewerImage);
+  expect(viewer).toHaveProp('resizeMode', 'cover');
+  expect(viewer.props.source).toMatchObject({ uri: `file:///s/${photoId}` });
   await fireEvent.press(screen.getByTestId('diet-meal-photo-viewer-close'));
   expect(screen.queryByTestId(viewerImage)).toBeNull();
   expect((await fixture.repository.readMeal(mealId))?.photos).toHaveLength(1);
 });
 
-test('uses the selected ready stamp only in the full viewer and falls back to the clean photo', async () => {
+test('does not fall back to unmarked pixels after a stamped viewer decode error', async () => {
   await renderDetail(stamped());
   await waitFor(() =>
-    expect(fixture.native.ensureStampedPhotos).toHaveBeenCalled(),
+    expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toHaveProp(
+      'accessibilityRole',
+      'button',
+    ),
   );
   await open();
-  const image = await screen.findByTestId(viewerImage);
-  expect(image.props.source.uri).toBe(`file:///s/${photoId}`);
-  await fireEvent(image, 'error');
-  expect(screen.getByTestId(viewerImage).props.source.uri).not.toBe(
-    `file:///s/${photoId}`,
-  );
-  expect(
-    screen.getByTestId(`diet-meal-photo-${photoId}-display`),
-  ).toBeVisible();
+  await fireEvent(await screen.findByTestId(viewerImage), 'error');
+  expect(screen.queryByTestId(viewerImage)).toBeNull();
 });
 
-test('a failed stamp leaves the clean photo available at full size', async () => {
+test('a known time with a failed stamp does not expose the clean image', async () => {
   jest.mocked(fixture.native.ensureStampedPhotos).mockResolvedValueOnce({
     [photoId]: { status: 'failed', reason: 'failed' },
   } as Record<string, MealPhotoStampResult>);
   await renderDetail(stamped());
+  await screen.findByText('시각이 표시된 사진을 불러오지 못했어요.');
   await open();
-  expect(screen.getByTestId(viewerImage).props.source.uri).not.toBe(
-    `file:///s/${photoId}`,
-  );
+  expect(screen.queryByTestId(viewerImage)).toBeNull();
 });
 
-test('changing meal time retires the old full viewer', async () => {
+test('editing the meal time refreshes the viewer stamp without changing original photo metadata', async () => {
   const repository = stamped();
   await renderDetail(repository);
-  await open();
-  expect(screen.getByTestId(viewerImage)).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toHaveProp(
+      'accessibilityRole',
+      'button',
+    ),
+  );
+  const original = jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mock.calls.at(-1)?.[0];
+  expect(original).toHaveLength(1);
   const stored = (await repository.readMeal(mealId))!;
   await act(async () => {
     await repository.updateMeal({
       ...stored.meal,
       occurredAt: '2026-12-07T00:10:00.000Z',
+      utcOffsetMinutes: 540,
       timeSource: 'manual',
     });
     fixture.session.changed();
   });
-  await waitFor(() => expect(screen.queryByTestId(viewerImage)).toBeNull());
+  await waitFor(() =>
+    expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toHaveProp(
+      'accessibilityRole',
+      'button',
+    ),
+  );
+  await open();
+  expect(await screen.findByTestId(viewerImage)).toBeVisible();
+  const changed = jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mock.calls.at(-1)?.[0];
+  expect(changed).toHaveLength(1);
+  expect(changed?.[0]?.text).toMatch(/^09:10\n/u);
+  expect(changed?.[0]?.key).not.toBe(original?.[0]?.key);
+  expect((await repository.readMeal(mealId))?.photos).toEqual(stored.photos);
 });
 
-test('slow stamping is disclosed only in photo management and never needs a spinner', async () => {
+test('pending stamping is disclosed rather than displaying a clean cover', async () => {
   jest
     .mocked(fixture.native.ensureStampedPhotos)
     .mockReturnValue(new Promise(() => undefined));
@@ -138,11 +163,7 @@ test('slow stamping is disclosed only in photo management and never needs a spin
       </DietProviders>
     </NavigationMotionContext.Provider>,
   );
-  await screen.findByTestId(`diet-meal-photo-${photoId}-display`);
-  expect(
-    await screen.findByTestId('diet-meal-stamp-preparing'),
-  ).toHaveTextContent('시각 표시 준비 중');
-  expect(JSON.stringify(screen.toJSON())).not.toContain(
-    '"type":"ActivityIndicator"',
-  );
+  await screen.findByText('시각 표시 준비 중');
+  await open();
+  expect(screen.queryByTestId(viewerImage)).toBeNull();
 });

@@ -2,6 +2,7 @@ import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { t } from '../i18n';
+import { announceDietExportSelectionEnd } from './dietExportAnnouncement';
 import type { DietNoticeContent } from './DietNotice';
 import {
   MEAL_EXPORT_PHOTO_LIMIT,
@@ -90,13 +91,16 @@ export function useDietExportSelection({
     );
     return true;
   };
-  const end = () => {
+  const end = (queueAfterNotice = false) => {
     if (latest.current?.owner !== owner) return;
     publish(undefined);
     // The limit notice belongs to the selection; other notices stay.
     if (limitShown.current) onNotice(null);
     limitShown.current = false;
-    AccessibilityInfo.announceForAccessibility(t('diet.export.selectionEnded'));
+    announceDietExportSelectionEnd(
+      t('diet.export.selectionEnded'),
+      queueAfterNotice,
+    );
   };
   const toggle = (stored: StoredMeal) => {
     const previous = latest.current;

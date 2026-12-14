@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalICloudBackupModule } from './iCloudBackupNativeModule';
 
 /**
  * Content-free availability of the app-owned iCloud backup, as reported by the
@@ -28,16 +28,8 @@ export const ICLOUD_BACKUP_AVAILABILITY = [
 export type ICloudBackupAvailability =
   (typeof ICLOUD_BACKUP_AVAILABILITY)[number];
 
-interface ICloudBackupNativeModule {
-  availability(): Promise<unknown>;
-  accountState(options: object): Promise<unknown>;
-}
-
-const nativeModule = () =>
-  NativeModules.ICloudBackupModule as ICloudBackupNativeModule | undefined;
-
 function nativeAvailability(): Promise<unknown> {
-  const module = nativeModule();
+  const module = optionalICloudBackupModule();
   // An app binary without the module cannot back up; report it like a build
   // without the entitlement instead of failing the settings screen.
   if (!module) return Promise.resolve('unavailableInBuild');
@@ -49,7 +41,7 @@ function nativeAvailability(): Promise<unknown> {
  * app returns to the foreground: iCloud's account-change notice reaches only
  * a running app, and the account is changed in iOS Settings. */
 function nativeAccountState(): Promise<unknown> {
-  const module = nativeModule();
+  const module = optionalICloudBackupModule();
   if (!module) return Promise.resolve('unavailableInBuild');
   return module.accountState({ userInitiated: false });
 }

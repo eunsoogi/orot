@@ -1,6 +1,7 @@
 import { beginColdOverviewSteps } from '../../appEntry/coldOverviewTrace';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import { useStartupOverviewCommittedSelection } from '../../appEntry/StartupOverviewViewReceipts';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
@@ -56,7 +57,7 @@ export function useDeferredOverviewSteps(
     !!request?.confirm && !settled && selected && focused && active;
   useEffect(() => {
     if (!watching) return;
-    const appState = AppState.addEventListener('change', state => {
+    const appState = subscribeToAppStateChanges(state => {
       setForeground(state === 'active');
     });
     setForeground(AppState.currentState === 'active');

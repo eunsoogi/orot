@@ -54,6 +54,7 @@ export const dietKo = {
   'diet.photoLabel': '식사 사진 {index}/{count}',
   'diet.photoStampedHint': '식사 시각이 새겨진 사진이에요.',
   'diet.photoStampPreparing': '시각 표시 준비 중',
+  'diet.photoStampDisplayFailed': '시각이 표시된 사진을 불러오지 못했어요.',
   'diet.notice.stampDeferredStorageFull':
     '식사는 저장했어요. 저장 공간이 부족해 사진 시각 표시는 나중에 다시 준비할게요.',
   'diet.photoPrevious': '이전 사진',
@@ -154,6 +155,7 @@ export const dietKo = {
   'diet.time.importedNotice':
     '촬영 시각 정보가 없어 등록한 시각으로 넣었어요. 필요하면 고쳐 주세요.',
   'diet.time.edit': '시각 고치기',
+  'diet.time.mealTime': '식사 시각',
   'diet.time.save': '이 시각으로 저장',
   'diet.time.restore': '원래 시각으로 되돌리기',
   'diet.time.future': '미래 시각은 저장할 수 없어요.',
@@ -193,6 +195,7 @@ export const dietKo = {
   'diet.detail.slot': '끼니',
   'diet.detail.party': '함께 먹은 인원',
   'diet.detail.menu': '메뉴',
+  'diet.detail.registeredMenu': '등록한 메뉴',
   'diet.detail.menuPlaceholder': '메뉴 이름',
   'diet.detail.menuAdd': '메뉴 추가',
   'diet.detail.menuRemove': '{name} 빼기',
@@ -206,12 +209,18 @@ export const dietKo = {
   'diet.detail.photoView': '사진 크게 보기',
   'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
+  'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',
+  'diet.detail.photoMenuUnavailable':
+    '현재 모델은 사진 분석을 지원하지 않아요.',
+  'diet.detail.photoMenuPickModel': '사진을 분석할 모델을 선택해 주세요.',
+  'diet.detail.photoMenuChangeModel': '모델 바꾸기',
   'diet.detail.photoMenuNeedsPhoto': '분석할 식사 사진을 먼저 추가해 주세요.',
   'diet.detail.photoMenuChecking':
     '현재 모델에서 사진 분석이 가능한지 확인하고 있어요.',
   'diet.detail.menuMore': '메뉴 옵션',
   'diet.detail.partyCustom': '인원 직접 선택',
+  'diet.detail.partyConfirm': '완료',
   'diet.detail.removePhoto': '이 사진 빼기',
   'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',

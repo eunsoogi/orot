@@ -5,6 +5,7 @@ import type { DietNoticeContent } from './DietNotice';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { DietHomeExportRail } from './dietHomeSelectionRailActions';
 import { useDietExportSelection } from './useDietExportSelection';
+import { useAnnounceDietExportNotice } from './dietExportAnnouncement';
 import { useMealPhotoExport } from './useMealPhotoExport';
 import { mealLocalDate } from '@orot/domain';
 import { sameSelectedMeal } from './dietSelectedMealDeletion';
@@ -48,7 +49,13 @@ export function useDietHomeExport({
     onNotice,
   });
   const selecting = selection.active;
-  const exporter = useMealPhotoExport(selection.notify);
+  const announceExport = useAnnounceDietExportNotice();
+  const announcedOutcome = useRef(false);
+  const exporter = useMealPhotoExport(notice => {
+    selection.notify(notice);
+    if (!notice) announcedOutcome.current = false;
+    else if (announceExport(notice)) announcedOutcome.current = true;
+  });
   const deletion = useDietSelectedMealDeletion(
     deleteContext,
     selection.notify,
@@ -117,15 +124,27 @@ export function useDietHomeExport({
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
     if (!selecting || !isAdmitted()) return;
-    const unsubscribe =
-      actionCurrent &&
-      routeOwner?.subscribe(() => {
-        if (routeOwner.isCurrent() === false) retired = true;
-      });
+    const subscribeOwner =
+      actionCurrent && routeOwner
+        ? (notify: () => void) =>
+            routeOwner.subscribe(() => {
+              if (routeOwner.isCurrent() === false) retired = true;
+              notify();
+            })
+        : undefined;
     exporter
-      .run(selection.choices, 'diet-export-execute', selection.end, isAdmitted)
-      .catch(() => undefined)
-      .finally(() => unsubscribe?.());
+      .run(
+        selection.choices,
+        'diet-export-execute',
+        () => {
+          const queueAfterNotice = announcedOutcome.current;
+          announcedOutcome.current = false;
+          selection.end(queueAfterNotice);
+        },
+        isAdmitted,
+        subscribeOwner,
+      )
+      .catch(() => undefined);
   };
   const rail: DietHomeExportRail = {
     selecting,

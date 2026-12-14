@@ -33,7 +33,7 @@ const segments = [
   })),
 ];
 
-function toolCallingModel() {
+function toolCallingModel(view?: 'health_overview') {
   const requests: LanguageModelRequest[] = [];
   const generate = jest.fn(async (request: LanguageModelRequest) => {
     requests.push(request);
@@ -45,7 +45,10 @@ function toolCallingModel() {
           {
             id: 'call-1',
             name: 'local-personal-records',
-            arguments: { query: 'headache' } as JsonObject,
+            arguments: {
+              query: 'headache',
+              ...(view ? { view } : {}),
+            } as JsonObject,
           },
         ],
       });
@@ -97,3 +100,62 @@ test('a real Disease Possibility run sends its query and returns the stored tran
     close();
   }
 });
+
+test.each([
+  ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', false],
+  ['2026-10-05T00:00:00.000Z', '2026-10-09T00:00:00.000Z', false],
+  ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', true],
+] as const)(
+  'the summary revalidates ordered audio ranges %s, %s (stale: %s)',
+  async (first, second, stale) => {
+    const a = 'Synthetic first transcript';
+    const b = 'Synthetic second transcript';
+    const { data, records, close } = await transcriptDatabase([
+      { text: a, effectiveAt: first },
+      { text: b, effectiveAt: second },
+    ]);
+    try {
+      jest.mocked(openLocalStorage).mockResolvedValue(records);
+      const sources = records.sourceRecords;
+      if (!sources?.readDeletionGroup)
+        throw new Error('Expected the exact imported source guard');
+      const rejectStale = stale
+        ? jest.spyOn(sources, 'readDeletionGroup').mockResolvedValue('rejected')
+        : undefined;
+      const model = toolCallingModel('health_overview');
+      const services = createAiFeatureServices(consent, {
+        selectedAi: {
+          selectionStore: selectionStore({
+            providerId: apple.provider.id,
+            modelId: apple.modelId,
+          }),
+          loadAppleOption: async () => ({ ...apple, provider: model.provider }),
+        },
+        loadLocalData: async () => data,
+      });
+      const result = await services.summarizeSymptoms!();
+      if (stale) {
+        expect(rejectStale).toHaveBeenCalledWith(
+          'recording',
+          expect.arrayContaining(['transcript-0:r1', 'transcript-1:r1']),
+          expect.any(AbortSignal),
+        );
+        expect(result).toMatchObject({
+          status: 'workflow',
+          result: { status: 'stale_evidence' },
+        });
+        expect(model.requests).toHaveLength(1);
+        return;
+      }
+
+      expect(model.requests).toHaveLength(2);
+      const sent = JSON.stringify(model.requests[1]!.messages);
+      const [newest, older] = first > second ? [a, b] : [b, a];
+      expect(sent).toContain(newest);
+      expect(sent).toContain(older);
+      expect(sent.indexOf(newest)).toBeLessThan(sent.indexOf(older));
+    } finally {
+      close();
+    }
+  },
+);

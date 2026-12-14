@@ -1,21 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import { dayNutritionTotals, displayNutrientValue } from '@orot/domain';
+import { dayNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
 import { TodayMealsAction } from './TodayMealsAction';
+import { DietMacroTotals } from './DietMacroTotals';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useDietDay } from './useDietDay';
 import { useLocalToday } from './useLocalToday';
-
-const nutrients = [
-  ['carbohydrateG', 'diet.overview.carbohydrate'],
-  ['proteinG', 'diet.overview.protein'],
-  ['fatG', 'diet.overview.fat'],
-  ['sugarsG', 'diet.overview.sugar'],
-] as const;
 
 export function TodayMealsSection({
   compact,
@@ -28,9 +21,12 @@ export function TodayMealsSection({
   const today = useLocalToday();
   const repository = useDietRepository();
   const [{ revision }, session] = useDietSession();
-  const { state } = useDietDay(repository, today, revision, { offer: session });
+  const { dayCurrent, state } = useDietDay(repository, today, revision, {
+    offer: session,
+    protectReady: true,
+  });
   const totals =
-    state.status === 'ready' && state.date === today
+    state.status === 'ready' && state.date === today && dayCurrent()
       ? dayNutritionTotals(state.day.meals.map(({ meal }) => meal))
       : null;
   const go = (add: boolean) =>
@@ -47,32 +43,7 @@ export function TodayMealsSection({
         <TodayMealsAction onPress={() => go(false)} />
       </View>
       <View style={[styles.content, compact && styles.contentCompact]}>
-        <View style={styles.nutrients}>
-          {nutrients.map(([key, label]) => {
-            const total = totals?.[key];
-            const value = total?.value;
-            const detail = total?.includesAiEstimate
-              ? t('diet.overview.estimated')
-              : undefined;
-            const amount =
-              value == null ? '-' : displayNutrientValue(key, value);
-            return (
-              <View
-                key={key}
-                style={styles.nutrient}
-                testID={`overview-meal-${key}`}
-              >
-                <AppText style={styles.label}>{t(label)}</AppText>
-                <AppText style={appTypography.title3}>
-                  {amount} <AppText style={styles.label}>g</AppText>
-                </AppText>
-                {detail ? (
-                  <AppText style={styles.note}>{detail}</AppText>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
+        <DietMacroTotals totals={totals} testIDPrefix="overview-meal" />
         <TodayMealsAction add compact={compact} onPress={() => go(true)} />
       </View>
     </View>
@@ -89,15 +60,4 @@ const styles = StyleSheet.create({
   },
   content: { gap: appSpacing.md },
   contentCompact: { flexDirection: 'row', alignItems: 'flex-end' },
-  nutrients: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-  },
-  nutrient: { flexGrow: 1, gap: appSpacing.xs },
-  label: { ...appTypography.subhead, color: appColors.secondary },
-  note: { ...appTypography.micro, color: appColors.secondary },
 });

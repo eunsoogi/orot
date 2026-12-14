@@ -235,3 +235,10 @@ export type {
 export * from './mealTime';
 export * from './mealNutritionTotals';
 export * from './mealCreation';
+export {
+  calendarDateKeyFromFormattedParts,
+  dateKeyAtStoredOffset,
+  deviceLocalDateKey,
+  isoCalendarDateKeyFromParts,
+  normalizedCalendarDateKey,
+} from './localDate';

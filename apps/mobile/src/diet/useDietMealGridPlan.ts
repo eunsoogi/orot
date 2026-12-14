@@ -66,6 +66,7 @@ export function useDietMealGridPlan(
     width: region
       ? Math.min(width, columns * maximumCardWidth + (columns - 1) * gap)
       : undefined,
+    availableWidth: region?.primaryWidth,
     leadingInset: region?.leadingInset,
   };
 }

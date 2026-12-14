@@ -1,30 +1,15 @@
-import {
-  chooseMealSlot,
-  MEAL_LIMITS,
-  MEAL_SLOTS,
-  type MealEntry,
-} from '@orot/domain';
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { chooseMealSlot, MEAL_SLOTS, type MealEntry } from '@orot/domain';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
-import { NavigationModal } from '../navigation/NavigationModal';
 import { partyLabel, slotLabel } from './dietFormat';
 import { setPartySize } from './mealEdits';
 import { recalculateSharedMeal } from './mealFoodPortion';
 import { MealDetailPill } from './MealDetailPill';
-
-const partySizes = [
-  null,
-  ...Array.from(
-    { length: MEAL_LIMITS.partySizeMaximum },
-    (_, index) => index + 1,
-  ),
-];
+import { MealPartyPicker } from './MealPartyPicker';
 
 function partyValue(value: number | null) {
   return partyLabel(value) ?? t('diet.party.unset');
@@ -40,13 +25,39 @@ export function MealSlotPartySection({
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [picker, setPicker] = useState<{ meal: MealEntry }>();
+  const activePicker = useRef(picker);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activePicker.current = undefined;
+    };
+  }, []);
+  const current = useRef({ meal, disabled });
+  current.current = { meal, disabled };
+  useLayoutEffect(() => {
+    if (
+      picker &&
+      activePicker.current === picker &&
+      (picker.meal !== meal || disabled)
+    ) {
+      activePicker.current = undefined;
+      setPicker(undefined);
+    }
+  }, [disabled, meal, picker]);
   const now = () => new Date().toISOString();
   const party = meal.partySize;
   const saveParty = (size: number | null) => {
     const next = setPartySize(meal, size, now());
     if (next === meal) return;
-    const save = (value: MealEntry) => onSave(value).catch(() => undefined);
+    const save = async (value: MealEntry) =>
+      mounted.current &&
+      current.current.meal === meal &&
+      !current.current.disabled
+        ? onSave(value).catch(() => undefined)
+        : false;
     if (
       next.partySize === null ||
       !meal.menuItems.some(item => item.shareTotal !== null)
@@ -79,12 +90,22 @@ export function MealSlotPartySection({
       { cancelable: false },
     );
   };
-  const close = () => setOpen(false);
-  const presets = [null, 1, 2, 3] as const;
-  const custom = party !== null && party > 3;
+  const finishPicker = (selection: typeof picker, size?: number | null) => {
+    if (!selection || activePicker.current !== selection) return;
+    activePicker.current = undefined;
+    setPicker(undefined);
+    if (
+      size !== undefined &&
+      current.current.meal === selection.meal &&
+      !current.current.disabled
+    )
+      saveParty(size);
+  };
+  const presets = [null, 1, 2, 3, 4] as const;
+  const custom = party !== null && party > 4;
   return (
     <View style={styles.container}>
-      <Text accessibilityRole="header" style={appTypography.footnote}>
+      <Text accessibilityRole="header" style={appTypography.headline}>
         {t('diet.detail.slot')}
       </Text>
       <View style={styles.pills} testID="diet-meal-slot">
@@ -104,7 +125,7 @@ export function MealSlotPartySection({
           />
         ))}
       </View>
-      <Text accessibilityRole="header" style={appTypography.footnote}>
+      <Text accessibilityRole="header" style={appTypography.headline}>
         {t('diet.detail.party')}
       </Text>
       <View style={styles.pills} testID="diet-meal-party">
@@ -120,8 +141,13 @@ export function MealSlotPartySection({
         ))}
         <MealDetailPill
           selected={custom}
-          disabled={disabled}
-          onPress={() => setOpen(true)}
+          disabled={disabled || Platform.OS !== 'ios'}
+          onPress={() => {
+            if (disabled || activePicker.current?.meal === meal) return;
+            const selection = { meal };
+            activePicker.current = selection;
+            setPicker(selection);
+          }}
           testID="diet-meal-party-custom"
           title={custom ? partyValue(party) : t('diet.detail.partyCustom')}
           accessibilityLabel={
@@ -131,49 +157,18 @@ export function MealSlotPartySection({
           }
         />
       </View>
-      {open ? (
-        <NavigationModal
-          visible
-          onRequestClose={close}
-          presentationStyle="pageSheet"
-        >
-          <ScrollView
-            style={styles.sheet}
-            contentContainerStyle={styles.content}
-          >
-            <Text accessibilityRole="header" style={appTypography.title2}>
-              {t('diet.detail.partyCustom')}
-            </Text>
-            {partySizes.map(size => (
-              <AppButton
-                key={String(size)}
-                accessibilityState={{ selected: party === size }}
-                disabled={disabled}
-                onPress={() => {
-                  close();
-                  saveParty(size);
-                }}
-                testID={`diet-meal-party-picker-${size ?? 'unset'}`}
-                title={partyValue(size)}
-                variant="text"
-              />
-            ))}
-            <AppButton
-              title={t('diet.cancel')}
-              onPress={close}
-              testID="diet-meal-details-cancel"
-              variant="cancel"
-            />
-          </ScrollView>
-        </NavigationModal>
+      {picker?.meal === meal && !disabled ? (
+        <MealPartyPicker
+          party={party}
+          onCancel={() => finishPicker(picker)}
+          onConfirm={size => finishPicker(picker, size)}
+        />
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: appSpacing.xs },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: appSpacing.xs },
-  sheet: { backgroundColor: appColors.background, flex: 1 },
-  content: { gap: appSpacing.xs, padding: appSpacing.xl },
+  container: { gap: appSpacing.sm },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
 });

@@ -155,6 +155,7 @@ export function NextVisitQuestionsScreenView<
       <SavedQuestionsSection
         caveats={savedCaveats}
         errorMessage={savedError?.message}
+        failureReason={savedError?.failureReason}
         isReviewing={isReviewing}
         hasSharedAction={hasSharedAction}
         onEdit={() => controller.startReview(savedQuestions, savedCaveats)}

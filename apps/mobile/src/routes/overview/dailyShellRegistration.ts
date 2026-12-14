@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   supportsDailyReportSceneProof,
   type ConfirmDailyReportScene,
@@ -39,8 +40,7 @@ type Slot = {
 export function createDailyShellRegistration(
   controller: NavigationController<AppNavigationRoute>,
 ) {
-  // Only hosts supplying the existing protected scene observer can replace
-  // the legacy modal. No native registration is minted from a JS route key.
+  // A JS route key alone cannot replace the legacy modal's protected scene owner.
   if (!supportsDailyReportSceneProof()) return undefined;
   const slots = new WeakMap<Route, Slot>();
   const historySlots = new WeakMap<Route, () => Route | null>();
@@ -116,7 +116,7 @@ export function createDailyShellRegistration(
           if (!before()) phase.abort();
         };
         const stopRoute = controller.subscribe(sync);
-        const stopPhase = AppState.addEventListener('change', sync);
+        const stopPhase = subscribeToAppStateChanges(sync);
         const confirmed = await shown
           .confirm(phase.signal, before)
           .catch(() => false)

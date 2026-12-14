@@ -1,15 +1,23 @@
 import type { MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { MealFoodQuantityActions } from './MealFoodQuantityActions';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import {
   mealFoodEnergyLabel,
   mealFoodServingLabel,
-  mealFoodSourceLabel,
   mealFoodUnitLabel,
 } from './mealFoodDisplay';
 import {
@@ -17,8 +25,8 @@ import {
   measuredMealPortion,
   sharedMealPortion,
 } from './mealFoodPortion';
+import { MealFoodPortionFooter } from './MealFoodPortionFooter';
 import { mealFoodStyles as styles } from './mealFoodStyles';
-import { MealFoodSourceDetail } from './MealFoodSourceDetail';
 
 const presets = [
   [0.25, '¼'],
@@ -32,20 +40,19 @@ type DirectMode = 'portion' | 'measured';
 export function MealFoodPortionPanel({
   item,
   partySize,
-  sourceDetail,
   onSave,
   onEditNutrition,
   saving,
 }: {
   item: MealMenuItem;
   partySize: number | null;
-  sourceDetail?: string;
   onSave(item: MealMenuItem): void;
   onEditNutrition?(): void;
   saving: boolean;
 }) {
   // Keep the last non-shared method so closing the calculation restores it.
   const [directMode, setDirectMode] = useState<DirectMode>('portion');
+  const [exact, setExact] = useState(false);
   const [sharing, setSharing] = useState(item.sharePeople !== null);
   const [portion, setPortion] = useState(String(item.portion));
   const [amount, setAmount] = useState('');
@@ -55,7 +62,7 @@ export function MealFoodPortionPanel({
   );
   const [attempted, setAttempted] = useState(false);
   const unit = item.servingAmount === null ? null : item.servingUnit;
-  const measured = directMode === 'measured' && unit !== null;
+  const measured = exact && directMode === 'measured' && unit !== null;
   const next = sharing
     ? sharedMealPortion(Number(total), Number(people))
     : measured
@@ -103,102 +110,138 @@ export function MealFoodPortionPanel({
     );
   }
 
+  const personal = next
+    ? t('diet.food.portionCount', { portion: next.portion })
+    : '—';
+  const energy = next ? mealFoodEnergyLabel({ ...item, ...next }) : '—';
   return (
-    <>
-      <Text accessibilityRole="header" style={appTypography.title3}>
-        {item.name}
-      </Text>
-      <Text
-        style={styles.secondary}
-      >{`${mealFoodServingLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}</Text>
-      {sourceDetail ? (
-        <Text style={styles.secondary}>{sourceDetail}</Text>
-      ) : (
-        <MealFoodSourceDetail item={item} />
-      )}
-      <Text accessibilityRole="header" style={appTypography.subheadStrong}>
-        {t('diet.food.portion')}
-      </Text>
-      <View style={styles.wrap}>
-        {presets.map(([value, label]) => (
-          <AppButton
-            key={value}
-            disabled={saving}
-            title={label}
-            accessibilityLabel={t('diet.food.portionCount', { portion: value })}
-            accessibilityState={{
-              selected: !sharing && !measured && Number(portion) === value,
-            }}
-            onPress={() => {
-              setSharing(false);
-              setDirectMode('portion');
-              setPortion(String(value));
-            }}
-            variant="secondary"
-          />
-        ))}
-      </View>
-      {input(
-        !sharing && !measured ? portion : '',
-        text => {
-          setSharing(false);
-          setDirectMode('portion');
-          setPortion(text);
-        },
-        t('diet.food.portionRange'),
-      )}
-      {unit
-        ? input(
-            !sharing && measured ? amount : '',
-            text => {
-              setSharing(false);
-              setDirectMode('measured');
-              setAmount(text);
-            },
-            t('diet.food.measuredAmount', { unit: mealFoodUnitLabel(unit) }),
-          )
-        : null}
-      <AppButton
-        disabled={saving}
-        title={t('diet.food.share')}
-        variant="secondary"
-        accessibilityState={{ expanded: sharing }}
-        onPress={() => setSharing(current => !current)}
-      />
-      {sharing ? (
-        <>
-          {input(total, setTotal, t('diet.food.shareTotal'))}
-          {input(people, setPeople, t('diet.food.sharePeople'), true)}
-        </>
-      ) : null}
-      <Text
-        accessibilityLabel={preview(true)}
-        accessibilityLiveRegion="polite"
-        style={appTypography.body}
+    <KeyboardAvoidingView
+      style={portionStyles.surface}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        style={portionStyles.scroll}
+        contentContainerStyle={portionStyles.content}
       >
-        {preview(false)}
-      </Text>
-      {!next && attempted ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {t('diet.food.portionInvalid')}
-        </Text>
-      ) : null}
-      <AppButton
-        busy={saving}
-        onPress={() => {
+        <View style={portionStyles.group}>
+          <Text accessibilityRole="header" style={appTypography.title3}>
+            {item.name}
+          </Text>
+          <Text style={styles.secondary}>{mealFoodServingLabel(item)}</Text>
+        </View>
+        <View style={portionStyles.group} testID="diet-food-quantity-controls">
+          <Text accessibilityRole="header" style={appTypography.subheadStrong}>
+            {t('diet.food.portion')}
+          </Text>
+          {!sharing && !exact ? (
+            <View style={portionStyles.presets}>
+              {presets.map(([value, label]) => (
+                <AppButton
+                  key={value}
+                  accessibilityLabel={t('diet.food.portionCount', {
+                    portion: value,
+                  })}
+                  accessibilityState={{ selected: Number(portion) === value }}
+                  disabled={saving}
+                  onPress={() => setPortion(String(value))}
+                  size="compact"
+                  title={label}
+                  variant={Number(portion) === value ? 'primary' : 'secondary'}
+                />
+              ))}
+            </View>
+          ) : null}
+          {exact && !sharing ? (
+            <>
+              {unit ? (
+                <View style={styles.wrap}>
+                  {(['portion', 'measured'] as const).map(mode => (
+                    <AppButton
+                      key={mode}
+                      accessibilityState={{ selected: directMode === mode }}
+                      disabled={saving}
+                      onPress={() => setDirectMode(mode)}
+                      size="compact"
+                      title={t(
+                        mode === 'portion'
+                          ? 'diet.food.methodPortion'
+                          : 'diet.food.methodMeasured',
+                      )}
+                      variant={directMode === mode ? 'secondary' : 'text'}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              {measured
+                ? input(
+                    amount,
+                    setAmount,
+                    t('diet.food.measuredAmount', {
+                      unit: mealFoodUnitLabel(unit),
+                    }),
+                  )
+                : input(portion, setPortion, t('diet.food.portionRange'))}
+            </>
+          ) : null}
+          <MealFoodQuantityActions
+            exact={exact}
+            sharing={sharing}
+            canMeasure={unit !== null}
+            saving={saving}
+            onPortion={() => {
+              if (exact && measured && next) setPortion(String(next.portion));
+              setDirectMode('portion');
+              setExact(!exact);
+            }}
+            onMeasure={() => {
+              setDirectMode('measured');
+              setExact(true);
+            }}
+            onShare={() => setSharing(value => !value)}
+          />
+          {sharing ? (
+            <View style={portionStyles.group}>
+              {input(total, setTotal, t('diet.food.shareTotal'))}
+              {input(people, setPeople, t('diet.food.sharePeople'), true)}
+            </View>
+          ) : null}
+        </View>
+        {onEditNutrition ? (
+          <AppButton
+            disabled={saving}
+            onPress={onEditNutrition}
+            title={t('diet.food.editNutrition')}
+            size="compact"
+            variant="text"
+          />
+        ) : null}
+      </ScrollView>
+      <MealFoodPortionFooter
+        personal={personal}
+        energy={energy}
+        spoken={preview(true)}
+        invalid={!next && attempted}
+        saving={saving}
+        onSave={() => {
           setAttempted(true);
           if (next) onSave({ ...item, ...next });
         }}
-        title={t('diet.food.save')}
       />
-      {onEditNutrition ? (
-        <AppButton
-          disabled={saving}
-          onPress={onEditNutrition}
-          title={t('diet.food.editNutrition')}
-          variant="secondary"
-        />
-      ) : null}
-    </>
+    </KeyboardAvoidingView>
   );
 }
+
+const portionStyles = StyleSheet.create({
+  surface: { flex: 1, minHeight: 0 },
+  scroll: { flex: 1 },
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 560,
+    padding: appSpacing.lg,
+    gap: appSpacing.lg,
+  },
+  group: { gap: appSpacing.sm },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
+});

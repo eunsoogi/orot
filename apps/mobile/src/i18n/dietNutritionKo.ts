@@ -1,6 +1,7 @@
 /** Neutral nutrition labels and coverage text used by the diet tab. */
 export const dietNutritionKo = {
   'diet.food.backToResults': '검색 결과로 돌아가기',
+  'diet.food.searchResults': '검색 결과',
   'diet.food.search': '음식 검색',
   'diet.food.addSearch': '음식 검색해서 추가',
   'diet.food.query': '음식 이름을 입력해 주세요',
@@ -18,6 +19,11 @@ export const dietNutritionKo = {
   'diet.food.source.ai_estimated': 'AI 추정',
   'diet.food.source.user_custom': '직접 입력',
   'diet.food.portion': '내가 먹은 양',
+  'diet.food.editExactPortion': '정확한 양 입력',
+  'diet.food.finishExactPortion': '빠른 선택 보기',
+  'diet.food.amountToSave': '기록할 양',
+  'diet.food.searchStartHint': '음식 이름이나 제품명을 검색해 보세요.',
+  'diet.food.manualAlternative': '검색 없이 추가',
   'diet.food.portionCount': '{portion}인분',
   'diet.food.portionRange': '인분 (0.1~20)',
   'diet.food.measuredAmount': '먹은 양 ({unit})',
@@ -30,7 +36,7 @@ export const dietNutritionKo = {
   'diet.food.unitMilliliters': '밀리리터',
   'diet.food.spokenEnergy': '{value}킬로칼로리',
   'diet.food.sourceMissing': '출처 없음',
-  'diet.food.editPortionLabel': '{name}, {portion}, {energy}, {source}',
+  'diet.food.editPortionLabel': '{name}, {portion}, {energy}',
   'diet.food.share': '나눠 먹었어요',
   'diet.food.shareTotal': '전체 양 (인분)',
   'diet.food.sharePeople': '사람 수',
@@ -74,6 +80,7 @@ export const dietNutritionKo = {
   'diet.nutrition.cholesterolMg': '콜레스테롤',
   'diet.nutrition.missing': '영양 정보 없음',
   'diet.nutrition.partial': '음식 {total}개 중 {count}개 기준',
+  'diet.nutrition.missingMeals': '메뉴를 기록하지 않은 식사 {count}건 제외',
   'diet.nutrition.estimated': 'AI 추정 포함',
   'diet.nutrition.reference':
     '영양 정보는 참고용이에요. 실제로 먹은 양과 다를 수 있어요.',

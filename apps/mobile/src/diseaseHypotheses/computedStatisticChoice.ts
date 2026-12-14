@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { t } from '../i18n';
 import type { JsonObject } from '@orot/model-runtime';
 import { healthContextDays } from '../healthEvidence/healthContext/window';
@@ -75,7 +76,7 @@ export function statisticSourceTime(
       ? source.period.timeZone
       : 'UTC';
   try {
-    return `${new Date(value).toLocaleString('ko-KR', { timeZone: zone })} (${zone})`;
+    return `${formatLocaleDateTime(new Date(value), 'ko-KR', { timeZone: zone })} (${zone})`;
   } catch {
     return `${new Date(value).toISOString()} (UTC)`;
   }

@@ -8,6 +8,7 @@ import {
 import { Alert } from 'react-native';
 import { mealIdsFor } from '../dietRegistration';
 import { formatMealTimestamp } from '../dietFormat';
+import { mealPhotoStampRequest } from '../mealPhotoStamps';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -24,7 +25,7 @@ jest.mock('../mealPhotoNative', () => ({
   mealPhotoNative: jest.fn(),
 }));
 
-test('the capture badge tracks the exact current photo, and a changed page retires photo removal', async () => {
+test('the photo uses the saved meal stamp without a separate caption and a page change retires removal', async () => {
   const fixture = await dietScreenFixture();
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
   const photos = [
@@ -51,11 +52,13 @@ test('the capture badge tracks the exact current photo, and a changed page retir
   );
   const existing = (await fixture.repository.readMeal(mealId))!;
   const adjusted = '2026-12-07T13:00:00.000Z';
-  await fixture.repository.updateMeal({
+  const edited = {
     ...existing.meal,
     occurredAt: adjusted,
-    timeSource: 'manual',
-  });
+    utcOffsetMinutes: 540,
+    timeSource: 'manual' as const,
+  };
+  await fixture.repository.updateMeal(edited);
   fixture.session.update({ openMealId: mealId });
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const view = await render(
@@ -64,12 +67,13 @@ test('the capture badge tracks the exact current photo, and a changed page retir
     </DietProviders>,
   );
   try {
-    const badge = () => screen.getByTestId('diet-meal-photo-capture-time');
-    const first = photos[0]!;
-    await screen.findByTestId('diet-meal-photo-capture-time');
-    expect(badge()).toHaveTextContent(/13:00.*2026년 12월 7일/);
+    const first = existing.photos[0]!;
+    await screen.findByTestId('diet-meal-photo-pager');
+    expect(screen.queryByTestId('diet-meal-photo-time-value')).toBeNull();
+    expect(mealPhotoStampRequest(first, edited)?.text).toMatch(/^22:00\n/u);
+    expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
     expect(screen.getByTestId('diet-meal-time-value')).toHaveTextContent(
-      formatMealTimestamp(adjusted, existing.meal.utcOffsetMinutes),
+      formatMealTimestamp(adjusted, edited.utcOffsetMinutes),
     );
     expect(screen.getByTestId('diet-meal-add-photo')).toHaveAccessibleName(
       '사진 추가',
@@ -84,11 +88,17 @@ test('the capture badge tracks the exact current photo, and a changed page retir
     await fireEvent(
       screen.getByTestId('diet-meal-photo-open-' + first.id),
       'accessibilityAction',
-      { nativeEvent: { actionName: 'increment' } },
+      {
+        nativeEvent: { actionName: 'increment' },
+      },
     );
-    expect(badge()).toHaveTextContent(
-      /10:00.*사진 등록 시각 · 2026년 12월 7일/,
+    const second = existing.photos[1]!;
+    expect(screen.queryByTestId('diet-meal-photo-time-value')).toBeNull();
+    expect(mealPhotoStampRequest(second, edited)?.text).toMatch(/^22:00\n/u);
+    expect((await fixture.repository.readMeal(mealId))?.photos).toEqual(
+      existing.photos,
     );
+    expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
     await act(() => accept?.());
     expect(
       (await fixture.repository.readMeal(mealId))?.photos.map(

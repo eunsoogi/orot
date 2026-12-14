@@ -55,6 +55,8 @@ export function NavigationActionButton({
         rail && !primary && isDarkAppearance && styles.darkRailSurface,
         primary && styles.primaryAction,
         destructive && styles.destructiveAction,
+        // Filled inline fallbacks match the native capsule; fixed icon rails keep their geometry.
+        !rail && !circular && (primary || destructive) && styles.filled,
         disabled && styles.disabled,
       ]}
       testID={testID}
@@ -116,5 +118,6 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.dangerSurface,
     borderColor: appColors.danger,
   },
+  filled: { borderRadius: appRadii.full },
   disabled: { opacity: 0.55 },
 });
