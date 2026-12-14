@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     gap: appSpacing.tight,
     paddingHorizontal: appSpacing.xs,
   },
-  avatar: { width: 13, height: 13, borderRadius: appRadii.sm },
+  avatar: { width: 13, height: 13, borderRadius: appRadii.full },
   heading: { width: '48%', height: 3, borderRadius: appRadii.xxs },
   card: {
     width: '100%',

@@ -2,6 +2,7 @@
 
 const {
   attributeExpression,
+  findBinding,
   isStylePropName,
   isStyleSheetCreate,
   keyName,
@@ -43,14 +44,48 @@ function isStyleObject(object, sourceCode) {
   return false;
 }
 
-/** Return the static number of a literal, a negated literal, or arithmetic built only from them. */
-function staticNumber(input) {
+// Numeric templates are spelling variants of raw design values. Preserve unit-bearing
+// values (like percentages) and templates driven by runtime data or token expressions.
+function numericTemplate(node, convert) {
+  if (node.type !== 'TemplateLiteral') return undefined;
+  let value = '';
+  for (let index = 0; index < node.quasis.length; index++) {
+    const text = node.quasis[index].value.cooked;
+    if (text == null) return undefined;
+    value += text;
+    if (index < node.expressions.length) {
+      const number = convert(node.expressions[index]);
+      if (number === undefined) return undefined;
+      value += String(number);
+    }
+  }
+  const text = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text))
+    return undefined;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/** Fold only literal arithmetic and calls to the unshadowed Number conversion. */
+function staticNumber(input, globalNumber) {
   if (!input) return undefined;
   const node = unwrap(input);
+  const convert = value => staticNumber(value, globalNumber);
+  if (
+    globalNumber &&
+    node.type === 'CallExpression' &&
+    !node.optional &&
+    node.callee.type === 'Identifier' &&
+    node.callee.name === 'Number' &&
+    node.arguments.length === 1
+  ) {
+    const argument = unwrap(node.arguments[0]);
+    return convert(argument) ?? numericTemplate(argument, convert);
+  }
   if (node.type === 'Literal')
     return typeof node.value === 'number' ? node.value : undefined;
   if (node.type === 'UnaryExpression' && ['-', '+'].includes(node.operator)) {
-    const value = staticNumber(node.argument);
+    const value = convert(node.argument);
     if (value === undefined) return undefined;
     return node.operator === '-' ? -value : value;
   }
@@ -58,8 +93,8 @@ function staticNumber(input) {
     node.type === 'BinaryExpression' &&
     ['+', '-', '*', '/'].includes(node.operator)
   ) {
-    const left = staticNumber(node.left);
-    const right = staticNumber(node.right);
+    const left = convert(node.left);
+    const right = convert(node.right);
     if (left === undefined || right === undefined) return undefined;
     if (node.operator === '+') return left + right;
     if (node.operator === '-') return left - right;
@@ -100,8 +135,12 @@ function createRawNumberRule({
     create(context) {
       function check(node, prop, valueNode) {
         if (!valueNode || !isKey(prop)) return;
+        const globalNumber = !findBinding(context.getScope(), 'Number')?.defs
+          .length;
+        const convert = input => staticNumber(input, globalNumber);
         for (const candidate of candidates(valueNode)) {
-          const value = staticNumber(candidate);
+          const value =
+            convert(candidate) ?? numericTemplate(candidate, convert);
           if (value === undefined || (allowZero && value === 0)) continue;
           context.report({
             node: candidate,

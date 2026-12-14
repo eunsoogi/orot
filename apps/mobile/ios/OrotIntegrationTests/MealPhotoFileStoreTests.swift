@@ -88,18 +88,23 @@ final class MealPhotoFileStoreTests: XCTestCase {
             try store.store(display: display, thumbnail: thumbnail, id: id)
             _ = try store.writeStamped(Data("Synthetic stamped bytes".utf8), id: id, key: "key")
         }
-        let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other).stamped.jpg"]
+        let stampedSuffix = MealPhotoFileStore.Variant.stamped.suffix
+        let legacySuffix = MealPhotoFileStore.Variant.legacyStamp.suffix
+        let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other)\(stampedSuffix)"]
         try store.stage(deleted)
         XCTAssertNil(try store.freshStampedFileURL(deleted, key: "key"))
         try store.restore(deleted)
         let stamped = try XCTUnwrap(store.freshStampedFileURL(deleted, key: "key"))
+        XCTAssertEqual(stamped.lastPathComponent, "\(deleted)\(stampedSuffix)")
         try assertMedicalDocumentCompleteProtection(stamped)
         XCTAssertEqual(try stamped.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
         XCTAssertEqual(try store.existingFileURL(deleted, .display).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, false)
         try store.stage(deleted)
         try store.commit(deleted)
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
-        try Data("leftover".utf8).write(to: root.appendingPathComponent("\(deleted).stamped.jpg"))
+        // Reconcile must remove both current and retired legacy stamped leftovers for deleted photos.
+        try Data("leftover".utf8).write(to: root.appendingPathComponent("\(deleted)\(stampedSuffix)"))
+        try Data("legacy-leftover".utf8).write(to: root.appendingPathComponent("\(deleted)\(legacySuffix)"))
         try store.reconcile(retainedIDs: [other])
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
         XCTAssertNotNil(try store.freshStampedFileURL(other, key: "key"))

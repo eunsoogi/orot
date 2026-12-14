@@ -2,9 +2,11 @@ import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { assertConversationNotCancelled } from '../storage/conversationArtifactCancellation';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
-import type {
-  SavedMedicalDocument,
-  SavedMedicalDocumentContext,
+import {
+  medicalDocumentPageCoverage,
+  type MedicalDocumentPageCoverage,
+  type SavedMedicalDocument,
+  type SavedMedicalDocumentContext,
 } from './medicalDocumentReportDisplay';
 
 /** A saved report source; record sources list the storage rows they were read from. */
@@ -30,6 +32,16 @@ const examDate = (value: unknown) =>
 
 const time = (value: string) => Date.parse(value);
 
+// Only stored positive integer page locators count. A text excerpt, missing
+// OCR page or original PDF page total is not a searchable page witness.
+const searchablePage = `CASE
+  WHEN json_extract(span.payload_json, '$.locator.kind') = 'document_range'
+   AND json_type(span.payload_json, '$.locator.pageNumber') = 'integer'
+   AND json_extract(span.payload_json, '$.locator.pageNumber')
+       BETWEEN 1 AND 9007199254740991
+  THEN json_extract(span.payload_json, '$.locator.pageNumber')
+  END`;
+
 /**
  * Save time only: fixes the name, exam date and page of every imported
  * document excerpt the report read, and which current documents it did not
@@ -52,7 +64,11 @@ export async function readMedicalDocumentReportContext(
   }
   const context: {
     citations: Record<string, SavedMedicalDocument & { page: number | null }>;
-    documents: (SavedMedicalDocument & { read: boolean; exam: number })[];
+    documents: (SavedMedicalDocument & {
+      read: boolean;
+      exam: number;
+      partial?: MedicalDocumentPageCoverage;
+    })[];
   } = { citations: {}, documents: [] };
   // Plain reads before the save transaction; the report's own write still
   // checks every source is current.
@@ -86,12 +102,21 @@ export async function readMedicalDocumentReportContext(
   const all = await database.execute(
     `SELECT json_extract(parent.payload_json, '$.title') AS title,
          json_extract(parent.payload_json, '$.effectiveAt') AS effective_at,
-         EXISTS (
-           SELECT 1 FROM ${STORAGE_TABLES.evidence_span.table} span
-           JOIN json_each(?) wanted ON wanted.value = span.id
+         admitted.parent_id IS NOT NULL AS read_by_report,
+         admitted.pages AS admitted_pages,
+         CASE WHEN admitted.pages > 0 THEN (
+           SELECT count(DISTINCT ${searchablePage})
+           FROM ${STORAGE_TABLES.evidence_span.table} span
            WHERE json_extract(span.payload_json, '$.sourceRecordId') = parent.id
-         ) AS read_by_report
+         ) END AS indexed_pages
        FROM ${STORAGE_TABLES.source_record.table} parent
+       LEFT JOIN (
+         SELECT json_extract(span.payload_json, '$.sourceRecordId') AS parent_id,
+           count(DISTINCT ${searchablePage}) AS pages
+         FROM ${STORAGE_TABLES.evidence_span.table} span
+         JOIN json_each(?) wanted ON wanted.value = span.id
+         GROUP BY parent_id
+       ) admitted ON admitted.parent_id = parent.id
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
        ORDER BY json_extract(parent.payload_json, '$.ingestedAt'), parent.id`,
     [JSON.stringify([...spans.keys()])],
@@ -104,6 +129,10 @@ export async function readMedicalDocumentReportContext(
       title,
       examDate: examDate(row.effective_at),
       read: row.read_by_report === 1,
+      partial: medicalDocumentPageCoverage(
+        row.admitted_pages,
+        row.indexed_pages,
+      ),
       exam:
         typeof row.effective_at === 'string'
           ? time(row.effective_at)
@@ -127,12 +156,18 @@ export async function readMedicalDocumentReportContext(
     title,
     examDate: date,
   });
+  const partlyRead = context.documents.flatMap(document =>
+    document.partial ? [{ ...strip(document), ...document.partial }] : [],
+  );
   const notices = [
     ...(notRead.length
       ? [{ reason: 'not_read' as const, documents: notRead.map(strip) }]
       : []),
     ...(outside.length
       ? [{ reason: 'outside_period' as const, documents: outside.map(strip) }]
+      : []),
+    ...(partlyRead.length
+      ? [{ reason: 'partially_read' as const, documents: partlyRead }]
       : []),
   ];
   // Always stored, even empty: a report without this field was saved
