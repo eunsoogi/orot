@@ -1,3 +1,4 @@
+import { useShareLayout } from './MealSharePreview';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { StoredMeal } from '@orot/storage';
 import { useRef } from 'react';
@@ -115,6 +116,8 @@ export function useDietHomeExport({
       selection.start(stored)
     );
   };
+  const busy = exporter.busy || deletion.busy;
+  const preview = useShareLayout(selecting ? selection.choices : [], busy);
   const onExport = () => {
     let retired = false;
     const isAdmitted = () =>
@@ -123,7 +126,7 @@ export function useDietHomeExport({
       admission.current &&
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
-    if (!selecting || !isAdmitted()) return;
+    if (!selecting || !isAdmitted() || !preview.ready) return;
     const subscribeOwner =
       actionCurrent && routeOwner
         ? (notify: () => void) =>
@@ -143,6 +146,8 @@ export function useDietHomeExport({
         },
         isAdmitted,
         subscribeOwner,
+        preview.readLayout,
+        preview.retryPreview,
       )
       .catch(() => undefined);
   };
@@ -154,7 +159,8 @@ export function useDietHomeExport({
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
-    exporting: exporter.busy,
+    previewReady: preview.ready,
+    exporting: busy,
     onExport,
     deleting: deletion.busy,
     canDelete:
@@ -188,7 +194,8 @@ export function useDietHomeExport({
         };
   return {
     selecting,
-    busy: exporter.busy || deletion.busy,
+    busy,
+    preview,
     preparing: selecting && exporter.preparing,
     rail,
     cardProps,

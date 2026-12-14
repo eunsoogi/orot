@@ -1,3 +1,4 @@
+import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
 import { t } from '../../i18n';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { ProviderModelChoiceRow } from './ProviderModelChoiceRow';
@@ -42,6 +43,14 @@ export default function ProviderSelectionOptionCard({
       key={`${option.provider.id}:${option.modelId}`}
       testID={`provider-option-${index}`}
       title={title}
+      // Presentation-only rows represent saved models absent from the live catalog, so capability badges are omitted.
+      photoSupport={
+        !presentationOnly && 'showPhotoSupport' in requirements
+          ? canDiscloseDirectPhoto(option)
+            ? t('modelSettings.photoSupported')
+            : t('modelSettings.calendarOnly')
+          : undefined
+      }
       detail={
         catalogModelLabel ||
         (presentationOnly && title === option.modelId) ||
