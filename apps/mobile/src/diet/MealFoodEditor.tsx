@@ -169,7 +169,7 @@ export function MealFoodEditor({
         >
           <DietEditorSheetSurface
             glassClose
-            glassBack={Boolean(panel && searchOpen)}
+            glassBack
             onCancel={() => {
               if (pending.current) return;
               if (panel && searchOpen) show(null);

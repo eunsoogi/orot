@@ -7,10 +7,28 @@ import {
 import { insertMeal, readMeal, runMigrations } from '@orot/storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { navigationText } from '../../i18n/navigation';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { manualMenuItem } from '../mealEdits';
 import { MealFoodEditor } from '../MealFoodEditor';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
+
+const mockBackSymbols = new Map<string, string>();
+jest.mock('../../navigation/NavigationGlassSurface', () => {
+  const actual = jest.requireActual('../../navigation/NavigationGlassSurface');
+  const { createElement } = jest.requireActual('react');
+  return {
+    ...actual,
+    NavigationGlassSurface: (props: {
+      actions: { testID?: string; systemImageName: string }[];
+    }) => {
+      for (const action of props.actions)
+        if (action.testID)
+          mockBackSymbols.set(action.testID, action.systemImageName);
+      return createElement(actual.NavigationGlassSurface, props);
+    },
+  };
+});
 
 jest.mock(
   'react-native-safe-area-context',
@@ -204,7 +222,7 @@ test('returning from direct nutrition retains the search query and filter withou
   await fireEvent.press(screen.getByRole('tab', { name: '내 음식' }));
   await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
   expect(screen.queryByTestId('diet-food-search-input')).not.toBeVisible();
-  await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
+  await pressFoodBack('diet-food-editor-back');
   expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
     '국수',
   );
@@ -212,4 +230,21 @@ test('returning from direct nutrition retains the search query and filter withou
   expect((await readMeal(connection.database, mealId))?.meal.menuItems).toEqual(
     [],
   );
+});
+async function pressFoodBack(id: string) {
+  expect(mockBackSymbols.get(id)).toBe('chevron.backward');
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: navigationText.back.accessibilityLabel,
+    }),
+  );
+}
+
+test('search root and standalone editing both return to the meal using Back', async () => {
+  await seedEditor([tea]);
+  await fireEvent.press(screen.getByTestId('diet-meal-food-search'));
+  await pressFoodBack('diet-food-search-close');
+  await openAmount('녹차 추출, 1인분, 2킬로칼로리');
+  await pressFoodBack('diet-food-editor-back');
+  expect(screen.getByTestId('diet-meal-food-search')).toBeVisible();
 });

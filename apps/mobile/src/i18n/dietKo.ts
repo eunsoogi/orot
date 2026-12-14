@@ -13,6 +13,7 @@ export const dietKo = {
   'diet.overview.estimated': '추정 포함',
 
   'diet.addPhoto': '사진 추가',
+  'diet.addPhotoHint': '카메라로 찍거나 앨범에서 사진을 골라요.',
   'diet.addPhotoLabel': '새 식단 사진 추가',
   'diet.takePhoto': '사진 찍기',
   'diet.pickFromAlbum': '앨범에서 고르기',
@@ -226,6 +227,7 @@ export const dietKo = {
   'diet.detail.removePhoto': '이 사진 빼기',
   'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',
+  'diet.detail.deleteHint': '확인 창을 연 뒤 이 식사 기록을 삭제해요.',
   'diet.detail.deleteConfirm': '이 식사 기록을 삭제할까요?',
   'diet.detail.deleteConfirmMessage':
     '사진도 함께 지워져요. 바로 다음 화면에서 되돌릴 수 있어요.',
