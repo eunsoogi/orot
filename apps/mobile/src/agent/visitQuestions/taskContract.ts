@@ -1,21 +1,21 @@
-import {
-  QUESTION_DECISION_RELEVANCE_REASON,
-  clarificationQuestionsForContext,
-  validateQuestionDecisionRelevance,
-} from './questionDecisionRelevance';
+import { QUESTION_DECISION_RELEVANCE_REASON } from './questionDecisionRelevance';
 import type { JsonValue, LanguageModelMessage } from '@orot/model-runtime';
 import { hasUnsupportedDateOrValue } from './questionFacts';
-import { reportVisitQuestionValidation } from './validationDiagnostics';
+import {
+  visitClarificationIds as clarificationIds,
+  validateVisitClarificationResult,
+  createVisitSelectionResultSchema,
+} from './clarificationSelection';
 import { asQuestionObject } from './questionShape';
 import {
   appointmentDateFromContext,
   hasUnsafeClinicalAdvice,
   UNSUPPORTED_QUESTION_FACTS_REASON,
-  validateVisitQuestionTaskResult,
 } from './taskValidation';
 import {
   visitQuestionResultSchema,
   visitQuestionSystemPrompt,
+  visitEvidenceLookupMessages,
 } from './taskPrompt';
 
 export {
@@ -111,7 +111,9 @@ export type VisitQuestionTaskValidation<TResult> =
 export function createVisitQuestionTaskResponder() {
   return {
     taskType: 'visit-question-recommendation',
-    taskVersion: '1',
+    taskVersion: '2',
+    allowPortableRevisionFinalization: true as const,
+    requiredEvidenceLookupMessages: visitEvidenceLookupMessages,
     // Full current evidence already appears in createMessages; avoid replaying it in tool results.
     nativeToolResultMode: 'evidence_references' as const,
     allowRankedLocalEvidence: true,
@@ -128,6 +130,7 @@ export function createVisitQuestionTaskResponder() {
     },
     systemPrompt: visitQuestionSystemPrompt,
     resultSchema: visitQuestionResultSchema,
+    createResultSchema: createVisitSelectionResultSchema,
     /** Streams only evidence-supported, clinically safe copy without exposing the evidence envelope. */
     projectStreamedText(rawOutput: string, input: VisitQuestionResponderInput) {
       let decoded: unknown;
@@ -182,7 +185,7 @@ export function createVisitQuestionTaskResponder() {
             `Available evidence: ${JSON.stringify(evidence)}`,
             `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
             `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
-            `App-owned clarification questions: ${JSON.stringify(clarificationQuestionsForContext(input))}`,
+            `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },
       ];
@@ -204,17 +207,17 @@ export function createVisitQuestionTaskResponder() {
       // Keep each measurement and unit from the same cited item; validation never converts units.
       // Unsafe copy and invalid citation bindings remain terminal; incomplete evidence may request safe wording.
       if (reason === 'An uncited clarification must use app-owned wording.')
-        return 'Rewrite the response. For each clarification, copy a distinct questionText and rationale pair exactly from the app-owned list in the user message, with no evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
+        return 'Rewrite the response. For each clarification, select a distinct offered clarificationId without prose or evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
       if (
         reason ===
         'Partial evidence requires both supported and clarification questions.'
       )
-        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarification questions copied exactly from the app-owned list. Do not assume missing personal information.';
+        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarifications selected by offered clarificationId. Do not assume missing personal information.';
       if (
         reason ===
         'Conflicting or absent evidence requires clarification-only questions.'
       )
-        return 'Rewrite with only useful clarification questions copied exactly from the app-owned list, without a minimum count; if none is useful, return needs_clarification. Do not assert or cite either side of a conflict; return an empty citations array.';
+        return 'Rewrite with only useful clarifications selected by offered clarificationId, without a minimum count; if none is useful, return needs_clarification. Do not assert or cite either side of a conflict; return an empty citations array.';
       if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
         return [
           'The previous questions failed exact date, value or unit validation against their cited evidence.',
@@ -234,13 +237,6 @@ export function createVisitQuestionTaskResponder() {
         'Use only facts supported by evidenceIds, preserve uncertainty and safety constraints, and return only the requested JSON.',
       ].join('\n');
     },
-    validateResult(value: JsonValue, input: VisitQuestionResponderInput) {
-      const result = validateQuestionDecisionRelevance(
-        validateVisitQuestionTaskResult(value, input),
-        input,
-      );
-      reportVisitQuestionValidation(result, input.evidence);
-      return result;
-    },
+    validateResult: validateVisitClarificationResult,
   };
 }

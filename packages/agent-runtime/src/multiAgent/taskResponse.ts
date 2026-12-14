@@ -19,6 +19,7 @@ import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
+import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
@@ -43,6 +44,33 @@ export async function consumeTaskModelResponse<TResult>(
           : completeState()),
       modelCalls: result.modelCalls,
     };
+  }
+  const staged = await prepareRevisionFinalization(context, state, request, input);
+  if (staged) {
+    if (!staged.outcome) return completeState();
+    if (staged.outcome.status !== 'response') return finishModelFailure(context, staged.outcome);
+    if (staged.outcome.response.toolCalls.length)
+      return (
+        (await consumeNativeToolCall(context, state, staged.outcome.response, true)) ??
+        completeState()
+      );
+    if (!(await isReadyToFinalize(staged.outcome.response, state))) {
+      stop(context, 'The finalization decision was invalid.', 'invalid_output');
+      return completeState();
+    }
+    const finalized = { ...state, modelCalls: state.modelCalls + 1 };
+    const observe = createTaskTextObserver(context, staged.finalInput);
+    if (observe) reportTaskStreamEvent(context, { type: 'started' });
+    const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);
+    const result = await consumeInitialOutcome(
+      context,
+      finalized,
+      answer,
+      staged.finalInput,
+      revised,
+      false,
+    );
+    return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
   if (onTaskText) {
@@ -82,11 +110,14 @@ async function consumeInitialOutcome<TResult>(
   outcome: ModelCallOutcome | undefined,
   input: TaskResponderInput,
   revised: boolean,
+  allowNativeTool = true,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
-  const toolCall = await consumeNativeToolCall(context, state, outcome.response);
-  if (toolCall) return toolCall;
+  if (allowNativeTool) {
+    const toolCall = await consumeNativeToolCall(context, state, outcome.response);
+    if (toolCall) return toolCall;
+  }
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
   const correctionInstruction = context.responseCorrectionInstruction;
   context.responseCorrectionInstruction = undefined;

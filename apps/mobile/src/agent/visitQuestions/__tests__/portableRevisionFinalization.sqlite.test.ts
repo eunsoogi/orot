@@ -1,0 +1,250 @@
+import {
+  providerSuccess,
+  type LanguageModelRequest,
+  type JsonValue,
+} from '@orot/model-runtime';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { runVisitQuestionWorkflow } from '../workflow';
+import {
+  periodWindow,
+  visitHealthFixture,
+} from '../testing/healthContextFixture';
+import { selectedOption } from '../testing/workflowFixtures';
+import { workflowOptions } from '../../../diseaseHypotheses/taskTestSupport';
+
+function complete(structuredOutput: JsonValue) {
+  return providerSuccess({
+    text: '',
+    structuredOutput,
+    toolCalls: [],
+    finishReason: 'complete',
+  });
+}
+
+function lookup(id: string, topic: string) {
+  return providerSuccess({
+    text: '',
+    toolCalls: [
+      {
+        id,
+        name: 'local-health-context',
+        arguments: {
+          topics: [topic],
+          period: { mode: 'explicit', window: periodWindow },
+        },
+      },
+    ],
+    finishReason: 'tool_calls',
+  });
+}
+test.each([
+  'ready',
+  'bad-decision',
+  'cancel',
+  'stale',
+  'next-lookup',
+  'known-small-context',
+  'correction',
+  'repeated-malformed',
+  'correction-over-budget',
+  'correction-stale',
+  'unoffered-final-tool',
+] as const)('Visit exercises exact portable phases: %s', async mode => {
+  const f = await visitHealthFixture();
+  const controller = new AbortController();
+  let retired = false;
+  let postAnswerChecks = 0;
+  const events: { status: string; toolName?: string }[] = [];
+  try {
+    const requests: LanguageModelRequest[] = [];
+    const { provider } = workflowOptions();
+    const selected = selectedOption(
+      {
+        ...provider,
+        id: APPLE_PROVIDER_ID,
+        capabilities: {
+          ...provider.capabilities,
+          ...(mode === 'known-small-context'
+            ? { contextWindowTokens: 7000 }
+            : {}),
+          toolCalling: true,
+          structuredOutput: true,
+          requestControls: ['maxOutputTokens'],
+        },
+        generate: async (request, options) => {
+          expect(options?.analysisContextWindow).toBeUndefined();
+          expect(request.maxOutputTokens).toBe(1024);
+          requests.push(request);
+          if (requests.length === 1) {
+            expect(request.toolChoice).toBe('required');
+            expect(request.tools).toHaveLength(3);
+            expect(request.responseFormat).toBeUndefined();
+            expect(
+              request.messages.some(
+                m =>
+                  m.role === 'user' &&
+                  typeof m.content === 'string' &&
+                  m.content.includes('appointmentContext'),
+              ),
+            ).toBe(true);
+            return lookup('period', 'measurements');
+          }
+          if (
+            request.responseFormat?.name === 'revision_finalization_decision'
+          ) {
+            expect(request.tools).toHaveLength(3);
+            expect(
+              request.messages.some(
+                message =>
+                  message.role === 'tool' && message.toolCallId === 'period',
+              ),
+            ).toBe(true);
+            if (mode === 'cancel') controller.abort();
+            if (mode === 'stale') retired = true;
+            if (mode === 'bad-decision')
+              return complete({
+                decision: 'ready_to_finalize',
+                extra: 'unknown',
+              });
+            if (mode === 'next-lookup' && requests.length === 2)
+              return lookup('second-period', 'sleep');
+            return complete({ decision: 'ready_to_finalize' });
+          }
+          expect(request.tools).toBeUndefined();
+          expect(
+            request.messages.some(message => message.role === 'tool'),
+          ).toBe(false);
+          if (mode === 'unoffered-final-tool')
+            return lookup('unoffered', 'sleep');
+          if (
+            (requests.length === 3 && mode.startsWith('correction')) ||
+            mode === 'repeated-malformed'
+          ) {
+            return complete({
+              type: 'result',
+              citations: null,
+              ...(mode === 'correction-over-budget'
+                ? { value: '!'.repeat(900) }
+                : {}),
+            });
+          }
+          if (requests.length === 4)
+            expect(
+              request.messages.some(
+                message =>
+                  message.role === 'user' &&
+                  typeof message.content === 'string' &&
+                  message.content.includes('citations as an array'),
+              ),
+            ).toBe(true);
+          const raw = request.messages.find(
+            message =>
+              message.role === 'user' &&
+              typeof message.content === 'string' &&
+              message.content.includes('Available evidence:'),
+          );
+          if (raw?.role !== 'user' || typeof raw.content !== 'string')
+            throw Error('Missing current evidence');
+          const ev = JSON.parse(
+            raw.content
+              .split('\n')
+              .find(line => line.startsWith('Available evidence: '))!
+              .slice('Available evidence: '.length),
+          );
+          const eid = ev[0].evidenceId;
+          return complete({
+            type: 'result',
+            value: {
+              status: 'suggestions',
+              questions: [
+                {
+                  kind: 'confirmed_fact',
+                  questionText:
+                    '심박수 기록을 바탕으로 향후 경과를 어떻게 살펴볼까요?',
+                  rationale:
+                    '관찰된 심박수 기록을 진료에서 함께 살펴보기 위해서예요.',
+                  priority: 'routine',
+                  evidenceIds: [eid],
+                },
+                {
+                  kind: 'clarification',
+                  clarificationId: 'careOptions',
+                  priority: 'routine',
+                },
+              ],
+            },
+            citations: [eid],
+          });
+        },
+      },
+      'on-device',
+    );
+    const result = await runVisitQuestionWorkflow({
+      prepared: {
+        ...f.prepared,
+        revalidateEvidence: async (...args) => {
+          if (
+            mode === 'correction-stale' &&
+            requests.length === 3 &&
+            ++postAnswerChecks > 1
+          )
+            return false;
+          return !retired && (await f.prepared.revalidateEvidence(...args));
+        },
+      },
+      selection: selected.selection,
+      signal: controller.signal,
+      providerOptions: [selected.option],
+      observer: { onToolEvent: event => events.push(event) },
+    });
+    if (mode === 'ready' || mode === 'correction') {
+      expect(requests).toHaveLength(mode === 'ready' ? 3 : 4);
+      if (result.status !== 'ready')
+        throw new Error('Expected scoped questions');
+      expect(result.questions).toHaveLength(2);
+      expect(
+        result.questions.some(
+          question =>
+            question.kind === 'confirmed_fact' &&
+            question.citations.length === 1,
+        ),
+      ).toBe(true);
+    } else if (mode === 'next-lookup') {
+      expect(requests).toHaveLength(2);
+      expect(result.status).toBe('budget_exceeded');
+      expect(events.filter(e => e.status === 'completed')).toHaveLength(2);
+    } else if (
+      mode === 'correction-over-budget' ||
+      mode === 'correction-stale'
+    ) {
+      expect(requests).toHaveLength(3);
+      expect(result.status).toBe(
+        mode === 'correction-over-budget'
+          ? 'budget_exceeded'
+          : 'refresh_required',
+      );
+      if (mode === 'correction-stale') expect(postAnswerChecks).toBe(2);
+    } else if (
+      mode === 'unoffered-final-tool' ||
+      mode === 'repeated-malformed'
+    ) {
+      expect(requests).toHaveLength(mode === 'repeated-malformed' ? 4 : 3);
+      expect(result.status).toBe('rejected_output');
+      expect(events.filter(e => e.status === 'completed')).toHaveLength(1);
+    } else if (mode === 'known-small-context') {
+      expect(requests).toHaveLength(1);
+      expect(result.status).toBe('budget_exceeded');
+    } else {
+      expect(requests).toHaveLength(2);
+      expect(result.status).toBe(
+        mode === 'cancel'
+          ? 'cancelled'
+          : mode === 'stale'
+            ? 'refresh_required'
+            : 'rejected_output',
+      );
+    }
+  } finally {
+    f.close();
+  }
+});

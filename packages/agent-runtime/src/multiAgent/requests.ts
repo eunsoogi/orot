@@ -102,13 +102,18 @@ export async function buildTaskRequest<TResult>(
         : formattedMessages;
     if (!bodyMessages || !bodyMessages.some((message) => message.role === 'user'))
       return { status: 'invalid' };
+    const compact = budget.contextProfile === 'analysis_8k';
     const systemPrompt = [
       contract.systemPrompt,
-      'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',
+      compact
+        ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
+        : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',
       nativeResearch
         ? 'Call an available tool when a specific missing fact prevents a supported result.'
         : 'Use type=request_evidence only if the task permits more research and a specific missing fact prevents a supported result.',
-      'Preserve task-defined uncertainty and clarification outcomes. Do not request evidence merely because a result is uncertain.',
+      compact
+        ? 'Preserve task uncertainty or clarification. Uncertainty alone does not warrant another read.'
+        : 'Preserve task-defined uncertainty and clarification outcomes. Do not request evidence merely because a result is uncertain.',
       ...(contract.isEvidenceIndependentResult
         ? [
             'A task-defined non-factual conversation response needs no evidence or tool call. Substantive factual claims still require supporting evidence.',
@@ -116,11 +121,17 @@ export async function buildTaskRequest<TResult>(
         : []),
       ...(effectiveInput.research
         ? [
-            'Candidate tools remain subject to their adapter scope and consent checks. Planning capacity is not permission; an external search must be covered by the user-approved destination, purpose and data scope.',
-            nativeResearch
-              ? 'Empty initial evidence is not a completed search. Obtain missing facts through the supplied tools before answering.'
-              : 'Empty initial evidence does not mean a search returned no results. When the task permits research and supporting facts are missing, use type=request_evidence if canRequestEvidence is true instead of claiming a search failed or returning an unsupported answer.',
-            'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
+            compact
+              ? 'Tools require their own scope and consent; external reads need the approved destination, purpose and data scope.'
+              : 'Candidate tools remain subject to their adapter scope and consent checks. Planning capacity is not permission; an external search must be covered by the user-approved destination, purpose and data scope.',
+            compact
+              ? 'No initial evidence does not mean that search ran or found no records.'
+              : nativeResearch
+                ? 'Empty initial evidence is not a completed search. Obtain missing facts through the supplied tools before answering.'
+                : 'Empty initial evidence does not mean a search returned no results. When the task permits research and supporting facts are missing, use type=request_evidence if canRequestEvidence is true instead of claiming a search failed or returning an unsupported answer.',
+            compact
+              ? 'When canRequestEvidence is false, do not search again. Never invent evidence.'
+              : 'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
             // Keep stable policy before turn-varying context for exact-prefix reuse.
             `Research planning capacity for this response: ${JSON.stringify(effectiveInput.research)}`,
           ]

@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+import { deferBoundSymptomDescriptions } from './healthSummarySymptomSelectorPrompt';
 import type {
   EvidenceSearchTool,
   TaskResponderInput,
@@ -39,6 +41,16 @@ export function localOnlyHealthSummaryTask(
   return withSummaryHealthPromptWitness(
     {
       ...original,
+      createMessages(input: TaskResponderInput) {
+        const messages = original.createMessages(input);
+        if (input.request !== t('conversationIntent.healthSummary'))
+          return messages;
+        return deferBoundSymptomDescriptions(
+          messages,
+          input,
+          original.createResultSchema(input),
+        );
+      },
       createResultSchema(input: TaskResponderInput) {
         const schema = original.createResultSchema(input);
         if (canProveSummarySymptomCoverage(input.evidence.items)) return schema;
