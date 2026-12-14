@@ -206,6 +206,9 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         // An already-published atomic receipt wins over a later cancellation.
         let received = hooks.hasPublishedReceivedBytes(active.review)
         hooks.display(received ? .received : .noReceipt)
+        if !received {
+            hooks.setStatus(String(localized: "Download canceled. To try again, start a new download."))
+        }
     }
 }
 
