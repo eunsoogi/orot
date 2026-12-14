@@ -1,6 +1,6 @@
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
-import { NativeModules, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { t } from '../i18n';
 import { settingsListSurface } from './settingsListColors';
@@ -12,6 +12,7 @@ import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
 import { appSpacing } from '../layout/appSpacing';
+import { readNativeAppVersion } from '../native/appMetadata';
 
 interface SettingsRouteProps {
   readonly selectedProvider: string;
@@ -46,9 +47,7 @@ export function SettingsRoute({
     revision: 0,
     inputRevision: 0,
   });
-  const version = (
-    NativeModules.OrotAppMetadata as { version?: string } | undefined
-  )?.version;
+  const version = readNativeAppVersion();
   return (
     <View style={styles.container}>
       <AdaptiveColumns

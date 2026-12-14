@@ -1,16 +1,9 @@
-import { NativeModules } from 'react-native';
+import { optionalSettingsManagerModule } from '../native/settingsManagerModule';
 import { formatStorageOpenDiagnostic } from './storageDiagnostics';
 
 /** The storage diagnostics opt-in shared by startup failure probes. */
 export function shouldLogStorageDiagnostics(): boolean {
-  const settingsManager = (
-    NativeModules as unknown as {
-      SettingsManager?: {
-        settings?: Record<string, unknown>;
-        getConstants?: () => { settings?: Record<string, unknown> };
-      };
-    }
-  ).SettingsManager;
+  const settingsManager = optionalSettingsManagerModule();
   const settings =
     settingsManager?.settings ?? settingsManager?.getConstants?.().settings;
   return settings?.OROT_STORAGE_DIAGNOSTICS === 'enabled';

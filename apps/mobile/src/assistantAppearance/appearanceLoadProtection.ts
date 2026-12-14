@@ -1,5 +1,6 @@
+import { optionalConversationExecutionModule } from '../ragConversation/conversationExecutionNativeModule';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { AppState, NativeEventEmitter } from 'react-native';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { isOverviewKeychainTemporarilyLocked } from '../storage/overviewKeychainReadiness';
 
@@ -35,7 +36,7 @@ function subscribeProtection(
 ) {
   // Positive and negative protected-data notifications both arrive on the
   // existing execution channel; it never grants database access by itself.
-  const module = NativeModules.ConversationExecutionModule;
+  const module = optionalConversationExecutionModule();
   if (!witness || !module) return () => {};
   const subscription = new NativeEventEmitter(module).addListener(
     'ConversationExecutionChanged',

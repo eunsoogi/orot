@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalConversationExecutionModule } from '../ragConversation/conversationExecutionNativeModule';
 import type { ConversationExecutionAdapter } from '../ragConversation/conversationExecutionLease';
 
 const nativeGeneration = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
@@ -16,8 +16,7 @@ export function bindLocalEncounterProtection(
 
 /** Bind the native protection witness without creating a Text execution adapter. */
 export function bindLocalProtectedDataGeneration() {
-  const owner = NativeModules.ConversationExecutionModule as
-    { encounterProtectedDataGeneration?: () => Promise<unknown> } | undefined;
+  const owner = optionalConversationExecutionModule();
   if (typeof owner?.encounterProtectedDataGeneration !== 'function')
     return null;
   const read = owner.encounterProtectedDataGeneration.bind(owner);
@@ -28,7 +27,7 @@ export function bindLocalProtectedDataGeneration() {
     try {
       const sample = await read();
       if (
-        NativeModules.ConversationExecutionModule === owner &&
+        optionalConversationExecutionModule() === owner &&
         typeof sample === 'string' &&
         nativeGeneration.test(sample) &&
         (generation === undefined || generation === sample) &&
