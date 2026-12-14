@@ -88,9 +88,15 @@ enum HealthKitBoundary {
         }
     }
 
-    static func snapshot(_ sample: HKSample) throws -> [String: Any] {
+    /// Creates a per-page ISO-8601 formatter; instances are not shared across threads.
+    static func makeISO8601Formatter() -> ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }
+
+    /// Serializes one HealthKit sample with a page-local formatter to avoid per-sample allocation.
+    static func snapshot(_ sample: HKSample, formatter: ISO8601DateFormatter = makeISO8601Formatter()) throws -> [String: Any] {
         var result: [String: Any] = [
             "id": sample.uuid.uuidString,
             "typeIdentifier": sample.sampleType.identifier,
@@ -106,19 +112,10 @@ enum HealthKitBoundary {
             result["sourceProductType"] = productType
         }
         if let device = sample.device {
-            var deviceSnapshot: [String: String] = [:]
-            if let value = device.manufacturer {
-                deviceSnapshot["manufacturer"] = value
-            }
-            if let value = device.model {
-                deviceSnapshot["model"] = value
-            }
-            if let value = device.hardwareVersion {
-                deviceSnapshot["hardwareVersion"] = value
-            }
-            if let value = device.softwareVersion {
-                deviceSnapshot["softwareVersion"] = value
-            }
+            let deviceSnapshot = [
+                "manufacturer": device.manufacturer, "model": device.model,
+                "hardwareVersion": device.hardwareVersion, "softwareVersion": device.softwareVersion,
+            ].compactMapValues { $0 }
             if !deviceSnapshot.isEmpty {
                 result["device"] = deviceSnapshot
             }
@@ -142,7 +139,7 @@ enum HealthKitBoundary {
             result["categoryValue"] = category.value
         }
         if let correlation = sample as? HKCorrelation {
-            result["components"] = try correlation.objects.map(Self.snapshot)
+            result["components"] = try correlation.objects.map { try Self.snapshot($0, formatter: formatter) }
         }
         if #available(iOS 26.0, *), let dose = sample as? HKMedicationDoseEvent {
             result["medicationConceptIdentifier"] = try Self.encodedIdentifier(dose.medicationConceptIdentifier)
@@ -184,16 +181,21 @@ enum HealthKitBoundary {
         }
     }
 
+    // Reuse immutable HKUnit values across samples.
+    private static let beatsPerMinuteUnit = HKUnit.count().unitDivided(by: .minute())
+    private static let countUnit = HKUnit.count()
+    private static let kilogramUnit = HKUnit.gramUnit(with: .kilo)
+    private static let millimeterOfMercuryUnit = HKUnit.millimeterOfMercury()
+
     private static func unit(for identifier: String) -> HKUnit {
         switch identifier {
         case HKQuantityTypeIdentifier.heartRate.rawValue, HKQuantityTypeIdentifier.restingHeartRate.rawValue,
-             HKQuantityTypeIdentifier.walkingHeartRateAverage.rawValue:
-            HKUnit.count().unitDivided(by: .minute())
-        case HKQuantityTypeIdentifier.stepCount.rawValue: .count()
-        case HKQuantityTypeIdentifier.bodyMass.rawValue: .gramUnit(with: .kilo)
-        case HKQuantityTypeIdentifier.bloodPressureSystolic.rawValue, HKQuantityTypeIdentifier.bloodPressureDiastolic.rawValue:
-            .millimeterOfMercury()
-        default: .count()
+             HKQuantityTypeIdentifier.walkingHeartRateAverage.rawValue: beatsPerMinuteUnit
+        case HKQuantityTypeIdentifier.stepCount.rawValue: countUnit
+        case HKQuantityTypeIdentifier.bodyMass.rawValue: kilogramUnit
+        case HKQuantityTypeIdentifier.bloodPressureSystolic.rawValue,
+             HKQuantityTypeIdentifier.bloodPressureDiastolic.rawValue: millimeterOfMercuryUnit
+        default: countUnit
         }
     }
 
