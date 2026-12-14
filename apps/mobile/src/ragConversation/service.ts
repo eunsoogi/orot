@@ -137,6 +137,7 @@ export async function runRagConversationTurn(
         context,
         task: withCanonicalHealthPromptWitness(
           bindPossibilityClinicalRelevance(
+            freshConversationTask,
             options.resolveLocalEvidenceIdentity,
           ),
           options.proveCanonicalHealthPromptEvidence,
