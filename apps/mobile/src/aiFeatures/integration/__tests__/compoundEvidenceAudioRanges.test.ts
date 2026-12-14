@@ -25,7 +25,7 @@ test('a grouped audio member keeps its original identity and locator', () => {
   expect(compoundEvidenceReferences(compound(audio.locator))).toEqual([audio]);
 });
 
-test.each([
+const unsupportedLocators: readonly EvidenceReference['locator'][] = [
   { kind: 'audio_time_range', startMs: 0, endMs: 0 },
   { kind: 'audio_time_range', startMs: 12, endMs: 4 },
   { kind: 'audio_time_range', startMs: -1, endMs: 4 },
@@ -34,6 +34,11 @@ test.each([
   { kind: 'audio_time_range', startMs: 0 },
   { kind: 'audio_time_range', startMs: 0, endMs: 4, unexpected: true },
   { kind: 'document_range', startOffset: 0, endOffset: 4, pageNumber: 1 },
-] as const)('rejects unsupported group locator %p', locator => {
-  expect(compoundEvidenceReferences(compound(locator))).toBeUndefined();
-});
+];
+
+test.each(unsupportedLocators)(
+  'rejects unsupported group locator %p',
+  locator => {
+    expect(compoundEvidenceReferences(compound(locator))).toBeUndefined();
+  },
+);
