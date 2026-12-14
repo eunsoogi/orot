@@ -129,7 +129,7 @@ export async function readManualHistoryEvidenceLanes(
     };
   }
   const statements = queries.map(
-    ({ sql }, index) => `SELECT ${1 << index} AS membership, bounded.id FROM (${sql}) bounded`,
+    ({ sql }, index) => `SELECT ${2 ** index} AS membership, bounded.id FROM (${sql}) bounded`,
   );
   // Bound each independently ranked lane first, then hydrate each selected
   // identity once in this same statement. The membership mask retains
@@ -150,12 +150,14 @@ export async function readManualHistoryEvidenceLanes(
       typeof membership !== 'number' ||
       !Number.isInteger(membership) ||
       membership < 1 ||
-      membership >= 1 << lanes.length
+      membership >= 2 ** lanes.length
     ) {
       throw new Error('Invalid manual history evidence lane.');
     }
     const evidence = toManualHistoryEvidence(decodeManualHistoryRow(values));
-    for (const [index, lane] of lanes.entries()) if (membership & (1 << index)) lane.push(evidence);
+    // A lane is present when its position in the summed binary mask is odd.
+    for (const [index, lane] of lanes.entries())
+      if (Math.floor(membership / 2 ** index) % 2 === 1) lane.push(evidence);
   }
   const [recent, ...matching] = lanes;
   return { recent: recent!, matching };
