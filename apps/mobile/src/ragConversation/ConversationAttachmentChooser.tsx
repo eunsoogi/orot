@@ -40,6 +40,8 @@ export function ConversationAttachmentChooser({
   pick: () => Promise<void>;
 }) {
   const references = useContext(ConversationReferenceActions);
+  const referencesRef = useRef(references);
+  referencesRef.current = references;
   const input = useRef<ComposerInputInstance>(null);
   const owner = store.directPhotoDrafts;
   const active = useRef<{
@@ -101,13 +103,14 @@ export function ConversationAttachmentChooser({
     let openedReference = false;
     try {
       if (current() && photoAvailable && outcome === 'photos') await pick();
+      const liveReferences = referencesRef.current;
       if (
         current() &&
-        references &&
+        liveReferences &&
         (outcome === 'recordings' || outcome === 'materials')
       ) {
         openedReference = true;
-        references[outcome]();
+        liveReferences[outcome]();
       }
     } finally {
       if (active.current?.choice === sheet) {

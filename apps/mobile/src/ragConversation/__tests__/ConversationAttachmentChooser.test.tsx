@@ -196,7 +196,8 @@ test('restores focus if a chosen reference source becomes unavailable before dis
     await fireEvent.press(
       screen.getByRole('button', { name: '첨부 항목 선택' }),
     );
-    await screen.findByTestId('conversation-attachment-sheet');
+    const sheet = await screen.findByTestId('conversation-attachment-sheet');
+    const dismiss = sheet.props.onDismiss;
     await fireEvent.press(screen.getByRole('button', { name: '녹음' }));
     await view.rerender(
       <ConversationReferenceActions.Provider value={null}>
@@ -205,8 +206,6 @@ test('restores focus if a chosen reference source becomes unavailable before dis
         </AttachmentChooserEnabled.Provider>
       </ConversationReferenceActions.Provider>,
     );
-    const dismiss = screen.getByTestId('conversation-attachment-sheet').props
-      .onDismiss;
     await act(async () => {
       await dismiss();
     });
