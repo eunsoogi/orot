@@ -5,6 +5,8 @@ import {
 } from '@orot/model-runtime';
 import type {
   ApiHttpTransport,
+  ApiHttpStreamTransport,
+  ApiModelSummary,
   ApiKeyProviderDescriptor,
 } from './apiKeyProviderTypes';
 import {
@@ -13,15 +15,19 @@ import {
   providerErrorFor,
 } from './apiKeyHttp';
 import { hasNonTextInput } from './wireJson';
+import { bindApiPhoto, apiPublicSearch } from './apiKeyMedia';
+import { streamApiKeyResponse } from './apiKeyStreamResponse';
 import { checkResponseSchemas } from './responseSchemaCheck';
 
 export interface ApiKeyProviderOptions {
   readonly descriptor: ApiKeyProviderDescriptor;
   readonly modelId: string;
+  readonly catalogModel?: ApiModelSummary;
   readonly modelDisplayName: string;
   /** Returns the current key for one request, or `null` after disconnect or change. */
   readonly requestKey: () => Promise<string | null>;
   readonly transport?: ApiHttpTransport;
+  readonly streamTransport?: ApiHttpStreamTransport;
 }
 
 /** The shared API-key language model. Vendor differences live only in the descriptor's
@@ -37,11 +43,21 @@ export function createApiKeyLanguageModelProvider(
   const unsupported = (message: string) =>
     providerFailure({ code: 'unsupported_input', message, retryable: false });
 
-  return {
+  const model =
+    options.catalogModel?.id === modelId ? options.catalogModel : undefined;
+  const provider: LanguageModelProvider = {
     kind: 'language-model',
+    ...(model?.publicSearch && descriptor.wire.search
+      ? { searchPublicWeb: apiPublicSearch(options, descriptor.wire.search) }
+      : {}),
     id: descriptor.id,
     displayName: `${options.modelDisplayName} (${descriptor.displayName})`,
     capabilities: descriptor.capabilities,
+    // The registry controls rollout independently of wire support. A disabled
+    // descriptor must not expose a stream to callers probing by method presence.
+    ...(descriptor.capabilities.streaming && descriptor.wire.stream
+      ? { stream: streamApiKeyResponse(options, descriptor.wire.stream) }
+      : {}),
     async generate(request: LanguageModelRequest, execution) {
       // Images and audio are outside this connection's capabilities and consent text.
       if (hasNonTextInput(request.messages))
@@ -78,4 +94,7 @@ export function createApiKeyLanguageModelProvider(
       );
     },
   };
+  if (model?.directPhoto && descriptor.wire.photoRequest)
+    bindApiPhoto(provider, options, descriptor.wire.photoRequest);
+  return provider;
 }

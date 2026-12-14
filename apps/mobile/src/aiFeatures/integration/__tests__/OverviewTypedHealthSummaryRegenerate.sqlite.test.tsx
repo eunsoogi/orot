@@ -52,7 +52,6 @@ const ordinaryAnswer = '저장된 건강 기록을 기간별로 확인해요.';
 const finding = '심박수 기록에서 확인한 합성 요약이에요.';
 const card = 'health-summary-card';
 
-/** Only the At a Glance root's own Health Summary widget is mounted. */
 function GlanceTemplates() {
   return <>{useOverviewOwnedTemplates().summary}</>;
 }
@@ -65,9 +64,6 @@ async function submit(prompt: string) {
   await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
-/** The At a Glance composer and its Health Summary widget button must reach
- * the same summary workflow once, render one card, and save one Summary that
- * reopens from storage. A model-chosen ordinary request stays ordinary. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
     (['typed', 'widget'] as const).map(method => [adapter, method] as const),
@@ -88,12 +84,11 @@ test.each(
     options.onValidatedEvidence?.([]);
     return { status: 'answer', answer: ordinaryAnswer, citations: [] };
   });
-  // The synthetic workflow reads the admitted period through the real bound
-  // tool and cites it; provider, tools and persistence stay production code.
+  // Use the bound tool and resolve its protected alias to the expected topic.
   const diseaseRunner = jest.fn<
     ReturnType<typeof runDiseaseHypothesisAnalysis>,
     Parameters<typeof runDiseaseHypothesisAnalysis>
-  >(async (options, _inventory, invocation) => {
+  >(async (options, _inventory, invocation, resolve) => {
     const batch = await options.tools[0]!.search({
       operationRunId: 'summary',
       operationKey: 'read',
@@ -103,9 +98,19 @@ test.each(
       maxPayloadBytes: 20480,
       signal: invocation!.signal!,
     });
-    if ('status' in batch || !batch.items[0])
-      throw new Error('Missing synthetic period');
-    const item = batch.items[0];
+    const item =
+      'items' in batch
+        ? batch.items.find(candidate => {
+            const locator = resolve?.(candidate)?.locator;
+            return (
+              locator != null &&
+              typeof locator === 'object' &&
+              'topic' in locator &&
+              locator.topic === 'measurements'
+            );
+          })
+        : undefined;
+    if (!item) throw new Error('Missing synthetic measurement period');
     const value = {
       presentation: 'symptom_summary',
       hypotheses: [
@@ -194,7 +199,6 @@ test.each(
     expect(screen.queryByTestId(card)).toBeNull();
     await openAnalysis();
     expect(diseaseRunner).not.toHaveBeenCalled();
-    // The saved-read path is wired: the empty widget offers its action.
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     expect(
       screen.queryByText('저장한 건강 기록 요약을 불러오지 못했어요.'),
@@ -207,7 +211,6 @@ test.each(
     await expectCard();
     expect(transport.proposals).toEqual(method === 'typed' ? [regenerate] : []);
     expect(diseaseRunner).toHaveBeenCalledTimes(1);
-    // The typed text reaches the same workflow as the widget's own request.
     expect(diseaseRunner.mock.calls[0]![0].request).toBe(
       method === 'typed'
         ? regenerate
@@ -223,7 +226,6 @@ test.each(
     const saved = await summaries.list();
     expect(saved).toHaveLength(1);
 
-    // Asking about the widget is an ordinary question, not a new Summary.
     await closeAnalysis();
     await submit(aboutWidget);
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
@@ -231,7 +233,6 @@ test.each(
     expect(transport.proposals.at(-1)).toBe(aboutWidget);
     expect(diseaseRunner).toHaveBeenCalledTimes(1);
 
-    // The saved Summary reopens from storage in the widget, without a new run.
     await feature.reopen();
     await expectOverviewSavedReportDate('health-summary', saved[0]?.createdAt);
 

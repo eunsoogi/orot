@@ -105,6 +105,7 @@ export function EncounterReviewActions({
       <RecordingDetailActionMenu
         id="recording-analysis-menu"
         label={t('recording.detail.analysisActions')}
+        accessibilityHint={t('recording.detail.analysisActionsHint')}
         icon="sparkles"
         sourceId={menu.sourceId}
         active

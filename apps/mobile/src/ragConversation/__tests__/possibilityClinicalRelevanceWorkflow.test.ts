@@ -1,59 +1,19 @@
-import { setup } from '../testSupport/possibilityEvidenceWorkflow';
+import {
+  administrative,
+  intake,
+  metadata,
+  setup,
+  symptom,
+} from '../testSupport/possibilityEvidenceWorkflow';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 import type { EvidenceItem } from '@orot/agent-runtime';
-import { t } from '../../i18n';
+import { formatDate, t } from '../../i18n';
 import {
   answer,
   input,
   record,
 } from '../testSupport/structuredPossibilityReportFixture';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
-
-const metadata: EvidenceItem = {
-  ...record,
-  evidenceId: 'synthetic-admin',
-  locator: {
-    kind: 'local_record',
-    recordKind: 'medication_definition',
-    recordId: 'synthetic-admin',
-  },
-  content:
-    'medication_definition: {"displayText":"Synthetic item","hasSchedule":true}',
-};
-const symptom: EvidenceItem = {
-  ...record,
-  evidenceId: 'synthetic-symptom',
-  locator: {
-    kind: 'local_record',
-    recordKind: 'symptom_entry',
-    recordId: 'synthetic-symptom',
-  },
-  content: 'symptom_entry: {"description":"합성 증상이 있었어요."}',
-};
-const intake: EvidenceItem = {
-  ...record,
-  evidenceId: 'synthetic-intake',
-  locator: {
-    kind: 'local_record',
-    recordKind: 'dose_event',
-    recordId: 'synthetic-intake',
-  },
-  content:
-    'dose_event: {"eventKind":"observed","observationStatus":"taken","scheduledAt":"2026-10-01T08:00:00Z"}',
-};
-const administrative = {
-  ...answer,
-  evidence: '등록된 복용 일정이 질병 가능성을 뒷받침해요.',
-  nextSteps: '앱에 표시된 복용 일정을 더 수집하세요.',
-};
 
 const reminder: EvidenceItem = {
   ...intake,
@@ -154,10 +114,12 @@ test('v70 checkpoints do not adopt v71 output instructions or reclassify saved m
   expect(legacy?.citationsCoverResult).toBeUndefined();
 });
 
+const uniqueSymptom = { ...symptom, sourceId: 'synthetic-unique-symptom' };
+
 test('a typed dose page with actual intake remains eligible despite a reminder on the same page', async () => {
   const page = dosePage('snoozed', 'taken');
   const f = setup(
-    [symptom, page, metadata],
+    [uniqueSymptom, page, metadata],
     [symptom.evidenceId, page.evidenceId],
   );
   expect(await f.result).toMatchObject({
@@ -172,7 +134,6 @@ test('a typed dose page with actual intake remains eligible despite a reminder o
 
 // A registered ID of "record" also redacts the "records" key. Keep that
 // synthetic collision separate from intact projections with a unique ID.
-const uniqueSymptom = { ...symptom, sourceId: 'synthetic-unique-symptom' };
 const reminders = dosePage('snoozed', 'not_logged');
 const mixed = dosePage('snoozed', 'taken');
 const unsupported = '등록된 일정에 따라 오전 8시에 약을 복용했어요.';
@@ -205,17 +166,30 @@ test.each<[string, EvidenceItem[], EvidenceItem, string]>([
 test.each([
   '오전 8시에 약을 복용했어요.',
   '오전 7시는 예약 시각이며 오전 8시에 약을 복용했어요.',
-])('preserves the actual event time: %s', async explanations => {
+  '복약 달력의 예약 간격이 질환의 가능성을 보여 줘요.',
+])('projects only the exact observed event time: %s', async explanations => {
   const f = setup([uniqueSymptom, mixed], [mixed.evidenceId], {
     ...answer,
     explanations,
   });
   expect(await f.result).toMatchObject({
     status: 'answer',
-    answer: expect.stringContaining(explanations),
+    answer: expect.stringContaining(
+      t('ragConversation.possibilityBoundIntake') +
+        ' (' +
+        formatDate(new Date('2026-10-01T08:00:00Z'), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: 'UTC',
+        }) +
+        ')',
+    ),
     citations: [
       expect.objectContaining({ evidenceId: f.items[1]!.evidenceId }),
     ],
+  });
+  expect(await f.result).not.toMatchObject({
+    answer: expect.stringMatching(/예약|복약 달력|오전 7시/u),
   });
 });
 
@@ -223,7 +197,9 @@ test('a symptom report without an intake assertion still keeps its citation', as
   const f = setup([symptom, metadata], [symptom.evidenceId]);
   expect(await f.result).toMatchObject({
     status: 'answer',
-    answer: expect.stringContaining(answer.explanations),
+    answer: expect.stringContaining(
+      '사용자가 기록한 증상: “합성 증상이 있었어요.”',
+    ),
     citations: [
       expect.objectContaining({ evidenceId: f.items[0]!.evidenceId }),
     ],

@@ -10,7 +10,12 @@ import { selectDailyAppleProvider } from '../testSupport/dailyReadAppleProvider'
 import { createDailyReportFeature } from '../dailyReportFeature';
 import { interactiveDailyMode } from '../dailyLinkConsent';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-import { linkCalls, prepareLinkedRows } from '../testSupport/dailyLinkedRows';
+import {
+  linkCalls,
+  linkedWorkoutId,
+  prepareLinkedRows,
+  seedLinkedWorkout,
+} from '../testSupport/dailyLinkedRows';
 import {
   reportObservation,
   reportRequest,
@@ -35,6 +40,8 @@ test.each([
   try {
     const { database } = db;
     const { memory } = await prepareLinkedRows(database);
+    const declined = modeCase === 'deny' || modeCase === 'ask-error';
+    if (declined) await seedLinkedWorkout(database);
     const stage = jest.fn(async () => true);
     if (modeCase === 'save-error') {
       jest
@@ -83,28 +90,40 @@ test.each([
       .spyOn(bridge, 'getAvailability')
       .mockResolvedValue({ status: 'available' });
     const payloads: ReturnType<typeof serializeAppleRequest>[] = [];
+    let heartIndex = 0;
+    let workoutIndex = -1;
     jest.spyOn(bridge, 'generate').mockImplementation(async request => {
+      if (declined && !payloads.length) {
+        const message = request.messages.find(item => item.role === 'user');
+        const content = message?.role === 'user' ? message.content : undefined;
+        if (typeof content !== 'string') throw new Error('Missing Daily input');
+        const facts = JSON.parse(content).facts as { text: string }[];
+        heartIndex = facts.findIndex(fact => fact.text.includes('heart_rate'));
+        workoutIndex = facts.findIndex(fact =>
+          fact.text.includes('workout_duration'),
+        );
+        expect([heartIndex, workoutIndex]).not.toContain(-1);
+      }
       const payload = serializeAppleRequest(request);
       payloads.push(payload);
       const count = payload.nativeToolResults.length;
-      const name =
-        (modeCase === 'deny' || modeCase === 'ask-error') && count
-          ? undefined
-          : linkCalls[count];
+      const name = declined && count ? undefined : linkCalls[count];
       if (name)
         return {
           text: '',
           finishReason: 'tool_calls',
-          toolCalls: [{ id: 'lookup-' + count, name, arguments: { index: 0 } }],
+          toolCalls: [
+            { id: 'lookup-' + count, name, arguments: { index: heartIndex } },
+          ],
         };
       return {
         text: JSON.stringify({
-          indexes: [0],
+          indexes: declined ? [heartIndex, workoutIndex] : [0],
           analysis: [
             {
               kind: 'interpretation',
               text: 'private generated phrase',
-              evidenceIndexes: [0],
+              evidenceIndexes: declined ? [heartIndex, workoutIndex] : [0],
             },
           ],
         }),
@@ -123,10 +142,12 @@ test.each([
     if (started.status !== 'started') throw new Error(started.status);
     cancel = started.cancel;
     const result = await started.result;
-    if (modeCase === 'deny' || modeCase === 'ask-error') {
+    if (declined) {
       expect(retrieval).not.toHaveBeenCalled();
       expect(payloads[1]?.nativeToolResults[0]?.result).toMatchObject({
-        items: [{ index: 0, text: expect.stringContaining('Unavailable') }],
+        items: [
+          { index: heartIndex, text: expect.stringContaining('Unavailable') },
+        ],
       });
       // After declining or failing a prompt, no further link tools are offered.
       for (const linkName of linkCalls)
@@ -138,12 +159,24 @@ test.each([
       );
       expect(result.status).toBe('completed');
       if (result.status !== 'completed') throw new Error('Missing report');
-      // Zero linked DB reads occurred, so AI analysis must be preserved.
-      expect(
-        result.report.supportedContext.some(item =>
-          item.text.includes('private generated phrase'),
-        ),
-      ).toBe(true);
+      // Denying linked reads still permits interpretation of exact local facts.
+      expect(result.report.supportedContext).toContainEqual({
+        section: 'model',
+        text: expect.stringContaining('심박을 측정한 시각'),
+        sourceReferences: [
+          { source: 'health_observation', recordId: reportObservation.id },
+          { source: 'health_observation', recordId: linkedWorkoutId },
+        ],
+      });
+      const reopened =
+        await createDailyReportStorage(database).lookup(identity);
+      expect(reopened).toMatchObject({
+        status: 'saved',
+        report: result.report,
+      });
+      expect(JSON.stringify([result.report, reopened])).not.toContain(
+        'private generated phrase',
+      );
       return;
     }
     if (modeCase === 'save-error') {

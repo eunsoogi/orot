@@ -38,6 +38,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         OrotSetCanonicalStartupProtected(!encounterProtectionDenied && application.isProtectedDataAvailable)
     }
 
+    /// Keep Apple transcript admission closed while protected-data loss is in flight.
+    func refreshAppleTranscriptProtection(in application: UIApplication) {
+        OrotSetAppleTranscriptProtected(!encounterProtectionDenied && application.isProtectedDataAvailable)
+    }
+
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
         // Retire before consulting any window or depending on a React listener.
         OrotSetCanonicalStartupProtected(false)
@@ -146,8 +151,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
         let application = UIApplication.shared
-        OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable)
-        (application.delegate as? AppDelegate)?.refreshCanonicalStartupProtection(in: application)
+        let appDelegate = application.delegate as? AppDelegate
+        appDelegate?.refreshAppleTranscriptProtection(in: application)
+        appDelegate?.refreshCanonicalStartupProtection(in: application)
         if NativeForegroundDiagnostics.enabled {
             NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)
             let epoch = UUID()

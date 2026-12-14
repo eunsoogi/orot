@@ -119,6 +119,11 @@ export function MealFoodDirectPanel({
         next => setFields(previous => ({ ...previous, name: next })),
         MEAL_LIMITS.menuNameLength,
       )}
+      {!original && !editingSnapshot ? (
+        <Text style={styles.secondary}>
+          {t('diet.food.directOptionalDetails')}
+        </Text>
+      ) : null}
       <View style={manualStyles.group}>
         {input(
           t('diet.food.servingLabel'),

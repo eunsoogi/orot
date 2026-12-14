@@ -2,6 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ArtifactMetadata } from '../../healthEvidence/artifactDiscovery';
 import type { ResearchArtifact } from '../../storage/researchArtifactStorage';
 import type { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
+import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import { fingerprint } from './evidenceUtils';
 
 function identity(value: string): number | null {
@@ -37,7 +38,9 @@ function publicReference(item: ResearchArtifact): EvidenceReference {
           }
         : {
             kind: 'public_web_search',
-            provider: 'ChatGPT web search',
+            provider: item.providerId
+              ? (settingsConsentRecipient(item.providerId) ?? item.providerId)
+              : 'Public web search',
             sources: source.sources,
             retrievedAt: item.createdAt,
           },

@@ -1,10 +1,17 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { ActionSheetIOS } from 'react-native';
 
-/** Sends the UIKit wheel event without exposing a duplicate accessibility element. */
+/** Opens the real unit selector, then delivers only the explicit native choice. */
 export async function changeUnit(index: 0 | 1) {
-  await fireEvent(
-    screen.getByTestId('diet-food-unit-wheel', { includeHiddenElements: true }),
-    'changeSelection',
-    { nativeEvent: { index } },
-  );
+  const show = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation((_options, callback) => callback(index));
+  try {
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('diet-food-unit-select'));
+    });
+    expect(show).toHaveBeenCalledTimes(1);
+  } finally {
+    show.mockRestore();
+  }
 }

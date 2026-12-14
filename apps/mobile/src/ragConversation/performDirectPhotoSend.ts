@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { chatGPTPlanDirectPhoto } from '@orot/provider-openai';
+import { directPhotoPort } from '../providers/directPhotoPort';
 import { t } from '../i18n';
 import { captureDirectPhotoPrompt } from './captureDirectPhotoPrompt';
 import {
@@ -95,10 +95,7 @@ export async function performDirectPhotoSend(input: {
   try {
     const authorization = await ports.authorization();
     if (!ownsPrompt()) return;
-    if (
-      !authorization ||
-      !chatGPTPlanDirectPhoto(authorization.selected.provider)
-    ) {
+    if (!authorization || !directPhotoPort(authorization.selected.provider)) {
       setState({
         images,
         message: t('ragConversation.photo.imageUnsupported'),

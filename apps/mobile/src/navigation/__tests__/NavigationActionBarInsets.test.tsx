@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
@@ -129,7 +129,6 @@ it('keeps the surface mounted across root, child, and keyboard inset changes', a
         controller={controller}
         keyboardVisible={keyboardVisible}
         rootTabs={showRootTabs ? rootTabs : undefined}
-
         surface={TrackingSurface}
       />,
     );
@@ -168,3 +167,84 @@ it('keeps the surface mounted across root, child, and keyboard inset changes', a
   expect(surfaceUnmountCount).toBe(0);
   expect(translation()).toEqual([{ translateY: 10 }]);
 });
+it.each([
+  { width: 760, flexDirection: 'row-reverse' },
+  { width: 466, flexDirection: 'column' },
+  { width: 390, flexDirection: 'column' },
+])(
+  'keeps the same root-tab bottom inset with Diet actions at $width points',
+  async ({ width, flexDirection }) => {
+    const originalWindow = Dimensions.get('window');
+    const originalScreen = Dimensions.get('screen');
+    const metricsControl = globalThis as { __OROT_TEST_PAGE_METRICS__?: null };
+    metricsControl.__OROT_TEST_PAGE_METRICS__ = null;
+    mockBottomInset = 34;
+    Dimensions.set({
+      window: { ...originalWindow, width },
+      screen: originalScreen,
+    });
+    try {
+      const controller = createNavigationController<'home'>('home');
+      const actions = ['add', 'export'].map(id => ({
+        id,
+        label: id,
+        accessibilityLabel: id,
+        testID: 'diet-' + id,
+        onPress: jest.fn(),
+      }));
+      const bar = (activeTab: 'overview' | 'diet', keyboardVisible = false) =>
+        withSafeAreaInsets(
+          <NavigationActionBar
+            controller={controller}
+            rootTabs={{ activeTab, onSelect: jest.fn() }}
+            pageActions={activeTab === 'diet' ? actions : []}
+            keyboardVisible={keyboardVisible}
+          />,
+        );
+      const surface = () =>
+        screen.getByTestId('navigation-bar-native-surface', {
+          includeHiddenElements: true,
+        });
+      const measure = async (pageWidths: number[] = []) =>
+        act(async () =>
+          surface().props.onPageMetrics({
+            nativeEvent: {
+              revision: surface().props.pageMetricsRequest.revision,
+              width,
+              widths: [48, 48, 56, 50, ...pageWidths, 48],
+              heights: [52, 52, 52, 52, ...pageWidths.map(() => 48), 48],
+            },
+          }),
+        );
+      const position = () => {
+        for (let node = surface().parent; node; node = node.parent) {
+          const style = StyleSheet.flatten(node.props.style);
+          if (style?.width === 268) return style;
+        }
+        throw new Error('Missing measured root capsule');
+      };
+      const view = await render(bar('overview'));
+      await measure();
+      const overview = position();
+      expect(overview.transform).toEqual([{ translateY: 10 }]);
+      await view.rerender(bar('diet'));
+      await measure([48, 48]);
+      expect(position()).toEqual(overview);
+      expect(
+        StyleSheet.flatten(
+          screen.getByTestId('navigation-bottom-single-row').props.style,
+        ).flexDirection,
+      ).toBe(flexDirection);
+      await view.rerender(bar('diet', true));
+      expect(position().transform).toBeUndefined();
+      mockBottomInset = 0;
+      await view.rerender(bar('diet'));
+      expect(position().transform).toEqual([{ translateY: 0 }]);
+    } finally {
+      await act(async () => {
+        Dimensions.set({ window: originalWindow, screen: originalScreen });
+      });
+      delete metricsControl.__OROT_TEST_PAGE_METRICS__;
+    }
+  },
+);

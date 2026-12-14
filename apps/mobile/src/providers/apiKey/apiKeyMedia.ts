@@ -1,0 +1,162 @@
+import {
+  providerFailure,
+  type LanguageModelProvider,
+  type ProviderError,
+  type PublicWebSearch,
+} from '@orot/model-runtime';
+import {
+  captureDirectPhotoGroup,
+  chatGPTPlanDirectPhoto,
+} from '@orot/provider-openai';
+import { isControlledPublicWebQuery } from '../../agent/execution/publicWebQuery';
+import {
+  connectionErrorKind,
+  fetchApiHttpTransport,
+  providerErrorFor,
+} from './apiKeyHttp';
+import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
+import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+
+type PhotoPort = NonNullable<ReturnType<typeof chatGPTPlanDirectPhoto>> & {
+  readonly recipient: string;
+};
+const ports = new WeakMap<LanguageModelProvider, PhotoPort>();
+
+/** A copied provider cannot inherit the original instance's approval-only port. */
+export function apiPhotoPort(provider: LanguageModelProvider) {
+  return ports.get(provider);
+}
+
+export function bindApiPhoto(
+  provider: LanguageModelProvider,
+  options: ApiKeyProviderOptions,
+  build: NonNullable<ApiKeyWireFormat['photoRequest']>,
+) {
+  const {
+    descriptor,
+    modelId,
+    requestKey,
+    transport = fetchApiHttpTransport,
+  } = options;
+  const send: PhotoPort['send'] = async ({
+    jpegBase64,
+    jpegBase64s,
+    text,
+    signal,
+    isCurrent,
+    beforeNativeStart,
+    onFailure,
+  }) => {
+    const photos = captureDirectPhotoGroup(jpegBase64s ?? [jpegBase64]);
+    const current = () => !signal.aborted && isCurrent();
+    const report = (error: ProviderError) => {
+      if (!current()) return;
+      try {
+        onFailure?.(error);
+      } catch {
+        /* Failure observation must not alter return handling. */
+      }
+    };
+    if (
+      !photos ||
+      (jpegBase64s && jpegBase64 !== undefined) ||
+      text.length > 4000 ||
+      !current()
+    )
+      return null;
+    try {
+      const key = await requestKey();
+      if (!key) {
+        report({
+          code: 'credential_unavailable',
+          message: `${descriptor.displayName} is not connected.`,
+          retryable: false,
+        });
+        return null;
+      }
+      if (!current()) return null;
+      const request = build(key, modelId, text, photos);
+      if (!current() || beforeNativeStart?.() === false || !current())
+        return null;
+      const response = await transport(request, signal);
+      if (!current()) return null;
+      if (response.status < 200 || response.status >= 300) {
+        report(
+          providerErrorFor(
+            descriptor.wire.classifyFailure(response.status, response.json),
+            descriptor.displayName,
+          ),
+        );
+        return null;
+      }
+      const result = descriptor.wire.parseGenerate(response.json, {
+        messages: [],
+      });
+      if (!result.ok) {
+        report(result.error);
+        return null;
+      }
+      return result.value.finishReason === 'complete' &&
+        !result.value.toolCalls.length
+        ? result.value.text.trim() || null
+        : null;
+    } catch (error) {
+      report(
+        providerErrorFor(connectionErrorKind(error), descriptor.displayName),
+      );
+      return null;
+    }
+  };
+  ports.set(
+    provider,
+    Object.freeze({ model: modelId, recipient: descriptor.recipient, send }),
+  );
+}
+
+/** Caller owns consent. Recheck the closed topic vocabulary before looking up
+ * the key, and never pass a generic model request to the search builder. */
+export function apiPublicSearch(
+  options: ApiKeyProviderOptions,
+  wire: NonNullable<ApiKeyWireFormat['search']>,
+): PublicWebSearch {
+  const {
+    descriptor,
+    modelId,
+    requestKey,
+    transport = fetchApiHttpTransport,
+  } = options;
+  const fail = (kind: Parameters<typeof providerErrorFor>[0]) =>
+    providerFailure(providerErrorFor(kind, descriptor.displayName));
+  return async ({ query }, { signal } = {}) => {
+    if (!isControlledPublicWebQuery(query)) return fail('invalid-request');
+    try {
+      if (signal?.aborted) return fail('cancelled');
+      const key = await requestKey();
+      if (signal?.aborted) return fail('cancelled');
+      if (!key) return fail('invalid-key');
+      const response = await transport(
+        wire.request(key, modelId, query),
+        signal,
+      );
+      if (signal?.aborted) return fail('cancelled');
+      if (response.status < 200 || response.status >= 300) {
+        const kind = descriptor.wire.classifyFailure(
+          response.status,
+          response.json,
+        );
+        // Claude turns org-admin-disabled web search into an HTTP 400 invalid_request_error;
+        // preserve explicit errors such as workspace-required or API_KEY_INVALID.
+        if (response.status === 400 && kind === 'invalid-request')
+          return providerFailure({
+            code: 'unsupported_capability',
+            retryable: false,
+            message: 'Web search is unavailable for this key.',
+          });
+        return fail(kind);
+      }
+      return wire.parse(response.json);
+    } catch (error) {
+      return fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+    }
+  };
+}

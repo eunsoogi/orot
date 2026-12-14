@@ -25,6 +25,7 @@ export function HealthSummaryCard({
   openArchivedCitation,
   controlsDisabled = false,
   renderSavedSections,
+  savedReader = false,
   showPeriod = true,
   retryFailed,
 }: {
@@ -37,6 +38,8 @@ export function HealthSummaryCard({
   showCitations?: boolean;
   controlsDisabled?: boolean;
   renderSavedSections?: (sections: ReactNode) => ReactNode;
+  /** Share the saved Disease Possibility appearance only for admitted reading. */
+  savedReader?: boolean;
   presentation?: 'conversation' | 'reader';
   /**
    * Show the look-up window line. At a Glance omits it; every other surface
@@ -64,7 +67,7 @@ export function HealthSummaryCard({
           ? result.analysis.hypotheses.map(readableHypothesis)
           : result.analysis.hypotheses
       }
-      appearance="healthSummary"
+      appearance={savedReading && savedReader ? 'savedReader' : 'healthSummary'}
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       evidenceCounts={result.archivedSectionEvidenceCounts}
       selectable={savedReading}

@@ -7,7 +7,7 @@ import * as diagnostics from '../overviewReadDiagnostics';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
 interface FixtureWriter {
-  postMessage(delay: number): void;
+  postMessage(command: 'commit'): void;
   terminate(): Promise<number>;
 }
 
@@ -28,12 +28,37 @@ const db = new DatabaseSync(workerData);
 db.exec("BEGIN EXCLUSIVE");
 db.prepare("UPDATE healthkit_sync_checkpoints SET value = ? WHERE checkpoint_key = ?").run('current', 'synthetic-health-cursor');
 parentPort.postMessage('locked');
-parentPort.once('message', delay => setTimeout(() => {
+parentPort.once('message', command => {
+  if (command !== 'commit') throw new Error('Unknown fixture command');
   db.exec('COMMIT');
   db.close();
   parentPort.postMessage('committed');
-}, delay));
+});
 `;
+
+/** The fixture can verify the read collides with a real independent lock,
+ * without timer scheduling being part of the positive-case acceptance. */
+function expectReadLock(filename: string, sql: string) {
+  const { DatabaseSync } = require('node:sqlite') as {
+    DatabaseSync: new (
+      filename: string,
+      options: { readOnly: true },
+    ) => {
+      exec(sql: string): void;
+      prepare(sql: string): { all(): unknown };
+      close(): void;
+    };
+  };
+  const probe = new DatabaseSync(filename, { readOnly: true });
+  try {
+    probe.exec('PRAGMA busy_timeout = 0');
+    expect(() => probe.prepare(sql).all()).toThrow(
+      expect.objectContaining({ errcode: 5 }),
+    );
+  } finally {
+    probe.close();
+  }
+}
 
 test.each(['short', 'held', 'retired'] as const)(
   'protected startup saved report handles an independent rollback-journal HealthKit commit (%s)',
@@ -72,16 +97,29 @@ test.each(['short', 'held', 'retired'] as const)(
       expect((await database.execute('PRAGMA journal_mode')).rows).toEqual([
         { journal_mode: 'delete' },
       ]);
+      expect((await database.execute('PRAGMA busy_timeout')).rows).toEqual([
+        { timeout: 120 },
+      ]);
       writer = new Worker(sqliteWriter, {
         eval: true,
         workerData: file.filename,
       });
       await expect(once(writer, 'message')).resolves.toEqual(['locked']);
-      written = once(writer, 'message');
+      const connection = writer;
+      const committed = (written = once(connection, 'message'));
       const reads: string[] = [];
+      let probeObserved = false;
       file.delayWorker(async sql => {
         reads.push(sql);
-        if (reads.length === 1 && mode !== 'held') writer?.postMessage(24);
+        if (reads.length === 1 && mode !== 'held') {
+          // The protected read is already queued. Have SQLite execute the
+          // exact pending SELECT on a probe while the independent writer owns
+          // the lock, then release the queue only after committed visibility.
+          expectReadLock(file.filename, sql);
+          probeObserved = true;
+          connection.postMessage('commit');
+          await committed;
+        }
       });
       file.observeWorker(() => {
         if (mode === 'retired') owner = false;
@@ -101,11 +139,13 @@ test.each(['short', 'held', 'retired'] as const)(
       expect(reads.every(sql => sql.trimStart().startsWith('SELECT'))).toBe(
         true,
       );
+      expect(probeObserved).toBe(mode !== 'held');
+      expect(reads).toHaveLength(mode === 'short' ? 2 : 1);
       if (mode === 'held') {
         expect(diagnostic).toHaveBeenCalledWith('startup_session', {
           error: expect.objectContaining({ errcode: 5 }),
         });
-        writer.postMessage(0);
+        connection.postMessage('commit');
       }
       await expect(written).resolves.toEqual(['committed']);
       file.delayWorker();

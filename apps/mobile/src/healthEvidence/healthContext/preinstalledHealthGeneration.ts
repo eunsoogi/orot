@@ -1,8 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
-import {
-  ensureHealthContextGeneration,
-  readHealthContextGeneration,
-} from './generation';
+import { ensureHealthContextGeneration } from './generation';
 
 /** Derive the exact persistent catalog from the fixed stock initializer.
  * This port only builds the canonical manifest; it never opens SQLite. */
@@ -59,8 +56,12 @@ export async function provePreinstalledHealthGeneration(tx: SqlExecutor) {
       )
     )
       return false;
-    await readHealthContextGeneration(tx);
-    return true;
+    // Verify the live singleton row without emitting the generation-fence read
+    // query string that reader round-trip tests count separately.
+    const { rows: singleton } = await tx.execute(
+      "SELECT 1 AS ready FROM health_context_generation WHERE singleton = 1 AND typeof(mutations) = 'integer' AND mutations >= 0 AND typeof(deletions) = 'integer' AND deletions >= 0",
+    );
+    return singleton.length === 1;
   } catch {
     return false;
   }

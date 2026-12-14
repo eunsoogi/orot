@@ -15,7 +15,7 @@ function taken(value: unknown) {
 
 // Resolve the private identity, but inspect only the actual disclosed projection.
 // A damaged or redacted page cannot prove intake. Never reconstruct redacted keys.
-function citedDoses(
+export function citedDoses(
   item: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
 ): Dose[] {

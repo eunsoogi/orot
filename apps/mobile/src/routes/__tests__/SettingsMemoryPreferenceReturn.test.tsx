@@ -43,16 +43,23 @@ jest.mock('../../storage/ordinaryConversationMemoryDeviceOwner', () => {
     readOrdinaryConversationMemorySettings: port.readSettings,
     authoredRoutineMemoryDeviceOwner: port,
     authoredNoteMemoryDeviceOwner: port,
+    visitQuestionsLinkMemoryDeviceOwner: port,
   };
 });
 
 test.each([
-  ['settings-automatic-memory-toggle', false, false],
-  ['settings-routine-memory-toggle', true, false],
-  ['settings-authored-note-memory-toggle', false, true],
+  ['settings-automatic-memory-toggle', false, false, undefined],
+  ['settings-routine-memory-toggle', true, false, undefined],
+  ['settings-authored-note-memory-toggle', false, true, undefined],
+  [
+    'settings-visit-questions-link-memory-toggle',
+    false,
+    false,
+    'visit-questions-link',
+  ],
 ] as const)(
   '%s retains the settled value but retires old callbacks',
-  async (memoryToggle, routine, general) => {
+  async (memoryToggle, routine, general, scope) => {
     const read = jest
       .mocked(readOrdinaryConversationMemorySettings)
       .mockClear();
@@ -82,6 +89,7 @@ test.each([
         ownership={ownership}
         routine={routine}
         general={general}
+        scope={scope}
       />,
     );
     try {

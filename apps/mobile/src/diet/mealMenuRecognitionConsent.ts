@@ -12,10 +12,10 @@ import type { InferenceConsentReceipts } from '../agent/execution/rememberedInfe
  * a conversation never covers meal photos, and the other way round.
  *
  * The receipt is the SHA-256 of the existing permission key, which binds the provider
- * (for a ChatGPT plan this includes the signed-in account), the model, the disclosed
- * recipient and this scope. A different account or model therefore asks again. Receipts
- * live in the existing `inference_consent_receipts` table, so "외부 전송 동의 내역" clears
- * them with every other remembered permission.
+ * (including the account or active credential epoch when supplied), the model, the
+ * disclosed recipient and this scope. A different account, key or model therefore asks
+ * again. Receipts live in the existing `inference_consent_receipts` table, so "외부 전송
+ * 동의 내역" clears them with every other remembered permission.
  */
 export const mealMenuRecognitionConsentScope = Object.freeze({
   purpose: 'meal_menu_recognition',
@@ -76,14 +76,26 @@ export function createMealMenuRecognitionConsent(options: {
   readonly scope?: PhotoScope;
   readonly receipts: InferenceConsentReceipts;
   readonly digest: (permission: string) => Promise<string>;
+  /** Resolves an active key epoch for providers whose identifier does not embed
+   * the credential identity; `null` means no usable credential, `undefined` leaves
+   * the permission key unchanged. */
+  readonly credentialEpoch?: (
+    providerId: string,
+  ) => Promise<string | null | undefined>;
 }): MealMenuRecognitionConsent {
   async function digestFor(target: MealMenuRecognitionTarget) {
+    const epoch = options.credentialEpoch
+      ? await options.credentialEpoch(target.providerId)
+      : undefined;
+    if (epoch === null) throw new Error('Meal menu credential is unavailable.');
     const key = permissionKey(
       target,
       options.scope ?? mealMenuRecognitionConsentScope,
     );
     if (!key) throw new Error('Meal menu permission is not declared.');
-    const digest = await options.digest(key);
+    const material =
+      typeof epoch === 'string' ? `${key}\ncredentialEpoch:${epoch}` : key;
+    const digest = await options.digest(material);
     if (!DIGEST.test(digest)) throw new Error('Invalid consent digest');
     return digest;
   }
@@ -132,9 +144,12 @@ export function localMealMenuRecognitionConsent(
     require('../storage/inferenceConsentStorage') as typeof import('../storage/inferenceConsentStorage');
   const { fingerprintConsentSnapshot } =
     require('../agent/execution/consentFingerprint') as typeof import('../agent/execution/consentFingerprint');
+  const { photoConsentCredentialEpoch } =
+    require('../aiFeatures/integration/conversationModelPhotoInput') as typeof import('../aiFeatures/integration/conversationModelPhotoInput');
   return createMealMenuRecognitionConsent({
     scope,
     receipts: inferenceConsentReceipts,
     digest: fingerprintConsentSnapshot,
+    credentialEpoch: photoConsentCredentialEpoch,
   });
 }

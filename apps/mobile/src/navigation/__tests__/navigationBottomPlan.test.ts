@@ -188,3 +188,62 @@ test('caps the width of the root-only bottom capsule without changing its destin
   expect(plan?.navigationIndices).toEqual([0, 1, 2, 3, 4]);
   expect(plan?.navWidth).toBe(318);
 });
+
+test('keeps the same centered tab width on wide Diet without hiding page actions', () => {
+  const tabs = root.slice(0, 4);
+  const width = 760;
+  const input = {
+    width,
+    navigation: tabs,
+    navigationWidths: [48, 48, 56, 50],
+    pageWidths: [],
+    moreWidth: 48,
+  };
+  const stock = navigationBottomPlan(input);
+  const diet = navigationBottomPlan({
+    ...input,
+    pageWidths: [48, 48],
+    preferCenteredRoot: true,
+  });
+  expect(diet).toMatchObject({
+    centeredRoot: 'beside',
+    navWidth: stock?.navWidth,
+    navigationIndices: [0, 1, 2, 3],
+    pageIndices: [0, 1],
+    overflowNavigation: [],
+    overflowPages: [],
+  });
+  for (const compactWidth of [466, 390]) {
+    const compact = { ...input, width: compactWidth };
+    const baseline = navigationBottomPlan(compact);
+    expect(
+      navigationBottomPlan({
+        ...compact,
+        pageWidths: [48, 48],
+        preferCenteredRoot: true,
+      }),
+    ).toMatchObject({
+      centeredRoot: 'above',
+      navWidth: baseline?.navWidth,
+      navigationIndices: [0, 1, 2, 3],
+      pageIndices: [0, 1],
+    });
+  }
+  const oversized = navigationBottomPlan({
+    ...input,
+    width: 466,
+    pageWidths: [530, 48],
+    preferCenteredRoot: true,
+  });
+  expect(oversized).toMatchObject({
+    centeredRoot: 'above',
+    navigationIndices: [0, 1, 2, 3],
+    pageIndices: [1],
+    overflowNavigation: [],
+    overflowPages: [0],
+  });
+  const tooNarrow = { ...input, width: 230, pageWidths: [48, 48] };
+  expect(
+    navigationBottomPlan({ ...tooNarrow, preferCenteredRoot: true }),
+  ).toEqual(navigationBottomPlan(tooNarrow));
+});

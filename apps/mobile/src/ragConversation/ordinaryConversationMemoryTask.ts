@@ -1,4 +1,7 @@
-import { isWholeStandingAuthoredNote } from '../memory/authoredNoteMemory';
+import {
+  isWholeStandingAuthoredNote,
+  mixedAuthoredNote,
+} from '../memory/authoredNoteMemory';
 import { createStandingAuthoredMemoryAdmission } from './standingAuthoredMemoryAdmission';
 import { createOrdinaryMemorySidecar } from './ordinaryMemorySidecar';
 import { localConversationMemoryScope } from '../memory/authoredRoutineMemory';
@@ -38,7 +41,11 @@ export function beginOrdinaryConversationMemoryTask(
       ? ['reply-preferences', 'authored-routine']
       : [];
   const narrowSidecar = scopes.length > 0;
-  if (!narrowSidecar && isWholeStandingAuthoredNote(question, question))
+  const mixedNote = narrowSidecar && mixedAuthoredNote(question);
+  if (
+    mixedNote ||
+    (!narrowSidecar && isWholeStandingAuthoredNote(question, question))
+  )
     scopes.push('authored-note');
   if (signal.aborted || scopes.length === 0) return;
   // Read each independent enrollment before awaiting; a later Settings enable must
@@ -49,14 +56,13 @@ export function beginOrdinaryConversationMemoryTask(
   >();
   for (const scope of scopes) {
     try {
-      admissions.set(
-        scope,
-        port.capture(scope).catch(() => undefined),
-      );
+      const pending = port.capture(scope).catch(() => undefined);
+      admissions.set(scope, pending);
     } catch {
       /* Optional scope unavailable; never substitute the other grant. */
     }
   }
+  let mixedAdmitted = false;
   let active = true;
   let issued = false;
   let finishing = false;
@@ -69,17 +75,19 @@ export function beginOrdinaryConversationMemoryTask(
     { scope: LocalConversationMemoryScope; statement: string } | undefined;
   let modelCurrent: (() => boolean) | undefined;
   let unwatch: (() => void) | undefined;
-  const discard = () => {
+  const discard = (): undefined => {
     unwatch?.();
     unwatch = undefined;
     active = false;
     source = undefined;
     proposed = false;
     nominated = undefined;
+    return undefined;
   };
   const current = () => active && !signal.aborted;
   return {
-    async hasStandingAuthoredNote() {
+    async hasStandingAuthoredNote(allowMixedLocalNote = false) {
+      if (mixedNote && !(mixedAdmitted = allowMixedLocalNote)) return false;
       const receipt = await admissions.get('authored-note');
       return (
         current() && receipt?.scope === 'authored-note' && receipt.isCurrent()
@@ -94,7 +102,10 @@ export function beginOrdinaryConversationMemoryTask(
         !nominated &&
         !issued,
       current,
-      lookup: scope => admissions.get(scope),
+      lookup: scope =>
+        scope === 'authored-note' && mixedNote && !mixedAdmitted
+          ? undefined
+          : admissions.get(scope),
       claim: () => {
         terminalAdmitted = true;
       },
@@ -111,13 +122,9 @@ export function beginOrdinaryConversationMemoryTask(
       try {
         unwatch = owner.watch(discard);
       } catch {
-        discard();
-        return;
+        return discard();
       }
-      if (!active) {
-        discard();
-        return;
-      }
+      if (!active) return discard();
       return createOrdinaryMemorySidecar({
         question,
         runId,
@@ -131,13 +138,12 @@ export function beginOrdinaryConversationMemoryTask(
               return false;
             }
           }
+          if (!current() || !modelCurrent?.() || toolSignal.aborted)
+            return false;
           if (
             nominated ||
             issued ||
             terminalAdmitted ||
-            !current() ||
-            !modelCurrent?.() ||
-            toolSignal.aborted ||
             !receipt?.isCurrent() ||
             (receipt.scope ?? 'reply-preferences') !== witness.scope
           )

@@ -1,5 +1,4 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
-import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
@@ -14,9 +13,13 @@ import { generatedMaterialDate } from '../../generatedReports/generatedMaterialD
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
-import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
+import {
+  SavedDailyReportBody,
+  type SavedDailySources,
+} from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 
 export function OverviewDailyReportDetail({
@@ -34,7 +37,7 @@ export function OverviewDailyReportDetail({
   readonly date?: string;
   readonly revision?: string;
   readonly sources?: ReactNode;
-  readonly savedSources?: readonly DailyReportSourceRecord[];
+  readonly savedSources?: SavedDailySources['savedSources'];
   readonly sourceTimeZone?: string;
   readonly onClose: () => void;
   readonly onDismiss: () => void;
@@ -142,7 +145,7 @@ export function OverviewDailyReportContent({
   onRegenerate,
 }: {
   readonly report: ConversationReport;
-  readonly savedSources?: readonly DailyReportSourceRecord[];
+  readonly savedSources?: SavedDailySources['savedSources'];
   readonly sourceTimeZone?: string;
   readonly sources?: ReactNode;
   readonly onRegenerate?: () => void;
@@ -156,11 +159,8 @@ export function OverviewDailyReportContent({
       />
       {sources}
       {onRegenerate ? (
-        <AppButton
-          title={t('dailyReport.overview.regenerate')}
-          size="compact"
-          variant="text"
-          style={styles.close}
+        <ReportActionButton
+          label={t('dailyReport.overview.regenerate')}
           onPress={onRegenerate}
           testID="overview-daily-report-regenerate"
         />

@@ -129,7 +129,14 @@ test.each(analysisKinds)(
       expect(panel()).not.toHaveStyle({
         backgroundColor: appColors.primarySoft,
       });
+      if (props.admitted === false)
+        expect(
+          await within(panel()).findByText(
+            '저장한 분석이 있는지 아직 확인하지 못했어요.',
+          ),
+        ).toBeVisible();
     }
+    expect(create).toHaveBeenCalledTimes(1);
   },
 );
 

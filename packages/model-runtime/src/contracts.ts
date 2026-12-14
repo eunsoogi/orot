@@ -14,6 +14,7 @@ export type JsonObject = Readonly<Record<string, JsonValue>>;
 export type ProviderErrorCode =
   | 'authentication_required'
   | 'credential_unavailable'
+  | 'context_limit'
   | 'duplicate_provider'
   | 'internal_error'
   | 'malformed_response'

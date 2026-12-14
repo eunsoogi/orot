@@ -55,6 +55,8 @@ export const dietNutritionKo = {
   'diet.food.portionInvalid': '먹은 양과 사람 수를 확인해 주세요.',
   'diet.food.save': '저장',
   'diet.food.direct': '직접 입력',
+  'diet.food.directOptionalDetails':
+    '음식 이름만 입력해도 돼요. 기준량과 영양 정보는 아는 경우에만 입력하세요.',
   'diet.food.editCustom': '내 음식 수정',
   'diet.food.editNutrition': '영양 정보 수정',
   'diet.food.removeCustom': '내 음식 삭제',

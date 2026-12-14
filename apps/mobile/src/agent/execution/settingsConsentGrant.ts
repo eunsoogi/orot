@@ -5,7 +5,7 @@ import {
   legacyDirectPhotoScopePayload,
   previousGroupDirectPhotoConsentScope,
   previousGroupDirectPhotoScopePayload,
-  isDirectPhotoPlanPair,
+  isDirectPhotoPair,
   isDirectPhotoConsentScope,
   isExactDirectPhotoPermission,
 } from './directPhotoConsentScope';
@@ -175,7 +175,7 @@ export function settingsGrantCoversRequest(
               previousGroupDirectPhotoConsentScope.policyVersion
             ? previousGroupDirectPhotoScopePayload
             : directPhotoScopePayload) &&
-      isDirectPhotoPlanPair(identity.providerId, identity.modelId) &&
+      isDirectPhotoPair(identity.providerId, identity.modelId) &&
       isExactDirectPhotoPermission({
         ...scope,
         sourceKinds: request.allowedScope.sourceKinds,

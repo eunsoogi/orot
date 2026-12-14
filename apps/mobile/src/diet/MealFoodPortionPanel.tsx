@@ -193,7 +193,6 @@ export function MealFoodPortionPanel({
                   }
                   onPress={() => changeAmount({ text: String(value), unit })}
                   label={label}
-                  variant="preset"
                   style={[
                     portionStyles.choice,
                     unit !== 'servings' && portionStyles.measuredChoice,

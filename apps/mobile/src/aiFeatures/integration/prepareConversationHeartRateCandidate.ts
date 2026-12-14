@@ -31,16 +31,20 @@ export async function prepareConversationHeartRateCandidate(input: {
   comparison: Awaited<ReturnType<typeof admitOverviewHeartRateComparison>>;
   overview: boolean;
   signal: AbortSignal;
+  ownerSignal?: AbortSignal;
+  ownerCurrent?: () => boolean;
   current(): boolean;
   confirmedCurrent(): Promise<boolean>;
 }): Promise<Candidate | { gap: string } | undefined> {
   const { sources, proposed, scope, comparison, signal, current } = input;
+  const proofSignal = input.ownerSignal ?? signal;
+  const proofCurrent = input.ownerCurrent ?? current;
   const { category, fromInclusive, toExclusive } = proposed;
   if (category === 'workout_heart_rate') {
     const proof = await sources.readOverviewWorkoutHeartRate?.(
       { fromInclusive, toExclusive },
-      signal,
-      current,
+      proofSignal,
+      proofCurrent,
     );
     if (!proof) return;
     const register = await prepareWorkoutHeartRateEvidence(proof);
@@ -50,14 +54,14 @@ export async function prepareConversationHeartRateCandidate(input: {
   }
   if (comparison || input.overview) {
     const register = comparison
-      ? await comparison.read(signal)
+      ? await comparison.read(proofSignal)
       : await prepareOverviewHeartRateRegistration(
           sources.readOverviewHeartRate,
           proposed,
-          signal,
-          current,
+          proofSignal,
+          proofCurrent,
         );
-    if (register) return { register };
+    if (register && current()) return { register };
     return;
   }
   if (!scope) return;

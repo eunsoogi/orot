@@ -96,7 +96,9 @@ export function createOverviewInterruptedWorkout(input: {
           return;
         }
         settled = true;
-        if (receipt) publish(receipt);
+        // A resumed read that times out shares the same scoped retry contract
+        // as an initial timeout instead of falling back to a terminal refusal.
+        if (receipt) publish(withRetry(receipt));
       })().catch(() => {
         if (live()) invalidate();
       });

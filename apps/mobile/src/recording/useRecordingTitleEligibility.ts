@@ -1,19 +1,19 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { apiKeyCredentialStore } from '../providers/apiKey/apiKeyCredentialStore';
+import { apiKeyProviders } from '../providers/apiKey/apiKeyProviderRegistry';
+import { chatGPTCredentialMutation } from '../providers/chatGPTConsentIdentity';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
-import {
-  APPLE_FOUNDATION_MODEL_SELECTION_ID,
-  loadAppleSelectionOption,
-} from '../providers/selection/options';
-
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 
 type Current = () => boolean;
 
-/** Presentation only. The title service still owns the exact selection and native admission at tap. */
+/** Presentation only. Exposes the title action when the saved conversation model
+ * resolves ready without fallback; the title service still enforces exact
+ * selection, consent, and native admission at tap time. */
 export function useRecordingTitleEligibility(
   sourceId: string,
   owner?: NavigationRouteOwnership,
@@ -40,23 +40,20 @@ export function useRecordingTitleEligibility(
       const current = () =>
         active && request === revision && owner.isCurrent() && selected();
       const checkAvailability = async () => {
-        const choice = await providerSelectionStore.load();
-        if (!current()) return;
-        if (
-          choice?.providerId !== APPLE_PROVIDER_ID ||
-          choice.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID
-        ) {
-          settled = true;
-          return;
-        }
-        const option = await loadAppleSelectionOption();
+        const resolved = await resolveSelectedAiProvider();
         if (!current()) return;
         settled = true;
         if (
-          option.provider.id === choice.providerId &&
-          option.modelId === choice.modelId &&
-          option.privacyBoundary === 'on-device' &&
-          option.availability.status === 'available'
+          resolved.status === 'ready' &&
+          resolved.selection.providerId === resolved.provider.id &&
+          resolved.option.provider.id === resolved.provider.id &&
+          resolved.selection.modelId === resolved.modelId &&
+          resolved.option.modelId === resolved.modelId &&
+          resolved.option.availability.status === 'available' &&
+          (resolved.remoteProcessing
+            ? resolved.option.privacyBoundary === 'selected-context-remote'
+            : resolved.option.privacyBoundary === 'on-device' &&
+              resolved.onDeviceSelectionWitness?.isCurrent() === true)
         )
           setProof({ sourceId, owner, current });
       };
@@ -65,6 +62,10 @@ export function useRecordingTitleEligibility(
       });
     };
     const stopSelection = providerSelectionStore.subscribeChanges(refresh);
+    const stopChatGPT = chatGPTCredentialMutation.subscribe(refresh);
+    const stopApiKeys = apiKeyProviders.map(descriptor =>
+      apiKeyCredentialStore(descriptor).subscribe(refresh),
+    );
     const stopOwner = owner.subscribe(refresh);
     const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
       () => {
@@ -90,6 +91,8 @@ export function useRecordingTitleEligibility(
     return () => {
       active = false;
       stopSelection();
+      stopChatGPT();
+      stopApiKeys.forEach(stop => stop());
       stopOwner();
       stopProtection?.();
       phase.remove();

@@ -2,11 +2,12 @@ import {
   providerFailure,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
 const selectionChanged = () =>
   providerFailure({
     code: 'invalid_provider',
-    message: 'The conversation model changed before dispatch.',
+    message: 'The conversation model selection changed.',
     retryable: false,
   });
 
@@ -36,7 +37,21 @@ export function warmConversationProviderGuard(
               yield selectionChanged();
               return;
             }
-            yield* provider.stream!(request, options);
+            if (!apiKeyProviderDescriptor(provider.id)) {
+              yield* provider.stream!(request, options);
+              return;
+            }
+            // A pending read can outlive its selection. Check the in-memory
+            // owner per event and repeat the durable check only at completion.
+            for await (const result of provider.stream!(request, options)) {
+              const completed = result.ok && result.value.type === 'completed';
+              if ((completed && !(await permitted())) || !current()) {
+                yield selectionChanged();
+                return;
+              }
+              yield result;
+              if (!result.ok || completed) return;
+            }
           },
         } satisfies Pick<LanguageModelProvider, 'stream'>)
       : {}),
