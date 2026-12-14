@@ -41,9 +41,13 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
     };
   };
 
-  const invokeResponder = async (state: WorkflowState) => {
+  const invokeTaskResponse = async (state: WorkflowState, revised: boolean) => {
     if (state.pendingOperation?.kind !== 'model') {
-      stop(context, 'The responder handoff was incomplete.', 'invalid_output');
+      stop(
+        context,
+        revised ? 'The revision handoff was incomplete.' : 'The responder handoff was incomplete.',
+        'invalid_output',
+      );
       return completeState();
     }
     const input = {
@@ -54,7 +58,7 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
         options.execution,
         availableEvidenceTools(options, state),
         state,
-        false,
+        revised,
         options.provider.capabilities.toolCalling,
       ),
     };
@@ -68,11 +72,19 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
       return completeState();
     }
     if (request.status !== 'ready') {
-      stop(context, 'The task responder request was invalid.', 'invalid_output');
+      stop(
+        context,
+        revised
+          ? 'The revised task request was invalid.'
+          : 'The task responder request was invalid.',
+        'invalid_output',
+      );
       return completeState();
     }
-    return consumeTaskModelResponse(context, state, request.request, input, false);
+    return consumeTaskModelResponse(context, state, request.request, input, revised);
   };
+
+  const invokeResponder = async (state: WorkflowState) => invokeTaskResponse(state, false);
 
   const prepareResearcher = async (state: WorkflowState) => {
     if (context.signal.aborted) {
@@ -164,38 +176,7 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
 
   const prepareRevision = async (state: WorkflowState) =>
     prepareResponder(state, 'revised_response');
-  const invokeRevision = async (state: WorkflowState) => {
-    if (state.pendingOperation?.kind !== 'model') {
-      stop(context, 'The revision handoff was incomplete.', 'invalid_output');
-      return completeState();
-    }
-    const input = {
-      request: options.request,
-      context: options.context,
-      evidence: context.currentEvidence,
-      research: responderResearchAvailability(
-        options.execution,
-        availableEvidenceTools(options, state),
-        state,
-        true,
-        options.provider.capabilities.toolCalling,
-      ),
-    };
-    const request = await buildTaskRequest(options.provider, options.task, input, state.budget);
-    if (request.status === 'unsupported_input') {
-      context.outcome = {
-        status: 'unavailable',
-        reason: 'The selected provider cannot accept this task input.',
-        providerErrorCode: 'unsupported_input',
-      };
-      return completeState();
-    }
-    if (request.status !== 'ready') {
-      stop(context, 'The revised task request was invalid.', 'invalid_output');
-      return completeState();
-    }
-    return consumeTaskModelResponse(context, state, request.request, input, true);
-  };
+  const invokeRevision = async (state: WorkflowState) => invokeTaskResponse(state, true);
 
   return {
     prepareResponder,

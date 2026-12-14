@@ -61,3 +61,5 @@ export type {
   HybridCandidateRequest,
   CandidateRetriever,
 } from './hybridRetriever';
+export { callerStreamHandlers, eligibleHybridChunks } from './hybridRetriever/eligibility';
+export type { EvidenceRemovalReader } from './hybridRetriever/eligibility';

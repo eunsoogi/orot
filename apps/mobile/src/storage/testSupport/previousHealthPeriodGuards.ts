@@ -1,5 +1,7 @@
 import { localQueryTimestampKeyExpression } from '@orot/storage';
 /** The same contributor rules govern summaries and visit questions, including sleep intervals crossing midnight. */
+// Intentional duplicate: Preserves the previous health-period contributor SQL guards as an independent regression fixture.
+/* jscpd:ignore-start */
 export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
   const time = localQueryTimestampKeyExpression('OLD.effective_at');
   const symptom = localQueryTimestampKeyExpression(
@@ -31,3 +33,4 @@ export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
     symptom_entries: `p.topic = 'symptoms' AND ${point(symptom)}`,
   };
 }
+/* jscpd:ignore-end */

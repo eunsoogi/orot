@@ -8,8 +8,12 @@ import { recoverArchiveLayout } from './conversationArchiveA2UI';
 import { validHistoricalDialogueParents } from './conversationHistoricalDialogue';
 import { validConversationReportTarget } from './conversationReportTarget';
 import { validConversationPhotoArtifactSource } from './conversationPhotoArtifactValidation';
-import { isRecordKind } from '@orot/storage';
-import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
+import {
+  isGeneratedArtifactSourceKind,
+  isSupportedArtifactRecordKind,
+  isValidGeneratedArtifactSource,
+  isValidHealthContextPeriodSource,
+} from './artifactSourceValidation';
 import { hasConversationCitationReferences } from './conversationCitationMembership';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { parseHealthSummaryReference } from '../ragConversation/healthSummary';
@@ -106,53 +110,12 @@ export function decodeConversationArtifact(
         )
       )
         return null;
-      if (
-        source.kind === 'generated_summary' ||
-        source.kind === 'generated_conversation' ||
-        source.kind === 'generated_research'
-      ) {
-        if (
-          ref.sourceKind !== 'generated_artifact' ||
-          typeof source.id !== 'string' ||
-          !source.id ||
-          typeof source.revision !== 'string' ||
-          !source.revision ||
-          ref.sourceId !== source.id ||
-          ref.evidenceId !== source.id ||
-          ref.sourceRevision !== source.revision ||
-          ref.evidenceRevision !== source.revision ||
-          !object(ref.locator) ||
-          ref.locator.kind !== 'generated_artifact' ||
-          !(source.kind === 'generated_summary'
-            ? [
-                'symptom_summary',
-                'disease_possibilities',
-                'daily_report',
-              ].includes(String(ref.locator.type))
-            : source.kind === 'generated_conversation'
-              ? ref.locator.type === 'conversation_turn'
-              : ['research_publication', 'research_web_explanation'].includes(
-                  String(ref.locator.type),
-                ))
-        )
-          return null;
+      if (isGeneratedArtifactSourceKind(source.kind)) {
+        if (!isValidGeneratedArtifactSource(source, ref)) return null;
       } else if (source.kind === 'conversation_photo') {
         if (!validConversationPhotoArtifactSource(source, value)) return null;
       } else if (source.kind === 'health_context_period') {
-        const scope = parseHealthContextScope(source.scope);
-        if (
-          !scope ||
-          ref.sourceKind !== 'personal_record' ||
-          JSON.stringify(parseHealthContextScope(ref.locator)) !==
-            JSON.stringify(scope) ||
-          typeof source.revision !== 'string' ||
-          !source.revision ||
-          ref.sourceRevision !== source.revision ||
-          ref.evidenceRevision !== source.revision ||
-          !Number.isSafeInteger(source.deletionGeneration) ||
-          Number(source.deletionGeneration) < 0
-        )
-          return null;
+        if (!isValidHealthContextPeriodSource(source, ref)) return null;
       } else {
         if (
           ref.sourceKind === 'generated_artifact' ||
@@ -166,12 +129,7 @@ export function decodeConversationArtifact(
           source.records.some(
             record =>
               !object(record) ||
-              typeof record.kind !== 'string' ||
-              !(
-                isRecordKind(record.kind) ||
-                record.kind === 'reviewed_memory' ||
-                record.kind === 'manual_history'
-              ) ||
+              !isSupportedArtifactRecordKind(record.kind) ||
               typeof record.id !== 'string' ||
               !record.id ||
               typeof record.revision !== 'string' ||
