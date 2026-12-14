@@ -18,7 +18,12 @@ export async function readMedicalDocumentContext(
       [sourceRecordId],
     )
   ).rows[0];
-  if (!row) return undefined;
+  return row ? decodeMedicalDocumentContext(row) : undefined;
+}
+
+export function decodeMedicalDocumentContext(
+  row: Record<string, unknown>,
+): EvidenceSpanDocumentContext | undefined {
   const source = decodeHealthEvidenceRecord('source_record', row);
   if (
     source.kind !== 'source_record' ||
