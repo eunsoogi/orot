@@ -16,6 +16,11 @@ export const reportReadingLayout = StyleSheet.create({
     gap: appSpacing.md,
     minWidth: 0,
   },
+  // A painted reading panel needs its own inset inside the page gutter.
+  panelInsets: {
+    paddingHorizontal: appSpacing.cozy,
+    paddingVertical: appSpacing.md,
+  },
   insideColumn: {
     paddingHorizontal: appSpacing.none,
   },

@@ -1,18 +1,19 @@
 import type { ProviderError } from '@orot/model-runtime';
 import {
   captureDirectPhotoGroup,
-  chatGPTPlanDirectPhoto,
   isBoundedInlineJPEG,
 } from '@orot/provider-openai';
 import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
+import { apiPhotoPort } from '../../providers/apiKey/apiKeyMedia';
+import { directPhotoPort } from '../../providers/directPhotoPort';
 import type { SelectedAiResolution } from './provider';
 
 /**
  * The one provider-neutral question features ask before sending a photo: "can the
  * selected conversation model receive photos?" Feature code (such as the meal menu
- * lookup) never branches on a provider name. Today only some ChatGPT plan models have
- * a photo port; the provider-specific checks stay inside this module, so a later
- * provider with photo input joins here without changes to feature code.
+ * lookup) never branches on a provider name. Both supported ChatGPT plan models and
+ * registered API-key photo ports join through `directPhotoPort`; provider-specific
+ * checks stay inside this module so feature code stays uniform.
  *
  * Holding a `supported` value is not consent. Callers keep their own disclosed
  * consent scope and call `send` only after it is granted.
@@ -80,7 +81,7 @@ export function conversationModelPhotoInput(
   if (selected.status === 'selection-required') return { status: 'unselected' };
   if (selected.status !== 'ready') return { status: 'unavailable' };
   const { provider, modelId, option } = selected;
-  const sender = chatGPTPlanDirectPhoto(provider);
+  const sender = directPhotoPort(provider);
   if (
     !selected.remoteProcessing ||
     selected.selection.providerId !== provider.id ||
@@ -93,6 +94,8 @@ export function conversationModelPhotoInput(
       privacyBoundary: option.privacyBoundary,
     }) ||
     sender?.model !== modelId ||
+    (apiPhotoPort(provider) !== undefined &&
+      selected.recipient !== sender?.recipient) ||
     !option.displayName.trim()
   )
     return { status: 'unsupported' };
@@ -139,4 +142,60 @@ export function conversationModelPhotoInput(
       return { status: 'failed', reason: conversationPhotoFailure(failure) };
     },
   });
+}
+
+/** Binds API-key meal photo consent to the vendor's active Keychain credential epoch,
+ * while leaving non-registry providers unchanged (`undefined`). */
+export async function photoConsentCredentialEpoch(
+  providerId: string,
+): Promise<string | null | undefined> {
+  const { apiKeyProviderDescriptor } =
+    require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry');
+  if (!apiKeyProviderDescriptor(providerId)) return undefined;
+  const { settingsConsentCredential } =
+    require('../../agent/execution/settingsConsentCredential') as typeof import('../../agent/execution/settingsConsentCredential');
+  const credential = await settingsConsentCredential(providerId);
+  return credential?.epoch ?? null;
+}
+
+/** Captures every remote photo-capable credential mutation witness so a key or
+ * account change aborts in-flight meal photo recognition without naming vendors. */
+export function capturePhotoModelCredentialFence(): () => boolean {
+  const { chatGPTCredentialMutation } =
+    require('../../providers/chatGPTConsentIdentity') as typeof import('../../providers/chatGPTConsentIdentity');
+  const { apiKeyProviderRegistry } = (() => ({
+    apiKeyProviderRegistry:
+      require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry'),
+  }))();
+  const { apiKeyCredentialMutation } =
+    require('../../providers/apiKey/apiKeyCredentialMutation') as typeof import('../../providers/apiKey/apiKeyCredentialMutation');
+  const witnesses = [
+    chatGPTCredentialMutation.capture(),
+    ...apiKeyProviderRegistry.apiKeyProviders.map(
+      descriptor => apiKeyCredentialMutation(descriptor.id)?.capture() ?? null,
+    ),
+  ];
+  return () => witnesses.every(witness => witness?.() === true);
+}
+
+/** Notifies callers whenever any remote photo-capable account or key changes. */
+export function subscribePhotoModelCredentials(
+  listener: () => void,
+): () => void {
+  const { chatGPTCredentialMutation } =
+    require('../../providers/chatGPTConsentIdentity') as typeof import('../../providers/chatGPTConsentIdentity');
+  const { apiKeyProviders } =
+    require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry');
+  const { apiKeyCredentialMutation } =
+    require('../../providers/apiKey/apiKeyCredentialMutation') as typeof import('../../providers/apiKey/apiKeyCredentialMutation');
+  const stops = [
+    chatGPTCredentialMutation.subscribe(listener, listener),
+    ...apiKeyProviders.flatMap(descriptor => {
+      const mutation = apiKeyCredentialMutation(descriptor.id);
+      return mutation ? [mutation.subscribe(listener)] : [];
+    }),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

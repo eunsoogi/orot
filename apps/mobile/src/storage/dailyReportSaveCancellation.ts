@@ -4,9 +4,15 @@ class DailyReportSaveCancelled extends Error {}
 class DailyReportSaveStale extends Error {}
 
 export type DailyReportSaveStatus =
-  'saved' | 'reused' | 'stale' | 'deleted' | 'error' | 'cancelled';
+  | 'saved'
+  | 'reused'
+  | 'stale'
+  | 'unconfirmed'
+  | 'deleted'
+  | 'error'
+  | 'cancelled';
 
-/** Throw inside the transaction so cancellation rolls back all writes. */
+/** Before commit this rolls back; after commit it only withholds live publication. */
 export function checkDailyReportSaveCancellation(
   signal?: AbortSignal,
   current?: () => boolean,

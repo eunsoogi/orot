@@ -1,4 +1,3 @@
-import { useShareLayout } from './MealSharePreview';
 import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -35,13 +34,13 @@ export function useMealDetailExport({
   clearError: () => void;
   owner?: NavigationRouteOwnership;
 }) {
-  const selected = useRef({ stored, files, owner });
-  selected.current = { stored, files, owner };
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   useEffect(() => {
     if (busy) setNotice(null);
   }, [busy]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const selected = useRef({ stored, files, owner, busy, pickerOpen });
+  selected.current = { stored, files, owner, busy, pickerOpen };
   const announceExport = useAnnounceDietExportNotice();
   const exporter = useMealPhotoExport(shown => {
     setNotice(shown);
@@ -50,10 +49,8 @@ export function useMealDetailExport({
   });
   const choice = stored ? mealExportChoice(stored, files) : null;
   const photos = choice?.photoIds.length ?? 0;
-  const controlsDisabled = photos === 0 || busy || pickerOpen || exporter.busy;
-  const preview = useShareLayout(choice ? [choice] : [], controlsDisabled);
-  // Gate export until the rendered preview digests match the current display options.
-  const disabled = controlsDisabled || !preview.ready;
+  const disabled =
+    files === null || photos === 0 || busy || pickerOpen || exporter.busy;
   const onExport = () => {
     if (!choice || disabled) return;
     let retired = false;
@@ -62,6 +59,8 @@ export function useMealDetailExport({
       selected.current.stored === stored &&
       selected.current.files === files &&
       selected.current.owner === owner &&
+      !selected.current.busy &&
+      !selected.current.pickerOpen &&
       owner?.isCurrent() !== false;
     const subscribe = owner
       ? (notify: () => void) =>
@@ -71,20 +70,10 @@ export function useMealDetailExport({
           })
       : undefined;
     exporter
-      .run(
-        [choice],
-        anchor,
-        clearError,
-        admitted,
-        subscribe,
-        preview.readLayout,
-        preview.retryPreview,
-      )
+      .run([choice], anchor, clearError, admitted, subscribe)
       .catch(() => undefined);
   };
   return {
-    preview,
-    canPreview: !controlsDisabled,
     notice,
     preparing: exporter.preparing,
     onPickerOpenChange: setPickerOpen,
@@ -94,10 +83,8 @@ export function useMealDetailExport({
 
 export function MealDetailExportButton({
   rail,
-  testID = anchor,
 }: {
   readonly rail: ReturnType<typeof useMealDetailExport>['rail'];
-  readonly testID?: string;
 }) {
   return (
     <AppButton
@@ -112,7 +99,7 @@ export function MealDetailExportButton({
         />
       }
       onPress={rail.onExport}
-      testID={testID}
+      testID={anchor}
       title={t('diet.export.title')}
       variant="secondary"
     />

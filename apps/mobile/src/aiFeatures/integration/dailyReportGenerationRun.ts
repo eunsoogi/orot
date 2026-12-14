@@ -40,11 +40,10 @@ export async function generateDailyReportWithCalendar(
       providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
     return { status: 'failed' as const, code };
   };
-  const resolved = await providerSelection();
-  if (request.signal.aborted || resolved.status === 'cancelled')
+  let selected = await providerSelection();
+  if (request.signal.aborted || selected.status === 'cancelled')
     return fail('cancelled');
-  if (resolved.status !== 'ready') return fail('provider_unavailable');
-  let selected = resolved;
+  if (selected.status !== 'ready') return fail('provider_unavailable');
   type Snapshot = Awaited<
     ReturnType<NonNullable<typeof input.data.readDailyReportSnapshot>>
   >;
@@ -191,6 +190,7 @@ export async function generateDailyReportWithCalendar(
       external?.facts ?? [],
       reportModelClaims(selection.analysis, facts),
       sleepFacts,
+      calendar.context,
     ),
     coverage: context.sourceSnapshot.coverage,
     focusedPresentation: true as const,
@@ -231,19 +231,19 @@ export async function generateDailyReportWithCalendar(
     },
   );
   if (saved.status === 'failed') return fail(saved.code);
-  if (external && !(await external.snapshot.revalidate())) {
-    // A notice after the commit is no change by itself: the strict lookup
-    // keeps this run for withdrawal or an unchanged range.
+  if (!saved.publicationCurrent()) return fail('cancelled');
+  if (external && !(await external.snapshot.revalidate(request.signal))) {
+    if (!saved.publicationCurrent()) return fail('cancelled');
     const reread = await input.storage.lookup(saved.context.identity);
+    if (!saved.publicationCurrent()) return fail('cancelled');
     if (
-      request.signal.aborted ||
       reread.status !== 'saved' ||
       reread.runId !== runId ||
       stableJson(reread.context) !== stableJson(saved.context)
     )
       return fail('source_unconfirmed_after_dispatch'); // Route rechecks it.
   }
-  if (saved.liveAfterReproof?.() === false) return fail('cancelled');
+  if (!saved.publicationCurrent()) return fail('cancelled');
   providerDiagnostic('daily_report', 'persistence', 'completed');
   providerDiagnostic('daily_report', 'workflow', 'result');
   return dailyReportLiveCommit(candidate.result, runId, saved);

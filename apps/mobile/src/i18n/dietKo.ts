@@ -54,7 +54,7 @@ export const dietKo = {
   'diet.photoPosition': '{index}/{count}',
   'diet.photoLabel': '식사 사진 {index}/{count}',
   'diet.photoStampedHint': '식사 시각이 새겨진 사진이에요.',
-  'diet.photoStampPreparing': '시각 표시 준비 중',
+  'diet.photoStampLoading': '사진을 불러오는 중이에요.',
   'diet.photoStampDisplayFailed': '시각이 표시된 사진을 불러오지 못했어요.',
   'diet.notice.stampDeferredStorageFull':
     '식사는 저장했어요. 저장 공간이 부족해 사진 시각 표시는 나중에 다시 준비할게요.',

@@ -68,11 +68,15 @@ export function createConversationHeartRateTool(input: {
         conflicts: [],
       });
       const empty = (gap: string) => batch([], [gap]);
-      const current = () =>
+      // Retention revalidation runs in finishRagConversation after
+      // workflowRunControl.dispose() aborts request.signal on normal graph completion.
+      // Bind proof liveness to owner.signal while tool execution and dispatch keep
+      // request.signal so workflow cancellation/timeouts still block tool output.
+      const ownerCurrent = () =>
         !owner.signal.aborted &&
-        !request.signal.aborted &&
         model.current() &&
         observer.expectedConversationModel?.isCurrent?.() !== false;
+      const current = () => ownerCurrent() && !request.signal.aborted;
       let comparison: Awaited<
         ReturnType<typeof admitOverviewHeartRateComparison>
       >;
@@ -144,7 +148,7 @@ export function createConversationHeartRateTool(input: {
         ? await admitOverviewHeartRateComparison(
             proposed,
             input.readOverviewComparison,
-            current,
+            ownerCurrent,
           )
         : undefined;
       if (comparing && !comparison) return empty(comparisonGap);
@@ -180,6 +184,8 @@ export function createConversationHeartRateTool(input: {
         comparison,
         overview: view === 'overview_heart_rate',
         signal: request.signal,
+        ownerSignal: owner.signal,
+        ownerCurrent,
         current,
         confirmedCurrent,
       });

@@ -1,8 +1,19 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import { useDayProgressAnnouncements } from '../useDayProgressAnnouncements';
+import {
+  dayClassificationPercent,
+  useDayProgressAnnouncements,
+} from '../useDayProgressAnnouncements';
 
-test('announces the latest batch at intervals without repeating stalled progress or speaking after cancellation', async () => {
+test('computes clamped floor percentage for inline progress', () => {
+  expect(dayClassificationPercent(0, 0)).toBe(0);
+  expect(dayClassificationPercent(0, 4)).toBe(0);
+  expect(dayClassificationPercent(1, 3)).toBe(33);
+  expect(dayClassificationPercent(3, 4)).toBe(75);
+  expect(dayClassificationPercent(5, 4)).toBe(100);
+});
+
+test('announces the latest batch percentage at 5s intervals without repeating stalled progress or speaking after cancellation', async () => {
   jest.useFakeTimers();
   const speak = jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
@@ -21,12 +32,14 @@ test('announces the latest batch at intervals without repeating stalled progress
     await view.rerender({ sending: true, count: 3 });
     expect(speak).not.toHaveBeenCalled();
     await advance(2000);
-    expect(speak).toHaveBeenCalledWith('사진 분류 중, 12장 중 3장 완료');
+    expect(speak).toHaveBeenCalledWith('사진 분류 중, 25% 완료 (12장 중 3장)');
     await advance(5000);
     expect(speak).toHaveBeenCalledTimes(1);
     await view.rerender({ sending: true, count: 6 });
     await advance(5000);
-    expect(speak).toHaveBeenLastCalledWith('사진 분류 중, 12장 중 6장 완료');
+    expect(speak).toHaveBeenLastCalledWith(
+      '사진 분류 중, 50% 완료 (12장 중 6장)',
+    );
     await view.rerender({ sending: false, count: 9 });
     await advance(10000);
     expect(speak).toHaveBeenCalledTimes(2);

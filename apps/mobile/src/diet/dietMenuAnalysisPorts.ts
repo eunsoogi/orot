@@ -106,12 +106,16 @@ let local: DietMenuAnalysisPorts | null = null;
 /** The app's ports, loaded on first use so tests never touch Keychain or native modules. */
 export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
   if (local) return local;
-  const { resolveSelectedAiProvider } =
-    require('../aiFeatures/integration/provider') as typeof import('../aiFeatures/integration/provider');
+  const {
+    capturePhotoModelCredentialFence,
+    resolveSelectedAiProvider,
+    subscribePhotoModelCredentials,
+  } = (() => ({
+    ...(require('../aiFeatures/integration/provider') as typeof import('../aiFeatures/integration/provider')),
+    ...(require('../aiFeatures/integration/conversationModelPhotoInput') as typeof import('../aiFeatures/integration/conversationModelPhotoInput')),
+  }))();
   const { providerSelectionStore } =
     require('../providers/selection/keychainSelectionStore') as typeof import('../providers/selection/keychainSelectionStore');
-  const { chatGPTCredentialMutation } =
-    require('../providers/chatGPTConsentIdentity') as typeof import('../providers/chatGPTConsentIdentity');
   const { mealMenuAutoAnalysisStore } =
     require('./mealMenuAutoAnalysisSetting') as typeof import('./mealMenuAutoAnalysisSetting');
   const { localMealMenuRecognitionConsent } =
@@ -128,15 +132,12 @@ export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
     photos: nativeMealMenuRecognitionPhotos,
     fence: () => {
       const selection = providerSelectionStore.liveWitness();
-      const credential = chatGPTCredentialMutation.capture();
-      return () => selection?.() === true && credential?.() === true;
+      const credential = capturePhotoModelCredentialFence();
+      return () => selection?.() === true && credential();
     },
     subscribeModel: listener => {
       const stop = providerSelectionStore.subscribeChanges(listener);
-      const stopAccount = chatGPTCredentialMutation.subscribe(
-        listener,
-        listener,
-      );
+      const stopAccount = subscribePhotoModelCredentials(listener);
       return () => {
         stopAccount();
         stop();

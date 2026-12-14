@@ -18,13 +18,20 @@ const owner = `SELECT s.id FROM conversation_artifact_sessions s
 const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{}' END`;
 // An answer kept after a cited source was deleted or changed (#3158) is
 // never sent back to a model: its stored text may repeat the removed data.
+// Exclude typed heart-rate turns (both period-scoped and Overview locator kinds)
+// so follow-up priorDialogue cannot reuse prior readings without fresh consent.
 const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
    AND (r.status <> 'completed' OR r.input_json IS NOT NULL))
  AND NOT EXISTS (SELECT 1 FROM json_each(${document}, '$.sources') source
-   WHERE json_type(source.value, '$.scope.window.typedHeartRateCategory') IS NOT NULL)`;
+   WHERE json_type(source.value, '$.scope.window.typedHeartRateCategory') IS NOT NULL
+      OR json_extract(source.value, '$.reference.locator.kind') IN (
+        'overview_workout_heart_rate',
+        'overview_heart_rate',
+        'overview_heart_rate_comparison'
+      ))`;
 
 /** Apply the same committed text scope before limiting the implicit window.
  * A retained legacy partial has no request checkpoint to reject it earlier. */

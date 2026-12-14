@@ -2,7 +2,7 @@ import {
   foodDisplayName,
   foodSearchName,
 } from '../../apps/mobile/src/nutritionReference/foodSearchName.ts';
-import { NUTRIENTS } from './sources.mjs';
+import { FOOD_KINDS, NUTRIENTS } from './sources.mjs';
 
 /**
  * Refinement rules for one public nutrition record (product specification 15.1).
@@ -74,7 +74,11 @@ export function refineRecord(record, dataset) {
       representative,
       representativeSearchName: representative ? foodSearchName(representative) : null,
       category: optionalText(record['식품대분류명']),
-      manufacturer: optionalText(record['제조사명']),
+      // The dish source names the café operator 업체명, not 제조사명.
+      manufacturer:
+        dataset.kind === FOOD_KINDS.dish
+          ? (optionalText(record['업체명']) ?? optionalText(record['제조사명']))
+          : optionalText(record['제조사명']),
       source: optionalText(record['출처명']),
       nutrientBasis: optionalText(record['영양성분함량기준량']),
       servingReference: optionalText(record['1인(회)분량 참고량'] ?? record['1회 섭취참고량']),

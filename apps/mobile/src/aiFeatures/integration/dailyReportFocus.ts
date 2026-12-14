@@ -93,11 +93,12 @@ export function composeDailyReportFocus(input: {
   priority: readonly Claim[];
   candidates: ReturnType<typeof dailyReportActionCandidates>;
   comparisons: readonly AssessedClaim[];
-  similar?: () => readonly MetricClaim[];
+  similar?: () => readonly (MetricClaim & { baselineDetail?: string })[];
   gaps?: () => readonly MetricClaim[];
   uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
   recordedWorkout?: Claim;
+  measuredSteps?: Claim;
 }): Claim[] {
   const { candidates, priority, comparisons } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
@@ -122,7 +123,8 @@ export function composeDailyReportFocus(input: {
     0,
     4,
   );
-  const similar = uniqueClaims(input.similar?.() ?? []).slice(0, 2);
+  const rawSimilar = input.similar?.() ?? [];
+  const similar = uniqueClaims(rawSimilar).slice(0, 2);
   const measured = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
   // When the lead itself judges the day, it already names the missing record,
   // so the gap section keeps only the observed values.
@@ -158,6 +160,7 @@ export function composeDailyReportFocus(input: {
   const observations = workout
     ? [...uncomparedShown.slice(0, 1), ...routine, workout]
     : [...uncomparedShown, ...routine];
+  if (input.measuredSteps) observations.push(input.measuredSteps);
   const takeaway = plainDay
     ? observations[0]
     : (signals[0] ??
@@ -166,7 +169,28 @@ export function composeDailyReportFocus(input: {
   const context = observations.filter(item => item !== takeaway);
   // A quiet day's lead already says which metrics stayed in their recent
   // range and cites them; otherwise they are named once, without values.
-  const similarShown = signals.length ? dailyReportSimilarClaim(similar) : [];
+  // A single quiet, already-proven comparison supplies actual figures missing
+  // from the qualitative lead. Reuse the whole canonical history sentence and
+  // its exact citations, never a merged or borrowed set from matching labels.
+  const onlyBaseline = rawSimilar.length === 1 ? rawSimilar[0] : undefined;
+  const sameDomainDetail =
+    !signals.length &&
+    !gaps.length &&
+    !uncompared.length &&
+    !routine.length &&
+    !workout &&
+    !input.measuredSteps &&
+    onlyBaseline?.baselineDetail
+      ? [
+          {
+            text: onlyBaseline.baselineDetail,
+            sourceReferences: onlyBaseline.sourceReferences,
+          },
+        ]
+      : [];
+  const similarShown = signals.length
+    ? dailyReportSimilarClaim(similar)
+    : sameDomainDetail;
   const shown = [...signals, ...similarShown, ...gaps, ...context];
   if (plainDay) shown.push(takeaway);
   return [

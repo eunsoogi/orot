@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { createNextVisitQuestionsTheme } from '../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
@@ -13,7 +14,7 @@ export function GeneratedVisitQuestions({
 }: {
   readonly questions: readonly GeneratedVisitQuestion[];
   readonly savedQuestionTestIDPrefix?: string;
-  readonly presentation?: 'overview-widget';
+  readonly presentation?: ComponentProps<typeof QuestionCard>['presentation'];
 }) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   return (

@@ -1,3 +1,5 @@
+import { measuredDailyStepInterval } from './measuredDailyStepInterval';
+import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
 import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
 import {
@@ -14,7 +16,7 @@ import {
 import { dailyReportSynthesis } from './dailyReportSynthesis';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
-
+import { renderTypedDailyReportClaims } from './typedDailyReportInterpretation';
 type Claim = DailyReportOutput['supportedContext'][number];
 
 /** Compose reviewed claims, not new clinical assertions. Safety guidance is always
@@ -27,6 +29,7 @@ export function dailyReportAnalysis(
   selected: readonly number[],
   history: readonly (Claim & {
     materialComparison?: boolean;
+    focusSourceReferences?: Claim['sourceReferences'];
     focusText?: string;
     followUpText?: string;
     concept?: string;
@@ -40,6 +43,7 @@ export function dailyReportAnalysis(
     focusText?: string;
     followUpText?: string;
   })[] = [],
+  calendar?: DailyReportCalendarWindow,
 ): Claim[] {
   const section = (
     items: readonly Claim[],
@@ -127,6 +131,7 @@ export function dailyReportAnalysis(
         ? [
             {
               text: item.focusText,
+              baselineDetail: item.text,
               sourceReferences: item.sourceReferences,
               concept: item.concept,
             },
@@ -169,9 +174,11 @@ export function dailyReportAnalysis(
       ...reviewedSection(priority, 'priority'),
       ...section([...recorded, ...sleep], 'patterns'),
       ...section(
-        generated.filter(
-          item => item.kind !== 'action' || !reviewed.has(item.text),
-        ),
+        renderTypedDailyReportClaims(
+          generated,
+          values,
+          calendar?.dataWindow,
+        ).filter(item => item.kind !== 'action' || !reviewed.has(item.text)),
         'model',
       ),
       ...reviewedSection(actions, 'actions'),
@@ -201,7 +208,8 @@ export function dailyReportAnalysis(
             ? [
                 {
                   text: item.focusText,
-                  sourceReferences: item.sourceReferences,
+                  sourceReferences:
+                    item.focusSourceReferences ?? item.sourceReferences,
                   followUpText: item.followUpText,
                 },
               ]
@@ -214,10 +222,11 @@ export function dailyReportAnalysis(
       uncompared,
       routineObservations,
       recordedWorkout: recorded[0],
+      measuredSteps:
+        calendar && measuredDailyStepInterval(values, sources, calendar),
     }),
   );
 }
-
 /** Reviewed guidance owns its own section, even if the model picks it as a highlight. */
 export function reportObservations(
   facts: readonly (DailyReportOutput['observations'][number] & {

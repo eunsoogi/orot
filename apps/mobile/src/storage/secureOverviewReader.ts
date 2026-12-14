@@ -49,7 +49,6 @@ export function createSecureOverviewReader(
     protectedChart = false,
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
-    initialRead = false,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
@@ -96,7 +95,8 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent,
-      open: () => openProtectedOverviewReader(name, encryptionKey, initialRead),
+      open: () =>
+        openProtectedOverviewReader(name, encryptionKey, protectedChart),
       project,
       signal,
       publish,
@@ -121,7 +121,6 @@ export function createSecureOverviewReader(
         true,
         onInitialProtectionDenied,
         reborrow,
-        mode === 'initial',
       );
   const readWorkoutChoice = (
     signal: AbortSignal,

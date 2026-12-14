@@ -16,6 +16,7 @@ export type RagConversationFailureKind =
   | 'provider_refused'
   | 'provider_unavailable'
   | 'provider_internal'
+  | 'provider_context_limit'
   | 'provider_response_malformed'
   | 'required_evidence_tool_missing'
   | 'consent_required'
@@ -119,6 +120,7 @@ export function providerFailureKind(
       return 'required_evidence_tool_missing';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'context_limit':
     case 'internal_error':
       // Keep identified processing failures distinct from generic workflow fallback.
       return 'provider_internal';

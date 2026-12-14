@@ -3,6 +3,7 @@ import type {
   LanguageModelProvider,
   LanguageModelResponse,
 } from '@orot/model-runtime';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
 export type ConversationProviderReceipt = 'accepted' | 'response_started';
 
@@ -15,6 +16,10 @@ export function conversationReceiptProvider(
   observe?: (receipt: ConversationProviderReceipt) => void,
 ): LanguageModelProvider {
   if (!observe) return provider;
+  // API-key event streams can report HTTP open before any provider activity.
+  // Derive their receipts from model events. Non-streaming calls keep their established observer.
+  const streamUsesModelEvents =
+    apiKeyProviderDescriptor(provider.id) !== undefined;
   let accepted = false;
   let responding = false;
   const report = (hasOutput: boolean, signal?: AbortSignal) => {
@@ -64,12 +69,18 @@ export function conversationReceiptProvider(
     ...(provider.stream
       ? ({
           async *stream(request, options) {
+            if (streamUsesModelEvents && options?.signal?.aborted) return;
             let live = true;
             try {
               for await (const result of provider.stream!(
                 request,
-                responseOptions(options, () => live),
+                streamUsesModelEvents
+                  ? { ...options, onResponseStarted: undefined }
+                  : responseOptions(options, () => live),
               )) {
+                // A cancelled transport may resolve a pending read during a retry.
+                // Stop before forwarding its payload or failure to the old consumer.
+                if (streamUsesModelEvents && options?.signal?.aborted) return;
                 if (result.ok) {
                   const event = result.value;
                   if (event.type === 'completed')

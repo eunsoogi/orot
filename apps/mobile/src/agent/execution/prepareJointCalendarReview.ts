@@ -3,6 +3,8 @@ import { resolveCalendarModel } from '../../calendarModelSettings/resolveCalenda
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
+import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
+import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
@@ -23,6 +25,7 @@ import { commitJointExistingModelConsent } from './jointExistingModelConsent';
 import { canReuseConsent, consentRevision } from './consentRevision';
 
 export interface JointCalendarReview {
+  readonly calendarProviderId: string;
   readonly calendarRecipient: string;
   readonly calendarModel: string;
   readonly isCurrent: () => boolean;
@@ -45,6 +48,15 @@ export async function prepareJointCalendarReview(
   const originalSelectionWitness = providerSelectionStore.liveWitness();
   const api = apiCredentialMutation.capture();
   const chat = chatGPTCredentialMutation.capture();
+  const apiKeys = new Map<string, (() => boolean) | null | undefined>(
+    apiKeyProviders.map(
+      descriptor =>
+        [
+          descriptor.id,
+          apiKeyCredentialMutation(descriptor.id)?.capture(),
+        ] as const,
+    ),
+  );
   if (!calendarSelection || !originalSelectionWitness) return null;
   let conversationSelection = originalSelectionWitness;
   const revision = consentRevision();
@@ -78,12 +90,13 @@ export async function prepareJointCalendarReview(
       ? chat
       : id === 'openai-api-decisions'
         ? api
-        : undefined;
+        : apiKeys.get(id);
   const calendarOwner = ownsCredential(calendar.provider.id);
   const conversationOwner = ownsCredential(choice.providerId);
   if (!calendarOwner?.() || !conversationOwner?.()) return null;
   const initial = () => current() && calendarOwner() && conversationOwner();
   return {
+    calendarProviderId: calendar.provider.id,
     calendarRecipient,
     calendarModel: calendar.modelId,
     isCurrent: initial,

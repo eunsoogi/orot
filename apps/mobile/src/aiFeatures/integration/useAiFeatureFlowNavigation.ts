@@ -4,6 +4,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ExternalMedicalPublication } from '../../externalMedicalEvidence/europePmc';
 import type { ProviderSelectionNavigationState } from '../../providers/selection/ProviderSelectionFlow';
 import type { NavigationRouteActions } from '../../navigation/NavigationRouteAdapter';
+import type { NavigationRoute } from '../../navigation/navigationController';
 import type { NavigationLeaveState } from '../../navigation/navigationLeaveGuard';
 import type {
   AiFeatureRouteName,
@@ -27,6 +28,12 @@ const emptyProviderNavigationState: ProviderSelectionNavigationState = {
   inputRevision: 0,
 };
 
+function isSourceDetail(
+  route: NavigationRoute<string>,
+): route is NavigationRoute<'source-detail'> {
+  return route.name === 'source-detail';
+}
+
 /** Owns return-route keys so overlays keep guarding the feature subtree beneath them. */
 export function useAiFeatureFlowNavigation(
   navigation: NavigationRouteActions<AiFeatureRouteName>,
@@ -34,6 +41,7 @@ export function useAiFeatureFlowNavigation(
     publication: ExternalMedicalPublication,
   ) => void | Promise<void>,
   isOwnHistorySourceCover?: () => boolean,
+  pushHistorySource?: () => NavigationRoute<string> | null | undefined,
 ) {
   const { state, setState } = useAiFeatureSharedNavigationState();
   const {
@@ -144,13 +152,17 @@ export function useAiFeatureFlowNavigation(
         sourceReturnRoute: returnRoute,
         sourceReturnRouteKey: returnRouteKey,
       }));
-      return sourceDetailOpen ? null : navigation.push('source-detail');
+      if (sourceDetailOpen) return null;
+      const owned = pushHistorySource?.();
+      if (owned === undefined) return navigation.push('source-detail');
+      return owned && isSourceDetail(owned) ? owned : null;
     },
     [
       navigation,
       providerReturnRoute,
       providerReturnRouteKey,
       providerSelectionOpen,
+      pushHistorySource,
       routeName,
       setState,
       sourceDetailOpen,

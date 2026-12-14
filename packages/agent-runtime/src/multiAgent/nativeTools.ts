@@ -139,9 +139,11 @@ export async function consumeNativeToolCall<TResult>(
   }
   let assistantMessage: BaseMessage | undefined;
   try {
-    [assistantMessage] = toLangChainMessages([
-      { role: 'assistant', content: response.text, toolCalls: [call] },
-    ]);
+    // Only validated tool arguments, without provider prose, enter the durable context.
+    const verified = context.options.journalVerifiedModelDecisions;
+    const content = verified ? '' : response.text;
+    const toolCalls = [verified ? { ...call, arguments: input } : call];
+    [assistantMessage] = toLangChainMessages([{ role: 'assistant', content, toolCalls }]);
   } catch {
     return rejectNativeToolHandoff(context, 'message_invalid');
   }

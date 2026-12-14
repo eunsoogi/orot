@@ -85,18 +85,20 @@ export async function readWorkoutPeriodHeartRate(
     const value = result as Partial<
       Extract<WorkoutPeriodResult, { status: 'available' }>
     > & { status?: unknown };
-    if (
-      exact &&
-      (result as { workoutCohortPolicy?: unknown }).workoutCohortPolicy !==
-        exactCohortPolicy
-    )
-      return reject('cohort_mismatch');
     const status = (result as { status?: unknown }).status;
     if (status === 'unavailable') {
       if ((result as { reason?: unknown }).reason === 'busy')
         noteTransientBridgeFailure?.();
       return reject('native_unavailable');
     }
+    // Both available and emptyVisible strict replies prove complete visible cohort
+    // matching, whereas unavailable/busy refusals never carry a cohort policy.
+    if (
+      exact &&
+      (result as { workoutCohortPolicy?: unknown }).workoutCohortPolicy !==
+        exactCohortPolicy
+    )
+      return reject('cohort_mismatch');
     if (status === 'emptyVisible') {
       trace.report('decode', 'empty');
       return { status };

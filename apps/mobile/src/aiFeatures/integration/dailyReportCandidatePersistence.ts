@@ -89,7 +89,7 @@ export async function persistDailyReportCandidate(
   | {
       status: 'saved' | 'reused';
       context: DailyReportContext;
-      liveAfterReproof?: () => boolean;
+      publicationCurrent: () => boolean;
     }
   | { status: 'failed'; code: DailyReportFailureCode }
 > {
@@ -174,12 +174,7 @@ export async function persistDailyReportCandidate(
     return {
       status: saved.status,
       context: candidate.context,
-      ...(reproved && owner
-        ? {
-            liveAfterReproof: () =>
-              !signal.aborted && owner.isCurrent() && proof.current(),
-          }
-        : {}),
+      publicationCurrent: () => !signal.aborted && current(),
     };
   if (!input.deadlineContext.timedOut)
     providerDiagnostic(
@@ -204,7 +199,7 @@ export async function persistDailyReportCandidate(
   const code: DailyReportFailureCode =
     signal.aborted || saved.status === 'cancelled'
       ? 'cancelled'
-      : saved.status === 'stale'
+      : saved.status === 'stale' || saved.status === 'unconfirmed'
         ? 'source_unconfirmed_after_dispatch'
         : saved.status === 'deleted'
           ? 'source_unavailable'

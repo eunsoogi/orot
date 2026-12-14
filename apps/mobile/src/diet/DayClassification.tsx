@@ -1,241 +1,235 @@
+import { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { appSpacing } from '../layout/appSpacing';
-import { useState, type ComponentRef } from 'react';
-import { Linking, Modal, ScrollView, View, StyleSheet } from 'react-native';
-import { DayClassificationProgress } from './DayClassificationProgress';
-import { DayImportRetry } from './DayImportRetry';
-import { DayPhotoChoices } from './DayPhotoChoices';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { SelectedModelControl } from '../layout/SelectedModelControl';
-import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { DayClassificationSheet } from './DayClassificationSheet';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey } from './dietSession';
-import { useDayProgressAnnouncements } from './useDayProgressAnnouncements';
 import { useDayClassification } from './useDayClassification';
+import {
+  dayClassificationPercent,
+  useDayProgressAnnouncements,
+} from './useDayProgressAnnouncements';
 
 type Props = {
-  day: string;
-  actions: DietRouteActions;
-  manual: () => void;
-  disabled?: boolean;
+  readonly day: string;
+  readonly actions: DietRouteActions;
+  readonly manual: () => void;
+  readonly disabled?: boolean;
 };
-export function DayClassification(props: Props) {
-  const [visible, setVisible] = useState(false);
-  return visible ? (
-    <Panel {...props} close={() => setVisible(false)} />
-  ) : (
-    <View testID="diet-day-classification">
-      <AppButton
-        disabled={props.disabled}
-        variant="secondary"
-        title={
-          props.day === localDateKey()
-            ? t('diet.day.today')
-            : t('diet.day.chosenDate')
-        }
-        onPress={() => {
-          if (!props.disabled) setVisible(true);
-        }}
-      />
-    </View>
-  );
-}
 
-function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
-  const flow = useDayClassification(day, actions, close);
-  const { scan, phase, message, checked, results, target, granted, count } =
-    flow;
-  const [expanded, setExpanded] = useState(false);
-  const focus = useAccessibilityFocus<ComponentRef<typeof View>>(phase);
-  const sending = phase === 'sending';
-  useDayProgressAnnouncements(sending, count, checked.size);
-  const busy = sending || phase === 'saving' || phase === 'loading';
-  const denied = scan?.access === 'denied' || scan?.access === 'restricted';
-  const photos = scan?.fresh ?? [];
-  const entries = photos.filter(p => !results || results.has(p.assetLocalId));
-  const settings = () => {
-    close();
+/**
+ * Diet home trigger for day photo classification. Starts scanning and batched
+ * classification inline without opening an intro or progress modal, renders live
+ * percentage progress inside the button label, and opens a sheet only when first-time
+ * consent, candidate review, or original download retry is needed.
+ */
+export function DayClassification({ day, actions, manual, disabled }: Props) {
+  const flow = useDayClassification(day, actions);
+  const [expandSheet, setExpandSheet] = useState(false);
+  const { phase, count, total, scan, inlineKind, errorReason, message } = flow;
+  const running = phase === 'loading' || phase === 'sending';
+  const percent =
+    phase === 'sending' ? dayClassificationPercent(count, total) : 0;
+  useDayProgressAnnouncements(phase === 'sending', count, total);
+
+  const baseLabel =
+    day === localDateKey() ? t('diet.day.today') : t('diet.day.chosenDate');
+  const buttonLabel = running
+    ? t('diet.day.progressLabel', { label: baseLabel, percent })
+    : baseLabel;
+  const showSheet = phase === 'consent' || flow.sheetOpen;
+  const showInlineNotice = !running && !showSheet && inlineKind !== 'none';
+  const limited = scan?.access === 'limited' && inlineKind !== 'denied';
+
+  const openModelSettings = () => {
+    flow.closeSheet();
     actions.push('settings-provider');
   };
-  const cancel = () => {
-    if (sending) flow.cancel();
-    else if (phase !== 'saving') close();
+  const openManual = () => {
+    flow.closeSheet();
+    manual();
   };
+  const showOpenModel =
+    inlineKind === 'model' ||
+    (inlineKind === 'error' &&
+      (errorReason === 'auth' || errorReason === 'unavailable'));
+  const showManual =
+    inlineKind === 'denied' ||
+    inlineKind === 'model' ||
+    inlineKind === 'noFood' ||
+    (inlineKind === 'error' &&
+      (errorReason === 'quota' ||
+        errorReason === 'offline' ||
+        errorReason === 'unavailable'));
+
   return (
-    <Modal presentationStyle="pageSheet" onRequestClose={cancel}>
-      <ScrollView style={styles.page} contentContainerStyle={styles.list}>
-        <View accessible ref={focus} accessibilityRole="header">
-          <Text>
-            {day} · {results ? t('diet.day.results') : t('diet.day.title')}
-          </Text>
-        </View>
-        {target ? (
-          <SelectedModelControl
-            local={false}
-            name={t('diet.day.model', {
-              recipient: target.recipient,
-              model: target.modelName,
-            })}
-            onPress={busy || flow.imports.failed.length ? undefined : settings}
+    <View style={styles.root} testID="diet-day-classification">
+      <View style={styles.actionRow}>
+        <AppButton
+          testID="diet-day-classification-button"
+          style={styles.trigger}
+          titleStyle={running ? styles.tabular : undefined}
+          variant="secondary"
+          busy={running}
+          disabled={disabled}
+          title={buttonLabel}
+          accessibilityRole="button"
+          accessibilityLabel={buttonLabel}
+          accessibilityHint={running ? undefined : t('diet.day.startHint')}
+          accessibilityValue={
+            running
+              ? { min: 0, max: 100, now: percent, text: `${percent}%` }
+              : undefined
+          }
+          onPress={() => {
+            if (!disabled && !running) {
+              setExpandSheet(false);
+              flow.run(false);
+            }
+          }}
+        />
+        {running ? (
+          <AppButton
+            testID="diet-day-classification-cancel"
+            variant="cancel"
+            size="compact"
+            title={t('diet.cancel')}
+            onPress={flow.cancel}
           />
         ) : null}
-        {results && ![...results.values()].includes('food') && count > 0 ? (
-          <Text>{t('diet.day.noFood')}</Text>
-        ) : null}
-        {message ? <Text accessibilityRole="alert">{message}</Text> : null}
-        {phase === 'loading' ? <Text>{t('diet.day.loading')}</Text> : null}
-        {phase === 'saving' ? <Text>{t('diet.day.saving')}</Text> : null}
-        {sending ? (
-          <DayClassificationProgress count={count} total={checked.size} />
-        ) : null}
-        {phase === 'intro' ? (
-          <>
-            <Text>{t('diet.day.libraryNotice')}</Text>
-            <AppButton
-              title={t('diet.day.continue')}
-              onPress={() => flow.load(false)}
-            />
-            <AppButton
-              variant="secondary"
-              title={t('diet.day.manual')}
-              onPress={() => {
-                close();
-                manual();
-              }}
-            />
-          </>
-        ) : !busy && flow.imports.failed.length ? (
-          <DayImportRetry imports={flow.imports} />
-        ) : !busy ? (
-          <>
-            {!target ? (
-              <AppButton title={t('diet.day.openModel')} onPress={settings} />
-            ) : null}
-            {denied ? <Text>{t('diet.day.denied')}</Text> : null}
-            {scan?.access === 'limited' ? (
-              <>
-                <Text>
-                  {t('diet.day.limited', { count: scan.ids?.length ?? 0 })}
-                </Text>
-                <AppButton
-                  title={t('diet.day.extend')}
-                  onPress={() => flow.load(false, true)}
-                />
-              </>
-            ) : null}
-            {denied || scan?.access === 'limited' ? (
+      </View>
+      {showInlineNotice ? (
+        <View
+          style={[
+            styles.notice,
+            inlineKind === 'denied' || inlineKind === 'error'
+              ? styles.noticeWarning
+              : styles.noticeInfo,
+          ]}
+          testID="diet-day-classification-notice"
+        >
+          <Text accessibilityRole="alert" style={styles.noticeText}>
+            {message}
+          </Text>
+          {limited ? (
+            <Text style={styles.noticeDetail}>
+              {t('diet.day.limited', { count: scan.ids?.length ?? 0 })}
+            </Text>
+          ) : null}
+          {scan?.more ? (
+            <Text style={styles.noticeDetail}>{t('diet.day.limit')}</Text>
+          ) : null}
+          <View style={styles.noticeActions}>
+            {showOpenModel ? (
               <AppButton
+                size="compact"
+                variant="secondary"
+                title={t('diet.day.openModel')}
+                onPress={openModelSettings}
+              />
+            ) : null}
+            {inlineKind === 'denied' || limited ? (
+              <AppButton
+                size="compact"
+                variant="secondary"
                 title={t('diet.openSettings')}
                 onPress={() => Linking.openSettings()}
               />
             ) : null}
-            {scan?.more ? <Text>{t('diet.day.limit')}</Text> : null}
-            {scan && !denied ? (
-              <>
-                <Text>
-                  {t('diet.day.scan', {
-                    registered: scan.registered,
-                    skipped: scan.skipped,
-                    failed: scan.failed,
-                  })}
-                </Text>
-                {scan.failed ? <Text>{t('diet.day.missing')}</Text> : null}
-                {!photos.length ? (
-                  <Text>
-                    {scan.ids?.length
-                      ? t('diet.day.noFresh')
-                      : t('diet.day.empty')}
-                  </Text>
-                ) : null}
-                {photos.length && !results ? (
-                  <>
-                    <Text>
-                      {t('diet.day.disclosure', { count: checked.size })}
-                    </Text>
-                    <AppButton
-                      title={
-                        expanded ? t('diet.day.collapse') : t('diet.day.check')
-                      }
-                      variant="secondary"
-                      onPress={() => setExpanded(!expanded)}
-                    />
-                  </>
-                ) : null}
-                {results ? (
-                  <>
-                    <Text accessibilityLiveRegion="polite">
-                      {t('diet.day.summary', {
-                        count,
-                        selected: checked.size,
-                        other: [...results.values()].filter(v => v === 'other')
-                          .length,
-                      })}
-                    </Text>
-                    <AppButton
-                      title={
-                        expanded ? t('diet.day.candidates') : t('diet.day.all')
-                      }
-                      onPress={() => setExpanded(!expanded)}
-                    />
-                  </>
-                ) : null}
-                <DayPhotoChoices
-                  entries={entries}
-                  expanded={expanded}
-                  flow={flow}
-                />
-                {results && entries.length ? (
-                  <AppButton
-                    title={
-                      checked.size
-                        ? t('diet.day.review', { count: checked.size })
-                        : t('diet.day.excludeAll')
-                    }
-                    onPress={flow.review}
-                  />
-                ) : null}
-                {!results && photos.length ? (
-                  <AppButton
-                    disabled={!checked.size}
-                    title={granted ? t('diet.day.start') : t('diet.day.grant')}
-                    onPress={() => {
-                      setExpanded(false);
-                      flow.start();
-                    }}
-                  />
-                ) : null}
-                {results || scan.skipped ? (
-                  <AppButton
-                    variant="secondary"
-                    title={t('diet.day.rescan')}
-                    onPress={() => flow.load(true)}
-                  />
-                ) : null}
-              </>
+            {limited ? (
+              <AppButton
+                size="compact"
+                variant="secondary"
+                title={t('diet.day.extend')}
+                onPress={() => {
+                  setExpandSheet(false);
+                  flow.run(false, true);
+                }}
+              />
             ) : null}
-            <AppButton
-              variant="secondary"
-              title={t('diet.day.manual')}
-              onPress={() => {
-                close();
-                manual();
-              }}
-            />
-          </>
-        ) : null}
-        <AppButton
-          variant="cancel"
-          disabled={phase === 'saving'}
-          title={t('diet.cancel')}
-          onPress={cancel}
+            {inlineKind === 'noFresh' ? (
+              <AppButton
+                size="compact"
+                variant="secondary"
+                title={t('diet.day.rescan')}
+                onPress={() => {
+                  setExpandSheet(false);
+                  flow.run(true);
+                }}
+              />
+            ) : null}
+            {inlineKind === 'noFood' && flow.results?.size ? (
+              <AppButton
+                size="compact"
+                variant="secondary"
+                title={t('diet.day.all')}
+                onPress={() => {
+                  setExpandSheet(true);
+                  flow.openAllResults();
+                }}
+              />
+            ) : null}
+            {showManual ? (
+              <AppButton
+                size="compact"
+                variant="secondary"
+                title={t('diet.day.manual')}
+                onPress={openManual}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      {showSheet ? (
+        <DayClassificationSheet
+          key={expandSheet ? 'all' : 'default'}
+          day={day}
+          flow={flow}
+          initialExpanded={expandSheet}
+          openModelSettings={openModelSettings}
+          openManual={openManual}
         />
-      </ScrollView>
-    </Modal>
+      ) : null}
+    </View>
   );
 }
+
 const styles = StyleSheet.create({
-  page: { backgroundColor: appColors.background },
-  list: { padding: appSpacing.xxl, gap: appSpacing.lg },
+  root: { gap: appSpacing.sm },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
+  trigger: { flexGrow: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  notice: {
+    borderRadius: appRadii.control,
+    gap: appSpacing.sm,
+    padding: appSpacing.cozy,
+  },
+  noticeInfo: { backgroundColor: appColors.primarySoft },
+  noticeWarning: { backgroundColor: appColors.warningSurface },
+  noticeText: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
+  noticeDetail: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  noticeActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.sm,
+  },
 });

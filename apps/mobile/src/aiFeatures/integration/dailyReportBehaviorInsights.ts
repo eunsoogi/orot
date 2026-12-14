@@ -1,3 +1,4 @@
+import { recordedMedicationChange } from './recordedMedicationChange';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import {
@@ -29,7 +30,8 @@ export function dailyReportBehaviorInsights(
       throw new Error('Historical behavior source mismatch.');
     return { text, modelText: text, sourceReferences };
   };
-  const facts: ReturnType<typeof claim>[] = [];
+  const facts: (ReturnType<typeof claim> &
+    NonNullable<ReturnType<typeof recordedMedicationChange>>)[] = [];
   const keys = [
     ...new Set(
       today.map(doseHistoryKey).filter((key): key is string => Boolean(key)),
@@ -93,7 +95,10 @@ export function dailyReportBehaviorInsights(
       );
     if (unknown.length) parts.push(t('dailyReport.history.unknown'));
     parts.push(t('dailyReport.history.doseLimit'));
-    facts.push(claim(parts.join(' '), [...prior, ...current, ...metadata]));
+    facts.push({
+      ...claim(parts.join(' '), [...prior, ...current, ...metadata]),
+      ...recordedMedicationChange(current, prior, sources),
+    });
   }
   const activity = history.filter(isRecordedWorkout);
   if (activity.length) {
