@@ -2,6 +2,8 @@ import { coldRagFactoryFixture as fixture } from '../testSupport/coldRagFactoryF
 import { restoreColdRagConversationFactory } from '../restoreColdRagConversationFactory';
 import { restoreConversationTask } from '../../../ragConversation/conversationTaskVersions';
 import { continuationInput } from '../../../storage/conversationWorkflowContinuationIdentity';
+import { fingerprint } from '../evidenceUtils';
+import { freshConversationTask } from '../../../ragConversation/freshConversationTask';
 import { ragConversationTask } from '../../../ragConversation/task';
 test('allowlisted factory restores exact invocation with fresh adapters and no retrieval or dispatch', async () => {
   const f = await fixture();
@@ -190,3 +192,47 @@ test.each(['13', '16'])(
     expect(f.search).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  ['17', '65274226ebcaa62a'],
+  ['18', '65274226ebcaa62a'],
+  ['73', '51019cae981be1ba'],
+])(
+  'restores the archived literal writing policy for v%s',
+  async (taskVersion, savedPromptFingerprint) => {
+    const f = await fixture();
+    const task = restoreConversationTask({
+      taskType: f.options.task.taskType,
+      taskVersion,
+    })!;
+    expect(fingerprint(task.systemPrompt)).toBe(savedPromptFingerprint);
+    const invocation = f.descriptor.reconstruction.invocation as Record<
+      string,
+      unknown
+    >;
+    f.descriptor.reconstruction = {
+      ...f.descriptor.reconstruction,
+      invocation: { ...invocation, task } as never,
+    };
+    f.descriptor.exactInput = continuationInput({ ...f.options, task });
+    const result = await restoreColdRagConversationFactory({
+      descriptor: f.descriptor,
+      dependencies: f.dependencies,
+      signal: f.controller.signal,
+      readKnownCallIds: async () => [],
+    });
+    expect(continuationInput(result.options)).toBe(f.descriptor.exactInput);
+    expect(f.search).not.toHaveBeenCalled();
+    expect(f.authorize).not.toHaveBeenCalled();
+  },
+);
+
+test('fresh writing has a distinct restorable task identity', () => {
+  expect(freshConversationTask.taskVersion).toBe('75');
+  expect(freshConversationTask.systemPrompt).toContain(
+    'without comparing the sources or questioning record validity',
+  );
+  expect(restoreConversationTask(freshConversationTask)).toBe(
+    freshConversationTask,
+  );
+});

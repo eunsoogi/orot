@@ -25,7 +25,12 @@ test('uses only actual private Summary tools and materially shrinks the on-devic
   expect(local.systemPrompt).toContain(
     'document title and confirmed exam date',
   );
-  expect(local.systemPrompt).toContain('search coverage gaps');
+  expect(local.systemPrompt).toContain(
+    'Keep actual retrieval and consent failures distinct from a successful empty result',
+  );
+  expect(local.systemPrompt).toContain(
+    'Do not speculate about missing or unreliable records',
+  );
   expect(local.systemPrompt).not.toMatch(
     /personal-record tool|health_overview|related general concepts/,
   );
