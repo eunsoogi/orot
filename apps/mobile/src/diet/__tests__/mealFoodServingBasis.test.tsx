@@ -103,7 +103,7 @@ test.each([
     await fireEvent.changeText(screen.getByLabelText('내가 먹은 양'), amount);
     expect(
       screen.getByTestId('diet-food-portion-macro-energyKcal'),
-    ).toHaveTextContent(`${eaten} kcal`);
+    ).toHaveTextContent(`열량${eaten} kcal`);
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ ...item, portion });
@@ -142,7 +142,7 @@ test('an unknown new public basis hides measured fields and contributes no nutri
   expect(screen.getByLabelText('내가 먹은 양')).toHaveDisplayValue('1');
   expect(
     screen.getByTestId('diet-food-portion-macro-energyKcal'),
-  ).toHaveTextContent('- kcal');
+  ).toHaveTextContent('열량- kcal');
   expect(unknown).toMatchObject({
     servingAmount: null,
     servingUnit: null,

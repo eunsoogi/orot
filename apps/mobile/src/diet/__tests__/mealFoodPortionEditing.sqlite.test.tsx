@@ -153,7 +153,7 @@ test('400 mL shared by two previews and saves the same personal 200 mL', async (
   personalAmount('200 mL');
   expect(
     screen.getByTestId('diet-food-portion-macro-energyKcal'),
-  ).toHaveTextContent('4 kcal');
+  ).toHaveTextContent('열량4 kcal');
   expect(await editor.saveAndRefresh()).toMatchObject({
     portion: 2,
     sharePeople: 2,

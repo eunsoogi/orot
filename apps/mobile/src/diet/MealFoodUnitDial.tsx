@@ -46,7 +46,7 @@ function InlineWheel({
         inlineDisplay
         labels={options.map(option => option.label)}
         initialIndex={index}
-        wheelLabel={t('diet.food.portion')}
+        wheelLabel={t('diet.food.amountUnitAccessibility')}
         style={StyleSheet.absoluteFill}
         testID="diet-food-unit-wheel"
         onChangeSelection={({ nativeEvent: { index: next } }) => {
@@ -112,7 +112,7 @@ export function MealFoodUnitDial({
   return (
     <Pressable
       accessibilityRole="adjustable"
-      accessibilityLabel={t('diet.food.portion')}
+      accessibilityLabel={t('diet.food.amountUnitAccessibility')}
       accessibilityValue={{ text: label }}
       accessibilityState={{ disabled: !ready }}
       accessibilityActions={

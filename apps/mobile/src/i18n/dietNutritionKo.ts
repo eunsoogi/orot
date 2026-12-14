@@ -20,6 +20,7 @@ export const dietNutritionKo = {
   'diet.food.source.user_custom': '직접 입력',
   'diet.food.portion': '내가 먹은 양',
   'diet.food.amountSection': '양',
+  'diet.food.amountUnitAccessibility': '양 단위',
   'diet.food.unitServings': '인분',
   'diet.food.eatAlone': '혼자',
   'diet.food.shareGroup': '나눠 먹기',
