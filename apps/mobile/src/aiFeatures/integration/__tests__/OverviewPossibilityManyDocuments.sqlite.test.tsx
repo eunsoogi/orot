@@ -201,6 +201,13 @@ test('six recent dated photos do not crowd out the HEIC and JPG photos', async (
   expect(notices).toEqual([]);
 });
 
+const partialDocumentNotice = (examDate: string | null) => ({
+  reason: 'partially_read',
+  documents: [
+    { title: '종합검진.pdf', examDate, admittedPages: 6, indexedPages: 7 },
+  ],
+});
+
 test('a dated seven-page report does not crowd out the HEIC and JPG photos', async () => {
   const { read, pages, notices } = await broadReport([
     HEIC,
@@ -209,7 +216,7 @@ test('a dated seven-page report does not crowd out the HEIC and JPG photos', asy
   ]);
   expect(pages).toBe(8);
   expect(read).toEqual(['사진.heic', '사진.jpg', '종합검진.pdf']);
-  expect(notices).toEqual([]);
+  expect(notices).toEqual([partialDocumentNotice('2035-03-20')]);
 });
 
 test('a date-unknown seven-page report does not crowd out the date-unknown HEIC photo', async () => {
@@ -221,7 +228,7 @@ test('a date-unknown seven-page report does not crowd out the date-unknown HEIC 
     pdf(31, 7),
   ]);
   expect(read).toEqual(['사진.heic', '사진.jpg', '종합검진.pdf']);
-  expect(notices).toEqual([]);
+  expect(notices).toEqual([partialDocumentNotice(null)]);
 });
 
 test('documents beyond one read are named as not reflected even when others were read', async () => {

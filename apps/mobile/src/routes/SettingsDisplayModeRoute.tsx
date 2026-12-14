@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   indicator: {
     width: 24,
     height: 24,
-    borderRadius: appRadii.md,
+    borderRadius: appRadii.full,
     borderWidth: 1,
     borderColor: appColors.secondary,
     alignItems: 'center',
