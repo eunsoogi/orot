@@ -24,11 +24,9 @@
     }
 
     /// Observe one synthetic visit-question editor without changing input, focus, hit testing or gesture delivery.
-    @MainActor final class VisitQuestionInputObservationWindow: UIWindow {
-        let trace: EncounterInputTrace
+    @MainActor final class VisitQuestionInputObservationWindow: InputObservationWindow {
         private let run: UUID
         private let windowID = UUID()
-        private var step = 0
         private var publicSnapshotSequence = 0
         private weak var identifiedInput: UITextView?
         private var nextInputIdentity = 0
@@ -36,16 +34,11 @@
         private var lastTouch: [String: Any] = [:]
         private lazy var snapshotMarker = VisitQuestionInputSnapshotMarker(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
 
-        init(windowScene: UIWindowScene, run: UUID) {
+        override init(windowScene: UIWindowScene, run: UUID) {
             self.run = run
-            trace = EncounterInputTrace(run: run)
-            super.init(windowScene: windowScene)
+            super.init(windowScene: windowScene, run: run)
             snapshotMarker.observationWindow = self
             addSubview(snapshotMarker)
-            let center = NotificationCenter.default
-            center.addObserver(self, selector: #selector(changed(_:)), name: UITextView.textDidChangeNotification, object: nil)
-            center.addObserver(self, selector: #selector(began(_:)), name: UITextView.textDidBeginEditingNotification, object: nil)
-            center.addObserver(self, selector: #selector(ended(_:)), name: UITextView.textDidEndEditingNotification, object: nil)
         }
 
         required init?(coder _: NSCoder) {
@@ -60,40 +53,11 @@
                 lastTouch = ["x": point.x, "y": point.y, "uptime": ProcessInfo.processInfo.systemUptime, "viewClass": touch.view.map { String(describing: type(of: $0)) } ?? "none",
                              "insideTarget": touch.view.map(owns) ?? false]
             }
-            let current: Int?
-            if event.type == .presses {
-                step += 1
-                current = step
-                trace.append(.beforePress, step: step, target: snapshot())
-            } else {
-                current = nil
-            }
             super.sendEvent(event)
-            if let current {
-                trace.append(.afterPress, step: current, target: snapshot())
-            }
-        }
-
-        @objc private func changed(_ note: Notification) {
-            observe(note, phase: .textChanged)
-        }
-
-        @objc private func began(_ note: Notification) {
-            observe(note, phase: .beganEditing)
-        }
-
-        @objc private func ended(_ note: Notification) {
-            observe(note, phase: .endedEditing)
-        }
-
-        private func observe(_ note: Notification, phase: EncounterInputTrace.Phase) {
-            guard let view = note.object as? UITextView, owns(view) else { return }
-            step += 1
-            trace.append(phase, step: step, target: snapshot())
         }
 
         /// Match only this synthetic question selector; the identifier itself never leaves UIKit.
-        private func owns(_ view: UIView) -> Bool {
+        override func owns(_ view: UIView) -> Bool {
             var node: UIView? = view
             var matched = false
             while let current = node, current !== self {
@@ -107,19 +71,8 @@
         }
 
         /// Keep only scalar state and a weakly tracked identity; ambiguity or traversal truncation has no range.
-        func snapshot() -> EncounterInputTrace.Target {
-            var stack: [UIView] = [self]
-            var inputs: [UITextView] = []
-            var visited = 0
-            while !stack.isEmpty, visited < 2048 {
-                let next = stack.removeLast()
-                visited += 1
-                if let input = next as? UITextView, owns(input) {
-                    inputs.append(input)
-                }
-                stack.append(contentsOf: next.subviews)
-            }
-            let truncated = !stack.isEmpty
+        override func snapshot() -> EncounterInputTrace.Target {
+            let (inputs, truncated) = collectObservedInputs()
             let input = !truncated && inputs.count == 1 ? inputs.first : nil
             let range = input?.selectedRange
             return .init(matches: inputs.count, truncated: truncated, length: input?.text.utf16.count,
@@ -156,19 +109,9 @@
 
         /// Report only geometry and responder state; UIKit hit testing is read-only and never delivers a touch.
         private func inputHitDiagnostic() -> [String: Any] {
-            var stack: [UIView] = [self]
-            var matches: [UITextView] = []
-            var visited = 0
-            while !stack.isEmpty, visited < 2048 {
-                let view = stack.removeLast()
-                visited += 1
-                if let input = view as? UITextView, owns(input) {
-                    matches.append(input)
-                }
-                stack.append(contentsOf: view.subviews)
-            }
-            guard stack.isEmpty, matches.count == 1, let input = matches.first else {
-                return ["status": stack.isEmpty ? "ambiguous-or-missing" : "truncated", "matches": matches.count]
+            let (matches, truncated) = collectObservedInputs()
+            guard !truncated, matches.count == 1, let input = matches.first else {
+                return ["status": truncated ? "truncated" : "ambiguous-or-missing", "matches": matches.count]
             }
             let point = convert(input.accessibilityActivationPoint, from: nil as UIWindow?)
             let hit = hitTest(point, with: nil)

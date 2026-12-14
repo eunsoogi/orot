@@ -42,6 +42,9 @@
 | --- | --- |
 | A2UI 작업의 동일한 프레임과 단일 화면 표현 | `apps/mobile/src/ragConversation/conversationA2UIFrameDescription.ts`, `conversationA2UISingleSurface.ts` |
 | 접이식 화면의 측정과 기록 추가 액션 표시 | `apps/mobile/src/layout/adaptiveColumnsPresentation.ts`, `RecordsEntryActionContent.tsx` |
+| RAG 근거 적격성·스트림 콜백 필터 | `packages/rag/src/hybridRetriever/eligibility.ts` (`@orot/rag` 재수출: `eligibleHybridChunks`, `callerStreamHandlers`) |
+| 지연 비동기 스트림 즉시 시작 래퍼 | `packages/model-runtime/src/asyncIterable.ts` (`@orot/model-runtime` 재수출: `beginAsyncIterable`) |
+| iOS 테스트 입력 관측 윈도우 공통 기반 | `apps/mobile/ios/OrotMobile/EncounterInputObservationWindow.swift` (`InputObservationWindow`) |
 
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.

@@ -87,20 +87,8 @@ export interface LocalMemoryQueryResult {
   readonly limit: number;
 }
 
-export interface LocalRecordQueryService<Health, Medication, Dose, Appointment, Transcript> {
-  queryHealthObservations(
-    filter: LocalQueryWindow & { readonly type: LocalObservationQueryType },
-  ): Promise<LocalQueryResult<Health>>;
-  queryImportedMedicationDefinitions(
-    filter: LocalQueryWindow,
-  ): Promise<LocalMedicationQueryResult<Medication>>;
-  queryImportedDoseEvents(filter: LocalQueryWindow): Promise<LocalQueryResult<Dose>>;
-  queryNextConfirmedCalendarAppointment(
-    afterInclusive: string,
-  ): Promise<LocalAppointmentQueryResult<Appointment>>;
-  queryTranscriptEvidence(
-    filter: LocalQueryWindow & { readonly recordingSourceId: string },
-  ): Promise<LocalTranscriptQueryResult<Transcript>>;
+export interface LocalRecordQueryService<Health, Medication, Dose, Appointment, Transcript>
+  extends LocalRecordQueryStorage<Health, Medication, Dose, Appointment, Transcript> {
   searchMemory(query: string, limit?: number): Promise<LocalMemoryQueryResult>;
 }
 
