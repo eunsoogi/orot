@@ -25,7 +25,7 @@ export function useDietFoodSearchPresentation(open: boolean) {
 
 /** Require both the modal's own physical geometry and its measured content lane. */
 export function useDietFoodSearchRail(frame: Frame | undefined, insets: Inset) {
-  const rail = usePhotoViewerRail(insets);
+  const rail = usePhotoViewerRail(insets, true);
   if (
     !rail ||
     !frame ||

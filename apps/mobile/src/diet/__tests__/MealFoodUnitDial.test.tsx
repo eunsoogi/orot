@@ -14,7 +14,13 @@ function MockWheel(props: ViewProps) {
     jest.requireActual<typeof import('react-native')>('react-native');
   return <View {...props} />;
 }
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
+jest.mock('../../layout/AppSymbol', () => ({
+  AppSymbol: ({ name }: { name: string }) => {
+    const { View } =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    return <View testID={name} />;
+  },
+}));
 
 const options = [
   { label: '인분', value: 'portion' },
@@ -36,6 +42,16 @@ test('native wheel is already in the suffix and emits only current bounded chang
   expect(screen.getByRole('adjustable')).toHaveProp('accessibilityValue', {
     text: 'mL',
   });
+  const overlay = screen.getByTestId('diet-food-unit-selected-label', {
+    includeHiddenElements: true,
+  });
+  expect(overlay).toHaveProp('pointerEvents', 'none');
+  expect(overlay.parent).toBe(wheel.parent);
+  expect(overlay).toContainElement(
+    screen.getByTestId('chevron.up.chevron.down', {
+      includeHiddenElements: true,
+    }),
+  );
   expect(wheel).toHaveProp('inlineDisplay', true);
   expect(wheel.props.labels).toEqual(['인분', 'mL']);
   expect(wheel.props.initialIndex).toBe(1);
@@ -104,4 +120,30 @@ test('native suffix follows the controlled value and exposes one adjustable acti
     screen.getByText('인분', { includeHiddenElements: true }),
   ).toBeTruthy();
   expect(screen.queryByText('mL', { includeHiddenElements: true })).toBeNull();
+});
+
+test('a serving-only food renders no active wheel or alternate-unit cue', async () => {
+  const onChange = jest.fn();
+  await render(
+    <MealFoodUnitDial
+      options={[options[0]]}
+      value="portion"
+      onChange={onChange}
+    />,
+  );
+  const suffix = screen.getByRole('adjustable');
+  expect(suffix).toHaveProp('accessibilityState', { disabled: true });
+  expect(screen.getByText('인분')).toBeTruthy();
+  expect(
+    screen.queryByTestId('chevron.up.chevron.down', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(
+    screen.queryByTestId('diet-food-unit-wheel', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  await fireEvent.press(suffix);
+  expect(onChange).not.toHaveBeenCalled();
 });
