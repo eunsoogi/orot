@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { citationButtonLabel } from '../documentCitation';
 import { t } from '../../i18n';
 import {
   fireEvent,
@@ -221,12 +222,16 @@ test('shows two citations and shared overflow outside the Overview result card',
       state={state}
       presentation="overview-widget"
       theme={theme}
+      isSaving={false}
       onChange={jest.fn()}
       onSave={jest.fn(async () => undefined)}
       onOpenSource={onOpenSource}
     />,
   );
   const group = within(screen.getByTestId('next-visit-sources-0'));
+  expect(
+    group.getByRole('button', { name: citationButtonLabel(citations, 0) }),
+  ).toBeEnabled();
   expect(group.getByTestId('next-visit-source-0-0')).toBeEnabled();
   expect(group.getByTestId('next-visit-source-0-1')).toBeEnabled();
   expect(group.queryByTestId('next-visit-source-0-2')).toBeNull();

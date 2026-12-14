@@ -1,6 +1,12 @@
 // Synthetic data only.
-import { render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { syntheticDocumentVisitEvidence } from '../../medicalDocuments/testSupport/syntheticDocumentVisitEvidence';
+import { t } from '../../i18n';
 import { dateDisplayFormatter } from '../../i18n/dateDisplay';
 import { nextVisitQuestionsCopy as copy } from '../copy';
 import { QuestionCard } from '../QuestionCard';
@@ -35,11 +41,15 @@ test('the card names a fresh document and keys repeated spans uniquely', async (
       '근거 열기, synthetic-checkup.pdf, 검사일 2035-02-20, 1쪽',
     );
     // Other records keep their visible text as their name.
-    expect(
-      screen.getByTestId('next-visit-source-0-1').props.accessibilityLabel,
-    ).toBeUndefined();
-    expect(screen.getByText('근거 보기 2')).toBeTruthy();
-    expect(screen.getByText('근거 보기 3')).toBeTruthy();
+    const pills = within(screen.getByTestId('next-visit-sources-0'));
+    expect(pills.getByRole('button', { name: '근거 보기 2' })).toBeEnabled();
+    expect(pills.queryByTestId('next-visit-source-0-2')).toBeNull();
+    await fireEvent.press(
+      pills.getByRole('button', {
+        name: t('ragConversation.conversation.moreEvidence', { count: 1 }),
+      }),
+    );
+    expect(pills.getByRole('button', { name: '근거 보기 3' })).toBeEnabled();
     expect(
       errors.mock.calls.some(call => String(call[0]).includes('same key')),
     ).toBe(false);

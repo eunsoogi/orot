@@ -36,7 +36,9 @@ export function QuestionCardSourcePills<T extends NextVisitEvidenceReference>({
       {visibleCount =>
         all.slice(0, visibleCount).map((reference, at) => {
           const contextual = at >= citations.length;
-          const generatedLabel = t('visitCard.generatedSource');
+          const caption = contextual
+            ? t('visitCard.generatedSource')
+            : citationButtonLabel(citations, at);
           return (
             <ConversationSourcePill
               key={citationKey(reference, at)}
@@ -45,13 +47,11 @@ export function QuestionCardSourcePills<T extends NextVisitEvidenceReference>({
                   ? `next-visit-generated-source-${index}-${at - citations.length}`
                   : `next-visit-source-${index}-${at}`
               }
-              caption={
-                contextual ? generatedLabel : citationButtonLabel(citations, at)
-              }
+              caption={caption}
               label={
                 contextual
-                  ? generatedLabel
-                  : citationAccessibilityLabel(citations, at)
+                  ? caption
+                  : (citationAccessibilityLabel(citations, at) ?? caption)
               }
               icon="doc.text"
               disabled={disabled}
