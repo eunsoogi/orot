@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import {
   SafeAreaView,
@@ -18,7 +18,7 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
 } from '../navigation/navigationRootLayout';
-import { useDietFoodSearchRail } from './useDietFoodSearchRail';
+import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 
 type Props = {
   readonly children: ReactNode;
@@ -46,9 +46,8 @@ function MealTimeSheetBody({
   onSave,
   saveDisabled,
 }: Props) {
-  const [frame, setFrame] = useState<{ width: number; height: number }>();
   const insets = useSafeAreaInsets();
-  const measured = useDietFoodSearchRail(frame, insets);
+  const measured = usePhotoViewerRail(insets);
   const rail =
     measured &&
     fitsNavigationRailSegment(
@@ -134,13 +133,6 @@ function MealTimeSheetBody({
     <View
       accessibilityViewIsModal
       onAccessibilityEscape={onCancel}
-      onLayout={({ nativeEvent: { layout } }) => {
-        setFrame(previous =>
-          previous?.width === layout.width && previous.height === layout.height
-            ? previous
-            : { width: layout.width, height: layout.height },
-        );
-      }}
       style={styles.window}
       testID="diet-meal-time-window"
     >
