@@ -43,8 +43,9 @@ export default function ProviderSelectionOptionCard({
       key={`${option.provider.id}:${option.modelId}`}
       testID={`provider-option-${index}`}
       title={title}
+      // Presentation-only rows represent saved models absent from the live catalog, so capability badges are omitted.
       photoSupport={
-        'showPhotoSupport' in requirements
+        !presentationOnly && 'showPhotoSupport' in requirements
           ? canDiscloseDirectPhoto(option)
             ? t('modelSettings.photoSupported')
             : t('modelSettings.calendarOnly')
