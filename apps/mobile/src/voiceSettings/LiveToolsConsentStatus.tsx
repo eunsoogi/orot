@@ -1,17 +1,21 @@
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   AccessibilityInfo,
   Alert,
   findNodeHandle,
   Platform,
-  StyleSheet,
   View,
 } from 'react-native';
 import { t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { appSpacing } from '../layout/appSpacing';
-import { liveVoiceSelectBoxInset } from './LiveVoiceCatalogSelect';
+import { liveToolsConsentStatusStyles as styles } from './liveToolsConsentStatusStyles';
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import {
   loadLiveResponsesSettings,
@@ -19,10 +23,13 @@ import {
   type LiveResponsesSettings,
 } from './liveResponsesSettings';
 
+import {
+  captureLiveResponsesOwner,
+  observeLiveResponsesSettings,
+} from './liveResponsesSettingsState';
+
 const loading = { kind: 'loading' } as const;
 
-/** Settings presentation of the Live tools grant. Review reuses the pair Save
- * (one sheet); turning off only revokes this grant and never deletes records. */
 export function LiveToolsConsentStatus({
   revision,
   completedReview,
@@ -42,8 +49,21 @@ export function LiveToolsConsentStatus({
   const [loaded, setLoaded] = useState<{
     revision: number;
     settings: LiveResponsesSettings;
+    ownerCurrent?: () => boolean;
   }>();
-  const settings = loaded?.revision === revision ? loaded.settings : loading;
+  const presented = useRef<typeof loaded>(undefined);
+  useLayoutEffect(() => {
+    presented.current = loaded?.revision === revision ? loaded : undefined;
+    return () => {
+      presented.current = undefined;
+    };
+  }, [loaded, revision]);
+  const snapshot = loaded?.revision === revision ? loaded.settings : loading;
+  const retired =
+    snapshot.kind === 'active' || snapshot.kind === 'consent-required'
+      ? !snapshot.current()
+      : snapshot.kind === 'unavailable' && loaded?.ownerCurrent?.() === false;
+  const settings = retired ? loading : snapshot;
   const [reload, setReload] = useState(0);
   const [turningOff, setTurningOff] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -73,13 +93,22 @@ export function LiveToolsConsentStatus({
   useEffect(() => {
     let active = true;
     let stop: (() => void) | undefined;
+    const current = captureLiveResponsesOwner();
+    const ownerCurrent = current() ? current : undefined;
     loadLiveResponsesSettings(undefined, 'settings-presentation')
       .catch((): LiveResponsesSettings => ({ kind: 'unavailable' }))
       .then(value => {
         if (!active) return;
-        setLoaded({ revision, settings: value });
+        setLoaded({ revision, settings: value, ownerCurrent });
+        const refresh = () => {
+          presented.current = undefined;
+          setLoaded(undefined);
+          setReload(next => next + 1);
+        };
         if (value.kind === 'active' || value.kind === 'consent-required')
-          stop = value.subscribe(() => setReload(next => next + 1));
+          stop = value.subscribe(refresh);
+        else if (value.kind === 'unavailable' && ownerCurrent?.())
+          stop = observeLiveResponsesSettings(ownerCurrent)(refresh);
       });
     return () => {
       active = false;
@@ -88,9 +117,7 @@ export function LiveToolsConsentStatus({
   }, [revision, reload]);
   useEffect(() => {
     if (!turnedOff || settings.kind !== 'consent-required') return;
-    // iOS does not implement accessibilityLiveRegion; announce once, then
-    // move focus to the status that replaced the removed button. Consume the
-    // turn-off so a later reload of the same status stays silent.
+    // iOS announces the completed turn-off once, then focuses the status.
     setTurnedOff(0);
     if (Platform.OS === 'ios')
       AccessibilityInfo.announceForAccessibility(
@@ -99,7 +126,16 @@ export function LiveToolsConsentStatus({
     const node = status.current && findNodeHandle(status.current);
     if (node) AccessibilityInfo.setAccessibilityFocus(node);
   }, [turnedOff, settings]);
+  const unavailableOwned =
+    settings.kind === 'unavailable' && loaded?.ownerCurrent?.() === true;
+  const controlsCurrent = () =>
+    loaded !== undefined &&
+    presented.current === loaded &&
+    (settings.kind === 'active' || settings.kind === 'consent-required'
+      ? settings.current()
+      : unavailableOwned && loaded.ownerCurrent?.() === true);
   const turnOff = async () => {
+    if (!controlsCurrent()) return;
     setTurningOff(true);
     setFailed(false);
     try {
@@ -112,7 +148,8 @@ export function LiveToolsConsentStatus({
       setTurningOff(false);
     }
   };
-  const confirmOff = () =>
+  const confirmOff = () => {
+    if (!controlsCurrent()) return;
     Alert.alert(
       t('modelSettings.liveResponsesDisableConfirmTitle'),
       t('modelSettings.liveResponsesDisableConfirmBody'),
@@ -126,6 +163,7 @@ export function LiveToolsConsentStatus({
         },
       ],
     );
+  };
   if (settings.kind === 'loading')
     return (
       <View
@@ -138,7 +176,9 @@ export function LiveToolsConsentStatus({
     );
   if (settings.kind === 'off') return null;
   const required = settings.kind === 'consent-required';
-  const hasGrant = !required || settings.hasGrant;
+  const hasGrant = required
+    ? settings.hasGrant
+    : settings.kind === 'active' || unavailableOwned;
   const searchUpgrade = required && settings.searchUpgrade;
   const label = t(
     searchUpgrade
@@ -175,7 +215,9 @@ export function LiveToolsConsentStatus({
           variant="secondary"
           testID="live-tools-review"
           disabled={reviewDisabled || turningOff}
-          onPress={onReview}
+          onPress={() => {
+            if (controlsCurrent()) onReview();
+          }}
         />
       ) : null}
       {required && unavailableOffline ? (
@@ -206,13 +248,3 @@ export function LiveToolsConsentStatus({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  group: {
-    gap: appSpacing.sm,
-    paddingHorizontal: liveVoiceSelectBoxInset,
-    paddingBottom: appSpacing.sm,
-  },
-  loading: { minHeight: 96 },
-  label: { fontWeight: '600' },
-});
