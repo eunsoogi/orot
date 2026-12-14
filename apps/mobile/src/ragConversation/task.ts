@@ -1,5 +1,5 @@
 import { localConversationMemoryScope } from '../memory/authoredRoutineMemory';
-import { recordFirstResponsePrompt } from '../agent/execution/recordFirstResponsePrompt';
+import { historicalRecordFirstResponsePrompt } from '../agent/execution/recordFirstResponsePrompt';
 import {
   requestsRoutedPossibilityReport,
   withStructuredPossibilityReport,
@@ -166,7 +166,7 @@ export const proactiveConversationTaskV16 = withProactiveMemory(
 export const recordFirstConversationTaskV17 = {
   ...proactiveConversationTaskV16,
   taskVersion: '17',
-  systemPrompt: `${recordFirstResponsePrompt} ${proactiveConversationTaskV16.systemPrompt}`,
+  systemPrompt: `${historicalRecordFirstResponsePrompt} ${proactiveConversationTaskV16.systemPrompt}`,
 };
 const routedStructuredTask = withStructuredPossibilityReport(
   legacyTask,
@@ -176,7 +176,7 @@ const modelRoutedConversationTask = withProactiveMemory(routedStructuredTask);
 export const modelRoutedConversationTaskV18 = {
   ...modelRoutedConversationTask,
   taskVersion: '18',
-  systemPrompt: `${recordFirstResponsePrompt} ${modelRoutedConversationTask.systemPrompt}`,
+  systemPrompt: `${historicalRecordFirstResponsePrompt} ${modelRoutedConversationTask.systemPrompt}`,
 };
 // Preserve the shipped v18 template contract for exact checkpoints. Only fresh
 // v19 turns can propose the separately enrolled authored-routine statement.

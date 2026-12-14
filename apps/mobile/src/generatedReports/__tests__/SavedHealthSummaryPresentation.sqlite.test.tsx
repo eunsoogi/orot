@@ -38,7 +38,7 @@ test('a validated saved Health Summary opens through Records with shared section
         await screen.findByTestId('generated-material-detail'),
       );
       expect(
-        detail.getByRole('header', { name: '내 건강 정보 요약' }),
+        detail.getByRole('header', { name: '건강 기록 요약' }),
       ).toBeVisible();
       const content = within(
         await detail.findByTestId('generated-report-detail'),
