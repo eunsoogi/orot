@@ -9,6 +9,7 @@ import type { DietNoticeContent } from './DietNotice';
 import { mealExportChoice } from './mealPhotoExport';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealExportLabel } from './useDietDuoSidebar';
+import { useAnnounceDietExportNotice } from './dietExportAnnouncement';
 import { useMealPhotoExport } from './useMealPhotoExport';
 
 const anchor = 'diet-meal-export';
@@ -40,9 +41,11 @@ export function useMealDetailExport({
     if (busy) setNotice(null);
   }, [busy]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const announceExport = useAnnounceDietExportNotice();
   const exporter = useMealPhotoExport(shown => {
     setNotice(shown);
     if (shown) clearError();
+    announceExport(shown);
   });
   const choice = stored ? mealExportChoice(stored, files) : null;
   const photos = choice?.photoIds.length ?? 0;

@@ -8,6 +8,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import { useAnnounceDietExportProgress } from './dietExportAnnouncement';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export interface DietNoticeContent {
@@ -116,6 +117,8 @@ const styles = StyleSheet.create({
 
 /** "내보낼 사진을 준비하고 있어요." once preparing an export takes over a second. */
 export function DietExportProgress() {
+  const message = t('diet.export.preparing');
+  useAnnounceDietExportProgress(message);
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -124,7 +127,7 @@ export function DietExportProgress() {
     >
       <AppButtonProgress color={appColors.secondary} />
       <Text accessibilityRole="alert" style={[styles.text, styles.grow]}>
-        {t('diet.export.preparing')}
+        {message}
       </Text>
     </View>
   );
