@@ -7,12 +7,9 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
-import { appFontSizes } from '../layout/appTypography';
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { AttachmentChooserModal } from './ConversationAttachmentChooserModal';
 import { ConversationComposer } from './ConversationComposer';
@@ -140,45 +137,30 @@ export function ConversationAttachmentChooser({
           cancel={() => close('cancel')}
           dismissed={dismissed}
         >
-          {inlineCancel => (
-            <>
-              <AppText accessibilityRole="header" style={styles.title}>
-                {t('ragConversation.attachment.open')}
-              </AppText>
+          <AppButton
+            variant="list"
+            title={t('ragConversation.attachment.photos')}
+            disabled={!photoAvailable}
+            onPress={() => close('photos')}
+          />
+          {(['files', 'recordings', 'materials', 'health'] as const).map(
+            source => (
               <AppButton
+                key={source}
                 variant="list"
-                title={t('ragConversation.attachment.photos')}
-                disabled={!photoAvailable}
-                onPress={() => close('photos')}
+                title={t(`ragConversation.attachment.${source}`)}
+                {...(references &&
+                (source === 'recordings' || source === 'materials')
+                  ? { onPress: () => close(source) }
+                  : {
+                      disabled: true,
+                      summary: t('ragConversation.attachment.unavailable'),
+                    })}
               />
-              {(['files', 'recordings', 'materials', 'health'] as const).map(
-                source => (
-                  <AppButton
-                    key={source}
-                    variant="list"
-                    title={t(`ragConversation.attachment.${source}`)}
-                    {...(references &&
-                    (source === 'recordings' || source === 'materials')
-                      ? { onPress: () => close(source) }
-                      : {
-                          disabled: true,
-                          summary: t('ragConversation.attachment.unavailable'),
-                        })}
-                  />
-                ),
-              )}
-              {inlineCancel}
-            </>
+            ),
           )}
         </AttachmentChooserModal>
       )}
     </>
   );
 }
-const styles = StyleSheet.create({
-  title: {
-    color: appColors.text,
-    fontSize: appFontSizes.title2,
-    fontWeight: '600',
-  },
-});

@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import {
+  type ColorValue,
+  StyleSheet,
+  useColorScheme,
+  View,
+} from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -27,16 +32,25 @@ export type ConfirmActionSheetAction = {
 
 type Props = {
   readonly children: ReactNode;
+  readonly backgroundColor?: ColorValue;
   readonly cancel: ConfirmActionSheetAction;
-  readonly confirm: ConfirmActionSheetAction;
-  readonly confirmDisabled: boolean;
   readonly onCancel: () => void;
-  readonly onConfirm: () => void;
   readonly dockTestID: string;
   readonly windowTestID: string;
-};
+} & (
+  | {
+      readonly confirm: ConfirmActionSheetAction;
+      readonly confirmDisabled: boolean;
+      readonly onConfirm: () => void;
+    }
+  | {
+      readonly confirm?: never;
+      readonly confirmDisabled?: never;
+      readonly onConfirm?: never;
+    }
+);
 
-/** Titleless editing sheets share one measured physical rail or compact dock. */
+/** Titleless sheets share one measured physical rail or compact dock. */
 export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
@@ -47,6 +61,7 @@ export function ConfirmActionSheetSurface(props: Props) {
 
 function ConfirmActionSheetBody({
   children,
+  backgroundColor,
   cancel,
   confirm,
   confirmDisabled,
@@ -63,13 +78,16 @@ function ConfirmActionSheetBody({
       measured.height,
       measured.top,
       measured.bottom,
-      2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+      NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+        (confirm
+          ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+            NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING
+          : 0),
     )
       ? measured
       : undefined;
   const isDark = useColorScheme() === 'dark';
-  const actions: readonly NavigationGlassAction[] = [
+  const actions: NavigationGlassAction[] = [
     {
       id: cancel.id,
       label: cancel.label,
@@ -78,7 +96,9 @@ function ConfirmActionSheetBody({
       railAnchor: 'top',
       testID: cancel.testID,
     },
-    {
+  ];
+  if (confirm) {
+    actions.push({
       id: confirm.id,
       label: confirm.label,
       accessibilityLabel: confirm.label,
@@ -87,11 +107,11 @@ function ConfirmActionSheetBody({
       disabled: confirmDisabled,
       railAnchor: 'top',
       testID: confirm.testID,
-    },
-  ];
+    });
+  }
   const activate = (id: string) => {
     if (id === cancel.id) onCancel();
-    if (id === confirm.id && !confirmDisabled) onConfirm();
+    if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
   const dock = (
     <NavigationGlassSurface
@@ -142,7 +162,7 @@ function ConfirmActionSheetBody({
     <View
       accessibilityViewIsModal
       onAccessibilityEscape={onCancel}
-      style={styles.window}
+      style={[styles.window, backgroundColor && { backgroundColor }]}
       testID={windowTestID}
     >
       <SafeAreaView style={styles.body}>
