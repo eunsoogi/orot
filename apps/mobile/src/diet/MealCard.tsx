@@ -15,6 +15,7 @@ import {
   MealCardMenuPills,
   mealCardMenuAccessibilityLabel,
 } from './MealCardMenuPills';
+import { dietCompactNutrientNotes } from './dietNutrientPresentation';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
 import { MealCardMedia } from './SavedMealCardPhotos';
@@ -96,8 +97,10 @@ export function MealCard({
     label.push(
       ([...dietMacroKeys, 'energyKcal', 'sodiumMg'] as const)
         .map(key => {
-          const { amount, unit } = dietNutrientPresentation(key, totals[key]);
-          return `${t(`diet.nutrition.${key}`)} ${amount === null ? t('diet.nutrition.missing') : `${amount} ${unit}`}`;
+          const nutrient = dietNutrientPresentation(key, totals[key]);
+          const { amount, unit } = nutrient;
+          const qualifiers = dietCompactNutrientNotes(nutrient);
+          return `${t(`diet.nutrition.${key}`)} ${amount === null ? t('diet.nutrition.missing') : [`${amount} ${unit}`, ...qualifiers].join(' · ')}`;
         })
         .join(', '),
     );

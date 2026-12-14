@@ -7,6 +7,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import {
   dietMacroKeys,
+  dietCompactNutrientNotes,
   dietNutrientPresentation,
 } from './dietNutrientPresentation';
 
@@ -26,7 +27,7 @@ export function DietMacroTotals({
   describeMissing = false,
   showEnergy = false,
   showSodium = false,
-  showNotes = true,
+  noteDetail = 'full',
   compact = false,
 }: {
   readonly totals: MealNutritionTotals | null;
@@ -34,7 +35,7 @@ export function DietMacroTotals({
   readonly describeMissing?: boolean;
   readonly showEnergy?: boolean;
   readonly showSodium?: boolean;
-  readonly showNotes?: boolean;
+  readonly noteDetail?: 'full' | 'compact';
   readonly compact?: boolean;
 }) {
   const keys: (keyof typeof labels)[] = [...dietMacroKeys];
@@ -52,6 +53,13 @@ export function DietMacroTotals({
           totals?.[key],
           totals?.mealsWithoutMenu,
         );
+        const notes =
+          noteDetail === 'compact'
+            ? dietCompactNutrientNotes(nutrient)
+            : [
+                ...nutrient.coverage,
+                ...(nutrient.estimated ? [t('diet.overview.estimated')] : []),
+              ];
         return (
           <View
             key={key}
@@ -68,23 +76,29 @@ export function DietMacroTotals({
               accessibilityLabel={
                 describeMissing && nutrient.amount === null
                   ? t('diet.nutrition.missing')
-                  : undefined
+                  : noteDetail === 'compact' && notes.length
+                    ? `${nutrient.amount} ${nutrient.unit}, ${notes.join(', ')}`
+                    : undefined
               }
             >
               {nutrient.amount ?? '-'}{' '}
               <AppText style={styles.label}>{nutrient.unit}</AppText>
             </AppText>
-            {showNotes &&
-              nutrient.coverage.map(note => (
-                <AppText key={note} style={styles.note}>
-                  {note}
-                </AppText>
-              ))}
-            {showNotes && nutrient.estimated ? (
-              <AppText style={styles.note}>
-                {t('diet.overview.estimated')}
+            {notes.map(note => (
+              <AppText
+                key={note}
+                accessible={noteDetail === 'compact' ? false : undefined}
+                accessibilityElementsHidden={
+                  noteDetail === 'compact' ? true : undefined
+                }
+                importantForAccessibility={
+                  noteDetail === 'compact' ? 'no' : undefined
+                }
+                style={styles.note}
+              >
+                {note}
               </AppText>
-            ) : null}
+            ))}
           </View>
         );
       })}

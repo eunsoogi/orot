@@ -78,6 +78,7 @@ export const dietNutritionKo = {
   'diet.nutrition.saturatedFatG': '포화지방산',
   'diet.nutrition.transFatG': '트랜스지방산',
   'diet.nutrition.cholesterolMg': '콜레스테롤',
+  'diet.nutrition.knownSubtotal': '확인된 항목 합계',
   'diet.nutrition.missing': '영양 정보 없음',
   'diet.nutrition.partial': '음식 {total}개 중 {count}개 기준',
   'diet.nutrition.missingMeals': '메뉴를 기록하지 않은 식사 {count}건 제외',

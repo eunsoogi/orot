@@ -48,7 +48,7 @@ test.each([320, 920, 272])(
         menuItems: [
           {
             ...manualMenuItem(menu),
-            nutritionSource: 'user_custom',
+            nutritionSource: 'ai_estimated',
             portion: 1.5,
             nutrientsPerServing: {
               ...emptyMealNutrients(),
@@ -103,7 +103,20 @@ test.each([320, 920, 272])(
           ),
         ).toBeVisible();
       }
-      expect(day.queryByText(/건 제외|참고용/)).toBeNull();
+      const dayProtein = within(
+        day.getByTestId('diet-day-total-macro-proteinG'),
+      );
+      const cardProtein = within(
+        card.getByTestId('diet-meal-total-macro-proteinG'),
+      );
+      expect(dayProtein.getByText('확인된 항목 합계')).toBeVisible();
+      expect(dayProtein.getByText('추정 포함')).toBeVisible();
+      expect(
+        dayProtein.getByLabelText('0 g, 확인된 항목 합계, 추정 포함'),
+      ).toBeVisible();
+      expect(cardProtein.queryByText('확인된 항목 합계')).toBeNull();
+      expect(cardProtein.getByText('추정 포함')).toBeVisible();
+      expect(day.queryByText(/건 제외|참고용|일부 기록/)).toBeNull();
       expect(card.queryByText(/건 제외|참고용/)).toBeNull();
     } finally {
       await view?.unmount();

@@ -95,7 +95,7 @@ export function DietNutritionSummary({
         describeMissing
         showEnergy
         showSodium
-        showNotes={scope === 'meal' && !embedded}
+        noteDetail={scope === 'meal' && !embedded ? 'full' : 'compact'}
       />
     </View>
   );
