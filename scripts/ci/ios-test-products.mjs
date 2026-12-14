@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { productContext } from './ios-test-product-context.mjs';
 import { checkArchiveNames, fileDigest, productDigest } from './ios-test-product-integrity.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
+import { assertAppHasNoLocalModelPayload } from './local-model-artifact-policy.mjs';
 
 function testRunFile(products) {
   const files = readdirSync(products).filter((name) => name.endsWith('.xctestrun'));
@@ -23,6 +24,10 @@ function testRunFile(products) {
 }
 
 export function inspectIosTestProducts(products, spec) {
+  const configuration = join(products, spec.configuration + '-iphonesimulator');
+  for (const name of ['Orot.app', spec.uiTarget + '-Runner.app']) {
+    assertAppHasNoLocalModelPayload(join(configuration, name));
+  }
   const name = testRunFile(products);
   const data = JSON.parse(
     execFileSync('plutil', ['-convert', 'json', '-o', '-', join(products, name)], {
@@ -30,7 +35,6 @@ export function inspectIosTestProducts(products, spec) {
     }),
   );
   verifyTestRunContract(data, spec);
-  const configuration = join(products, spec.configuration + '-iphonesimulator');
   for (const binary of [
     join(configuration, 'Orot.app', 'Orot'),
     join(
