@@ -113,7 +113,11 @@ export function EvidenceSourceSections({
         </Text>
       ) : null}
       {hero?.leadingLine ? (
-        <Text style={styles.date} testID="ai-feature-source-leading-line">
+        <Text
+          accessibilityLabel={hero.leadingLineAccessibilityLabel}
+          style={styles.date}
+          testID="ai-feature-source-leading-line"
+        >
           {hero.leadingLine}
         </Text>
       ) : null}
