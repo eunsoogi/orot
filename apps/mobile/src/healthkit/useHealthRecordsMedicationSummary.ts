@@ -29,7 +29,14 @@ export function useHealthRecordsMedicationSummary(
   const awaiting = useRef(false);
   const reload = useCallback(
     async function readMonth(): Promise<void> {
+      const hideRetiredMonth = () => {
+        if (loadedOwner.current?.current() === false) {
+          loadedOwner.current = undefined;
+          setData(emptyHealthRecordsMedicationData);
+        }
+      };
       const request = ++generation.current;
+      hideRetiredMonth();
       awaiting.current = true;
       pendingOwners.current = new WeakSet();
       setStatus('loading');
@@ -73,7 +80,10 @@ export function useHealthRecordsMedicationSummary(
         });
         setStatus('ready');
       } catch {
-        if (request === generation.current) setStatus('failed');
+        if (request === generation.current) {
+          hideRetiredMonth();
+          setStatus('failed');
+        }
       } finally {
         if (request === generation.current) awaiting.current = false;
       }
@@ -84,7 +94,8 @@ export function useHealthRecordsMedicationSummary(
     reload();
     return () => {
       generation.current += 1;
-      loadedOwner.current = undefined;
+      // The refresh-revision effect can restart while the previous month is
+      // still painted. Keep its owner proof until data is replaced or cleared.
       awaiting.current = false;
     };
   }, [reload, refreshRevision]);
