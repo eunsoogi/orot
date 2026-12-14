@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "pnpm --filter @orot/mobile exec eslint --config .eslintrc.js ../../packages/agent-runtime/src ../../packages/agent-runtime/__tests__ --ext .ts",
     "typecheck": "pnpm --filter @orot/mobile exec tsc --noEmit --project ../../packages/agent-runtime/tsconfig.json",
-    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/agent-runtime/jest.config.js --runInBand"
+    "test:unit": "pnpm --filter @orot/mobile exec jest --config ../../packages/agent-runtime/jest.config.js"
   },
   "dependencies": {
     "@langchain/core": "1.2.14",
