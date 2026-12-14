@@ -111,9 +111,15 @@ test('cold factory rebinds a protected Possibility to the exact typed original r
     message: possibilityAdministrativeCitation,
   });
   expect(
-    restored.options.task.validateResult(value, validationInput, [symptom!])
-      .status,
-  ).toBe('valid');
+    restored.options.task.validateResult(value, validationInput, [symptom!]),
+  ).toMatchObject({
+    status: 'valid',
+    value: {
+      answer: expect.stringContaining(
+        '사용자가 기록한 증상: “합성 증상이 있었어요.”',
+      ),
+    },
+  });
   expect(f.search).not.toHaveBeenCalled();
   expect(f.authorize).not.toHaveBeenCalled();
 });

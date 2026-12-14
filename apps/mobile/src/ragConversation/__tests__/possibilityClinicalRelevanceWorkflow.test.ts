@@ -114,10 +114,12 @@ test('v70 checkpoints do not adopt v71 output instructions or reclassify saved m
   expect(legacy?.citationsCoverResult).toBeUndefined();
 });
 
+const uniqueSymptom = { ...symptom, sourceId: 'synthetic-unique-symptom' };
+
 test('a typed dose page with actual intake remains eligible despite a reminder on the same page', async () => {
   const page = dosePage('snoozed', 'taken');
   const f = setup(
-    [symptom, page, metadata],
+    [uniqueSymptom, page, metadata],
     [symptom.evidenceId, page.evidenceId],
   );
   expect(await f.result).toMatchObject({
@@ -132,7 +134,6 @@ test('a typed dose page with actual intake remains eligible despite a reminder o
 
 // A registered ID of "record" also redacts the "records" key. Keep that
 // synthetic collision separate from intact projections with a unique ID.
-const uniqueSymptom = { ...symptom, sourceId: 'synthetic-unique-symptom' };
 const reminders = dosePage('snoozed', 'not_logged');
 const mixed = dosePage('snoozed', 'taken');
 const unsupported = '등록된 일정에 따라 오전 8시에 약을 복용했어요.';
@@ -183,7 +184,9 @@ test('a symptom report without an intake assertion still keeps its citation', as
   const f = setup([symptom, metadata], [symptom.evidenceId]);
   expect(await f.result).toMatchObject({
     status: 'answer',
-    answer: expect.stringContaining(answer.explanations),
+    answer: expect.stringContaining(
+      '사용자가 기록한 증상: “합성 증상이 있었어요.”',
+    ),
     citations: [
       expect.objectContaining({ evidenceId: f.items[0]!.evidenceId }),
     ],
