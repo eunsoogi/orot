@@ -4,7 +4,7 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { render, screen, within } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { DietMacroTotals } from '../DietMacroTotals';
 import { DietNutritionSummary } from '../DietNutritionSummary';
 
@@ -44,14 +44,23 @@ test.each([320, 820])(
       <View style={{ width }}>
         <DietMacroTotals totals={totals} testIDPrefix="overview-meal" />
         <DietNutritionSummary scope="meal" totals={totals} />
+        <DietNutritionSummary scope="day" totals={totals} />
+        <DietMacroTotals
+          totals={totals}
+          testIDPrefix="menu"
+          showEnergy
+          showSodium
+        />
       </View>,
     );
     for (const [key, amount] of Object.entries(summaryValues)) {
       const overview = screen.getByTestId(`overview-meal-${key}`);
       const saved = screen.getByTestId(`diet-meal-total-macro-${key}`);
-      expect(saved.props.style).toEqual(overview.props.style);
-      expect(within(overview).getByText(amount)).toBeVisible();
-      expect(within(saved).getByText(amount)).toBeVisible();
+      const overviewValue = within(overview).getByText(amount);
+      const savedValue = within(saved).getByText(amount);
+      expect(savedValue.props.style).toEqual(overviewValue.props.style);
+      expect(overviewValue).toBeVisible();
+      expect(savedValue).toBeVisible();
     }
     const meal = within(screen.getByTestId('diet-nutrition-meal'));
     expect(meal.getByLabelText('영양 정보 없음')).toHaveTextContent('- g');
@@ -63,6 +72,19 @@ test.each([320, 820])(
     );
     expect(within(energy).getByText('0 kcal')).toBeVisible();
     expect(within(sodium).getByText('188 mg')).toBeVisible();
+    for (const prefix of [
+      'diet-meal-total-macro',
+      'diet-day-total-macro',
+      'menu',
+    ]) {
+      const strip = screen.getByTestId(`${prefix}-strip`);
+      expect(strip).toHaveProp('horizontal', true);
+      expect(
+        StyleSheet.flatten(strip.props.contentContainerStyle),
+      ).toMatchObject({ flexWrap: 'nowrap' });
+      expect(within(strip).getByText('0 kcal')).toBeVisible();
+      expect(within(strip).getByText('188 mg')).toBeVisible();
+    }
     expect(screen.queryByTestId('overview-meal-energyKcal')).toBeNull();
     expect(screen.queryByTestId('overview-meal-sodiumMg')).toBeNull();
     expect(

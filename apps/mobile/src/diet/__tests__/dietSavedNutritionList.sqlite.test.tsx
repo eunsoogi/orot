@@ -109,7 +109,7 @@ test.each([320, 920, 272])(
       const cardProtein = within(
         card.getByTestId('diet-meal-total-macro-proteinG'),
       );
-      // Notes are still drawn, but VoiceOver announces each group only once.
+      // The estimate remains drawn, but VoiceOver announces it only once.
       const expectDrawnNote = (
         cell: ReturnType<typeof within>,
         text: string,
@@ -119,20 +119,19 @@ test.each([320, 920, 272])(
         expect(StyleSheet.flatten(node.props.style)?.display).not.toBe('none');
         expect(StyleSheet.flatten(node.props.style)?.opacity).not.toBe(0);
       };
-      expectDrawnNote(dayProtein, '확인된 항목 합계');
       expectDrawnNote(dayProtein, '추정 포함');
-      expect(
-        dayProtein.getByLabelText('0 g, 확인된 항목 합계, 추정 포함'),
-      ).toBeVisible();
-      expect(
-        cardProtein.queryByText('확인된 항목 합계', {
-          includeHiddenElements: true,
-        }),
-      ).toBeNull();
+      expect(dayProtein.getByLabelText('0 g, 추정 포함')).toBeVisible();
       expectDrawnNote(cardProtein, '추정 포함');
       expect(cardProtein.getByLabelText('0 g, 추정 포함')).toBeVisible();
-      expect(day.queryByText(/건 제외|참고용|일부 기록/)).toBeNull();
-      expect(card.queryByText(/건 제외|참고용/)).toBeNull();
+      for (const scope of [day, card])
+        expect(
+          scope.queryByText(
+            /확인된 항목 합계|음식 .*개 기준|건 제외|참고용|일부 기록/,
+            {
+              includeHiddenElements: true,
+            },
+          ),
+        ).toBeNull();
     } finally {
       await view?.unmount();
       fixture.close();
