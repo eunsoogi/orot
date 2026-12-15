@@ -64,17 +64,48 @@ final class VoiceDuplexSystemLifecycleTests: OrotFailFastTestCase {
         }
     }
 
+    func testPendingCallCannotPrepareOrActivateWhenForegroundIsAlreadyLost() async throws {
+        for prepared in [false, true] {
+            let f = Fixture()
+            let call = f.call()
+            await opening(call, system: f.system)
+            let prepare = try XCTUnwrap(f.system.prepare)
+            let activation = try XCTUnwrap(f.system.activated)
+            if prepared {
+                try prepare()
+            }
+            // UIKit state changes first; a pending CallKit callback still arrives before the notification.
+            f.foreground = false
+            if !prepared {
+                XCTAssertThrowsError(try prepare())
+            }
+            activation()
+            XCTAssertFalse(call.systemCallActive)
+            XCTAssertFalse(call.isActive)
+            XCTAssertEqual(f.audio.starts, 0)
+            XCTAssertEqual(f.recognition.starts, 0)
+            XCTAssertEqual(f.system.ends, 1)
+            call.applicationLifecycleChanged(UIApplication.didEnterBackgroundNotification)
+            activation()
+            XCTAssertEqual(f.audio.starts, 0)
+            XCTAssertEqual(f.system.ends, 1)
+        }
+    }
+
     func testBackgroundPendingStopsButActivatedCallSurvivesUntilProtectionLoss() async {
         let f = Fixture()
         let call = f.call()
         await opening(call, system: f.system)
         let pending = f.system.activated
+        f.foreground = false
         call.applicationLifecycleChanged(UIApplication.didEnterBackgroundNotification)
         pending?()
         XCTAssertFalse(call.isActive)
         XCTAssertEqual(f.audio.starts, 0)
+        f.foreground = true
         await opening(call, system: f.system, id: "next")
         f.system.activated?()
+        f.foreground = false
         call.applicationLifecycleChanged(UIApplication.didEnterBackgroundNotification)
         XCTAssertTrue(call.isActive)
         call.applicationLifecycleChanged(UIApplication.protectedDataWillBecomeUnavailableNotification)
@@ -130,10 +161,11 @@ final class VoiceDuplexSystemLifecycleTests: OrotFailFastTestCase {
     private final class Fixture {
         let audio = Audio(), recognition = Recognition(), system = SystemCall()
         var activations: [Bool] = []
+        var foreground = true
         lazy var ownership = AudioSessionOwnership(configure: { _, _, _ in }, setActive: { [weak self] in self?.activations.append($0) })
         func call(speech: @escaping (@escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) -> Void = { $0(.authorized) }) -> VoiceDuplexCallCoordinator {
             VoiceDuplexCallCoordinator(systemCall: system, audio: audio, recognition: recognition, ownership: ownership,
-                                       speechPermission: speech, microphonePermission: { $0(true) }, foreground: { true }, emit: { _, _ in })
+                                       speechPermission: speech, microphonePermission: { $0(true) }, foreground: { [weak self] in self?.foreground == true }, emit: { _, _ in })
         }
     }
 

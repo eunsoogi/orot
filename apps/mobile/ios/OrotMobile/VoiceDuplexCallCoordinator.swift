@@ -110,10 +110,11 @@ final class VoiceDuplexCallCoordinator {
             systemCallOwner = owner
             do {
                 try systemCall.start(owner: owner, prepare: { [weak self] in
-                    guard let self, identifier == id, systemCallOwner == owner else { throw AudioSessionOwnership.Failure.stale }
+                    guard let self, identifier == id, systemCallOwner == owner, foreground() else { throw AudioSessionOwnership.Failure.stale }
                     try ownership.prepareSystemCall(token)
                 }, activated: { [weak self] in
-                    guard let self, identifier == id, systemCallOwner == owner else { return }
+                    guard let self, identifier == id, systemCallOwner == owner, !systemCallActive else { return }
+                    guard foreground() else { systemInterrupted(); return }
                     systemCallActive = true
                     emit("VoiceCallSystemCall", ["callId": id, "active": true])
                     begin(id, language: language)
@@ -128,7 +129,6 @@ final class VoiceDuplexCallCoordinator {
             return
         }
         do {
-            // Voice processing remains inside this owner's engine, not a global mixing exemption.
             if systemCallActive {
                 try ownership.systemCallActivated(token)
             } else {
