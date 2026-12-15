@@ -239,10 +239,9 @@ export function SettingsDailyReportMemorySection({
       onValueChange={change}
       onRecover={retryable ? scope.current?.refresh : undefined}
       status={
-        // Without a current owner no read starts, so the value cannot be checked here.
-        !ownership
-          ? t('settings.automaticMemory.unavailable')
-          : dailyMemorySettingsStatus(state)
+        ownership
+          ? dailyMemorySettingsStatus(state)
+          : t('settings.automaticMemory.unavailable')
       }
       unverified={state.kind === 'unverified-disable'}
       error={error}
