@@ -1,6 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
-import { runMigrations } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 declare const require: (name: string) => unknown;
 const { mkdtempSync, rmSync } = require('node:fs') as {
@@ -18,7 +18,7 @@ test('quarantines ambiguous approved memory without deleting it and keeps typed 
   let reopened: ReturnType<typeof createHealthEvidenceTestDatabase> | undefined;
   let memory: Awaited<ReturnType<typeof createAgentMemory>> | undefined;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const storage = new SqlCipherAgentMemoryStorage(database);
     memory = await createAgentMemory({
       storage,

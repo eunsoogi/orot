@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { createReplyNotificationLedger } from '../../replyNotifications/replyNotificationLedger';
@@ -33,7 +34,7 @@ test('a cold notification ledger can initialize alongside the stock typed Health
   const waiting = gate();
   const release = gate();
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repo = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -105,7 +106,7 @@ test('legacy queued transactions can reenter their outer facade without blocking
   let typed: Promise<unknown> | undefined;
   const labels: string[] = [];
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repo = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -180,7 +181,7 @@ test('a parked ordinary async statement runs before a later typed writer', async
   let shared: Promise<unknown> | undefined;
   let second: Promise<unknown> | undefined;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repo = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,

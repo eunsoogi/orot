@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import { AppState, NativeModules } from 'react-native';
 import { createSecureOverviewReader } from '../secureOverviewReader';
@@ -15,7 +16,6 @@ import {
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-only',
@@ -72,7 +72,7 @@ test.each([
     const readerHeld = gate();
     const releaseReader = gate();
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await createSymptomSummaryStorage(owner).list();
       if (mode === 'WAL control')
         await owner.execute('PRAGMA journal_mode = WAL');

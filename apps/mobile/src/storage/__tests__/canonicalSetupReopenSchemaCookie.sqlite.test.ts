@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -15,7 +16,7 @@ import { setupVisitQuestionPeriods } from '../visitQuestionPeriods';
 async function launch(path: string) {
   const source = openSqliteTestDatabase(path);
   const owner = guardedNativeDatabase(source.database);
-  await runMigrations(owner);
+  await prepareBorrowedDatabase(owner);
   const read = async (statement: string) =>
     (await owner.execute(statement)).rows;
   return {

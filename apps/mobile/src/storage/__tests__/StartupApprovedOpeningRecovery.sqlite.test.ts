@@ -1,6 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { AppState, NativeModules } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
@@ -14,12 +15,12 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'synthetic-unlocked',
+    true,
+  ),
+);
 
 const firstModel = { providerId: 'synthetic-apple', modelId: 'first' };
 const currentModel = { providerId: 'synthetic-plan', modelId: 'current' };
@@ -44,7 +45,7 @@ test('startup recovery retains the approved opening and final answer once in ord
     storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
   });
   try {
-    await runMigrations(db);
+    await prepareBorrowedDatabase(db);
     await completeCanonicalLocalStorageSetup(
       db,
       createRecordRepository(db),

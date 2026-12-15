@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { createReplyNotificationLedger } from '../../replyNotifications/replyNotificationLedger';
 import { readIndependentOverviewSnapshot } from '../../routes/overview/independentOverviewSnapshot';
@@ -40,7 +40,7 @@ test.each([
     const admitted = gate();
     let reader: Promise<unknown> | undefined;
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await createSymptomSummaryStorage(owner).list();
       // In steady startup the table already exists; the initializer still
       // calls its stock SQL, then the exact recovery callback runs.
