@@ -77,7 +77,39 @@ export function isVendorModule(module: string): boolean {
   return vendorPackage.test(module) || vendorProviderModule.test(module);
 }
 
-/** Vendor names that a neutral `src/providers` module re-exports. */
+/**
+ * Pairs of `[name in the source module, name bound here]` for a clause. In an
+ * import the bound name is the local alias; in an export it is the public name a
+ * consumer imports, so `export { a as b }` binds `b`.
+ */
+function clauseBindings(clause: string): [string, string][] {
+  const bindings: [string, string][] = [];
+  const body = clause.replace(/^type\s+/, '');
+  const braces = body.match(/\{([^}]*)\}/);
+  if (braces)
+    for (const part of braces[1].split(',')) {
+      const [from, alias] = part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)
+        .map(name => name.trim());
+      if (from) bindings.push([from, alias || from]);
+    }
+  const rest = body.replace(/\{[^}]*\}/, '');
+  const namespace = rest.match(/\*\s*as\s+([A-Za-z_$][\w$]*)/);
+  if (namespace) bindings.push(['*', namespace[1]]);
+  else if (/\*/.test(rest)) bindings.push(['*', '*']);
+  const head = rest.match(/^\s*([A-Za-z_$][\w$]*)\s*(,|$)/);
+  if (head) bindings.push(['default', head[1]]);
+  return bindings;
+}
+
+/**
+ * Public names through which a neutral `src/providers` module passes on a vendor
+ * name: a direct `export ... from` a vendor module, or a vendor import exported
+ * again from a local `export { ... }`. Aliases count by their public name, so
+ * renaming a vendor export does not hide it.
+ */
 export function vendorReexports(file: string, source: string): Set<string> {
   const imported = new Set<string>();
   const exported = new Set<string>();
@@ -85,17 +117,17 @@ export function vendorReexports(file: string, source: string): Set<string> {
     /\bexport\s+((?:type\s+)?[^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
   for (const match of source.matchAll(exportFrom))
     if (isVendorModule(resolveSpecifier(file, match[2])))
-      for (const name of clauseNames(match[1])) exported.add(name);
+      for (const [, name] of clauseBindings(match[1])) exported.add(name);
   const importFrom =
     /\bimport\s+((?:type\s+)?[^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
   for (const match of source.matchAll(importFrom))
     if (isVendorModule(resolveSpecifier(file, match[2])))
-      for (const name of clauseNames(match[1])) imported.add(name);
+      for (const [, local] of clauseBindings(match[1])) imported.add(local);
   for (const match of source.matchAll(
     /\bexport\s+(?:type\s+)?\{([^}]*)\}\s*;/g,
   ))
-    for (const name of clauseNames(`{${match[1]}}`))
-      if (imported.has(name)) exported.add(name);
+    for (const [local, name] of clauseBindings(`{${match[1]}}`))
+      if (imported.has(local)) exported.add(name);
   return exported;
 }
 

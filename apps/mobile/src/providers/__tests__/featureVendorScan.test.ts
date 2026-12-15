@@ -93,4 +93,26 @@ describe('feature vendor dependency scan', () => {
       ),
     ).toEqual([]);
   });
+  it('follows a vendor name under its public alias, renamed or not', () => {
+    const consumer =
+      "import { makePlan, createChatGPTPlanProvider } from '../../providers/selection/forward';";
+    for (const [forward, expected] of [
+      [
+        "export { createChatGPTPlanProvider as makePlan } from '@orot/provider-openai';",
+        ['providers/selection/forward#makePlan'],
+      ],
+      [
+        "export { createChatGPTPlanProvider } from '@orot/provider-openai';",
+        ['providers/selection/forward#createChatGPTPlanProvider'],
+      ],
+      [
+        "import { createChatGPTPlanProvider as plan } from '@orot/provider-openai';\nexport { plan as makePlan };",
+        ['providers/selection/forward#makePlan'],
+      ],
+    ] as const) {
+      const passed = vendorReexports('providers/selection/forward.ts', forward);
+      const reexports = new Map([['providers/selection/forward', passed]]);
+      expect(scan(consumer, reexports)).toEqual(expected);
+    }
+  });
 });

@@ -64,15 +64,20 @@ const explainedSites: Readonly<Record<string, number>> = {
 
 const ts = require('typescript') as typeof import('typescript');
 
-/** Counts object literal properties named `privacyBoundary`, not type members. */
+/**
+ * Counts object literal properties named `privacyBoundary`, not type members:
+ * `privacyBoundary: value`, the shorthand `{ privacyBoundary }` and a quoted or
+ * computed string name all write the field.
+ */
 function objectLiteralBoundaries(file: string, source: string): number {
   if (!source.includes('privacyBoundary')) return 0;
   let count = 0;
   const visit = (node: import('typescript').Node) => {
     if (
-      ts.isPropertyAssignment(node) &&
+      (ts.isPropertyAssignment(node) ||
+        ts.isShorthandPropertyAssignment(node)) &&
       ts.isObjectLiteralExpression(node.parent) &&
-      node.name.getText().replace(/['"]/g, '') === 'privacyBoundary'
+      node.name.getText().replace(/['"`[\]\s]/g, '') === 'privacyBoundary'
     )
       count += 1;
     ts.forEachChild(node, visit);
@@ -174,6 +179,18 @@ async function everySelectableOption(): Promise<ProviderSelectionOption[]> {
 }
 
 afterEach(() => jest.restoreAllMocks());
+
+it('counts every object literal form that writes a privacy boundary', () => {
+  const count = (source: string) => objectLiteralBoundaries('x.ts', source);
+  expect(count("const a = { privacyBoundary: 'on-device' };")).toBe(1);
+  expect(count('const a = { ...base, privacyBoundary };')).toBe(1);
+  expect(
+    count("const a = { 'privacyBoundary': b, ['privacyBoundary']: c };"),
+  ).toBe(2);
+  expect(
+    count('type A = { privacyBoundary: string }; a.privacyBoundary;'),
+  ).toBe(0);
+});
 
 it('enumerates or explains every source site that sets a privacy boundary', () => {
   expect(optionSites(sourceRoot, {})).toEqual({
