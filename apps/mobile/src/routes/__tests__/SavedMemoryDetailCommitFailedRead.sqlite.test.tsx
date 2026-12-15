@@ -1,49 +1,17 @@
 import '../testSupport/recentMemoryRouteMocks';
-import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { savedMemoryCommitFixture } from '../testSupport/savedMemoryCommitFixture';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { cleanup } from '@testing-library/react-native';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
-import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
-import { bindSavedMemoryDatabase } from '../../memory/savedMemoryReturn';
-import { subscribeAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 
 test.each(['append', 'tombstone'])(
   'a failed read on Back after a committed %s shows failure, then Retry converges',
   async mode => {
-    const f = createHealthEvidenceTestDatabase();
-    const db = guardedNativeDatabase(f.database);
-    const storage = new SqlCipherAgentMemoryStorage(db);
-    const signal = jest.fn();
-    const stop = subscribeAgentMemoryVisibility(db, () => true, signal);
-    const read = async () => {
-      const rows = await readSavedLocalMemoryDatabase(db, () => true);
-      bindSavedMemoryDatabase(rows, () => true);
-      return rows;
-    };
-    const append = async (id: string) =>
-      storage.append({
-        id,
-        text: 'Visible ' + id,
-        vector: new Float32Array([1]),
-        tags: [],
-        entities: [],
-        importance: 0.5,
-        createdAt: 1000,
-        reinforcements: 0,
-        meta: {
-          memoryKey: id,
-          kind: 'preference',
-          provenance: { sourceIds: [], reviewState: 'user_confirmed' },
-        },
-      });
+    const fixture = savedMemoryCommitFixture();
+    const { append, f, read, signal, stop, storage } = fixture;
     try {
-      await prepareBorrowedDatabase(db);
-      await append('review-first');
-      await append('review-other');
+      await fixture.seed();
       jest.mocked(loadUnifiedLocalMemories).mockImplementation(read);
       const navigation = await renderRoute();
       await fireEvent.press(screen.getByTestId('records-open-memory'));
