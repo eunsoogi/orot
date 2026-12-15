@@ -1,3 +1,4 @@
+import { SavedHealthPatternMessage } from '../ragConversation/SavedHealthPatternMessage';
 import { t } from '../i18n';
 import { SavedDailyReportBody } from './SavedDailyReportBody';
 import { reportReadingLayout } from '../layout/reportReadingLayout';
@@ -110,6 +111,8 @@ export function GeneratedReportContent({
         }
         selectable
       />
+    ) : detail.healthPattern ? (
+      <SavedHealthPatternMessage result={detail.healthPattern} />
     ) : detail.visitQuestions ? (
       <GeneratedVisitQuestions questions={detail.visitQuestions} />
     ) : (

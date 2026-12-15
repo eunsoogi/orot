@@ -1,7 +1,11 @@
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 /** Metadata never contains generated prose, questions, source IDs or model context. */
 export type GeneratedReportKind =
-  'possibilities' | 'health_summary' | 'daily_report' | 'visit_questions';
+  | 'possibilities'
+  | 'health_pattern'
+  | 'health_summary'
+  | 'daily_report'
+  | 'visit_questions';
 export interface GeneratedReportRow {
   readonly key: string;
   readonly id: string;
@@ -22,6 +26,7 @@ export interface GeneratedVisitQuestion {
 export interface GeneratedReportDetail {
   /** Exact saved report date, independent of whether the report has a source link. */
   readonly savedReportCreatedAt?: string;
+  readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly visitQuestions?: readonly GeneratedVisitQuestion[];
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
