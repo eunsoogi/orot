@@ -20,12 +20,11 @@ import { restoreHealthSummary } from './restoreHealthSummary';
 import { operationRunId } from './featureRunIdentity';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
 
+type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
 /** Wire only an explicit summary turn to its own generation, storage and retry operation. */
 export function createConversationSummaryIntegration(input: {
-  dailyReport?: Parameters<typeof createConversationDailyReport>[0]['feature'];
-  dailyReportSources?: Parameters<
-    typeof createConversationDailyReport
-  >[0]['sources'];
+  dailyReport?: DailyReportInput['feature'];
+  dailyReportSources?: DailyReportInput['sources'];
   coldResume?: import('../../ragConversation/conversationSessionTypes').ConversationSessionOptions['coldResume'];
   consent: MultiAgentWorkflowOptions['consent'];
   ordinaryMemory?: boolean;
