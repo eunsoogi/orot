@@ -180,7 +180,7 @@ test.each(['source deletion', 'revision changes'] as const)(
       f.close();
       didClose = true;
 
-      return withMigratedConnection(
+      await withMigratedConnection(
         openSqliteTestDatabase(path),
         async reopened => {
           const owner = guardedNativeDatabase(reopened.database);
