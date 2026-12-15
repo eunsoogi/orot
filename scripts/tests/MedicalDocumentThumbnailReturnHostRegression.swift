@@ -64,7 +64,7 @@ func syntheticPDF() -> Data {
     let bytes = NSMutableData()
     var page = CGRect(x: 0, y: 0, width: 200, height: 320)
     let consumer = CGDataConsumer(data: bytes as CFMutableData)!
-    let writer = CGContext(consumer, mediaBox: &page, nil)!
+    let writer = CGContext(consumer: consumer, mediaBox: &page, nil)!
     writer.beginPDFPage(nil)
     writer.setFillColor(CGColor(gray: 0.4, alpha: 1))
     writer.fill(CGRect(x: 10, y: 15, width: 180, height: 100))
