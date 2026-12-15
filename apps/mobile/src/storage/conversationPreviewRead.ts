@@ -16,18 +16,14 @@ export async function deleteConversationPreview(
   );
 }
 
-/** Validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
-export async function verifyConversationPreviewBody(
-  tx: SqlExecutor,
-  database: SqlDatabase,
-  lease: Lease,
-  preview: {
-    readonly createdAt: unknown;
-    readonly question: unknown;
-    readonly template: Template;
-    readonly body: string;
-  },
-): Promise<boolean> {
+type PreviewInput = {
+  readonly createdAt: unknown;
+  readonly question: unknown;
+  readonly template: Template;
+  readonly body: string;
+};
+
+function decodePreview(lease: Lease, preview: PreviewInput) {
   const decoded = decodeConversationArtifact(
     JSON.stringify({
       id: lease.requestId,
@@ -40,7 +36,20 @@ export async function verifyConversationPreviewBody(
       citations: [],
     }),
   );
-  if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
+  return decoded && eligibleConversationPreviewSources(decoded.sources)
+    ? decoded
+    : undefined;
+}
+
+/** Write boundary: validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
+export async function verifyConversationPreviewBody(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  lease: Lease,
+  preview: PreviewInput,
+): Promise<boolean> {
+  const decoded = decodePreview(lease, preview);
+  if (!decoded) {
     await deleteConversationPreview(tx, lease.requestId);
     return false;
   }
@@ -53,10 +62,15 @@ export async function verifyConversationPreviewBody(
   return true;
 }
 
-/** Restore only a source-checked, interrupted preview. */
+/** Restore an interrupted preview as it was written (#3144). The preview was
+ * validated when it was written, and any write to a source or deletion-marker
+ * table removes every stored preview in the same transaction
+ * (`setupConversationPreviewSchema`). Showing it again reads only the preview,
+ * its request and session rows: no source, evidence or period table. */
 export function createConversationPreviewReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent: () => boolean = () => true,
 ) {
   return {
     /** Recovered prose remains an incomplete preview and is never a validated answer. */
@@ -89,17 +103,20 @@ export function createConversationPreviewReader(
           return;
         }
         if (
-          !(await verifyConversationPreviewBody(tx, database, lease, {
+          !decodePreview(lease, {
             createdAt: row.created_at,
             question: row.question,
             template,
             body: row.body,
-          }))
-        )
+          })
+        ) {
+          await deleteConversationPreview(tx, lease.requestId);
           return;
+        }
         body = row.body;
       });
-      return body;
+      // A database owner retired after the read never receives its preview.
+      return isCurrent() ? body : null;
     },
   };
 }

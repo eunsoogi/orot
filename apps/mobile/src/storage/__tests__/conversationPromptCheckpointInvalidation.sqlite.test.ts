@@ -1,5 +1,9 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import {
+  createConversationPromptCheckpoints,
+  promptPrefixWitness,
+} from '../conversationPromptSession';
+import {
   checkpointCount,
   publishPrefix,
   route,
@@ -143,6 +147,46 @@ test('removes a checkpoint when a backdated turn lands inside its prefix', async
     expect(await publishPrefix(storage, session, 3)).toBe('published');
     await append('backdated', 1);
     expect(await checkpointCount(fixture.database)).toBe(0);
+  } finally {
+    fixture.close();
+  }
+});
+
+test('returns nothing and writes nothing after the archive owner retires', async () => {
+  const { fixture, storage, session, append } = await sessionFixture();
+  try {
+    for (let n = 1; n <= 3; n++) await append(`turn-${n}`, n);
+    const turns = await storage.readEligiblePromptSession(
+      session.id,
+      session.version,
+      signal,
+    );
+    const retired = createConversationPromptCheckpoints(
+      fixture.database,
+      async () => {},
+      () => false,
+    );
+    expect(
+      await retired.publishPromptCheckpoint(
+        {
+          sessionId: session.id,
+          version: session.version,
+          routeKey: route,
+          prefix: promptPrefixWitness(turns!, 2),
+          payloadKind: 'local_summary',
+          payload: 'Synthetic summary.',
+          createdAt: '2026-12-15T00:00:00.000Z',
+        },
+        signal,
+      ),
+    ).toBe('owner_changed');
+    expect(await checkpointCount(fixture.database)).toBe(0);
+    expect(
+      await retired.readEligiblePromptSession(session.id, 0, signal),
+    ).toBeNull();
+    expect(
+      await retired.readPromptCheckpoint(session.id, 0, route, signal),
+    ).toEqual({ status: 'owner_changed' });
   } finally {
     fixture.close();
   }

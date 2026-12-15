@@ -52,6 +52,7 @@ export function createConversationArtifactStorage(
     if (isCurrentDatabase?.(database) === false)
       throw new Error('Conversation archive database owner retired.');
   };
+  const ownsDatabase = () => isCurrentDatabase?.(database) !== false;
   const readConversationDisplayPredecessor =
     createConversationDisplayPredecessorReader(
       database,
@@ -130,8 +131,8 @@ export function createConversationArtifactStorage(
     validateWarmLease: createConversationWarmLeaseReader(database, ensure),
     readSteeringHistory: conversationSteeringHistory(database, ensure),
     openWorkflowContinuation: conversationWorkflowContinuationOpener(database),
-    ...createConversationPreviewStorage(database, ensure),
-    ...createConversationPromptCheckpoints(database, ensure),
+    ...createConversationPreviewStorage(database, ensure, ownsDatabase),
+    ...createConversationPromptCheckpoints(database, ensure, ownsDatabase),
     ...createConversationRequestStorage(database, ensure),
     ...createConversationTaskCardStorage(database, ensure),
     ...tools,
@@ -145,6 +146,7 @@ export function createConversationArtifactStorage(
     readCommittedCompletion: createConversationCompletionReader(
       database,
       ensure,
+      ownsDatabase,
     ),
     async currentGeneration() {
       await ensure();

@@ -41,6 +41,9 @@ function validInput(input: PromptCheckpointInput) {
 export function createConversationPromptCheckpoints(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  /** False once this connection's archive owner retired (for example after a
+   * restore or account reset). Nothing read or written then is returned. */
+  isCurrent: () => boolean = () => true,
 ) {
   return {
     /** Every eligible turn of the active session, oldest first, with no page
@@ -54,7 +57,7 @@ export function createConversationPromptCheckpoints(
       await ensure();
       if (signal.aborted) return null;
       const turns = await readEligiblePromptTurns(database, sessionId, version);
-      return signal.aborted ? null : turns;
+      return signal.aborted || !isCurrent() ? null : turns;
     },
 
     /** Publish only when the exact ordered prefix and owner are still current,
@@ -74,7 +77,7 @@ export function createConversationPromptCheckpoints(
           input.sessionId,
           input.version,
         );
-        if (!turns) {
+        if (!turns || !isCurrent()) {
           result = 'owner_changed';
           return;
         }
@@ -118,7 +121,7 @@ export function createConversationPromptCheckpoints(
       await database.transaction(async tx => {
         if (signal.aborted) return;
         const turns = await readEligiblePromptTurns(tx, sessionId, version);
-        if (!turns) {
+        if (!turns || !isCurrent()) {
           result = { status: 'owner_changed' };
           return;
         }
@@ -156,7 +159,8 @@ export function createConversationPromptCheckpoints(
           tail: turns.slice(entries.length),
         };
       });
-      return signal.aborted ? { status: 'cancelled' } : result;
+      if (signal.aborted) return { status: 'cancelled' };
+      return isCurrent() ? result : { status: 'owner_changed' };
     },
 
     /** Drop derived checkpoints for one session, or every session when the
