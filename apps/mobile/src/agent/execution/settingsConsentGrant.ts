@@ -10,6 +10,13 @@ import {
   isDirectPhotoConsentScope,
   isExactDirectPhotoPermission,
 } from './directPhotoConsentScope';
+import {
+  isExactSelectedFilePermission,
+  isSelectedFileConsentScope,
+  isSelectedFilePair,
+  selectedFilePermission,
+  selectedFileScopePayload,
+} from './selectedFileConsentScope';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { isLiveVoiceAudioScope } from './liveVoiceSettingsIdentity';
 import { isLiveResponsesContextScope } from '../../voiceSettings/liveResponsesSettingsIdentity';
@@ -31,24 +38,10 @@ export interface SettingsConsentPermission {
   readonly sourceKinds: readonly string[];
 }
 
-/** Compare exact owners and permission rows across Settings review and read-only use. */
-export const sameSettingsIdentity = (
-  a: SettingsConsentIdentity,
-  b: SettingsConsentIdentity,
-) =>
-  a.providerId === b.providerId &&
-  a.modelId === b.modelId &&
-  a.recipient === b.recipient &&
-  a.authorityGeneration === b.authorityGeneration &&
-  a.credentialEpoch === b.credentialEpoch;
-
-export const settingsPermissionKey = (permission: SettingsConsentPermission) =>
-  JSON.stringify([
-    permission.purpose,
-    permission.policyVersion,
-    [...permission.dataCategories].sort(),
-    [...permission.sourceKinds].sort(),
-  ]);
+export {
+  sameSettingsIdentity,
+  settingsPermissionKey,
+} from './settingsConsentKeys';
 
 /** Only explicit settings confirmation may create this versioned activation record.
  * Record IDs and payloads deliberately do not belong to a continuing permission. */
@@ -76,6 +69,7 @@ const allowedSourceKinds = (
   isLiveVoiceAudioScope(purpose, policy) ||
   isDirectPhotoConsentScope(purpose, policy) ||
   !!analysisPhotoUse(purpose) ||
+  isSelectedFileConsentScope(purpose, policy) ||
   isLiveResponsesContextScope(purpose, policy)
     ? emptyArray(value)
     : strings(value);
@@ -170,6 +164,7 @@ export function settingsGrantCoversRequest(
     ((isLiveVoiceAudioScope(scope.purpose, scope.policyVersion) ||
       isDirectPhotoConsentScope(scope.purpose, scope.policyVersion) ||
       !!analysisPhotoUse(scope.purpose) ||
+      isSelectedFileConsentScope(scope.purpose, scope.policyVersion) ||
       isLiveResponsesContextScope(scope.purpose, scope.policyVersion)) &&
       request.allowedScope.sourceIds !== undefined &&
       !emptyArray(request.allowedScope.sourceIds))
@@ -208,6 +203,20 @@ export function settingsGrantCoversRequest(
         permission =>
           permission.policyVersion === scope.policyVersion &&
           isExactDirectPhotoPermission(permission),
+      )
+    );
+  if (scope.purpose === selectedFilePermission.purpose)
+    return (
+      request.payload === selectedFileScopePayload &&
+      isSelectedFilePair(identity.providerId, identity.modelId) &&
+      isExactSelectedFilePermission({
+        ...scope,
+        sourceKinds: request.allowedScope.sourceKinds,
+      }) &&
+      parsed.permissions.some(
+        permission =>
+          permission.policyVersion === scope.policyVersion &&
+          isExactSelectedFilePermission(permission),
       )
     );
   if (

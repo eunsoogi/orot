@@ -101,6 +101,7 @@ function summaryOutcome(outcome: RagConversationOutcome) {
     case 'provider_configuration':
       return 'invalid_provider';
     case 'provider_internal':
+    case 'provider_context_limit':
       return 'internal_error';
     case 'required_evidence_tool_missing':
     case 'provider_response_malformed':

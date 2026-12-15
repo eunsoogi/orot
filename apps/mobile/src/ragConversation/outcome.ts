@@ -101,6 +101,7 @@ export function conversationEvidenceRejectsDraft(
 /** Maps closed provider error codes without copying request or provider text into UI state. */
 export function providerFailureKind(
   code: ProviderErrorCode | undefined,
+  surface?: 'report',
 ): RagConversationFailureKind | undefined {
   switch (code) {
     case 'authentication_required':
@@ -121,6 +122,9 @@ export function providerFailureKind(
     case 'malformed_response':
       return 'provider_response_malformed';
     case 'context_limit':
+      return surface === 'report'
+        ? 'provider_context_limit'
+        : 'provider_internal';
     case 'internal_error':
       // Keep identified processing failures distinct from generic workflow fallback.
       return 'provider_internal';
@@ -134,9 +138,10 @@ export function providerFailureKind(
 /** Converts workflow statuses to fixed recovery categories and keeps reasons private. */
 export function failureFromWorkflow(
   result: Exclude<MultiAgentRunResult<GroundedRagAnswer>, { status: 'result' }>,
+  surface?: 'report',
 ): RagConversationOutcome {
   if ('providerErrorCode' in result && result.providerErrorCode) {
-    const kind = providerFailureKind(result.providerErrorCode);
+    const kind = providerFailureKind(result.providerErrorCode, surface);
     if (kind) return { status: 'failure', kind };
   }
 

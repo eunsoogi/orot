@@ -49,6 +49,9 @@ export function useModelConsentSave(
         ...(reviewed.analysisPhotos
           ? { reviewedAnalysisPhotoOption: option }
           : {}),
+        ...(reviewed.selectedFile
+          ? { reviewedSelectedFileOption: option }
+          : {}),
         ...(reviewed.mealRecords ? { reviewedMealRecords: true } : {}),
         store,
         remote,

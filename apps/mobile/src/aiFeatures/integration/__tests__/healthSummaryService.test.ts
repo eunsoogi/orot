@@ -91,9 +91,9 @@ test('preserves submitted text and period, and isolates retries between operatio
     );
     const task = runner.mock.calls[0]?.[4];
     expect(task?.systemPrompt).toContain(
-      'Do not diagnose, infer risk or cause, recommend treatment',
+      'No diagnosis, risk/causal inference, treatment/dose advice',
     );
-    expect(task?.systemPrompt).toContain('not public search');
+    expect(task?.requiredToolEvidenceKinds).toEqual(['personal_record']);
     expect(task?.allowBoundedExternalEvidence).toBe(false);
     const options:
       Parameters<typeof runDiseaseHypothesisAnalysis>[0] | undefined =

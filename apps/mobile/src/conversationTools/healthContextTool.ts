@@ -2,6 +2,8 @@ import type { ResolveHealthContextWindow } from '../healthEvidence/healthContext
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import type { HealthContextReader } from '../healthEvidence/healthContext/reader';
+import { healthContextTopicReader } from '../healthEvidence/healthContext/topicReader';
+import type { HealthContextTrace } from '../healthEvidence/healthContext/trace';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,
@@ -83,6 +85,7 @@ export function createHealthContextTool(
   feature: 'disease' | 'rag' | 'visit' = 'disease',
   refreshUnexposed = false,
   resolveWindow?: ResolveHealthContextWindow,
+  compactReport = feature !== 'rag',
 ): EvidenceSearchTool {
   return {
     ...healthContextToolDefinition(feature),
@@ -140,49 +143,64 @@ export function createHealthContextTool(
           'An explicit health context period is required when availability cannot be resolved.',
         );
       if (window === null) return batch();
-      for (const topic of [...new Set(input.topics as HealthContextTopic[])]) {
+      const topics = [...new Set(input.topics as HealthContextTopic[])];
+      // Custom readers retain the original per-topic read and refresh order.
+      const topicRead = healthContextTopicReader(read);
+      const trace: HealthContextTrace = (phase, status) =>
+        providerDiagnostic(feature, 'data', `context_${phase}_${status}`);
+      let next = 0;
+      while (next < topics.length) {
         if (items.length >= request.resultLimit) {
           gaps.push('topic_result_limit_reached');
           break;
         }
-        const report = await read(
-          window,
-          [topic],
-          request.signal,
-          (phase, status) =>
-            providerDiagnostic(feature, 'data', `context_${phase}_${status}`),
-        );
-        const item = registerHealthContextEvidence({
-          registry,
-          read,
-          report:
-            feature === 'rag' && refreshUnexposed
-              ? await refreshHealthContextRead({
-                  initial: report,
-                  read,
-                  signal: request.signal,
-                  scope: {
-                    kind: 'health_context_period',
-                    version: 1,
-                    topic,
-                    window,
-                  },
-                })
-              : report,
-          scope: { kind: 'health_context_period', version: 1, topic, window },
-          detail: input.detail as HealthContextDetail,
-        });
-        items.push(item);
-        // Legacy bounded callers keep their envelope allowance; interactive work
-        // retains complete topics and lets the selected provider report its capacity.
-        if (
-          request.executionLimits !== 'unbounded' &&
-          jsonByteLength(batch()) > request.maxPayloadBytes
-        ) {
-          items.pop();
-          gaps.push(
-            'period_detail_exceeds_payload_limit_choose_fewer_topics_or_summary',
-          );
+        // Topics past the remaining result capacity are not read. A topic
+        // removed for payload size frees capacity for the next read.
+        const capacity = request.resultLimit - items.length;
+        const size = topicRead && Number.isSafeInteger(capacity) ? capacity : 1;
+        const chunk = topics.slice(next, next + size);
+        next += chunk.length;
+        const reports = topicRead
+          ? await topicRead(window, chunk, request.signal, trace)
+          : [await read(window, chunk, request.signal, trace)];
+        for (const [index, topic] of chunk.entries()) {
+          const report = reports[index]!;
+          const scope = {
+            kind: 'health_context_period',
+            version: 1,
+            topic,
+            window,
+          } as const;
+          const item = registerHealthContextEvidence({
+            registry,
+            read,
+            report:
+              feature === 'rag' && refreshUnexposed
+                ? await refreshHealthContextRead({
+                    initial: report,
+                    read,
+                    signal: request.signal,
+                    scope,
+                  })
+                : report,
+            scope,
+            detail: input.detail as HealthContextDetail,
+            // Compact only the requested report projection. Its full snapshot
+            // still owns the revision, source and same-turn freshness checks.
+            compactReport,
+          });
+          items.push(item);
+          // Legacy bounded callers keep their envelope allowance; interactive work
+          // retains complete topics and lets the selected provider report its capacity.
+          if (
+            request.executionLimits !== 'unbounded' &&
+            jsonByteLength(batch()) > request.maxPayloadBytes
+          ) {
+            items.pop();
+            gaps.push(
+              'period_detail_exceeds_payload_limit_choose_fewer_topics_or_summary',
+            );
+          }
         }
       }
       providerDiagnostic(feature, 'data', 'context_selected');

@@ -1,5 +1,7 @@
 import { render } from '@testing-library/react-native';
 import { conversationModelPhotoInput } from '../../aiFeatures/integration/conversationModelPhotoInput';
+import { resolveCalendarModel } from '../../calendarModelSettings/resolveCalendarModel';
+import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { DayClassification } from '../DayClassification';
 import {
@@ -40,6 +42,7 @@ export async function renderDayClassification(options?: {
   day?: string;
   granted?: boolean;
   modelStatus?: 'unselected' | 'unsupported';
+  selectedModel?: SelectedAiResolution;
 }) {
   const f = await dietScreenFixture();
   const day = options?.day ?? '2026-12-07';
@@ -55,10 +58,21 @@ export async function renderDayClassification(options?: {
   const model = fakePhotoInput(() => ({ status: 'text', text: '["food"]' }));
   if (options?.granted) await consent.grant(model.input);
   jest
-    .mocked(conversationModelPhotoInput)
-    .mockReturnValue(
+    .mocked(resolveCalendarModel)
+    .mockResolvedValue(
+      options?.selectedModel ?? { status: 'selection-required' },
+    );
+  const photoInput = jest.mocked(conversationModelPhotoInput);
+  if (options?.selectedModel) {
+    const actual = jest.requireActual<
+      typeof import('../../aiFeatures/integration/conversationModelPhotoInput')
+    >('../../aiFeatures/integration/conversationModelPhotoInput');
+    photoInput.mockImplementation(actual.conversationModelPhotoInput);
+  } else {
+    photoInput.mockReturnValue(
       options?.modelStatus ? { status: options.modelStatus } : model.input,
     );
+  }
   jest.mocked(mealPhotoNative).mockReturnValue(f.native);
   const manual = jest.fn();
   await render(

@@ -1,4 +1,7 @@
-import { validateColdObservationPolicy } from './coldObservationPolicy';
+import {
+  validateColdObservationPolicy,
+  type RecoveredPeriodObserver,
+} from './coldObservationPolicy';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   validateEvidenceBatch,
@@ -16,6 +19,7 @@ export async function validateColdRagBatches(
   external: ReturnType<typeof conversationExternalEvidence>,
   signal: AbortSignal,
   registry: LocalEvidenceReferenceRegistry,
+  recoveredPeriod?: RecoveredPeriodObserver,
 ) {
   await validateColdObservationPolicy(
     [
@@ -24,6 +28,7 @@ export async function validateColdRagBatches(
     ].flatMap(batch => batch.items),
     registry,
     signal,
+    recoveredPeriod,
   );
   const references = batches.flatMap(batch => batch.items.map(referenceOnly));
   if (

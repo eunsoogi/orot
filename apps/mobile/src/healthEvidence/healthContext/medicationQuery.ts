@@ -49,6 +49,9 @@ export async function readHealthMedicationContext(
   // Each local-day interval is already clipped to the exact report window.
   // Lead with the calendar so the dose-time index seeks each interval once.
   // Repeating the whole-window bounds can make SQLite use those for every day.
+  // Compute both exact endpoints in one shared medication partition instead
+  // of sorting all accepted doses in opposite directions. At an equal
+  // normalized instant, MIN preserves the original raw timestamp tie-break.
   const result = await executor.execute(
     `SELECT * FROM (
     WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}), catalog AS (
@@ -77,18 +80,19 @@ export async function readHealthMedicationContext(
       FROM days day CROSS JOIN dose_events d ON ${at} >= day.from_key AND ${at} < day.to_key
       WHERE ${currentEvidenceCondition('dose_event').replaceAll('r.id', 'd.id')}
         ${doseIngestionFilter}
-    ), ordered_doses AS (
-      SELECT *, row_number() OVER (PARTITION BY medication ORDER BY time_key, occurred_at) AS oldest,
-        row_number() OVER (PARTITION BY medication ORDER BY time_key DESC, occurred_at) AS newest
+    ), dose_bounds AS (
+      SELECT *, min(time_key) OVER medication_doses AS first_key,
+        max(time_key) OVER medication_doses AS last_key
       FROM scoped_doses
+      WINDOW medication_doses AS (PARTITION BY medication)
     ), dose_counts AS (
       SELECT medication,
         sum(CASE WHEN event IN ('taken', 'administered') OR status = 'taken' THEN 1 ELSE 0 END) AS taken,
         sum(CASE WHEN event = 'missed' OR status = 'skipped' THEN 1 ELSE 0 END) AS skipped,
         count(*) AS events, count(DISTINCT date) AS days,
-        min(CASE WHEN oldest = 1 THEN occurred_at END) AS first_at,
-        min(CASE WHEN newest = 1 THEN occurred_at END) AS last_at
-      FROM ordered_doses GROUP BY medication
+        min(CASE WHEN time_key = first_key THEN occurred_at END) AS first_at,
+        min(CASE WHEN time_key = last_key THEN occurred_at END) AS last_at
+      FROM dose_bounds GROUP BY medication
     )
     SELECT c.*, coalesce(d.taken, 0) AS taken, coalesce(d.skipped, 0) AS skipped,
       coalesce(d.events, 0) AS events, coalesce(d.days, 0) AS days, d.first_at, d.last_at

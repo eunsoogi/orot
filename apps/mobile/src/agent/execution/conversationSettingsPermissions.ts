@@ -1,4 +1,5 @@
 import type { SettingsConsentPermission } from './settingsConsentGrant';
+import { settingsPermissionKey } from './settingsConsentKeys';
 
 /** The ordinary Conversation transmission catalog. Voice derives a closed subset
  * of the same operation rows, without adopting the text recipient or its grant. */
@@ -143,6 +144,16 @@ export function mealRecordPermissionFor(
 
 /** All known rows bound local tool eligibility. Saving a grant separately
  * requires the explicit model-settings choices for the current recipient. */
+/** Exact meal row check; undefined when the purpose and version name no meal row. */
+export function exactMealRecordPermission(value: SettingsConsentPermission) {
+  const meal = mealRecordPermissions.find(
+    row =>
+      row.purpose === value.purpose &&
+      row.policyVersion === value.policyVersion,
+  );
+  return meal && settingsPermissionKey(meal) === settingsPermissionKey(value);
+}
+
 export const conversationSettingsPermissions = [
   ...baseConversationPermissions,
   ...mealRecordPermissions,

@@ -1,3 +1,4 @@
+import { boundedVisitQuestionTask } from '../boundedVisitQuestionTask';
 import { createVisitQuestionTaskResponder } from '../taskContract';
 import type {
   VisitQuestionEvidenceItem,
@@ -95,10 +96,9 @@ describe('visit question task responder', () => {
     expect(content).not.toContain('local-private-record-id');
     expect(content).not.toContain('appointmentId');
     expect(messages).toHaveLength(1);
-    expect(responder.systemPrompt).toContain('type=result');
-    expect(responder.systemPrompt).toContain(
-      'citations must be an array of strings',
-    );
+    const bounded = boundedVisitQuestionTask(responder);
+    expect(bounded.systemPrompt).toContain('1–3 exact evidenceIds');
+    expect(bounded.systemPrompt).toContain('cite only the unique IDs used');
     expect(responder.systemPrompt).not.toContain('type=request_evidence');
   });
 

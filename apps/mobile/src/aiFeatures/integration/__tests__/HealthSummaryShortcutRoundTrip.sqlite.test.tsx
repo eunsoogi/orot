@@ -5,6 +5,7 @@ import {
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
+import { selectedSummaryFixtureReply } from '../testSupport/healthSummarySelectionReply';
 import { createAiFeatureServices } from '../featureServices';
 import { apple, localData, selectionStore } from '../featureServiceFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
@@ -19,36 +20,21 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-function firstEvidence(request: LanguageModelRequest) {
-  for (const message of request.messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    try {
-      const payload = JSON.parse(message.content) as {
-        records?: { evidenceId?: string; content?: string }[];
-      };
-      const source = payload.records?.find(row =>
-        row.content?.startsWith('health_context: '),
-      );
-      if (source?.evidenceId) return source.evidenceId;
-    } catch {
-      /* Opening instructions are not evidence. */
-    }
-  }
-}
-
 test('real Health Summary shortcut makes one validated answer and retains the template after reopen', async () => {
   let finalCalls = 0;
   let opening = 0;
   const generate = jest.fn(async (request: LanguageModelRequest) => {
-    const source = firstEvidence(request);
-    if (source) {
+    // The bounded workflow can offer reads while asking only for readiness.
+    if (request.responseFormat?.name === 'revision_finalization_decision')
+      return providerSuccess({
+        text: '{"decision":"ready_to_finalize"}',
+        structuredOutput: { decision: 'ready_to_finalize' },
+        toolCalls: [],
+        finishReason: 'complete' as const,
+      });
+    const response = selectedSummaryFixtureReply(request);
+    if (response) {
       finalCalls++;
-      const response = {
-        type: 'result',
-        value: { recordSummaries: { [source]: { q0: 'mean' } } },
-        citations: [source],
-      };
       return providerSuccess({
         text: JSON.stringify(response),
         structuredOutput: response,

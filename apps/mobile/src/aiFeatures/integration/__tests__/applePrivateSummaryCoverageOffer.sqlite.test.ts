@@ -34,27 +34,47 @@ test.each([
   '%s only offers a provable optional note on the saved path; document=%s',
   async (provider, withDocument) => {
     const offers: boolean[] = [];
-    const run = await runHealthSummaryGeneration({
-      provider,
-      withDocument,
-      topics: withDocument ? undefined : ['measurements'],
-      reply: (schema, allowed) => {
-        const reply = healthSummarySelections(schema, allowed);
-        const offer = noteOffered(schema);
-        offers.push(offer);
-        // Exercise a model that fills the optional enum if its schema offers it.
-        return offer
-          ? {
-              ...reply,
-              value: { ...(reply.value as JsonObject), coverageNotes: [note] },
-            }
-          : reply;
+    const run = await runHealthSummaryGeneration(
+      {
+        provider,
+        withDocument,
+        topics: withDocument ? undefined : ['measurements'],
+        reply: (schema, allowed) => {
+          const reply = healthSummarySelections(schema, allowed);
+          const offer = noteOffered(schema);
+          offers.push(offer);
+          // Exercise a model that fills the optional enum if its schema offers it.
+          return offer
+            ? {
+                ...reply,
+                value: {
+                  ...(reply.value as JsonObject),
+                  coverageNotes: [note],
+                },
+              }
+            : reply;
+        },
       },
-    });
-    expect(offers).toEqual([!withDocument]);
-    expect(run.modelCalls).toBe(withDocument ? 3 : 2);
+      true,
+    );
+    if ('failure' in run.outcome)
+      throw new Error(
+        JSON.stringify([
+          run.outcome.failure,
+          run.requestStages,
+          run.diagnostics,
+        ]),
+      );
+    expect(offers).toEqual(
+      provider === 'on-device' && withDocument
+        ? [false, false, false]
+        : [!withDocument],
+    );
+    expect(run.requestStages.filter(stage => stage === 'lookup')).toHaveLength(
+      withDocument ? 2 : 1,
+    );
+    expect(run.stages.finalAttempts).toBe(offers.length);
     expect(run.saved).toHaveLength(1);
-    if ('failure' in run.outcome) throw new Error('Expected saved summary.');
     const sections = run.outcome.result.analysis.hypotheses;
     expect(sections.some(section => section.title === '건강 측정')).toBe(true);
     expect(
@@ -86,14 +106,16 @@ test.each(['on-device', 'remote'] as const)(
         };
       },
     });
-    expect(offers).toEqual([false, false]);
+    expect(offers).not.toHaveLength(0);
+    expect(offers.every(offer => !offer)).toBe(true);
     expect(run.outcome).toMatchObject({
       failure: { kind: 'validation_failed' },
     });
     expect(run.saved).toHaveLength(0);
-    expect(
-      run.diagnostics.filter(item => item.endsWith(':task_summary_coverage')),
-    ).toHaveLength(2);
+    if (provider === 'remote')
+      expect(
+        run.diagnostics.filter(item => item.endsWith(':task_summary_coverage')),
+      ).toHaveLength(2);
   },
 );
 

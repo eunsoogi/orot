@@ -1,6 +1,7 @@
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
+import { canDiscloseSelectedFile } from './selectedFileConsentScope';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { useEffect, useRef } from 'react';
 import { t } from '../../i18n';
@@ -26,7 +27,7 @@ export function disclosureFor(
   search: SettingsSearchChoices | undefined,
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
-  { mealRecords, analysisPhotos }: ReviewedModelInputs = {},
+  { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -53,6 +54,13 @@ export function disclosureFor(
   if (photoDisclosed)
     copy.push(
       t('ragConversation.photo.imageSettingsConsent', {
+        recipient,
+        model: option.displayName,
+      }),
+    );
+  if (selectedFile)
+    copy.push(
+      t('ragConversation.file.settingsConsentDisclosure', {
         recipient,
         model: option.displayName,
       }),
@@ -132,8 +140,8 @@ export function useModelSettingsReview(
       isCurrent: () => boolean,
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
-    // Only named offers from the integrated Settings review; a picker offers none.
-    offered: Pick<ReviewedModelInputs, 'mealRecords'> = {},
+    // Named offers come only from Settings; an absent file offer keeps that grant.
+    offered: Pick<ReviewedModelInputs, 'mealRecords' | 'selectedFile'> = {},
   ) => {
     if (
       pending.current ||
@@ -182,6 +190,13 @@ export function useModelSettingsReview(
         slot === 'conversation' &&
         offered.mealRecords === true &&
         option.privacyBoundary === 'selected-context-remote';
+      const selectedFileDisclosed =
+        offered.selectedFile &&
+        enabled &&
+        slot === 'conversation' &&
+        canDiscloseSelectedFile(option);
+      const selectedFile = selectedFileDisclosed === true;
+      const inputs = { ...reviewed, mealRecords, selectedFile };
       const disclosure =
         enabled &&
         disclosureFor(
@@ -190,7 +205,7 @@ export function useModelSettingsReview(
           search,
           calendar ?? undefined,
           photoDisclosed,
-          { ...reviewed, mealRecords },
+          inputs,
         );
       if (
         disclosure &&
@@ -201,6 +216,7 @@ export function useModelSettingsReview(
             search,
             photoDisclosed,
             mealRecords,
+            selectedFileDisclosed,
             signal: controller.signal,
             isCurrent: current,
           },
@@ -216,9 +232,9 @@ export function useModelSettingsReview(
         return false;
       if (!current() || (calendar && !calendar.isCurrent())) return false;
       // A quick reopen returns above without writing any new permissions.
-      const inputs = disclosure ? { ...reviewed, mealRecords } : {};
-      if (calendar) await calendar.commit(inputs);
-      else await commit(current, inputs);
+      const written = disclosure ? inputs : {};
+      if (calendar) await calendar.commit(written);
+      else await commit(current, written);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

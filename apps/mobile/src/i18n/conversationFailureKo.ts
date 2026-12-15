@@ -31,5 +31,5 @@ export const conversationFailureKo = {
   'ragConversation.failureBudget':
     '질문을 한 번에 처리하지 못했어요. 질문을 나누어 다시 시도해 주세요.',
   'ragConversation.possibilityContextLimit':
-    '이번 요청은 기기에서 한 번에 처리할 수 있는 범위를 넘었어요. 채팅에서 확인할 기간이나 증상을 좁혀 다시 요청해 주세요.',
+    '이 요청은 선택한 모델이 한 번에 처리할 수 있는 범위를 넘었어요.',
 } as const;

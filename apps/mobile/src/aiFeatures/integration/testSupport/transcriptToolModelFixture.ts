@@ -19,25 +19,54 @@ export async function runTranscriptToolFlow(input: {
   overrides?: AiFeatureServiceDependencies;
 }) {
   const requests: LanguageModelRequest[] = [];
+  let transcriptReadAt = -1;
   const generate: LanguageModelProvider['generate'] = async request => {
     requests.push(request);
-    return requests.length === 1
-      ? providerSuccess({
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: 'record-search',
-              name: 'local-personal-records',
-              arguments: input.query,
-            },
-          ],
-        })
-      : providerSuccess({
-          text: JSON.stringify({ type: 'insufficient_evidence' }),
-          toolCalls: [],
-          finishReason: 'complete',
-        });
+    const first = request.messages[0];
+    const scout =
+      first?.role === 'system' &&
+      typeof first.content === 'string' &&
+      first.content.startsWith('Pick one available read');
+    if (scout) {
+      expect(request.tools ?? []).toEqual([]);
+      return providerSuccess({
+        text: JSON.stringify(
+          transcriptReadAt < 0
+            ? { tool: 'local-personal-records' }
+            : { decision: 'ready_to_finalize' },
+        ),
+        toolCalls: [],
+        finishReason: 'complete',
+      });
+    }
+    if (transcriptReadAt < 0) {
+      expect(request.tools?.map(tool => tool.name)).toContain(
+        'local-personal-records',
+      );
+      if (requests.length > 1) {
+        expect(request.tools?.map(tool => tool.name)).toEqual([
+          'local-personal-records',
+        ]);
+        expect(request.toolChoice).toBe('required');
+      }
+      transcriptReadAt = requests.length - 1;
+      return providerSuccess({
+        text: '',
+        finishReason: 'tool_calls',
+        toolCalls: [
+          {
+            id: 'record-search',
+            name: 'local-personal-records',
+            arguments: input.query,
+          },
+        ],
+      });
+    }
+    return providerSuccess({
+      text: JSON.stringify({ type: 'insufficient_evidence' }),
+      toolCalls: [],
+      finishReason: 'complete',
+    });
   };
   const provider: LanguageModelProvider = {
     ...apple.provider,
@@ -65,16 +94,23 @@ export async function runTranscriptToolFlow(input: {
       throw new Error('Health Record Summary entry point is unavailable.');
     return services.summarizeSymptoms();
   })();
-  expect(requests[0]?.tools?.map(tool => tool.name)).toContain(
-    'local-personal-records',
-  );
-  return { requests, outcome };
+  if (transcriptReadAt < 0) {
+    expect({
+      dispatched: false,
+      providerRequests: requests.length,
+      status: outcome.status,
+      ...(outcome.status === 'workflow'
+        ? { result: outcome.result.status }
+        : {}),
+    }).toEqual({ dispatched: true });
+  }
+  return { requests, outcome, transcriptReadAt };
 }
 
 export async function recordTranscriptToolMessages(
   input: Parameters<typeof runTranscriptToolFlow>[0],
 ) {
-  const { requests } = await runTranscriptToolFlow(input);
-  expect(requests.length).toBeGreaterThan(1);
-  return JSON.stringify(requests[1]?.messages);
+  const { requests, transcriptReadAt } = await runTranscriptToolFlow(input);
+  expect(requests.length).toBeGreaterThan(transcriptReadAt + 1);
+  return JSON.stringify(requests[transcriptReadAt + 1]?.messages);
 }

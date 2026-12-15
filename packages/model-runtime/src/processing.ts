@@ -1,7 +1,10 @@
-import type { LanguageModelCapabilities } from './contracts';
-
 /** Where a provider processes request content: on this device or at a remote recipient. */
 export type ProviderProcessingLocation = 'on-device' | 'remote';
+
+/** Processing boundary only; omitted means remote. It grants no data access. */
+export interface ProviderProcessingBoundary {
+  readonly processing?: ProviderProcessingLocation;
+}
 
 /**
  * Reads the processing location an adapter declares. An adapter that declares
@@ -10,7 +13,7 @@ export type ProviderProcessingLocation = 'on-device' | 'remote';
  * stay with each feature's own policy.
  */
 export function providerProcessingLocation(
-  capabilities: Pick<LanguageModelCapabilities, 'processing'>,
+  capabilities: ProviderProcessingBoundary,
 ): ProviderProcessingLocation {
   return capabilities.processing === 'on-device' ? 'on-device' : 'remote';
 }

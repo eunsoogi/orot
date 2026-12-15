@@ -127,7 +127,13 @@ export async function journaledModelCall<TResult>(
     const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
-    const grant = await authorizeModelCall(request, options.execution, consent, approvalSignal);
+    const grant = await authorizeModelCall(
+      request,
+      options.execution,
+      consent,
+      approvalSignal,
+      options.provider.capabilities.contextWindowTokens,
+    );
     approval?.finishApproval();
     notify(false);
     if (grant.status !== 'authorized') {

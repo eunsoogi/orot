@@ -10,6 +10,11 @@ import {
   isExactDirectPhotoPermission,
 } from './directPhotoConsentScope';
 import {
+  isExactSelectedFilePermission,
+  isSelectedFileConsentScope,
+  selectedFilePermission,
+} from './selectedFileConsentScope';
+import {
   isLiveVoiceAudioScope,
   liveVoiceAudioPolicy,
   liveVoiceAudioPurpose,
@@ -23,15 +28,14 @@ import {
   liveResponsesSearchResultPermission,
   liveResponsesProviderId,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
-import {
-  settingsPermissionKey,
-  type SettingsConsentPermission,
-} from './settingsConsentGrant';
+import type { SettingsConsentPermission } from './settingsConsentGrant';
+import type { ReviewedModelInputs } from './reviewedModelInputs';
 import {
   baseConversationPermissions,
   conversationSettingsPermissions,
-  mealRecordPermissions,
+  exactMealRecordPermission,
 } from './conversationSettingsPermissions';
+export type { ReviewedModelInputs } from './reviewedModelInputs';
 import {
   apiKeyProviderDescriptor,
   providerSupportsApiKeyFeature,
@@ -105,16 +109,6 @@ export const publicSearchSettingsPermissions = {
   ),
 } as const;
 
-/** Named choices keep meal text distinct from each image use when forwarding
- * the integrated disclosure through either Settings writer. Every reviewed data
- * kind owns its own key here (a selected-file choice must add its own key, never
- * reuse a meal or image key), and no writer accepts a bare positional boolean. */
-export type ReviewedModelInputs = {
-  readonly directPhoto?: boolean;
-  readonly mealRecords?: boolean;
-  readonly analysisPhotos?: boolean;
-};
-
 export function settingsPermissionsForFeature(
   feature: SettingsConsentFeature,
   providerId?: string,
@@ -137,6 +131,11 @@ export function settingsPermissionsForFeature(
           providerId &&
           (direct || isRemotePlatformImageTarget(providerId))
             ? analysisPhotoPermissions
+            : []),
+          ...(reviewed.selectedFile &&
+          providerId &&
+          apiKeyProviderDescriptor(providerId)?.wire.documentRequest
+            ? [selectedFilePermission]
             : []),
         ]
       : feature === 'calendar'
@@ -168,12 +167,10 @@ export function isCatalogPermission(value: SettingsConsentPermission): boolean {
     return isExactAnalysisPhotoPermission(value);
   if (isDirectPhotoConsentScope(value.purpose, value.policyVersion))
     return isExactDirectPhotoPermission(value);
-  const meal = mealRecordPermissions.find(
-    row =>
-      row.purpose === value.purpose &&
-      row.policyVersion === value.policyVersion,
-  );
-  if (meal) return settingsPermissionKey(meal) === settingsPermissionKey(value);
+  if (isSelectedFileConsentScope(value.purpose, value.policyVersion))
+    return isExactSelectedFilePermission(value);
+  const meal = exactMealRecordPermission(value);
+  if (meal !== undefined) return meal;
   return [
     ...baseConversationPermissions,
     ...calendar,
@@ -218,6 +215,7 @@ export function isCatalogDomainPermission(
             directPhoto: true,
             mealRecords: true,
             analysisPhotos: true,
+            selectedFile: true,
           })
       : feature !== 'conversation'
         ? []

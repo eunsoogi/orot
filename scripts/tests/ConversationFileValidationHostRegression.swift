@@ -137,6 +137,10 @@ enum ConversationFileValidationHostRegression {
                                     scope: SyntheticSelection(original))
         precondition(old.matchesOriginal(receipt, bytes: original))
         precondition(!old.matchesOriginal(receipt, bytes: other))
+        let consumed = old.consumeVerifiedOriginal(receipt)
+        precondition(consumed == original)
+        precondition(old.consumeVerifiedOriginal(receipt) == nil)
+        precondition(old.receipt == nil)
         old.remove(first)
         precondition(!old.matchesOriginal(receipt, bytes: original))
 

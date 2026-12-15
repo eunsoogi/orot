@@ -4,29 +4,30 @@ import {
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
+import { healthSummaryTaskForProvider } from '../../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import {
   toolsForProvider,
   localOnlyHealthSummaryTask,
 } from '../localOnlyHealthSummaryTask';
 
-test('uses only actual private Summary tools and materially shrinks the on-device stock instructions', () => {
+test('uses one compact private Summary policy without advertising tools the service does not offer', () => {
   const local = localOnlyHealthSummaryTask(APPLE_PROVIDER_ID);
   const pcc = localOnlyHealthSummaryTask(APPLE_PCC_PROVIDER_ID);
+  const standalone = healthSummaryTaskForProvider(APPLE_PCC_PROVIDER_ID);
+  expect(local.systemPrompt).toBe(pcc.systemPrompt);
   expect(jsonByteLength(local.systemPrompt)).toBeLessThan(
-    Math.floor(jsonByteLength(pcc.systemPrompt) * 0.65),
+    Math.floor(jsonByteLength(standalone.systemPrompt) * 0.65),
   );
   expect(local.systemPrompt).toContain('local-health-context');
   expect(local.systemPrompt).toContain('local-medical-documents');
   expect(local.systemPrompt).toContain('all applicable requested topics');
+  expect(local.systemPrompt).toContain('Stop at sufficient coverage');
   expect(local.systemPrompt).toContain(
-    'Stop tool checks when coverage is complete',
+    'Document title and confirmed exam date, not import date',
   );
   expect(local.systemPrompt).toContain(
-    'document title and confirmed exam date',
-  );
-  expect(local.systemPrompt).toContain(
-    'Keep actual retrieval and consent failures distinct from a successful empty result',
+    'Keep retrieval/consent failure distinct from checked-empty',
   );
   expect(local.systemPrompt).toContain(
     'Do not speculate about missing or unreliable records',
@@ -35,12 +36,14 @@ test('uses only actual private Summary tools and materially shrinks the on-devic
     /personal-record tool|health_overview|related general concepts/,
   );
   expect(local.systemPrompt).toContain(
-    'without a requested limit omit days/window',
+    'omit bounds for all imported history unless requested',
   );
-  expect(local.systemPrompt).toContain('Do not diagnose');
+  expect(local.systemPrompt).toContain('No diagnosis');
   expect(local.requiredToolEvidenceKinds).toEqual(['personal_record']);
   expect(local.allowBoundedExternalEvidence).toBe(false);
-  expect(pcc.systemPrompt).toContain('health_overview');
+  expect(pcc.requiredToolEvidenceKinds).toEqual(['personal_record']);
+  expect(pcc.allowBoundedExternalEvidence).toBe(false);
+  expect(standalone.systemPrompt).toContain('health_overview');
 });
 
 test('only rewrites on-device tool descriptions, not scope, schema or call ports', () => {

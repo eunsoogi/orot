@@ -1,7 +1,10 @@
+import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
+import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import {
   SettingsConsentSwitch,
   SettingsSearchConsentChoices,
 } from '../../agent/execution/SettingsSearchConsentChoices';
+import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
@@ -36,6 +39,7 @@ export function ProviderSelectionFooter({
   inlineConsent = true,
   showSummary = true,
   onSearchChoices,
+  selectedFile,
 }: {
   readonly option: ProviderSelectionOption | null | undefined;
   readonly resolution: ProviderSelectionResolution | null;
@@ -49,6 +53,10 @@ export function ProviderSelectionFooter({
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
   readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
+  readonly selectedFile?: {
+    readonly enabled: boolean;
+    readonly setEnabled: (checked: boolean) => void;
+  };
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -107,22 +115,34 @@ export function ProviderSelectionFooter({
           inlineConsent={inlineConsent}
           summaryAbove={!showSummary}
           consentChoices={
-            mealChoice &&
-            option.privacyBoundary === 'selected-context-remote' ? (
-              <SettingsConsentSwitch
-                name="mealRecords"
-                copy={t('modelSettings.consentMealRecords')}
-                value={mealChoice.value}
-                onChange={mealChoice.onChange}
-                disabled={saving || searchReviewStatus !== 'ready'}
-              />
-            ) : searchChoices && onSearchChoices ? (
-              <SettingsSearchConsentChoices
-                value={searchChoices}
-                onChange={onSearchChoices}
-                disabled={saving || searchReviewStatus !== 'ready'}
-              />
-            ) : null
+            <>
+              {mealChoice &&
+              option.privacyBoundary === 'selected-context-remote' ? (
+                <SettingsConsentSwitch
+                  name="mealRecords"
+                  copy={t('modelSettings.consentMealRecords')}
+                  value={mealChoice.value}
+                  onChange={mealChoice.onChange}
+                  disabled={saving || searchReviewStatus !== 'ready'}
+                />
+              ) : searchChoices && onSearchChoices ? (
+                <SettingsSearchConsentChoices
+                  value={searchChoices}
+                  onChange={onSearchChoices}
+                  disabled={saving || searchReviewStatus !== 'ready'}
+                />
+              ) : null}
+              {selectedFile &&
+              canDiscloseSelectedFile(option) &&
+              settingsConsentRecipient(option.provider.id) ? (
+                <SettingsSelectedFileConsentChoice
+                  recipient={settingsConsentRecipient(option.provider.id)!}
+                  value={selectedFile.enabled}
+                  onChange={selectedFile.setEnabled}
+                  disabled={saving}
+                />
+              ) : null}
+            </>
           }
           blockedMessage={resolutionMessage(resolution)}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
