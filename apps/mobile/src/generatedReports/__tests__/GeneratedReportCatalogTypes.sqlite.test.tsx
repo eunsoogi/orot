@@ -1,3 +1,5 @@
+import { captureCatalogDeletionFixture } from '../testSupport/captureCatalogDeletionFixture';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -22,6 +24,8 @@ test('the generated list confirms and deletes the exact persistent item for ever
   const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
   const path = join(directory, 'records.sqlite');
   const f = await setup(path);
+  const database = guardedNativeDatabase(f.db);
+  const receipts = captureCatalogDeletionFixture();
   const originalState = AppState.currentState;
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -82,9 +86,9 @@ test('the generated list confirms and deletes the exact persistent item for ever
     }
 
     const reader = createGeneratedReportReader(
-      f.db,
+      database,
       undefined,
-      db => db === f.db,
+      db => db === database,
     );
     const ui = await render(
       <GeneratedReportBrowser
@@ -129,6 +133,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
       expect(
         (await listGeneratedReports(f.db)).map(row => row.key),
       ).not.toContain(key);
+      receipts.expectCatalog(database, key);
     }
     expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
@@ -147,6 +152,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
     ).toEqual([]);
   } finally {
     await unmount?.();
+    receipts.stop();
     alert.mockRestore();
     AppState.currentState = originalState;
     f.close();

@@ -37,12 +37,17 @@ export function createOverviewPossibilityWithdrawal() {
     source(details: SourceDeletionDetails | undefined) {
       if (!shown || details?.databaseOwner !== shown.owner) return;
       const root = details.removedCatalogArtifactId;
+      const withdrawn =
+        details.artifactIds?.has(shown.artifact) === true ||
+        details.scopedDerivedDeletion?.invalidatedArtifactIds?.has(
+          shown.artifact,
+        ) === true;
+      if (!withdrawn) return;
       const linked =
         details.catalogRemoval === true &&
         root !== undefined &&
         details.artifactIds?.has(root) === true &&
         shown.namesAncestor(root);
-      if (!linked && !details.artifactIds?.has(shown.artifact)) return;
       candidate = {
         ...shown,
         reason: linked

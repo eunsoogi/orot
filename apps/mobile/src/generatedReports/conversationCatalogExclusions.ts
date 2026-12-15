@@ -12,7 +12,7 @@ import {
   queueExclusiveAttachmentPhotoCleanup,
   readRemovableAttachmentInput,
 } from '../storage/removedAttachmentArtifact';
-import { removedDerivedResults } from '../healthkit/removedDerivedResults';
+import { beginCatalogDeletionReceipt } from './catalogDeletionReceipt';
 import type { SourceDeletionDetails } from '../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
@@ -121,9 +121,11 @@ export async function prepareConversationCatalogRemoval(
       await database.transaction(async tx => {
         if (!(await authority.confirmProtected()) || !authority.current())
           return;
-        const capture =
-          plain && captureCommitted ? removedDerivedResults(tx) : undefined;
-        await capture?.beforeWrite();
+        const capture = await beginCatalogDeletionReceipt(
+          tx,
+          captureCommitted,
+          id,
+        );
         deleted = await preserveAuthoredVisitAnswers(tx, async () => {
           if (!authority.current()) return false;
           if (plain) {
@@ -162,16 +164,7 @@ export async function prepareConversationCatalogRemoval(
             throw revoked;
           return true;
         });
-        if (deleted && capture) {
-          await capture.collect();
-          if (capture.artifactIds()?.has(id)) {
-            details = {
-              scopedDerivedDeletion: {},
-              summaryIds: capture.summaryIds(),
-              artifactIds: capture.artifactIds(),
-            };
-          }
-        }
+        if (deleted) details = await capture?.();
         if (!authority.current()) throw revoked;
       });
     } catch (error) {

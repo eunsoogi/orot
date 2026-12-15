@@ -60,7 +60,7 @@ export function protectedConversationCatalogRemoval(
             authority,
             capture,
           )
-        : await prepareOtherCatalogRemoval(database, row, authority);
+        : await prepareOtherCatalogRemoval(database, row, authority, capture);
     if (!run || !owner()) return;
     return async () => {
       const deleted = await run();

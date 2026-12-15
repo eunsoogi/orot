@@ -1,8 +1,8 @@
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { seedLinkedCatalogParents } from './testSupport/linkedCatalogPatternFixture';
 import { prepareLegacySymptomCollision } from './testSupport/legacySymptomDeletionFixture';
-import { listGeneratedReports } from '../../generatedReports/catalog';
-import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
+import { removeFixtureCatalogReport } from './testSupport/possibilityCatalogDeletionFixture';
+import { captureCatalogDeletionFixture } from '../../generatedReports/testSupport/captureCatalogDeletionFixture';
 import { createRecordRepository } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import * as reader from '../../generatedReports/readLatestOwnedPossibility';
@@ -167,21 +167,17 @@ test.each([
             : deleted === 'shown catalog report'
               ? saved!.id
               : 'unrelated-catalog-report';
-        const row = (
-          await listGeneratedReports(database, undefined, true)
-        ).find(item => item.id === target);
-        if (!row) throw new Error('Missing exact synthetic catalog selection');
-        const remover = protectedConversationCatalogRemoval(
-          database,
-          owner => owner === database,
-        );
-        const remove = await remover(
-          row,
-          new AbortController().signal,
-          () => true,
-        );
-        if (!remove) throw new Error('Exact catalog authority unavailable');
-        await act(async () => expect(await remove()).toBe(true));
+        const receipts = captureCatalogDeletionFixture();
+        try {
+          await act(async () =>
+            expect(await removeFixtureCatalogReport(database, target)).toBe(
+              true,
+            ),
+          );
+          if (target === id) receipts.expectDescendant(database, id, saved!.id);
+        } finally {
+          receipts.stop();
+        }
         expect(await storage.read(target)).toBeNull();
       } else if (removeCollision) {
         await act(removeCollision);
@@ -206,11 +202,7 @@ test.each([
         expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
         return;
       }
-      if (
-        pattern ||
-        deleted === 'earlier answer source' ||
-        deleted === 'earlier catalog report'
-      ) {
+      if (pattern || deleted === 'earlier answer source') {
         expect(await storage.read(id)).toBeNull();
         expect(await storage.read(saved!.id)).toBeNull();
         expect(reads.mock.calls.length).toBeGreaterThan(start);

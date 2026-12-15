@@ -39,6 +39,7 @@ export type SourceDeletionDetails = {
   /** A fully scoped catalog or Visit deletion. Nonempty changed IDs are exact Visit rows. */
   readonly scopedDerivedDeletion?: Readonly<{
     visitQuestionIds?: ReadonlySet<string>;
+    /** Journal markers or indexed descendants whose disappearance was proven in the commit. */
     invalidatedArtifactIds?: ReadonlySet<string>;
   }>;
   /** The first, committed legacy quarantine fence can precede physical deletion. */
