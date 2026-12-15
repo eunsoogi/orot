@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { markProcessDiagnosticBridge } from '../../providers/processDiagnosticWitness';
 import { SettingsRoute } from '../SettingsRoute';
@@ -10,13 +10,10 @@ jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
-const previousSink = NativeModules.OrotProviderDiagnostics;
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 const section = 'settings-process-diagnostic-witness';
 const readAction = 'settings-read-process-diagnostic-witness';
-
-afterEach(() => {
-  NativeModules.OrotProviderDiagnostics = previousSink;
-});
 
 function openSettings() {
   return render(
@@ -37,11 +34,11 @@ function openSettings() {
 test('a normal launch renders no diagnostic UI and submits no handshake or snapshot request', async () => {
   const report = jest.fn();
   const readProcessWitness = jest.fn();
-  NativeModules.OrotProviderDiagnostics = {
+  setDiagnostics({
     enabled: false,
     report,
     readProcessWitness,
-  };
+  });
   markProcessDiagnosticBridge();
   await openSettings();
   expect(screen.getByTestId('settings-app-info')).toBeVisible();
@@ -63,11 +60,11 @@ test('diagnostic launch exposes fixed receipts only after an explicit read', asy
         'records recent_records_source_read failed',
       ],
     });
-  NativeModules.OrotProviderDiagnostics = {
+  setDiagnostics({
     enabled: true,
     report,
     readProcessWitness,
-  };
+  });
   markProcessDiagnosticBridge();
   expect(report).toHaveBeenCalledWith(
     'pipeline',
@@ -104,10 +101,10 @@ test.each(['unrecognized', 'oversized', 'rejected'])(
             : ['records recent_records_source_read 88 BPM'],
       };
     });
-    NativeModules.OrotProviderDiagnostics = {
+    setDiagnostics({
       enabled: true,
       readProcessWitness,
-    };
+    });
     await openSettings();
     await fireEvent.press(screen.getByTestId(readAction));
     expect(

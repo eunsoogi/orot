@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { RetainedRecentRecordTestScene } from '../testSupport/RetainedRecentRecordTestScene';
 import * as recentSourceReader from '../recentSourceReader';
@@ -12,7 +13,7 @@ import {
   render,
   screen,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppRootTab } from '../../navigation/rootTabs';
@@ -60,11 +61,14 @@ test.each([
   'opens exact selected non-generated %s (tab return first=%s)',
   async (kind, returnFirst) => {
     const previous = AppState.currentState;
-    const previousBridge = NativeModules.ConversationExecutionModule;
+
     const native = jest.fn(async () => '00000000-0000-4000-8000-000000000001');
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: native,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        encounterProtectedDataGeneration: native,
+      },
+    );
     AppState.currentState = 'active';
     const f = openInterleavableRecentSourceDatabase();
     const database = guardedNativeDatabase(f.database);
@@ -201,7 +205,7 @@ test.each([
       expect(play).not.toHaveBeenCalled();
     } finally {
       await cleanup();
-      NativeModules.ConversationExecutionModule = previousBridge;
+      restoreExecution();
       AppState.currentState = previous;
       f.close();
       jest.restoreAllMocks();

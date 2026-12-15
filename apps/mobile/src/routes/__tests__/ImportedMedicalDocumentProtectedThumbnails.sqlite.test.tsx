@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
@@ -9,7 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, Dimensions, NativeModules, Pressable } from 'react-native';
+import { AppState, Dimensions, Pressable } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { medicalDocumentNativeBridge } from '../../medicalDocuments/medicalDocumentNativeBridge';
@@ -36,9 +37,11 @@ jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
 import { MedicalDocumentThumbnailHost } from '../../medicalDocuments/MedicalDocumentThumbnailHost';
 import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const window = Dimensions.get('window');
 const display = Dimensions.get('screen');
-const priorBridge = NativeModules.ConversationExecutionModule;
+
 const phase = AppState.currentState;
 const firstGeneration = '11223344-0000-4000-8000-000000000001';
 const fartherPhoto = '33553355-0000-4000-8000-000000000001';
@@ -56,7 +59,7 @@ function NativeDetailBack() {
 
 afterEach(() => {
   AppState.currentState = phase;
-  NativeModules.ConversationExecutionModule = priorBridge;
+  setExecution.restore();
   Dimensions.set({ window, screen: display });
   jest.restoreAllMocks();
   jest.clearAllMocks();
@@ -71,9 +74,9 @@ test('only exact visible saved photo owners issue native views and Back retains 
   let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     encounterProtectedDataGeneration: witness,
-  };
+  });
   const originalRead = jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
     .mockRejectedValue(new Error('Fixture has metadata only.'));

@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
-import { NativeModules, StyleSheet } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -18,8 +19,9 @@ jest.mock('../../navigation', () => ({
 }));
 
 test('shows the installed application version supplied by native metadata', async () => {
-  const previousMetadata = NativeModules.OrotAppMetadata;
-  NativeModules.OrotAppMetadata = { version: '0.1.0' };
+  const restoreMetadata = installNativeModule('OrotAppMetadata', {
+    version: '0.1.0',
+  });
   try {
     await render(
       <SettingsRoute
@@ -42,7 +44,7 @@ test('shows the installed application version supplied by native metadata', asyn
     expect(infoText).toHaveLength(1);
     expect(infoText[0]).toHaveTextContent('오롯 0.1.0');
   } finally {
-    NativeModules.OrotAppMetadata = previousMetadata;
+    restoreMetadata();
   }
 });
 

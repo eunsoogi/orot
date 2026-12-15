@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/safeArea';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   openLocalStorage,
@@ -24,7 +25,7 @@ import {
   render,
   screen,
 } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, NativeModules } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import {
   createManualHistoryRepository,
   createRecordRepository,
@@ -70,13 +71,16 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
   'Records opens only the exact protected manual note: %s',
   async mode => {
     const previous = AppState.currentState;
-    const previousBridge = NativeModules.ConversationExecutionModule;
+
     const native = jest.fn<Promise<string | undefined>, []>(
       async () => '00000000-0000-4000-8000-000000000001',
     );
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: native,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        encounterProtectedDataGeneration: native,
+      },
+    );
     AppState.currentState = 'active';
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -228,7 +232,7 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
       expect(play).not.toHaveBeenCalled();
     } finally {
       await cleanup();
-      NativeModules.ConversationExecutionModule = previousBridge;
+      restoreExecution();
       AppState.currentState = previous;
       f.close();
       jest.restoreAllMocks();

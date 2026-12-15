@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   act,
   fireEvent,
@@ -8,7 +9,6 @@ import {
 import {
   AppState,
   I18nManager,
-  NativeModules,
   PanResponder,
   Platform,
   StyleSheet,
@@ -37,9 +37,10 @@ jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+
+const setRecording = mockNativeModulePerTest('RecordingModule');
 const id = source.id;
 const clipId = `recording-library-item-${id}-action-clip`;
-const nativeModule = NativeModules.RecordingModule;
 const originalAppState = AppState.currentState;
 beforeEach(() => {
   // Preserve the continuous PanResponder coverage for the non-iOS fallback.
@@ -48,7 +49,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.useRealTimers();
-  NativeModules.RecordingModule = nativeModule;
   AppState.currentState = originalAppState;
   jest.restoreAllMocks();
 });
@@ -108,7 +108,7 @@ async function mount() {
 
 test('reveals separate Share and Delete tiles outside the translated rounded card without invoking either', async () => {
   const share = jest.fn(async () => 'cancelled');
-  NativeModules.RecordingModule = { shareRecordingAudio: share };
+  setRecording({ shareRecordingAudio: share });
   const { reveal, service, alert } = await mount();
   expect(screen.queryByTestId(`recording-share-${id}`)).toBeNull();
   await reveal();
@@ -162,10 +162,10 @@ test('exports only the explicitly tapped saved audio, never a duplicate or stale
       }),
   );
   const transcript = jest.fn();
-  NativeModules.RecordingModule = {
+  setRecording({
     shareRecordingAudio: share,
     shareRecordingTranscript: transcript,
-  };
+  });
   const { isCurrent, service, alert, reveal } = await mount();
   await reveal();
   isCurrent.mockReturnValue(false);
@@ -196,7 +196,7 @@ test('exports only the explicitly tapped saved audio, never a duplicate or stale
 test('paints tiles progressively in a physical left drag without exposing actions before settlement', async () => {
   jest.replaceProperty(I18nManager, 'isRTL', true);
   const share = jest.fn(async () => 'cancelled');
-  NativeModules.RecordingModule = { shareRecordingAudio: share };
+  setRecording({ shareRecordingAudio: share });
   const { beginDrag, alert, service } = await mount();
   const hidden = { includeHiddenElements: true };
   const lane = () => screen.getByTestId(`recording-delete-slot-${id}`, hidden);
