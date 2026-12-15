@@ -32,6 +32,8 @@ export function DietMenuAnalysisConsent({
   readonly onAgree: () => void;
   readonly onSkip: () => void;
 }) {
+  // On-device analysis keeps photos on this iPhone, so it must not read as a transfer.
+  const onDevice = input.destination === 'on-device';
   return (
     <View style={styles.content} testID="diet-analysis-consent">
       <ScrollView
@@ -45,7 +47,7 @@ export function DietMenuAnalysisConsent({
             color={appColors.primaryText}
           />
           <Text accessibilityRole="header" style={styles.title}>
-            {t('diet.consent.title')}
+            {t(onDevice ? 'diet.consent.titleOnDevice' : 'diet.consent.title')}
           </Text>
         </View>
         <View style={styles.card}>
@@ -75,7 +77,13 @@ export function DietMenuAnalysisConsent({
             value={t('diet.consent.notSentValue')}
           />
           <View style={[styles.box, styles.caution]}>
-            <Text style={styles.value}>{t('diet.consent.caution')}</Text>
+            <Text style={styles.value}>
+              {t(
+                onDevice
+                  ? 'diet.consent.cautionOnDevice'
+                  : 'diet.consent.caution',
+              )}
+            </Text>
           </View>
           <View style={[styles.box, styles.future]}>
             <Text style={styles.value}>{t('diet.consent.future')}</Text>

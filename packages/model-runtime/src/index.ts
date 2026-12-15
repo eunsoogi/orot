@@ -13,3 +13,10 @@ export {
   restoreApprovedPlainTextIdentity,
 } from './approvedPlainTextIdentity';
 export { beginAsyncIterable } from './asyncIterable';
+export { bindImageInputPort, boundImageInputPort } from './imageInput';
+export type {
+  ImageInputDestination,
+  ImageInputPort,
+  ImageInputRequest,
+  ImageInputSupport,
+} from './imageInput';

@@ -93,6 +93,7 @@ export const dietKo = {
   'diet.analysis.progressLabel': '메뉴 찾는 중',
   'diet.analysis.skip': '건너뛰기',
   'diet.consent.title': '식단 사진 외부 전송 동의',
+  'diet.consent.titleOnDevice': '기기 안 식단 사진 분석 동의',
   'diet.consent.recipient': '받는 곳',
   'diet.consent.model': '선택한 모델',
   'diet.consent.sent': '보내는 것',
@@ -101,6 +102,8 @@ export const dietKo = {
   'diet.consent.notSentValue': '시각, 인원, 건강 기록, 다른 대화',
   'diet.consent.caution':
     '사진에 보이는 사람·장소·글자도 함께 전송돼요. 위치 정보는 지우고 보내요.',
+  'diet.consent.cautionOnDevice':
+    '사진은 이 iPhone 밖으로 나가지 않고 기기 안의 Apple Intelligence가 분석해요.',
   'diet.consent.future':
     '동의하면 식사를 등록할 때마다 사진을 자동으로 보내 메뉴를 찾아요. 설정에서 언제든 끌 수 있어요.',
   'diet.consent.accept': '동의하고 메뉴 찾기',
