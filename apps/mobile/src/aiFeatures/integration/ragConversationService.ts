@@ -131,26 +131,25 @@ export function createRagConversationService(
             history,
             entryContext,
             reportReferences: report?.items ?? [],
-            localRetrievalFailed: localRetrievalFailed(),
-            ...generated.coldPaging(),
+            localRetrievalFailed: bundle.localRetrievalFailed(),
+            ...bundle.generated.coldPaging(),
             publicSearch: searchPlan.coldSearch,
           }),
         ),
       });
       if (searchPlan.eager.status === 'cancelled') return run.cancelled;
-      const { prepareExecution, generated, localRetrievalFailed, readFacts } =
-        createConversationToolBundle({
-          data,
-          registry,
-          observer,
-          researchInputs,
-          externalTools: external.tools,
-          selected,
-          ...textConversationToolProtection,
-          overviewDailyReport: deps.overviewDailyReport,
-          ...searchPlan.toolPolicy,
-        });
-      const baseExecution = prepareExecution({
+      const bundle = createConversationToolBundle({
+        data,
+        registry,
+        observer,
+        researchInputs,
+        externalTools: external.tools,
+        selected,
+        ...textConversationToolProtection,
+        overviewDailyReport: deps.overviewDailyReport,
+        ...searchPlan.toolPolicy,
+      });
+      const baseExecution = bundle.prepareExecution({
         selected,
         operationRunId: searchPlan.operationRunId,
         consent,
@@ -174,7 +173,7 @@ export function createRagConversationService(
         return { status: 'failure', kind: 'retrieval_failed' };
       const mutation = await prepareConversationMutation(signal, {
         baseExecution,
-        readFacts,
+        readFacts: bundle.readFacts,
         photo,
         photoEvidence,
         selected,
@@ -230,8 +229,8 @@ export function createRagConversationService(
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
         priorDialogueOmitted: history.omitted,
         observer,
-        generated,
-        localRetrievalFailed,
+        generated: bundle.generated,
+        localRetrievalFailed: bundle.localRetrievalFailed,
         historyIsCurrent,
         publicSearch: searchPlan.currentSearch,
         skipPublicSearchNotice: !request || searchPlan.literatureOnly,
