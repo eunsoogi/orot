@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import * as savedBody from '../../storage/standaloneSavedHealthSummary';
@@ -11,9 +12,6 @@ import { mountedSavedReport } from '../testSupport/mountedSavedReportDetail';
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -24,13 +26,6 @@ jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 beforeEach(() => {
   nativeProtection();
 });

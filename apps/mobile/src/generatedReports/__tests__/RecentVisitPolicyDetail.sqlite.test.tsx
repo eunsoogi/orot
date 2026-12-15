@@ -24,9 +24,11 @@ import type { GeneratedReportRow } from '../types';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 
 jest.mock('../../storage/canonicalEvidenceOwner');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalRecordRepository: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'isCurrentLocalRecordRepository',
+  ),
+);
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),

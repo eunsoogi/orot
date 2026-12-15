@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { AppointmentSchema } from '@orot/domain';
 import { GeneratedReportContent } from '../GeneratedReportContent';
@@ -8,11 +9,6 @@ import { OverviewSummaryArtifact } from '../../routes/overview/OverviewDocumentN
 import { OverviewReportDetailContext } from '../../routes/overview/OverviewReportNavigation';
 import { VisitDayQuestionsContent } from '../../routes/VisitDayQuestionsContent';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const surface = 'saved-template-text-surface';
 const text = 'Synthetic saved section text';

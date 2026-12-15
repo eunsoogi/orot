@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -13,9 +14,6 @@ import {
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {

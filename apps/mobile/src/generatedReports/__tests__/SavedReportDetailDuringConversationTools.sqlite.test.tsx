@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
@@ -15,9 +16,6 @@ import { mountedSavedReport as mountedReport } from '../testSupport/mountedSaved
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {

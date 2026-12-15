@@ -15,7 +15,9 @@ import { createGeneratedReportReader } from '../readers';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
 
 test('the generated list confirms and deletes the exact persistent item for every kind', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
