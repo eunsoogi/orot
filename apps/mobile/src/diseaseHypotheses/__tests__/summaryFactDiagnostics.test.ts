@@ -1,6 +1,10 @@
 import { NativeModules } from 'react-native';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 afterEach(() => {
   delete NativeModules.OrotProviderDiagnostics;

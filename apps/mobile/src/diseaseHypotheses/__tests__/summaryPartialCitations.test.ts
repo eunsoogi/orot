@@ -4,7 +4,7 @@ import {
   hypothesis,
   reference,
   workflowOptionsFor,
-} from '../taskTestSupport';
+} from '../testSupport/taskTestSupport';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 

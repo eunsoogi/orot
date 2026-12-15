@@ -1,6 +1,6 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
-import { evidence, reference } from '../taskTestSupport';
+import { evidence, reference } from '../testSupport/taskTestSupport';
 
 test('Apple partition merge retains source-bound selected records and separately cited public context', () => {
   const task = symptomSummaryTaskForProvider(APPLE_PROVIDER_ID);
