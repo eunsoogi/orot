@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import {

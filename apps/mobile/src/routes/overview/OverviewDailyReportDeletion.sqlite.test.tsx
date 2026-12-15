@@ -18,7 +18,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,

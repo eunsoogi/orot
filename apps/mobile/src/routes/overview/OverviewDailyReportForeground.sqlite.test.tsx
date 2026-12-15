@@ -14,7 +14,7 @@ import type { ConversationExecutionEvent } from '../../ragConversation/conversat
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   useOverviewDailyReportArtifact,

@@ -4,7 +4,7 @@ import '../../../test-support/mocks/localStorage';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { OverviewMetricSelectionRoute } from './OverviewMetricSelectionRoute';
 import {

@@ -17,13 +17,13 @@ import {
 import App from '../../../App';
 import { listGeneratedReports } from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import {
   exerciseDailyHistorySource,
   installDailyHistorySource,

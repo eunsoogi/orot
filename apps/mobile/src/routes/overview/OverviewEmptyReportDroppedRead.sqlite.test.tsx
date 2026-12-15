@@ -11,7 +11,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { t } from '../../i18n';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import * as summaryRead from './overviewHealthSummaryRead';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import * as possibilityOwnership from './overviewPossibilityOwnership';
 import {
   installProtection,

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
+import { savedOverviewQuestions } from '../../../test-support/overviewFixtures';
 import { useOverviewPreparationData } from '../useOverviewPreparationData';
 
 let mockFocused = true;

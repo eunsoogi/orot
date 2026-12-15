@@ -8,7 +8,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 
 beforeEach(() => {
   Dimensions.set({

@@ -31,7 +31,7 @@ import {
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 jest.mock('../../calendar/calendarBridge', () => ({
   ...jest.requireActual('../../calendar/calendarBridge'),
   createCalendarBridge: jest.fn(),

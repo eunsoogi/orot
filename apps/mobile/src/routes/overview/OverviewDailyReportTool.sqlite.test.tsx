@@ -13,7 +13,7 @@ import { AppState } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -23,7 +23,7 @@ import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,

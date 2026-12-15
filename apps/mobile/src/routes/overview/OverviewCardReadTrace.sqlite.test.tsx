@@ -4,7 +4,7 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { CURRENT_SCHEMA_VERSION, createRecordRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -16,7 +16,7 @@ import { attachReadableRecordList } from '../../storage/readableRecordList';
 import { noteOverviewSchemaVersion } from '../../storage/overviewReadTrace';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { failingDatabase } from './testSupport/overviewTraceScene';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,

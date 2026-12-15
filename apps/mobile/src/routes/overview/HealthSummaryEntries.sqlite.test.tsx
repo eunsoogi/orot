@@ -16,8 +16,8 @@ import {
 import * as readers from '../../generatedReports/readers';
 import { AppState, Dimensions, StyleSheet } from 'react-native';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import * as recent from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -37,8 +37,9 @@ jest.mock('../../backup/backupSupport', () => ({
 }));
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
+    consent:
+      require('../../aiFeatures/integration/testSupport/featureServiceFixtures')
+        .consent,
     disclosureSheet: null,
   }),
 }));

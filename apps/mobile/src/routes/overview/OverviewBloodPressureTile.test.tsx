@@ -8,7 +8,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 import { readOverviewBloodPressure } from './readOverviewBloodPressure';
 
 jest.mock('./useOverviewMetrics');

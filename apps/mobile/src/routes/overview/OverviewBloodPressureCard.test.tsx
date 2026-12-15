@@ -8,7 +8,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 
 const at = '2026-12-13T08:12:00Z';
 const projection = (systolic: number, diastolic: number) =>
