@@ -52,6 +52,19 @@ scripts/tests/native-swift-regressions-host.sh
 
 이 검사는 실제 Foundation Models SDK, HealthKit 또는 iOS 브리지 동작을 대신 검증하지 않습니다. 해당 경계는 iOS 테스트에 유지합니다.
 
+### 건강 기록 도구 호출 시간 측정
+
+건강 기록 도구(`appDataReads.health`) 1회 호출의 단계별 시간과 횟수를 호스트에서 측정합니다. 30일, 365일, 1,095일 합성 기록을 만들고 크기마다 5회 측정한 중앙값 표를 출력합니다.
+
+```sh
+pnpm --filter @orot/mobile run bench:health-tool
+```
+
+- 실제 앱 구성(`createLocalEvidenceData`, `bindHealthContextTool`, 증거 등록)과 실제 SQL로 기본 입력 호출을 실행하므로, 도구·reader·SQL이 바뀌면 측정 코드를 고치지 않아도 수치가 바뀝니다.
+- 합성 데이터만 사용합니다. 데이터베이스는 저장소의 무시된 테스트 임시 영역 `.cache/test-tmp/`에 만들고 측정이 끝나면 지웁니다.
+- `OROT_HEALTH_TOOL_BENCH_DAYS=30,365`, `OROT_HEALTH_TOOL_BENCH_RUNS=7`(최소 5), `OROT_HEALTH_TOOL_BENCH_JSON=<파일>`로 크기, 반복 수, 원본 결과 저장을 바꿉니다.
+- 시간은 CI 기준이 아닙니다. CI는 30일 크기의 호출당 횟수만 `healthToolLatencyCounts.test.ts`에서 확인합니다. 결과는 호스트 수치이며 기기 시간을 뜻하지 않습니다.
+
 ## 로컬 디스크와 작업 사본 공유
 
 한 Mac에서 여러 작업을 동시에 진행할 때는 작업마다 Git 객체, pnpm 저장소, native 빌드 결과를 새로 만들지 않습니다. 작업 수에 비례해 같은 내용이 복제되어 디스크가 고갈되기 때문입니다. 이 절은 로컬 개발 호스트에만 적용하며 hosted CI 설정과 필수 검사는 바꾸지 않습니다.
