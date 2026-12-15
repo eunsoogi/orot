@@ -8,7 +8,7 @@ import {
 } from '../testSupport/dayClassificationSupport';
 import { storedResult } from '../testSupport/dietTestSupport';
 import { cleanJpeg } from '../testSupport/mealMenuRecognitionTestSupport';
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 
 jest.mock('../mealMenuRecognitionConsent', () => ({
   ...jest.requireActual('../mealMenuRecognitionConsent'),
