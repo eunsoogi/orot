@@ -19,7 +19,7 @@ import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { retainLiteratureResults } from '../../aiFeatures/integration/researchRetention';
 import { ExternalMedicalEvidenceScreen } from '../ExternalMedicalEvidenceScreen';
 import { getExternalMedicalEvidenceCopy } from '../copy';
