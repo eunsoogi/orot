@@ -42,7 +42,7 @@ export function DietMenuAnalysisConsent({
       >
         <View style={styles.heading}>
           <AppSymbol
-            name="paperplane"
+            name={onDevice ? 'iphone' : 'paperplane'}
             size={28}
             color={appColors.primaryText}
           />
@@ -52,7 +52,11 @@ export function DietMenuAnalysisConsent({
         </View>
         <View style={styles.card}>
           <Field
-            label={t('diet.consent.recipient')}
+            label={t(
+              onDevice
+                ? 'diet.consent.recipientOnDevice'
+                : 'diet.consent.recipient',
+            )}
             value={input.recipient}
             testID="diet-analysis-consent-recipient"
           />
@@ -69,11 +73,17 @@ export function DietMenuAnalysisConsent({
         />
         <View style={styles.card}>
           <Field
-            label={t('diet.consent.sent')}
+            label={t(
+              onDevice ? 'diet.consent.sentOnDevice' : 'diet.consent.sent',
+            )}
             value={t('diet.consent.sentValue')}
           />
           <Field
-            label={t('diet.consent.notSent')}
+            label={t(
+              onDevice
+                ? 'diet.consent.notSentOnDevice'
+                : 'diet.consent.notSent',
+            )}
             value={t('diet.consent.notSentValue')}
           />
           <View style={[styles.box, styles.caution]}>
@@ -86,7 +96,13 @@ export function DietMenuAnalysisConsent({
             </Text>
           </View>
           <View style={[styles.box, styles.future]}>
-            <Text style={styles.value}>{t('diet.consent.future')}</Text>
+            <Text style={styles.value}>
+              {t(
+                onDevice
+                  ? 'diet.consent.futureOnDevice'
+                  : 'diet.consent.future',
+              )}
+            </Text>
           </View>
         </View>
         {failed ? (

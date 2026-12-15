@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { readMeal } from '@orot/storage';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import {
@@ -8,6 +9,7 @@ import {
 import { t } from '../../i18n';
 import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
 import { DietMenuAnalysisConsent } from '../DietMenuAnalysisConsent';
+import { DietMenuAnalysisProgress } from '../DietMenuAnalysisProgress';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import {
   checkMealMenuRecognition,
@@ -24,12 +26,16 @@ import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 type Fixture = Awaited<ReturnType<typeof lookupFixture>>;
 let f: Fixture;
 beforeEach(async () => {
+  jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   f = await lookupFixture();
   f.photoSource.cleanPhotos.mockImplementation(async ids =>
     ids.map(() => syntheticDirectJPEG),
   );
 });
-afterEach(() => f.close());
+afterEach(() => {
+  jest.restoreAllMocks();
+  f.close();
+});
 
 const check = (
   selected: SelectedAiResolution,
@@ -152,21 +158,47 @@ test('a failed on-device analysis never falls back to the cloud', async () => {
   expect(stored?.menuRecognition).toBeNull();
 });
 
-test('the on-device consent step does not read as an external transfer', async () => {
-  const apple = appleImageInputFixture();
-  const gate = await check(apple.onDevice);
-  if (!('input' in gate)) throw new Error(gate.status);
-  const view = await render(
-    <DietMenuAnalysisConsent
-      input={gate.input}
-      agreeing={false}
-      failed={false}
-      onAgree={jest.fn()}
-      onSkip={jest.fn()}
-    />,
-  );
-  expect(view.getByText(t('diet.consent.titleOnDevice'))).toBeTruthy();
-  expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
-  expect(view.queryByText(t('diet.consent.title'))).toBeNull();
-  await view.unmount();
-});
+test.each(['onDevice', 'privateCloud'] as const)(
+  'consent and progress for %s name the destination and its transfer wording',
+  async route => {
+    const apple = appleImageInputFixture();
+    const gate = await check(apple[route]);
+    if (!('input' in gate)) throw new Error(gate.status);
+    const view = await render(
+      <>
+        <DietMenuAnalysisConsent
+          input={gate.input}
+          agreeing={false}
+          failed={false}
+          onAgree={jest.fn()}
+          onSkip={jest.fn()}
+        />
+        <DietMenuAnalysisProgress
+          input={gate.input}
+          total={1}
+          finished={0}
+          photoCount={4}
+          onSkip={jest.fn()}
+        />
+      </>,
+    );
+    expect(view.getByText(gate.input.recipient)).toBeTruthy();
+    if (route === 'onDevice') {
+      expect(view.getByText(t('diet.consent.titleOnDevice'))).toBeTruthy();
+      expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
+      // No visible text, announcement or label implies a send off the iPhone.
+      expect(view.queryAllByText(/보내|전송|받는 곳/)).toEqual([]);
+      expect(
+        view.getByTestId('diet-analysis-recipient').props.accessibilityLabel ??
+          '',
+      ).not.toMatch(/받는 곳/);
+      expect(
+        AccessibilityInfo.announceForAccessibility,
+      ).not.toHaveBeenCalledWith(expect.stringMatching(/보내/));
+    } else {
+      expect(view.getByText(t('diet.consent.title'))).toBeTruthy();
+      expect(view.queryByText(t('diet.consent.titleOnDevice'))).toBeNull();
+    }
+    await view.unmount();
+  },
+);

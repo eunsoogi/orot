@@ -191,3 +191,22 @@ describe.each(Object.keys(adapters))('meal photo analysis via %s', name => {
     expect(stored?.menuRecognition).toBeNull();
   });
 });
+
+test('a photo model whose app transport is missing is unavailable, not unsupported', async () => {
+  const plan = setupPhotoSend({ modelId: 'gpt-6.2-sol', hasTransport: false });
+  const gate = await portsFor({
+    selected: plan.input.selected,
+    submitted: () => [],
+  }).check('manual');
+  expect(gate).toEqual({ status: 'unavailable' });
+  expect(plan.startPhotoResponse).not.toHaveBeenCalled();
+  const textOnly = setupPhotoSend({
+    modelId: 'gpt-6.2-sol',
+    supportsPhoto: false,
+  });
+  await expect(
+    portsFor({ selected: textOnly.input.selected, submitted: () => [] }).check(
+      'manual',
+    ),
+  ).resolves.toEqual({ status: 'unsupported' });
+});
