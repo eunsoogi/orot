@@ -7,6 +7,7 @@ import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
   ambiguousProductBrand,
   matchesMealProductLabel,
+  matchesExplicitNutritionVariant,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
 import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
@@ -72,6 +73,7 @@ function rank(
   generic?: MealMenuItem,
   prefer?: MenuExampleReference,
   brand?: string,
+  baseName = name,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: generic }
@@ -83,10 +85,11 @@ function rank(
     if (seen.has(food.code)) continue;
     seen.add(food.code);
     if (brand && !matchesMealProductLabel(name, brand, food)) continue;
-    const match = catalogSimilarity(
-      name,
-      brand ? { ...food, manufacturer: null } : food,
-    );
+    if (!matchesExplicitNutritionVariant(baseName, food)) continue;
+    const candidate = brand ? { ...food, manufacturer: null } : food;
+    const anchor = catalogSimilarity(baseName, candidate);
+    if (!anchor) continue;
+    const match = Math.max(anchor, catalogSimilarity(name, candidate));
     if (!match) continue;
     const item = catalogServing(food);
     if (!item) continue;
@@ -147,7 +150,7 @@ export function createMealMenuCatalogResolver(
       if (brand) alternativesToSearch.splice(3, 1, brand);
       const primary = await search(query ?? request);
       if (!current()) break;
-      let winner = rank(request, primary, undefined, prefer, brand);
+      let winner = rank(request, primary, undefined, prefer, brand, name);
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
@@ -177,6 +180,7 @@ export function createMealMenuCatalogResolver(
           generic,
           prefer,
           brand,
+          name,
         );
       }
       if (winner) matches.set(key, winner.item);
