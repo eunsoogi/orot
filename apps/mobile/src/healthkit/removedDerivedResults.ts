@@ -18,31 +18,39 @@ async function summaryRunIds(sql: SqlExecutor) {
 
 // Every conversation artifact deletion appends its ID here
 // (conversation_parent_delete); rows are never removed and IDs never reused.
-async function deletedArtifactMark(sql: SqlExecutor) {
-  if (!(await tableExists(sql, 'conversation_deleted_artifacts'))) return 0;
+async function deletedArtifactMark(sql: SqlExecutor, exact: boolean) {
+  if (!(await tableExists(sql, 'conversation_deleted_artifacts')))
+    return exact ? undefined : 0;
   const { rows } = await sql.execute(
     'SELECT coalesce(max(rowid), 0) AS mark FROM conversation_deleted_artifacts',
   );
   return Number(rows[0]?.mark ?? 0);
 }
 
-type Snapshot = { runs: Set<string> | undefined; mark: number } | undefined;
+type Snapshot =
+  { runs: Set<string> | undefined; mark: number | undefined } | undefined;
 
 /** Storage triggers remove Summary runs and saved reports (with research
  * results and every report derived from them) when a cited or counted row
  * is deleted, edited, or newly added inside a saved period. Inside one
  * commit, snapshot both before its first record write and compare after.
  * `summaryIds` and `artifactIds` are undefined (unknown) when SQL is
- * unavailable or a read failed. */
-export function removedDerivedResults(sql: SqlExecutor | undefined) {
+ * unavailable or a read failed. The existing HealthKit mode rechecks a table
+ * missing before the write; exact receipts cannot infer earlier membership
+ * from a table that appeared after that snapshot. */
+export function removedDerivedResults(
+  sql: SqlExecutor | undefined,
+  mode: 'healthkit' | 'exact' = 'healthkit',
+) {
+  const exact = mode === 'exact';
   let before: Promise<Snapshot> | undefined;
-  let summaryIds: Set<string> | undefined = new Set();
-  let artifactIds: Set<string> | undefined = new Set();
+  let summaryIds: Set<string> | undefined = exact ? undefined : new Set();
+  let artifactIds: Set<string> | undefined = exact ? undefined : new Set();
   return {
     /** Await before every record write; only the first one reads. */
     beforeWrite() {
       before ??= sql
-        ? Promise.all([summaryRunIds(sql), deletedArtifactMark(sql)])
+        ? Promise.all([summaryRunIds(sql), deletedArtifactMark(sql, exact)])
             .then(([runs, mark]) => ({ runs, mark }))
             .catch(() => undefined)
         : Promise.resolve(undefined);
@@ -56,13 +64,17 @@ export function removedDerivedResults(sql: SqlExecutor | undefined) {
         if (!earlier || !sql) throw new Error('No snapshot');
         // No run present before this commit can have been removed. A proven
         // empty catalog needs no second lookup, but artifact deletions still do.
-        if (!earlier.runs) summaryIds = undefined;
-        else if (earlier.runs.size === 0) summaryIds = new Set();
-        else {
+        if (earlier.runs?.size === 0) summaryIds = new Set();
+        else if (!exact || earlier.runs) {
           const after = await summaryRunIds(sql);
           summaryIds =
-            after && new Set([...earlier.runs].filter(id => !after.has(id)));
+            exact && !after
+              ? undefined
+              : new Set(
+                  [...(earlier.runs ?? [])].filter(id => !after?.has(id)),
+                );
         }
+        if (earlier.mark === undefined) return;
         const { rows } = await sql.execute(
           'SELECT id FROM conversation_deleted_artifacts WHERE rowid > ?',
           [earlier.mark],

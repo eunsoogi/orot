@@ -19,7 +19,7 @@ export async function beginVisitNotice(
       .filter(id => !retained.has(id)),
   );
   const capture = visitQuestionIds.size
-    ? removedDerivedResults(sql)
+    ? removedDerivedResults(sql, 'exact')
     : undefined;
   await capture?.beforeWrite();
   const mark = capture ? await invalidatedSince(sql) : undefined;

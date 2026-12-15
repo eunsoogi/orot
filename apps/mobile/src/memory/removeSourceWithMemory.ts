@@ -160,7 +160,7 @@ export async function removeLocalSourceWithMemory(
                 timingProbe ? observeDelete : undefined,
                 {
                   before: tx => {
-                    physical = removedDerivedResults(tx);
+                    physical = removedDerivedResults(tx, 'exact');
                     return physical.beforeWrite();
                   },
                   after: async (_tx, references) => {
@@ -185,10 +185,7 @@ export async function removeLocalSourceWithMemory(
         timingProbe ? observeMemoryStage : undefined,
         withdrawal => {
           // Publish only derived withdrawals at phase one. The source still exists.
-          if (
-            withdrawal.artifactIds?.size === 0 &&
-            withdrawal.summaryIds?.size === 0
-          )
+          if (!withdrawal.artifactIds?.size && !withdrawal.summaryIds?.size)
             return;
           notifyLocalSourceDeleted('local', undefined, {
             ...withdrawal,
@@ -218,8 +215,8 @@ export async function removeLocalSourceWithMemory(
       const derived = result.derivedWithdrawal;
       if (
         !result.memoriesDeleted &&
-        (!derived ||
-          (derived.artifactIds?.size === 0 && derived.summaryIds?.size === 0))
+        !derived?.artifactIds?.size &&
+        !derived?.summaryIds?.size
       )
         throw sourceFailure.cause;
       return { ...result, sourceFailure };

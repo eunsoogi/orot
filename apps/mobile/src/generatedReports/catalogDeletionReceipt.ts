@@ -10,7 +10,7 @@ export async function beginCatalogDeletionReceipt(
   conversationArtifactId?: string,
 ) {
   if (!capture) return;
-  const removed = removedDerivedResults(tx);
+  const removed = removedDerivedResults(tx, 'exact');
   await removed.beforeWrite();
   const mark = await invalidatedSince(tx);
   const descendants = conversationArtifactId

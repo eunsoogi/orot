@@ -47,7 +47,10 @@ export function createScopedAgentMemoryCascade(
           intent.captureDerivedWithdrawal,
         );
       if (changed) notifyCommittedAgentMemoryVisibility(database);
-      return { deletedMemoryIds: committedMemoryIds, derivedWithdrawal };
+      return {
+        deletedMemoryIds: committedMemoryIds,
+        ...(derivedWithdrawal && { derivedWithdrawal }),
+      };
     } finally {
       storage.rollbackBatch();
     }

@@ -54,7 +54,7 @@ export async function commitAgentMemoryWrites(
     database,
     async transaction => {
       const derived = captureDerivedWithdrawal
-        ? removedDerivedResults(transaction)
+        ? removedDerivedResults(transaction, 'exact')
         : undefined;
       await derived?.beforeWrite();
       const state = await timeSqlWork(observe, 'batch-state-read', async () => {
@@ -189,10 +189,13 @@ export async function commitAgentMemoryWrites(
         )) || changed;
       if (derived && changed) {
         await derived.collect();
-        derivedWithdrawal = {
-          artifactIds: derived.artifactIds(),
-          summaryIds: derived.summaryIds(),
-        };
+        const artifactIds = derived.artifactIds();
+        const summaryIds = derived.summaryIds();
+        if (artifactIds?.size || summaryIds?.size)
+          derivedWithdrawal = {
+            ...(artifactIds && { artifactIds }),
+            ...(summaryIds && { summaryIds }),
+          };
       }
     },
     observe &&
