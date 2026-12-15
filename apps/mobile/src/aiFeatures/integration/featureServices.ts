@@ -41,6 +41,7 @@ import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServic
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceResolver } from './dailyReportSources';
+import { createHealthPatternFeatures } from './healthPatternFeatures';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
@@ -178,7 +179,6 @@ export function createAiFeatureServices(
       ? diseaseRunner
       : diseaseRunnerWithConversation(diseaseRunner, selected, operationSignal);
     const outcome = await run(workflow, undefined, invocation, resolver, task);
-    // Keep saved interpretations so reopening possibilities cannot turn them into facts.
     return summaryPersistence.save(
       annotatePublicSearchLimit(outcome, publicSearch),
       selected,
@@ -215,6 +215,7 @@ export function createAiFeatureServices(
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
+    ...createHealthPatternFeatures(consent, selectedAi),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
     ...createConversationSummaryIntegration({
       consent,

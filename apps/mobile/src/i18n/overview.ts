@@ -7,6 +7,111 @@ import { generatedMaterialTitles } from './generatedMaterialTitles';
 export const overviewKo = {
   ...overviewBloodPressureKo,
   ...overviewMetricStatesKo,
+  'healthPatterns.title': '건강 패턴 찾기',
+  'healthPatterns.metric.asleep': '수면 시간',
+  'healthPatterns.metric.deepSleep': '깊은 수면 시간',
+  'healthPatterns.metric.remSleep': '렘 수면 시간',
+  'healthPatterns.metric.bedtime': '잠든 시각',
+  'healthPatterns.metric.wake': '깬 시각',
+  'healthPatterns.metric.steps': '걸음 수',
+  'healthPatterns.metric.workoutActive': '운동 활동 시간',
+  'healthPatterns.metric.workoutElapsed': '전체 운동 시간',
+  'healthPatterns.metric.workoutSessions': '운동 횟수',
+  'healthPatterns.metric.workoutStart': '첫 운동 시작 시각',
+  'healthPatterns.metric.workoutEnd': '마지막 운동 종료 시각',
+  'healthPatterns.metric.firstMeal': '첫 식사 기록 시각',
+  'healthPatterns.metric.lastMeal': '마지막 식사 기록 시각',
+  'healthPatterns.metric.restingHeartRate': '안정 시 심박수',
+  'healthPatterns.metric.walkingHeartRate': '걷기 심박수',
+  'healthPatterns.metric.workoutHeartRate': '운동 심박수',
+  'healthPatterns.metric.bodyMass': '체중',
+  'healthPatterns.metric.systolic': '수축기 혈압',
+  'healthPatterns.metric.diastolic': '이완기 혈압',
+  'healthPatterns.question.weekpart':
+    '평일과 주말의 {outcome}, 차이가 있었나요?',
+  'healthPatterns.question.sameDay':
+    '같은 날의 {exposure}에 따라 {outcome}에는 어떤 차이가 있었나요?',
+  'healthPatterns.question.sameNight':
+    '{exposure}에 따라 그날 밤 {outcome}에는 어떤 차이가 있었나요?',
+  'healthPatterns.question.followingDay':
+    '{exposure}에 따라 다음 날 {outcome}에는 어떤 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.weekpart': '평일과 주말 사이에',
+  'healthPatterns.suggestedQuestion.sameDay': '같은 날의 {exposure}에 따라',
+  'healthPatterns.suggestedQuestion.sameNight': '{exposure}에 따라 그날 밤',
+  'healthPatterns.suggestedQuestion.followingDay': '{exposure}에 따라 다음 날',
+  'healthPatterns.suggestedQuestion.comparisonDifference':
+    '{comparison} {outcome}에 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.outcomeDifference':
+    '{outcome}에 {comparison} 차이가 있었나요?',
+  'healthPatterns.suggestedQuestion.comparisonSimilarity':
+    '{comparison} {outcome}의 기록은 비슷했나요?',
+  'healthPatterns.suggestedQuestion.outcomeSimilarity':
+    '{outcome}의 기록은 {comparison} 비슷했나요?',
+  'healthPatterns.otherQuestions': '다른 질문 보기',
+  'healthPatterns.questions': '패턴을 찾아볼 질문',
+  'healthPatterns.composer': '직접 물어보기',
+  'healthPatterns.savedPeriod': '{from} ~ {to}',
+  'healthPatterns.savedUnavailable': '저장된 비교를 표시할 수 없어요.',
+  'healthPatterns.period': '최근 {weeks}주',
+  'healthPatterns.preparing': '비교할 수 있는 기록을 확인하고 있어요.',
+  'healthPatterns.noQuestions':
+    '지금 비교할 수 있는 기록으로는 추천할 질문이 없어요.',
+  'healthPatterns.running': '선택한 기록을 비교하고 있어요.',
+  'healthPatterns.nonComparable':
+    '선택한 기간에는 이 비교를 할 수 없어요. 기간을 바꾸거나 다른 질문을 골라 주세요.',
+  'healthPatterns.modelUnavailable':
+    '선택한 기기 내 모델을 확인하지 못했어요. 모델 설정을 확인하거나 잠시 후 다시 시도해 주세요.',
+  'healthPatterns.failed':
+    '비교를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'healthPatterns.denied': '지금은 비교할 기록을 사용할 수 없어요.',
+  'healthPatterns.cancelled': '비교가 취소됐어요.',
+  'healthPatterns.unit.minutes': '{value}분',
+  'healthPatterns.unit.steps': '{value}걸음',
+  'healthPatterns.unit.sessions': '{value}회',
+  'healthPatterns.unit.bpm': '{value} BPM',
+  'healthPatterns.unit.kg': '{value} kg',
+  'healthPatterns.unit.pressure': '{value} mmHg',
+  'healthPatterns.comparison.chooseQuestion':
+    '어떤 비교를 원하시나요? 위에서 기간과 질문을 선택해 주세요.',
+  'healthPatterns.comparison.noClearDifference':
+    '비교한 기록에서 뚜렷한 차이는 보이지 않았어요.',
+  'healthPatterns.comparison.higher':
+    '두 번째 그룹의 평균이 {diff} 더 높았어요.',
+  'healthPatterns.comparison.lower':
+    '두 번째 그룹의 평균이 {diff} 더 낮았어요.',
+  'healthPatterns.comparison.later':
+    '두 번째 그룹의 평균 시각이 {diff} 더 늦었어요.',
+  'healthPatterns.comparison.earlier':
+    '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
+  'healthPatterns.comparison.timingGroups':
+    '이른 그룹 {low} ({lowCount}쌍) · 늦은 그룹 {high} ({highCount}쌍)',
+  'healthPatterns.comparison.amountGroups':
+    '낮은 그룹 {low} ({lowCount}쌍) · 높은 그룹 {high} ({highCount}쌍)',
+  'healthPatterns.comparison.weekpartGroups':
+    '평일 평균 {low} ({lowCount}일) · 주말 평균 {high} ({highCount}일)',
+  'healthPatterns.comparison.weekpartHigher':
+    '주말 평균이 평일보다 {diff} 높았어요.',
+  'healthPatterns.comparison.weekpartLower':
+    '주말 평균이 평일보다 {diff} 낮았어요.',
+  'healthPatterns.comparison.weekpartLater':
+    '주말에는 평일보다 평균 {diff} 늦었어요.',
+  'healthPatterns.comparison.weekpartEarlier':
+    '주말에는 평일보다 평균 {diff} 빨랐어요.',
+  'healthPatterns.comparison.weekpartRule':
+    '이 기간에 실제로 기록된 월~금과 토~일을 비교했어요. 기록이 있는 날만 포함하고, 각 그룹에 최소 4일이 필요해요. 공휴일은 따로 구분하지 않아요. 차이의 원인이나 진단을 뜻하지 않아요.',
+  'healthPatterns.comparison.weekpartSleepRule':
+    '잠들기 시작한 날짜를 기준으로 월~금과 토~일을 비교했어요. 기록이 있는 밤만 포함하고, 각 그룹에 최소 네 밤이 필요해요. 공휴일은 따로 구분하지 않으며, 차이의 원인이나 진단을 뜻하지 않아요.',
+  'healthPatterns.comparison.stepWorkoutRule':
+    '관찰 기록을 {split} 기준으로 나눴어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+  'healthPatterns.comparison.workoutClockStepsRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+  'healthPatterns.comparison.atClockMinute': '{time}보다',
+  'healthPatterns.comparison.betweenClockMinutes':
+    '{earlier}과 {later} 사이를 기준으로',
+  'healthPatterns.comparison.timingRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 차이의 원인이나 진단을 뜻하지 않아요.',
+  'healthPatterns.comparison.rule':
+    '기록을 {split} 기준으로 나눠 비교했어요. 원인이나 진단을 뜻하지 않아요.',
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',
   'overview.sleepStageInterval': '{stage}, {start}부터 {end}까지',

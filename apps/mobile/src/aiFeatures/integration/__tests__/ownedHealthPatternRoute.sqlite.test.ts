@@ -1,0 +1,239 @@
+import { AppState, NativeModules } from 'react-native';
+import {
+  InMemoryFakeLanguageModelProvider,
+  providerSuccess,
+} from '@orot/model-runtime';
+import { createRecordRepository } from '@orot/storage';
+import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
+import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
+import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import {
+  prepareReportDatabase,
+  reportObservation,
+} from '../testSupport/dailyReportFailureStageFixtures';
+import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
+import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
+
+for (const failure of [
+  'none',
+  'source-removed',
+  'native-generation',
+  'database-replaced',
+  'selection-witness-missing',
+  'selection-witness-expired',
+] as const) {
+  test(
+    'actual owned Pattern route handles stock archive with race ' + failure,
+    async () => {
+      const f = openFinalSaveSqlite(true);
+      const phase = AppState.currentState;
+      AppState.currentState = 'active';
+      let generation = 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc';
+      const foundNative = NativeModules.ConversationExecutionModule;
+      NativeModules.ConversationExecutionModule = {
+        protectedDataAvailable: async () => true,
+        encounterProtectedDataGeneration: async () => generation,
+        addListener() {},
+        removeListeners() {},
+      };
+      let sessions: ReturnType<typeof createConversationSessions> | undefined;
+      try {
+        await prepareReportDatabase(f.database);
+        const repository = createRecordRepository(f.database);
+        for (let idx = 1; idx <= 8; idx++) {
+          const at = '2035-01-0' + idx + 'T12:00:00Z';
+          for (const [kind, concept, unit, amount] of [
+            ['weight', 'body_mass', 'kg', 65 + idx],
+            ['systolic', 'blood pressure systolic', 'mmHg', 100 + idx * 8],
+            ['diastolic', 'blood pressure diastolic', 'mmHg', 60 + idx],
+          ] as const)
+            await repository.put('health_observation', {
+              ...reportObservation,
+              id: kind + '-' + idx,
+              concept,
+              value: { kind: 'quantity', unit, amount },
+              effectiveAt: at,
+              recordedAt: at,
+              ingestedAt: at,
+            });
+        }
+        // Keep normal first-boot schema writes before opening the selected evidence epoch.
+        const storage = createConversationArtifactStorage(f.database);
+        const sessionId = 'pattern-owned';
+        await storage.createSession(
+          sessionId,
+          await storage.currentGeneration(),
+        );
+        await initializeMemoryOnlyTempStore(f.database);
+        const provider = new InMemoryFakeLanguageModelProvider({
+          capabilities: { streaming: false },
+        });
+        const generate = jest
+          .spyOn(provider, 'generate')
+          .mockImplementation(async () => {
+            if (failure === 'source-removed')
+              await repository.delete('health_observation', 'weight-1');
+            else if (failure === 'native-generation')
+              generation = 'b1b2c3d4-a1b2-a1b2-a1b2-123456789abc';
+            else if (failure === 'database-replaced')
+              bindCanonicalEvidenceOwner(() => undefined);
+            return providerSuccess({
+              text: JSON.stringify({
+                type: 'result',
+                value: { presentation: 'difference-first' },
+                citations: ['e1'],
+              }),
+              finishReason: 'complete',
+              toolCalls: [],
+            });
+          });
+        const model = { providerId: provider.id, modelId: 'synthetic' };
+        const createdAt = '2035-01-29T00:00:00.000Z';
+        sessions = createConversationSessions({
+          continuousSession: async () => ({
+            id: sessionId,
+            version: 0,
+            updatedAt: createdAt,
+            model,
+          }),
+          retention: createConversationSessionRetention({
+            openStorage: async () => storage,
+            createId: () => 'pattern-turn',
+            now: () => createdAt,
+          }),
+          restoreSession: async () => [],
+        });
+        sessions.setRootConversationVisible(true);
+        await sessions.synchronizeModel();
+        const id = sessions.getSnapshot().activeId;
+        expect(sessions.savedReportLease(id)).toEqual({
+          id: sessionId,
+          version: 0,
+        });
+        sessions.setDraft(id, 'Preserve this unsent draft.');
+        const operation = createOwnedHealthPatternRoute({
+          selectedAi: async () => ({
+            status: 'ready',
+            ...model,
+            provider,
+            recipient: 'device',
+            remoteProcessing: false,
+            ...(failure !== 'selection-witness-missing' && {
+              onDeviceSelectionWitness: {
+                isCurrent: () => failure !== 'selection-witness-expired',
+                subscribe: () => () => {},
+              },
+            }),
+            selection: model,
+            option: {
+              provider,
+              modelId: model.modelId,
+              displayName: 'Synthetic',
+              privacyBoundary: 'on-device',
+              availability: { status: 'available' },
+            },
+          }),
+          consent: { authorize: async () => 'authorized' },
+        });
+        const plan = healthPatternPlanFor(
+          'body-mass',
+          'systolic-pressure',
+          'same_civil_day',
+          'lower_vs_upper_observed',
+        )!;
+        const choice = {
+          plan,
+          question: 'Synthetic selected measurement comparison',
+        };
+        const window = {
+          fromInclusive: '2035-01-01T00:00:00Z',
+          toExclusive: createdAt,
+          timeZone: 'UTC',
+        };
+        bindCanonicalEvidenceOwner(() => f.database);
+        const controller = new AbortController();
+        const retire = jest.fn(() => controller.abort());
+        let evidenceReads = 0;
+        f.hooks.afterStatement = sql => {
+          if (/from\s+health_observations/iu.test(sql)) evidenceReads++;
+        };
+        const owned = await operation.acquire({
+          store: sessions,
+          signal: controller.signal,
+          isCurrent: () => !controller.signal.aborted,
+          retire,
+        });
+        if (!owned) throw Error('route could not acquire a protected owner');
+        expect(evidenceReads).toBe(0);
+        expect(generate).not.toHaveBeenCalled();
+        const result = await owned.launch(choice, window, {
+          weeks: 4,
+          signal: controller.signal,
+          isCurrent: () => !controller.signal.aborted,
+        });
+        if (
+          failure === 'selection-witness-missing' ||
+          failure === 'selection-witness-expired'
+        ) {
+          expect(result).toEqual({ status: 'model-unavailable' });
+          expect(evidenceReads).toBe(0);
+          expect(generate).not.toHaveBeenCalled();
+          expect(await storage.listCompletionIdentities()).toEqual([]);
+          return;
+        }
+        if (failure !== 'none') {
+          expect(result).toEqual({
+            status: failure === 'source-removed' ? 'failed' : 'cancelled',
+          });
+          expect(generate).toHaveBeenCalledTimes(1);
+          expect(await storage.listCompletionIdentities()).toEqual([]);
+          return;
+        }
+        expect(result).toMatchObject({ status: 'ready' });
+        expect(retire).not.toHaveBeenCalled();
+        expect(generate).toHaveBeenCalledTimes(1);
+        if (result.status !== 'ready') throw Error('missing protected result');
+        const source = await owned.readSource(
+          result,
+          result.references[0]!,
+          () => true,
+          controller.signal,
+        );
+        expect(source.status).toBe('available');
+        expect(evidenceReads).toBeGreaterThan(0);
+        const completions = await storage.listCompletionIdentities();
+        expect(completions).toHaveLength(1);
+        const [stored] = completions;
+        expect(stored).toBeDefined();
+        const [view] = await storage.readSessionPresentationMany(sessionId, 0, [
+          stored!.messageId,
+        ]);
+        expect(view).toMatchObject({
+          status: 'complete',
+          healthPattern: { version: 1, planId: plan.id, outcomeDifference: 32 },
+          savedCitations: expect.any(Array),
+        });
+        expect(
+          sessions.getSnapshot().sessions.find(row => row.id === id)?.draft,
+        ).toBe('Preserve this unsent draft.');
+        await repository.delete('health_observation', 'weight-1');
+        const changedSource = await owned.readSource(
+          result,
+          result.references[0]!,
+          () => true,
+          controller.signal,
+        );
+        expect(changedSource.status).not.toBe('available');
+      } finally {
+        sessions?.dispose();
+        bindCanonicalEvidenceOwner(() => undefined);
+        NativeModules.ConversationExecutionModule = foundNative;
+        AppState.currentState = phase;
+        f.close();
+      }
+    },
+  );
+}
