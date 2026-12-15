@@ -55,24 +55,3 @@ extension NavigationGeometryUITestConditions {
         try verifyRootSelection(app, tab: "records", testCase: testCase)
     }
 }
-
-/// Overview is the single Conversation home (#2752); there is no standalone conversation root tab.
-@MainActor
-extension NavigationUITestConditions {
-    /// The retired standalone conversation tab must stay absent.
-    static func assertNoConversationTab(_ app: XCUIApplication) {
-        XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists, app.debugDescription)
-    }
-
-    /// Reach Conversation through the Overview root and prove the retired conversation tab is absent.
-    static func openOverviewConversation(_ app: XCUIApplication) throws {
-        try openTab(app, "overview", markers: ["rag-conversation-screen"])
-        assertNoConversationTab(app)
-    }
-
-    /// The Overview root action that hosts Conversation, measured after proving the retired tab is absent.
-    static func overviewConversationAction(_ app: XCUIApplication) throws -> NavigationAction {
-        assertNoConversationTab(app)
-        return try navigationAction(app, "navigation-tab-overview")
-    }
-}

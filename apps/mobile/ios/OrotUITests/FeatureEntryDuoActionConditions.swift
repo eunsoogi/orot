@@ -175,7 +175,7 @@ enum FeatureEntryDuoActionConditions {
         let observer = try XCTUnwrap(baseline["observerID"] as? String)
         let baselineData = try JSONSerialization.data(withJSONObject: baseline, options: [.sortedKeys])
         print("OROT_EXTERNAL_DUO_BASELINE \(String(decoding: baselineData, as: UTF8.self))")
-        try print("OROT_EXTERNAL_DUO_AX input=\(input.frame) screen=\(UITestConditions.element(app, "rag-conversation-screen").frame) toolbar=\(NavigationUITestConditions.overviewConversationAction(app).toolbar.frame)")
+        try print("OROT_EXTERNAL_DUO_AX input=\(input.frame) screen=\(UITestConditions.element(app, "rag-conversation-screen").frame) toolbar=\(NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").toolbar.frame)")
         print("OROT_EXTERNAL_DUO_READY atMs=\(Date().timeIntervalSince1970 * 1000) window=\(initialWindow) scene=\(initialScene) frame=\(app.frame)")
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard let report = currentSnapshot(app), let key = try? geometryKey(report) else { return false }

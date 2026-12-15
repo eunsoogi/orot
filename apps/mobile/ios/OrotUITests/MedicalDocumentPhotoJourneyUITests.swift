@@ -31,6 +31,7 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         ]
         app.launch()
         XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
 
         // Capture the existing Back control in the same window before entering the document detail.
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
@@ -89,8 +90,6 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         XCTAssertEqual(documentBackFrame.height, referenceBackFrame.height, accuracy: 0.5, app.debugDescription)
         if isDuoPhotoValidation {
             // Compare the measured rail lane and visible Back target against the same native control.
-            // Overview is the first root tab since Conversation moved into it (#2752).
-            NavigationUITestConditions.assertNoConversationTab(app)
             let firstRootTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
             XCTAssertEqual(referenceToolbarFrame.width, 48, accuracy: 0.5, app.debugDescription)
             XCTAssertEqual(documentBack.toolbar.frame.width, referenceToolbarFrame.width, accuracy: 0.5, app.debugDescription)
@@ -102,7 +101,6 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         } else {
             // Root tabs reclaim part of the bottom safe area, so compare vertical placement with their row.
             let records = try NavigationUITestConditions.navigationAction(app, "navigation-tab-records")
-            NavigationUITestConditions.assertNoConversationTab(app)
             let firstRootTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
             XCTAssertEqual(documentBackFrame.minX, referenceBackFrame.minX, accuracy: 1, app.debugDescription)
             XCTAssertEqual(documentBackFrame.midY, records.control.frame.midY, accuracy: 1, app.debugDescription)

@@ -110,7 +110,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             let suffix = dark ? "dark" : "light"
             // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
             try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
-            XCTAssertFalse(node(app, "navigation-tab-conversation").exists, app.debugDescription)
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
             try captureAppearance(app, "conversation-empty-\(suffix)")
             try GeneratedRecordsRoutesUITestConditions.inspect(app, suffix: suffix, testCase: self)
             try openSchedule(app)

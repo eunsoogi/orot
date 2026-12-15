@@ -3,7 +3,7 @@ import XCTest
 /// Verifies the saved assistant appearance through a real app restart and protected store.
 @MainActor
 final class AssistantAppearanceUITests: OrotFailFastTestCase {
-    func testRequiredAppearanceNameKeyboardAndRelaunch() throws {
+    func testRequiredAppearanceNameKeyboardAndRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_SCENARIO", "assistant-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -26,13 +26,14 @@ final class AssistantAppearanceUITests: OrotFailFastTestCase {
         guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil else { return }
         XCTAssertTrue(save.isHittable && save.isEnabled)
         save.tap()
-        // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
-        let overview = UITestConditions.element(app, "navigation-tab-overview")
-        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: overview)
-        XCTAssertTrue(UITestConditions.exists(overview), app.debugDescription)
+        let ai = UITestConditions.element(app, "rag-conversation-screen")
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: ai)
+        XCTAssertTrue(UITestConditions.exists(ai), app.debugDescription)
+        NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
         app.terminate()
         app.launch()
-        try NavigationUITestConditions.openOverviewConversation(app)
+        XCTAssertTrue(UITestConditions.exists(ai), app.debugDescription)
+        ai.tap()
         let identity = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "비서 꾸미기")).firstMatch
         XCTAssertTrue(UITestConditions.exists(identity), app.debugDescription)
         XCTAssertEqual(identity.label, "Momo, 비서 꾸미기")

@@ -48,7 +48,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
         try NavigationUITestConditions.openOverviewConversation(app)
         // The selected tab and visible screen marker identify this screen-owned root without a scene adaptive event.
-        let rootTab = try NavigationUITestConditions.overviewConversationAction(app)
+        let rootTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertTrue(rootTab.control.isSelected)
         let root = try waitForGeometry(app, requiresAdaptiveLayout: false)
         NavigationWindowGeometryUITestConditions.assertGeometry(root)
@@ -145,7 +145,7 @@ final class WindowGeometryUITests: OrotFailFastTestCase {
         try NavigationWindowGeometryUITestConditions.verifyObservedSplit(app, testCase: self)
         XCTAssertTrue((question.value as? String) == draft, "The edited question must survive the source-detail route")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        let returnedRootTab = try NavigationUITestConditions.overviewConversationAction(app)
+        let returnedRootTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertTrue(returnedRootTab.control.isSelected)
         let returnedRoot = try waitForGeometry(app, routeKey: rootRouteKey, requiresAdaptiveLayout: false)
         NavigationWindowGeometryUITestConditions.assertGeometry(returnedRoot)

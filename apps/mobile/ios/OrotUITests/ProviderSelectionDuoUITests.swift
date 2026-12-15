@@ -126,7 +126,7 @@ extension RootNavigationUITests {
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        XCTAssertTrue(try NavigationUITestConditions.overviewConversationAction(app).control.isSelected)
+        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
     }
 
     /// Keeps both provider groups and the disabled action inside the native content region.

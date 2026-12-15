@@ -54,6 +54,9 @@ jobs:
       - name: Reject tracked local model payloads
         run: node scripts/ci/local-model-artifact-policy.mjs
 
+      - name: Reject retired native Conversation tab entries
+        run: node scripts/ci/native-conversation-route-policy.mjs
+
       # The required policy check itself must fail if path selection cannot complete.
       - name: Select checks for changed paths
         id: select

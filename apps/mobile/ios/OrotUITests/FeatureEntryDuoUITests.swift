@@ -88,21 +88,21 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
     @MainActor
     private func assertConversationFitsContentLane(_ app: XCUIApplication) throws {
         let viewport = node(app, "navigation-content-region")
-        let rail = try NavigationUITestConditions.overviewConversationAction(app).toolbar
+        let rail = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").toolbar
         let screen = node(app, "rag-conversation-screen")
         let input = node(app, "rag-conversation-input")
         for element in [viewport, rail, screen, input] {
             XCTAssertTrue(UITestConditions.exists(element), app.debugDescription)
             XCTAssertFalse(element.frame.isEmpty, element.debugDescription)
         }
-        let ai = try NavigationUITestConditions.overviewConversationAction(app).control
+        let ai = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control
         XCTAssertTrue(rail.isHittable && ai.exists && ai.isHittable && ai.isSelected)
         XCTAssertGreaterThanOrEqual(ai.frame.width, 44)
         XCTAssertGreaterThanOrEqual(ai.frame.height, 44)
         XCTAssertTrue(rail.frame.insetBy(dx: -1, dy: -1).contains(ai.frame))
         let activeBars = app.descendants(matching: .any).matching(identifier: "navigation-root-tabs-glass-backdrop")
             .allElementsBoundByIndex.filter { $0.exists && $0.isHittable && $0.frame.insetBy(dx: -1, dy: -1).contains(ai.frame) }
-        XCTAssertEqual(activeBars.count, 1, "The selected Overview control must belong to one active root bar")
+        XCTAssertEqual(activeBars.count, 1, "The selected AI control must belong to one active root bar")
         try assertRightRailGeometry(app, viewport: viewport.frame, bar: rail.frame)
         XCTAssertLessThanOrEqual(viewport.frame.maxX, rail.frame.minX + 0.5, app.debugDescription)
         XCTAssertGreaterThanOrEqual(screen.frame.width, viewport.frame.width * 0.75, screen.debugDescription)

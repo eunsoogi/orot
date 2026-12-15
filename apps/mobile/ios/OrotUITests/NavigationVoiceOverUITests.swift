@@ -117,8 +117,8 @@ extension RootNavigationUITests {
             XCTAssertTrue(service.isEnabled)
             app.launch()
             NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-            // Overview hosts Conversation (#2752); focus starts on its root action.
-            let overview = try NavigationUITestConditions.overviewConversationAction(app).control
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
+            let overview = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control
             try focusWithVoiceOver(overview, expected: "한눈에 탭", service: service, observationApp: app)
             // The four existing root actions form a single ordered navigation group in both Duo states.
             for label in ["식단 탭", "기록 탭", "설정 탭"] {

@@ -71,7 +71,7 @@ final class OrientationPresentationAnchorUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertEqual(question.value as? String, draft, "The edited question must survive a real window-size transition")
-        let selectedTab = try NavigationUITestConditions.overviewConversationAction(app)
+        let selectedTab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertTrue(selectedTab.control.isSelected)
     }
 
