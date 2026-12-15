@@ -106,7 +106,9 @@ export const publicSearchSettingsPermissions = {
 } as const;
 
 /** Named choices keep meal text distinct from each image use when forwarding
- * the integrated disclosure through either Settings writer. */
+ * the integrated disclosure through either Settings writer. Every reviewed data
+ * kind owns its own key here (a selected-file choice must add its own key, never
+ * reuse a meal or image key), and no writer accepts a bare positional boolean. */
 export type ReviewedModelInputs = {
   readonly directPhoto?: boolean;
   readonly mealRecords?: boolean;

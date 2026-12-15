@@ -132,7 +132,8 @@ export function useModelSettingsReview(
       isCurrent: () => boolean,
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
-    includeMeals = false,
+    // Only named offers from the integrated Settings review; a picker offers none.
+    offered: Pick<ReviewedModelInputs, 'mealRecords'> = {},
   ) => {
     if (
       pending.current ||
@@ -179,7 +180,7 @@ export function useModelSettingsReview(
       const mealRecords =
         enabled &&
         slot === 'conversation' &&
-        includeMeals &&
+        offered.mealRecords === true &&
         option.privacyBoundary === 'selected-context-remote';
       const disclosure =
         enabled &&

@@ -109,7 +109,7 @@ export function useConversationModelConfirmation({
         search,
         (isCurrent, reviewed) =>
           saveConsent(currentPendingOption, search, isCurrent, reviewed),
-        unifiedReview && remote && mealRecords,
+        { mealRecords: unifiedReview && remote && mealRecords },
       );
       if (!saved) return;
       // Capture the selected row only after explicit confirmation, under the

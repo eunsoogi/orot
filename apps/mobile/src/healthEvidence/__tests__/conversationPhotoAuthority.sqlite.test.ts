@@ -20,6 +20,10 @@ test.each(['text', 'direct', 'meal'] as const)(
     try {
       await f.approve(mode);
       const before = await f.settings.reloaded.read('conversation', 'model');
+      // The reopened Settings row holds exactly its own named choice.
+      const saved = before?.permissions.flatMap(row => row.dataCategories);
+      expect(saved).not.toContain('sent_conversation_image');
+      expect(saved?.includes('meal_records')).toBe(mode === 'meal');
       await f.add('1', [firstJPEG]);
       for (const kind of [
         'daily_report',
