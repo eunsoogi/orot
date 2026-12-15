@@ -12,12 +12,12 @@ import {
   setInputFocused,
   waitForMissedHideGrace,
   windowHeight,
-} from '../__fixtures__/keyboardReturnHarness';
+} from '../testSupport/keyboardReturnHarness';
 import { navigationRailPresentation } from '../navigationRailPresentation';
 
 jest.mock('react-native-safe-area-context', () =>
   (
-    require('../__fixtures__/safeAreaEdgesMock') as typeof import('../__fixtures__/safeAreaEdgesMock')
+    require('../testSupport/safeAreaEdgesMock') as typeof import('../testSupport/safeAreaEdgesMock')
   ).safeAreaEdgesMock(),
 );
 jest.mock('../navigationRailPresentation', () => {

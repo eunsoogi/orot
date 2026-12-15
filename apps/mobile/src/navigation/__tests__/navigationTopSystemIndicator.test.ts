@@ -1,4 +1,4 @@
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { resolveNavigationContentFrame } from '../navigationContentFrame';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';

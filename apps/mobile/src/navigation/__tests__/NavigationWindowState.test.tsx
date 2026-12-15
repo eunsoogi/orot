@@ -6,7 +6,7 @@ import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import type { NavigationGeometryPayload } from '../navigationGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 const mounted = jest.fn();
 const unmounted = jest.fn();

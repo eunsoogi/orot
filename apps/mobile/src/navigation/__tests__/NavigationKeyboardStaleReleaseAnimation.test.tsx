@@ -12,7 +12,7 @@ import {
   rootPadding,
   setInputFocused,
   waitForMissedHideGrace,
-} from '../__fixtures__/keyboardReturnHarness';
+} from '../testSupport/keyboardReturnHarness';
 import {
   missedKeyboardHideGraceMs,
   useDockedKeyboardPadding,
@@ -20,7 +20,7 @@ import {
 
 jest.mock('react-native-safe-area-context', () =>
   (
-    require('../__fixtures__/safeAreaEdgesMock') as typeof import('../__fixtures__/safeAreaEdgesMock')
+    require('../testSupport/safeAreaEdgesMock') as typeof import('../testSupport/safeAreaEdgesMock')
   ).safeAreaEdgesMock(),
 );
 

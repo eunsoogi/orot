@@ -7,7 +7,7 @@ import { NavigationViewport } from '../NavigationViewport';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { NavigationRootLayoutContext } from '../navigationRootLayout';
 import { useNavigationContentInset } from '../useNavigationContentInset';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 function Probe() {
   const frame = useNavigationContentFrame();

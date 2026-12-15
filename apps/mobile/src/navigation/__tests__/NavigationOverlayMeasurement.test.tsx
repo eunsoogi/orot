@@ -6,7 +6,7 @@ import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
 import { NavigationGlassSurface } from '../NavigationGlassSurface';
 import { useNavigationContentFrame } from '../navigationContentFrame';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 const actions = [
   {

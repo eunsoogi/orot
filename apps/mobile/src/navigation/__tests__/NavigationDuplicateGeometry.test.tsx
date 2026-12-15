@@ -4,7 +4,7 @@ import { useLayoutEffect } from 'react';
 import { View } from 'react-native';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { useNavigationOcclusion } from '../useNavigationContentInset';
 
