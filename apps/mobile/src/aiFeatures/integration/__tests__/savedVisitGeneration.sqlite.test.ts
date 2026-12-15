@@ -1,5 +1,6 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -43,8 +44,8 @@ afterEach(() => {
 async function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'orot-question-generation-'));
   const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  await runMigrations(connection.database);
+  let connection = await openMigratedConnection(openSqliteTestDatabase(path));
+
   let records = createRecordRepository(connection.database);
   await records.put('appointment', appointment);
   await records.put('source_record', sourceRecord as never);

@@ -1,5 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
@@ -18,9 +18,7 @@ import {
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { assertArtifactPayloadPaging } from '../testSupport/assertArtifactPayloadPaging';
 test('searches retained AI output through scoped opaque references and invalidates it after source deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
       kind: 'note',
@@ -244,7 +242,5 @@ test('searches retained AI output through scoped opaque references and invalidat
         allowedScope: { sourceKinds: ['personal_record'] },
       }),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

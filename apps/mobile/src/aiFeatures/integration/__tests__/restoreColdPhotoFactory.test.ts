@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { coldPhotoGenerate } from '../testSupport/coldPhotoGenerate';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
@@ -10,7 +11,6 @@ import {
 } from '../../../storage/conversationWorkflowContinuationIdentity';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -61,7 +61,7 @@ test.each([true, false])(
       },
     };
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.startRequest({

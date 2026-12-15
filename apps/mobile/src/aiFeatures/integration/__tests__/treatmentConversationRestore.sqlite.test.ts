@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { TreatmentExplanationRequest } from '../../../treatmentContext/interfaces';
 import { produceTreatmentRequest } from '../../../treatmentContext/treatmentRequestProducer';
@@ -8,9 +7,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
 test('generic history withholds treatment turns while the treatment reopen path validates them', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const signal = new AbortController().signal;
@@ -72,7 +69,5 @@ test('generic history withholds treatment turns while the treatment reopen path 
         [],
       ),
     ).toMatchObject({ status: 'validated' });
-  } finally {
-    connection.close();
-  }
+  });
 });

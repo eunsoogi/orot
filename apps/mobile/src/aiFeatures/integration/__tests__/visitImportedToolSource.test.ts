@@ -1,7 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { mapRagHitToVisitQuestionEvidence } from '../../../agent/visitQuestions/evidence';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -30,9 +30,7 @@ test.each([
 ])(
   'imported visit tool source retains only exact current evidence: %s',
   async state => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    return withMigratedDatabase(async connection => {
       const records = createRecordRepository(connection.database);
       const observation = HealthObservationSchema.parse({
         id: 'synthetic-observation',
@@ -155,8 +153,6 @@ test.each([
       expect(await storage.readToolTurns('session', 0)).toHaveLength(1);
       await records.delete('health_observation', observation.id);
       expect(await storage.readToolTurns('session', 0)).toEqual([]);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

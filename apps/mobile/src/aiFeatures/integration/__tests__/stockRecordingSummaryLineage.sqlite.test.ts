@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -34,7 +35,7 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
   const foreign = openSqliteTestDatabase(path);
   try {
     await reader.database.execute('PRAGMA journal_mode = WAL');
-    await runMigrations(reader.database);
+    await prepareBorrowedDatabase(reader.database);
     const db = guardedNativeDatabase(reader.database);
     const original = createRecordRepository(db);
     const replacement = createRecordRepository(foreign.database);

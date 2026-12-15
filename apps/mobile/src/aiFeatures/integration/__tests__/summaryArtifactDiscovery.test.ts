@@ -1,24 +1,14 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
 import type { AiFeatureLocalData } from '../localData';
 
 test('discovers persisted output in pages and marks a corrected source before deletion', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-artifact-discovery-'));
-  const path = join(directory, 'artifacts.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
       kind: 'note',
@@ -63,8 +53,7 @@ test('discovers persisted output in pages and marks a corrected source before de
         ],
       });
     }
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     history = createManualHistoryRepository(connection.database);
     // Daily reports share the table but must not consume legacy-summary search pages.
     await connection.database.execute(
@@ -159,8 +148,5 @@ test('discovers persisted output in pages and marks a corrected source before de
     });
     expect(await racingDiscovery.read('a')).toBeNull();
     expect((await discovery.search({ query: '', limit: 2 })).items).toEqual([]);
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

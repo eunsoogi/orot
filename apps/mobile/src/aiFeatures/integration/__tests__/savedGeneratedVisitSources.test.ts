@@ -1,7 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
 import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -16,9 +16,7 @@ const signal = () => new AbortController().signal;
 test.each(['conversation', 'summary'] as const)(
   'shows a saved %s parent without reading it; opening revalidates it',
   async kind => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const { conversations, summaries } = await createRecursiveArtifactChain(
         connection.database,
       );
@@ -154,8 +152,6 @@ test.each(['conversation', 'summary'] as const)(
       expect(await registry.revalidateEvidence([link], signal())).toBe(false);
       const after = await load();
       expect(after).toMatchObject({ status: 'ready', questions: [] });
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

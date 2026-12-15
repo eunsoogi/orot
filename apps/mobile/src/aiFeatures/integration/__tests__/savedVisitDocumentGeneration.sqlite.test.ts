@@ -1,15 +1,9 @@
 // Synthetic data only. A saved question keeps a mark for each cited document
 // with no confirmed exam date; questions saved before the mark read unchanged.
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionGenerationSchema } from '@orot/domain';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import {
   appointment,
   candidate,
@@ -58,11 +52,7 @@ async function withDatabase(
     records: ReturnType<typeof createRecordRepository>;
   }) => Promise<void>,
 ) {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-document-generation-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     await records.put('appointment', appointment);
     await records.put('source_record', sourceRecord as never);
@@ -78,8 +68,7 @@ async function withDatabase(
         }),
       restore: () => {
         // Read back through a fresh connection, as after reopening the app.
-        connection.close();
-        connection = openSqliteTestDatabase(path);
+        connection.reopen();
         return restoreSavedVisitQuestions({
           appointmentId: appointment.id,
           records: createRecordRepository(connection.database),
@@ -94,10 +83,7 @@ async function withDatabase(
         });
       },
     });
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 }
 
 test('marks a cited undated document so the saved question still counts it', () =>

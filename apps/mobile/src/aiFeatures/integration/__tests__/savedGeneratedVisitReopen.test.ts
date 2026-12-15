@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -22,7 +23,7 @@ test('restores a generated parent after closing and reopening the database', asy
   let connection: ReturnType<typeof openSqliteTestDatabase> | null = null;
   try {
     connection = openSqliteTestDatabase(path);
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const conversations = createConversationArtifactStorage(
       connection.database,
     );
@@ -75,7 +76,7 @@ test('restores a generated parent after closing and reopening the database', asy
     connection.close();
     connection = null;
     connection = openSqliteTestDatabase(path);
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const database = connection.database;
     const reopened = createConversationArtifactStorage(database);
     const registry = new LocalEvidenceReferenceRegistry();

@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
@@ -28,7 +29,7 @@ test.each([
       sha256: async (text: string) => sha256(text),
     };
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const { conversations, summaries } = await createRecursiveArtifactChain(
         connection.database,
       );

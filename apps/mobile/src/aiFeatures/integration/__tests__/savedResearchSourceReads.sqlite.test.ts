@@ -1,7 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
@@ -16,9 +16,7 @@ import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence
  * restored; opening the source re-checks it, and a removed result cannot be
  * opened. */
 test('a saved question citing a research result is shown without reading it and is checked only when opened', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const research = createResearchArtifactStorage(db.database);
     await research.append(
       [
@@ -148,7 +146,5 @@ test('a saved question citing a research result is shown without reading it and 
       'available',
     );
     expect(await records.get('visit_question', questionId)).toBeNull();
-  } finally {
-    db.close();
-  }
+  });
 });
