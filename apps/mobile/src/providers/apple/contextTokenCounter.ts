@@ -4,16 +4,10 @@ import type {
   LanguageModelRequest,
   NativeContextTokenCounter,
 } from '@orot/model-runtime';
-import { optionalNativeModule } from '../../native/requireNativeModule';
+import { appleFoundationModelsNative } from './nativeBridge';
 import { isDailyAppleRequest } from './dailyRequestBinding';
 import type { AppleNativeRequest } from './schema';
 import { serializeAppleRequest } from './serializeRequest';
-
-interface NativeTokenModule {
-  countTokens?(
-    pieces: readonly ContextTokenPiece[],
-  ): Promise<readonly number[]>;
-}
 
 // Mirrors AppleNativeToolSession: the required-tool suffix and its acknowledgement schema.
 const requiredToolInstructions =
@@ -77,10 +71,9 @@ export function appleRequestPieces(
 
 export const appleContextTokenCounter: NativeContextTokenCounter = {
   requestPieces: appleRequestPieces,
+  // Counted through the module's single wrapper; absence leaves callers on the estimate.
   async countPieces(pieces) {
-    const native = optionalNativeModule<NativeTokenModule>(
-      'AppleFoundationModelsModule',
-    );
+    const native = appleFoundationModelsNative();
     if (!native?.countTokens)
       throw new Error('Native token counting is unavailable.');
     return native.countTokens(pieces);

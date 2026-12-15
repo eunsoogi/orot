@@ -98,20 +98,26 @@ test('keeps full instructions when the inventory differs, and a daily request on
   });
 });
 
-test('counts through the native module and fails without it', async () => {
+test('counts through the module wrapper and fails without the method', async () => {
   const original = NativeModules.AppleFoundationModelsModule;
   const countTokens = jest.fn(async () => [7, 46, 1]);
+  const pieces = appleRequestPieces(plain);
   try {
-    NativeModules.AppleFoundationModelsModule = { countTokens };
-    const pieces = appleRequestPieces(plain);
-    await expect(appleContextTokenCounter.countPieces(pieces)).resolves.toEqual(
-      [7, 46, 1],
-    );
+    for (const [module, counted] of [
+      [{ countTokens }, true],
+      [{}, false],
+    ] as const) {
+      NativeModules.AppleFoundationModelsModule = module;
+      await jest.isolateModulesAsync(async () => {
+        const { appleContextTokenCounter: counter } =
+          require('../contextTokenCounter') as typeof import('../contextTokenCounter');
+        const result = counter.countPieces(pieces);
+        if (counted) await expect(result).resolves.toEqual([7, 46, 1]);
+        else await expect(result).rejects.toThrow('unavailable');
+      });
+    }
+    expect(countTokens).toHaveBeenCalledTimes(1);
     expect(countTokens).toHaveBeenCalledWith(pieces);
-    NativeModules.AppleFoundationModelsModule = {};
-    await expect(appleContextTokenCounter.countPieces(pieces)).rejects.toThrow(
-      'unavailable',
-    );
   } finally {
     NativeModules.AppleFoundationModelsModule = original;
   }
