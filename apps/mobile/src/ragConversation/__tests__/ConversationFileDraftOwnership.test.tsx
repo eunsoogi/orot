@@ -38,6 +38,7 @@ const spy = jest.spyOn(dispatch, 'dispatchConversationFileSend');
 const flush = () => act(async () => {});
 const input = () => screen.getByTestId('rag-conversation-input');
 async function type(value: string) {
+  expect(input().props.editable).toBe(true);
   await fireEvent.changeText(input(), value);
   await flush();
   expect(input().props.value).toBe(value);
@@ -64,6 +65,13 @@ const MODES = [
   'busySpaces',
   'readRetry',
   'readRetryCancel',
+  'readEraseStop',
+  'readEraseRemove',
+  'readEraseFailure',
+  'lateEraseFailure',
+  'readEraseSuccess',
+  'readEraseAfterStop',
+  'readEraseRetype',
 ] as const;
 const EDITS: Partial<Record<Mode, string>> = {
   readEdit: Q,
@@ -73,6 +81,7 @@ const EDITS: Partial<Record<Mode, string>> = {
   busyEdit: `${Q}  `,
   busyOther: '다른 질문',
   busySpaces: '  \t',
+  readEraseAfterStop: '',
 };
 
 test.each(MODES)(
@@ -98,6 +107,8 @@ test.each(MODES)(
       const normal = transport.getMockImplementation()!;
       transport.mockImplementationOnce(async request => {
         await gate;
+        if (mode === 'lateEraseFailure')
+          throw Error('Synthetic response failure');
         return normal(request);
       });
     }
@@ -105,6 +116,7 @@ test.each(MODES)(
       .mocked(fileNative.consumeVerifiedConversationFile)
       .mockImplementation(async () => {
         if (!late) await gate;
+        if (mode === 'readEraseFailure') throw Error('Synthetic read failure');
         return {
           mediaType: 'text/plain',
           byteCount: 11,
@@ -123,6 +135,7 @@ test.each(MODES)(
       await press('rag-conversation-send');
       await flush();
       expect(input().props.value).toBe('');
+      expect(draftOf()).toBe('');
       expect(fileNative.consumeVerifiedConversationFile).toHaveBeenCalledTimes(
         1,
       );
@@ -149,6 +162,25 @@ test.each(MODES)(
         expected = EDITS[mode]!;
         await type(expected);
         await removeFile();
+      } else if (mode.includes('Erase') && mode !== 'readEraseAfterStop') {
+        // Both states look empty, but only the first clear belongs to send.
+        expect(transport).toHaveBeenCalledTimes(late ? 1 : 0);
+        await type('방금 쓴 새 글');
+        expect(draftOf()).toBe('방금 쓴 새 글');
+        await type('');
+        expect(draftOf()).toBe('');
+        expected = '';
+        if (mode === 'readEraseStop') {
+          await press('rag-conversation-cancel');
+          await flush();
+          expect([input().props.value, draftOf()]).toEqual(['', '']);
+        }
+        if (mode === 'readEraseRetype') {
+          expected = '  새로 쓴 글 ';
+          await type(expected);
+        }
+        if (mode === 'readEraseRemove' || mode === 'readEraseRetype')
+          await removeFile();
       } else {
         await press('rag-conversation-cancel');
         await flush();
@@ -192,13 +224,19 @@ test.each(MODES)(
         release();
         await spy.mock.results[0].value;
       });
-      expect(transport).toHaveBeenCalledTimes(late ? 1 : 0);
+      const success = mode === 'readEraseSuccess';
+      expect(transport).toHaveBeenCalledTimes(late || success ? 1 : 0);
+      if (mode.includes('Erase')) {
+        const { status } = await spy.mock.results[0].value;
+        if (mode.endsWith('Failure')) expect(status).toBe('unavailable');
+        else expect(status).toBe(success ? 'answer' : 'cancelled');
+      }
       if (other !== undefined) expect(draftOf(other)).toBe(Q);
       if (mode === 'readClear')
         expect(store.getSnapshot().sessions.map(s => s.draft)).toEqual(['']);
       if (mounted && expected !== undefined && other === undefined) {
         await flush();
-        expect(input().props.value).toBe(expected);
+        expect([input().props.value, draftOf()]).toEqual([expected, expected]);
       }
       expect(draftOf()).toBe(expected);
     } finally {

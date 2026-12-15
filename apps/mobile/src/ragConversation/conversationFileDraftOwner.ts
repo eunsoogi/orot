@@ -4,12 +4,10 @@ import type { ConversationSessions } from './conversationSessionTypes';
  * Owns the composer draft for one selected-file turn. Call it just before
  * `store.send`.
  *
- * The store returns only the trimmed question to the composer when a turn
- * stops or fails. In that same store change, this puts back what the composer
- * held instead: the exact text the user sent, or a newer edit the user made
- * while the turn was running. Ownership is the turn's own user message, not
- * the draft text, so a turn that settles late never writes over a draft that
- * belongs to newer typing or to a later turn.
+ * When the store restores a trimmed question on failure or stop, restore
+ * the exact input or the user's latest edit in the same notification.
+ * Release ownership as soon as this turn's message fails so a late result
+ * cannot overwrite newer typing or a later turn.
  */
 export function ownConversationFileDraft(
   store: ConversationSessions,
@@ -19,8 +17,8 @@ export function ownConversationFileDraft(
 ) {
   const find = () => store.getSnapshot().sessions.find(item => item.id === id);
   let turnMessageId: number | undefined;
-  // The draft as of the last store change, before the store's own restore.
-  let lastDraft = '';
+  let revisionAtStart = 0;
+  let draftToRestore = exactDraft;
   let stopped = false;
   let unsubscribe = () => {};
   const stop = () => {
@@ -42,17 +40,20 @@ export function ownConversationFileDraft(
       );
       if (!started) return;
       turnMessageId = started.id;
+      revisionAtStart = session.draftEditRevision ?? 0;
     }
     const turn = session.messages.find(message => message.id === turnMessageId);
     // A later turn replaced this one, or the history was cleared.
     if (!turn) return stop();
     if (turn.failed) {
       stop();
-      const wanted = lastDraft || exactDraft;
-      if (session.draft !== wanted) store.setDraft(id, wanted);
+      if (session.draft !== draftToRestore) store.setDraft(id, draftToRestore);
       return;
     }
-    lastDraft = session.draft;
+    // The automatic clear leaves the revision unchanged. A later edit can
+    // intentionally leave an empty draft, which must survive a failed send.
+    if ((session.draftEditRevision ?? 0) !== revisionAtStart)
+      draftToRestore = session.draft;
   };
 
   unsubscribe = store.subscribe(observe);
