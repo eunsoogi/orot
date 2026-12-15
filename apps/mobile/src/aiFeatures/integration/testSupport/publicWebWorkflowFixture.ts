@@ -11,7 +11,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from './featureServiceFixtures';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { createDatabase } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';

@@ -4,7 +4,7 @@ import { createRecordRepository } from '@orot/storage';
 import { createLocalQueryProbeFixtures } from '../../../../e2e/localRecordQueryProbeFixtures';
 import type { SqlDatabase } from '@orot/storage';
 import { openInterleavableRecentSourceDatabase } from '../../../storage/testSupport/interleavableRecentSourceDatabase';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { AiFeatureLocalData } from '../localData';

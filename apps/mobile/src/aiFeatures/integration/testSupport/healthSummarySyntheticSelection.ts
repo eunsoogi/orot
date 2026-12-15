@@ -5,7 +5,7 @@ import {
   setGenericPassword,
   STORAGE_TYPE,
 } from 'react-native-keychain';
-import { apple } from '../featureServiceFixtures';
+import { apple } from './featureServiceFixtures';
 jest.mock('react-native-keychain', () =>
   require('../../../../test-support/keychainMock').resettableKeychainMock(),
 );

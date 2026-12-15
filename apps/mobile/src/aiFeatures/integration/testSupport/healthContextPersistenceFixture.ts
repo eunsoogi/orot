@@ -4,7 +4,7 @@ import {
   healthObservation,
   audioSource,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerHealthContextEvidence } from '../healthContextEvidence';

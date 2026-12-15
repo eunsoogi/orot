@@ -13,7 +13,7 @@ import type {
   LanguageModelResponse,
 } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
@@ -27,7 +27,7 @@ import { restoreHealthSummary } from '../restoreHealthSummary';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
-import { consent } from '../featureServiceFixtures';
+import { consent } from './featureServiceFixtures';
 import {
   allowedCitations,
   responseSchema,

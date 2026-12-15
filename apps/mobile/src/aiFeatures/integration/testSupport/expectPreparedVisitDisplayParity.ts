@@ -3,7 +3,7 @@ import type { DisplayMessage } from '../../../ragConversation/conversationDispla
 import {
   appointment,
   candidate,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import type { prepareConversationVisitRetention } from '../prepareConversationVisitRetention';
 import type { prepareOwnedVisitQuestionFact } from '../prepareOwnedVisitQuestionFact';

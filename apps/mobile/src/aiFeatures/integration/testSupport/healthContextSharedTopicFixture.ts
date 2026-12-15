@@ -8,7 +8,7 @@ import {
   medicationDefinition,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   createHealthContextReader,
   type HealthContextReader,
