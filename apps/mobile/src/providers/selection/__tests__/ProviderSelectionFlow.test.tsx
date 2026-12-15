@@ -1,4 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
+import '../testSupport/mockOpenAIAccounts';
+import '../testSupport/mockAppleOption';
 import {
   fireEvent,
   render,
@@ -23,19 +25,6 @@ import type {
 } from '../types';
 
 // Unit tests have no native window; Detox covers real device insets and hit targets.
-
-jest.mock('../../openai', () => ({
-  cancelOpenAISignIn: jest.fn(),
-  listOpenAIAccounts: jest.fn(),
-  listOpenAIPlanModels: jest.fn(),
-  signOutFromOpenAI: jest.fn(),
-  signInToOpenAI: jest.fn(),
-}));
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 describe('ProviderSelectionFlow', () => {
   it('keeps a saved ChatGPT selection blocked when its remote model catalog fails', async () => {

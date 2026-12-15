@@ -1,11 +1,6 @@
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
+import '../../../../test-support/mocks/modelSettingsSave';
 import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
 import {
   act,
   fireEvent,

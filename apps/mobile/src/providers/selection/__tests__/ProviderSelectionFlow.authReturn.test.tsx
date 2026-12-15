@@ -1,4 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
+import '../testSupport/mockOpenAIAccounts';
+import '../testSupport/mockAppleOption';
 import {
   fireEvent,
   render,
@@ -14,19 +16,6 @@ import { providerSelectionText } from '../text';
 import type { ProviderSelectionOption } from '../types';
 
 // Keep this boundary synthetic: the native auth session and real provider account stay outside this component test.
-
-jest.mock('../../openai', () => ({
-  cancelOpenAISignIn: jest.fn(),
-  listOpenAIAccounts: jest.fn(),
-  listOpenAIPlanModels: jest.fn(),
-  signOutFromOpenAI: jest.fn(),
-  signInToOpenAI: jest.fn(),
-}));
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 it('refreshes the Settings account route after a synthetic auth return', async () => {
   const account = {

@@ -1,5 +1,6 @@
 import '../../../../test-support/mocks/hiddenSymbols';
 import '../../../../test-support/mocks/safeArea';
+import '../../../../test-support/mocks/modelSettingsSave';
 import {
   act,
   fireEvent,
@@ -20,12 +21,7 @@ import type {
 } from '../types';
 
 // View-only boundary: SQLite grant activation and credential races have dedicated service tests.
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+
 jest.mock('../../../navigation/useNavigationContentInset', () => ({
   useNavigationContentInset: () => ({ paddingBottom: 91 }),
   useNavigationOcclusion: () => {

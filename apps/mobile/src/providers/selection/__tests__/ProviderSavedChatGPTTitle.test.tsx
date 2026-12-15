@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
+import '../../../../test-support/mocks/modelSettingsSave';
 import {
   fireEvent,
   render,
@@ -21,12 +22,6 @@ jest.mock('../../chatGPTConsentIdentity', () => ({
 
 // Route tests retain the actual disclosure and solely substitute the persistence
 // service; the independent Keychain test covers the durable write format.
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
 
 jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(async () => false),

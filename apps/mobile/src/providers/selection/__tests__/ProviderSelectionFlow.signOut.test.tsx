@@ -1,4 +1,6 @@
 import '../../../../test-support/mocks/safeArea';
+import '../testSupport/mockOpenAIAccounts';
+import '../testSupport/mockAppleOption';
 import {
   fireEvent,
   render,
@@ -17,19 +19,6 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../types';
-
-jest.mock('../../openai', () => ({
-  cancelOpenAISignIn: jest.fn(),
-  listOpenAIAccounts: jest.fn(),
-  listOpenAIPlanModels: jest.fn(),
-  signOutFromOpenAI: jest.fn(),
-  signInToOpenAI: jest.fn(),
-}));
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 describe('ProviderSelectionFlow sign-out', () => {
   beforeEach(() => {

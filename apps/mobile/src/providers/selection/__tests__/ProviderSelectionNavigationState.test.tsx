@@ -1,11 +1,7 @@
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
 import '../../../../test-support/mocks/safeArea';
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+import '../../../../test-support/mocks/modelSettingsSave';
+import '../testSupport/mockAppleOption';
 import {
   fireEvent,
   render,
@@ -18,11 +14,6 @@ import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import { loadAppleSelectionOption } from '../options';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import type { ProviderSelectionOption, ProviderSelectionStore } from '../types';
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 describe('ProviderSelectionFlow navigation state', () => {
   it('reports sign-in progress before route leave can unmount the flow', async () => {
