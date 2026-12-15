@@ -49,7 +49,9 @@ export function shouldStageOverflowingNativeRevision<TResult>(
     !result ||
     typeof result !== 'object' ||
     Array.isArray(result) ||
+    !('contentLocation' in result) ||
     result.contentLocation !== 'current_task_messages' ||
+    !('evidenceIds' in result) ||
     !Array.isArray(result.evidenceIds) ||
     !result.evidenceIds.length ||
     new Set(result.evidenceIds).size !== result.evidenceIds.length ||

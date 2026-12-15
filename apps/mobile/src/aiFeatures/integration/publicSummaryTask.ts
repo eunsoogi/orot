@@ -1,4 +1,5 @@
 import { symptomSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
+import { closedOverviewResult } from '../../diseaseHypotheses/summaryOverviewWritingPrompt';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import type { TaskResponderContract } from '@orot/agent-runtime';
@@ -22,8 +23,15 @@ export function publicSummaryTask(
         ) +
       ' A public-web-search item is a model-generated explanation based on linked web pages, not an original publication. Describe it as an AI-generated public-web explanation. Europe PMC items are publication records; do not call web explanations papers or imply a web retrieval date is a publication date.',
     createMessages(input) {
+      const messages = base.createMessages(input);
+      // The closed personal-only writer cannot cite a public source. Its
+      // existing projected facts and concise output protocol are sufficient.
+      if (
+        base.closedPortableResultInstructions?.(input) === closedOverviewResult
+      )
+        return messages;
       return [
-        ...base.createMessages(input),
+        ...messages,
         {
           role: 'system',
           content:
