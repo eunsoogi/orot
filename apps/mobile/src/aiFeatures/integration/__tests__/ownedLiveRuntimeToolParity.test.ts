@@ -70,6 +70,13 @@ test.each([
     beforeRead: f.beforeRead,
   });
   expect(live).toBeDefined();
+  expect(live!.toolOffer.offered).toEqual(live!.tools.map(tool => tool.id));
+  if (!row.summary)
+    expect(live!.toolOffer.excluded).toContainEqual({
+      id: toolName.summary,
+      precondition: 'read-consent',
+      reason: 'consent-absent',
+    });
   const select = jest.fn(
     async (
       _manifest: Parameters<

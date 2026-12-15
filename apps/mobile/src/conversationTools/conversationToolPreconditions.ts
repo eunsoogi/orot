@@ -26,6 +26,13 @@ export const conversationToolPreconditions = Object.freeze({
   'search-consent': 'consent-absent',
   /** A versioned transfer grant may cover only a subset of local reads. */
   'read-consent': 'consent-absent',
+  /** A read needs its source bound to the request. A citation can point
+   * into any available catalog. An empty catalog still counts as bound. */
+  'health-context-source': 'request-lacks-target',
+  'summary-catalog': 'request-lacks-target',
+  'conversation-catalog': 'request-lacks-target',
+  'research-catalog': 'request-lacks-target',
+  'artifact-catalog': 'request-lacks-target',
   /** The app finalized the user's request before the tools were chosen. A
    * voice call registers its tools at call start, before any request. */
   'finalized-user-request': 'request-lacks-target',

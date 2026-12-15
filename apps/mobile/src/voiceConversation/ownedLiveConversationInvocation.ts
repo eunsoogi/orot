@@ -40,7 +40,7 @@ export function bindOwnedLiveConversationInvocation(input: {
 }) {
   if (input.current() !== true) return;
   const { data, registry, observer } = input;
-  const { tools } = createConversationToolBundle({
+  const { tools, readFacts } = createConversationToolBundle({
     data,
     registry,
     observer,
@@ -54,19 +54,20 @@ export function bindOwnedLiveConversationInvocation(input: {
   });
   // The shared builder decides what this voice call is offered; the search
   // snapshot supplies the recipients whose consent was on at call start.
-  const offer = offerConversationTools(
-    voiceCallToolRequest(
-      input.search?.tools.map(tool => tool.id) ?? [],
-      input.registration,
-    ),
+  const call = voiceCallToolRequest(
+    input.search?.tools.map(tool => tool.id) ?? [],
+    input.registration,
+    readFacts.readTargets,
   );
+  const offer = offerConversationTools(call);
   const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);
   if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)
     return;
 
   const external = new Set<EvidenceSearchTool>(input.search?.tools ?? []);
 
-  const selected = candidates.flatMap(tool => {
+  const readConsent: string[] = [];
+  const bindings = candidates.map(tool => {
     const { id, sourceKind, inputSchema } = tool;
     const definition = {
       id,
@@ -76,48 +77,48 @@ export function bindOwnedLiveConversationInvocation(input: {
     };
     const current = () =>
       input.current() === true && input.permits(definition) === true;
-    // An execution-class fence, not an offer decision: a voice call runs
-    // only single-call local reads besides its consented searches. Every
-    // tool the builder offers a voice call passes it (parity test).
+    // Registration caps the grant. The current host must also permit the
+    // exact schema and execution class. Re-prove ownership on every read.
     if (
-      !current() ||
-      (!external.has(tool) &&
-        (tool.execution !== 'local_read_only' ||
-          tool.additionalModelCalls ||
-          tool.prepareAuthorizedSearch))
+      current() &&
+      (external.has(tool) ||
+        (tool.execution === 'local_read_only' &&
+          !tool.additionalModelCalls &&
+          !tool.prepareAuthorizedSearch))
     )
-      return [];
+      readConsent.push(id);
 
-    return [
-      {
-        ...tool,
-        // The graph uses the stock schema/binder and its ordinary authorization
-        // first. This second owner/source fence covers the last awaited handoff.
-        async search(...args: Parameters<EvidenceSearchTool['search']>) {
-          const request = args[0];
-          const { signal } = request;
-          const owns = () => !signal.aborted && current();
-          if (!owns()) return { status: 'consent_required' as const };
-          const proof = await input.beforeRead(signal, request, definition);
-          const mayRead = () =>
-            owns() && (proof === true || (proof !== false && proof.current()));
-          if (!mayRead()) return { status: 'consent_required' as const };
-          // Isolate the stock search (including evidence construction) from
-          // the earlier owner/protection proof. Report only a current read.
-          const stockRead = input.startStockRead?.();
-          const result = await tool.search(...args);
-          if (!mayRead()) return { status: 'consent_required' as const };
-          if (!('status' in result)) {
-            stockRead?.();
-            input.didRead?.(id, result);
-          }
-          return mayRead() ? result : { status: 'consent_required' as const };
-        },
+    return {
+      ...tool,
+      // The graph uses the stock schema/binder and its ordinary authorization
+      // first. This second owner/source fence covers the last awaited handoff.
+      async search(...args: Parameters<EvidenceSearchTool['search']>) {
+        const request = args[0];
+        const { signal } = request;
+        const owns = () => !signal.aborted && current();
+        if (!owns()) return { status: 'consent_required' as const };
+        const proof = await input.beforeRead(signal, request, definition);
+        const mayRead = () =>
+          owns() && (proof === true || (proof !== false && proof.current()));
+        if (!mayRead()) return { status: 'consent_required' as const };
+        // Isolate the stock search (including evidence construction) from
+        // the earlier owner/protection proof. Report only a current read.
+        const stockRead = input.startStockRead?.();
+        const result = await tool.search(...args);
+        if (!mayRead()) return { status: 'consent_required' as const };
+        if (!('status' in result)) {
+          stockRead?.();
+          input.didRead?.(id, result);
+        }
+        return mayRead() ? result : { status: 'consent_required' as const };
       },
-    ];
+    };
   });
+  const toolOffer = offerConversationTools({ ...call, readConsent });
+  const selected = toolOffer.select(bindings);
   if (selected.length && input.current() === true)
     return {
+      toolOffer,
       tools: selected,
       revalidateEvidence: bindFeatureEvidenceRevalidation({
         registry,

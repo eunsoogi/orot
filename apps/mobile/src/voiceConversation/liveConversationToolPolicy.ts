@@ -8,6 +8,7 @@ import {
   type ConversationToolRequest,
 } from '../conversationTools/conversationToolOffer';
 import type { ConversationToolPrecondition } from '../conversationTools/conversationToolPreconditions';
+import { conversationReadTargets } from '../conversationTools/conversationToolRequest';
 
 /**
  * The request a voice call describes when it registers its tools. The call
@@ -20,6 +21,7 @@ import type { ConversationToolPrecondition } from '../conversationTools/conversa
 export function voiceCallToolRequest(
   searchConsent: readonly string[] = [],
   transfer?: readonly { readonly name: string }[],
+  readTargets = conversationReadTargets(),
 ): ConversationToolRequest {
   return {
     feature: 'voice-call',
@@ -27,7 +29,7 @@ export function voiceCallToolRequest(
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    contains: [],
+    contains: readTargets,
   };
 }
 

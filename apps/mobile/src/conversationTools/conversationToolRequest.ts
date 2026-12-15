@@ -1,4 +1,5 @@
 import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
+import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { ConversationToolContext } from './conversationToolContext';
 import type { ConversationToolRequest } from './conversationToolOffer';
 import {
@@ -12,11 +13,32 @@ type RequestObserver = ConversationToolContext & {
   readonly selectedRecordingTranscript?: unknown;
 };
 
+/** Registration describes the full catalog. A bound turn supplies its actual
+ * readers, without looking at protected data or reading any records. */
+export function conversationReadTargets(data?: AiFeatureLocalData) {
+  const summary = !data || Boolean(data.summaryArtifactDiscovery);
+  const conversation = !data || Boolean(data.conversationArtifactDiscovery);
+  const research = !data || Boolean(data.researchArtifactDiscovery);
+  const sources = {
+    'health-context-source': !data || Boolean(data.readHealthContext),
+    'summary-catalog': summary,
+    'conversation-catalog': conversation,
+    'research-catalog': research,
+    'artifact-catalog': summary || conversation || research,
+  } satisfies Partial<Record<ConversationRequestContent, boolean>>;
+  return (Object.keys(sources) as (keyof typeof sources)[]).filter(
+    source => sources[source],
+  );
+}
+
+type ReadTargets = ReturnType<typeof conversationReadTargets>;
+
 /** Facts about what a request can save. Only the save lanes of a finalized
  * text request can tell them (`conversationSaveTargets`), because each is a
  * save's own target check; a request described without them has none. */
 export type ConversationSaveTargetFact = Exclude<
   ConversationRequestContent,
+  | ReadTargets[number]
   | 'finalized-user-request'
   | 'user-authored-request'
   | 'recording-in-request'
@@ -42,6 +64,7 @@ type SelectedModel = {
 export function describeConversationToolRequest(input: {
   readonly observer?: RequestObserver;
   readonly selected?: SelectedModel;
+  readonly readTargets?: ReadTargets;
   readonly saveTargets?: Partial<Record<ConversationSaveTargetFact, unknown>>;
   /** The request asks only for medical literature. */
   readonly literatureOnly?: boolean;
@@ -72,6 +95,9 @@ export function describeConversationToolRequest(input: {
       onDevice: selected !== undefined && isOnDeviceAppDataSelection(selected),
     },
     searchConsent: input.searchConsent ?? [],
-    contains: conversationRequestContents.filter(fact => Boolean(facts[fact])),
+    contains: [
+      ...(input.readTargets ?? []),
+      ...conversationRequestContents.filter(fact => Boolean(facts[fact])),
+    ],
   };
 }

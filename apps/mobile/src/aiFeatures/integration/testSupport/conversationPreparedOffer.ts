@@ -24,12 +24,25 @@ type Input = Parameters<typeof conversationMutationExecution>[0];
 export type TextOfferInput = (typeof textRequests)[string] &
   Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
     withoutToolCalling?: boolean;
+    readers?: Partial<
+      Pick<
+        ReturnType<typeof textData>,
+        | 'readHealthContext'
+        | 'summaryArtifactDiscovery'
+        | 'conversationArtifactDiscovery'
+        | 'researchArtifactDiscovery'
+      >
+    >;
   };
 
 /** Inspect the workflow handed to the first turn, after photo and history
  * binding. No provider, search or save is executed by this probe. */
 export async function prepareTextOffer(request: TextOfferInput) {
-  const data = { ...textData(), confirmAuthoredMemoryTerminal: noIO };
+  const data = {
+    ...textData(),
+    ...request.readers,
+    confirmAuthoredMemoryTerminal: noIO,
+  };
   const registry = new LocalEvidenceReferenceRegistry();
   const target = request.remote ? remote() : onDevice;
   const provider = target.provider;

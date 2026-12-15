@@ -11,7 +11,10 @@ import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import { offerConversationTools } from './conversationToolOffer';
-import { describeConversationToolRequest } from './conversationToolRequest';
+import {
+  conversationReadTargets,
+  describeConversationToolRequest,
+} from './conversationToolRequest';
 import {
   conversationTypedReadContribution,
   type ConversationToolPreparationOwner,
@@ -89,6 +92,7 @@ export function createConversationToolBundle(input: {
   // The save pass uses the same recipient snapshot, including the
   // literature-only restriction. It cannot infer a grant from the observer.
   const readFacts = {
+    readTargets: conversationReadTargets(input.data),
     literatureOnly: input.literatureOnly,
     searchConsent: eligibleExternal.map(tool => tool.id),
   };

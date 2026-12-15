@@ -61,15 +61,23 @@ const userSave = [
  * Tests pin the declarations to the text and voice builders both ways.
  */
 export const conversationToolDeclarations = Object.freeze({
-  health: read('local-health-context', 'health'),
+  health: read('local-health-context', 'health', 'health-context-source'),
   records: read('local-personal-records', 'records'),
   memory: read('local-reviewed-memory', 'memory'),
   documents: read('local-medical-documents', 'records'),
-  summaries: read('local-generated-artifacts', 'saved'),
-  conversations: read('local-conversation-artifacts', 'saved'),
-  research: read('local-research-artifacts', 'saved'),
-  recordSource: read('artifact-personal-source', 'records'),
-  memorySource: read('artifact-reviewed-memory-source', 'memory'),
+  summaries: read('local-generated-artifacts', 'saved', 'summary-catalog'),
+  conversations: read(
+    'local-conversation-artifacts',
+    'saved',
+    'conversation-catalog',
+  ),
+  research: read('local-research-artifacts', 'saved', 'research-catalog'),
+  recordSource: read('artifact-personal-source', 'records', 'artifact-catalog'),
+  memorySource: read(
+    'artifact-reviewed-memory-source',
+    'memory',
+    'artifact-catalog',
+  ),
   recordingTranscript: read(
     'local-saved-recording-transcript',
     'records',

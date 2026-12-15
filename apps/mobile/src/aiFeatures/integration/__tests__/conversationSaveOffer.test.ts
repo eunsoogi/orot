@@ -137,13 +137,18 @@ test.each([
     } = await prepareTextOffer(request);
     actions.forEach(id => everBuilt.add(id));
     const omitted = offer.excluded.map(item => item.id);
+    const savesOffered = offer.offered.filter(id => actionIds.has(id));
     if (
       nativeIds.join() !==
         (request.withoutToolCalling ? '' : prepared.join()) ||
+      actions.sort().join() !== savesOffered.sort().join() ||
       prepared.sort().join() !== [...offer.offered].sort().join() ||
       [...prepared, ...omitted].sort().join() !== allIds ||
       offer.excluded.some(
         item =>
+          !declared
+            .find(tool => tool.id === item.id)
+            ?.requires.includes(item.precondition) ||
           item.reason !== conversationToolPreconditions[item.precondition],
       )
     ) {
