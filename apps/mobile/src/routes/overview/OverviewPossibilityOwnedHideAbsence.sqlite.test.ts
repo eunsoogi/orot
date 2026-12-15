@@ -28,14 +28,21 @@ test('an owned Hide cannot create a tombstone for a vanished exact session', asy
       'DELETE FROM conversation_artifact_sessions WHERE id = ?',
       [id],
     );
-    await expect(
-      storage.hideSession(id, 0, owned.generation, owned.operation),
-    ).rejects.toThrow('Conversation request owner changed.');
+    // The schema's DELETE trigger records genuine removals. Clear only its
+    // synthetic marker to exercise a missing session with no prior marker.
+    await database.execute(
+      'DELETE FROM conversation_artifact_removed_sessions WHERE id = ?',
+      [id],
+    );
     const read = () =>
       database.execute(
         'SELECT id FROM conversation_artifact_removed_sessions WHERE id = ?',
         [id],
       );
+    expect((await read()).rows).toEqual([]);
+    await expect(
+      storage.hideSession(id, 0, owned.generation, owned.operation),
+    ).rejects.toThrow('Conversation request owner changed.');
     expect((await read()).rows).toEqual([]);
     await expect(storage.hideSession(id, 0, generation)).resolves.toBeNull();
     expect((await read()).rows).toEqual([{ id }]);
