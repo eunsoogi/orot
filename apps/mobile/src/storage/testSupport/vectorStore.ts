@@ -1,6 +1,6 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { evidenceChunkToDocument, type EvidenceChunk } from '@orot/rag';
-import { runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { SqlCipherVectorStore } from '../sqlCipherVectorStore';
@@ -63,8 +63,8 @@ export function store(database: SqlDatabase, identity = model) {
 }
 
 export async function openDatabase(path = ':memory:') {
-  const opened = openSqliteTestDatabase(path);
-  await runMigrations(opened.database);
+  const opened = await openMigratedConnection(openSqliteTestDatabase(path));
+
   for (const id of ['source-a', 'source-b', 'source-c']) {
     await opened.database.execute(
       'INSERT OR IGNORE INTO source_records (id, effective_at, recorded_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',

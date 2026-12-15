@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -24,7 +25,7 @@ export async function fixture() {
   const writer = openSqliteTestDatabase(file);
   await writer.database.execute('PRAGMA journal_mode = WAL');
   const db = guardedNativeDatabase(writer.database);
-  await runMigrations(db);
+  await prepareBorrowedDatabase(db);
   await ensureHealthContextGeneration(db);
   const repository = createRecordRepository(db);
   for (const [id, effective] of [

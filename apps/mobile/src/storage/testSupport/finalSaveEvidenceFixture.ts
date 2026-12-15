@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -14,7 +15,7 @@ export async function setupFinalSaveEvidence(
   const host = openFinalSaveSqlite(owned);
   const { database } = host;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const records = createRecordRepository(database);
     const selected: SavedRecordSummarySource['records'][number][] = [];
     for (let index = 0; index < count; index++) {

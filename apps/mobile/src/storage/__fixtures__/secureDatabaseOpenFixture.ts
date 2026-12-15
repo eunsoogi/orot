@@ -4,19 +4,9 @@ jest.mock('@op-engineering/op-sqlite', () => ({
   open: jest.fn(),
   openAppCanonicalDatabase: jest.fn(),
 }));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: {
-    WHEN_UNLOCKED: 'unlocked',
-    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'this-device',
-  },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(async ({ service }: { service: string }) =>
-    service.includes('initialization')
-      ? { username: 'state', password: 'ready' }
-      : { username: 'database', password: 'a'.repeat(64) },
-  ),
-  setGenericPassword: jest.fn(async () => true),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').readyDatabaseKeychainMock(),
+);
 jest.mock('../../backup/nativeBackupMigration', () => ({
   getDatabaseFileState: jest.fn(async () => 'present'),
   isDatabaseKeyBackupEligible: jest.fn(async () => false),
