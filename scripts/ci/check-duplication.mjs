@@ -13,8 +13,7 @@ if (!all && (!base || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(base))) {
   throw new Error('Usage: node scripts/ci/check-duplication.mjs --base <commit> | --all');
 }
 
-const run = (program, argv, options = {}) =>
-  execFileSync(program, argv, { cwd: root, ...options });
+const run = (program, argv, options = {}) => execFileSync(program, argv, { cwd: root, ...options });
 
 // Always compare the whole product corpus so copies from untouched files remain visible.
 // The scoped report marks changed-file pairs without narrowing the detector's input.
@@ -22,7 +21,9 @@ const changed = base
   ? new Set(
       run('git', ['diff', '--name-only', '--diff-filter=ACMRT', '-z', base, '--'], {
         encoding: 'utf8',
-      }).split('\0').filter(Boolean),
+      })
+        .split('\0')
+        .filter(Boolean),
     )
   : undefined;
 mkdirSync(output, { recursive: true });
@@ -47,4 +48,6 @@ const locations = pairs.map(({ firstFile, secondFile }) =>
   })),
 );
 writeFileSync(resolve(output, 'scope.json'), JSON.stringify({ base, locations }, null, 2) + '\n');
-console.log(`Duplication report: ${locations.length} in-scope clone pairs, ${report.duplicates.length} total.`);
+console.log(
+  `Duplication report: ${locations.length} in-scope clone pairs, ${report.duplicates.length} total.`,
+);

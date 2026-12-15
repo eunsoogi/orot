@@ -2,18 +2,10 @@
   "minLines": 8,
   "minTokens": 70,
   "mode": "mild",
-  "format": [
-    "typescript",
-    "tsx",
-    "swift",
-    "objectivec"
-  ],
+  "format": ["typescript", "tsx", "swift", "objectivec"],
   "gitignore": true,
   "noSymlinks": true,
-  "reporters": [
-    "console",
-    "json"
-  ],
+  "reporters": ["console", "json"],
   "ignore": [
     "**/node_modules/**",
     "**/vendor/**",
