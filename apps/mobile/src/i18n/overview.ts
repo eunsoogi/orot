@@ -84,11 +84,11 @@ export const overviewKo = {
   'healthPatterns.comparison.earlier':
     '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
   'healthPatterns.comparison.timingGroups':
-    '이른 그룹 {low} ({lowCount}쌍) · 늦은 그룹 {high} ({highCount}쌍)',
+    '이른 그룹 {low} ({lowCount}쌍), 늦은 그룹 {high} ({highCount}쌍)',
   'healthPatterns.comparison.amountGroups':
-    '낮은 그룹 {low} ({lowCount}쌍) · 높은 그룹 {high} ({highCount}쌍)',
+    '낮은 그룹 {low} ({lowCount}쌍), 높은 그룹 {high} ({highCount}쌍)',
   'healthPatterns.comparison.weekpartGroups':
-    '평일 평균 {low} ({lowCount}일) · 주말 평균 {high} ({highCount}일)',
+    '평일 평균 {low} ({lowCount}일), 주말 평균 {high} ({highCount}일)',
   'healthPatterns.comparison.weekpartHigher':
     '주말 평균이 평일보다 {diff} 높았어요.',
   'healthPatterns.comparison.weekpartLower':
