@@ -1,3 +1,4 @@
+import '../testSupport/mockEmptyRecordings';
 import { ownedConversationMaterialFixture } from '../../generatedReports/testSupport/ownedPossibilityFixture';
 import { installReportProtection } from '../testSupport/reportProtection';
 import {
@@ -39,16 +40,7 @@ jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   ...jest.requireActual('../../navigation/NavigationGeometryProvider'),
   useNavigationGeometry: () => mockGeometry,
 }));
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
+
 jest.mock('../../generatedReports/readers', () => ({
   ...jest.requireActual('../../generatedReports/readers'),
   openGeneratedReportReader: jest.fn(),

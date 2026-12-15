@@ -1,5 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockDocumentReader';
+import '../testSupport/mockRecentSourceReader';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -27,16 +29,6 @@ import {
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
-}));
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
-  medicalDocumentImportService: {
-    listDocuments: jest.fn(),
-    getDocument: jest.fn(),
-  },
 }));
 
 const timestamp = '2026-11-22T09:30:00.000Z';

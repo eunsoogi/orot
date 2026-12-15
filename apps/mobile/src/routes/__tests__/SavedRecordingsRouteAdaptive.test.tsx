@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/bottomSafeArea';
+import '../testSupport/mockIdleTranscription';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
@@ -29,13 +30,6 @@ import {
   leftUsableRegionWidth,
   source,
 } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
-
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({
-    cancel: jest.fn(),
-    state: null,
-  }),
-}));
 
 mockMeasureInWindow();
 

@@ -1,6 +1,7 @@
 import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockEmptyRecordings';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
   act,
@@ -24,16 +25,7 @@ import {
   historicalSummaryText,
   standaloneHealthSummaryFixture as fixture,
 } from '../../generatedReports/testSupport/standaloneHealthSummaryFixture';
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
+
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));

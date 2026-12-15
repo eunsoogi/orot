@@ -1,3 +1,4 @@
+import '../testSupport/mockEmptyMetrics';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
@@ -12,12 +13,7 @@ jest.mock('@react-navigation/native', () =>
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').unavailableOverviewMock(),
 );
-jest.mock('./metricLoader', () => ({
-  loadOverviewMetrics: jest.fn(async () => ({
-    metrics: {},
-    quantityTruncated: false,
-  })),
-}));
+
 jest.mock('./selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );

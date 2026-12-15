@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockDocumentReader';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { rewindBeforeMemoryMetadata } from '../../../../../packages/storage/__tests__/historicalMigrationSupport';
 import { act, screen, waitFor } from '@testing-library/react-native';
@@ -24,12 +25,6 @@ jest.mock('../../generatedReports/recentMaterialReader', () => ({
 }));
 jest.mock('../recentSourceReader', () => ({
   loadRecentSourceMaterial: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
-  medicalDocumentImportService: {
-    listDocuments: jest.fn(),
-    getDocument: jest.fn(),
-  },
 }));
 
 beforeEach(() => {

@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockRecentSourceReader';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -26,10 +27,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));

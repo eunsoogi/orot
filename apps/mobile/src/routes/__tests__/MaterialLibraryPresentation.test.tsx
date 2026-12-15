@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../testSupport/mockIdleTranscription';
 import {
   act,
   fireEvent,
@@ -23,13 +24,6 @@ import type { AppNavigationRoute } from '../appNavigationRoute';
 import { MedicalDocumentDestination } from '../MedicalDocumentDestination';
 import { SavedRecordingsRoute } from '../SavedRecordingsRoute';
 import { source } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
-
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({
-    cancel: jest.fn(),
-    state: null,
-  }),
-}));
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

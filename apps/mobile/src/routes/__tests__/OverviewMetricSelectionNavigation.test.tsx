@@ -1,5 +1,6 @@
 import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockEmptyMetrics';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   act,
@@ -32,12 +33,7 @@ import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').emptyMemoryDatabaseMock(),
 );
-jest.mock('../overview/metricLoader', () => ({
-  loadOverviewMetrics: jest.fn(async () => ({
-    metrics: {},
-    quantityTruncated: false,
-  })),
-}));
+
 jest.mock('../overview/selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );

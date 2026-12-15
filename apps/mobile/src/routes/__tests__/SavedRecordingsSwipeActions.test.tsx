@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockIdleTranscription';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   act,
@@ -28,13 +29,6 @@ import {
   createLibraryService,
   source,
 } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
-
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({
-    cancel: jest.fn(),
-    state: null,
-  }),
-}));
 
 const setRecording = mockNativeModulePerTest('RecordingModule');
 const id = source.id;
