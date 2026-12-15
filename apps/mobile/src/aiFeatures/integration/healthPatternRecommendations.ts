@@ -9,6 +9,7 @@ import {
   eligibleHealthPatternPlans,
   type HealthPatternRecommendationSummary,
 } from '../../healthEvidence/healthContext/healthPatternEligibility';
+import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { operationRunId } from './featureRunIdentity';
@@ -23,8 +24,6 @@ export interface HealthPatternRecommendationRequest {
   /** Same currently admitted summary owner and route, not a UI visibility bit. */
   readonly isCurrent: () => boolean;
 }
-
-const maxVisibleQuestions = 3;
 
 /** Existing app-selected analysis graph, no detailed records, tools, or
  * checkpoints. A retained Settings grant can admit preparation without UI;
@@ -49,7 +48,7 @@ export function createPatternRecommendations(
       ownerCurrent();
     const fallback = async () =>
       (await summaryCurrent())
-        ? eligibleHealthPatternPlans(summary).slice(0, maxVisibleQuestions)
+        ? selectHealthPatternQuestions(eligibleHealthPatternPlans(summary))
         : [];
     try {
       if (summary.status !== 'ready' || !(await summaryCurrent())) return [];
@@ -111,27 +110,16 @@ export function createPatternRecommendations(
       if (!selectedCurrent() || result.status !== 'result')
         return await fallback();
       if (!(await summaryCurrent()) || !selectedCurrent()) return [];
-      const initial = eligibleHealthPatternPlans(summary).slice(
-        0,
-        maxVisibleQuestions,
-      );
-      const shown = new Set(initial.map(plan => plan.id));
+      const local = eligibleHealthPatternPlans(summary);
       const proposals = new Map(result.value.map(plan => [plan.id, plan]));
       const ranked = eligibleHealthPatternPlans(summary, result.value);
-      // Keep the initial local choices while ranking both sources alike.
-      // The provider neither controls list order nor removes a local question.
-      const extra = new Set(
-        ranked
-          .filter(plan => !shown.has(plan.id) && proposals.has(plan.id))
-          .slice(0, maxVisibleQuestions)
-          .map(plan => plan.id),
-      );
-      return ranked.flatMap(plan => {
-        if (!shown.has(plan.id) && !extra.has(plan.id)) return [];
-        const questionAst = extra.has(plan.id)
-          ? proposals.get(plan.id)?.questionAst
-          : undefined;
-        return [questionAst ? Object.freeze({ ...plan, questionAst }) : plan];
+      return selectHealthPatternQuestions(
+        local,
+        ranked,
+        new Set(proposals.keys()),
+      ).map(plan => {
+        const questionAst = proposals.get(plan.id)?.questionAst;
+        return questionAst ? Object.freeze({ ...plan, questionAst }) : plan;
       });
     } catch {
       try {

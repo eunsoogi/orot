@@ -1,4 +1,5 @@
 import { AppText as Text } from '../../layout/AppText';
+import { SavedTemplateTextSurface } from '../../layout/SavedTemplateTextSurface';
 import { appTypography } from '../../layout/appTypography';
 import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import type { ComparableHealthPattern } from './healthPatternScreenTypes';
@@ -12,14 +13,16 @@ export function HealthPatternResultBody({
   readonly testID: string;
 }) {
   return (
-    <OverviewReportArtifactFrame appearance="contained" testID={testID}>
-      <Text accessibilityRole="header" style={appTypography.headline}>
-        {result.question}
-      </Text>
-      <Text style={appTypography.caption}>{result.period}</Text>
-      <Text style={appTypography.body}>{result.statement}</Text>
-      <Text style={appTypography.body}>{result.comparison}</Text>
-      <Text style={appTypography.caption}>{result.rule}</Text>
-    </OverviewReportArtifactFrame>
+    <SavedTemplateTextSurface>
+      <OverviewReportArtifactFrame appearance="contained" testID={testID}>
+        <Text accessibilityRole="header" style={appTypography.headline}>
+          {result.question}
+        </Text>
+        <Text style={appTypography.caption}>{result.period}</Text>
+        <Text style={appTypography.body}>{result.statement}</Text>
+        <Text style={appTypography.body}>{result.comparison}</Text>
+        <Text style={appTypography.caption}>{result.rule}</Text>
+      </OverviewReportArtifactFrame>
+    </SavedTemplateTextSurface>
   );
 }
