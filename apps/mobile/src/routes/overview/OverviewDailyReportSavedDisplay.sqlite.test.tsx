@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { formatDateTime } from '../../i18n';
 import {
   fireEvent,
@@ -18,8 +20,6 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
@@ -105,8 +105,3 @@ test('a saved daily report reopens with no source lookup or check', async () => 
     fixture.close();
   }
 });
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);

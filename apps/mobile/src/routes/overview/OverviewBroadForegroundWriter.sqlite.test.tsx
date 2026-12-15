@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { useIsFocused } from '@react-navigation/native';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import { act, render, screen } from '@testing-library/react-native';
@@ -20,20 +21,23 @@ import {
   seed,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    jest.fn(),
+    true,
+  ),
+);
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-only',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'readIsolatedOverview',
+    'openLocalAgentMemoryDatabase',
+  ),
+);
 
 test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
   'mounted ordinary Overview uses no unprotected fallback: %s',

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -21,11 +22,6 @@ import {
   calendarTestRequest,
 } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 const containing = (text: string) =>
   new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));

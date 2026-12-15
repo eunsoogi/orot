@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -28,7 +30,6 @@ import {
 } from './testSupport/overviewDailyHistoryJourney';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
@@ -46,10 +47,6 @@ jest.mock('@op-engineering/op-sqlite', () => ({
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 test.each([
   ['lock', 320],
   ['owner', 1024],

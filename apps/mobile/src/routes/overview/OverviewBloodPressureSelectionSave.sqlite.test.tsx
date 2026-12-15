@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/localStorage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
@@ -8,15 +10,11 @@ import {
   saveOverviewMetricSelection,
 } from './metricSelection';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   useNavigationRouteScrollSuspension: () => undefined,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
 }));
 
 test('the editor disables Save when blood pressure is the only metric (AC-S3)', async () => {

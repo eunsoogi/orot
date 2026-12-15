@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
@@ -28,7 +29,6 @@ declare const require: (name: 'fs') => {
   appendFileSync(path: string, text: string): void;
 };
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 /** ProcessDiagnosticWitness.overviewLine's allow-list. */

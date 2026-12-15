@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
@@ -21,7 +22,6 @@ import {
   identity,
 } from './overviewDailyArtifactTestFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../aiFeatures/integration/openDailyReportDatabase');
 
 function Templates() {

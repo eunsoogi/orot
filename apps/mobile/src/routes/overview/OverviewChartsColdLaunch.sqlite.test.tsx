@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import {
   act,
@@ -22,19 +23,17 @@ import {
   seedOverviewChartSamples,
   captureColdChartTrace,
 } from './testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-only',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'readIsolatedOverview',
+    'openLocalAgentMemoryDatabase',
+  ),
+);
 test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
   'stock selected charts and Recent Changes distinguish cold readiness and empty without an app protection gate [%s]',
   async mode => {

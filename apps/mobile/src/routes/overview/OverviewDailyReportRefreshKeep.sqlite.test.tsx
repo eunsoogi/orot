@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,12 +22,6 @@ import {
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
 import { frameProbe, refreshHold } from './testSupport/overviewRefreshHold';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 function Mounted(props: OverviewDailyReportOwner) {
   const view = useOverviewDailyReportArtifact(props);
