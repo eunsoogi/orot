@@ -1,7 +1,6 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -19,9 +18,7 @@ test.each([
 ] as const)(
   'does not send %s call after retained history is %s',
   async (call, change) => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.append({
@@ -164,8 +161,6 @@ test.each([
         expect(JSON.stringify(generate.mock.calls[0]![0])).toContain(
           'SYNTHETIC_PRIVATE_HISTORY',
         );
-    } finally {
-      db.close();
-    }
+    });
   },
 );

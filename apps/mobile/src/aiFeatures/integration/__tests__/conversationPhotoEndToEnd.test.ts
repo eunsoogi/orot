@@ -1,6 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -85,7 +85,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
     },
   };
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     const createdAt = '2026-11-13T00:00:00.000Z';

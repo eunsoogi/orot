@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -10,9 +9,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createConversationSessionRestoreState } from '../../../ragConversation/conversationSessionRestoreState';
 
 test('photo-only answer restoration requires a separate current original check', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const submittedInput: ConversationSubmittedInput = {
@@ -108,15 +105,11 @@ test('photo-only answer restoration requires a separate current original check',
         data: { ...data, validateConversationPhotoInput },
       }),
     ).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('an interrupted photo-only input restores only after native source validation', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const submittedInput: ConversationSubmittedInput = {
@@ -219,7 +212,5 @@ test('an interrupted photo-only input restores only after native source validati
     await expect(
       validated.restoreSession!('session', new AbortController().signal),
     ).rejects.toThrow('attachment');
-  } finally {
-    connection.close();
-  }
+  });
 });

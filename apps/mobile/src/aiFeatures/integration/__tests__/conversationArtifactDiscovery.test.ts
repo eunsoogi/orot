@@ -1,11 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -16,11 +9,7 @@ import { produceTreatmentRequest } from '../../../treatmentContext/treatmentRequ
 import { prepareTreatmentRetention } from '../../../treatmentContext/treatmentSavedLibrary';
 
 test('pages retained conversations across sessions after reopening and reads their origin', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-conversation-catalog-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('session-a', generation);
@@ -43,8 +32,7 @@ test('pages retained conversations across sessions after reopening and reads the
         citations: [],
       });
     }
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     await connection.database.execute(
       'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
@@ -155,8 +143,5 @@ test('pages retained conversations across sessions after reopening and reads the
     expect((await discovery.read('a'))?.content.answer).toBe('찾을 기록');
     await storage.deleteSession('session-a');
     expect(await discovery.read('a')).toBeNull();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

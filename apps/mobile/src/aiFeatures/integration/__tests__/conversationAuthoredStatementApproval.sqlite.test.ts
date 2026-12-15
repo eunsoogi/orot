@@ -1,4 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
@@ -16,71 +17,70 @@ test.each([
 ])(
   'stores only the approved authored statement: %s',
   async (question, expectedStatement) => {
-    const f = createHealthEvidenceTestDatabase();
-    try {
-      await runMigrations(f.database);
-      await f.database.execute(
-        'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
-      );
-      await f.database.execute(
-        'CREATE TABLE conversation_requests (id TEXT PRIMARY KEY, session_id TEXT, session_version INTEGER, question TEXT, status TEXT)',
-      );
-      await f.database.execute(
-        "INSERT INTO conversation_artifact_sessions VALUES ('session', 4, 0)",
-      );
-      await f.database.execute(
-        "INSERT INTO conversation_requests VALUES ('request', 'session', 4, ?, 'active')",
-        [question],
-      );
-      const confirmHistorySave = jest.fn(async () => true);
-      const save = jest.fn(
-        (
-          input: Parameters<typeof saveConversationHealthHistory>[1],
-          signal: AbortSignal,
-        ) => saveConversationHealthHistory(f.database, input, signal),
-      );
-      const boundary = conversationAuthoredMemoryAction({
-        data: {
-          saveConversationHistory: save,
-        } as unknown as AiFeatureLocalData,
-        observer: {
-          inputOrigin: 'composer',
-          retentionSession: { id: 'session', version: 4 },
-          retentionRequestId: 'request',
-          expectedConversationModel: {
-            providerId: 'apple',
-            modelId: 'synthetic',
-            isCurrent: () => true,
+    await withMigratedConnection(
+      createHealthEvidenceTestDatabase(),
+      async f => {
+        await f.database.execute(
+          'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
+        );
+        await f.database.execute(
+          'CREATE TABLE conversation_requests (id TEXT PRIMARY KEY, session_id TEXT, session_version INTEGER, question TEXT, status TEXT)',
+        );
+        await f.database.execute(
+          "INSERT INTO conversation_artifact_sessions VALUES ('session', 4, 0)",
+        );
+        await f.database.execute(
+          "INSERT INTO conversation_requests VALUES ('request', 'session', 4, ?, 'active')",
+          [question],
+        );
+        const confirmHistorySave = jest.fn(async () => true);
+        const save = jest.fn(
+          (
+            input: Parameters<typeof saveConversationHealthHistory>[1],
+            signal: AbortSignal,
+          ) => saveConversationHealthHistory(f.database, input, signal),
+        );
+        const boundary = conversationAuthoredMemoryAction({
+          data: {
+            saveConversationHistory: save,
+          } as unknown as AiFeatureLocalData,
+          observer: {
+            inputOrigin: 'composer',
+            retentionSession: { id: 'session', version: 4 },
+            retentionRequestId: 'request',
+            expectedConversationModel: {
+              providerId: 'apple',
+              modelId: 'synthetic',
+              isCurrent: () => true,
+            },
+            confirmHistorySave,
           },
-          confirmHistorySave,
-        },
-        question,
-      });
-      const [tool] = boundary.actions;
-      const proposal = { statement: expectedStatement };
-      const signal = new AbortController().signal;
-      const operation = {
-        operationRunId: 'approval-run',
-        operationKey: 'approval-key',
-      };
-      expect(tool?.parseInput(proposal)).toEqual(proposal);
-      expect(await tool?.authorize(proposal, signal, operation)).toBe(true);
-      await tool?.execute({
-        input: proposal,
-        signal,
-        ...operation,
-      });
-      expect(confirmHistorySave).toHaveBeenCalledWith(
-        expectedStatement,
-        signal,
-      );
-      expect(boundary.receipt()).toBe('saved');
-      const notes = createManualHistoryRepository(f.database);
-      const [entry] = await notes.list();
-      expect(entry?.details).toBe(expectedStatement);
-      expect(await notes.listEvidence()).toHaveLength(0);
-    } finally {
-      f.close();
-    }
+          question,
+        });
+        const [tool] = boundary.actions;
+        const proposal = { statement: expectedStatement };
+        const signal = new AbortController().signal;
+        const operation = {
+          operationRunId: 'approval-run',
+          operationKey: 'approval-key',
+        };
+        expect(tool?.parseInput(proposal)).toEqual(proposal);
+        expect(await tool?.authorize(proposal, signal, operation)).toBe(true);
+        await tool?.execute({
+          input: proposal,
+          signal,
+          ...operation,
+        });
+        expect(confirmHistorySave).toHaveBeenCalledWith(
+          expectedStatement,
+          signal,
+        );
+        expect(boundary.receipt()).toBe('saved');
+        const notes = createManualHistoryRepository(f.database);
+        const [entry] = await notes.list();
+        expect(entry?.details).toBe(expectedStatement);
+        expect(await notes.listEvidence()).toHaveLength(0);
+      },
+    );
   },
 );

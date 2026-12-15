@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -50,7 +50,7 @@ async function verifyBindingFault(fault: (typeof faults)[number]) {
     report,
   };
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const conversations = createConversationArtifactStorage(
       connection.database,
     );

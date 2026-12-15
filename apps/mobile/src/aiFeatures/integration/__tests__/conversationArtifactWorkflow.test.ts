@@ -1,5 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
@@ -18,9 +18,7 @@ import {
 } from '../featureServiceFixtures';
 
 test('conversation workflow can search retained prior answers and continue its own catalog locally', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
       'old-session',
@@ -196,7 +194,5 @@ test('conversation workflow can search retained prior answers and continue its o
       'conversation' in source.document && source.document.conversation.answer,
     ).toBe('synthetic answer');
     expect(runner).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });

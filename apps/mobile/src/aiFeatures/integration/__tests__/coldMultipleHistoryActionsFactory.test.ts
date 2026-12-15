@@ -1,10 +1,10 @@
 import '../../../../test-support/mocks/localStorage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { recoverConversationHealthHistory } from '../../../storage/recoverConversationHealthHistory';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations, createRecordRepository } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import {
   committedHistorySaveSpy,
@@ -31,9 +31,8 @@ test.each([true, false] as const)(
       processIdentity: async () => '12345678-1234-4234-8234-123456789abc',
     };
     const allowed = mode !== false;
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+
+    await withMigratedDatabase(async db => {
       jest
         .mocked(openLocalStorage)
         .mockResolvedValue(createRecordRepository(db.database));
@@ -228,8 +227,6 @@ test.each([true, false] as const)(
         }),
       ).rejects.toThrow();
       expect(save).toHaveBeenCalledTimes(2);
-    } finally {
-      db.close();
-    }
+    });
   },
 );

@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -45,7 +45,7 @@ test('photo evidence survives protected save and reopens only while its original
     },
   };
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.startRequest({

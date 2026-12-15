@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/localStorage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { expectCommittedHistoryMarker } from '../testSupport/committedHistorySaveSpy';
 import {
   retainedActionSources,
@@ -15,7 +16,7 @@ import {
 } from '../../../storage/recoverConversationHealthHistory';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations, createRecordRepository } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
@@ -42,7 +43,7 @@ test.each([
     };
     const db = openSqliteTestDatabase(':memory:');
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       jest
         .mocked(openLocalStorage)
         .mockResolvedValue(createRecordRepository(db.database));

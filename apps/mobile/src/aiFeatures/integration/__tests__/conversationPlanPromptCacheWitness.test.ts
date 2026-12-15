@@ -1,10 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
   type ChatGPTPlanRequest,
 } from '@orot/provider-openai';
-import { runMigrations } from '@orot/storage';
 import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
@@ -143,7 +143,7 @@ test('repeated compatible Conversation requests report only accepted Plan termin
   });
   const connection = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const storage = createConversationArtifactStorage(connection.database);
     for (const expected of cases) {
       report.mockClear();

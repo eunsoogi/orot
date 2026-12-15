@@ -1,5 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -14,9 +14,7 @@ import { canonicalLiveCommonRegistration } from '../../../voiceConversation/crea
 import { witness } from '../../../voiceConversation/testSupport/fakeLiveCommonNative';
 
 test('follows a conversation source through its own catalog and revokes it when the parent is deleted', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
       kind: 'note',
@@ -167,7 +165,5 @@ test('follows a conversation source through its own catalog and revokes it when 
     });
     await expect(tool.search(request)).rejects.toThrow('unavailable');
     await expect(tool.search(request)).rejects.toThrow('unavailable');
-  } finally {
-    connection.close();
-  }
+  });
 });
