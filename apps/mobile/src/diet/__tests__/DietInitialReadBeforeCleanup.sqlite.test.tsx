@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { openConversationToolLoadStore } from '../../storage/testSupport/conversationToolLoadFixture';
 import { DietHomeRoute } from '../DietHomeRoute';
@@ -9,17 +12,6 @@ import { DietProviders } from '../testSupport/dietScreenSupport';
 import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 test.each([
   [false, false],

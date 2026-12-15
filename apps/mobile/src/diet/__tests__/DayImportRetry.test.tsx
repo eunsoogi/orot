@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/memoryDatabase';
 import {
   render,
@@ -20,11 +21,6 @@ import {
 import { hashOf, storedResult } from '../testSupport/dietTestSupport';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 async function presentRetry() {
   const f = await dietScreenFixture();

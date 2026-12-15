@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealPrompts';
 import {
   act,
   fireEvent,
@@ -23,23 +26,10 @@ jest.mock('../DietNotice', () => {
   const actual = jest.requireActual('../DietNotice');
   return { ...actual, DietNotice: jest.fn(actual.DietNotice) };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-}));
 let mockToday = '2026-12-07';
 jest.mock('../dietSession', () => ({
   ...jest.requireActual('../dietSession'),
   localDateKey: () => mockToday,
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

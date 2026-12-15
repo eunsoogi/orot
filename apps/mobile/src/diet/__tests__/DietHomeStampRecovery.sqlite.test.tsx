@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
@@ -21,19 +24,8 @@ jest.mock('../mealMenuRecognitionStore', () => ({
   ...jest.requireActual('../mealMenuRecognitionStore'),
   recoverMealMenuRecognitionOnce: jest.fn(async () => {}),
 }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 test('saved stamped photos do not wait for unrelated recognition recovery', async () => {
