@@ -110,12 +110,3 @@ export const storedHeartGroupsSql = `SELECT t.date, t.unit, t.sensor,
       sum(t.samples) AS samples, min(t.minimum) AS minimum, max(t.maximum) AS maximum
     FROM checked_days c JOIN health_quantity_day_heart t ON t.date = c.stored_date
     GROUP BY 1, 2, 3, 4`;
-
-/** A warm connection can outlive a partial restore or an older catalog.
- * SQLite resolves tables and columns before the catalog proof runs; only
- * then does the request repeat the raw statement. */
-export function isMissingHeartDayCatalog(error: unknown) {
-  return /\bno such (?:table|column): (?:main\.)?(?:[mt]\.)?(?:health_quantity_day(?:s|_totals|_heart)|heart_\w+)\b/iu.test(
-    String(error),
-  );
-}

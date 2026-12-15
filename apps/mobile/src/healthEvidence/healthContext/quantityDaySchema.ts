@@ -168,6 +168,19 @@ async function installCatalog(tx: SqlExecutor, filling: boolean) {
   if (filling && state !== 'ready') await tx.execute(onInsert);
 }
 
+/** A warm connection can outlive a partial restore that removed any
+ * derived table or column. SQLite resolves every name while preparing,
+ * before the catalog proof in the statement can run. Only a missing
+ * derived table, or a missing column of the markers (alias `m`) or of the
+ * stored groups (alias `t`), means the derived catalog is incomplete; the
+ * caller then repeats its raw statement in the same snapshot. Raw
+ * statements never use these aliases, so any other failure propagates. */
+export function isIncompleteQuantityDayCatalog(error: unknown) {
+  return /\bno such (?:table: (?:main\.)?health_quantity_day\w*|column: [mt]\.\w+)\b/iu.test(
+    String(error),
+  );
+}
+
 export function ensureQuantityInsertGuard(tx: SqlTransaction) {
   return installCatalog(tx, true);
 }

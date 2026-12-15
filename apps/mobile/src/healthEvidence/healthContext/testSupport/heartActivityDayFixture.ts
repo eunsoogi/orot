@@ -1,9 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
-import {
-  isMissingHeartDayCatalog,
-  storedHeartBindings,
-  storedHeartDaysSql,
-} from '../heartActivityDays';
+import { storedHeartBindings, storedHeartDaysSql } from '../heartActivityDays';
+import { isIncompleteQuantityDayCatalog } from '../quantityDaySchema';
 import { addHeartRateActivityContext } from '../heartRateActivity';
 import { readHealthQuantityContext } from '../quantityQuery';
 import {
@@ -143,7 +140,7 @@ export async function expectHeartParity(
     );
     missing = proof.rows.map(row => row.date as string);
   } catch (error) {
-    if (!isMissingHeartDayCatalog(error)) throw error;
+    if (!isIncompleteQuantityDayCatalog(error)) throw error;
   }
   return {
     raw,

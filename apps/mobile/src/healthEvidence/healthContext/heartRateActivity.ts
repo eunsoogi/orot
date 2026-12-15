@@ -5,11 +5,11 @@ import {
 import { localQueryTimestampKey } from '@orot/storage';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import {
-  isMissingHeartDayCatalog,
   storedHeartBindings,
   storedHeartDaysSql,
   storedHeartGroupsSql,
 } from './heartActivityDays';
+import { isIncompleteQuantityDayCatalog } from './quantityDaySchema';
 import {
   admittedHeartSql,
   admittedWorkoutsSql,
@@ -73,7 +73,7 @@ export async function addHeartRateActivityContext(
   try {
     rows = await readHeartActivityGroups(executor, input, stored);
   } catch (error) {
-    if (!stored || !isMissingHeartDayCatalog(error)) throw error;
+    if (!stored || !isIncompleteQuantityDayCatalog(error)) throw error;
     rows = await readHeartActivityGroups(executor, input);
   }
   if (stored)
