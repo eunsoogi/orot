@@ -2,7 +2,7 @@ import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
 import {
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { requireSelectedAi } from '../../../aiFeatures/integration/provider';
 import { readySelection } from '../../../aiFeatures/integration/selectedAiProviderResolution';
 import { conversationToolDefinitionsForProvider } from '../../../../../../packages/agent-runtime/src/multiAgent/guidedSchema';
