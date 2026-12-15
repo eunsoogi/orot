@@ -1,3 +1,4 @@
+import './mockHealthSummaryStorage';
 import {
   getGenericPassword,
   resetGenericPassword,
@@ -5,13 +6,9 @@ import {
   STORAGE_TYPE,
 } from 'react-native-keychain';
 import { apple } from '../featureServiceFixtures';
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WhenUnlockedThisDeviceOnly' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../../test-support/keychainMock').resettableKeychainMock(),
+);
 
 const service = 'com.orot.mobile.provider-selection.v1';
 export function stockSelectionFixture() {
@@ -41,9 +38,3 @@ export function stockSelectionFixture() {
   });
   return () => loads;
 }
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual('./healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));

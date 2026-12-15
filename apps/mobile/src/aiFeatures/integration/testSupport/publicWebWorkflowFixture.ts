@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { providerSuccess } from '@orot/model-runtime';
 import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -17,9 +18,6 @@ import { createDatabase } from '../../../../../../packages/storage/__tests__/sou
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 const databases: SqlDatabase[] = [];
 afterEach(async () => {
   jest.restoreAllMocks();
