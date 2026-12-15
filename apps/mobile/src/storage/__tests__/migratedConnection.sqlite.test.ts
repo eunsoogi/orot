@@ -2,6 +2,7 @@ import {
   withMigratedConnection,
   withReopenableDatabase,
   openMigratedConnection,
+  openMigratedMemoryDatabase,
 } from '../../../test-support/withMigratedDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 
@@ -55,4 +56,22 @@ test('a fixture that cannot migrate never transfers an open file to the caller',
   await queue.database.execute('PRAGMA user_version = 9999');
   await expect(openMigratedConnection(queue)).rejects.toThrow(/newer/);
   expect(fs.existsSync(queue.filename)).toBe(false);
+});
+
+test('the mounted owner receives a usable database and controls its close', async () => {
+  const connection = await openMigratedMemoryDatabase();
+  try {
+    const result = await connection.database.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    expect(result.rows.length).toBeGreaterThan(0);
+  } finally {
+    connection.close();
+  }
+  await expect(connection.database.execute('SELECT 1')).rejects.toThrow();
+});
+
+test('a retained reopen callback cannot recreate a closed file', async () => {
+  const retired = await withReopenableDatabase(async ({ reopen }) => reopen);
+  expect(retired).toThrow('The fixture has been closed.');
 });
