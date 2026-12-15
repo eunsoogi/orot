@@ -18,7 +18,10 @@ import { providerSelectionStore } from '../../../providers/selection/keychainSel
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { captureNativeConversationSelectionWitness } from '../conversationNativeSelectionWitness';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, selectionStore } from '../featureServiceFixtures';
+import {
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 
 jest.mock('../conversationNativeSelectionWitness');

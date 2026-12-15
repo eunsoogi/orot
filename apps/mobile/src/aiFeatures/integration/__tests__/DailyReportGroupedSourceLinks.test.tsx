@@ -1,6 +1,6 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { DailyReportSourceLinks } from '../DailyReportSourceLinks';
 
 test('linked sources are lazy, grouped, and scoped to the exact saved revision', async () => {

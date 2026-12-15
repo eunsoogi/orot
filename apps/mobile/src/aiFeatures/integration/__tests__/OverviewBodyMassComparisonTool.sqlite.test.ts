@@ -11,7 +11,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 test('the live ordinary registry exposes the selected Body Mass comparison rather than its latest reading after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
   const generation = '00000000-0000-4000-8000-000000000001';

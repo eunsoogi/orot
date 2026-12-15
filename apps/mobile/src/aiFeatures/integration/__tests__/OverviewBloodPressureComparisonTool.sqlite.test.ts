@@ -9,7 +9,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 jest.mock('../../../ui/charts', () => ({ ChartPlot: () => null }));
 

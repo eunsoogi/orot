@@ -3,7 +3,7 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../../i18n';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { DailyReportCitationPresentation } from '../dailyReportCitationPresentation';
 import { DailyReportSourceLinks } from '../DailyReportSourceLinks';
 

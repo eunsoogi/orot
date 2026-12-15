@@ -13,7 +13,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import type { AiFeatureServiceDependencies } from '../featureServices';
 

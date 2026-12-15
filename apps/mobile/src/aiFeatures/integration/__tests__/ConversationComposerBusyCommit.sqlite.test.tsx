@@ -28,7 +28,7 @@ import { createRagConversationService } from '../ragConversationService';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createHeldLocalSynthesis } from '../testSupport/heldLocalSynthesis';
 
 const at = '2026-11-24T12:00:00.000Z';

@@ -7,7 +7,11 @@ import {
 } from '@orot/storage';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

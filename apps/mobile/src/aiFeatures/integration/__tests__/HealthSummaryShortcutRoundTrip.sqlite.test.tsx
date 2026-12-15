@@ -8,7 +8,11 @@ import { createRecordRepository } from '@orot/storage';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { selectedSummaryFixtureReply } from '../testSupport/healthSummarySelectionReply';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { window } from '../testSupport/healthContextPersistenceFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';

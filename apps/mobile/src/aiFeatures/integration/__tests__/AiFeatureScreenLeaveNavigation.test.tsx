@@ -13,7 +13,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 afterEach(() => jest.restoreAllMocks());
 

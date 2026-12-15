@@ -14,7 +14,7 @@ import {
   memoryRecord,
   selectionStore,
   searchFixtureEvidence,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('preserves the conversation and answer after opening and returning from its citation', async () => {
   const source = localData([memoryRecord(1)]);

@@ -12,7 +12,11 @@ import {
 } from '../testSupport/healthSummarySelectionReply';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { window } from '../testSupport/healthContextPersistenceFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';

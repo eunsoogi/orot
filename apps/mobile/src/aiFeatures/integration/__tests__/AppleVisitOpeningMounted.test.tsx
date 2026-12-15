@@ -19,11 +19,11 @@ import {
   type AppleFoundationModelsNativeBridge,
 } from '@orot/provider-apple';
 import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestions/evidenceAliases';
-import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
+import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import {
   preparedContext,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { AiFeatureFlow } from '../AiFeatureFlow';

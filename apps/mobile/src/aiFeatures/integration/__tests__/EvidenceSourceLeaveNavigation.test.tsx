@@ -14,7 +14,7 @@ import {
   memoryRecord,
   selectionStore,
   searchFixtureEvidence,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import type { AiFeatureServiceDependencies } from '../featureServices';
 
