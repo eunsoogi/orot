@@ -1,3 +1,4 @@
+import { analysisPhotoUse, coversAnalysisPhoto } from './analysisPhotoScope';
 import {
   directPhotoPermission,
   directPhotoScopePayload,
@@ -37,6 +38,11 @@ export interface SettingsConsentPermission {
   readonly sourceKinds: readonly string[];
 }
 
+export {
+  sameSettingsIdentity,
+  settingsPermissionKey,
+} from './settingsConsentKeys';
+
 /** Only explicit settings confirmation may create this versioned activation record.
  * Record IDs and payloads deliberately do not belong to a continuing permission. */
 export interface SettingsConsentGrant {
@@ -62,6 +68,7 @@ const allowedSourceKinds = (
 ): value is readonly string[] =>
   isLiveVoiceAudioScope(purpose, policy) ||
   isDirectPhotoConsentScope(purpose, policy) ||
+  !!analysisPhotoUse(purpose) ||
   isSelectedFileConsentScope(purpose, policy) ||
   isLiveResponsesContextScope(purpose, policy)
     ? emptyArray(value)
@@ -156,6 +163,7 @@ export function settingsGrantCoversRequest(
     ) ||
     ((isLiveVoiceAudioScope(scope.purpose, scope.policyVersion) ||
       isDirectPhotoConsentScope(scope.purpose, scope.policyVersion) ||
+      !!analysisPhotoUse(scope.purpose) ||
       isSelectedFileConsentScope(scope.purpose, scope.policyVersion) ||
       isLiveResponsesContextScope(scope.purpose, scope.policyVersion)) &&
       request.allowedScope.sourceIds !== undefined &&
@@ -175,6 +183,8 @@ export function settingsGrantCoversRequest(
     request.recipient !== identity.recipient
   )
     return false;
+  if (analysisPhotoUse(scope.purpose))
+    return coversAnalysisPhoto(request, parsed.permissions);
   if (scope.purpose === directPhotoPermission.purpose)
     return (
       request.payload ===

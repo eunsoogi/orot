@@ -2158,6 +2158,7 @@
 				"$(SRCROOT)/../src/conversationTools/appDataReads.ts",
 				"$(SRCROOT)/../src/conversationTools/conversationToolDeclarations.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
+				"$(SRCROOT)/../src/healthEvidence/healthContext/numericRequest.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",

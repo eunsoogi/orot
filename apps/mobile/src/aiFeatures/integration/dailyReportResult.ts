@@ -4,6 +4,10 @@ import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type { selectCurrentDailyReportFacts } from './dailyReportCurrentSelection';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
 import { reportModelClaims } from './dailyReportModelAnalysis';
+import {
+  withDailyReportSupplement,
+  type DailyReportSupplement,
+} from './dailyReportSupplement';
 
 export type DailyReportSelectedFacts = Extract<
   Awaited<ReturnType<typeof selectCurrentDailyReportFacts>>,
@@ -18,6 +22,7 @@ export function dailyReportResult(
   calendar: DailyReportCalendarWindow,
   generatedAt: string,
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
+  supplement?: DailyReportSupplement,
 ) {
   const { required, factSourceIndexes, facts, baselineFacts, sleepFacts } =
     prepared;
@@ -26,15 +31,19 @@ export function dailyReportResult(
     identity: context.identity,
     generatedAt,
     observations: reportObservations(facts, required, selection.indexes),
-    supportedContext: dailyReportAnalysis(
-      snapshot.values,
-      snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
-      selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
-      baselineFacts,
-      external?.facts ?? [],
-      reportModelClaims(selection.analysis, facts),
-      sleepFacts,
-      calendar,
+    // Save dated facts and app-only notices without sending those notices.
+    supportedContext: withDailyReportSupplement(
+      dailyReportAnalysis(
+        snapshot.values,
+        snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
+        selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
+        baselineFacts,
+        external?.facts ?? [],
+        reportModelClaims(selection.analysis, facts),
+        sleepFacts,
+        calendar,
+      ),
+      supplement,
     ),
     coverage: context.sourceSnapshot.coverage,
     focusedPresentation: true as const,

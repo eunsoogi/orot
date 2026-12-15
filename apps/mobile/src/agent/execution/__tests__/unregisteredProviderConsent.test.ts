@@ -142,9 +142,12 @@ it('gives an unregistered provider no photo permission, recipient or credential 
       false,
     );
     for (const slot of ['conversation', 'calendar'] as const)
-      expect(settingsPermissionsForFeature(slot, id, true)).toEqual(
-        settingsPermissionsForFeature(slot, id, false),
-      );
+      expect(
+        settingsPermissionsForFeature(slot, id, {
+          directPhoto: true,
+          analysisPhotos: true,
+        }),
+      ).toEqual(settingsPermissionsForFeature(slot, id));
   }
 });
 

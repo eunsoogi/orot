@@ -197,11 +197,14 @@ export async function saveVisitQuestionRoute(
     });
   }
 
+  const notices = input.generationMetadata?.localNotices;
   const saved = await context.saveReviewedQuestions(
     reviewed,
     input.expectedSavedQuestions,
     input.generationMetadata?.caveats,
     input.generationMetadata?.questionIds,
+    // Only a generation with app-written photo or meal lines passes them.
+    ...(notices?.length ? ([notices] as const) : []),
   );
   return {
     questions: reviewed.map((question, index) => ({
@@ -220,6 +223,9 @@ export async function saveVisitQuestionRoute(
         : {}),
     })),
     caveats: input.caveats,
+    ...(input.generationMetadata?.localNotices?.length
+      ? { localNotices: input.generationMetadata.localNotices }
+      : {}),
     memoryStatus: saved.memoryStatus,
     validateSource: async (reference, signal) =>
       !signal.aborted && (await context.revalidateEvidence([reference])),

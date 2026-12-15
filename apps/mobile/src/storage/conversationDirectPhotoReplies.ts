@@ -7,6 +7,8 @@ export type DirectPhotoReply = {
   readonly text: string;
   readonly authoredCaption?: string;
   readonly submittedAt?: string;
+  /** A send may contain a group. Never reopen a saved bundle to infer its size. */
+  readonly photoCount?: number;
 };
 const photoId = /^photo-reply:[0-9a-f]{32}$/;
 export const ownedDirectPhotoSession = `SELECT s.id FROM conversation_artifact_sessions s
@@ -31,7 +33,8 @@ export function isDirectPhotoReplyText(value: unknown): value is string {
 export async function setupDirectPhotoReplies(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_direct_photo_replies (
     id TEXT NOT NULL PRIMARY KEY, session_id TEXT NOT NULL,
-    created_at TEXT NOT NULL, reply_text TEXT NOT NULL, authored_caption TEXT, submitted_at TEXT)`);
+    created_at TEXT NOT NULL, reply_text TEXT NOT NULL, authored_caption TEXT, submitted_at TEXT,
+    photo_count INTEGER)`);
   // An older reply cannot attest its user's caption; leave it NULL.
   const columns = await tx.execute(
     'PRAGMA table_info(conversation_direct_photo_replies)',
@@ -44,6 +47,11 @@ export async function setupDirectPhotoReplies(tx: SqlExecutor) {
   if (!columns.rows.some(column => column.name === 'submitted_at'))
     await tx.execute(
       'ALTER TABLE conversation_direct_photo_replies ADD COLUMN submitted_at TEXT',
+    );
+  // Older groups have an attachment event but no reliable image count.
+  if (!columns.rows.some(column => column.name === 'photo_count'))
+    await tx.execute(
+      'ALTER TABLE conversation_direct_photo_replies ADD COLUMN photo_count INTEGER',
     );
   await tx.execute(`CREATE INDEX IF NOT EXISTS conversation_direct_photo_replies_timeline
     ON conversation_direct_photo_replies (session_id, created_at DESC, id DESC)`);
@@ -74,7 +82,8 @@ export function createDirectPhotoReplyWriter(
     reply: DirectPhotoReply,
     current: () => boolean,
   ) => {
-    const { id, createdAt, text, authoredCaption, submittedAt } = reply;
+    const { id, createdAt, text, authoredCaption, submittedAt, photoCount } =
+      reply;
     const caption = isDirectPhotoReplyText(authoredCaption)
       ? authoredCaption
       : null;
@@ -82,6 +91,7 @@ export function createDirectPhotoReplyWriter(
       !photoId.test(id) ||
       !validDate(createdAt) ||
       (submittedAt !== undefined && !validDate(submittedAt)) ||
+      (photoCount !== undefined && ![1, 2, 3].includes(photoCount)) ||
       !isDirectPhotoReplyText(text)
     )
       throw new Error('Invalid photo reply.');
@@ -97,8 +107,8 @@ export function createDirectPhotoReplyWriter(
         // Put the owner predicate in the INSERT itself so an intervening same-connection
         // Hide/Delete cannot leave a newly inserted orphan after the purge trigger ran.
         const inserted = await tx.execute(
-          `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at)
-           SELECT ?, owner.id, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
+          `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at, photo_count)
+           SELECT ?, owner.id, ?, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
            WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)`,
           [
             id,
@@ -106,6 +116,7 @@ export function createDirectPhotoReplyWriter(
             text,
             caption,
             submittedAt ?? null,
+            photoCount ?? null,
             sessionId,
             version,
             id,
