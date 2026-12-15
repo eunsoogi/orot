@@ -1,3 +1,4 @@
+import { computedSummaryLimitations } from '../../diseaseHypotheses/computedSummaryLimitations';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
 
@@ -117,6 +118,16 @@ export function compactOwnedSummaryFacts(
     isSelectionPlan(plan) &&
     !!plan &&
     !Object.hasOwn(plan, 'records');
+  // Per-topic writers select existing values only; the merged run still owns
+  // the full coverage and source limitations used by final validation.
+  const scopedTopic =
+    input.resultPartition?.sourceKind === 'personal_record' &&
+    input.evidence.items.length === 1 &&
+    input.evidence.coverage.every(
+      row => !row.unavailable && !row.truncated && !row.gaps.length,
+    ) &&
+    !input.evidence.conflicts.length &&
+    !Object.hasOwn(schema.properties, 'documentSummaries');
   let compactRecordOnlyPlan = false;
   return messages.flatMap<LanguageModelMessage>(message => {
     const body = promptBody(message);
@@ -143,6 +154,7 @@ export function compactOwnedSummaryFacts(
         const i = values.findIndex(entry => JSON.stringify(entry) === key);
         return i === -1 ? values.push(value) - 1 : i;
       };
+      let scopedMeasurement = false;
       const records = body.records.map(record => {
         if (
           !object(record) ||
@@ -174,6 +186,8 @@ export function compactOwnedSummaryFacts(
           Object.hasOwn(source, 'doseHistory')
         )
           return record;
+        const perTopic = scopedTopic && source.topic === 'measurements';
+        if (perTopic) scopedMeasurement = true;
         projectedIds.add(record.evidenceId);
         const { effectiveTime, ...row } = record;
         delete row.sourceKind;
@@ -183,9 +197,10 @@ export function compactOwnedSummaryFacts(
           content: {
             ...compactProjectedFacts(source),
             periodIndex: index(periods, source.period),
-            limitationIndexes: source.limitations.map(value =>
-              index(limitations, value),
-            ),
+            limitationIndexes: (perTopic
+              ? computedSummaryLimitations(source)
+              : source.limitations
+            ).map(value => index(limitations, value)),
           },
         };
       });
@@ -200,11 +215,16 @@ export function compactOwnedSummaryFacts(
           JSON.stringify(input.evidence.coverage) &&
         projectedIds.size === records.length &&
         projectedIds.size === input.evidence.items.length;
+      const { coverage, ...factsBody } = body;
       return [
         {
           ...message,
           content: JSON.stringify({
-            ...body,
+            ...(scopedMeasurement &&
+            compactRecordOnlyPlan &&
+            coverage !== undefined
+              ? factsBody
+              : body),
             records,
             periods,
             limitations,

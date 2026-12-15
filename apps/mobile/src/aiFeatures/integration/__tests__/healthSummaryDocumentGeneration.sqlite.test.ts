@@ -48,9 +48,9 @@ test.each(providers)(
       modelMs,
     });
     const shown = sections(run.outcome);
-    // A wider staged read closes research explicitly after the document.
-    expect(run.modelCalls).toBe(provider === 'remote' ? 4 : 3);
-    expect(run.stages.finalAttempts).toBe(1);
+    // The legacy budget splits the same evidence into three typed writers.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 4 : 6);
+    expect(run.stages.finalAttempts).toBe(provider === 'remote' ? 1 : 3);
     expect(
       run.diagnostics.filter(item => item.includes(':validation:')),
     ).toEqual([]);
@@ -141,9 +141,9 @@ test.each(providers)(
       modelMs,
     });
     expect(sections(run.outcome).length).toBeGreaterThan(0);
-    // The wider bounded provider now closes research explicitly before its
-    // typed answer; there is still one health read and one retained result.
-    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 2);
+    // Each route reads once and explicitly closes research. At 4096 the two
+    // observed topics require separate typed writers; both retain one answer.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 4);
     expect(run.saved).toHaveLength(1);
   },
 );
@@ -237,7 +237,7 @@ test.each([true, false])(
       requestUnavailableMemory: !retired,
       reply: selections,
     });
-    expect(run.modelCalls).toBe(retired ? 3 : 1);
+    expect(run.modelCalls).toBe(retired ? 4 : 1);
     expect(run.outcome).toHaveProperty('failure');
     expect(run.saved).toHaveLength(0);
   },
