@@ -12,7 +12,7 @@ import {
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
@@ -28,7 +28,7 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,

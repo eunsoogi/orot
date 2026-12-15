@@ -10,7 +10,7 @@ import {
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,

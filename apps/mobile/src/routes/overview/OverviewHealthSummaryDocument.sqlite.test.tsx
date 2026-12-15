@@ -20,7 +20,7 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
 import {
   useOverviewHealthSummaryArtifact,

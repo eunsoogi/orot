@@ -16,7 +16,7 @@ import {
   setup,
   question,
   answer,
-} from './overviewHealthPatternAppStateFixtures';
+} from './testSupport/overviewHealthPatternAppStateFixtures';
 
 test.each(['same', 'mismatch', 'inaccessible', 'obsolete'] as const)(
   'withholds retained contents until a real native-adapter %s result on return without a loss event',

@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import {

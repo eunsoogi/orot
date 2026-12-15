@@ -25,7 +25,7 @@ import {
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,

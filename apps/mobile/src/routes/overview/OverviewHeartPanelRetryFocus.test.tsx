@@ -2,7 +2,7 @@ import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 
 test('busy readings never move focus away from the section heading', async () => {
   const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');

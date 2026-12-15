@@ -14,7 +14,7 @@ import { listRecentMaterial } from '../../generatedReports/catalog';
 import { refreshHold } from './testSupport/overviewRefreshHold';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import { selectConversationChoice } from '../../ragConversation/selectConversationChoice';
-import { latestSummarySaveStatus as savedStatus } from './overviewHealthSummaryFixture';
+import { latestSummarySaveStatus as savedStatus } from './testSupport/overviewHealthSummaryFixture';
 import { Mounted, setup } from './testSupport/summaryRecovery';
 jest.setTimeout(30000);
 const create = 'overview-artifact-health-summary-create';

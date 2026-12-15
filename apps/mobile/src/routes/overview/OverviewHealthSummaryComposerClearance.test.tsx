@@ -13,7 +13,7 @@ import { NavigationOcclusionContext } from '../../navigation/useNavigationConten
 import { ConversationComposer } from '../../ragConversation/ConversationComposer';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewConversationSurface } from './OverviewConversationSurface';

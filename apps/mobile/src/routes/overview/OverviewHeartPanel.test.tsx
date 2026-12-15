@@ -9,7 +9,7 @@ import {
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHeartRate';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { OverviewMetricChoice } from './metricSelection';
 
 jest.mock('./useOverviewMetrics');

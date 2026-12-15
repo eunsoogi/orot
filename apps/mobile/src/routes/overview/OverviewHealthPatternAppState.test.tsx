@@ -14,7 +14,7 @@ import {
   question,
   answer,
   output,
-} from './overviewHealthPatternAppStateFixtures';
+} from './testSupport/overviewHealthPatternAppStateFixtures';
 
 test('keeps a settled answer and question across app phases, without automatic reads or launches', async () => {
   const os = appStateHarness();

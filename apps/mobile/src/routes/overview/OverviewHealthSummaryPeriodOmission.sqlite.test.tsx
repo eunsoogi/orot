@@ -12,7 +12,7 @@ import type { TestInstance } from 'test-renderer';
 import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
@@ -24,7 +24,7 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 import {
   StartupOverviewReportInputs,

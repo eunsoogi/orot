@@ -10,7 +10,7 @@ import {
 } from './testSupport/savedReportDisplayScene';
 import { stockSender } from './testSupport/overviewPossibilityFixture';
 import { render, screen } from '@testing-library/react-native';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';

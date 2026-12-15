@@ -15,7 +15,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {

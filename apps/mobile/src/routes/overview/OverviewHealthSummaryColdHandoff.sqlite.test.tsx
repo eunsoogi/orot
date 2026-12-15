@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
 import { render, screen, waitFor } from '@testing-library/react-native';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { captureOverviewSummary } from '../../conversationTools/overviewSummaryReceipt';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';

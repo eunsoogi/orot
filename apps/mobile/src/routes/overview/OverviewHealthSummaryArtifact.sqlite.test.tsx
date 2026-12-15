@@ -19,7 +19,7 @@ import { protectedConversationCatalogRemoval } from '../../generatedReports/prot
 import {
   overviewAppHealthSummaryFixture,
   overviewHealthSummaryFixture,
-} from './overviewHealthSummaryFixture';
+} from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,

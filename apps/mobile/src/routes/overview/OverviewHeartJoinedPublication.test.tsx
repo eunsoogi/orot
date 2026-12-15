@@ -8,7 +8,7 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
-import { page } from '../../healthkit/commonObservations/testSyncSupport';
+import { page } from '../../healthkit/commonObservations/testSupport/sync';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,

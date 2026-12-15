@@ -22,7 +22,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { subscribeRecentMaterialChanges } from '../../storage/agentMemoryVisibilityEvents';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   createOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
