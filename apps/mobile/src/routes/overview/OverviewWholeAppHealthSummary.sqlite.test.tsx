@@ -109,7 +109,7 @@ test.each([
           aiFeatureServiceDependencies={dependencies}
         />,
       );
-    const pending = [];
+    const pending: Array<() => void | Promise<void>> = [];
     try {
       const live = await mount();
       pending.push(live.unmount);
