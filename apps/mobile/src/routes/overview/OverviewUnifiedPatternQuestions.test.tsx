@@ -30,7 +30,16 @@ test('other questions join the mounted catalog and the selected retained result 
     'same_civil_day',
     'earlier_vs_later_observed',
   )!;
-  const initial = HEALTH_PATTERN_CATALOG.slice(0, 3);
+  const initial = (
+    ['steps', 'workout-sessions', 'systolic-pressure'] as const
+  ).map(outcome =>
+    HEALTH_PATTERN_CATALOG.find(
+      plan =>
+        plan.exposure === 'asleep-duration' &&
+        plan.outcome === outcome &&
+        plan.alignment === 'following_civil_day',
+    )!,
+  );
   const all = [...initial, novel];
   const summary = {
     status: 'ready' as const,

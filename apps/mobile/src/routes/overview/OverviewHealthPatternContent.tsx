@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
+import { SectionGlassSelector } from '../../layout/SectionGlassSelector';
 import { appTypography } from '../../layout/appTypography';
 import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { t } from '../../i18n';
@@ -105,43 +106,45 @@ export function OverviewHealthPatternContent({
       testID="overview-health-pattern"
       focusKey={focusKey}
       metadata={
-        <Text style={appTypography.caption}>
-          {t('healthPatterns.period', { weeks })}
-        </Text>
+        windows.length <= 1 ? (
+          <Text style={appTypography.caption}>
+            {t('healthPatterns.period', { weeks })}
+          </Text>
+        ) : undefined
       }
     >
       {owned ? (
         <View style={reportReadingLayout.sections}>
+          {windows.length > 1 ? (
+            <SectionGlassSelector
+              options={windows.map(option => ({
+                id: `${option.weeks}`,
+                title: t('healthPatterns.period', { weeks: option.weeks }),
+              }))}
+              selected={`${weeks}`}
+              optionTestID={id => `health-pattern-period-${id}`}
+              glassTestID="health-pattern-period-selection-glass"
+              disabled={disabled}
+              onSelect={id => {
+                const next = windows.find(option => `${option.weeks}` === id);
+                if (
+                  next &&
+                  next.weeks !== weeks &&
+                  !disabled &&
+                  owner.windows.includes(next) &&
+                  owner.ownsData() &&
+                  owner.canAct()
+                ) {
+                  // Retire old presses before the next period is rendered.
+                  selectedWindow.current = undefined;
+                  setWeeks(next.weeks);
+                }
+              }}
+            />
+          ) : null}
           <Text accessibilityRole="header" style={appTypography.headline}>
             {t('healthPatterns.questions')}
           </Text>
-          {windows.length > 1 ? (
-            <View style={reportReadingLayout.sections}>
-              {windows.map(option => (
-                <AppButton
-                  key={option.weeks}
-                  title={t('healthPatterns.period', { weeks: option.weeks })}
-                  variant="neutral"
-                  disabled={disabled}
-                  accessibilityState={{
-                    selected: weeks === option.weeks,
-                    disabled,
-                  }}
-                  onPress={() => {
-                    if (
-                      option.weeks !== weeks &&
-                      !disabled &&
-                      owner.ownsData() &&
-                      owner.canAct()
-                    ) {
-                      selectedWindow.current = undefined;
-                      setWeeks(option.weeks);
-                    }
-                  }}
-                />
-              ))}
-            </View>
-          ) : null}
           {window?.questions.length ? (
             window.questions.map((selected, index) => (
               <AppButton
