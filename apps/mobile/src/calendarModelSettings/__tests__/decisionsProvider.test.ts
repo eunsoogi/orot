@@ -2,7 +2,7 @@ import { classifyCalendarEvents } from '../../medicalAppointments/classification
 import {
   input,
   event,
-} from '../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import { NativeModules } from 'react-native';
 import { createCalendarDecisionsOption } from '../decisionsProvider';
 import { createAppointmentClassificationTask } from '../../medicalAppointments/classificationTask';
