@@ -1,5 +1,6 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { loadOverviewMetricSelection } from '../overview/metricSelection';
 
@@ -28,8 +29,8 @@ export async function verifyMeasuredMetricDrop(
     openEditor: () => Promise<void>;
   }>,
 ) {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   const records = createRecordRepository(f.database);
   const { mounted, openEditor } = await mountOverview(records);
   try {

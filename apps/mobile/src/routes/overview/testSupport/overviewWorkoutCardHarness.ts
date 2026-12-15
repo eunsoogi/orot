@@ -1,10 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { NativeModules } from 'react-native';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   openLocalAgentMemoryDatabase,
@@ -62,7 +59,7 @@ export async function setup(
   useCanonicalFacade = false,
 ) {
   const { database, close } = adapter;
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const guarded = guardedNativeDatabase(database);
   const repository = createRecordRepository(guarded);
   const first = fixture(one, 1);
