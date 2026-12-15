@@ -1,4 +1,6 @@
 import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { protectedDatabaseOwnerIdentity } from '../../storage/protectedReadLease';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { act, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -211,3 +213,32 @@ test.each([true, false])(
     }
   },
 );
+
+test('a catalog withdrawal from a different database cannot retire a same-ID summary', async () => {
+  const app = captureDisplayTransitions();
+  const other = await fixture(replacementText);
+  const m = await mountedSavedReport();
+  try {
+    const read = jest.spyOn(m.f.reader, 'read');
+    const shown = m.ui.getByText(original);
+    const owner = protectedDatabaseOwnerIdentity(other.protectedDatabase);
+    expect(owner).toBeDefined();
+    expect(other.row.id).toBe(m.f.row.id);
+    await act(async () => app.move('background'));
+    await act(async () =>
+      notifyLocalSourceDeleted('local', undefined, {
+        databaseOwner: owner,
+        catalogRemoval: true,
+        summaryIds: new Set([other.row.id]),
+      }),
+    );
+    expect(m.ui.getByText(original)).toBe(shown);
+    await act(async () => app.move('active'));
+    expect(m.ui.getByText(original)).toBe(shown);
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    await m.close();
+    other.close();
+    app.restore();
+  }
+});

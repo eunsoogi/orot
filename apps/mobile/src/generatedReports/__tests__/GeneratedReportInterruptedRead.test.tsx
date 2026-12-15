@@ -11,7 +11,10 @@ import {
   captureDisplayTransitions,
   exerciseDisplayTransitions,
 } from '../../../test-support/displayTransitions';
-import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
@@ -87,6 +90,84 @@ test.each(['list', 'embedded', 'detail'] as const)(
       await act(async () => notifyLocalDataCleared());
       expect(screen.queryByText(article)).toBeNull();
       expect(screen.queryByTestId(item)).toBeNull();
+    } finally {
+      await view.unmount();
+      native.restore();
+      app.restore();
+    }
+  },
+);
+
+test.each(['visit', 'conversation'] as const)(
+  'a committed %s withdrawal retires only the exact displayed body even under lock',
+  async origin => {
+    const app = captureDisplayTransitions();
+    const native = installOverviewNativeSceneFixture();
+    const visit = origin === 'visit';
+    const selection: GeneratedReportRow = visit
+      ? {
+          ...row,
+          origin,
+          id: 'appointment',
+          key: 'visit:appointment',
+          kind: 'visit_questions',
+        }
+      : row;
+    const question = {
+      id: 'question-2',
+      questionText: article,
+      rationale: 'Synthetic reason',
+      priority: 'routine',
+    };
+    const read = jest
+      .fn()
+      .mockResolvedValue(
+        visit
+          ? {
+              paragraphs: [],
+              visitQuestions: [
+                { ...question, id: 'question-1', questionText: 'Other text' },
+                question,
+              ],
+            }
+          : { paragraphs: [article] },
+      );
+    const open = jest
+      .mocked(openGeneratedReportReader)
+      .mockClear()
+      .mockResolvedValue({
+        list: jest.fn(),
+        read,
+        readBookmarkedDiseasePossibilities: jest.fn(),
+      });
+    const view = await render(
+      <NavigationMotionContext.Provider value>
+        <GeneratedReportDetailDestination active row={selection} />
+      </NavigationMotionContext.Provider>,
+    );
+    const deleted = (id: string) =>
+      notifyLocalSourceDeleted('local', undefined, {
+        catalogRemoval: true,
+        artifactIds: new Set(),
+        summaryIds: new Set(),
+        scopedDerivedDeletion: visit
+          ? { visitQuestionIds: new Set([id]) }
+          : { invalidatedArtifactIds: new Set([id]) },
+      });
+    try {
+      const shown = await screen.findByText(article);
+      await act(async () => app.move('background'));
+      await act(async () => app.lock());
+      await act(async () => deleted(visit ? selection.id : 'another'));
+      expect(screen.getByText(article)).toBe(shown);
+      await act(async () => deleted(visit ? question.id : selection.id));
+      expect(screen.queryByText(article)).toBeNull();
+      expect(screen.getByText(copy.unavailable)).toBeVisible();
+      await act(async () => app.move('active'));
+      await act(async () => app.unlock());
+      expect(screen.queryByText(article)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
       native.restore();

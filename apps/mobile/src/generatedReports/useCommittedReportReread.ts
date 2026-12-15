@@ -7,6 +7,7 @@ import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibility
 import type { GeneratedReportDetailPresentationState } from './GeneratedReportDetailPresentation';
 import type { RefreshSelection } from './refreshOwnedGeneratedReport';
 import type { GeneratedReportRow } from './types';
+import { reportDatabaseOwner } from './retainedReportTap';
 
 /** A displayed report is not rechecked on every database write. Source
  * deletions and data clears reach it through useRetainedRouteDataAccess. A
@@ -113,9 +114,24 @@ export function useCommittedReportReread({
     // Exact deletion receipts are authoritative even while reading is
     // suspended. An unscoped change still needs the ordinary in-place read.
     const removed = sourceDeletionDetailsInDispatch();
+    const owner = removed?.databaseOwner && reportDatabaseOwner(row);
+    if (owner && owner !== removed?.databaseOwner) return;
+    const scoped = removed?.scopedDerivedDeletion;
+    const shown = stateRef.current;
     if (
       (row.origin === 'summary' && removed?.summaryIds?.has(row.id)) ||
-      (row.origin === 'conversation' && removed?.artifactIds?.has(row.id))
+      (row.origin === 'conversation' &&
+        (removed?.artifactIds?.has(row.id) ||
+          scoped?.invalidatedArtifactIds?.has(row.id))) ||
+      // The catalog row identifies an appointment. Only its displayed
+      // questions identify the members of a deleted group. A review edit
+      // can name rewritten members too, so let that update refresh in place.
+      (row.origin === 'visit' &&
+        removed?.catalogRemoval &&
+        shown.status === 'ready' &&
+        shown.detail.visitQuestions?.some(question =>
+          scoped?.visitQuestionIds?.has(question.id),
+        ))
     ) {
       pending.current = false;
       restart.current = false;
