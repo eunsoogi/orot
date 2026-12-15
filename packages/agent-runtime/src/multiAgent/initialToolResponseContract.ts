@@ -11,6 +11,8 @@ export interface InitialToolResponseContract {
   requiredEvidenceLookupMessages?(input: {
     readonly request: string;
     readonly context?: JsonValue;
+    /** Only the reads actually offered after scope and budget checks. */
+    readonly toolNames?: readonly string[];
   }): readonly LanguageModelMessage[];
   /** Optional content-free reply on the first validated native tool selection, never final output. */
   initialToolResponse?(text: string, request?: string): string | undefined;

@@ -81,6 +81,7 @@ function lookupOnly<TResult>(
   const messages = context.options.task.requiredEvidenceLookupMessages?.({
     request: input.request,
     context: input.context,
+    toolNames: offered.tools?.map(({ name }) => name) ?? [],
   });
   if (!messages?.length) return;
   // Reuse the existing dispatcher: consent and replay checks see the exact new

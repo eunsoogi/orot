@@ -19,9 +19,7 @@ test.each([undefined, 'conversation'] as const)(
     const onTaskStreamEvent = jest.fn();
     const result = await runMultiAgentWorkflow(
       { ...run, task },
-      {
-        onTaskStreamEvent,
-      },
+      { onTaskStreamEvent },
     );
     expect(events).toEqual(['kind', 'cancel', 'required']);
     expect(JSON.stringify(onTaskStreamEvent.mock.calls)).not.toContain(
@@ -77,9 +75,7 @@ test.each(['conversation', 'direct'] as const)(
     });
     expect(search).toHaveBeenCalledTimes(reads);
     expect(requests).toHaveLength(reads + 1);
-    expect(requests.some(request => request.toolChoice === 'required')).toBe(
-      false,
-    );
+    expect(requests.find(r => r.toolChoice === 'required')).toBeUndefined();
     expect(events).toEqual(reads ? [] : ['kind', 'answer']);
   },
 );
@@ -161,6 +157,19 @@ test('fresh ordinary routes select replayable versions without rewriting saved p
     expect(restoreConversationTask(current)).toBe(current);
     expect(previous.requiredEvidenceLookupMessages).toBeUndefined();
   }
+});
+
+test('scopes the health overview fallback to the actual read contract', () => {
+  const { run, question: request } = setup();
+  const lookup = run.task.requiredEvidenceLookupMessages!;
+  const hint = (...toolNames: string[]) =>
+    JSON.stringify(lookup({ request, toolNames }));
+  const health = 'local-health-context';
+  const overview = 'view=health_overview';
+  expect(hint(health)).toContain(health);
+  expect(hint(health)).not.toContain(overview);
+  expect(hint(health, 'local-personal-records')).toContain(overview);
+  expect(hint('search_records')).not.toContain(health);
 });
 
 test('only a closed grounded value in the result envelope selects a read', () => {
