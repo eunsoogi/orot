@@ -3,6 +3,8 @@ import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/ta
 import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { toolsFor } from '../featureServiceExecution';
 import * as persistence from '../symptomSummaryPersistence';
 import {
   apple,
@@ -58,11 +60,20 @@ test('selects a factual-summary contract only for the explicit summary action an
   ).toContain('external_medical');
   await services.generateDiseaseHypotheses();
   expect(diseaseRunner.mock.calls[1]).toHaveLength(5);
+  const sharedPersonal = toolsFor(
+    undefined,
+    source.data,
+    new LocalEvidenceReferenceRegistry(),
+    6,
+    true,
+    'rag',
+  ).find(tool => tool.id === 'local-personal-records');
+  expect(sharedPersonal).toBeDefined();
   expect(
     diseaseRunner.mock.calls[1]?.[0].tools.find(
       tool => tool.id === 'local-personal-records',
     )?.inputSchema,
-  ).not.toHaveProperty('properties.view');
+  ).toEqual(sharedPersonal?.inputSchema);
 });
 
 test('routes both accepted symptom actions through the same durable save boundary', async () => {
