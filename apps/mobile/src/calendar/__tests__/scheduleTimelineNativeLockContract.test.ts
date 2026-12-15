@@ -29,17 +29,27 @@ test('the schedule timeline view has no protected-data lock retirement', () => {
 });
 
 test('a displayed medical document thumbnail survives lock and key-window loss', () => {
-  const thumbnail =
-    native('OrotMobile/MedicalDocumentThumbnailView.swift') +
-    native('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
-  expect(thumbnail).not.toMatch(/isProtectedDataAvailable/);
-  expect(thumbnail).not.toMatch(/protectedDataWillBecomeUnavailable/);
-  expect(thumbnail).not.toMatch(/didResignKeyNotification/);
-  // Scene disconnect and window replacement remain permanent losses.
-  expect(thumbnail).toMatch(/UIScene\.didDisconnectNotification/);
-  expect(thumbnail).toMatch(/ConversationNativeSceneOwnership\.windowReplaced/);
-  // A real file replacement still retires the displayed image.
-  expect(thumbnail).toMatch(/observeRetirement/);
+  const view = native('OrotMobile/MedicalDocumentThumbnailView.swift');
+  const port = native('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
+  expect(view + port).not.toMatch(/didResignKeyNotification/);
+  // Lock withdraws only pending work; the exact already-painted row keeps its image.
+  expect(port).toMatch(
+    /protectedDataWillBecomeUnavailableNotification, lostRead/,
+  );
+  const cancel = view.slice(
+    view.indexOf('private func cancelUnpaintedThumbnail()'),
+    view.indexOf('private func observeViewport()'),
+  );
+  expect(cancel).toMatch(
+    /guard displayed == nil, work != nil else \{ return \}/,
+  );
+  expect(cancel).toMatch(/demand\?\.retire\(\)/);
+  expect(cancel).not.toMatch(/displayed = nil|view\.image|retireOwner/);
+  // Pending native file opens cannot read during lock; terminal source loss still clears.
+  expect(port).toMatch(/isProtectedDataAvailable && source\.current\(\)/);
+  expect(port).toMatch(/UIScene\.didDisconnectNotification/);
+  expect(port).toMatch(/ConversationNativeSceneOwnership\.windowReplaced/);
+  expect(view).toMatch(/observeRetirement[\s\S]*?retireOwner\(\)\s*retire\(\)/);
 });
 
 test('opening a prepared schedule detail is not refused by app protection', () => {
@@ -74,13 +84,18 @@ test('a first thumbnail read cancelled by deactivation is retried', () => {
   const port = native('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
   const view = native('OrotMobile/MedicalDocumentThumbnailView.swift');
   expect(port).toMatch(/case interrupted/);
-  expect(port).toMatch(/guard let thumbnail else \{ return \.failed \}/);
+  expect(port).toMatch(/guard let value else \{ return \.failed \}/);
+  expect(view).toMatch(
+    /presentationPhaseChanged[\s\S]*?cancelUnpaintedThumbnail\(\)/,
+  );
   expect(view).toMatch(/case \.interrupted:[\s\S]*?attempted = false/);
   // A late interrupted reply after activation retries at once.
   expect(view).toMatch(
     /case \.interrupted:[\s\S]*?attempted = false\s*evaluate\(\)\s*return/,
   );
-  expect(view).toMatch(/case \.failed:\s*return/);
+  expect(view).toMatch(
+    /case \.failed:\s*onPreviewState\?\(\["available": false\]\)\s*return/,
+  );
 });
 
 test('an automatic schedule return asks no permission sample', () => {

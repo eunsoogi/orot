@@ -24,4 +24,8 @@ export const medicalDocumentOriginalPhotoKo = {
   'medicalDocument.source.original.zoomIn': '원본 사진 확대',
   'medicalDocument.source.original.zoomOut': '원본 사진 축소',
   'medicalDocument.source.original.zoomReset': '원본 사진 확대 초기화',
+  'medicalDocument.originalFile.open': '원본 파일 열기',
+  'medicalDocument.originalFile.unavailable': '원본 파일을 미리 볼 수 없어요.',
+  'medicalDocument.originalFile.unsupported':
+    '미리보기를 지원하지 않는 파일 형식이에요.',
 };
