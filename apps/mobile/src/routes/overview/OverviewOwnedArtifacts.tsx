@@ -32,7 +32,6 @@ import { useConversationSessions } from '../../ragConversation/ConversationSessi
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyShell } from './dailyShellRegistration';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
-
 const OverviewOwnedTemplates = createContext<{
   daily?: ReactElement;
   summary?: ReactElement;
@@ -40,7 +39,6 @@ const OverviewOwnedTemplates = createContext<{
 }>({});
 export const useOverviewOwnedTemplates = () =>
   useContext(OverviewOwnedTemplates);
-
 type VisitContext = Omit<OverviewVisitQuestionsOwner, 'appointment' | 'theme'>;
 const OverviewVisitOwner = createContext<VisitContext | undefined>(undefined);
 
@@ -50,7 +48,6 @@ type VisitOutlet = {
   readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
   readonly render: (visit?: ReactElement) => ReactElement;
 };
-
 /** The widget is owned by the live dashboard, and its exact appointment is owned by the existing route. */
 export function OverviewVisitArtifactBoundary(props: VisitOutlet) {
   const owner = useContext(OverviewVisitOwner);
@@ -181,10 +178,13 @@ export function OverviewOwnedArtifacts({
     openReportAnalysis,
   );
   const visitOwner = { ...reportOwner, store, services, onOpenSource, prepare };
+  const patternFinder = Boolean(
+    openReportAnalysis && services.healthPatternRoute,
+  );
   const checkSources =
     active &&
     runtimeActive &&
-    (health.summaryReceipt === 'verified-empty' ||
+    ((!patternFinder && health.summaryReceipt === 'verified-empty') ||
       health.possibilityReceipt === 'verified-empty');
   return (
     <OverviewOwnedTemplates.Provider
@@ -193,6 +193,7 @@ export function OverviewOwnedArtifacts({
         summary: dedicatedReportAnalysis ? (
           <OverviewReportLauncher
             kind="health-summary"
+            patternFinder={patternFinder}
             startupPreview={Boolean(stagedSummary)}
             summarySaved={
               (useStagedSummary && startup.summarySaved) || health.summarySaved

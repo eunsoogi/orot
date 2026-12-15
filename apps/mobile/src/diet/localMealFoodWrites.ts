@@ -71,7 +71,14 @@ export async function saveMealFood(
         throw new Error('The selected menu cannot be linked to a food.');
       // Choice supplies only the source serving and nutrition; amount and
       // sharing belong to the saved row, rather than to the search result.
-      const { name, nameSource, portion, sharePeople, shareTotal } = previous;
+      const {
+        name,
+        nameSource,
+        portion,
+        sharePeople,
+        shareTotal,
+        enteredQuantity,
+      } = previous;
       snapshot = {
         ...snapshot,
         name,
@@ -79,6 +86,7 @@ export async function saveMealFood(
         portion,
         sharePeople,
         shareTotal,
+        ...(enteredQuantity ? { enteredQuantity } : {}),
       };
     }
     const now = new Date().toISOString();

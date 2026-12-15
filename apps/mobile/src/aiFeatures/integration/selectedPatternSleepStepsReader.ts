@@ -1,0 +1,123 @@
+import type { SqlDatabase } from '@orot/storage';
+import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
+import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
+import {
+  pairedBeforeBedStepDays,
+  pairedSleepStepDays,
+  selectedSleepStepsMetric,
+  selectedStepsSleepMetric,
+} from '../../healthEvidence/healthContext/healthPatternSleepStepsCohort';
+import {
+  projectSelectedPatternSleepOperand,
+  readSelectedPatternSleepOperand,
+} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
+import {
+  healthContextDays,
+  validateHealthContextWindow,
+} from '../../healthEvidence/healthContext/window';
+import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
+import {
+  readProtectedPatternSnapshot,
+  type ProtectedPatternOwner,
+} from './protectedPatternReadSnapshot';
+import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
+
+const nonComparable = { status: 'non-comparable' } as const;
+
+/** Run only a selected canonical Steps and sleep comparison on the
+ * original protected snapshot. Cohort proof precedes contributor lookups. */
+export function createSelectedPatternSleepStepsReader(
+  database: SqlDatabase,
+  owner: ProtectedPatternOwner,
+): HealthPatternQuestionOwner['readSelectedSeries'] {
+  return async (plan, scope, input) => {
+    const beforeBed = selectedStepsSleepMetric(plan);
+    const metric = beforeBed ?? selectedSleepStepsMetric(plan);
+    const window = scope.window;
+    const { from, to } = validateHealthContextWindow(window);
+    if (
+      !metric ||
+      to - from > 57 * 86_400_000 ||
+      window.doseHistory ||
+      window.typedHeartRateCategory
+    )
+      return nonComparable;
+    const days = healthContextDays(window);
+    const snapshot = await readProtectedPatternSnapshot(
+      database,
+      owner,
+      input,
+      async (tx, current) => {
+        const episodes = await readHealthPatternSleepEpisodes(tx, days, window);
+        if (!current() || !episodes.length) return;
+        const steps = await readHealthPatternStepMembership(
+          tx,
+          days,
+          window.dataAvailableThrough,
+        );
+        if (!current()) return;
+        const pairs = beforeBed
+          ? pairedBeforeBedStepDays(episodes, steps)
+          : pairedSleepStepDays(episodes, steps, metric);
+        if (pairs.length < plan.minimumComparablePairs) return;
+        const dates = new Set(pairs.map(p => p.episode.wakeDate));
+        const stepDates = beforeBed
+          ? new Set(pairs.map(p => p.episode.bedtimeDate))
+          : dates;
+        const sleep = await readSelectedPatternSleepOperand(
+          tx,
+          scope,
+          metric,
+          dates,
+          input.signal,
+        );
+        if (!sleep || !current() || sleep.episodes.length !== dates.size)
+          return;
+        const observed = await readSelectedPatternStepOperand(
+          tx,
+          scope,
+          stepDates,
+          input.signal,
+        );
+        return current() && observed?.days.length === stepDates.size
+          ? { sleep, observed }
+          : undefined;
+      },
+    );
+    if (snapshot.status !== 'ready') return snapshot;
+    const { sleep, observed } = snapshot.value;
+    const evidence = buildSelectedPatternRegistry(
+      database,
+      [...sleep.records, ...observed.records],
+      input.signal,
+    );
+    if (!evidence) return nonComparable;
+    if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
+      return { status: 'denied' };
+    const sleepSeries = projectSelectedPatternSleepOperand(
+      sleep,
+      scope,
+      evidence.references,
+    );
+    const stepsSeries = projectSelectedPatternStepEvidence(
+      database,
+      observed,
+      scope,
+      evidence.registry,
+      evidence.references,
+      snapshot,
+      Boolean(beforeBed),
+    );
+    if (!sleepSeries || !stepsSeries) return nonComparable;
+    return {
+      status: 'ready',
+      registry: evidence.registry,
+      reproveSourceOwner: snapshot.reproveSourceOwner,
+      reproveScope: snapshot.reproveScope,
+      exposure: beforeBed ? stepsSeries : sleepSeries,
+      outcome: beforeBed ? sleepSeries : stepsSeries,
+    };
+  };
+}

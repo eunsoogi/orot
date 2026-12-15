@@ -8,6 +8,8 @@ export const backupKo = {
   'backup.pageTitle': '백업과 복구',
   'backup.pageDescription':
     '오롯 기록을 이 iPhone에서 암호화한 뒤 내 iCloud에 보관해요.',
+  'backup.appDeletionRisk':
+    '오롯을 삭제하면 이 iPhone에 저장된 기록과 녹음이 지워져요. 삭제하기 전에 마지막 오롯 백업을 확인해 주세요.',
   'backup.scope': '건강 기록, 녹음, 의료 문서, 식단 사진이 백업돼요.',
   'backup.deletedRetention':
     '이 iPhone에서 지운 기록과 사진은 백업에 최대 4주 동안 남아요. 바로 지우려면 백업 목록에서 백업을 삭제해 주세요.',

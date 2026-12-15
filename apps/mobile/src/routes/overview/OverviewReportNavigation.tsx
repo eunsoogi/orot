@@ -76,6 +76,7 @@ const titleKeys = {
 
 export function OverviewReportLauncher({
   kind,
+  patternFinder = false,
   savedDate,
   summarySaved,
   receipt,
@@ -83,6 +84,7 @@ export function OverviewReportLauncher({
   onOpen,
 }: {
   readonly kind: OverviewReportKind;
+  readonly patternFinder?: boolean;
   readonly savedDate?: string;
   readonly summarySaved?: ReturnType<typeof savedHealthSummaryLauncher>;
   readonly receipt?: StartupOverviewCommittedGroup;
@@ -93,18 +95,22 @@ export function OverviewReportLauncher({
     kind === 'possibilities' ? 'possibility' : 'healthSummary',
     receipt,
   );
-  const title = t(titleKeys[kind]);
-  const storedAt = summarySaved?.createdAt ?? savedDate;
+  // Only the live Pattern Finder replaces the launcher; saved Health Summaries retain their own dates and titles.
+  const pattern = kind === 'health-summary' && patternFinder;
+  const title = t(pattern ? 'healthPatterns.title' : titleKeys[kind]);
+  const storedAt = pattern ? undefined : (summarySaved?.createdAt ?? savedDate);
   const date = generatedMaterialDate(storedAt);
   const sourceEligibility = useContext(OverviewAllHistoryEligibility);
   // An unknown/failed archive is not empty, and saved reports stay open.
   const needsRecords =
+    !pattern &&
     !date &&
     receipt === 'verified-empty' &&
     sourceEligibility === 'verified-empty';
-  const period = summarySaved?.recentSevenDays
-    ? t('overview.analysis.sevenDays')
-    : undefined;
+  const period =
+    !pattern && summarySaved?.recentSevenDays
+      ? t('overview.analysis.sevenDays')
+      : undefined;
   const saved = date
     ? t('overview.analysis.savedReportDate', { date })
     : undefined;

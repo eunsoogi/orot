@@ -15,7 +15,7 @@ const advertisedWindow = 8192;
 const legacy = createVisitQuestionTaskResponder();
 const bounded = withCompactVisitQuestionPrompt(
   legacy,
-  visitTaskBudget({ contextWindowTokens: advertisedWindow }, advertisedWindow),
+  visitTaskBudget({ contextWindowTokens: advertisedWindow }),
   advertisedWindow,
 );
 

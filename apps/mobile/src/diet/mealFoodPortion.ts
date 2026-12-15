@@ -1,6 +1,7 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 
 type Portion = Pick<MealMenuItem, 'portion' | 'sharePeople' | 'shareTotal'>;
+type EnteredQuantity = NonNullable<MealMenuItem['enteredQuantity']>;
 type ServingUnit = NonNullable<MealMenuItem['servingUnit']>;
 
 /** A direct portion edit replaces any previous shared calculation. */
@@ -96,19 +97,56 @@ function asServings(item: MealMenuItem, draft: MealFoodAmountDraft) {
   return draft.unit === 'servings' ? quantity : quantity / item.servingAmount!;
 }
 
+/** Start with the user's explicit total and unit, never infer it for legacy rows. */
+export function initialMealFoodAmount(item: MealMenuItem): MealFoodAmountDraft {
+  const stored = item.enteredQuantity;
+  return stored
+    ? { text: String(stored.value), unit: stored.unit }
+    : {
+        text: String(
+          item.sharePeople && item.sharePeople > 1
+            ? (item.shareTotal ?? item.portion)
+            : item.portion,
+        ),
+        unit: 'servings',
+      };
+}
+
+/** After editing the food basis, keep a recorded mass/volume read-only until
+ * the user selects a new supported unit. Do not convert between dimensions. */
+export function startSupportedMealFoodUnit(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+): MealFoodAmountDraft | undefined {
+  if (mealFoodAmountUnits(item).includes(draft.unit) || unit === draft.unit)
+    return;
+  if (unit !== 'servings') return { text: '', unit };
+  return initialMealFoodAmount({ ...item, enteredQuantity: undefined });
+}
+
+/** A unit change saves the exact equivalent, not the rounded input display. */
+function quantityInUnit(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+) {
+  if (draft.unit === unit) return positiveDecimal(draft.text);
+  const servings = asServings(item, draft);
+  if (servings === null || !mealFoodAmountUnits(item).includes(unit))
+    return null;
+  const value = unit === 'servings' ? servings : servings * item.servingAmount!;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 export function displayMealFoodAmount(
   item: MealMenuItem,
   draft: MealFoodAmountDraft,
   unit: MealFoodAmountUnit,
 ) {
   if (draft.unit === unit) return draft.text;
-  const servings = asServings(item, draft);
-  if (servings === null || !mealFoodAmountUnits(item).includes(unit)) return '';
-  const equivalent =
-    unit === 'servings' ? servings : servings * item.servingAmount!;
-  if (!Number.isFinite(equivalent)) return '';
-  // Only display is rounded: changing unit never mutates the typed basis.
-  return String(Number(equivalent.toPrecision(8)));
+  const equivalent = quantityInUnit(item, draft, unit);
+  return equivalent === null ? '' : String(Number(equivalent.toPrecision(8)));
 }
 
 export function calculateMealFoodAmount(
@@ -123,6 +161,51 @@ export function calculateMealFoodAmount(
   return draft.unit === 'servings'
     ? directMealPortion(quantity)
     : directMealPortion(Math.round(quantity * 100) / 100);
+}
+
+/** A historical personal amount can differ from the amount the group shared. */
+export function hasLegacyMealShareMismatch(item: MealMenuItem): boolean {
+  return (
+    item.sharePeople !== null &&
+    item.sharePeople > 1 &&
+    item.shareTotal !== null &&
+    Math.abs(
+      Math.round((item.shareTotal / item.sharePeople) * 100) / 100 -
+        item.portion,
+    ) >= 1e-6
+  );
+}
+
+/** Preserve untouched storage; only a real amount edit or unit choice adds metadata. */
+export function selectMealFoodAmount(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+  people: number | null,
+  edited: boolean,
+): MealMenuItem | null {
+  const selected = unit !== (item.enteredQuantity?.unit ?? 'servings');
+  // Choosing another unit from an exact physical amount deliberately applies
+  // the current same-dimension serving basis. Merely reopening preserves the old tuple.
+  const rebaseMeasured =
+    selected &&
+    !hasLegacyMealShareMismatch(item) &&
+    item.enteredQuantity !== undefined &&
+    item.enteredQuantity.unit !== 'servings' &&
+    item.enteredQuantity.unit === item.servingUnit;
+  const recalculate =
+    edited || rebaseMeasured || (item.sharePeople === null && people !== null);
+  const next = recalculate
+    ? calculateMealFoodAmount(item, draft, people)
+    : item;
+  if (!next) return null;
+  if (!edited && !selected) return { ...item, ...next };
+  const value = quantityInUnit(item, draft, unit);
+  if (value === null) return null;
+  if (!edited && !item.enteredQuantity && hasLegacyMealShareMismatch(item))
+    return item;
+  const enteredQuantity: EnteredQuantity = { value, unit };
+  return { ...item, ...next, enteredQuantity };
 }
 
 /** Keep standard volume or mass choices when all four can be saved. Otherwise

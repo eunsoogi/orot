@@ -86,6 +86,9 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Only committed turns may be used as durable conversation history. */
   readonly retainedTurnId?: string;
   readonly toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
+  /** Display-only compared values from an exact completed archived turn. */
+  readonly healthPatternResult?: true;
+  readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly healthSummary?: import('./healthSummary').HealthSummaryResult | null;
   readonly healthSummaryRetryFailed?: boolean;
   readonly retryHealthSummary?: () => Promise<

@@ -24,6 +24,7 @@ export type ConversationSelectedFileOutcome =
         | 'unsupported_format'
         | 'size_exceeded'
         | 'refused'
+        | 'route_changed'
         | 'cancelled'
         | 'unavailable';
     };
@@ -41,6 +42,11 @@ export function createConversationSelectedFileSend(input: {
   readonly prompt: string;
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
+  /** Caller's live recipient and model witness (settings selection store), kept
+   * apart from ownership so a route change is reported, not silently cancelled. */
+  readonly isRouteCurrent?: () => boolean;
+  /** Settings consent must hold, but is not ownership: a saved model lapses both. */
+  readonly isConsentCurrent?: () => boolean;
   readonly readVerifiedOriginal: () => Promise<SelectedApiDocument | null>;
   readonly subscribeInvalidation: (listener: () => void) => () => void;
   readonly confirm: (
@@ -55,6 +61,8 @@ export function createConversationSelectedFileSend(input: {
     byteCount,
     signal: ownerSignal,
     isCurrent,
+    isRouteCurrent = () => true,
+    isConsentCurrent = () => true,
     readVerifiedOriginal,
     subscribeInvalidation,
     confirm,
@@ -78,6 +86,33 @@ export function createConversationSelectedFileSend(input: {
       privacyBoundary: selected.option.privacyBoundary,
     }) &&
     Boolean(selected.option.displayName.trim());
+  // Approval covers this exact route; re-read the live fields before each use.
+  const availabilityOf = () => {
+    const value: unknown = selected.option.availability;
+    return typeof value === 'object' && value
+      ? (value as { status?: unknown }).status
+      : value;
+  };
+  const route = Object.freeze({
+    option: selected.option,
+    selection: selected.selection,
+    providerId: selected.selection.providerId,
+    selectedModelId: selected.selection.modelId,
+    availability: availabilityOf(),
+  });
+  const routeOwned = () =>
+    selected.provider === provider &&
+    selected.modelId === modelId &&
+    selected.recipient === recipient &&
+    selected.selection === route.selection &&
+    selected.selection.providerId === route.providerId &&
+    selected.selection.modelId === route.selectedModelId &&
+    selected.option === route.option &&
+    selected.option.provider === provider &&
+    selected.option.modelId === modelId &&
+    availabilityOf() === route.availability &&
+    directFilePort(provider) === port &&
+    isRouteCurrent();
 
   let consumed = false;
   return async () => {
@@ -88,11 +123,35 @@ export function createConversationSelectedFileSend(input: {
     const stop = () => controller.abort();
     const current = () => {
       try {
-        return !signal.aborted && !ownerSignal.aborted && isCurrent();
+        return (
+          !signal.aborted &&
+          !ownerSignal.aborted &&
+          isCurrent() &&
+          isRouteCurrent() &&
+          isConsentCurrent()
+        );
       } catch {
         return false;
       }
     };
+    // The composer still owns this send, but the approved route moved. A user
+    // cancel, replaced turn or unmount clears ownership and stays silent.
+    const routeLost = () => {
+      try {
+        return !ownerSignal.aborted && isCurrent() && !routeOwned();
+      } catch {
+        return false;
+      }
+    };
+    // Once consumption starts the original is gone, so a moved route is unavailable.
+    let reading = false;
+    const stopped = (): ConversationSelectedFileOutcome => ({
+      status: !routeLost()
+        ? 'cancelled'
+        : reading
+          ? 'unavailable'
+          : 'route_changed',
+    });
     let unsubscribe: (() => void) | undefined;
     ownerSignal.addEventListener('abort', stop, { once: true });
     try {
@@ -143,10 +202,13 @@ export function createConversationSelectedFileSend(input: {
       } finally {
         signal.removeEventListener('abort', cancel);
       }
-      if (!current()) return { status: 'cancelled' };
+      if (!current()) return stopped();
       if (!approved) return { status: 'refused' };
+      if (!routeOwned()) return { status: 'route_changed' };
+      reading = true;
       const document = await readVerifiedOriginal();
-      if (!current()) return { status: 'cancelled' };
+      if (!current()) return stopped();
+      if (!routeOwned()) return { status: 'unavailable' };
       const finalCheck = evaluateConversationFileTransfer({
         fileExtension,
         mediaType: document?.mediaType ?? '',
@@ -170,12 +232,12 @@ export function createConversationSelectedFileSend(input: {
         document,
         text: prompt,
         signal,
-        isCurrent: current,
+        isCurrent: () => current() && routeOwned(),
       });
-      if (!current()) return { status: 'cancelled' };
+      if (!current()) return stopped();
       return text ? { status: 'answer', text } : { status: 'unavailable' };
     } catch {
-      return { status: current() ? 'unavailable' : 'cancelled' };
+      return current() ? { status: 'unavailable' } : stopped();
     } finally {
       ownerSignal.removeEventListener('abort', stop);
       try {

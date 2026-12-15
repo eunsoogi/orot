@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import {
   act,
   fireEvent,
@@ -116,6 +117,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
       });
 
       if (privacy) {
+        await screen.findByRole('header', { name: '최근 동기화' });
         for (const title of ['권한', '최근 동기화', '백업과 복구']) {
           expect(screen.getByRole('header', { name: title })).toHaveStyle(
             settingsSubsectionStyles.heading,
