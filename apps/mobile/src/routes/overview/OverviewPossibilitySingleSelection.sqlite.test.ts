@@ -4,11 +4,9 @@ import { savedReportIdentity } from '../../storage/savedReportIdentity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
-
 const older = '2026-10-05T00:00:00.000Z';
 const newer = '2026-10-06T00:00:00.000Z';
 const activeLease = { id: 'active', version: 0 };
-
 async function fixture() {
   const connection = openSqliteTestDatabase(':memory:');
   const raw = connection.database;
@@ -17,15 +15,18 @@ async function fixture() {
   let retireOnBody = false;
   let transactions = 0;
   const sql: string[] = [];
-  const track = (query: string) => {
+  const bodyIds: unknown[] = [];
+  const track = (query: string, args?: readonly unknown[]) => {
     if (!listening) return;
     sql.push(query);
-    if (retireOnBody && query.includes('AS checkpoint_question'))
-      admitted = false;
+    if (query.includes('AS checkpoint_question')) {
+      bodyIds.push(args?.[0]);
+      if (retireOnBody) admitted = false;
+    }
   };
   const database = guardedNativeDatabase({
     execute: (query, args) => {
-      track(query);
+      track(query, args);
       return raw.execute(query, args);
     },
     transaction: work => {
@@ -34,7 +35,7 @@ async function fixture() {
         work({
           ...tx,
           execute(query, args) {
-            track(query);
+            track(query, args);
             return tx.execute(query, args);
           },
         }),
@@ -79,6 +80,7 @@ async function fixture() {
       generation,
       seed,
       sql,
+      bodyIds,
       get transactions() {
         return transactions;
       },
@@ -129,19 +131,21 @@ test('exact earlier report display does not rerank or decode the same saved orig
     f.close();
   }
 });
-
-test.each([false, true])(
-  'active older exact stamp remains selected, newer corrupt=%s',
-  async corrupt => {
+test.each(['valid', 'checkpoint mismatch', 'archive replaced'] as const)(
+  'active older exact stamp remains selected, newer %s',
+  async newerState => {
     const f = await fixture();
     try {
       await f.seed('active', 'older', older);
       await f.seed('active', 'newer', newer);
-      if (corrupt)
-        await f.database.execute(
-          "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.id','wrong') WHERE id='newer'",
-          [],
-        );
+      const corrupt = {
+        valid: null,
+        // The exact body proof compares the persisted question with the checkpoint.
+        'checkpoint mismatch': `UPDATE conversation_requests SET question='Wrong checkpoint' WHERE id='newer'`,
+        // Archive replacement retires the row before the exact body proof.
+        'archive replaced': `UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.id','wrong') WHERE id='newer'`,
+      }[newerState];
+      if (corrupt) await f.database.execute(corrupt, []);
       const stamp = { artifactId: 'older', createdAt: older };
       const read = f.read(stamp);
       expect((await read.promise)?.paragraphs).toEqual([
@@ -150,15 +154,14 @@ test.each([false, true])(
       expect(read.shown).toHaveBeenCalledWith('active', 'older');
       expect(read.exact).toHaveBeenCalledWith(expect.any(String), stamp);
       expect(f.transactions).toBe(1);
-      expect(
-        f.sql.filter(query => query.includes('AS checkpoint_question')),
-      ).toHaveLength(2);
+      expect(f.bodyIds).toEqual(
+        newerState === 'archive replaced' ? ['older'] : ['newer', 'older'],
+      );
     } finally {
       f.close();
     }
   },
 );
-
 test.each(['active', 'previous'] as const)(
   'stamped Overview decodes the global winner once (%s)',
   async winningSession => {
@@ -186,9 +189,7 @@ test.each(['active', 'previous'] as const)(
         expect(detail?.conversationSources).toBeUndefined();
       }
       expect(f.transactions).toBe(1);
-      expect(
-        f.sql.filter(query => query.includes('AS checkpoint_question')),
-      ).toHaveLength(1);
+      expect(f.bodyIds).toEqual(['newer']);
       expect(
         f.sql.filter(
           query =>
@@ -200,7 +201,6 @@ test.each(['active', 'previous'] as const)(
     }
   },
 );
-
 test('hidden earlier winner stays hidden and wrong current version cannot adopt or claim absence', async () => {
   const f = await fixture();
   try {
@@ -229,7 +229,6 @@ test('hidden earlier winner stays hidden and wrong current version cannot adopt 
     f.close();
   }
 });
-
 test('true absence needs the exact session and route retirement while reading publishes nothing', async () => {
   const f = await fixture();
   try {
