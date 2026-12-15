@@ -4,7 +4,7 @@ import {
   createVisitQuestionsProbeMetrics,
 } from '../e2e/visitQuestionsProbe';
 import { runVisitQuestionWorkflow } from '../src/agent/visitQuestions/workflow';
-import { selectedOption } from '../src/agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../src/agent/visitQuestions/testSupport/workflowFixtures';
 
 test('the original synthetic probe follows the current role and citation protocol without exposing private identifiers', async () => {
   const metrics = createVisitQuestionsProbeMetrics();

@@ -1,5 +1,8 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockIdleTranscription';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { RecordingSelectionProvider } from '../../recording/RecordingSelectionContext';
 import {
   mockNativeDeletionAlert,
@@ -13,22 +16,14 @@ import {
   source,
 } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
 
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({
-    cancel: jest.fn(),
-    state: null,
-  }),
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-
 test('native action events keep recording share ownership and deletion confirmation', async () => {
   const oldState = AppState.currentState;
-  const oldModule = NativeModules.RecordingModule;
+
   AppState.currentState = 'active';
   const share = jest.fn(async () => 'cancelled');
-  NativeModules.RecordingModule = { shareRecordingAudio: share };
+  const restoreRecording = installNativeModule('RecordingModule', {
+    shareRecordingAudio: share,
+  });
   const current = jest.fn(() => true);
   const actions: NavigationRouteActions<AppNavigationRoute> = {
     route: { key: 'native-recording', name: 'saved-recordings' },
@@ -97,7 +92,7 @@ test('native action events keep recording share ownership and deletion confirmat
     await act(() => pressNativeDeletionButton(alert, 'cancel'));
   } finally {
     AppState.currentState = oldState;
-    NativeModules.RecordingModule = oldModule;
+    restoreRecording();
     jest.restoreAllMocks();
   }
 });

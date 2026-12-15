@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -5,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
-import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
+import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 import {
   getGenericPassword,
@@ -18,10 +21,10 @@ import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
-import { consent } from '../__fixtures__/sqliteReview';
+import { consent } from '../testSupport/sqliteReview';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: jest.fn(),
@@ -31,16 +34,6 @@ jest.mock('react-native-keychain', () => ({
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('a long review cannot adopt a newer selection after its initial protected read', async () => {

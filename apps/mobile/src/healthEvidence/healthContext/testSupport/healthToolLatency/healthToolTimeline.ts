@@ -106,12 +106,26 @@ export function healthToolCallTimeline(
     const cache = /^report_cache_(.+)$/.exec(stage);
     if (cache) cacheDecisions[cache[1]!] = (cacheDecisions[cache[1]!] ?? 0) + 1;
   }
-  const readEnds = readStarts.map(
-    from =>
-      transactions.find(tx => tx.entered >= from)?.to ??
-      readStarts.find(next => next > from) ??
-      end,
-  );
+  const readEnds = readStarts.map((from, index) => {
+    const next = readStarts[index + 1] ?? end;
+    const read = transactions.find(
+      tx => tx.entered >= from && tx.entered < next,
+    );
+    if (read) return read.to;
+    // A committed hit opens no report transaction. The generation check is
+    // its last read. Registration and projection that follow are post-read
+    // JavaScript, while each later freshness query still owns its SQL time.
+    const checked = phases.find(
+      span => span.topic === index && span.label === 'generation',
+    );
+    const hit = marks.some(
+      mark =>
+        mark.at >= from &&
+        mark.at < next &&
+        mark.token === 'report_cache_committed_hit:completed',
+    );
+    return checked && hit ? checked.to : next;
+  });
   const label = (at: number): HealthToolStage => {
     if (!readStarts.length || at < readStarts[0]!) return 'period_resolution';
     const phase = phases.find(span => span.from <= at && at < span.to);

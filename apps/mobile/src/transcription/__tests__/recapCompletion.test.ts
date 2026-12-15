@@ -1,3 +1,7 @@
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
+import { createAppleSelectionOption } from '../../providers/selection/options';
+import { readySelection } from '../../aiFeatures/integration/selectedAiProviderResolution';
+import { selectedOption } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { createTranscriptCorrection } from '@orot/domain';
 import { extractTranscriptRecap } from '@orot/agent-runtime';
 import { recapInput } from '../../../../../packages/domain/__tests__/recap-fixtures';
@@ -20,14 +24,13 @@ it.each(['invalid_output', 'cancelled', 'stale_source'] as const)(
       loadInput: async () => input,
       loadCurrent: async () => input,
       consent: { authorize: async () => 'authorized' },
-      resolveSelected: async () =>
-        ({
-          status: 'ready',
-          provider: { id: 'selected' },
-          modelId: 'chosen',
-          recipient: 'local',
-          remoteProcessing: false,
-        }) as never,
+      resolveSelected: async () => {
+        const { selection, option } = selectedOption(
+          new InMemoryFakeLanguageModelProvider({ id: 'selected' }),
+          'on-device',
+        );
+        return readySelection(selection, [option]);
+      },
       onOutcome,
     });
     const signal = new AbortController().signal;
@@ -41,6 +44,7 @@ it.each(['invalid_output', 'cancelled', 'stale_source'] as const)(
 
 it('uses the scoped plain transformation only for the selected Apple identity', async () => {
   const input = recapInput();
+  const option = createAppleSelectionOption('available');
   jest
     .mocked(extractTranscriptRecap)
     .mockResolvedValueOnce({ status: 'no_questions' });
@@ -49,13 +53,10 @@ it('uses the scoped plain transformation only for the selected Apple identity', 
     loadCurrent: async () => input,
     consent: { authorize: async () => 'authorized' },
     resolveSelected: async () =>
-      ({
-        status: 'ready',
-        provider: { id: 'apple-foundation-models' },
-        modelId: 'system-default',
-        recipient: 'local',
-        remoteProcessing: false,
-      }) as never,
+      readySelection(
+        { providerId: option.provider.id, modelId: option.modelId },
+        [option],
+      ),
     onOutcome: async () => undefined,
   });
   await completion(
@@ -71,7 +72,7 @@ it('uses the scoped plain transformation only for the selected Apple identity', 
     structuredOutput: false,
     toolCalling: false,
   });
-  expect(options.execution.modelId).toBe('system-default');
+  expect(options.execution.modelId).toBe(option.modelId);
 });
 
 it('passes only the latest transcript revision and selected model to extraction', async () => {
@@ -84,7 +85,8 @@ it('passes only the latest transcript revision and selected model to extraction'
   const current = { ...input, segments: [corrected] };
   const loadInput = jest.fn(async () => current);
   const onOutcome = jest.fn(async () => undefined);
-  const provider = { id: 'selected' };
+  const provider = new InMemoryFakeLanguageModelProvider({ id: 'selected' });
+  const { option } = selectedOption(provider, 'selected-context-remote');
   jest
     .mocked(extractTranscriptRecap)
     .mockResolvedValueOnce({ status: 'no_questions' });
@@ -93,13 +95,9 @@ it('passes only the latest transcript revision and selected model to extraction'
     loadCurrent: async () => current,
     consent: { authorize: async () => 'authorized' },
     resolveSelected: async () =>
-      ({
-        status: 'ready',
-        provider,
-        modelId: 'chosen-model',
-        recipient: 'account',
-        remoteProcessing: true,
-      }) as never,
+      readySelection({ providerId: provider.id, modelId: 'chosen-model' }, [
+        { ...option, modelId: 'chosen-model', recipient: 'account' },
+      ]),
     onOutcome,
   });
   const signal = new AbortController().signal;

@@ -4,8 +4,8 @@ import {
 } from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { visitConsentScope } from '../execution/inferenceConsentScopes';
+import { visitBaseConsentScope } from '../execution/inferenceConsentScopes';
+import { withMealRecordScope } from '../execution/conversationSettingsPermissions';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import type {
   MultiAgentWorkflowOptions,
@@ -36,14 +36,15 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
-import { appleVisitPeriodTool } from './appleVisitPeriodTool';
+import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
+import { createOverviewVisitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 /** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
 export async function runVisitQuestionWorkflow(input: {
   readonly prepared: ReadyContext;
-  /** Use the actual conversation turn when supplied by the caller. */
   readonly request?: string;
+  readonly directOverview?: boolean;
   readonly generatedTools?: readonly EvidenceSearchTool[];
   readonly selection: ProviderSelection | null;
   readonly providerOptions: readonly ProviderSelectionOption[];
@@ -58,8 +59,9 @@ export async function runVisitQuestionWorkflow(input: {
     reference: VisitQuestionEvidenceItem,
     validate: (signal: AbortSignal) => Promise<boolean>,
   ) => EvidenceItem;
-  /** An earlier public search uses one slot from the same bounded operation. */
   readonly reservedPublicSearchCall?: boolean;
+  /** Its Conversation period tool may send meal text under the meal row. */
+  readonly includesMeals?: boolean;
 }) {
   if (!input.selection)
     return { status: 'provider_selection_required' } as const;
@@ -100,6 +102,7 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
+  const overview = createOverviewVisitRecovery(input.directOverview === true);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
   );
@@ -111,9 +114,8 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
-  const selectedApple =
-    selectedOption.provider.id === APPLE_PROVIDER_ID ||
-    selectedOption.provider.id === APPLE_PCC_PROVIDER_ID;
+  const guidedTools =
+    resolution.provider.capabilities.nativeVisitToolGuidance === true;
   const tools = createVisitQuestionEvidenceSearchTools({
     aliases,
     searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
@@ -125,18 +127,16 @@ export async function runVisitQuestionWorkflow(input: {
         runtime,
       ),
     initialEvidenceCount: aliases.batch.items.length,
-    appleNativeQueryGuidance:
-      selectedApple &&
-      selectedOption.provider.capabilities.toolCalling === true,
+    nativeQueryGuidance:
+      guidedTools && selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
-    healthContextTool: selectedApple
-      ? appleVisitPeriodTool(input.prepared.healthContextTool)
+    healthContextTool: guidedTools
+      ? taggedVisitPeriodTool(input.prepared.healthContextTool)
       : input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
     notePeriodEvidence: item =>
       periodContent.set(item.evidenceId, item.content),
   });
-  // Durable tool events need a fresh identity even after the app process restarts.
   const operationRunId = createQuestionIdentity();
   const legacyConsent = createExecutionConsentRegistry(
     input.confirmConsent ?? (async () => false),
@@ -148,18 +148,15 @@ export async function runVisitQuestionWorkflow(input: {
       modelId: input.selection.modelId,
       recipient: recipient!,
       remoteProcessing,
-      consentScope: input.generatedTools?.some(
-        tool => tool.sourceKind === 'generated_artifact',
-      )
-        ? {
-            ...visitConsentScope,
-            dataCategories: [
-              ...visitConsentScope.dataCategories,
-              'generated_artifacts',
-            ],
-            policyVersion: 'local-artifacts-v1',
-          }
-        : visitConsentScope,
+      // Meal text moves the request to the exact meal row of the visit scope.
+      consentScope: withMealRecordScope(
+        visitBaseConsentScope(
+          input.generatedTools?.some(
+            tool => tool.sourceKind === 'generated_artifact',
+          ) === true,
+        ),
+        input.includesMeals === true,
+      ),
       allowedScope: {
         sourceKinds: [
           'personal_record',
@@ -175,24 +172,25 @@ export async function runVisitQuestionWorkflow(input: {
     },
     provider: resolution.provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
-    onNativeToolDenial: selectedApple
+    onNativeToolDenial: guidedTools
       ? visitNativeToolDenialObserver()
       : undefined,
     request:
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
-    task: visitQuestionPromptFor(
-      createVisitQuestionTaskResponder(),
-      budget,
-      resolution.provider.capabilities,
-      item => periodContent.get(item.evidenceId) === item.content,
-      Boolean(input.generatedTools?.length),
+    task: overview.task(
+      visitQuestionPromptFor(
+        createVisitQuestionTaskResponder(),
+        budget,
+        resolution.provider.capabilities,
+        item => periodContent.get(item.evidenceId) === item.content,
+        Boolean(input.generatedTools?.length),
+      ),
     ),
     initialEvidence: aliases.batch,
     tools,
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
-    // Production supplies the live port; legacy callback-only callers keep their snapshot registry.
     consent: input.consent ?? legacyConsent,
     async revalidateEvidence(references, signal) {
       if (signal.aborted) return false;
@@ -219,14 +217,12 @@ export async function runVisitQuestionWorkflow(input: {
         ...(input.observer?.onTaskStreamEvent
           ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
           : {}),
-        ...(input.observer?.onToolEvent
-          ? {
-              onToolEvent: event =>
-                input.observer?.onToolEvent?.(
-                  mapToolEvent ? mapToolEvent(event) : event,
-                ),
-            }
-          : {}),
+        onToolEvent: event => {
+          overview.observe(event);
+          input.observer?.onToolEvent?.(
+            mapToolEvent ? mapToolEvent(event) : event,
+          );
+        },
       },
     );
     reportWorkflowOutcome(
@@ -235,6 +231,8 @@ export async function runVisitQuestionWorkflow(input: {
       'providerErrorCode' in result ? result.providerErrorCode : undefined,
       'reason' in result ? result.reason : undefined,
     );
+    const empty = overview.empty(result);
+    if (empty) return empty;
     return await mapVisitQuestionWorkflowResult({
       result,
       aliases,
@@ -244,7 +242,6 @@ export async function runVisitQuestionWorkflow(input: {
     reportProviderException('visit', error);
     throw error;
   } finally {
-    // A later recommendation must start with a new consent snapshot.
     legacyConsent.clear(operationRunId);
   }
 }

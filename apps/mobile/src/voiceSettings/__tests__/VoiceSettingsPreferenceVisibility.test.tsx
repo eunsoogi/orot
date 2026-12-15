@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/liveVoiceRuntime';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { providerCatalogContentInset } from '../../layout/providerSettingsPresentation';
@@ -5,10 +6,6 @@ import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 
-jest.mock('../voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
-}));
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),

@@ -1,11 +1,8 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('warm proof is read-only, leases must match the exact live pointer and generation', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const storage = createConversationArtifactStorage(database);
     const signal = new AbortController().signal;
     const at = '2035-01-01T00:00:00.000Z';
@@ -54,7 +51,5 @@ test('warm proof is read-only, leases must match the exact live pointer and gene
       'SELECT count(*) AS count FROM conversation_artifact_sessions',
     );
     expect(counts.rows).toEqual([{ count: 1 }]); // no replacement or resurrection
-  } finally {
-    close();
-  }
+  });
 });

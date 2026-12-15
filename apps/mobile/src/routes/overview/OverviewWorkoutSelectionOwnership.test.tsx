@@ -1,20 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('owns saved Heart selection independently of projection across switcher and background', async () => {
   const lane = await setup();

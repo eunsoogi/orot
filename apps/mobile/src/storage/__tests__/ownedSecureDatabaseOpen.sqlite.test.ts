@@ -2,7 +2,7 @@ import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
-import { freshSecureDatabaseOpenFixture } from '../__fixtures__/secureDatabaseOpenFixture';
+import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
 
 test.each([
   ['post-open setup', 'closes'],

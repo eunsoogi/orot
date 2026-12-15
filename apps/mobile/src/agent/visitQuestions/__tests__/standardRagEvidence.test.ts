@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/memoryDatabase';
+import '../../../../test-support/mocks/localE5Backend';
 import { chunkTranscriptSegment } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
@@ -11,17 +13,6 @@ import {
   source,
 } from '../../../transcription/testSupport/transcriptEvidenceServiceFixtures';
 import { searchVisitQuestionEvidence } from '../evidenceSearch';
-
-jest.mock('../../../rag/localE5NativeBackend', () => ({
-  localE5NativeBackend: {
-    prepare: jest.fn(),
-    embedBatch: jest.fn(),
-    cancel: jest.fn(),
-  },
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 it('preserves real evidence citations and coverage through ranking, correction and recording deletion', async () => {
   installFingerprint();

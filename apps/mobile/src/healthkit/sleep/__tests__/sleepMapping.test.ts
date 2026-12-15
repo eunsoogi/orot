@@ -1,5 +1,5 @@
 import { mapHealthKitSleepSample } from '../mapper';
-import { healthKitSleepSample } from '../testFixtures';
+import { healthKitSleepSample } from '../testSupport/sleepFixtures';
 
 describe('HealthKit sleep sample mapping', () => {
   it('maps every supported HealthKit category without losing its raw value', () => {

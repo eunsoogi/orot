@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/modelSettingsSave';
 import { fireEvent, render, screen, act } from '@testing-library/react-native';
 import { CalendarModelSettingsPanel } from '../CalendarModelSettingsPanel';
 import { calendarModelStore } from '../calendarModelStore';
@@ -6,12 +7,7 @@ import { createAppleSelectionOption } from '../../providers/selection/options';
 import { resolveCalendarModel } from '../resolveCalendarModel';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 // View-only boundary: SQLite grant activation and credential races have dedicated service tests.
-jest.mock('../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+
 jest.mock(
   '../../layout/AppButton',
   () => require('../testSupport/calendarButtonFixture').calendarButtonFixture,
@@ -42,7 +38,7 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
-jest.mock('../decisionsProvider', () => ({
+jest.mock('../../providers/calendarDecisions/calendarDecisionsAdapter', () => ({
   createCalendarDecisionsOption: (modelId: string) => ({
     modelId,
     displayName: 'Synthetic Decisions',

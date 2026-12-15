@@ -1,10 +1,11 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { AdaptiveColumns } from '../AdaptiveColumns';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 
 function StatefulPanel({
   name,
@@ -60,13 +61,6 @@ function axis(testID: string): string | undefined {
     ?.flexDirection;
 }
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const windowBounds = new Map<
   string,
@@ -75,15 +69,13 @@ const windowBounds = new Map<
 
 beforeEach(() => windowBounds.clear());
 
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = windowBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = windowBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
+});
 
 function setWindowBounds(testID: string, x: number, width: number) {
   windowBounds.set(testID, { x, width });

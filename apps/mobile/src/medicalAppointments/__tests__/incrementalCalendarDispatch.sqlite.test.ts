@@ -5,7 +5,10 @@ import {
   runMigrations,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { input, makeProvider } from '../classificationWorkflowTestFixtures';
+import {
+  input,
+  makeProvider,
+} from '../testSupport/classificationWorkflowTestFixtures';
 import { classifyCalendarEventsIncrementally } from '../incrementalCalendarClassification';
 import {
   key,

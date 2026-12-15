@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import AppointmentsScreen from '../src/appointments/AppointmentsScreen';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 /** Invokes the destructive choice so cancellation error handling follows confirmation. */
 function confirmAppointmentCancellation(alert: jest.SpyInstance) {

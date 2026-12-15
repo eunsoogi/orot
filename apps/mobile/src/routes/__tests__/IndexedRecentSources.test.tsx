@@ -1,6 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockDocumentReader';
+import '../testSupport/mockRecentSourceReader';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
 import type { RecentMaterialRow } from '../../generatedReports/catalog';
@@ -22,25 +27,8 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
-}));
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
-  medicalDocumentImportService: {
-    listDocuments: jest.fn(),
-    getDocument: jest.fn(),
-  },
 }));
 
 const timestamp = '2026-11-22T09:30:00.000Z';
@@ -61,7 +49,7 @@ test('built-in Records exposes only the certified summary', async () => {
       index < 12 ? '2026-11-22T18:32:00.000+09:00' : '2026-11-22T09:30:30.000Z',
   }));
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const records = createRecordRepository(f.database);
     const app = recentRouteProps();
     await seedIndexedRecentSources(records, app.recordings[0]!, timestamp);

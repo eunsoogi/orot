@@ -1,15 +1,12 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationArtifactTool } from '../conversationArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('searches prior conversations with scoped cursors, bounded payloads and deletion-aware citations', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
       'private-session',
@@ -97,15 +94,11 @@ test('searches prior conversations with scoped cursors, bounded payloads and del
     expect(
       (await registry.readSource(first.items[0]!, request.signal)).status,
     ).toBe('missing');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('rechecks the whole admitted page after alias validation in a single storage snapshot', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     for (const id of ['a', 'b']) {
@@ -155,15 +148,11 @@ test('rechecks the whole admitted page after alias validation in a single storag
         signal: new AbortController().signal,
       }),
     ).rejects.toThrow('changed during search');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('does not return already admitted prose when its parent is deleted during a later source scan', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     for (const id of ['a', 'b'])
@@ -208,7 +197,5 @@ test('does not return already admitted prose when its parent is deleted during a
         signal: new AbortController().signal,
       }),
     ).rejects.toThrow('changed during search');
-  } finally {
-    connection.close();
-  }
+  });
 });

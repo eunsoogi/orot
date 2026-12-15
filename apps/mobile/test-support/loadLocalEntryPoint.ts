@@ -1,7 +1,10 @@
 declare const __dirname: string;
 
 // Run Metro's lazy local entry points in Jest's CommonJS runtime.
-export function loadLocalEntryPoint<T>(path: string): T {
+export function loadLocalEntryPoint<T>(
+  path: string,
+  options: { timers?: boolean } = {},
+): T {
   const { readFileSync } = require('node:fs');
   const { dirname, resolve } = require('node:path');
   const { runInNewContext } = require('node:vm');
@@ -27,6 +30,7 @@ export function loadLocalEntryPoint<T>(path: string): T {
   runInNewContext(transformed.code, {
     module,
     exports: module.exports,
+    ...(options.timers ? { setTimeout, clearTimeout } : {}),
     require: (name: string) =>
       require(name.startsWith('.') ? resolve(dirname(filename), name) : name),
   });

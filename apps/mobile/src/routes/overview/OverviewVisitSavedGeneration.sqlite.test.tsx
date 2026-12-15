@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import './testSupport/mockContextualOpening';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
@@ -7,11 +9,11 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createConversationVisitTurn } from '../../aiFeatures/integration/conversationVisitTurn';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
@@ -29,25 +31,18 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
-}));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 test.each([
   'saved success',
   'empty success',
   'saved failure',
   'empty failure',
+  'empty no usable topic',
   'saved source changed',
 ] as const)(
   'stock typed Overview Visit with real protected rows: %s',
@@ -141,7 +136,6 @@ test.each([
         ) ?? null
       );
     }
-
     try {
       if (hasSaved) await f.save();
       const before = await f.records.list('visit_question');
@@ -171,6 +165,12 @@ test.each([
             ...f.observation,
             value: { kind: 'quantity', amount: 160, unit: 'count/min' },
           });
+        expect(input.request).toContain('Prepare questions directly');
+        if (mode === 'empty no usable topic')
+          return {
+            status: 'needs_clarification',
+            message: 'Synthetic no usable topic',
+          };
         return mode.endsWith('failure')
           ? { status: 'unavailable', message: 'Synthetic failure' }
           : {
@@ -210,18 +210,18 @@ test.each([
       await waitFor(() => expect(action).toBeEnabled());
       await fireEvent.press(action);
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
-      if (mode.endsWith('failure') || mode === 'saved source changed') {
+      if (
+        mode.endsWith('failure') ||
+        mode === 'saved source changed' ||
+        mode === 'empty no usable topic'
+      ) {
         await visitCard.failedGeneration(hasSaved);
         expect(screen.queryByDisplayValue(generatedText)).toBeNull();
+        if (mode === 'empty no usable topic')
+          expect(await storage.listCompletionIdentities()).toEqual([]);
       } else {
         await waitFor(async () =>
-          expect(
-            (
-              await db.execute(
-                'SELECT message_id FROM conversation_completions',
-              )
-            ).rows,
-          ).toHaveLength(1),
+          expect(await storage.listCompletionIdentities()).toHaveLength(1),
         );
         await visitCard.generated(generatedText, generatedRationale);
         expect(

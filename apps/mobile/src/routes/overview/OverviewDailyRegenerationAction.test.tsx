@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { t } from '../../i18n';
@@ -8,11 +9,6 @@ import {
   OverviewDailyReportContent,
   OverviewDailyReportDetail,
 } from './OverviewDailyReportDetail';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 const window = Dimensions.get('window');
 afterEach(() => Dimensions.set({ window }));

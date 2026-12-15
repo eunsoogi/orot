@@ -1,11 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
@@ -13,14 +6,10 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createResearchInputTracker } from '../researchInputTracker';
 import { restoreConversationToolTurns } from '../restoreConversationToolTurns';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('identical calls in different sessions keep their source across replay, reopen and deletion', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'orot-source-isolation-'));
-  const path = join(dir, 'data.sqlite');
-  let db = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(db.database);
+  await withReopenableDatabase(async db => {
     let storage = createConversationArtifactStorage(db.database);
     let research = createResearchArtifactStorage(db.database);
     const registry = new LocalEvidenceReferenceRegistry();
@@ -115,8 +104,7 @@ test('identical calls in different sessions keep their source across replay, reo
       'SELECT event_json, sources_json FROM conversation_tool_events JOIN conversation_tool_lineage USING (session_id, run_id, call_id)',
     );
     expect(JSON.stringify(rows)).not.toMatch(/SECRET_OUTPUT|example\.org/);
-    db.close();
-    db = openSqliteTestDatabase(path);
+    db.reopen();
     storage = createConversationArtifactStorage(db.database);
     research = createResearchArtifactStorage(db.database);
     const fresh = new LocalEvidenceReferenceRegistry();
@@ -160,8 +148,5 @@ test('identical calls in different sessions keep their source across replay, reo
     ).toMatchObject({
       locator: { sources: [{ url: 'https://example.org/1' }] },
     });
-  } finally {
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });

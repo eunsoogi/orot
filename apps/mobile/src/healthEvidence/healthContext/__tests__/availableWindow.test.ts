@@ -3,7 +3,7 @@ import {
   healthObservation,
   medicationDefinition,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../localEvidenceData';
 
 const endAt = '2026-11-17T12:00:00Z';

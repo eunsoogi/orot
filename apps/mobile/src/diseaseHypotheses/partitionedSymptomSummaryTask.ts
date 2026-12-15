@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import type { ProviderSelectionOption } from '../providers/selection/types';
+import { localAnalysisWindow } from '../providers/selection/analysisWindow';
 import type {
   TaskResponderContract,
   TaskResponderInput,
@@ -192,12 +193,12 @@ export const partitionedSymptomSummaryTask =
 /** Provider choice selects only the generation adapter; source binding,
  * selection and citation rules are the shared handler for every provider. */
 export function symptomSummaryTaskForProvider(
-  providerId: string,
+  option: ProviderSelectionOption,
   diagnosticFeature?: SummaryDiagnosticFeature,
   localOnly?: boolean,
 ) {
   return withSourceBoundOverview(
-    providerId === APPLE_PROVIDER_ID
+    localAnalysisWindow(option) !== undefined
       ? createPartitionedSymptomSummaryTask(diagnosticFeature, localOnly)
       : withSourceBoundRecordSelections(
           diagnosticFeature
@@ -213,14 +214,10 @@ export function symptomSummaryTaskForProvider(
  * group to the shared source-bound handler after a real lookup, without
  * partitioning the graph, changing tools or sending another model request. */
 export function healthSummaryTaskForProvider(
-  providerId: string,
+  option: ProviderSelectionOption,
   diagnosticFeature?: SummaryDiagnosticFeature,
 ) {
-  const base = symptomSummaryTaskForProvider(
-    providerId,
-    diagnosticFeature,
-    true,
-  );
+  const base = symptomSummaryTaskForProvider(option, diagnosticFeature, true);
   function privateResultInput(input: TaskResponderInput) {
     if (input.resultPartition) return input;
     const candidate: TaskResponderInput = {

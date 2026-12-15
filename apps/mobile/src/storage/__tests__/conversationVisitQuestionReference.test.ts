@@ -1,4 +1,4 @@
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { decodeConversationArtifact } from '../conversationArtifactCodec';
 
 test('accepts only a visit reference backed by the exact appointment dependency', () => {

@@ -4,7 +4,7 @@ import type {
   EvidenceReference,
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
-import { apple } from '../featureServiceFixtures';
+import { apple } from './featureServiceFixtures';
 import { requireSelectedAi } from '../provider';
 
 /** Synthetic provider data shared by tool, consent, workflow and citation-control tests. */

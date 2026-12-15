@@ -1,5 +1,6 @@
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
@@ -7,7 +8,7 @@ import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
 /** Showing a saved question reads no previous AI source; opening the link
@@ -24,11 +25,9 @@ test.each([
   'a saved question citing a previous %s (%s) is shown without reading it, generation metadata: %s',
   async (kind, id, withGeneration) => {
     const connection = openSqliteTestDatabase(':memory:');
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (text: string) => sha256(text),
-    };
+    const restoreFingerprint = installConsentFingerprint();
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const { conversations, summaries } = await createRecursiveArtifactChain(
         connection.database,
       );
@@ -138,7 +137,7 @@ test.each([
       expect(result.questions).toHaveLength(1);
       expect(reads).toEqual([]);
     } finally {
-      delete NativeModules.OrotConsentFingerprint;
+      restoreFingerprint();
       connection.close();
     }
   },

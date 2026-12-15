@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
 import { t } from '../../i18n';
@@ -8,8 +9,6 @@ import {
 import { MedicalDocumentImportAction } from '../MedicalDocumentImportAction';
 import { MedicalDocumentReview } from '../MedicalDocumentReview';
 import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayout';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 test('moves review actions into the document when the safe rail cannot hold them', async () => {
   const save = jest.fn();

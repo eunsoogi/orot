@@ -1,7 +1,7 @@
 import { createResearchPagingState } from '../researchPagingState';
 import { createResearchArtifactTool } from '../researchArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 
 const snapshot = {

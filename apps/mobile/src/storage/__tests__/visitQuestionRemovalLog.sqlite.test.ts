@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { notifyLocalSourceDeleted } from '../localDataClearEvents';

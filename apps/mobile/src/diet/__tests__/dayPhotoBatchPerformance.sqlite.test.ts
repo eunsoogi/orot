@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   classifyDay,
   DAY_CLASSIFICATION_CONCURRENCY,
@@ -16,10 +17,6 @@ import {
   lookupNow,
   sha256,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const makePhotos = (count: number): DayPhoto[] =>
   Array.from({ length: count }, (_, i) => ({

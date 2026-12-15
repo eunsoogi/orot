@@ -1,28 +1,14 @@
 import ProviderSelectionScreen from '../../providers/selection/ProviderSelectionScreen';
 import { render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import type { ReactNode } from 'react';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
+);
 
 test.each([
   ['settings-accounts', false],

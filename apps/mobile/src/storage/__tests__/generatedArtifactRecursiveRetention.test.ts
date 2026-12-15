@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecursiveArtifactChain } from '../testSupport/generatedArtifactChain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import {
   localEvidenceFingerprint,
@@ -10,7 +10,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 test.each([
   [0, 'conversation'],
@@ -28,9 +28,7 @@ test.each([
 ] as const)(
   'recursive trigger setting %i removes descendants of %s',
   async (recursive, root) => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       await connection.database.execute(
         `PRAGMA recursive_triggers = ${recursive}`,
       );
@@ -104,8 +102,6 @@ test.each([
       expect(await conversations.read('second-turn')).toBeNull();
       expect(await conversations.read('third-turn')).toBeNull();
       expect(await records.get('visit_question', questionId)).toBeNull();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

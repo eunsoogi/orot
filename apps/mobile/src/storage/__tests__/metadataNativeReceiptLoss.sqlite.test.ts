@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   acquireIndependentReadEpoch,
@@ -33,7 +34,7 @@ test('an ambiguous error after native commit preserves the original failure and 
     },
   );
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,

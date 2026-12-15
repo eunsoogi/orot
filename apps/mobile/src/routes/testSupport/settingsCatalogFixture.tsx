@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { providerSuccess } from '@orot/model-runtime';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
@@ -10,6 +10,10 @@ import {
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { loadLiveResponsesSettings } from '../../voiceSettings/liveResponsesSettings';
+
+const setCalendarTransport = mockNativeModulePerTest(
+  'CalendarDecisionsTransport',
+);
 
 /** Synthetic stores model owner-scoped display hints without contacting providers. */
 export function settingsCatalogFixture() {
@@ -110,10 +114,10 @@ export function settingsCatalogFixture() {
       };
     },
   });
-  NativeModules.CalendarDecisionsTransport = {
+  setCalendarTransport({
     post: jest.fn(),
     cancel: jest.fn(),
-  };
+  });
   const listModels = jest
     .fn()
     .mockResolvedValue(

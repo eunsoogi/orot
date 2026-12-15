@@ -1,5 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
 import { createRecordRepository } from '@orot/storage';
 import {
   resolveSelectedAiProvider,
@@ -101,7 +101,7 @@ export function createRecordingTitleGeneration({
       } else {
         if (
           selected.option.privacyBoundary !== 'on-device' ||
-          selected.provider.id !== APPLE_PROVIDER_ID ||
+          !isOnDeviceAppDataProvider(selected.provider.id) ||
           !selected.onDeviceSelectionWitness?.isCurrent()
         )
           return;

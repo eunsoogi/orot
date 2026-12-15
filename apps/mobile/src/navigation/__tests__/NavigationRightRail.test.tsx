@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
-import { dividedGeometry as duoGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { dividedGeometry as duoGeometry } from '../testSupport/navigationOpenGeometry';
 import { NavigationActionBar } from '../NavigationActionBar';
 import type { NavigationSurfaceProps } from '../NavigationActionBar';
 import { NavigationViewport } from '../NavigationViewport';

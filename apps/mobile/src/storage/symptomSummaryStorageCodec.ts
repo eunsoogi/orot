@@ -1,3 +1,4 @@
+import { readPossibilityPhotoSources } from '../diseaseHypotheses/possibilityPhotoSources';
 import type { JsonValue } from '@orot/model-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
@@ -50,6 +51,12 @@ export function decodeSavedSymptomSummary(
     if (
       value.analysis.presentation !== undefined &&
       value.analysis.presentation !== 'symptom_summary'
+    )
+      return null;
+    if (
+      value.analysis.possibilityPhotoSources !== undefined &&
+      (value.analysis.presentation !== undefined ||
+        !readPossibilityPhotoSources(value.analysis.possibilityPhotoSources))
     )
       return null;
     const factualSummary = value.analysis.presentation === 'symptom_summary';

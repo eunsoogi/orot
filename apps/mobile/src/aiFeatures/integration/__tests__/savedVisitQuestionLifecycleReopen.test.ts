@@ -5,7 +5,7 @@ import {
   createVisitQuestionRecordRepository,
   readVisitQuestionRevision,
 } from '@orot/storage';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';

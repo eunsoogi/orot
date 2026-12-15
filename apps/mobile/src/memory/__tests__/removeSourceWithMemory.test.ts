@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
@@ -15,10 +16,6 @@ import {
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 const sourceId = '123e4567-e89b-12d3-a456-426614174001';
@@ -176,11 +173,12 @@ test('notifies mounted derived views after a source deletion commits', async () 
     expect(notified).toHaveBeenCalledWith('local', undefined);
     expect(scoped).toEqual([expect.any(Set)]);
     expect(scoped[0]).toContain(sourceId);
-    // A delete that commits nothing names no records.
+    // A delete that commits nothing sends no source-deletion event.
     const { memory: failing, repository } = setup({ value: 0 });
     jest.mocked(repository.sourceRecords.delete).mockResolvedValueOnce(false);
     await removeLocalSourceWithMemory(sourceId, failing);
-    expect(scoped[1]).toEqual(new Set());
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(scoped).toHaveLength(1);
   } finally {
     unsubscribe();
   }

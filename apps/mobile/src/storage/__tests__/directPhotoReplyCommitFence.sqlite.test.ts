@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -36,7 +37,7 @@ test.each(['consent revoked', 'action aborted'])(
     let granted = true;
     let commits = 0;
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const database: SqlDatabase = {
         execute: (...args) => connection.database.execute(...args),
         transaction: work =>
@@ -93,7 +94,7 @@ test.each([false, true])(
     let arm = false;
     let explicitCommitWithLiveApproval = false;
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const database: SqlDatabase = {
         execute: (...args) => connection.database.execute(...args),
         transaction: work =>

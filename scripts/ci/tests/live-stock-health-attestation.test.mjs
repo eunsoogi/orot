@@ -18,6 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
 const catalog = 'apps/mobile/src/conversationTools/appDataReads.ts';
 const declarations = 'apps/mobile/src/conversationTools/conversationToolDeclarations.ts';
+const numeric = 'apps/mobile/src/healthEvidence/healthContext/numericRequest.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const searchDefinitions = 'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts';
@@ -33,12 +34,13 @@ test('the build uses the exact regenerated stock declaration and attestation', (
     'page',
     'pageSize',
   ]);
+  assert.equal(generated.parameters.properties.numeric.type, 'string');
   const project = readFileSync(
     join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
     'utf8',
   );
   assert.match(project, /Verify generated Chat health descriptor[^]*?Sources/);
-  for (const input of [catalog, declarations])
+  for (const input of [catalog, declarations, numeric])
     assert.ok(project.includes(input.replace('apps/mobile/', '$(SRCROOT)/../')));
   assert.match(project, /verify-live-stock-health-attestation\.sh/);
   assert.match(project, /liveConversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
@@ -64,6 +66,7 @@ test('a stock schema edit invalidates the checked native artifact until regenera
       catalog,
       declarations,
       topics,
+      numeric,
       guide,
       native,
       searchDefinitions,
@@ -91,6 +94,15 @@ test('a stock schema edit invalidates the checked native artifact until regenera
     writeFileSync(join(fixture, native), generated.expected);
     const fresh = expectedNativeFile(fixture);
     assert.equal(fresh.current, fresh.expected);
+    const numericSource = readFileSync(join(fixture, numeric), 'utf8');
+    const changedNumeric = numericSource.replace('Use computed facts.', 'Use only computed facts.');
+    assert.notEqual(changedNumeric, numericSource);
+    writeFileSync(join(fixture, numeric), changedNumeric);
+    assert.notEqual(expectedNativeFile(fixture).expected, fresh.current);
+    // Explicit allowlisting does not give dependencies access to Node modules.
+    writeFileSync(join(fixture, numeric), numericSource + '\nrequire("node:fs");\n');
+    assert.throws(() => expectedNativeFile(fixture), /Unexpected descriptor dependency: node:fs/);
+    writeFileSync(join(fixture, numeric), numericSource);
     const terms = readFileSync(join(fixture, publicTopics), 'utf8');
     const changedTerms = terms.replace('general_health', 'general_wellness');
     assert.notEqual(terms, changedTerms);

@@ -95,15 +95,19 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
             },
     };
     it('binds the disclosed recipient to the catalog model and sends only the chosen photos and caption', async () => {
-      const { input, http } = fixture(id, reply);
+      const { input, http, requestKey } = fixture(id, reply);
       expect(canDiscloseDirectPhoto(input.selected.option)).toBe(true);
-      expect(await createConversationPhotoImageSend(input)()).toEqual({
-        status: 'answer',
-        text: 'answer',
-      });
-      expect(input.confirm.mock.calls[0]?.[0].recipient).toBe(
-        input.selected.recipient,
+      const beforeNativeStart = jest.fn(
+        () => requestKey.mock.calls.length === 1 && !http.requests.length,
       );
+      const send = createConversationPhotoImageSend({
+        ...input,
+        beforeNativeStart,
+      });
+      expect(await send()).toEqual({ status: 'answer', text: 'answer' });
+      expect(beforeNativeStart).toHaveBeenCalledTimes(1);
+      const decision = input.confirm.mock.calls[0]?.[0];
+      expect(decision?.recipient).toBe(input.selected.recipient);
       const body = jsonBody(http.requests[0]);
       expect(body).toEqual(
         id === 'anthropic-api'
@@ -165,9 +169,8 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
       const absent = fixture(id, reply, false);
       expect(canDiscloseDirectPhoto(absent.input.selected.option)).toBe(false);
       expect(absent.provider.searchPublicWeb).toBeUndefined();
-      expect(await createConversationPhotoImageSend(absent.input)()).toEqual({
-        status: 'unsupported',
-      });
+      const send = createConversationPhotoImageSend(absent.input);
+      expect(await send()).toEqual({ status: 'unsupported' });
     });
   },
 );

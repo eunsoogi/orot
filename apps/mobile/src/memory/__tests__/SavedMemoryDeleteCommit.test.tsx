@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
@@ -6,7 +7,6 @@ import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: jest.fn(),
 }));

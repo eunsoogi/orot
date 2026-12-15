@@ -1,5 +1,9 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/observableFocus';
+import '../../../test-support/mocks/overviewDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import {
   openLocalAgentMemoryDatabase,
@@ -13,43 +17,11 @@ import {
   StartupOverviewContext,
 } from './startupOverviewHandoff';
 import { saveOverviewMetricSelection } from './metricSelection';
-import type { OverviewMetricProjection } from './metricProjection';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  captureOverviewAppState,
+  comparisonMetric as metric,
+} from './testSupport/overviewHeartForegroundFixture';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(() => true),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-function metric(
-  name: 'heartRate' | 'sleep',
-  latest: number,
-): OverviewMetricProjection {
-  return {
-    metric: name,
-    unit: name === 'sleep' ? 'min' : 'count/min',
-    timeZone: 'UTC',
-    source: 'Synthetic',
-    measuredAt: null,
-    days: [],
-    latest: { date: '2035-01-14', value: latest },
-    comparison: {
-      previous: latest - 3,
-      recent: latest,
-      previousCoverage: 1,
-      recentCoverage: 1,
-      previousDates: ['2035-01-07'],
-      recentDates: ['2035-01-14'],
-    },
-  };
-}
 
 test.each([
   'unchanged',
@@ -90,13 +62,15 @@ test.each([
     const timezone = jest
       .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockImplementation(() => ({ ...resolved, timeZone }));
-    const originalBridge = NativeModules.ConversationExecutionModule;
+
     // A changed or missing native lock generation no longer takes part.
     let generation = '01010101-0101-0101-0101-010101010101';
-    NativeModules.ConversationExecutionModule =
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
       outcome === 'missing-native-proof'
         ? {}
-        : { encounterProtectedDataGeneration: async () => generation };
+        : { encounterProtectedDataGeneration: async () => generation },
+    );
     const owner = await openLocalAgentMemoryDatabase();
     // Writer-only continuity: the same owner with no write since the read.
     const acquire = () => {
@@ -211,7 +185,7 @@ test.each([
       releaseWorkout();
       await view.unmount();
       timezone.mockRestore();
-      NativeModules.ConversationExecutionModule = originalBridge;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       await lane.close();

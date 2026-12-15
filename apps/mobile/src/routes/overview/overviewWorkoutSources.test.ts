@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { loadOverviewMetrics } from './metricLoader';
@@ -14,9 +15,7 @@ function localJanuaryInstant(day: number, hour: number) {
 }
 
 test('the Workout card totals distinct categories and app sources by local day', async () => {
-  const fixture = openOpSqliteFileQueue();
-  try {
-    await runMigrations(fixture.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async fixture => {
     const repo = createRecordRepository(fixture.database);
     const entries = [
       [
@@ -76,7 +75,5 @@ test('the Workout card totals distinct categories and app sources by local day',
     expect(
       metrics.workouts?.days.find(day => day.date === '2026-01-14'),
     ).toMatchObject({ value: 83 });
-  } finally {
-    fixture.close();
-  }
+  });
 });

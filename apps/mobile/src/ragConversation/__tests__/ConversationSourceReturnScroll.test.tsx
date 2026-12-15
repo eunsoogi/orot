@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -173,10 +174,6 @@ test.each(['reader', 'following', 'insert'] as const)(
   },
 );
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../aiFeatures/integration/featureServices', () => ({
   createAiFeatureServices: () => ({
     conversationSessionOptions: () => undefined,

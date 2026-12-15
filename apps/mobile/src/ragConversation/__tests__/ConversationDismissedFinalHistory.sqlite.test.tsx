@@ -1,10 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   render,
   within,
   type RenderResult,
 } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -52,7 +52,7 @@ test('dismissing an owned live final preserves both approved replies after disk 
   try {
     const liveDatabase = openSqliteTestDatabase(path);
     try {
-      await runMigrations(liveDatabase.database);
+      await prepareBorrowedDatabase(liveDatabase.database);
       const archive = createConversationArtifactStorage(liveDatabase.database);
       const ids = ['synthetic-session', 'synthetic-turn'];
       const live = createConversationSessions({

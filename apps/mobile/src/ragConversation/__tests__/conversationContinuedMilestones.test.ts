@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationRequestLifetime } from '../conversationRequestLifetime';
 import { ownsOutcome } from '../conversationOutcomeOwnership';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -103,7 +103,7 @@ test('one protected turn reports real tool and model stages without counting wai
   jest.useFakeTimers();
   const db = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     let interrupt!: (

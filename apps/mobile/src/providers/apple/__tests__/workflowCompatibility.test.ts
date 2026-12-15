@@ -13,7 +13,7 @@ import { createAppointmentClassificationTask } from '../../../medicalAppointment
 import { createVisitQuestionTaskResponder } from '../../../agent/visitQuestions/taskContract';
 import { serializeAppleRequest } from '../serializeRequest';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
-import { evidence as summaryEvidence } from '../../../diseaseHypotheses/taskTestSupport';
+import { evidence as summaryEvidence } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 const input = {
   request: 'Synthetic task',

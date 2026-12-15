@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   emptyMealNutrients,
   mealNutritionTotals,
@@ -25,10 +26,6 @@ import {
 } from '../mealEdits';
 import { changeUnit } from '../testSupport/mealFoodPortionEditorFixture';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const now = '2026-12-12T03:00:00.000Z';
 const drink = {

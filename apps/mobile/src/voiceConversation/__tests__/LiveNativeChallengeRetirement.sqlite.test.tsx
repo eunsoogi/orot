@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   assertListeningAfterRetirement,
   assertRetiredReadCannotSettle,
@@ -24,6 +25,7 @@ import {
   canonicalLiveCommonRegistration,
   createLiveCommonHealthPort,
 } from '../createLiveCommonHealthPort';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import { nativeLiveCommonConversation } from '../nativeLiveCommonConversation';
@@ -43,10 +45,6 @@ import {
   muteAndResumeLiveCall,
 } from '../testSupport/muteAndResumeLiveCall';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { subscribe: () => () => {} },
 }));
@@ -156,6 +154,7 @@ test.each([
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={0}
             busy={false}

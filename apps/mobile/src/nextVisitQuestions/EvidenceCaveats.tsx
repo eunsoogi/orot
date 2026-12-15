@@ -10,13 +10,16 @@ import type {
 } from './types';
 
 /** Shows evidence limits in the standalone generation and review flows; a
- * notice about the shown questions' undated documents comes first. */
+ * notice about the shown questions' undated documents comes first, then the
+ * app-written lines about Conversation photos or meals that were not used. */
 export function EvidenceCaveats({
   caveats,
+  notices = [],
   questions = [],
   theme,
 }: {
   readonly caveats: readonly EvidenceCaveat[];
+  readonly notices?: readonly string[];
   readonly questions?: readonly NextVisitQuestion[];
   readonly theme: NextVisitQuestionsTheme;
 }) {
@@ -25,7 +28,8 @@ export function EvidenceCaveats({
   const visible = [...new Set(caveats)].filter(
     item => item !== 'truncated_results',
   );
-  if (visible.length === 0 && !documentCaveat) return null;
+  const lines = [...new Set(notices)];
+  if (visible.length === 0 && !documentCaveat && !lines.length) return null;
   return (
     <View style={styles.caveatBox} testID="next-visit-caveats">
       <AppSymbol
@@ -42,6 +46,16 @@ export function EvidenceCaveats({
             {documentCaveat}
           </Text>
         ) : null}
+        {lines.map((line, index) => (
+          <Text
+            accessibilityRole="text"
+            key={line}
+            style={styles.caveatText}
+            testID={`next-visit-local-notice-${index}`}
+          >
+            {line}
+          </Text>
+        ))}
         {visible.map(caveat => (
           <Text
             accessibilityRole="text"

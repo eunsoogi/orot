@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { NavigationViewport } from '../../navigation/NavigationViewport';
-import { dividedGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { dividedGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { ConversationComposer } from '../../ragConversation/ConversationComposer';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewConversationSurface } from './OverviewConversationSurface';

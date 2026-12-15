@@ -2,16 +2,19 @@
 // saved document source labels and notices before any document query, as
 // inert chips. Deterministic synthetic model responses; real model wording is
 // not verified. Synthetic data only.
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
@@ -22,7 +25,7 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 import {
   StartupOverviewReportInputs,
@@ -39,13 +42,6 @@ import {
   now,
   openFixture,
 } from './testSupport/overviewPossibilityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -71,10 +67,13 @@ test.each([
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
-    const native = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-    };
+
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     installProtection(true);
     const f = await overviewHealthSummaryDocumentFixture({
@@ -206,7 +205,7 @@ test.each([
       controller.abort();
       store.dispose();
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       f.close();

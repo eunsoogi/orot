@@ -1,6 +1,7 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import {
   appContentLayoutOwner,
   appRouteIsScrollable,
@@ -10,10 +11,6 @@ import { AppRouteContent } from '../AppRouteContent';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../healthkit/autoSyncLocal', () => ({
   configureLocalHealthKitAutoSync: jest.fn(),
   loadLocalHealthKitAutoSyncSelection: jest.fn(async () => ['sleep']),

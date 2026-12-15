@@ -6,12 +6,13 @@ import { fingerprint } from './evidenceUtils';
 
 type Saved = Extract<DailyReportLookup, { status: 'saved' }>;
 /** Calendar-derived text cites its generated report, not a fabricated persisted clinical record.
- * The report's native range binding is rechecked on every read and retained-artifact validation. */
+ * A clicked link reads the saved range. New evidence retains the native proof. */
 export function registerReportCalendarCitation(
   saved: Saved,
   revision: string,
   registry: LocalEvidenceReferenceRegistry,
   lookup: (signal?: AbortSignal) => Promise<DailyReportLookup>,
+  readSaved: typeof lookup,
 ) {
   const claims = [
     ...saved.report.observations,
@@ -19,9 +20,9 @@ export function registerReportCalendarCitation(
   ].filter(claim =>
     claim.sourceReferences.some(ref => ref.source === 'system_calendar'),
   );
-  const current = async (signal: AbortSignal) => {
+  const current = async (signal: AbortSignal, read: typeof lookup) => {
     if (signal.aborted) return false;
-    const value = await lookup(signal);
+    const value = await read(signal);
     return (
       !signal.aborted &&
       value.status === 'saved' &&
@@ -48,9 +49,13 @@ export function registerReportCalendarCitation(
         reviewState: 'unreviewed',
       },
       content: claims.map(claim => claim.text).join('\n'),
-      validate: current,
-      readSource: async signal => {
-        if (!(await current(signal)) || signal.aborted)
+      validate: (signal, context) =>
+        current(signal, context.savedSource ? readSaved : lookup),
+      readSource: async (signal, mode) => {
+        if (
+          !(await current(signal, mode ? readSaved : lookup)) ||
+          signal.aborted
+        )
           return { status: 'changed' };
         return {
           status: 'available',

@@ -6,7 +6,7 @@ import {
   type BaseMessageLike,
 } from '@langchain/core/messages';
 import type { ChatResult, LLMResult } from '@langchain/core/outputs';
-import type { ImageInputPort, ProviderError } from '@orot/model-runtime';
+import type { ImageInputPort, ImageInputRequest, ProviderError } from '@orot/model-runtime';
 import {
   NativeChatModelError,
   type NativeChatModelCallOptions,
@@ -24,12 +24,11 @@ export function imageAnalysisMessage(text: string, jpegBase64s: readonly string[
   });
 }
 
-export interface ImageInputFence {
-  /** Selection, account, owner and consent fence; sampled again by the adapter. */
-  readonly isCurrent: () => boolean;
-  /** Receives the adapter's closed failure code when a send resolves without text. */
-  readonly onFailure?: (error: ProviderError) => void;
-}
+/** Host-owned callbacks never enter a message, graph state or model payload. */
+export type ImageInputFence = Pick<
+  ImageInputRequest,
+  'isCurrent' | 'beforeNativeStart' | 'onFailure'
+>;
 
 function invalid(): never {
   throw new NativeChatModelError({
@@ -104,12 +103,13 @@ export class ImageInputChatModel extends BaseChatModel<NativeChatModelCallOption
     const signal = options.signal ?? new AbortController().signal;
     const cancelled = () =>
       Object.assign(new Error('Image analysis cancelled.'), { name: 'AbortError' });
-    if (signal.aborted) throw cancelled();
+    if (signal.aborted || !this.fence.isCurrent()) throw cancelled();
     let failure: ProviderError | undefined;
     const text = await this.port.send({
       ...request,
       signal,
       isCurrent: this.fence.isCurrent,
+      beforeNativeStart: this.fence.beforeNativeStart,
       onFailure: (error) => {
         failure = error;
         try {
@@ -119,7 +119,7 @@ export class ImageInputChatModel extends BaseChatModel<NativeChatModelCallOption
         }
       },
     });
-    if (signal.aborted) throw cancelled();
+    if (signal.aborted || !this.fence.isCurrent()) throw cancelled();
     if (!text)
       throw new NativeChatModelError(
         failure ?? { code: 'provider_unavailable', message: '', retryable: false },

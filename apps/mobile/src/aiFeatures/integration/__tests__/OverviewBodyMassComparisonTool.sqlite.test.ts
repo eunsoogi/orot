@@ -1,39 +1,23 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { captureConversationSources } from '../captureConversationSources';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { readOverviewChartHealthContext } from '../../../healthEvidence/healthContext/healthContextReport';
 import { overviewMetricWindow } from '../../../routes/overview/metricLoader';
 import { projectOverviewMetric } from '../../../routes/overview/metricProjection';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
+import { createRecordRepository } from '@orot/storage';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 test('the live ordinary registry exposes the selected Body Mass comparison rather than its latest reading after exact native admission', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
-  jest.useFakeTimers({
-    now,
-    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-  });
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () =>
-      '00000000-0000-4000-8000-000000000001',
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  const generation = '00000000-0000-4000-8000-000000000001';
+  const readGeneration = () => generation;
+  await withOverviewMetrics(now, readGeneration, async database => {
     const records = createRecordRepository(database);
     const at = new Date(2035, 0, 19, 12).toISOString();
     const record = {
@@ -223,8 +207,9 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
       'private-body-mass-headline',
       'private-second-same-day',
     ]);
+    const receipt = comparisonReceipt(source.reference.locator);
     const restored = await data.restoreOverviewStepChangeSource?.(
-      source.reference.locator,
+      receipt,
       signal,
     );
     expect(restored?.retained).toEqual(source.reference.locator);
@@ -233,18 +218,10 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
       seed('private-second-same-day', sameDay, 72.35),
     );
     expect(
-      await data.restoreOverviewStepChangeSource?.(
-        source.reference.locator,
-        signal,
-      ),
+      await data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).toBeUndefined();
     expect(overlapQuery).not.toHaveBeenCalled();
     await saveOverviewMetricSelection(records, ['steps', 'sleep']);
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
-  } finally {
-    close();
-    jest.useRealTimers();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
-  }
+  });
 });

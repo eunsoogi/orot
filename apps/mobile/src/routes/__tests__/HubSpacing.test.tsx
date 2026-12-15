@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/safeArea';
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appSpacing } from '../../layout/appSpacing';
@@ -10,12 +12,6 @@ import {
 } from '../testSupport/recentRecordsRouteTestSupport';
 import { RecordsRecentSources } from '../RecordsRecentSources';
 import { savedSource } from '../../recording/recordingScreenSupport';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 /** Recent states inherit the page edge without an additional card inset. */
 test.each(['loading', 'failed', 'ready'] as const)(

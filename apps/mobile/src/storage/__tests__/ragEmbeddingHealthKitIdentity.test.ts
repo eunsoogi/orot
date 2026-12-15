@@ -16,7 +16,7 @@ import {
 import {
   sample,
   storedSample,
-} from '../../healthkit/sleep/sleepImporterFixtures';
+} from '../../healthkit/sleep/testSupport/sleepImporterFixtures';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
 
 function queryProvider(): FixtureEmbeddings {

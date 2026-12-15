@@ -1,4 +1,6 @@
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -10,9 +12,8 @@ import { createConversationSummaryIntegration } from '../../aiFeatures/integrati
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../../ragConversation/ConversationSessionsContext';
@@ -27,6 +28,7 @@ import {
   expectedHealthSummaryMemoryTools,
   healthSummarySectionCases,
   healthSummarySectionModel,
+  seedHealthSummarySections,
   replaceSelection,
   submitHealthSummaryMemoryMessage,
 } from '../testSupport/healthSummarySectionRequests';
@@ -34,12 +36,7 @@ import { healthSummarySectionSelectedModel } from '../testSupport/healthSummaryS
 import { expectSavedHealthSummarySectionDetail } from '../testSupport/expectSavedHealthSummarySectionDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../openSavedGeneratedReportReferences');
-const section = {
-  title: 'Synthetic chosen section',
-  summary: 'Synthetic chosen content',
-};
 const active = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },
 });
@@ -80,6 +77,7 @@ test.each(healthSummarySectionCases)(
     const hold = new Promise<void>(resolve => {
       release = resolve;
     });
+    const bridge = jest.spyOn(BaseChatModel.prototype, 'invoke');
     const generate = healthSummarySectionModel(
       fixture,
       () => {
@@ -114,22 +112,7 @@ test.each(healthSummarySectionCases)(
         date,
         new AbortController().signal,
       );
-      const first = f.saved.analysis.hypotheses[0]!;
-      const original = {
-        ...f.saved,
-        analysis: {
-          ...f.saved.analysis,
-          hypotheses: [first, { ...first, ...section }],
-        },
-      };
-      await f.summaryStorage.append(original);
-      await f.save('owned-summary', {
-        sessionId: session.id,
-        question: 'Earlier synthetic prompt',
-        providerId: original.providerId,
-        modelId: original.modelId,
-        healthSummary: { summaryId: original.id, window },
-      });
+      const { section, first } = await seedHealthSummarySections(f, session.id);
       const loadLocalData = async () => ({
         ...localData([]).data,
         openConversationArtifactStorage: async () => storage,
@@ -182,6 +165,15 @@ test.each(healthSummarySectionCases)(
       const modelTools = generate.mock.calls.map(
         ([call]) => call.tools?.[0]?.name,
       );
+      expect(bridge).toHaveBeenCalledTimes(modelTools.length);
+      if (modelTools.includes('remember-health-summary-section')) {
+        expect(bridge.mock.invocationCallOrder[1]).toBeLessThan(
+          generate.mock.invocationCallOrder[1]!,
+        );
+        expect(JSON.stringify(bridge.mock.calls[1]![0])).toContain(
+          section.summary,
+        );
+      }
       if (['ordinary', 'authored', 'whole-summary'].includes(mode)) {
         const delegated = run.mock.calls[0]?.[3];
         expect(run).toHaveBeenCalledTimes(1);
@@ -240,6 +232,7 @@ test.each(healthSummarySectionCases)(
         first.summary,
       );
     } finally {
+      bridge.mockRestore();
       release();
       await view?.unmount();
       restore();

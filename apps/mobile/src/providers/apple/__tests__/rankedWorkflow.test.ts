@@ -1,4 +1,4 @@
-import { batch, run } from '../testing/rankedWorkflowFixtures';
+import { batch, run } from '../testSupport/rankedWorkflowFixtures';
 
 describe.each(['Apple', 'ChatGPT'] as const)(
   '%s ranked local evidence workflow',

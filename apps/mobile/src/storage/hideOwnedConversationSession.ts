@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { fenceConversationRequest } from './conversationRequestFence';
 import { rememberConversationHideRollback } from './conversationHideRollback';
 import {
@@ -112,7 +113,12 @@ export function createHideOwnedConversationSession(
           rememberConversationHideRollback(admission, database, accepted);
         throw error;
       });
-    if (changed) notifyConversationVisibilityChanged(id, 'hidden');
+    if (changed)
+      notifyConversationVisibilityChanged(
+        id,
+        'hidden',
+        protectedDatabaseOwnerIdentity(database),
+      );
     return version;
   };
 }

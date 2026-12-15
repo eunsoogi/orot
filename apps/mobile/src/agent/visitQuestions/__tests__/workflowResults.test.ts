@@ -1,7 +1,7 @@
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../../providers/diagnostics';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
-import { preparedContext } from '../testing/workflowFixtures';
+import { preparedContext } from '../testSupport/workflowFixtures';
 import type { VisitQuestionTaskResult } from '../taskContract';
 import { mapVisitQuestionWorkflowResult } from '../workflowResults';
 import { t } from '../../../i18n';

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import { render, screen } from '@testing-library/react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { AppOverviewRoute } from '../AppOverviewRoute';
@@ -6,11 +7,6 @@ import {
   type AppNavigationRoute,
 } from '../appNavigationRoute';
 import type { AppRouteContentProps } from '../AppProps';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 test('Overview exposes the next visit without the retired buttons in its accessibility tree', async () => {
   const push = jest.fn();

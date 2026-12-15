@@ -1,14 +1,11 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 jest.mock('../../appEntry/StartupOverviewViewReceipts', () => {
   const actual = jest.requireActual(
     '../../appEntry/StartupOverviewViewReceipts',

@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import './testSupport/mockContextualOpening';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -8,7 +11,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { AppointmentReminderProvider } from '../../appointmentReminders/AppointmentReminderContext';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -24,26 +27,15 @@ import {
   openLocalAgentMemoryDatabase,
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { openVisitWidgetJoinFixture } from './overviewVisitWidgetJoinFixture';
+import { openVisitWidgetJoinFixture } from './testSupport/overviewVisitWidgetJoinFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
-}));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
+
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 jest.setTimeout(60_000);
 

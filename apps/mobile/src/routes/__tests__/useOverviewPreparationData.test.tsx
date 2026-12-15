@@ -1,11 +1,13 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
+import { savedOverviewQuestions } from '../../../test-support/overviewFixtures';
 import { useOverviewPreparationData } from '../useOverviewPreparationData';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
 beforeEach(() => {
   mockFocused = true;
 });

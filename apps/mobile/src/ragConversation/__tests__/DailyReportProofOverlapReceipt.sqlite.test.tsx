@@ -1,3 +1,4 @@
+import { gate } from '../../../test-support/deferred';
 jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (text: string) =>
     require('node:crypto').createHash('sha256').update(text).digest('hex'),
@@ -17,14 +18,6 @@ import {
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { ConversationHistory } from '../ConversationHistory';
 import { createConversationSessions } from '../conversationSessions';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each([
   'current',

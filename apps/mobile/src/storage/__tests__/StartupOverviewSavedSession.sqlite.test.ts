@@ -1,12 +1,14 @@
-import { readDuringStartupWriter } from '../__fixtures__/readDuringStartupWriter';
-import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { readDuringStartupWriter } from '../testSupport/readDuringStartupWriter';
+import { seedInterruptedStartupConversation } from '../testSupport/seedInterruptedStartupConversation';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import {
   getGenericPassword,
   setGenericPassword,
   STORAGE_TYPE,
 } from 'react-native-keychain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
@@ -18,12 +20,12 @@ import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 import { notifyLocalSourceDeleted } from '../localDataClearEvents';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'synthetic-unlocked',
+    true,
+  ),
+);
 
 const selection = {
   providerId: 'apple-foundation-models',
@@ -58,14 +60,13 @@ test.each([
     let current = true;
     const controller = new AbortController();
     const priorPhase = AppState.currentState;
-    const priorNative = NativeModules.ConversationExecutionModule;
     AppState.currentState =
       mode === 'readable before foreground activation' ? 'inactive' : 'active';
-    NativeModules.ConversationExecutionModule = {
+    const restore = installNativeModule('ConversationExecutionModule', {
       protectedDataAvailable: async () => false,
       addListener: () => {},
       removeListeners: () => {},
-    };
+    });
     const stored =
       mode === 'different model'
         ? { ...selection, modelId: 'synthetic-other-model' }
@@ -81,7 +82,7 @@ test.each([
       storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
     });
     try {
-      await runMigrations(db);
+      await prepareBorrowedDatabase(db);
       await completeCanonicalLocalStorageSetup(
         db,
         createRecordRepository(db),
@@ -242,7 +243,7 @@ test.each([
       controller.abort();
       await f.close();
       AppState.currentState = priorPhase;
-      NativeModules.ConversationExecutionModule = priorNative;
+      restore();
       jest.clearAllMocks();
     }
   },

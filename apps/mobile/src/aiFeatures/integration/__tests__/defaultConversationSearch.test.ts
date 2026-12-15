@@ -3,7 +3,7 @@ import { prepareLiveRagContinuation } from '../liveRagConversationCapture';
 import { providerFailure } from '@orot/model-runtime';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 

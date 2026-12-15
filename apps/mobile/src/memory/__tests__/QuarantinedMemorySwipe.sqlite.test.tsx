@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/memoryDatabase';
 import {
   act,
   fireEvent,
@@ -14,11 +17,6 @@ import {
   resetHistoricalProtectionMock,
 } from '../testSupport/historicalMemoryFixture';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('@orot/agent-memory', () => ({
   ...jest.requireActual('@orot/agent-memory'),
   createAgentMemory: jest.fn(() => {

@@ -1,4 +1,6 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { treatmentHistoryReference } from '../testSupport/treatmentHistoryReference';
+import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -16,7 +18,7 @@ test('explicit requests persist and follow-ups use revalidated saved context aft
   const directory = mkdtempSync(join(tmpdir(), 'treatment-producer-'));
   let db = openSqliteTestDatabase(join(directory, 'data.sqlite'));
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     let history = createManualHistoryRepository(db.database);
     const entry = await history.create({
       kind: 'diagnosis_history',
@@ -25,16 +27,7 @@ test('explicit requests persist and follow-ups use revalidated saved context aft
       effectiveDate: { status: 'unknown' },
     });
     const revision = fingerprint(await history.getEvidence(entry.id));
-    const reference = {
-      sourceKind: 'personal_record' as const,
-      sourceId: entry.id,
-      sourceRevision: revision,
-      evidenceId: entry.id,
-      evidenceRevision: revision,
-      locator: {},
-      effectiveTime: null,
-      reviewState: 'unknown' as const,
-    };
+    const reference = treatmentHistoryReference(entry.id, revision);
     const record = { kind: 'manual_history' as const, id: entry.id, revision };
     const authorize = jest.fn();
     const search = jest.fn();

@@ -1,3 +1,4 @@
+import '../testSupport/mockChartKit';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { formatDateTime } from '../../i18n';
@@ -7,13 +8,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
-
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
+} from './testSupport/overviewBloodPressureFixture';
 
 const at = '2026-12-13T08:12:00Z';
 const projection = (systolic: number, diastolic: number) =>

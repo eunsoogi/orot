@@ -165,7 +165,10 @@ test('keeps the four transmission paragraphs individually readable in a compact 
     expect(blocks[index]?.props.numberOfLines).toBeUndefined();
     expect(blocks[index]?.props.maxFontSizeMultiplier).toBeUndefined();
   });
-  expect(blocks[0]).toHaveTextContent(/원본 사진은 전송하지 않습니다\./);
+  expect(blocks[0]).toHaveTextContent(
+    /사진 보관함에서 원본을 다시 가져오지 않습니다\./,
+  );
+  expect(blocks[0]).not.toHaveTextContent(/원본 사진은 전송하지 않습니다\./);
   expect(blocks[1]).toHaveTextContent(/ChatGPT의 공개 웹검색/);
   expect(blocks[2]).toHaveTextContent(/OpenAI API의 fixture·model/);
   expect(blocks[3]).toHaveTextContent(/Europe PMC/);

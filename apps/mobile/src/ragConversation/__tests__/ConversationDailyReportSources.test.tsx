@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
@@ -9,7 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { ConversationMessage } from '../ConversationMessage';
 import { ConversationSources } from '../ConversationSources';
 
@@ -17,7 +18,6 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 
-jest.mock('../conversationExecutionNative');
 const originalPhase = AppState.currentState;
 const originalPlatform = Platform.OS;
 const sheetId = 'conversation-daily-report-source-sheet';
@@ -199,6 +199,7 @@ test('a verified report source pill opens the normal detail callback and shares 
     'synthetic',
     5,
     expect.any(AbortSignal),
+    'saved-source',
   );
   expect(open).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(guarded);

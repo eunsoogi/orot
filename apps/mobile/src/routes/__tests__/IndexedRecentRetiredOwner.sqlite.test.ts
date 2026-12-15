@@ -1,7 +1,8 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import * as recentSourceReader from '../recentSourceReader';
 import { loadRecentSourceStorage } from '../recentSourceStorage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { holdRecentTestPage } from '../testSupport/recentTestPageGate';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
 
@@ -44,7 +45,7 @@ test.each(['before-query', 'after-commit'] as const)(
     let current = owner;
     try {
       for (const db of [old.database, successor.database]) {
-        await runMigrations(db);
+        await prepareBorrowedDatabase(db);
         const repo = createRecordRepository(db);
         await completeCanonicalLocalStorageSetup(db, repo, () => true);
         await repo.put('source_record', {

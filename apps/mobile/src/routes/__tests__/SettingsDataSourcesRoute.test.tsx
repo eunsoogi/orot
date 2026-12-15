@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
   render,
@@ -9,12 +12,6 @@ import { Linking } from 'react-native';
 import { t } from '../../i18n';
 import manifest from '../../nutritionReference/nutritionReferenceManifest.json';
 import { SettingsDataSourcesRoute } from '../SettingsDataSourcesRoute';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const USE_CONDITION = '이용허락범위 제한 없음 (공공데이터포털)';
 

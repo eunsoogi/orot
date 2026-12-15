@@ -1,10 +1,10 @@
+import { startColdPagingRequest } from '../testSupport/coldPagingRequest';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { enableSyntheticInitialPreview } from '../testSupport/syntheticInitialPreview';
 import { isMultiAgentCheckpointResumable } from '@orot/agent-runtime';
 import { initialConversationResponse } from '../../../ragConversation/initialResponse';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
@@ -21,7 +21,7 @@ test.each(['complete', 'repause', 'populated', 'disabled'] as const)(
       mode === 'disabled' ? () => {} : enableSyntheticInitialPreview();
     const db = openSqliteTestDatabase(':memory:');
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const catalog = await researchPagingWorkflowCatalog(
         db.database,
         mode === 'populated',
@@ -67,30 +67,11 @@ test.each(['complete', 'repause', 'populated', 'disabled'] as const)(
               toolCalls: [],
             });
       });
-      const provider = {
-        ...f.selected.provider,
-        capabilities: {
-          ...f.selected.provider.capabilities,
-          toolCalling: true,
-        },
+      const { storage, identity } = await startColdPagingRequest(
+        db.database,
+        f,
         generate,
-        stream: undefined,
-      };
-      f.options.provider = provider;
-      f.dependencies.selectedAi.mockResolvedValue({ ...f.selected, provider });
-      const storage = createConversationArtifactStorage(db.database);
-      const identity = {
-        requestId: 'request',
-        sessionId: 'session',
-        sessionVersion: 0,
-      };
-      await storage.createSession('session', await storage.currentGeneration());
-      await storage.startRequest({
-        ...identity,
-        id: 'request',
-        question: f.options.request,
-        createdAt: '2026-11-14T00:00:00.000Z',
-      });
+      );
       let pause = () => {};
       let approvals = 0;
       f.authorize.mockImplementation(async () => {

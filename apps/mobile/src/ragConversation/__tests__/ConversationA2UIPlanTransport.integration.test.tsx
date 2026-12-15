@@ -1,3 +1,4 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeBridge,
@@ -5,7 +6,7 @@ import {
   type ChatGPTPlanRequest,
 } from '@orot/provider-openai';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, NativeModules } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import {
@@ -110,9 +111,9 @@ test.each(cases)(
   'the real ChatGPT Plan adapter sends guidance and mounts $title safely',
   async ({ frames, valid }) => {
     const previousPhase = AppState.currentState;
-    const previousDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     AppState.currentState = 'active';
     const motion = jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -237,7 +238,7 @@ test.each(cases)(
       store.dispose();
       motion.mockRestore();
       AppState.currentState = previousPhase;
-      NativeModules.OrotProviderDiagnostics = previousDiagnostics;
+      restoreDiagnostics();
     }
   },
 );

@@ -1,4 +1,7 @@
-import { calendarDecisionsModel } from '@orot/provider-openai';
+import {
+  CALENDAR_DECISIONS_PROVIDER_ID,
+  calendarDecisionsCatalogIds,
+} from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import {
   ACCESSIBLE,
   getGenericPassword,
@@ -7,7 +10,7 @@ import {
 import type { ModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 
-export const calendarApiProvider = 'openai-api-decisions';
+export const calendarApiProvider = CALENDAR_DECISIONS_PROVIDER_ID;
 const service = 'com.orot.mobile.calendar-model-catalog.v1';
 type Voice = ModelSettingsServices['voice'];
 let writes = Promise.resolve();
@@ -28,7 +31,7 @@ export async function calendarCatalogEpoch(voice: Voice) {
 }
 
 export function calendarCatalogIds(ids: readonly unknown[]) {
-  return ids.includes(calendarDecisionsModel) ? [calendarDecisionsModel] : [];
+  return calendarDecisionsCatalogIds(ids);
 }
 
 export async function readCalendarCatalog(voice: Voice, revision: number) {

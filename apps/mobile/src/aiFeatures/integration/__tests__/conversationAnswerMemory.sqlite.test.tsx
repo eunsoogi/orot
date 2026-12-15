@@ -3,7 +3,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { mountVisibleAnswerReceiptFixture } from '../testSupport/mountVisibleAnswerReceiptFixture';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

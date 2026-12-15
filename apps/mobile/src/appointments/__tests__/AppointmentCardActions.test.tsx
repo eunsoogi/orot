@@ -8,7 +8,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import AppointmentCard from '../AppointmentCard';
 import AppointmentsScreen from '../AppointmentsScreen';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import {

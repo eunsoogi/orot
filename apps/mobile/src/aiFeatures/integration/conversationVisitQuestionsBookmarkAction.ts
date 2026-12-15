@@ -2,7 +2,7 @@ import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { t } from '../../i18n';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -64,7 +64,7 @@ export function conversationVisitQuestionsBookmarkAction(
     observer.selectedRecordingTranscript ||
     observer.expectedVoiceSelection ||
     observer.protectedLocalInput ||
-    modelOwner.providerId !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(modelOwner.providerId) ||
     !modelOwner.current() ||
     admission.scope !== 'visit-questions-link' ||
     !admission.isCurrent() ||

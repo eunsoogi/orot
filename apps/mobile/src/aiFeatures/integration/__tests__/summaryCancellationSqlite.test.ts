@@ -2,7 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('rolls back a cancelled append after inserting a summary and preserves existing history', async () => {
   const f = await healthContextFixture();

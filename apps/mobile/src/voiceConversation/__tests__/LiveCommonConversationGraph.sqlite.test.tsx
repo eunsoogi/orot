@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,13 +21,10 @@ import { fixture as conversationFixture } from '../../ragConversation/testSuppor
 import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { subscribe: () => () => {} },
 }));
@@ -114,6 +112,7 @@ test.each(['granted', 'grant-denied', 'source-denied', 'stop'] as const)(
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={0}
             busy={false}

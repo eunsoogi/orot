@@ -2,6 +2,7 @@
 // These host tests read the request each caller sends to the shared native
 // date sheet (range, initial day, title and copy, display language) and
 // replay native results to check the screen's own contract. Synthetic dates.
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ManualHistoryDateControls } from '../../manualHistory/ManualHistoryDateControls';
 import { MedicalDocumentExamDateControl } from '../../medicalDocuments/MedicalDocumentExamDateControl';
@@ -20,7 +21,6 @@ jest.mock('../../i18n', () =>
     .requireActual('../testSupport/dateSelectionLanguages')
     .mockAppLanguageI18n(jest.requireActual('../../i18n')),
 );
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 afterEach(resetLanguages);
 

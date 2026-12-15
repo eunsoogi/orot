@@ -15,7 +15,7 @@ import {
   localData,
   memoryTransportFixture,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { buildMemoryEvidence } from '../memoryEvidence';

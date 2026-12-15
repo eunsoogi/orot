@@ -1,4 +1,5 @@
-import { readManualHistoryEntry, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { readManualHistoryEntry } from '@orot/storage';
 import { createConsentAuthority } from '../../agent/execution/consentAuthority';
 import { isAuthoredRoutineMemoryStatement } from '../../memory/authoredRoutineMemory';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -34,7 +35,7 @@ function authority(seed: string) {
 async function fixture() {
   const sqlite = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(sqlite.database);
+    await prepareBorrowedDatabase(sqlite.database);
     const retained = createConversationArtifactStorage(sqlite.database);
     await retained.createSession(identity.sessionId, 0);
     await retained.startRequest({ ...identity, id: identity.requestId });

@@ -1,4 +1,3 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
   providerSuccess,
   type LanguageModelProvider,
@@ -9,8 +8,8 @@ import { runVisitQuestionWorkflow } from '../workflow';
 import {
   periodWindow,
   visitHealthFixture,
-} from '../testing/healthContextFixture';
-import { selectedOption } from '../testing/workflowFixtures';
+} from '../testSupport/healthContextFixture';
+import { selectedOption } from '../testSupport/workflowFixtures';
 
 test.each(['read', 'missing-tool'] as const)(
   'admits the bounded portable first Visit lookup and never accepts it as a final answer (%s)',
@@ -24,12 +23,13 @@ test.each(['read', 'missing-tool'] as const)(
       );
       const provider: LanguageModelProvider = {
         kind: 'language-model',
-        id: APPLE_PROVIDER_ID,
+        id: 'synthetic-guided-visit',
         displayName: 'Synthetic selected model',
         capabilities: {
           inputTypes: ['text'],
           structuredOutput: true,
           toolCalling: true,
+          nativeVisitToolGuidance: true,
           streaming: false,
           requestControls: ['maxOutputTokens'],
         },

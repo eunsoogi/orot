@@ -1,3 +1,4 @@
+import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { DoseEventSchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
@@ -6,13 +7,16 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 import { runVisitQuestionWorkflow } from '../workflow';
 import type { AiWorkflowObserver } from '../../workflowActivity';
 
+afterEach(() => jest.restoreAllMocks());
+
 describe('visit-question shared workflow', () => {
   it('hands off bounded research, restores exact citations, and refreshes remote consent', async () => {
+    const route = observeConversationGraph();
     const prepared = preparedContext();
     const { provider, requests } = makeProvider(
       successfulOutputs(
@@ -67,6 +71,11 @@ describe('visit-question shared workflow', () => {
       ]),
     );
     expect(requests).toHaveLength(2);
+    route.expectRoute(
+      ['prepareResponder', 'invokeResponder'],
+      'orot-native',
+      2,
+    );
     expect(onProgress).toHaveBeenCalled();
     expect(onTaskStreamEvent).toHaveBeenCalledWith({ type: 'started' });
     expect(onToolEvent.mock.calls.map(([event]) => event.status)).toEqual([

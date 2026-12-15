@@ -1,12 +1,9 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
 import { MedicalDocumentSourceLibrary } from '../../medicalDocuments/MedicalDocumentSourceView';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
   MedicalDocumentThumbnailHost: ({ sourceId }: { sourceId: string }) => {
     const { View } = require('react-native');

@@ -17,12 +17,12 @@ import { createDailyReminderDestination } from '../dailyReminderDestination';
 import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
 import { parseDailyReminderEntry } from '../dailyReminderDelivery';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'when-unlocked',
+    true,
+  ),
+);
 
 // Only the OS Keychain boundary is synthetic. Session leases, card persistence and
 // restoration use production adapters over a real SQLite file reopened after disposal.

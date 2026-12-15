@@ -1,3 +1,4 @@
+import { importedPatternProvenance as provenance } from '../testSupport/selectedPatternObservations';
 import { createRecordRepository } from '@orot/storage';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
@@ -34,16 +35,7 @@ test.each([
       await prepareReportDatabase(f.database);
       await initializeMemoryOnlyTempStore(f.database);
       const repository = createRecordRepository(f.database);
-      const provenance = (sensor: string, id: string) => ({
-        ...reportObservation.provenance,
-        origin: 'imported' as const,
-        source: {
-          system: 'healthkit',
-          sourceIdentifier: sensor,
-          productType: 'test',
-        },
-        sourceRecordIds: [id],
-      });
+
       for (const day of observed) {
         const count = [6, 7, 13, 14].includes(day) ? 2 : 1;
         for (let index = 0; index < count; index++) {

@@ -6,7 +6,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreHealthSummary } from '../restoreHealthSummary';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 

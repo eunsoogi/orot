@@ -1,10 +1,7 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
-import { NativeModules } from 'react-native';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   openLocalAgentMemoryDatabase,
@@ -17,6 +14,8 @@ import {
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from '../../../healthkit/commonObservations/mapper';
+
+const setHealthKit = mockNativeModulePerTest('HealthKitModule');
 
 type Protection = NonNullable<ReturnType<typeof conversationExecutionNative>>;
 type ProtectionEvent = Parameters<Parameters<Protection['subscribe']>[0]>[0];
@@ -39,9 +38,9 @@ export function resultFor(period: {
     membershipRevision: 'v1:' + '0'.repeat(64),
   };
 }
-const original = NativeModules.HealthKitModule;
-function fixture(id: string, hoursAgo: number) {
-  const start = new Date(Date.now() - hoursAgo * 3600000).toISOString();
+
+export function workoutObservationAt(id: string, startMs: number) {
+  const start = new Date(startMs).toISOString();
   const end = new Date(Date.parse(start) + 60000).toISOString();
   const mapped = mapCommonObservationSample(
     'workouts',
@@ -62,11 +61,11 @@ export async function setup(
   useCanonicalFacade = false,
 ) {
   const { database, close } = adapter;
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const guarded = guardedNativeDatabase(database);
   const repository = createRecordRepository(guarded);
-  const first = fixture(one, 1);
-  const second = fixture(two, 2);
+  const first = workoutObservationAt(one, Date.now() - 3_600_000);
+  const second = workoutObservationAt(two, Date.now() - 7_200_000);
   await repository.put('health_observation', first);
   await repository.put('health_observation', second);
   await repository.put('health_observation', { ...first, id: 'forged' });
@@ -108,7 +107,7 @@ export async function setup(
       fromInclusive: string;
       toExclusive: string;
       workouts: readonly { id: string }[];
-    }) =>
+    }): Promise<ReturnType<typeof resultFor> | { status: 'emptyVisible' }> =>
       resultFor({
         fromInclusive: request.fromInclusive,
         toExclusive: request.toExclusive,
@@ -118,13 +117,13 @@ export async function setup(
   const queryWorkoutHeartRate = jest.fn();
   const requestReadAuthorizations = jest.fn();
   const querySamples = jest.fn();
-  NativeModules.HealthKitModule = {
+  setHealthKit({
     queryWorkoutHeartRate,
     queryWorkoutPeriodHeartRate,
     cancelWorkoutPeriodHeartRate,
     requestReadAuthorizations,
     querySamples,
-  };
+  });
   return {
     close,
     repository,
@@ -243,6 +242,6 @@ export async function setup(
   };
 }
 afterEach(() => {
-  NativeModules.HealthKitModule = original;
+  setHealthKit.restore();
   jest.clearAllMocks();
 });

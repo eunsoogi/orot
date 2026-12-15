@@ -1,3 +1,5 @@
+import '../testSupport/mockChartKit';
+import '../../../test-support/mocks/unfocusedNavigator';
 import {
   act,
   fireEvent,
@@ -17,15 +19,6 @@ jest.mock('./useOverviewReread', () => {
   const actual = jest.requireActual('./useOverviewReread');
   return { useOverviewReread: jest.fn(actual.useOverviewReread) };
 });
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 const focus = jest
   .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')

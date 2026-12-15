@@ -4,7 +4,7 @@ import type {
   LanguageModelProvider,
   LanguageModelRequest,
 } from '@orot/model-runtime';
-import { apple, consent, selectionStore } from '../featureServiceFixtures';
+import { apple, consent, selectionStore } from './featureServiceFixtures';
 import type {
   createAiFeatureServices,
   AiFeatureServiceDependencies,

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localStorage';
 import { providerSuccess } from '@orot/model-runtime';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import type { RecordMap } from '@orot/storage';
@@ -9,14 +10,10 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { healthOverviewTestFixture } from '../testSupport/healthOverviewTestSupport';
 import { inventory } from '../testSupport/personalEvidenceTestSupport';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test('a mixed overview selection survives the service save and SQLite history reopen', async () => {
   const db = await healthContextFixture();

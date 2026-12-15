@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import {
   act,
   fireEvent,
@@ -8,13 +9,6 @@ import {
 import { Dimensions, StyleSheet } from 'react-native';
 import RecordingScreen from '../RecordingScreen';
 import { completed, createService } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 const originalWindow = Dimensions.get('window');
 

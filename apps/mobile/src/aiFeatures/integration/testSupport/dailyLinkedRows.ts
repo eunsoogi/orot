@@ -4,8 +4,8 @@ import { createResearchArtifactStorage } from '../../../storage/researchArtifact
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
-import { memoryRecord } from '../featureServiceFixtures';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
+import { memoryRecord } from './featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 import {
   prepareReportDatabase,

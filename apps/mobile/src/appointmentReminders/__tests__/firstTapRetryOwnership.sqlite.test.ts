@@ -11,11 +11,9 @@ import {
   settle,
 } from '../testSupport/firstTapRetryHost';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: {},
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').missingAccessibilityKeychainMock(),
+);
 
 /* The first live tap of a Daily Summary reminder has no owner in its entry,
  * but resolving it records the shown lease before the History read is held.

@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -8,7 +10,7 @@ import {
 import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { savedSource } from '../src/recording/recordingScreenSupport';
 import { recordingLibraryService } from '../src/recording/recordingLibraryService';
 import { notifyRecordingTitleCommitted } from '../src/recording/recordingTitleCommit';
@@ -20,13 +22,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
     attemptedFeatures: [],
   })),
 }));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 let database: ReturnType<typeof openSqliteTestDatabase>;
 beforeEach(() => {

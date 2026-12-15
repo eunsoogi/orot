@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -21,10 +22,6 @@ import {
   mockOwnedToolVisibility,
 } from '../testSupport/fakeLiveCommonNative';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const mockSettings = jest.fn();
 const mockAuthorize = jest.fn();
 const mockOpenData = jest.fn();

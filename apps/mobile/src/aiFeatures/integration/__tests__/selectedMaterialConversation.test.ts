@@ -9,12 +9,11 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 import { withRecordings } from '../testSupport/selectedRecordingSqliteFixture';
 
 const mockProtection = jest.fn(async () => true);
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtection,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => mockProtection,
+  ),
+);
 
 it.each([
   'approved',

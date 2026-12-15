@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   act,
   fireEvent,
@@ -23,22 +26,11 @@ import { saveExportMeal } from '../testSupport/dietExportSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
 /** #3250 with #3246: Duo 식단 목록 export on the right rail, beside "+" and the undo. */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'contextual'),
 }));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
@@ -64,7 +56,7 @@ describe('식단 목록 내보내기', () => {
     // Keep the existing export hint beside the photo action.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
       t('diet.addPhotoHint'),
-      t('diet.export.selectHint'),
+      '내보낼 식사를 고를 수 있어요.',
     ]);
     expect(screen.queryByTestId('diet-export-select')).toBeNull();
     await act(async () =>
@@ -103,9 +95,9 @@ describe('식단 목록 내보내기', () => {
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     // Keep the existing Export and Cancel hints across placements.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
-      t('diet.export.executeHint'),
+      '식사 시각을 새긴 사진을 공유할 앱을 골라요.',
       undefined,
-      t('diet.export.cancelHint'),
+      '고른 식사를 해제하고 선택을 마쳐요.',
     ]);
     await fireEvent.press(screen.getByTestId(`diet-meal-card-${kept.mealId}`));
     expect(railActions()[0]).toEqual(

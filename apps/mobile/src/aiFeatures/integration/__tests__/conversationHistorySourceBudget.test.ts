@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import {
   loadConversationHistory,
@@ -9,9 +8,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // #1350: complete validated history must survive preparation and durable retention.
 test('preserves all dialogue and source lineage beyond former local quotas in SQLite', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const refs = Array.from({ length: 36 }, (_, index) => ({
@@ -80,9 +77,7 @@ test('preserves all dialogue and source lineage beyond former local quotas in SQ
     };
     await storage.append(artifact);
     expect(await storage.read(artifact.id)).toEqual(artifact);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('explicit exclusions still remove user reports without exposing unverified assistant prose', () => {

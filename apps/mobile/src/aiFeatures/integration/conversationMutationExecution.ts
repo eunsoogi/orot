@@ -1,4 +1,5 @@
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
+import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
 import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
@@ -9,7 +10,6 @@ import {
 } from './conversationMemoryReceipts';
 import { conversationAuthoredMemoryAction } from './conversationAuthoredMemoryAction';
 import { conversationHealthSummaryBookmarkAction } from './conversationHealthSummaryBookmarkAction';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationAnswerMemoryAction } from './conversationAnswerMemoryAction';
 import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationHistoryAction } from './conversationHistoryAction';
@@ -48,8 +48,7 @@ export function conversationMutationExecution(input: {
     question,
     history,
   } = input;
-  const localModel =
-    selected.provider.id === APPLE_PROVIDER_ID && !selected.remoteProcessing;
+  const localModel = isOnDeviceAppDataSelection(selected);
   const runId = baseExecution.execution.operationRunId;
   // The new cue binds only its exact current sentence, even if context retains old tools.
   const isolated =

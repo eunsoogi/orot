@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,12 +7,7 @@ import { NavigationViewport } from '../NavigationViewport';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { NavigationRootLayoutContext } from '../navigationRootLayout';
 import { useNavigationContentInset } from '../useNavigationContentInset';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 function Probe() {
   const frame = useNavigationContentFrame();

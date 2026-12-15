@@ -1,3 +1,4 @@
+import { RecoveryHistory as History } from '../testSupport/RecoveryHistory';
 import {
   act,
   fireEvent,
@@ -6,35 +7,16 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import { useSyncExternalStore } from 'react';
+
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { conversationHistoryPageOption } from '../../aiFeatures/integration/conversationHistoryPageOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { t } from '../../i18n';
-import { ConversationHistory } from '../ConversationHistory';
-import { conversationHistoryRecoveryProps } from '../conversationHistoryRecoveryProps';
-import {
-  createConversationSessions,
-  type ConversationSessions,
-} from '../conversationSessions';
-import { setup } from '../testSupport/continuousSessionFixture';
 
-function History({ store }: { store: ConversationSessions }) {
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const session = state.sessions.find(row => row.id === state.activeId)!;
-  return (
-    <ConversationHistory
-      {...conversationHistoryRecoveryProps(session, store)}
-      messages={session.messages}
-      pendingMessage={null}
-      error={session.error}
-      onOpenSource={jest.fn()}
-      onLinkError={jest.fn()}
-    />
-  );
-}
+import { createConversationSessions } from '../conversationSessions';
+import { setup } from '../testSupport/continuousSessionFixture';
 
 test('a rejected protected first page retries the same canonical owner without dispatch', async () => {
   const fixture = await setup();

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import * as startup from '../testSupport/liveRegisteredStartup';
 import {
   act,
@@ -13,6 +14,7 @@ import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/
 import { liveCommonTimingFixture } from '../testSupport/liveCommonTimingFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
 import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
@@ -21,10 +23,6 @@ import {
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const mockReview = jest.fn();
 const mockSettings = jest.fn();
 const mockAuthorize = jest.fn();
@@ -143,6 +141,7 @@ test.each([
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={1}
             busy={false}

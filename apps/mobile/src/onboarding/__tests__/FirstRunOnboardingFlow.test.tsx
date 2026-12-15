@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../testSupport/mockFirstRunPorts';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, NativeModules } from 'react-native';
 import { AppText } from '../../layout/AppText';
@@ -8,23 +10,6 @@ import {
   mockOnboardingPort,
   resetOnboardingPort,
 } from '../testSupport/onboardingPortMock';
-
-jest.mock('../../assistantAppearance/appearanceStore', () => ({
-  appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
-}));
-jest.mock('../recordSyncOnboardingPort', () => ({
-  ...jest.requireActual('../recordSyncOnboardingPort'),
-  recordSyncOnboardingPort: jest.requireActual(
-    '../testSupport/onboardingPortMock',
-  ).mockOnboardingPort,
-}));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock(
-  '../../layout/SafeAreaLayout',
-  () =>
-    ({ children }: { children: React.ReactNode }) =>
-      children,
-);
 
 const store = jest.mocked(appearanceStore);
 const port = mockOnboardingPort;

@@ -18,24 +18,30 @@ export async function renderStagedFileComposer(draftText: string) {
   const store = createConversationSessions();
   const id = store.getSnapshot().activeId;
   store.setDraft(id, draftText);
-  const session = store.getSnapshot().sessions.find(item => item.id === id)!;
-  const view = await render(
+  const send = jest.fn(async () => ({ status: 'unavailable' as const }));
+  const photo = {
+    status: 'empty' as const,
+    onSelect: jest.fn(),
+    onRemove: jest.fn(),
+  };
+  const element = () => (
     <AttachmentChooserEnabled.Provider value>
       <ConversationRecordingComposer
         unified
         ordinaryEntry
         modelRevision={1}
         routeKey="overview"
-        session={session}
+        session={store.getSnapshot().sessions.find(item => item.id === id)!}
         store={store}
-        send={jest.fn(async () => ({ status: 'unavailable' as const }))}
+        send={send}
         onChangeText={value => store.setDraft(id, value)}
         compact={false}
         preflightError=""
-        photo={{ status: 'empty', onSelect: jest.fn(), onRemove: jest.fn() }}
+        photo={photo}
       />
-    </AttachmentChooserEnabled.Provider>,
+    </AttachmentChooserEnabled.Provider>
   );
+  const view = await render(element());
   await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
   const sheet = await screen.findByTestId('conversation-attachment-sheet');
   await fireEvent.press(screen.getByRole('button', { name: /^파일/ }));
@@ -45,5 +51,7 @@ export async function renderStagedFileComposer(draftText: string) {
   await screen.findByTestId('conversation-file-selection');
   const draft = () =>
     store.getSnapshot().sessions.find(item => item.id === id)?.draft;
-  return { store, id, view, draft };
+  /** Re-renders with the store's latest session, e.g. to show the busy stop control. */
+  const refresh = () => view.rerender(element());
+  return { store, id, view, draft, refresh };
 }

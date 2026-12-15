@@ -9,7 +9,7 @@ import { HealthSummaryCard } from '../HealthSummaryCard';
 import { ConversationSources } from '../ConversationSources';
 import { ReportA2UISection } from '../ReportA2UISection';
 import { appColors } from '../../layout/appColors';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import {
   flat,
   longWebTitle,

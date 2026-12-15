@@ -69,11 +69,8 @@ test.each([
         consent: { authorize },
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'actual-producer-run',
-        resolveSelected: async () => ({
-          ...selectedReportProvider(model, true),
-          modelId: 'synthetic-model',
-          recipient: 'OpenAI API',
-        }),
+        resolveSelected: async () =>
+          selectedReportProvider(model, true, 'synthetic-model', 'OpenAI API'),
       });
       const requests = createDailyReportRequests({
         lookup: createDailyReportStorage(db).lookup,

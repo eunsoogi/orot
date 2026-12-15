@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import {
   act,
   fireEvent,
@@ -22,10 +23,6 @@ const next = async (id: string) =>
   });
 const badge = (value: string) =>
   within(area()).getByText(value, { includeHiddenElements: true });
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('one photo has no horizontal scroll responder and the original card still opens', async () => {
   const f = await dietScreenFixture('2026-12-07');

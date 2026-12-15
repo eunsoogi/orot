@@ -1,6 +1,6 @@
-import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { dailyHeartRateObservation } from '../../../test-support/dailyHeartRateObservation';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -8,21 +8,9 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { directMemoryParentsAvailable } from '../agentMemoryDirectParents';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
-const observation = HealthObservationSchema.parse({
-  id: 'synthetic-observation',
-  effectiveAt: '2035-01-01T01:00:00Z',
-  recordedAt: '2035-01-01T01:00:00Z',
-  ingestedAt: '2035-01-01T01:00:00Z',
-  provenance: { origin: 'user_reported', sourceRecordIds: [] },
-  reviewState: { status: 'unreviewed' },
-  observationKind: 'measurement',
-  concept: 'heart_rate',
-  value: { kind: 'quantity', amount: 72, unit: 'count/min' },
-});
+const observation = dailyHeartRateObservation();
 test('daily-report parents remain usable until their individual source is deleted', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -120,7 +108,5 @@ test('daily-report parents remain usable until their individual source is delete
     expect(
       await directMemoryParentsAvailable(connection.database, memory),
     ).toBe(false);
-  } finally {
-    connection.close();
-  }
+  });
 });

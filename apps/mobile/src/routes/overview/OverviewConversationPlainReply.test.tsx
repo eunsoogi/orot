@@ -1,4 +1,4 @@
-import './OverviewConversationSurface.testHarness';
+import './testSupport/OverviewConversationSurface.testHarness';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Pressable, View as MockView } from 'react-native';
 import { useSyncExternalStore } from 'react';

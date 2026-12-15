@@ -1,4 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { readManualHistoryCandidates } from '../../../healthEvidence/manualHistoryCandidates';
 import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
 import {
@@ -14,7 +15,7 @@ test('single guarded manual-candidate read matches stock lanes, cutoffs, ties an
   const database = guardedNativeDatabase(f.database);
   const signal = new AbortController().signal;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     let nextId = 0;
     const status = { status: 'unknown' } as const;
     const baseRow = { kind: 'note', details: 'Synthetic detail' } as const;

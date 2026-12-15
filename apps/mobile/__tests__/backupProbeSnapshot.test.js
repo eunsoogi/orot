@@ -1,4 +1,5 @@
 /* global afterEach, expect, jest, test */
+import '../test-support/mocks/localStorage';
 jest.mock('../src/backup/nativeBackupMigration', () => ({
   isDatabaseKeyBackupEligible: jest.fn(),
   migrateDatabaseKeyForBackup: jest.fn(),
@@ -11,9 +12,6 @@ jest.mock('../src/recording/nativeRecordingBridge', () => ({
   removeSyntheticTranscriptionRecording: jest.fn(),
 }));
 jest.mock('../src/storage/e2eProbe', () => ({ runStorageProbe: jest.fn() }));
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 jest.mock('../e2e/backupProbeConfig', () => ({
   getBackupProbeRecordingId: jest.fn(),
 }));

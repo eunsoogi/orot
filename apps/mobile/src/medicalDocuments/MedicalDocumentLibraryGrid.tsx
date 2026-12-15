@@ -118,7 +118,6 @@ export function MedicalDocumentLibraryGrid({
             const accessory = renderCellAccessory?.(document);
             const renderTile = (visible: boolean) => {
               const thumbnail =
-                photo &&
                 visible &&
                 document.contentHash &&
                 admitted?.scope.admits(document) ? (

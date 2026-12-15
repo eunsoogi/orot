@@ -1,4 +1,5 @@
 // Mounted synthetic SQLite tests for private Summary with imported documents.
+import '../testSupport/mockHealthSummaryStorage';
 import { profileHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationProfile';
 import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
@@ -7,14 +8,6 @@ import {
   runHealthSummaryGeneration,
   type FinalReply,
 } from '../testSupport/healthSummaryGenerationHarness';
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 const env: Record<string, string | undefined> =
   jest.requireActual('node:process').env;
 const modelMs = Number(env.OROT_HEALTH_SUMMARY_MODEL_MS ?? 0);

@@ -43,11 +43,18 @@ export function createOverviewRecentChangesRegistration(
       let route: Route | undefined;
       let live = true;
       let signal: AbortSignal | undefined;
+      let releaseProtection: (() => void) | undefined;
       const stop: Array<() => void> = [];
+      const finishOpening = () => {
+        const release = releaseProtection;
+        releaseProtection = undefined;
+        release?.();
+      };
       const retire = () => {
         if (!live) return;
         live = false;
         if (retireCurrent === retire) retireCurrent = undefined;
+        finishOpening();
         signal?.removeEventListener('abort', retire);
         for (const dispose of stop.splice(0)) dispose();
         if (route && slots.delete(route)) {
@@ -62,9 +69,10 @@ export function createOverviewRecentChangesRegistration(
           subscribeLocalDataClear(retire),
           subscribeLocalSourceDeletion(retire),
         );
-        const releaseProtection = witness.subscribeToLoss(retire);
-        if (!live) releaseProtection();
-        else stop.push(releaseProtection);
+        releaseProtection = witness.subscribeToLoss(() => {
+          // A callback already queued before unsubscribe may arrive after the push.
+          if (!route) retire();
+        });
         if (
           !live ||
           !(await witness.confirmAvailable()) ||
@@ -75,6 +83,9 @@ export function createOverviewRecentChangesRegistration(
           return;
         const pushed = controller.pushOwned(origin.key, detail, candidate => {
           if (!live || !witness.isForeground() || !atOrigin()) return false;
+          // A lock or app switch cancels a pending open. Once published, only
+          // route disposal or an actual data deletion retires this snapshot.
+          finishOpening();
           route = candidate;
           slots.set(route, value);
           return true;
@@ -88,6 +99,7 @@ export function createOverviewRecentChangesRegistration(
         retire();
       } finally {
         opening = false;
+        finishOpening();
         if (!signal) retire();
       }
     },

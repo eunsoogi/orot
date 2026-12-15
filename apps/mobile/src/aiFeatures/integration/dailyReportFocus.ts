@@ -2,6 +2,7 @@ import { withoutLegacyDailyCaveat } from './dailyReportVisibleText';
 import type { DailyReportOutput } from '@orot/domain';
 import type { dailyReportActionCandidates } from './dailyReportActions';
 import { t } from '../../i18n';
+import { dailyReportSupplementSources } from './dailyReportSupplement';
 import {
   type AssessedClaim,
   type MetricClaim,
@@ -44,13 +45,24 @@ export function dailyReportMainClaims(
   // Readers use the original array identity to retain the observation-only
   // layout and its evidence controls for older, unfocused saved reports.
   if (!focused && !concise.length) return claims;
-  return concise
-    .sort((left, right) => rank[left.focus!] - rank[right.focus!])
-    .map(item => {
-      const text = withoutLegacyDailyCaveat(item.text);
-      return text === item.text ? item : { ...item, text };
-    });
+  return [
+    ...concise
+      .sort((left, right) => rank[left.focus!] - rank[right.focus!])
+      .map(item => {
+        const text = withoutLegacyDailyCaveat(item.text);
+        return text === item.text ? item : { ...item, text };
+      }),
+    // Saved Conversation photo, meal and omission lines carry no focus. They
+    // stay visible as written, under their own section, after the focus.
+    ...claims.filter(item => !item.focus && isSupplementLine(item)),
+  ];
 }
+
+const isSupplementLine = (claim: Claim) =>
+  claim.sourceReferences.length > 0 &&
+  claim.sourceReferences.every(ref =>
+    dailyReportSupplementSources.has(ref.source),
+  );
 
 /** Mark stored claims in place, keeping one copy of reviewed safety prose. */
 export function applyDailyReportFocus(

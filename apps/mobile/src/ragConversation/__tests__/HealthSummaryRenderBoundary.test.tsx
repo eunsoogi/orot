@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { HealthSummaryCard } from '../HealthSummaryCard';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { HealthSummaryResult } from '../healthSummary';
 const mockProseRender = jest.fn();
 jest.mock('../../layout/AppText', () => {

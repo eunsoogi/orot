@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -9,10 +10,6 @@ import { AppRegistry, NativeModules } from 'react-native';
 import { t } from '../src/i18n';
 
 jest.mock('react-native-get-random-values', () => ({}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const previous = Object.getOwnPropertyDescriptor(
   NativeModules,

@@ -27,6 +27,8 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
     var recordingID: String?
     var recordingURL: URL?
     var pendingRecordingURL: URL?
+    var pendingStop: RecordingCaptureFiles.Stop?
+    var stopInProgress = false
     var startedAt: Date?
     var lastDurationMs = 0
     var wasInterrupted = false
@@ -88,6 +90,7 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
             }
         })
         observePlaybackRouteChanges()
+        registerPendingStop()
     }
 
     deinit {
@@ -96,6 +99,9 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
         playbackTimer?.cancel()
         playbackPlayer?.stop()
         recorder?.stop()
+        if let recordingURL {
+            RecordingCaptureFiles.shared.abandon(recordingURL)
+        }
         releasePlaybackAudio()
         releaseCaptureAudio()
     }
@@ -171,7 +177,9 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
                 return syntheticCapture.durationMs
             }
         #endif
-        return max(0, Int((recorder?.currentTime ?? Double(lastDurationMs) / 1000) * 1000))
+        // A stopped take has an exact integer duration. Do not round it through seconds on retry.
+        guard let recorder else { return lastDurationMs }
+        return max(0, Int(recorder.currentTime * 1000))
     }
 
     func snapshot() -> NSDictionary {
@@ -182,6 +190,7 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
             "durationMs": currentDurationMs(),
             "amplitude": amplitude,
             "consentAcknowledged": consentAcknowledged,
+            "retryStop": pendingStop != nil && !stopInProgress,
         ] as NSDictionary
     }
 
@@ -203,6 +212,7 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
         #endif
         if let pendingRecordingURL {
             try? FileManager.default.removeItem(at: pendingRecordingURL)
+            RecordingCaptureFiles.shared.abandon(pendingRecordingURL)
         }
         pendingRecordingURL = nil
         startInProgress = false
@@ -218,21 +228,6 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
         emitState()
         releaseCaptureAudio()
         reject("RECORDING_START_FAILED", error.localizedDescription, error as NSError)
-    }
-
-    func resetAfterFailure() {
-        recorder = nil
-        consentAcknowledged = false
-        status = .idle
-        startInProgress = false
-        recordingID = nil
-        recordingURL = nil
-        startedAt = nil
-        lastDurationMs = 0
-        wasInterrupted = false
-        stopTimer()
-        releaseCaptureAudio()
-        emitState()
     }
 
     static func timestamp(_ date: Date) -> String {

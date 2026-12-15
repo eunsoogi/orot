@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -6,23 +10,8 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, Dimensions } from 'react-native';
 import App from '../App';
-import { openGeometry } from '../src/navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../src/navigation/testSupport/navigationOpenGeometry';
 import * as replyFocusModule from '../src/replyNotifications/replyFocus';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 afterEach(() => jest.restoreAllMocks());
 

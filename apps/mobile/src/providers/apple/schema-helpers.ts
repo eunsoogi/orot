@@ -1,3 +1,5 @@
+import { healthNumericToolSchema } from '../../healthEvidence/healthContext/numericRequest';
+import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import type { AppleNativeSchema } from './schema-types';
 
@@ -100,9 +102,7 @@ export function integerSchema(
   return { kind: 'integer', minimum };
 }
 
-/** One audited lexical guide, not a bridge for arbitrary regular expressions. */
-export const visitInstantPattern =
-  '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$';
+export { visitInstantPattern };
 
 export type VisitGuidePath = readonly (string | number)[];
 
@@ -164,9 +164,16 @@ export function visitGuideRoot(
   if (tool.name !== 'local-health-context') return undefined;
   const root = record(tool.inputSchema.properties);
   const choices = record(root?.period)?.anyOf;
+  const numeric = record(root?.numeric);
+  const numericDescriptor = healthNumericToolSchema();
+  const ownedNumeric =
+    numeric &&
+    Object.keys(numeric).length === 2 &&
+    numeric.type === numericDescriptor.type &&
+    numeric.description === numericDescriptor.description;
   if (
     !root ||
-    Object.keys(root).length !== 3 ||
+    Object.keys(root).length !== (ownedNumeric ? 4 : 3) ||
     !('topics' in root) ||
     !('detail' in root) ||
     !Array.isArray(choices) ||

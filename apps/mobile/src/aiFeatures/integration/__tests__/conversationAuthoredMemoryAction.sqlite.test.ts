@@ -1,6 +1,8 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
+import { createManualHistoryRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
 import type { AiFeatureLocalData } from '../localData';
@@ -14,8 +16,8 @@ async function fixture({
   persisted = question,
   version = 4,
 }: { allow?: boolean; persisted?: string; version?: number } = {}) {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   await f.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );
@@ -178,12 +180,16 @@ it.each([
   'valid-control-label',
   'wrong-owner',
   'inactive-return',
+  'unlisted-on-device-provider',
 ] as const)(
   'strict on-device explicit composer uses only its bound local owner: %s',
   async mode => {
     const original =
       mode === 'valid-control-label' ? `기억해줘: ${statement}` : question;
     const succeeds = mode === 'valid' || mode === 'valid-control-label';
+    const unlisted = mode === 'unlisted-on-device-provider';
+    const refused = unlisted || mode === 'wrong-owner';
+    const providerId = unlisted ? testOnDeviceProvider().id : APPLE_PROVIDER_ID;
     const f = await fixture({ persisted: original });
     try {
       let retire: () => void = () => {};
@@ -201,11 +207,11 @@ it.each([
           ...f.observer,
           protectedLocalInput: true,
           expectedConversationModel: {
-            providerId: APPLE_PROVIDER_ID,
+            providerId,
             modelId: 'synthetic',
           },
           templateProposalOwner: {
-            providerId: APPLE_PROVIDER_ID,
+            providerId,
             modelId: mode === 'wrong-owner' ? 'other' : 'synthetic',
             current: () => true,
             recheck: async () => true,
@@ -216,7 +222,7 @@ it.each([
           },
         },
       });
-      if (mode === 'wrong-owner') {
+      if (refused) {
         expect(actions).toEqual([]);
         expect(f.confirmHistorySave).not.toHaveBeenCalled();
       } else {
@@ -230,11 +236,7 @@ it.each([
         expect(unwatch).toHaveBeenCalledTimes(1);
       }
       expect(receipt()).toBe(
-        succeeds
-          ? 'saved'
-          : mode === 'wrong-owner'
-            ? 'not_attempted'
-            : 'not_saved',
+        succeeds ? 'saved' : refused ? 'not_attempted' : 'not_saved',
       );
       expect((await f.notes.list()).map(note => note.details)).toEqual(
         succeeds ? [statement] : [],

@@ -1,3 +1,5 @@
+import '../testSupport/mockSelectedFileAuthorization';
+import '../testSupport/mockConversationFilePicker';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { resolveSettingsConsentOwner } from '../../agent/execution/settingsConsentOwner';
 import {
@@ -19,26 +21,10 @@ import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
 // Real selection store, consent owner and selected-file authorization; only
 // storage I/O, provider resolution, credentials, consent rows, the original and
 // the transport are synthetic.
-jest.mock('../conversationFileNativeModule', () => ({
-  hasConversationFilePicker: jest.fn(() => true),
-  pickConversationFile: jest.fn(),
-  removeConversationFile: jest.fn(async () => {}),
-  invalidateConversationFileDraft: jest.fn(async () => {}),
-  consumeVerifiedConversationFile: jest.fn(async () => null),
-  conversationFileErrorCode: jest.fn(() => 'UNAVAILABLE'),
-}));
-jest.mock('../conversationSelectedFileAuthorization', () => ({
-  conversationSelectedFilePorts: {
-    authorization: jest.fn(),
-    grant: jest.fn(),
-    confirm: jest.fn(),
-  },
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'stub' },
-  setGenericPassword: jest.fn(async () => true),
-  getGenericPassword: jest.fn(async () => false),
-}));
+
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
+);
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
@@ -131,8 +117,7 @@ test.each([
     permissions: settingsPermissionsForFeature(
       'conversation',
       identity.providerId,
-      true,
-      mode !== 'photoOnly',
+      { directPhoto: true, selectedFile: mode !== 'photoOnly' },
     ),
   }));
   const authorize = createSelectedFileSettingsAuthorization({

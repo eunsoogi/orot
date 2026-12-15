@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import { AccessibilityInfo } from 'react-native';
@@ -23,17 +26,6 @@ import { FakeStackScreen } from '../testSupport/fakeStackScreen';
  * pop starts. The Undo button must wait until the native stack matches the routes and
  * the deleted detail's own transition has ended, not just the stack list. Synthetic.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 const home = { key: 'home-instance', name: 'diet' };
 const detail = { key: 'deleted-detail', name: 'diet-meal' };

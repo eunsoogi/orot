@@ -9,7 +9,7 @@ import {
 import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { OverviewReportDetail } from './OverviewReportNavigation';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createDailyReportIdentity } from '@orot/domain';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';

@@ -1,22 +1,17 @@
+import '../testSupport/mockHealthSummaryStorage';
 import type { TaskResponderInput } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import {
+  localSummaryOption,
+  privateCloudOption,
+  remoteSummaryOption,
+} from '../../../providers/testSupport/summaryOptions';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { localOnlyHealthSummaryTask } from '../localOnlyHealthSummaryTask';
 import type { JsonObject } from '@orot/model-runtime';
 import { t } from '../../../i18n';
-import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { SUMMARY_SYMPTOM_COVERAGE_NOTE as note } from '../../../diseaseHypotheses/summaryCoverageNotes';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 const noteOffered = (schema: JsonObject) =>
   Object.hasOwn(
@@ -167,13 +162,10 @@ test.each([
         conflicts: [],
       },
     };
-    const [chatGPT] = createChatGPTSelectionOptions('synthetic-account', [
-      { slug: 'synthetic-model', displayName: 'Synthetic model' },
-    ]);
     const schemas = [
-      APPLE_PROVIDER_ID,
-      APPLE_PCC_PROVIDER_ID,
-      chatGPT!.provider.id,
+      localSummaryOption,
+      privateCloudOption,
+      remoteSummaryOption,
     ].map(provider => {
       const task = localOnlyHealthSummaryTask(provider);
       if (!task.createResultSchema) throw new Error('Missing result schema.');

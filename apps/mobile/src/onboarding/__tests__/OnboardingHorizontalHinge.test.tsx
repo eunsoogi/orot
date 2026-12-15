@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
   render,
@@ -22,7 +23,6 @@ import { onboardingPanePlacement } from '../useOnboardingColumn';
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');

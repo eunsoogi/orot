@@ -5,7 +5,7 @@ import { healthKitBulkImportFeatures } from '../../types';
 import { mapCommonObservationSample } from '../mapper';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample } from '../testSupport';
-import { healthKit, observedAt, page } from '../testSyncSupport';
+import { healthKit, observedAt, page } from '../testSupport/sync';
 
 const categories = [
   ['heartRate', 'heart_rate'],

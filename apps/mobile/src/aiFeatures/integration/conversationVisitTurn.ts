@@ -40,10 +40,18 @@ export function createConversationVisitTurn(deps: {
     ) => Promise<boolean>;
   }): Promise<RagConversationOutcome> => {
     const ownerKey = `${input.observer?.conversationScope ?? 'conversation'}:${operationRunId()}`;
+    const directOverview =
+      input.context?.intent === 'visit-questions' &&
+      !!input.context.appointmentId &&
+      input.context.directOverviewVisitRequest === true;
     const result = await generateConversationVisitQuestions({
       ownerKey,
+      directOverview,
       appointmentId: input.context?.appointmentId,
-      request: input.question,
+      request: directOverview
+        ? input.question +
+          '\nPrepare questions directly from relevant available records for this appointment. Do not require a user-stated concern. When useful supported topics exist, return cited suggestions instead of asking for a goal.'
+        : input.question,
       operations: defaultVisitQuestionRouteOperations,
       loadSaved: deps.loadSaved,
       resolveSelectedAi: input.resolveSelectedAi,
@@ -90,11 +98,14 @@ export function createConversationVisitTurn(deps: {
       },
     });
     if (result.status !== 'ready') {
+      if (result.status === 'no_evidence') return { status: 'no_evidence' };
       // Clarification can be about the purpose of the visit even with valid records.
       // Retain only an app-owned guidance key, never the provider's prose.
       if (result.status === 'needs_clarification') {
         if (input.signal.aborted)
           return { status: 'failure', kind: 'cancelled' };
+        if (directOverview)
+          return { status: 'failure', kind: 'validation_failed' };
         try {
           await input.observer?.onLocalVisitClarification?.(input.signal);
         } catch {
@@ -138,14 +149,18 @@ export function createConversationVisitTurn(deps: {
     }
     // A new card built without an unreadable local source names it in the same
     // app-owned paragraph as a conversation answer, directly above the card.
-    const { answer } = withUnreadSourceNotice(
-      {
-        status: 'answer',
-        answer: t('visitQuestions.conversation.answer.ready'),
-        citations: [],
-      },
-      result.generation.unreadCoverage ?? [],
-    );
+    // Photo and meal omission lines join it; they are never sent to a model.
+    const answer = [
+      withUnreadSourceNotice(
+        {
+          status: 'answer',
+          answer: t('visitQuestions.conversation.answer.ready'),
+          citations: [],
+        },
+        result.generation.unreadCoverage ?? [],
+      ).answer,
+      ...(result.generation.localNotices ?? []),
+    ].join('\n\n');
     if (input.observer?.onRetentionCandidate) {
       const prepare = prepareConversationVisitRetention({
         result,

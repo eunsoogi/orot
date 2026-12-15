@@ -1,10 +1,10 @@
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 describe('visit-question response correction', () => {

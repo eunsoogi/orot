@@ -1,3 +1,7 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockEmptyRecordings';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
   act,
@@ -21,20 +25,7 @@ import {
   historicalSummaryText,
   standaloneHealthSummaryFixture as fixture,
 } from '../../generatedReports/testSupport/standaloneHealthSummaryFixture';
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
+
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
@@ -42,13 +33,6 @@ jest.mock('../../encounterReview/localEncounterProtection', () => ({
   ...jest.requireActual('../../encounterReview/localEncounterProtection'),
   bindLocalProtectedDataGeneration: jest.fn(() => null),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each([
   ['catalog', false],

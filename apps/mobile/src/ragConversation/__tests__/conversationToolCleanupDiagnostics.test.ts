@@ -1,7 +1,9 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
 import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
 import type { ConversationTurnRetentionInput } from '../conversationTurnRetentionInput';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const event = {
   version: 1 as const,
@@ -22,13 +24,10 @@ function retention(overrides: Partial<ConversationTurnRetentionInput> = {}) {
     ...overrides,
   });
 }
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
-});
 
 test('missing tool storage emits a closed adapter failure without starting capture', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const capture = jest.fn();
   await expect(
     retention({ captureToolSources: capture }).recordToolEvent(event),
@@ -44,7 +43,7 @@ test.each(['capture', 'write'] as const)(
   'preserves %s failure observation when cleanup also fails',
   async stage => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    setDiagnostics({ report });
     const origin = new RetainedSourceInvalidError('private origin');
     const cleanup = new Error('private cleanup');
     const write = jest.fn(async () => {

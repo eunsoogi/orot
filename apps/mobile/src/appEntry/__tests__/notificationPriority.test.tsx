@@ -1,6 +1,7 @@
+import '../testSupport/mockReminderBridge';
 import { render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
@@ -28,17 +29,7 @@ jest.mock('../rootURLBridge', () => ({
 jest.mock('../../replyNotifications/nativeReplyNotifications', () => ({
   nativeReplyNotifications: jest.fn(),
 }));
-jest.mock('../../appointmentReminders/nativeReminderBridge', () => ({
-  appointmentReminderPort: {
-    readSelection: jest.fn(async () => null),
-    authorizationStatus: jest.fn(async () => 'authorized'),
-    replace: jest.fn(async () => undefined),
-  },
-  consumeAppointmentReminderTarget: jest.fn(async () => null),
-  consumeDailyReminderTarget: jest.fn(async () => null),
-  acknowledgeDailyReminderTarget: jest.fn(),
-  subscribeAppointmentReminderOpened: jest.fn(() => () => {}),
-}));
+
 jest.mock('../../appointmentReminders/dailyReminderIntentStore', () => ({
   dailyReminderIntentStore: {
     read: jest.fn(async () => null),

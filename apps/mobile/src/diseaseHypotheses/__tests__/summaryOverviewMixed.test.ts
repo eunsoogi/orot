@@ -1,8 +1,9 @@
+import { remoteSummaryOption } from '../../providers/testSupport/summaryOptions';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 import { overviewSelectionSources } from '../summaryOverviewSelections';
-import { evidence, reference } from '../taskTestSupport';
+import { evidence, reference } from '../testSupport/taskTestSupport';
 
-const task = symptomSummaryTaskForProvider('synthetic-cloud');
+const task = symptomSummaryTaskForProvider(remoteSummaryOption);
 const content = (amount: number) =>
   `health_overview: {"topic":"measurements","records":[{"kind":"health_observation","concept":"heart_rate","effectiveAt":"2026-10-01T01:00:00Z","value":{"kind":"quantity","amount":${amount},"unit":"count/min"}}]}`;
 const first = { ...reference, content: content(76) };

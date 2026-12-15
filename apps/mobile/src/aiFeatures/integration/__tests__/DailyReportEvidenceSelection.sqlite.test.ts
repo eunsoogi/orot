@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { conversationDailyReportText } from '../conversationDailyReportText';
 import {
@@ -12,11 +12,9 @@ import {
 test.each([false, true])(
   'fresh and reopened reports retain distinct findings (mixed=%s)',
   async mixed => {
-    const connection = openSqliteTestDatabase(':memory:');
     const calendar = calendarFixture();
     calendar.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       const measurements = mixed
         ? ([
@@ -95,8 +93,6 @@ test.each([false, true])(
           { source: 'health_observation', recordId: 'quiet-pulse' },
         ]);
       }
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -20,9 +21,6 @@ import { createConversationSummaryIntegration } from '../../aiFeatures/integrati
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 const requested = '내 다음 일정에 물어볼 질문 좀 준비해줘';
 const unrelated = '근데 내 다음 일정이 뭐지? 같이 알려줘';
 const answer = {

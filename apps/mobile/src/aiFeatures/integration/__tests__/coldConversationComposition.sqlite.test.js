@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -10,7 +11,7 @@ import { conversationComposerDisabled } from '../../../ragConversation/conversat
 import * as diagnostics from '../../../providers/diagnostics';
 import * as historyDiagnostic from '../../../providers/conversationHistoryDiagnostic';
 import { createAiFeatureServices } from '../featureServices';
-import { consent } from '../featureServiceFixtures';
+import { consent } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { diverseHistoryProfileFixture } from '../testSupport/diverseHistoryProfileFixture';
 import { coldConversationProfile } from '../testSupport/coldConversationProfile';
@@ -50,9 +51,6 @@ function loadProductionLocalData() {
     ),
   }).openAiFeatureLocalData;
 }
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 /** Model the native adapter's admission order on the synchronous SQLite host. */
 function serializeTransactions(database) {
   const transaction = database.transaction.bind(database);

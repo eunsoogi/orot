@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockVoiceSettingsStore';
 import {
   fireEvent,
   render,
@@ -20,24 +23,6 @@ import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(async () => () => true),
 }));
-jest.mock('../voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
-}));
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    accountRevisionMatches: jest.fn(() => true),
-    discoverModels: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const write = jest.fn(async () => {});
 function voicePreferences() {

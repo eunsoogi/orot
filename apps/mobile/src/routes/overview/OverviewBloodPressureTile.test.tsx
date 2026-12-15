@@ -1,3 +1,5 @@
+import '../testSupport/mockChartKit';
+import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen, within } from '@testing-library/react-native';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { OverviewMetrics } from './OverviewMetrics';
@@ -6,19 +8,10 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 import { readOverviewBloodPressure } from './readOverviewBloodPressure';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 
 const everyDay = Array.from({ length: 7 }, (_, index) =>

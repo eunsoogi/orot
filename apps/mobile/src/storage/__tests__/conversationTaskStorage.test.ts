@@ -1,5 +1,9 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { deleteSavedTreatment } from '../../treatmentContext/treatmentSavedLibrary';
@@ -16,7 +20,7 @@ test('task cards survive SQLite reopening, use revision checks, and follow sessi
   const path = join(directory, 'database.sqlite');
   let connection = openSqliteTestDatabase(path);
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.writeTaskCard({
@@ -88,9 +92,7 @@ test('task cards survive SQLite reopening, use revision checks, and follow sessi
 });
 
 test('task storage rejects malformed or untracked personal content and cancelled writes', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const base = {
@@ -112,15 +114,11 @@ test('task storage rejects malformed or untracked personal content and cancelled
       storage.writeTaskCard({ ...base, task, signal: cancelled.signal }),
     ).rejects.toThrow();
     expect(await storage.readTaskCards('session', 0)).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a treatment card can only reference its own retained artifact and follows its deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('owner', generation);
@@ -159,15 +157,11 @@ test('a treatment card can only reference its own retained artifact and follows 
       ['artifact'],
     );
     expect(await storage.readTaskCards('owner', 0)).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('damaged card metadata is withheld during restoration', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     await connection.database.execute(
@@ -177,15 +171,11 @@ test('damaged card metadata is withheld during restoration', async () => {
     await expect(storage.readTaskCards('session', 0)).rejects.toThrow(
       'Invalid retained task card',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('clearing all local data removes cards and prevents a late write from reviving them', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const input = {
@@ -209,7 +199,5 @@ test('clearing all local data removes cards and prevents a late write from reviv
     await expect(storage.readTaskCards('session', 0)).rejects.toThrow(
       'unavailable',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });

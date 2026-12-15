@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerSavedVisitPeriod } from '../savedVisitQuestionHealthContext';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';

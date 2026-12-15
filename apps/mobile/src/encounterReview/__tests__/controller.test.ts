@@ -4,7 +4,7 @@ import { EncounterReviewController } from '../controller';
 import type { EncounterReviewService } from '../controller';
 import type { EncounterPending } from '@orot/agent-runtime';
 
-import { pending } from '../__fixtures__/pending';
+import { pending } from '../testSupport/pending';
 const consent = { authorize: jest.fn() };
 function setup() {
   const service: EncounterReviewService = {

@@ -22,7 +22,7 @@ import { recoverConversationHealthHistoryResult } from '../../../storage/recover
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 const question = '그래 그럼 기억해줘';
 const statement = '라일락 프로젝트의 데모는 금요일인 것 같아요.';

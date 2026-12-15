@@ -2,6 +2,7 @@ import type { DocumentExcerptCoverage } from '../generatedReports/documentExcerp
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RecordKind } from '@orot/storage';
 import type { DiseaseHypothesisAnalysis } from './types';
+import { usedConversationPhotos } from './usedConversationPhotos';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 
 export interface SavedRecordSummarySource {
@@ -91,6 +92,9 @@ export function projectSavedSymptomSummaryAnalysis(
       : {}),
     ...(analysis.incompleteEvidence === true
       ? { incompleteEvidence: true }
+      : {}),
+    ...(usedConversationPhotos(analysis)
+      ? { conversationPhotos: usedConversationPhotos(analysis) }
       : {}),
     hypotheses: analysis.hypotheses.map(section => ({
       title: section.title,

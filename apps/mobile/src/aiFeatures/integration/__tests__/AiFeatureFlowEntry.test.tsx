@@ -1,4 +1,6 @@
 // These route/consent fixtures omit native protected storage; continuity is exercised with real SQLite separately.
+import '../../../../test-support/mocks/availableAppleOption';
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
@@ -7,19 +9,6 @@ import { Text } from 'react-native';
 import * as inferenceConsent from '../../../agent/execution/useInferenceConsent';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 afterEach(() => jest.restoreAllMocks());
 
 /** The provider remains reachable directly; the retired dashboard adds no extra scroll host. */

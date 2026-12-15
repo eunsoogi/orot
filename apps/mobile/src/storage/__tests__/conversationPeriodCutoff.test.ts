@@ -1,5 +1,5 @@
 import { localQueryTimestampKey } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import type { HealthContextScope } from '../../healthEvidence/healthContext/scope';
 import {
   appendConversationPeriod,

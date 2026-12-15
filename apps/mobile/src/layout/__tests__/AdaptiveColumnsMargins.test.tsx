@@ -1,24 +1,15 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { AdaptiveColumns } from '../AdaptiveColumns';
-
-const measurable = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 test('consumes the native margin-inclusive reserved frame once at the content boundary', async () => {
   const dimensions = jest
     .spyOn(require('react-native'), 'useWindowDimensions')
     .mockReturnValue({ width: 951, height: 669, scale: 3, fontScale: 1 });
-  const measurement = jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, 867, 635));
+  const measurement = mockMeasureInWindow(callback => callback(0, 0, 867, 635));
   try {
     await render(
       <NavigationGeometryProvider>

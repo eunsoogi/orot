@@ -31,7 +31,7 @@ test('a broken observer does not change the operation', () => {
 
 import { configureHealthKitAutoSync } from '../autoSyncSettings';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { page } from '../commonObservations/testSyncSupport';
+import { page } from '../commonObservations/testSupport/sync';
 
 const authorization = {
   availability: 'available' as const,

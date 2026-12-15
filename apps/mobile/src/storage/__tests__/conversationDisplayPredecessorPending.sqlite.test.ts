@@ -1,13 +1,11 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 
 /** Hold the delivered receipt only after real SQLite has returned its exact row. */
 test('a prior owner retired while delivering the SQL receipt cannot escape', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     let received!: () => void;
     let release!: () => void;
     const queried = new Promise<void>(resolve => {
@@ -59,7 +57,5 @@ test('a prior owner retired while delivering the SQL receipt cannot escape', asy
       release();
     }
     expect(await read).toBeNull();
-  } finally {
-    f.close();
-  }
+  });
 });

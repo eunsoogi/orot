@@ -1,3 +1,6 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   cleanup,
@@ -31,17 +34,8 @@ import {
   recentTestExecution,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader');
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each([
   'unsupported',

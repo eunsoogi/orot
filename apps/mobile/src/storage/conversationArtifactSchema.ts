@@ -1,3 +1,4 @@
+import { setupReportDocumentNotices } from './reportDocumentNotices';
 import {
   conversationArtifactDescendants,
   conversationParentMutationTriggers,
@@ -239,6 +240,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
   await setupConversationPreviewSchema(tx);
+  await setupReportDocumentNotices(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
   await setupConversationPromptCheckpoints(tx);
 }

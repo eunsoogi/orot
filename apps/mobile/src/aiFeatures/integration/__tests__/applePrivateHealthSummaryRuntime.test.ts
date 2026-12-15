@@ -1,4 +1,8 @@
 import {
+  privateCloudOption,
+  remoteSummaryOption,
+} from '../../../providers/testSupport/summaryOptions';
+import {
   providerSuccess,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
@@ -15,7 +19,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import {
   healthContextFixture,
   window,
@@ -219,19 +223,15 @@ test('keeps remote and unpartitioned mixed/unsupported evidence on their existin
     ];
     for (const input of inputs)
       expect(
-        healthSummaryTaskForProvider(apple.provider.id).createResultSchema?.(
-          input,
-        ),
+        healthSummaryTaskForProvider(apple).createResultSchema?.(input),
       ).toEqual(
-        symptomSummaryTaskForProvider(apple.provider.id).createResultSchema?.(
-          input,
-        ),
+        symptomSummaryTaskForProvider(apple).createResultSchema?.(input),
       );
     const privateInput = {
       ...inputs[0]!,
       evidence: { ...inputs[0]!.evidence, items: [fixture.item] },
     };
-    for (const remote of ['apple-private-cloud-compute', 'openai'])
+    for (const remote of [privateCloudOption, remoteSummaryOption])
       expect(
         healthSummaryTaskForProvider(remote).createResultSchema?.(privateInput),
       ).toEqual(

@@ -1,17 +1,14 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 
 test('app restoration pages committed text in batches of ten without hydrating evidence', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('saved', await storage.currentGeneration());
     for (let index = 0; index < 25; index++) {
@@ -102,7 +99,5 @@ test('app restoration pages committed text in batches of ten without hydrating e
         new AbortController().signal,
       ),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,3 +1,4 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   join,
   mkdtempSync,
@@ -9,7 +10,7 @@ import type { ColdConversationSourceOwner } from '../coldConversationSourceResol
 import { ResolveArchivedCitationContext } from '../../../ragConversation/useArchivedCitationOpen';
 import { act, render } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
@@ -52,8 +53,8 @@ export async function createMountedShortcutRoundTrip(
     .mockResolvedValue(true);
 
   AppState.currentState = 'active';
-  let db = openSqliteTestDatabase(file);
-  await runMigrations(db.database);
+  let db = await openMigratedConnection(openSqliteTestDatabase(file));
+
   function adapter() {
     if (!options.overview) return db.database;
     let tail = Promise.resolve();

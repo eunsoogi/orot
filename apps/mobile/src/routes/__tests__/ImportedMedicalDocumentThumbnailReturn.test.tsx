@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Dimensions } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
@@ -13,13 +15,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
   MedicalDocumentThumbnailHost: jest.fn((props: Record<string, string>) => {
     const { View } = require('react-native');
@@ -59,7 +54,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('synthetic JPG and HEIC thumbnails keep their native owner across detail returns', async () => {
+test('synthetic JPG, HEIC and PDF previews keep their native owner across detail returns', async () => {
   AppState.currentState = 'active';
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
   Dimensions.set({ window: dimensions, screen: dimensions });
@@ -100,14 +95,19 @@ test('synthetic JPG and HEIC thumbnails keep their native owner across detail re
       .mock.calls.filter(([value]) => value.sourceId === id)
       .at(-1)?.[0];
 
-  // First entry: supported photos get a native thumbnail, the PDF keeps its icon.
+  // Every supported visible original mounts an exact native thumbnail.
   await waitFor(() => expect(host(jpg)).toBeVisible());
   expect(host(heic)).toBeVisible();
-  expect(host(pdf)).toBeNull();
+  expect(host(pdf)).toBeVisible();
   const owner = hostProps(jpg)?.ownerRevision;
   expect(owner).toEqual(expect.any(Number));
   expect(hostProps(heic)?.ownerRevision).toBe(owner);
-  const shown = { jpg: host(jpg), heic: host(heic) };
+  expect(hostProps(pdf)).toMatchObject({
+    sourceId: pdf,
+    expectedContentHash: `sha256:${'a'.repeat(64)}`,
+    ownerRevision: owner,
+  });
+  const shown = { jpg: host(jpg), heic: host(heic), pdf: host(pdf) };
   const reads = service.listDocuments.mock.calls.length;
 
   // A single return and repeated round trips keep the same mounted host and
@@ -128,9 +128,10 @@ test('synthetic JPG and HEIC thumbnails keep their native owner across detail re
     await waitFor(() => expect(hostProps(jpg)?.allowRead).toBe(true));
     expect(host(jpg)).toBe(shown.jpg);
     expect(host(heic)).toBe(shown.heic);
-    expect(host(pdf)).toBeNull();
+    expect(host(pdf)).toBe(shown.pdf);
     expect(hostProps(jpg)).toMatchObject({ ownerRevision: owner });
     expect(hostProps(heic)).toMatchObject({ ownerRevision: owner });
+    expect(hostProps(pdf)).toMatchObject({ ownerRevision: owner });
   }
   expect(service.listDocuments).toHaveBeenCalledTimes(reads);
 

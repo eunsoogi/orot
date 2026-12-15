@@ -60,7 +60,7 @@ test('the current and saved calendar comparison use actual weekdays and weekends
     expect(result?.question).toContain('평일과 주말');
     expect(result?.statement).toContain('주말 평균이 평일보다');
     expect(result?.comparison).toBe(
-      '평일 평균 3,800걸음 (11일) · 주말 평균 5,000걸음 (6일)',
+      '평일 평균 3,800걸음 (11일), 주말 평균 5,000걸음 (6일)',
     );
     expect(result?.rule).toContain('월~금');
     expect(result?.rule).not.toMatch(/최소|원인|진단|4,400/u);
@@ -86,7 +86,7 @@ test('archives one observed day per calendar group, but never an empty group', (
   const saved = decodeSavedHealthPattern(candidate);
   if (!saved) throw Error('missing archived single-day cohorts');
   expect(presentSavedHealthPattern(saved)?.comparison).toBe(
-    '평일 평균 3,800걸음 (1일) · 주말 평균 5,000걸음 (1일)',
+    '평일 평균 3,800걸음 (1일), 주말 평균 5,000걸음 (1일)',
   );
   expect(
     decodeSavedHealthPattern({ ...candidate, upper: { mean: 0, count: 0 } }),
@@ -112,7 +112,7 @@ test('sleep clock labels make clear that weekday attribution uses sleep onset', 
   if (!saved) throw Error('missing archived clock cohort');
   const result = presentSavedHealthPattern(saved);
   expect(result?.comparison).toBe(
-    '평일 평균 23:00 (5일) · 주말 평균 00:00 (5일)',
+    '평일 평균 23:00 (5일), 주말 평균 00:00 (5일)',
   );
   expect(result?.statement).toContain('60분 늦었어요');
   expect(result?.rule).toContain('잠들기 시작한 날짜');

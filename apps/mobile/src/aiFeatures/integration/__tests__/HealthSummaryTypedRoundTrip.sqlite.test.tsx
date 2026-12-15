@@ -1,30 +1,19 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
+import { mountedHealthSummary } from '../testSupport/mountedHealthSummary';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   providerSuccess,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import { createRecordRepository } from '@orot/storage';
 import {
   selectedSummaryFixtureReply,
   summaryFixtureReady,
 } from '../testSupport/healthSummarySelectionReply';
-import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
-import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { window } from '../testSupport/healthContextPersistenceFixture';
-import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { t } from '../../../i18n';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.mock('../conversationNativeSelectionWitness', () => ({
   captureNativeConversationSelectionWitness: () => () => () => true,
 }));
@@ -76,39 +65,7 @@ test('typed Health Summary makes one validated answer and retains the template a
       finishReason: 'complete' as const,
     });
   });
-  const provider = { ...apple.provider, generate, stream: undefined };
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const feature = await createMountedShortcutRoundTrip(async database => {
-    const repository = createRecordRepository(database);
-    const at = '2026-10-02T10:00:00Z';
-    if (!(await repository.get('health_observation', reportObservation.id)))
-      await repository.put('health_observation', {
-        ...reportObservation,
-        effectiveAt: at,
-        recordedAt: at,
-        ingestedAt: at,
-      });
-    const selection = { providerId: provider.id, modelId: apple.modelId };
-    const dependencies = {
-      selectedAi: {
-        selectionStore: selectionStore(selection),
-        loadAppleOption: async () => ({ ...apple, provider }),
-      },
-      loadLocalData: async () => ({
-        ...localData([]).data,
-        readHealthContext: createHealthContextReader(database),
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-      }),
-      summaryStorage: async () => createSymptomSummaryStorage(database),
-      externalQueryConsent: { authorize: async () => 'denied' as const },
-    };
-    return {
-      services: createAiFeatureServices(consent, dependencies),
-      dependencies,
-      consent,
-    };
-  });
+  const feature = await mountedHealthSummary(generate);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',

@@ -1,6 +1,6 @@
 import { conversationGeneratedTools } from '../conversationGeneratedTools';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 
 // Synthetic catalogs exercise production tools and protected chooser reconstruction, not SQLite/OS behavior.

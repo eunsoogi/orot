@@ -1,6 +1,6 @@
 import { prepareHistoricalMemoryList } from '../testSupport/historicalMemoryReadTestSetup';
 import { historicalMemoryFixture } from '../testSupport/historicalMemoryFixture';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   bindSavedMemoryDatabase,
   savedMemoryDatabaseOwner,

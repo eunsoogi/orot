@@ -16,6 +16,8 @@ import {
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
 
+import { admittedOverviewPossibilityPhotos } from './admittedOverviewPossibilityPhotos';
+
 export type OverviewPossibilityOriginalStamp = Readonly<{
   artifactId: string;
   createdAt: string;
@@ -200,6 +202,15 @@ export async function readLatestOwnedPossibility(
       report,
       proof.renderCurrent,
       display && sameSession ? last.value.generation : undefined,
+      last.value.newDocumentAvailable,
+      display && sameSession && last.value.result
+        ? admittedOverviewPossibilityPhotos(
+            database,
+            last.owner,
+            last.value,
+            proof,
+          )
+        : undefined,
     );
     return sameSession ? projected : earlierSavedPossibilityDisplay(projected);
   } finally {

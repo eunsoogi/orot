@@ -3,7 +3,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { HealthRecordsMonthChartPanel } from '../HealthRecordsMonthChartPanel';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
 import { runHealthKitAutoSync } from '../autoSync';

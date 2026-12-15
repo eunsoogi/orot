@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { resolveCalendarModel } from '../../../calendarModelSettings/resolveCalendarModel';
 import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';
@@ -6,7 +7,7 @@ import {
   input as classificationInput,
   makeProvider,
   workflowResponse,
-} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   getGenericPassword,
@@ -34,10 +35,6 @@ import { runDefaultPublicSearch } from '../../../aiFeatures/integration/defaultP
 import { finishRagConversation } from '../../../aiFeatures/integration/finishRagConversation';
 import { providerSelectionStore } from '../keychainSelectionStore';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
   STORAGE_TYPE: { RSA: 'KeystoreRSAECB' },

@@ -3,13 +3,13 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import * as diagnostics from '../../../providers/diagnostics';
 import { visitNativeToolDenialObserver } from '../visitNativeToolDenialObserver';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { modelResponseFixture } from '../testing/modelResponseFixture';
+import { modelResponseFixture } from '../testSupport/modelResponseFixture';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 function setup() {
   const prepared = preparedContext();

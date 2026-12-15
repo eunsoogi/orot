@@ -1,19 +1,13 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { loadOverviewMetrics } from './metricLoader';
 
 const scenarios = ['quantity', 'one-week', 'matched', 'mixed'] as const;
 
 test('sleep source comparison only reads storage when both complete weeks are observed', async () => {
   for (const scenario of scenarios) {
-    const fixture = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(fixture.database);
+    await withMigratedDatabase(async fixture => {
       const records = createRecordRepository(fixture.database);
       await records.put('health_observation', {
         ...healthObservation(
@@ -91,8 +85,6 @@ test('sleep source comparison only reads storage when both complete weeks are ob
         expect(afterDeletion.metrics.sleep?.latest.value).toBe(60);
         expect(sourceQueries).toBe(1);
       }
-    } finally {
-      fixture.close();
-    }
+    });
   }
 });

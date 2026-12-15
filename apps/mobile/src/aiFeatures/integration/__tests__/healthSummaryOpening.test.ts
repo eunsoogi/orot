@@ -2,7 +2,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { providerSuccess } from '@orot/model-runtime';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 

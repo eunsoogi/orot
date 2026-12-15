@@ -1,9 +1,11 @@
 // Provider adapters and request parsing for the Health Record Summary
 // generation harness. The same scripted model sits behind each adapter.
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
+import type { HealthSummaryGenerationInput } from './healthSummaryGenerationInput';
 import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
-import { apple, selectionStore } from '../featureServiceFixtures';
+import { apple, selectionStore } from './featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 
@@ -35,12 +37,29 @@ export function allowedCitations(request: LanguageModelRequest) {
   );
 }
 
-/** The same scripted model behind either provider adapter. */
+/** The same scripted model behind each provider adapter. */
 export async function selectProvider(
-  kind: 'on-device' | 'remote',
+  kind: NonNullable<HealthSummaryGenerationInput['provider']>,
   generate: jest.Mock,
   stockSelection?: boolean,
 ) {
+  if (kind === 'test-only')
+    return selectedTextProvider(
+      {
+        kind: 'language-model',
+        id: 'synthetic-summary',
+        displayName: 'Synthetic summary adapter',
+        capabilities: {
+          inputTypes: ['text'],
+          processing: 'remote',
+          streaming: false,
+          structuredOutput: false,
+          toolCalling: true,
+        },
+        generate,
+      },
+      true,
+    );
   if (kind === 'on-device') {
     const bridge = new FakeNativeBridge();
     bridge.generate = async request => {

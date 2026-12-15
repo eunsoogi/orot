@@ -1,8 +1,8 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { RecordsHeading, RecordsRouteEntries } from '../RecordsRouteEntries';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 const original = {
   window: Dimensions.get('window'),
   screen: Dimensions.get('screen'),

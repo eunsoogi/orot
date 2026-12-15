@@ -21,6 +21,7 @@ export function OverviewVisitQuestionsSection({
   blocked,
   actionBusy,
   generationFailed = false,
+  generationNoEvidence = false,
   onCreate,
   onRetry,
 }: {
@@ -30,12 +31,17 @@ export function OverviewVisitQuestionsSection({
   readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
+  readonly generationNoEvidence?: boolean;
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
   const statusMessage =
-    generationFailed && !actionBusy ? 'overview.artifact.error' : undefined;
+    !actionBusy && generationFailed
+      ? 'overview.artifact.error'
+      : !actionBusy && generationNoEvidence
+        ? 'ragConversation.noEvidence'
+        : undefined;
   const label = t(
     actionBusy
       ? 'overview.widget.visit.creating'
@@ -55,12 +61,12 @@ export function OverviewVisitQuestionsSection({
       />
       {content ? (
         <View style={overviewArtifactStyles.body} testID={`${testID}-body`}>
-          {status === 'error' ? (
+          {status === 'error' || statusMessage ? (
             <AppText
               accessibilityRole="alert"
               style={overviewArtifactStyles.caption}
             >
-              {t('overview.artifact.error')}
+              {t(statusMessage ?? 'overview.artifact.error')}
             </AppText>
           ) : null}
           {content}

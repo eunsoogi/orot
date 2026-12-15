@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
@@ -11,7 +11,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 const reference = {
   sourceKind: 'generated_artifact' as const,
@@ -25,9 +25,7 @@ const reference = {
 };
 
 test('a produced conversation is saved as a question parent and its deletion removes the question', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const conversations = createConversationArtifactStorage(
       connection.database,
     );
@@ -128,7 +126,5 @@ test('a produced conversation is saved as a question parent and its deletion rem
     });
     await conversations.deleteSession('parent-session');
     expect(await records.get('visit_question', id)).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });

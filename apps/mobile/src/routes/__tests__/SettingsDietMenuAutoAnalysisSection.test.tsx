@@ -16,7 +16,7 @@ import {
 } from '../../diet/testSupport/dietMenuAnalysisSupport';
 import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { t } from '../../i18n';
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { SettingsDietMenuAutoAnalysisSection } from '../SettingsDietMenuAutoAnalysisSection';
 
 const session = createDietSession('2026-12-07');

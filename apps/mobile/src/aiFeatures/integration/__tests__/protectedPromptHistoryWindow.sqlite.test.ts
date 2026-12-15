@@ -1,7 +1,7 @@
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { loadFreshConversationDialogue } from '../freshConversationDialogue';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 

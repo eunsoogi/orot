@@ -9,7 +9,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
 import { observeForegroundWorkoutChanges } from '../foregroundWorkoutObservation';
-import { page, observedAt } from '../commonObservations/testSyncSupport';
+import { page, observedAt } from '../commonObservations/testSupport/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { subscribeWorkoutImportCommitted } from '../workoutImportEvents';

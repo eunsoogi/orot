@@ -8,7 +8,7 @@ import {
   sample,
   sleepRecordId,
   storedSample,
-} from '../sleepImporterFixtures';
+} from '../testSupport/sleepImporterFixtures';
 
 describe('HealthKit sleep importer with SQLite storage', () => {
   // Real SQLite covers null source times and atomic row-plus-cursor writes.

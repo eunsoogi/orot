@@ -5,11 +5,18 @@ import {
   uncheckedSearchChoices,
 } from '../../agent/execution/savedModelSearchChoices';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
+import { readMealRecordGrant } from '../../agent/execution/mealRecordGrant';
+import { mealRecordPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
 
 type State =
   | { status: 'loading' | 'unreadable' }
-  | { status: 'ready'; choices: SettingsSearchChoices; current(): boolean };
+  | {
+      status: 'ready';
+      choices: SettingsSearchChoices;
+      mealRecords?: boolean;
+      current(): boolean;
+    };
 
 /** Only an unchanged selected target can preload saved choices. A draft toggle is never overwritten. */
 export function useSavedSearchChoices(store: ProviderSelectionStore) {
@@ -21,7 +28,11 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     current: () => true,
   });
   useEffect(() => () => read.current?.abort(), [services, store]);
-  function choose(option?: ProviderSelectionOption, sameTarget = false) {
+  function choose(
+    option?: ProviderSelectionOption,
+    sameTarget = false,
+    reviewMeals = false,
+  ) {
     read.current?.abort();
     if (!option || !sameTarget) {
       setState({
@@ -57,11 +68,28 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           option,
           controller.signal,
         );
+        const grant =
+          reviewMeals &&
+          result &&
+          option.privacyBoundary === 'selected-context-remote'
+            ? await readMealRecordGrant(services, selected, controller.signal)
+            : null;
         if (controller.signal.aborted || read.current !== controller) return;
-        const current = () => witness() && result?.current() === true;
+        // A partial or old owner must never preselect a wider permission.
+        const mealRecords =
+          grant?.permissions.length === mealRecordPermissions.length;
+        const current = () =>
+          witness() &&
+          result?.current() === true &&
+          (!mealRecords || grant?.isCurrent() === true);
         setState(
           result && current()
-            ? { status: 'ready', choices: result.choices, current }
+            ? {
+                status: 'ready',
+                choices: result.choices,
+                mealRecords,
+                current,
+              }
             : { status: 'unreadable' },
         );
       } catch {
@@ -74,6 +102,17 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     choose,
     status: state.status,
     choices: state.status === 'ready' ? state.choices : uncheckedSearchChoices,
+    // Never add meal data or its decision to a search-recipient payload.
+    mealChoice: {
+      value: state.status === 'ready' && state.mealRecords === true,
+      onChange(mealRecords: boolean) {
+        setState(value =>
+          value.status === 'ready' && value.current()
+            ? { ...value, mealRecords }
+            : value,
+        );
+      },
+    },
     change(choices: SettingsSearchChoices) {
       setState(value =>
         value.status === 'ready' && value.current()

@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { coldRagFactoryFixture } from './coldRagFactoryFixture';
@@ -17,7 +17,7 @@ const { makeProvider } = jest.requireActual<{
 export async function coldPausedConversationFixture() {
   const connection = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const f = await coldRagFactoryFixture();
     const { generate } = makeProvider([
       JSON.stringify({
