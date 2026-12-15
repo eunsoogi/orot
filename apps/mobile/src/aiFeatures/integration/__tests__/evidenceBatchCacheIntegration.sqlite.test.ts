@@ -1,8 +1,9 @@
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   buildPersistedEvidenceChunks,
   LOCAL_EMBEDDING_IDENTITY,
 } from '@orot/rag';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type {
   HealthObservation,
   TranscriptEvidenceSegment,
@@ -58,124 +59,123 @@ function transcriptSegment(
 
 describe('batched evidence invalidation and private RAG integration', () => {
   test('readCurrentTranscriptInvalidations uses a single batched query across many transcripts', async () => {
-    const { database, close } = createHealthEvidenceTestDatabase();
-    try {
-      await runMigrations(database);
-      const records = createRecordRepository(database);
-      const audio = {
-        ...sourceRecord('audio-batch-1').record,
-        effectiveAt: '2026-06-01T08:00:00.000Z',
-        recordedAt: '2026-06-01T08:00:00.000Z',
-        ingestedAt: '2026-06-01T08:00:00.000Z',
-        sourceKind: 'audio_recording' as const,
-        contentHash: ('sha256:' + 'e'.repeat(64)) as `sha256:${string}`,
-      };
-      await records.sourceRecords.create(audio);
-      const segments = Array.from({ length: 20 }, (_, i) =>
-        transcriptSegment(audio.id, i),
-      );
-      await records.transcripts.append(segments);
-      for (let i = 0; i < 5; i += 1) {
-        const obs = healthObservation(`derived-obs-${i}`, [
-          audio.id,
-          segments[i].id,
-        ]);
-        await records.put('health_observation', {
-          ...(obs.record as HealthObservation),
-          provenance: {
-            origin: 'derived',
-            sourceRecordIds: [audio.id, segments[i].id],
-          },
-        });
-        await records.transcripts.correct(
-          segments[i].id,
-          `Corrected ${i}`,
-          '2026-06-01T08:05:00.000Z',
+    await withMigratedConnection(
+      createHealthEvidenceTestDatabase(),
+      async ({ database }) => {
+        const records = createRecordRepository(database);
+        const audio = {
+          ...sourceRecord('audio-batch-1').record,
+          effectiveAt: '2026-06-01T08:00:00.000Z',
+          recordedAt: '2026-06-01T08:00:00.000Z',
+          ingestedAt: '2026-06-01T08:00:00.000Z',
+          sourceKind: 'audio_recording' as const,
+          contentHash: ('sha256:' + 'e'.repeat(64)) as `sha256:${string}`,
+        };
+        await records.sourceRecords.create(audio);
+        const segments = Array.from({ length: 20 }, (_, i) =>
+          transcriptSegment(audio.id, i),
         );
-      }
+        await records.transcripts.append(segments);
+        for (let i = 0; i < 5; i += 1) {
+          const obs = healthObservation(`derived-obs-${i}`, [
+            audio.id,
+            segments[i].id,
+          ]);
+          await records.put('health_observation', {
+            ...(obs.record as HealthObservation),
+            provenance: {
+              origin: 'derived',
+              sourceRecordIds: [audio.id, segments[i].id],
+            },
+          });
+          await records.transcripts.correct(
+            segments[i].id,
+            `Corrected ${i}`,
+            '2026-06-01T08:05:00.000Z',
+          );
+        }
 
-      const batchSpy = jest.spyOn(
-        records.transcripts,
-        'listStaleArtifactsForTranscripts',
-      );
-      const executeSpy = jest.spyOn(database, 'execute');
-      const stale = await readCurrentTranscriptInvalidations(records);
-      const stalenessQueries = executeSpy.mock.calls.filter(([sql]) =>
-        sql.includes('transcript_artifact_staleness'),
-      );
-      expect(batchSpy).toHaveBeenCalledTimes(1);
-      expect(stalenessQueries).toHaveLength(1);
-      expect(stale).toHaveLength(5);
-    } finally {
-      close();
-    }
+        const batchSpy = jest.spyOn(
+          records.transcripts,
+          'listStaleArtifactsForTranscripts',
+        );
+        const executeSpy = jest.spyOn(database, 'execute');
+        const stale = await readCurrentTranscriptInvalidations(records);
+        const stalenessQueries = executeSpy.mock.calls.filter(([sql]) =>
+          sql.includes('transcript_artifact_staleness'),
+        );
+        expect(batchSpy).toHaveBeenCalledTimes(1);
+        expect(stalenessQueries).toHaveLength(1);
+        expect(stale).toHaveLength(5);
+      },
+    );
   });
 
   test('cached persisted chunks preserve privateEvidenceRag alias boundaries and drop deleted rows immediately', async () => {
-    const { database, close } = createHealthEvidenceTestDatabase();
-    try {
-      await runMigrations(database);
-      const records = createRecordRepository(database);
-      const source = sourceRecord('private-batch-source');
-      const row = healthObservation('private-batch-obs', [
-        'private-batch-source',
-      ]);
-      await records.put(source.kind, source.record);
-      await records.put(row.kind, row.record);
+    await withMigratedConnection(
+      createHealthEvidenceTestDatabase(),
+      async ({ database }) => {
+        const records = createRecordRepository(database);
+        const source = sourceRecord('private-batch-source');
+        const row = healthObservation('private-batch-obs', [
+          'private-batch-source',
+        ]);
+        await records.put(source.kind, source.record);
+        await records.put(row.kind, row.record);
 
-      // Prime and hit the incremental chunk cache.
-      const first = await buildPersistedEvidenceChunks(records);
-      const second = await buildPersistedEvidenceChunks(records);
-      expect(second).toEqual(first);
-      expect(first).toHaveLength(1);
+        // Prime and hit the incremental chunk cache.
+        const first = await buildPersistedEvidenceChunks(records);
+        const second = await buildPersistedEvidenceChunks(records);
+        expect(second).toEqual(first);
+        expect(first).toHaveLength(1);
 
-      const registry = new LocalEvidenceReferenceRegistry();
-      const evidence = buildPersonalEvidence({
-        records: inventory([source, row]).records,
-        persistedChunks: second,
-        registry,
-        repository: createLocalHealthEvidenceRepository(database),
-        loadCurrentPersistedChunks: () => buildPersistedEvidenceChunks(records),
-        ...noStaleEvidence,
-      });
-      const vectors = new SqlCipherRagEmbeddingStorage(database);
-      const provider: FixtureEmbeddings = {
-        modelIdentity: LOCAL_EMBEDDING_IDENTITY,
-        embedDocuments: async () => [],
-        embedQuery: async () =>
-          new Array(LOCAL_EMBEDDING_IDENTITY.dimension).fill(0),
-      };
-      const lexical = {
-        search: jest.fn(async () => [{ chunkId: second[0].id }]),
-      };
-      const rag = createPrivateEvidenceRag(
-        {
-          index: async () => undefined,
-          search: (query, chunks, limit, options) =>
-            searchFixtureEvidence(
-              query,
-              chunks,
-              provider,
-              vectors,
-              lexical,
-              limit,
-              options,
-            ),
-        },
-        registry,
-      );
+        const registry = new LocalEvidenceReferenceRegistry();
+        const evidence = buildPersonalEvidence({
+          records: inventory([source, row]).records,
+          persistedChunks: second,
+          registry,
+          repository: createLocalHealthEvidenceRepository(database),
+          loadCurrentPersistedChunks: () =>
+            buildPersistedEvidenceChunks(records),
+          ...noStaleEvidence,
+        });
+        const vectors = new SqlCipherRagEmbeddingStorage(database);
+        const provider: FixtureEmbeddings = {
+          modelIdentity: LOCAL_EMBEDDING_IDENTITY,
+          embedDocuments: async () => [],
+          embedQuery: async () =>
+            new Array(LOCAL_EMBEDDING_IDENTITY.dimension).fill(0),
+        };
+        const lexical = {
+          search: jest.fn(async () => [{ chunkId: second[0].id }]),
+        };
+        const rag = createPrivateEvidenceRag(
+          {
+            index: async () => undefined,
+            search: (query, chunks, limit, options) =>
+              searchFixtureEvidence(
+                query,
+                chunks,
+                provider,
+                vectors,
+                lexical,
+                limit,
+                options,
+              ),
+          },
+          registry,
+        );
 
-      const hits = await rag.search('체중', evidence.chunks);
-      expect(hits).toHaveLength(1);
-      expect(JSON.stringify(hits)).not.toContain('private-batch-obs');
+        const hits = await rag.search('체중', evidence.chunks);
+        expect(hits).toHaveLength(1);
+        expect(JSON.stringify(hits)).not.toContain('private-batch-obs');
 
-      // Source deletion fence immediately invalidates both chunk cache and private RAG hits.
-      await records.sourceRecords.delete(source.record.id);
-      await records.delete('health_observation', row.record.id);
-      expect(await buildPersistedEvidenceChunks(records)).toEqual([]);
-      await expect(rag.search('체중', evidence.chunks)).resolves.toEqual([]);
-    } finally {
-      close();
-    }
+        // Source deletion fence immediately invalidates both chunk cache and private RAG hits.
+        await records.sourceRecords.delete(source.record.id);
+        await records.delete('health_observation', row.record.id);
+        expect(await buildPersistedEvidenceChunks(records)).toEqual([]);
+        await expect(rag.search('체중', evidence.chunks)).resolves.toEqual([]);
+      },
+    );
   });
 });

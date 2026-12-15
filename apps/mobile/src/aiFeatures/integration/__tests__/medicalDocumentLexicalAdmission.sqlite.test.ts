@@ -2,7 +2,7 @@
 // shared file-name words and overlapping titles must not pull an unrelated
 // imported document into Health Record Summary or Disease Possibility input.
 // All titles and values are synthetic.
-import { runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
@@ -52,70 +52,71 @@ async function withTwoDocuments(
     }>,
   ) => Promise<void>,
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    await saveSyntheticDocument(
-      database,
-      syntheticCheckupDocument(
-        '00000000-0000-4000-8000-000000000061',
-        titles.glucose,
-        GLUCOSE,
-      ),
-      '2035-03-01T00:00:00+00:00',
-    );
-    await saveSyntheticDocument(
-      database,
-      syntheticCheckupDocument(
-        '00000000-0000-4000-8000-000000000062',
-        titles.ankle,
-        ANKLE,
-      ),
-      ankleExamDate,
-    );
-    const fullText = new SqlCipherRagFullTextSearchStore(database);
-    const data: AiFeatureLocalData = {
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      memoryStorage: { listRecords: async () => [] },
-      loadMemoryRecords: async () => [],
-      rag: {
-        index: async () => {},
-        search: async (
-          query: string,
-          chunks: readonly EvidenceChunk[],
-          limit = 8,
-        ) =>
-          (await fullText.search(query, chunks, limit)).map((match, index) => ({
-            chunk: chunks.find(chunk => chunk.id === match.chunkId)!,
-            score: 1 / (index + 1),
-            lexicalRank: index + 1,
-            vectorRank: null,
-          })),
-      },
-    };
-    await run(async (feature, query) => {
-      const registry = new LocalEvidenceReferenceRegistry();
-      const tool =
-        feature === 'summary'
-          ? createMedicalDocumentSearchTool({
-              data,
-              registry,
-              period: () => march,
-            }).tool
-          : toolsFor(undefined, data, registry, 6).find(
-              candidate => candidate.id === 'local-personal-records',
-            )!;
-      const batch = await tool.search(request(query));
-      if ('status' in batch) throw new Error('Synthetic search failed.');
-      return {
-        contents: batch.items.map(item => item.content),
-        gaps: batch.coverage.flatMap(coverage => coverage.gaps),
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      await saveSyntheticDocument(
+        database,
+        syntheticCheckupDocument(
+          '00000000-0000-4000-8000-000000000061',
+          titles.glucose,
+          GLUCOSE,
+        ),
+        '2035-03-01T00:00:00+00:00',
+      );
+      await saveSyntheticDocument(
+        database,
+        syntheticCheckupDocument(
+          '00000000-0000-4000-8000-000000000062',
+          titles.ankle,
+          ANKLE,
+        ),
+        ankleExamDate,
+      );
+      const fullText = new SqlCipherRagFullTextSearchStore(database);
+      const data: AiFeatureLocalData = {
+        ...createLocalEvidenceData(database),
+        repository: createLocalHealthEvidenceRepository(database),
+        memoryStorage: { listRecords: async () => [] },
+        loadMemoryRecords: async () => [],
+        rag: {
+          index: async () => {},
+          search: async (
+            query: string,
+            chunks: readonly EvidenceChunk[],
+            limit = 8,
+          ) =>
+            (await fullText.search(query, chunks, limit)).map(
+              (match, index) => ({
+                chunk: chunks.find(chunk => chunk.id === match.chunkId)!,
+                score: 1 / (index + 1),
+                lexicalRank: index + 1,
+                vectorRank: null,
+              }),
+            ),
+        },
       };
-    });
-  } finally {
-    close();
-  }
+      await run(async (feature, query) => {
+        const registry = new LocalEvidenceReferenceRegistry();
+        const tool =
+          feature === 'summary'
+            ? createMedicalDocumentSearchTool({
+                data,
+                registry,
+                period: () => march,
+              }).tool
+            : toolsFor(undefined, data, registry, 6).find(
+                candidate => candidate.id === 'local-personal-records',
+              )!;
+        const batch = await tool.search(request(query));
+        if ('status' in batch) throw new Error('Synthetic search failed.');
+        return {
+          contents: batch.items.map(item => item.content),
+          gaps: batch.coverage.flatMap(coverage => coverage.gaps),
+        };
+      });
+    },
+  );
 }
 
 const onlyGlucose = (contents: readonly string[]) => {

@@ -1,9 +1,9 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import {
   createManualHistoryRepository,
   isLocalConversationMemoryId,
-  runMigrations,
 } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { processStatementMemoryJobs } from '../../../memory/userStatementMemoryProcessing';
@@ -31,8 +31,8 @@ const observer = {
 const signal = new AbortController().signal;
 
 async function setup() {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   await f.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );

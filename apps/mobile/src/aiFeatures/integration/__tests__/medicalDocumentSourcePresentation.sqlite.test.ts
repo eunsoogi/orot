@@ -1,5 +1,6 @@
 // Synthetic data only: records are saved and read back through SQLite.
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import {
   saveSyntheticDocument,
@@ -13,23 +14,23 @@ import { presentEvidenceSourceForDisplay } from '../medicalDocumentSourcePresent
 async function savedRecords(
   effectiveAt?: string,
 ): Promise<LocalHealthEvidenceRecord[]> {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const document = syntheticCheckupDocument();
-    await saveSyntheticDocument(database, document, effectiveAt);
-    const repository = createRecordRepository(database);
-    const [span] = makeMedicalDocumentEvidenceSpans(document, 'unused');
-    const source = await repository.get('source_record', document.id);
-    const saved = await repository.get('evidence_span', span!.id);
-    if (!source || !saved) throw new Error('Synthetic records were not saved.');
-    return [
-      { kind: 'source_record', record: source },
-      { kind: 'evidence_span', record: saved },
-    ];
-  } finally {
-    close();
-  }
+  return withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const document = syntheticCheckupDocument();
+      await saveSyntheticDocument(database, document, effectiveAt);
+      const repository = createRecordRepository(database);
+      const [span] = makeMedicalDocumentEvidenceSpans(document, 'unused');
+      const source = await repository.get('source_record', document.id);
+      const saved = await repository.get('evidence_span', span!.id);
+      if (!source || !saved)
+        throw new Error('Synthetic records were not saved.');
+      return [
+        { kind: 'source_record', record: source },
+        { kind: 'evidence_span', record: saved },
+      ];
+    },
+  );
 }
 
 test.each([

@@ -1,6 +1,7 @@
 // Synthetic data only: records are saved and read back through SQLite.
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import {
   saveSyntheticDocument,
@@ -14,47 +15,47 @@ async function savedSpanSections(
   effectiveAt?: string,
   wholePages?: readonly number[],
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const document = syntheticCheckupDocument();
-    await saveSyntheticDocument(database, document, effectiveAt);
-    const repository = createRecordRepository(database);
-    const [span] = makeMedicalDocumentEvidenceSpans(document, 'unused');
-    const source = await repository.get('source_record', document.id);
-    const saved = await repository.get('evidence_span', span!.id);
-    if (!source || !saved) throw new Error('Synthetic records were not saved.');
-    if (wholePages) {
-      const locator = saved.locator;
-      if (locator?.kind !== 'document_range')
-        throw new Error('Synthetic document range was not saved.');
+  return withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const document = syntheticCheckupDocument();
+      await saveSyntheticDocument(database, document, effectiveAt);
+      const repository = createRecordRepository(database);
+      const [span] = makeMedicalDocumentEvidenceSpans(document, 'unused');
+      const source = await repository.get('source_record', document.id);
+      const saved = await repository.get('evidence_span', span!.id);
+      if (!source || !saved)
+        throw new Error('Synthetic records were not saved.');
+      if (wholePages) {
+        const locator = saved.locator;
+        if (locator?.kind !== 'document_range')
+          throw new Error('Synthetic document range was not saved.');
+        return presentEvidenceSourceForDisplay({
+          sourceKind: 'personal_record',
+          records: [
+            { kind: 'source_record', record: source },
+            ...wholePages.map((page, index) => ({
+              kind: 'evidence_span' as const,
+              record: {
+                ...saved,
+                id: `synthetic-span-${index}`,
+                locator: { ...locator, pageNumber: page },
+                pageNumber: page,
+              },
+            })),
+          ],
+        });
+      }
+      // The span alone, as when a citation opens one excerpt.
       return presentEvidenceSourceForDisplay({
         sourceKind: 'personal_record',
         records: [
+          { kind: 'evidence_span', record: saved },
           { kind: 'source_record', record: source },
-          ...wholePages.map((page, index) => ({
-            kind: 'evidence_span' as const,
-            record: {
-              ...saved,
-              id: `synthetic-span-${index}`,
-              locator: { ...locator, pageNumber: page },
-              pageNumber: page,
-            },
-          })),
         ],
       });
-    }
-    // The span alone, as when a citation opens one excerpt.
-    return presentEvidenceSourceForDisplay({
-      sourceKind: 'personal_record',
-      records: [
-        { kind: 'evidence_span', record: saved },
-        { kind: 'source_record', record: source },
-      ],
-    });
-  } finally {
-    close();
-  }
+    },
+  );
 }
 
 test.each([

@@ -1,10 +1,11 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   DoseEventSchema,
   MedicationDefinitionSchema,
   SymptomEntrySchema,
   type DailyReportOutput,
 } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { dailyReportPresentation } from '../conversationDailyReportText';
@@ -17,8 +18,8 @@ import {
 
 /** The real SQLite/service/consent path must send local sensor statistics, not an array of samples. */
 async function fixture() {
-  const db = openSqliteTestDatabase(':memory:');
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   const records = createRecordRepository(db.database);
   for (let index = 0; index < 120; index++) {
     const time = new Date(

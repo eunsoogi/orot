@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
 import {
   expectChosenHealthRead,
@@ -5,8 +6,7 @@ import {
   seedChosenHealthRead,
   prepareGeneratedVisitProductionProvider,
 } from '../testSupport/generatedVisitProductionProvider';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
@@ -20,9 +20,7 @@ import { selectedOption } from '../../../agent/visitQuestions/testing/workflowFi
 test.each(generatedVisitModes)(
   'visit production preserves generated lineage (%s, window %s, guided %s, consent %s, health %s)',
   async (privacy, contextWindowTokens, guided, consentAllowed, sixth) => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    return withMigratedDatabase(async connection => {
       if (sixth === 'selected_health')
         await seedChosenHealthRead(connection.database);
       const storage = createConversationArtifactStorage(connection.database);
@@ -233,8 +231,6 @@ test.each(generatedVisitModes)(
         await generated.validate([source], new AbortController().signal),
       ).toBe(false);
       expect(await records.get('visit_question', questionId)).toBeNull();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );
