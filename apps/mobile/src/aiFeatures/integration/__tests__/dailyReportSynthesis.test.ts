@@ -1,6 +1,7 @@
 import { HealthObservationSchema, SymptomEntrySchema } from '@orot/domain';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
+import { dailyReportSymptomClaim } from '../dailyReportSymptomClaim';
 import { dailyReportSynthesis } from '../dailyReportSynthesis';
 
 const metadata = (id: string, hour = '01') => ({
@@ -111,6 +112,21 @@ test('distinguishes reported active and resolved symptoms without inventing thei
     '‘합성 메스꺼움’ 증상은 해소된 것으로 기록',
   );
   expect(result[0]?.sourceReferences).toHaveLength(2);
+  const focused = dailyReportSynthesis(values, sources(values), [0], true);
+  expect(
+    focused.map(item => item.sourceReferences.map(ref => ref.recordId)),
+  ).toEqual([['active']]);
+  expect(focused[0]?.text).not.toContain('합성 메스꺼움');
+  const resolved = values.slice(1);
+  expect(dailyReportSynthesis(resolved, sources(resolved), [0], true)).toEqual(
+    [],
+  );
+  expect(
+    dailyReportSymptomClaim(resolved, sources(resolved), 'resolved'),
+  ).toEqual({
+    text: expect.stringContaining('합성 메스꺼움'),
+    sourceReferences: [{ source: 'symptom_entry', recordId: 'resolved' }],
+  });
 });
 test('rejects a source identity mismatch', () => {
   const values = [measurement('a', 72)];
