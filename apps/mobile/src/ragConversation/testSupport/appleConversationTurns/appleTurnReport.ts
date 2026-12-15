@@ -4,6 +4,7 @@ import type {
   BridgeRequestRecord,
 } from './appleTurnNativeModule';
 import type { HostGeneration } from './appleTurnTransport';
+import { median } from './appleTurnMedian';
 
 export interface MachineLoad {
   readonly loadAverage: readonly [number, number, number];
@@ -120,17 +121,6 @@ export function measureTurn(input: {
     loadAfter: input.loadAfter,
     diagnostics: input.diagnostics,
   };
-}
-
-export function median(values: readonly (number | undefined)[]) {
-  const sorted = values
-    .filter((value): value is number => typeof value === 'number')
-    .sort((a, b) => a - b);
-  if (!sorted.length) return undefined;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[middle]
-    : Math.round((sorted[middle - 1]! + sorted[middle]!) / 2);
 }
 
 export interface ScenarioSummary {

@@ -1,6 +1,6 @@
 import { formatAppleTurnReport } from './appleTurnReportFormat';
+import { median } from './appleTurnMedian';
 import {
-  median,
   summarize,
   type MachineLoad,
   type MeasuredTurn,
