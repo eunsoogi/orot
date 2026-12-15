@@ -1,17 +1,15 @@
+import {
+  mealRecognitionRunner,
+  text,
+} from '../testSupport/mealMenuRecognitionRunner';
 import { readMeal } from '@orot/storage';
 import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
-import {
-  runMealMenuRecognition,
-  type MealMenuRecognitionInput,
-} from '../mealMenuRecognition';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
-import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import {
   fakePhotoInput,
   lookupFixture,
-  lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
 type Fixture = Awaited<ReturnType<typeof lookupFixture>>;
@@ -22,28 +20,8 @@ beforeEach(async () => {
 afterEach(() => {
   f.close();
 });
-const text = (value: string): ConversationPhotoReply => ({
-  status: 'text',
-  text: value,
-});
 
-async function run(
-  photo: ReturnType<typeof fakePhotoInput>,
-  mealIds: string[],
-  overrides: Partial<MealMenuRecognitionInput> = {},
-) {
-  return runMealMenuRecognition({
-    mealIds,
-    photoInput: photo.input,
-    consent: f.consent,
-    store: f.store,
-    photos: f.photoSource,
-    signal: new AbortController().signal,
-    isCurrent: () => true,
-    now: () => lookupNow,
-    ...overrides,
-  });
-}
+const run = mealRecognitionRunner(() => f);
 const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
