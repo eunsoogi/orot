@@ -15,7 +15,8 @@ node scripts/ci/local-model-artifact-policy.mjs
 xcodebuild -version
 
 # Release is the configuration that is installed on devices; generic iOS builds the arm64 device slice.
-# SKIP_BUNDLING keeps React Native's Metro bundle out of a native compile check.
+# Release compilation conditions stay; optimizer, single-module Swift and dSYM work are dropped
+# because this check proves compilation, not the shipped binary. SKIP_BUNDLING skips Metro.
 SKIP_BUNDLING=1 xcodebuild build \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
   -scheme OrotMobile \
@@ -26,6 +27,10 @@ SKIP_BUNDLING=1 xcodebuild build \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY= \
+  SWIFT_OPTIMIZATION_LEVEL=-Onone \
+  SWIFT_COMPILATION_MODE=singlefile \
+  GCC_OPTIMIZATION_LEVEL=0 \
+  DEBUG_INFORMATION_FORMAT=dwarf \
   COMPILER_INDEX_STORE_ENABLE=NO
 
 node scripts/ci/local-model-artifact-policy.mjs --app-bundle \

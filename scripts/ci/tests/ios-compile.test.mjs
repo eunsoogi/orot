@@ -59,6 +59,8 @@ test('only selected native changes allocate the pinned Mac compile', () => {
     '-configuration Release',
     'CODE_SIGNING_ALLOWED=NO',
     'SKIP_BUNDLING=1',
+    'SWIFT_OPTIMIZATION_LEVEL=-Onone',
+    'DEBUG_INFORMATION_FORMAT=dwarf',
   ])
     assert.ok(script.includes(flag), flag);
   assert.doesNotMatch(script, /simctl|iphonesimulator|xcodebuild test|-allowProvisioning/);
