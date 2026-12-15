@@ -136,7 +136,7 @@ test('distinct dishes and legible products link after the authorized photo respo
   expect(photo.send).toHaveBeenCalledTimes(1);
   const sent = photo.send.mock.calls[0]![0];
   expect(sent.jpegBase64s).toEqual([cleanJpeg(0), cleanJpeg(1), cleanJpeg(2)]);
-  expect(sent.prompt).toContain('재료와 조리법');
+  expect(sent.prompt).toContain('완성된 음식 또는 포장 제품');
   expect(sent.prompt).toContain('브랜드·제품명');
   expect(sent.prompt).toContain('추측하지 마세요');
   const items = (await stored('specific')).meal.menuItems;

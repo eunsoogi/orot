@@ -12,7 +12,7 @@ export const mealProductKey = (name: string) =>
     .replace(/zero/gu, '제로')
     .replace(/lime|라임향/gu, '라임')
     .replace(/(?:무카페인|카페인프리|제로카페인|decaf)/gu, '디카페인')
-    .replace(/(?:무설탕|제로슈거|제로슈가)/gu, '제로')
+    .replace(/(?:무설탕|제로슈거|제로슈가|제로sugar|sugarfree)/gu, '제로')
     .replace(/오징어젓갈/gu, '오징어젓');
 
 const productVariants =
@@ -41,10 +41,15 @@ export function matchesMealProductLabel(
       .match(/[\p{L}\p{N}]+/gu)
       ?.some(part => mealProductKey(part) === brand);
   const labelInProduct = hasBrandToken(food.name);
+  const plainLabel =
+    wanted === brand &&
+    /^(?:콜라|cola)$/u.test(item.slice(brand.length)) &&
+    item.startsWith(brand);
   const identicalLabel = item === wanted && hasBrandToken(name);
   if (
     brand.length < 2 ||
     (!labelInProduct &&
+      !plainLabel &&
       !identicalLabel &&
       mealProductKey(manufacturer) !== brand)
   )
@@ -59,4 +64,16 @@ export function mealCatalogLabelQueries(name: string): readonly string[] {
   const key = mealProductKey(name);
   if (/오징어젓갈/u.test(foodSearchName(name))) return ['오징어젓'];
   return key !== foodSearchName(name) ? [key] : [];
+}
+
+/** A factual reduced-sugar/caffeine variant must not borrow standard nutrition. */
+export function matchesExplicitNutritionVariant(
+  name: string,
+  food: NutritionReferenceFood,
+): boolean {
+  const requested = mealProductKey(name);
+  const catalog = mealProductKey(food.name);
+  return ['제로', '디카페인'].every(
+    variant => !requested.includes(variant) || catalog.includes(variant),
+  );
 }
