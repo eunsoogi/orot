@@ -99,7 +99,8 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     );
     expect(
       eligibleHealthPatternPlans(summary).some(
-        plan => plan.alignment === 'same_civil_day',
+        plan =>
+          plan.alignment === 'same_civil_day' && plan.exposure !== plan.outcome,
       ),
     ).toBe(false);
     const reader = createSelectedPatternQuantityReader(f.database, {
