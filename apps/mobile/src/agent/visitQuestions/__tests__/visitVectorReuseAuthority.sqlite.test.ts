@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/memoryDatabase';
+import { vectorReuseBackend } from '../testSupport/vectorReuseBackend';
 import { NativeModules } from 'react-native';
-import type { LocalEmbeddingBackend } from '@orot/rag';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
 import {
   chunk,
@@ -17,15 +17,7 @@ test.each(['already-quarantined', 'during-proof'] as const)(
   async timing => {
     installFingerprint();
     const f = await openDatabase();
-    const backend: LocalEmbeddingBackend = {
-      prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-      embedBatch: jest.fn(async texts =>
-        texts.map(() =>
-          Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-        ),
-      ),
-      cancel: jest.fn(),
-    };
+    const backend = vectorReuseBackend();
     const rag = createLocalE5RagService(f.database, backend);
     const base = chunk('provenance-alias');
     const selected = {
@@ -73,15 +65,7 @@ test.each(['missing', 'extra', 'during-proof'] as const)(
   async corruption => {
     installFingerprint();
     const f = await openDatabase();
-    const backend: LocalEmbeddingBackend = {
-      prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-      embedBatch: jest.fn(async texts =>
-        texts.map(() =>
-          Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-        ),
-      ),
-      cancel: jest.fn(),
-    };
+    const backend = vectorReuseBackend();
     const rag = createLocalE5RagService(f.database, backend);
     const selected = chunk('reverse-map');
     const removeMap = async () => {
@@ -137,15 +121,7 @@ test.each(['missing', 'extra', 'during-proof'] as const)(
 test('warm reuse preserves a known different-kind same-ID source independent of legacy symptom quarantine', async () => {
   installFingerprint();
   const f = await openDatabase();
-  const backend: LocalEmbeddingBackend = {
-    prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-    embedBatch: jest.fn(async texts =>
-      texts.map(() =>
-        Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-      ),
-    ),
-    cancel: jest.fn(),
-  };
+  const backend = vectorReuseBackend();
   const rag = createLocalE5RagService(f.database, backend);
   const selected = chunk('typed-same-id');
   try {
