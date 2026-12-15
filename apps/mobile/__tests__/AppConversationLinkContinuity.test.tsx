@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -22,10 +23,6 @@ jest.mock('../src/appEntry/rootURLBridge', () => ({
     subscribe: jest.fn(),
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('a legacy conversation link returns to the existing session and draft', async () => {
   const phase = AppState.currentState;

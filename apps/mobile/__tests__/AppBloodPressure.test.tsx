@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -26,11 +27,6 @@ jest.mock('../src/healthkit/healthObservationLibrary', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 async function renderApp(props: ComponentProps<typeof App> = {}) {
   const store = createAppointmentStore();

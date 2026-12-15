@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import {
@@ -34,10 +35,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 function createCalendarBridge(): CalendarBridge {
   return {
     listUpcomingEvents: jest.fn(async () => ({

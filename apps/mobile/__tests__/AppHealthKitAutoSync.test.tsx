@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { AppStateStatus } from 'react-native';
@@ -26,10 +27,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.restoreAllMocks());

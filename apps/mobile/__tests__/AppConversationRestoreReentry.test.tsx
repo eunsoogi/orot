@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -27,10 +28,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 function deferredPage() {
   let settle!: (page: ConversationHistoryPage) => void;

@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -24,10 +25,6 @@ import { useHistorySourceRetention } from '../src/aiFeatures/integration/useHist
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',

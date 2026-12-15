@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -21,10 +22,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('uses one guarded toolbar for manual entry and blocks exit during save', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

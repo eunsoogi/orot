@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { t } from '../src/i18n';
@@ -18,10 +19,6 @@ jest.mock('react-native-keychain', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.setTimeout(240_000);
 

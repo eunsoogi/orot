@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -25,11 +26,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
   importLocalBloodPressure: jest.fn(),
   listLocalBloodPressureObservations: jest.fn(),
 }));
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../App';
 import * as sessions from '../src/ragConversation/conversationSessions';
@@ -16,10 +17,6 @@ jest.mock('../src/backup/backupSupport', () => ({
 }));
 
 // Native inset behavior belongs to Simulator verification, not this unit test.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('opens conversation directly on the Overview tab with the app-owned session store', async () => {
   const createSessions = jest.spyOn(sessions, 'createConversationSessions');
