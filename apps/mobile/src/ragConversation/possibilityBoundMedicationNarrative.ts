@@ -1,7 +1,10 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
-import { visibleValue } from '../aiFeatures/integration/evidenceSourceValues';
-import { formatDate, t } from '../i18n';
+import { t } from '../i18n';
+import {
+  datedEvidence,
+  renderBoundMeasurement,
+} from './possibilityMeasurementPresentation';
 import {
   parseHealthContextScope,
   type HealthContextScope,
@@ -9,19 +12,18 @@ import {
 import { citedDoses } from './possibilityIntakeEvidence';
 import { isObject } from './taskHistory';
 
-const readableUnits = new Set([
-  'count/min',
-  'count',
-  'mmHg',
-  'degC',
-  '°C',
-  'kg',
-  'mg/dL',
-  'mmol/L',
-  '%',
-  'min',
-  's',
-]);
+export function readBoundPossibilityProjection(
+  content: string,
+  prefix: string,
+) {
+  if (!content.startsWith(prefix)) return;
+  try {
+    const result = JSON.parse(content.slice(prefix.length));
+    return isObject(result) ? result : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function quoteText(value: unknown) {
   if (typeof value !== 'string') return;
@@ -29,32 +31,6 @@ function quoteText(value: unknown) {
   if (!text || text.length > 300) return;
   // Quote exact recorded words, not a heading, link, diagnosis, or claim.
   return text.replace(/[\\`*_[\]<>#]/gu, '\\$&');
-}
-
-function measurement(projected: Record<string, unknown>) {
-  if (
-    projected.observationKind !== 'measurement' ||
-    typeof projected.concept !== 'string' ||
-    !isObject(projected.value) ||
-    projected.value.kind !== 'quantity'
-  )
-    return;
-  const { amount, unit } = projected.value;
-  const label = visibleValue(projected.concept, 'concept');
-  if (
-    !label ||
-    label === projected.concept ||
-    typeof amount !== 'number' ||
-    !Number.isFinite(amount) ||
-    typeof unit !== 'string' ||
-    !readableUnits.has(unit)
-  )
-    return;
-  return t('ragConversation.possibilityBoundMeasurement', {
-    label,
-    amount,
-    unit,
-  });
 }
 
 function inPeriod(value: unknown, scope: HealthContextScope) {
@@ -66,12 +42,56 @@ function inPeriod(value: unknown, scope: HealthContextScope) {
   );
 }
 
+/** Keep each sensor series separate. This is its exact newest recorded sample, not a daily total. */
+function citedPeriodMeasurements(
+  facts: Record<string, unknown>,
+  scope: HealthContextScope,
+) {
+  if (
+    !Array.isArray(facts.quantities) ||
+    !facts.quantities.length ||
+    facts.quantities.length > 5
+  )
+    return;
+  const lines: string[] = [];
+  for (const series of facts.quantities) {
+    if (
+      !isObject(series) ||
+      series.semantics !== 'separate_sensor_daily_measurements' ||
+      typeof series.concept !== 'string' ||
+      !series.concept.trim() ||
+      typeof series.unit !== 'string' ||
+      !series.unit.trim() ||
+      !isObject(series.latest) ||
+      typeof series.latest.amount !== 'number' ||
+      !Number.isFinite(series.latest.amount) ||
+      typeof series.latest.occurredAt !== 'string' ||
+      !inPeriod(series.latest.occurredAt, scope)
+    )
+      return;
+    const text = renderBoundMeasurement({
+      observationKind: 'measurement',
+      concept: series.concept,
+      value: {
+        kind: 'quantity',
+        amount: series.latest.amount,
+        unit: series.unit,
+      },
+    });
+    // Unmapped display conventions are not evidence of invalidity. Keep
+    // supported lines from the same verified snapshot without interpreting others.
+    if (text) lines.push(datedEvidence(text, series.latest.occurredAt, scope));
+  }
+  return lines.length ? lines.join('\n') : undefined;
+}
+
 /** Use only the disclosed projection from the exact current registry alias.
  * Scope readmission stays with the report validator; no source is re-read here. */
 function citedPeriodObservation(
   scope: HealthContextScope,
   item: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
+  preservePeriodMeasurements = false,
 ) {
   if (
     !item.content.startsWith('health_context: ') ||
@@ -83,24 +103,26 @@ function citedPeriodObservation(
       ({ at }) => typeof at === 'string' && inPeriod(at, scope),
     );
     if (typeof checked?.at !== 'string') return;
-    const recorded = formatDate(new Date(checked.at), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: scope.window.timeZone,
-    });
-    return t('ragConversation.possibilityBoundIntake') + ' (' + recorded + ')';
+    return datedEvidence(
+      t('ragConversation.possibilityBoundIntake'),
+      checked.at,
+      scope,
+    );
   }
-  if (scope.topic !== 'symptoms' || scope.window.doseHistory) return;
+  if (
+    scope.window.doseHistory ||
+    (scope.topic !== 'symptoms' &&
+      (!preservePeriodMeasurements || scope.topic !== 'measurements'))
+  )
+    return;
   try {
     const facts: unknown = JSON.parse(
       item.content.slice('health_context: '.length),
     );
-    if (
-      !isObject(facts) ||
-      facts.topic !== 'symptoms' ||
-      !isObject(facts.symptoms) ||
-      !Array.isArray(facts.symptoms.latest)
-    )
+    if (!isObject(facts) || facts.topic !== scope.topic) return;
+    if (scope.topic === 'measurements')
+      return citedPeriodMeasurements(facts, scope);
+    if (!isObject(facts.symptoms) || !Array.isArray(facts.symptoms.latest))
       return;
     // The canonical projection is newest-first. Quote up to five of its
     // exact in-window entries; do not infer what omitted entries contain.
@@ -124,13 +146,20 @@ function citedPeriodObservation(
 function citedObservation(
   item: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
+  preservePeriodMeasurements = false,
 ) {
   if (item.sourceKind !== 'personal_record') return;
   const original = resolve ? resolve(item) : item;
   const locator = original?.locator;
   if (original?.sourceKind !== 'personal_record' || !isObject(locator)) return;
   const period = parseHealthContextScope(locator);
-  if (period) return citedPeriodObservation(period, item, resolve);
+  if (period)
+    return citedPeriodObservation(
+      period,
+      item,
+      resolve,
+      preservePeriodMeasurements,
+    );
   if (
     locator.kind !== 'local_record' ||
     locator.recordId !== original.evidenceId ||
@@ -163,7 +192,7 @@ function citedObservation(
         : undefined;
     }
     if (locator.recordKind === 'health_observation')
-      return measurement(projected);
+      return renderBoundMeasurement(projected);
     if (
       projected.eventKind === 'taken' ||
       (projected.eventKind === 'observed' &&
@@ -181,9 +210,12 @@ function citedObservation(
 export function composeMixedMedicationPossibility(
   exactCited: readonly EvidenceItem[],
   resolve?: LocalEvidenceIdentityResolver,
+  preservePeriodMeasurements = false,
 ) {
   if (!exactCited.length || exactCited.length > 5) return;
-  const observations = exactCited.map(item => citedObservation(item, resolve));
+  const observations = exactCited.map(item =>
+    citedObservation(item, resolve, preservePeriodMeasurements),
+  );
   if (observations.some(item => !item)) return;
   return {
     observations: observations.join('\n'),

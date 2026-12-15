@@ -25,3 +25,11 @@ export const freshPossibilityEvidenceProseTask =
     freshConversationTask.systemPrompt,
     '77',
   );
+
+/** Preserve supported measurements alongside uncited administrative metadata on fresh reports. */
+export const freshPossibilityMeasuredEvidenceTask =
+  withVersionedConversationPrompt(
+    freshPossibilityEvidenceProseTask,
+    freshPossibilityEvidenceProseTask.systemPrompt,
+    '78',
+  );

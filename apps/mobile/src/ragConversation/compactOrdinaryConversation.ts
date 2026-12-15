@@ -6,7 +6,7 @@ import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
   freshConversationTask,
-  freshPossibilityEvidenceProseTask,
+  freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
@@ -106,7 +106,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
       (options.authoredCurrentRequest === true &&
         options.typedPossibilityReport === true))
   )
-    return freshPossibilityEvidenceProseTask;
+    return freshPossibilityMeasuredEvidenceTask;
   return options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true &&
     options.workflow.execution.remoteProcessing === false &&

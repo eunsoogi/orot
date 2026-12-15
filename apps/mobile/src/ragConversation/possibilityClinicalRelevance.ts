@@ -7,7 +7,10 @@ import { localClaimKey } from './localEvidenceClaims';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
-import { composeMixedMedicationPossibility } from './possibilityBoundMedicationNarrative';
+import {
+  composeMixedMedicationPossibility,
+  readBoundPossibilityProjection,
+} from './possibilityBoundMedicationNarrative';
 import { withPossibilityEvidenceIdentifierProse } from './possibilityEvidenceIdentifierProse';
 
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
@@ -16,16 +19,6 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-
-function projectedRecord(content: string, prefix: string) {
-  if (!content.startsWith(prefix)) return;
-  try {
-    const result = JSON.parse(content.slice(prefix.length));
-    return isObject(result) ? result : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
@@ -59,7 +52,7 @@ function administrativeMedicationPresence(
     if (locator.recordKind === 'medication_definition') return 'all';
     if (locator.recordKind !== 'dose_event') return;
     return isAdministrativeObservation(
-      projectedRecord(item.content, 'dose_event: '),
+      readBoundPossibilityProjection(item.content, 'dose_event: '),
     )
       ? 'all'
       : undefined;
@@ -80,7 +73,10 @@ function administrativeMedicationPresence(
   }
   const period = parseHealthContextScope(locator);
   if (period?.topic !== 'medications') return;
-  const facts = projectedRecord(item.content, 'health_context: ');
+  const facts = readBoundPossibilityProjection(
+    item.content,
+    'health_context: ',
+  );
   if (facts?.topic !== 'medications') return;
   const doseHistory = facts.doseHistory;
   if (period.window.doseHistory) {
@@ -125,7 +121,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedClinicalPolicy = ['73', '75', '77'].includes(taskVersion);
+  const mixedClinicalPolicy = ['73', '75', '77', '78'].includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -204,7 +200,11 @@ export function withPossibilityClinicalRelevance(
         );
         const answer =
           cited.length === boundCitations.length &&
-          composeMixedMedicationPossibility(cited, resolve);
+          composeMixedMedicationPossibility(
+            cited,
+            resolve,
+            taskVersion === '78',
+          );
         if (!answer)
           return {
             status: 'needs_clarification',
@@ -216,8 +216,9 @@ export function withPossibilityClinicalRelevance(
       return validated;
     },
   };
-  const guarded =
-    taskVersion === '77' ? withPossibilityEvidenceIdentifierProse(task) : task;
+  const guarded = ['77', '78'].includes(taskVersion)
+    ? withPossibilityEvidenceIdentifierProse(task)
+    : task;
   originalTasks.set(guarded, base);
   return guarded;
 }
@@ -237,7 +238,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '77',
+  taskVersion: '75' | '77' | '78',
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');
