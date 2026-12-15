@@ -6,6 +6,8 @@ import {
 import { storedResult } from '../testSupport/dietTestSupport';
 import { cleanJpeg } from '../testSupport/mealMenuRecognitionTestSupport';
 
+import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
@@ -18,7 +20,7 @@ jest.mock('../mealMenuRecognitionConsent', () => ({
   localMealMenuRecognitionConsent: jest.fn(),
 }));
 jest.mock('../../calendarModelSettings/resolveCalendarModel', () => ({
-  resolveCalendarModel: async () => ({ status: 'selection-required' }),
+  resolveCalendarModel: jest.fn(),
 }));
 jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
   ...jest.requireActual(
@@ -153,3 +155,47 @@ test('distinct previews of the same downloaded original create just one draft ph
   });
   expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
 });
+
+test('uses the admitted local Apple classification model and sends nothing before local consent', async () => {
+  const apple = appleImageInputFixture({
+    reply: async () => ({ text: '["food"]' }),
+  });
+  const f = await present({ selectedModel: apple.onDevice });
+  jest
+    .mocked(f.native.dayPhotos)
+    .mockResolvedValue({ access: 'full', ids: ['a'] });
+  f.native.dayPhoto = jest.fn(async (id: string) =>
+    cloudPreview(id),
+  ) as unknown as typeof f.native.dayPhoto;
+  const photo = cloudPreview('a').jpeg;
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+  expect(await screen.findByText(/사진은 외부로 보내지 않아요/)).toBeVisible();
+  expect(screen.queryByText('이 모델에 사진 전송 동의')).toBeNull();
+  expect(apple.native.analyzeImages).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('이 iPhone에서 사진 분류 동의'));
+  await screen.findByText('분류된 사진', { exact: false });
+  expect(apple.native.getImageInputSupport).toHaveBeenCalledWith('on-device');
+  expect(apple.requests).toEqual([
+    {
+      route: 'on-device',
+      prompt: expect.stringContaining('음식 사진인가?'),
+      jpegBase64s: [photo],
+    },
+  ]);
+  expect(f.model.send).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['modelUnsupported', '선택한 분류 모델은 사진을 볼 수 없어요.'],
+  ['unsupportedOS', '분류 모델과 전송 동의를 다시 확인해 주세요.'],
+] as const)(
+  'keeps an ineligible selected native Apple route closed (%s)',
+  async (status, notice) => {
+    const apple = appleImageInputFixture({ support: { 'on-device': status } });
+    const f = await present({ selectedModel: apple.onDevice });
+    await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(f.native.dayPhotos).not.toHaveBeenCalled();
+    expect(apple.native.analyzeImages).not.toHaveBeenCalled();
+  },
+);

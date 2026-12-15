@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * Conditional sheet shown only when first-time external photo-classification consent
+ * Conditional sheet shown only when first-time photo-classification consent
  * is required, when food candidates are ready for review, or when original downloads fail.
  */
 export function DayClassificationSheet({
@@ -42,6 +42,7 @@ export function DayClassificationSheet({
   const photos = scan?.fresh ?? [];
   const entries = photos.filter(p => results?.has(p.assetLocalId));
   const saving = phase === 'saving';
+  const onDevice = target?.destination === 'on-device';
   const close = () => {
     if (phase === 'consent') flow.declineConsent();
     else flow.closeSheet();
@@ -58,7 +59,7 @@ export function DayClassificationSheet({
         </View>
         {target ? (
           <SelectedModelControl
-            local={false}
+            local={onDevice}
             name={t('diet.day.model', {
               recipient: target.recipient,
               model: target.modelName,
@@ -72,10 +73,19 @@ export function DayClassificationSheet({
         ) : null}
         {phase === 'consent' ? (
           <>
-            <Text>{t('diet.day.disclosure', { count: total })}</Text>
+            <Text>
+              {t(
+                onDevice
+                  ? 'diet.day.disclosureOnDevice'
+                  : 'diet.day.disclosure',
+                {
+                  count: total,
+                },
+              )}
+            </Text>
             <AppButton
               testID="diet-day-consent-accept"
-              title={t('diet.day.grant')}
+              title={t(onDevice ? 'diet.day.grantOnDevice' : 'diet.day.grant')}
               onPress={flow.acceptConsent}
             />
           </>
