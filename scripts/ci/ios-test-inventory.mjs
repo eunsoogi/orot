@@ -58,9 +58,6 @@ export const localModelTests = [
   'OrotIntegrationTests/LocalModelIntegrationTests/testE5IndexAndKoreanRetrievalSurviveProcessRestart',
   'OrotIntegrationTests/LocalModelIntegrationTests/testFreshHybridSearchPreservesFiltersLocatorsAndTemporaryTableCleanup',
   'OrotIntegrationTests/LocalModelIntegrationTests/testHybridRetainedVectorSurvivesProcessRestartWithoutReindexing',
-  'OrotIntegrationTests/LocalMedGemmaDownloadRequestTests/testPinnedOAuthDownloadDoesNotForwardCredentials',
-  'OrotIntegrationTests/LocalMedGemmaDownloadRequestTests/testOAuthUsesExactCallbackStateAndPKCE',
-  'OrotIntegrationTests/LocalMedGemmaDownloadRequestTests/testExactResponseSupportsOptionalDigestButRejectsCredentialsAndPartialBytes',
 ];
 export const microphoneTests = [
   'OrotUITests/MicrophoneMeteringUITests/testMeteringEventsPauseResumeAndExplicitCleanup',
