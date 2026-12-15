@@ -1,19 +1,14 @@
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
-import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
 import {
-  admittedMutationAnswerIds,
   composeConversationTerminalConfirm,
   settleConversationMemoryReceipt,
 } from './conversationMemoryReceipts';
 import { conversationAuthoredMemoryAction } from './conversationAuthoredMemoryAction';
 import { conversationHealthSummaryBookmarkAction } from './conversationHealthSummaryBookmarkAction';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationAnswerMemoryAction } from './conversationAnswerMemoryAction';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationHistoryAction } from './conversationHistoryAction';
-import { conversationEntryLanes } from './conversationEntryLanes';
 import {
   bindConversationPhotoExecution,
   prepareConversationPhoto,
@@ -25,6 +20,7 @@ import type { RagConversationObserver } from '../../ragConversation/service';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 import { describeConversationToolRequest } from '../../conversationTools/conversationToolRequest';
+import { conversationSaveTargets } from './conversationSaveTargets';
 type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
@@ -52,117 +48,46 @@ export function conversationMutationExecution(input: {
     question,
     history,
   } = input;
-  const localModel =
-    selected.provider.id === APPLE_PROVIDER_ID && !selected.remoteProcessing;
-  const runId = baseExecution.execution.operationRunId;
-  // The shared builder decides the saves offered; each still proves its owner.
-  const offer = offerConversationTools(describeConversationToolRequest(input));
-  // The new cue binds only its exact current sentence, even if context retains old tools.
-  const isolated =
-    observer?.inputOrigin === 'composer' &&
-    Boolean(currentStatementReminder(question));
-  const reportBookmark =
-    !isolated &&
-    [ids.dailyReport, ids.healthSummary, ids.possibilities].some(offer.offers)
-      ? conversationHealthSummaryBookmarkAction(observer, runId)
-      : undefined;
-  const visitBookmark =
-    !isolated && offer.offers(ids.visitQuestions)
-      ? conversationVisitQuestionsBookmarkAction(
-          observer,
-          runId,
-          input.visitQuestionsLinkAdmission,
-        )
-      : undefined;
-  const {
-    entry,
-    untargetedComposerEntry,
-    authoredPossibilityFollowup,
-    plainAuthoredEntry,
-  } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
-  const ordinaryModelOwner = observer?.templateProposalOwner;
-  const localOwnerReady =
-    ordinaryModelOwner?.providerId === selected.provider.id &&
-    ordinaryModelOwner.modelId === selected.modelId &&
-    ordinaryModelOwner.current();
-  const ordinaryMemorySidecar =
-    !isolated &&
-    !photo &&
-    !observer?.protectedLocalInput &&
-    !observer?.expectedVoiceSelection &&
-    runId &&
-    offer.offers(ids.ordinaryMemory) &&
-    (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
-    localOwnerReady
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, ordinaryModelOwner)
-      : undefined;
-  const allowRemoteAnswer =
-    !isolated &&
-    (input.remoteAnswerMemory ||
-      input.remoteMemory === true ||
-      plainAuthoredEntry);
-  const remoteOwner = allowRemoteAnswer
-    ? conversationAnswerMemoryProviderOwner(selected, observer)
+  const lanes = conversationSaveTargets(input);
+  const { runId } = lanes;
+  // The shared builder decides every save from the request's facts. Each save
+  // below is built exactly when it is offered; it still proves its owner,
+  // lease and consent again when it runs.
+  const offer = offerConversationTools(
+    describeConversationToolRequest({ ...input, saveTargets: lanes.facts }),
+  );
+  const reportBookmark = [
+    ids.dailyReport,
+    ids.healthSummary,
+    ids.possibilities,
+  ].some(offer.offers)
+    ? conversationHealthSummaryBookmarkAction(observer, runId)
     : undefined;
-  const authoredOwner =
-    remoteOwner ??
-    (!isolated && authoredPossibilityFollowup
-      ? conversationAnswerMemoryProviderOwner(selected, observer)
-      : undefined);
-  const standingLane =
-    !isolated &&
-    observer?.authorizeStandingAuthoredMemory &&
-    observer.inputOrigin === 'composer' &&
-    !observer.protectedLocalInput &&
-    !observer.expectedVoiceSelection &&
-    input.remoteMemory !== false &&
-    (!entry ||
-      plainAuthoredEntry ||
-      authoredPossibilityFollowup ||
-      (localModel && untargetedComposerEntry && input.standingAuthoredNote));
-  const authoredTerminal =
-    authoredOwner && runId
-      ? { owner: authoredOwner, runId }
-      : standingLane && localModel && runId && localOwnerReady
-        ? { owner: ordinaryModelOwner, runId }
-        : undefined;
-  const authoredMemory =
-    offer.offers(ids.currentStatement) &&
-    (localModel || authoredTerminal) &&
-    (!standingLane || authoredTerminal)
-      ? conversationAuthoredMemoryAction({
-          data,
-          observer,
-          question,
-          terminal: authoredTerminal,
-          ...(standingLane
-            ? {
-                standing: observer.authorizeStandingAuthoredMemory,
-                generalStanding: input.standingAuthoredNote,
-              }
-            : {}),
-        })
+  const visitBookmark = offer.offers(ids.visitQuestions)
+    ? conversationVisitQuestionsBookmarkAction(
+        observer,
+        runId,
+        input.visitQuestionsLinkAdmission,
+      )
+    : undefined;
+  const ordinaryMemorySidecar =
+    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
       : undefined;
-  const answerMemory =
-    !isolated &&
-    offer.offers(ids.answer) &&
-    (localModel || (allowRemoteAnswer && remoteOwner))
-      ? conversationAnswerMemoryAction({
-          data,
-          observer,
-          terminalRunId: runId,
-          remoteOwner,
-          onDeviceArchiveEligible: localModel,
-          admittedAnswerIds: admittedMutationAnswerIds(history, registry),
-        })
-      : undefined;
+  const authoredMemory = offer.offers(ids.currentStatement)
+    ? conversationAuthoredMemoryAction({
+        data,
+        observer,
+        question,
+        terminal: lanes.authoredTerminal,
+        ...lanes.standing,
+      })
+    : undefined;
+  const answerMemory = offer.offers(ids.answer)
+    ? conversationAnswerMemoryAction(lanes.answer)
+    : undefined;
   const priorAuthored =
-    // A consumed Daily Report does not change ownership of an existing prior statement.
-    !isolated &&
-    offer.offers(ids.priorStatement) &&
-    observer &&
-    runId &&
-    (!entry || untargetedComposerEntry || authoredPossibilityFollowup)
+    offer.offers(ids.priorStatement) && observer && runId
       ? conversationPriorAuthoredMemoryAction({
           data,
           observer,
@@ -193,7 +118,7 @@ export function conversationMutationExecution(input: {
     ...(confirmTerminalLocalAction ? { confirmTerminalLocalAction } : {}),
     actions: offer.select([
       ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
-      ...(!isolated && !observer?.protectedLocalInput && !priorAuthored
+      ...(offer.offers(ids.statedMemory)
         ? conversationHistoryAction({
             data,
             registry,
@@ -211,6 +136,8 @@ export function conversationMutationExecution(input: {
   };
   // Photo turns cannot silently use OCR as a user-authored history statement.
   return {
+    /** The shared builder's decision the saves above were built from. */
+    toolOffer: offer,
     execution: photo
       ? bindConversationPhotoExecution(
           baseExecution,

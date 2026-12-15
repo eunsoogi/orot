@@ -90,6 +90,8 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
+  readonly ordinaryMemorySidecarReady?: () => boolean;
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';

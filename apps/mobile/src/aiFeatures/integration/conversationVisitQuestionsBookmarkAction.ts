@@ -2,9 +2,9 @@ import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { t } from '../../i18n';
+import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
@@ -40,7 +40,6 @@ export function conversationVisitQuestionsBookmarkAction(
   admission?: CapturedVisitQuestionsLinkAdmission,
 ) {
   const bookmark = observer?.visitQuestionsBookmark;
-  const owner = observer?.retentionSession;
   const modelOwner = observer?.templateProposalOwner;
   let committed = false;
   let approved: { signal: AbortSignal; operation: Operation } | undefined;
@@ -52,24 +51,12 @@ export function conversationVisitQuestionsBookmarkAction(
       }
     | undefined;
   if (
+    !visitQuestionsBookmarkAvailable(observer, expectedRunId, admission) ||
     !observer ||
     !bookmark ||
     !admission ||
     !expectedRunId ||
-    !owner ||
-    !modelOwner ||
-    owner.id !== bookmark.lease.id ||
-    owner.version !== bookmark.lease.version ||
-    observer.inputOrigin !== 'composer' ||
-    observer.photoInput ||
-    observer.selectedRecordingTranscript ||
-    observer.expectedVoiceSelection ||
-    observer.protectedLocalInput ||
-    modelOwner.providerId !== APPLE_PROVIDER_ID ||
-    !modelOwner.current() ||
-    admission.scope !== 'visit-questions-link' ||
-    !admission.isCurrent() ||
-    !bookmark.current()
+    !modelOwner
   )
     return {
       actions: [] as LocalActionTool[],

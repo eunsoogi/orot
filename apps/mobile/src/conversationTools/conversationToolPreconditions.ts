@@ -34,17 +34,34 @@ export const conversationToolPreconditions = Object.freeze({
   'recording-in-request': 'request-lacks-target',
   /** The request can show the typed heart-rate confirmation step. */
   'heart-rate-confirmation': 'request-lacks-target',
-  /** The conversation holds an earlier statement the user wrote. */
+  /** The request is not narrowed to one statement the user cued to
+   * remember. A cued request binds only that statement, so it has no target
+   * for any other save. */
+  'open-ended-request': 'request-lacks-target',
+  /** The request is retained in the conversation, so a past health
+   * statement in it (or in an admitted earlier turn) can be saved. */
+  'health-history-to-save': 'request-lacks-target',
+  /** The request carries an ordinary memory the app can propose, and the
+   * model that would propose it is still the current owner. */
+  'ordinary-memory-to-propose': 'request-lacks-target',
+  /** The current typed statement can be remembered: the request is
+   * retained, its save can be confirmed and its model owner is current. */
+  'statement-to-remember': 'request-lacks-target',
+  /** The conversation holds an earlier statement the user wrote that can be
+   * remembered under the current model owner. */
   'prior-user-statement': 'request-lacks-target',
-  /** The conversation holds an answer that can be saved. */
+  /** The conversation holds an admitted answer that can be saved and
+   * confirmed. */
   'answer-to-save': 'request-lacks-target',
-  /** A saved Daily Report is on screen to bookmark. */
+  /** A saved Daily Report of this conversation is on screen to bookmark. */
   'daily-report-to-bookmark': 'request-lacks-target',
-  /** A saved health summary is on screen to bookmark. */
+  /** A saved health summary of this conversation is on screen to bookmark. */
   'health-summary-to-bookmark': 'request-lacks-target',
-  /** A saved disease possibility report is on screen to bookmark. */
+  /** A saved disease possibility report of this conversation is on screen
+   * to bookmark. */
   'possibility-report-to-bookmark': 'request-lacks-target',
-  /** Saved Visit Questions are on screen to bookmark. */
+  /** Saved Visit Questions of this conversation are on screen with a current
+   * link admission and on-device model owner. */
   'visit-questions-to-bookmark': 'request-lacks-target',
 } as const satisfies Record<string, ConversationToolExclusionReason>);
 

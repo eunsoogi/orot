@@ -10,6 +10,7 @@ import {
   isEligibleConversationMemorySource,
 } from '../../manualHistory/conversationHistoryIntent';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
+import { conversationHistoryAvailable } from './conversationSaveAvailability';
 
 /** The model selects user-authored context, not a new diagnosis or a write grant.
  * Whole-message matching preserves qualifiers and negation; the host owns consent.
@@ -24,7 +25,14 @@ export function conversationHistoryAction(input: {
   const { data, registry, observer, question } = input;
   const session = observer?.retentionSession;
   const requestId = observer?.retentionRequestId;
-  if (!session || !requestId || !data.saveConversationHistory) return [];
+  if (
+    !conversationHistoryAvailable(data, observer) ||
+    !observer ||
+    !session ||
+    !requestId ||
+    !data.saveConversationHistory
+  )
+    return [];
   const candidates = [
     ...(observer.inputOrigin === 'shortcut'
       ? []

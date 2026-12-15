@@ -1,18 +1,27 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { ConversationToolContext } from './conversationToolContext';
 import type { ConversationToolRequest } from './conversationToolOffer';
-import type { ConversationRequestContent } from './conversationToolPreconditions';
+import {
+  conversationRequestContents,
+  type ConversationRequestContent,
+} from './conversationToolPreconditions';
 
 /** The request fields both the text and the voice utterance observers carry;
  * structural so neither route's observer type is imported here. */
 type RequestObserver = ConversationToolContext & {
   readonly selectedRecordingTranscript?: unknown;
-  readonly reportBookmark?: { readonly kind?: string };
-  readonly possibilityBookmark?: unknown;
-  readonly visitQuestionsBookmark?: unknown;
-  readonly archivedAnswerMemoryTarget?: unknown;
-  readonly retainedHistory?: readonly unknown[];
 };
+
+/** Facts about what a request can save. Only the save lanes of a finalized
+ * text request can tell them (`conversationSaveTargets`), because each is a
+ * save's own target check; a request described without them has none. */
+export type ConversationSaveTargetFact = Exclude<
+  ConversationRequestContent,
+  | 'finalized-user-request'
+  | 'user-authored-request'
+  | 'recording-in-request'
+  | 'heart-rate-confirmation'
+>;
 
 type SelectedModel = {
   readonly provider: {
@@ -25,27 +34,26 @@ type SelectedModel = {
 /**
  * Describes a finalized Conversation request (typed, a shortcut, or a voice
  * utterance the app finalized) as facts for `offerConversationTools`. It only
- * reads what the request already carries; every fact here is one the tool's
- * own builder also requires, so the builder never offers less than before.
+ * reads what the request already carries and the save targets its save
+ * lanes found; every fact is one the tool's own builder also checks, so the
+ * offer equals what the builders can build.
  * Owners, leases and consent are still proven by each tool when it runs.
  */
 export function describeConversationToolRequest(input: {
   readonly observer?: RequestObserver;
   readonly selected?: SelectedModel;
-  readonly history?: {
-    readonly protectedAuthoredSources?: readonly unknown[];
-  };
+  readonly saveTargets?: Partial<Record<ConversationSaveTargetFact, unknown>>;
   /** The request asks only for medical literature. */
   readonly literatureOnly?: boolean;
   readonly searchConsent?: readonly string[];
 }): ConversationToolRequest {
-  const { observer, selected, history } = input;
+  const { observer, selected } = input;
   const own =
     observer?.inputOrigin === 'composer' &&
     !observer.selectedRecordingTranscript;
   const composer = observer?.inputOrigin === 'composer';
-  const report = observer?.reportBookmark;
-  const facts: Record<ConversationRequestContent, unknown> = {
+  const facts: Partial<Record<ConversationRequestContent, unknown>> = {
+    ...input.saveTargets,
     'finalized-user-request': true,
     'user-authored-request': own,
     'recording-in-request':
@@ -56,14 +64,6 @@ export function describeConversationToolRequest(input: {
       !observer.expectedVoiceSelection &&
       !observer.photoInput &&
       observer.confirmTypedHeartRate,
-    'prior-user-statement': history?.protectedAuthoredSources?.length,
-    'answer-to-save':
-      observer?.archivedAnswerMemoryTarget ?? observer?.retainedHistory?.at(-1),
-    'daily-report-to-bookmark': report?.kind === 'daily-report',
-    'health-summary-to-bookmark': report && report.kind !== 'daily-report',
-    // A report on screen takes precedence over a possibility candidate.
-    'possibility-report-to-bookmark': !report && observer?.possibilityBookmark,
-    'visit-questions-to-bookmark': observer?.visitQuestionsBookmark,
   };
   return {
     feature: 'conversation',
@@ -74,8 +74,6 @@ export function describeConversationToolRequest(input: {
         !selected.remoteProcessing,
     },
     searchConsent: input.searchConsent ?? [],
-    contains: (Object.keys(facts) as ConversationRequestContent[]).filter(
-      fact => Boolean(facts[fact]),
-    ),
+    contains: conversationRequestContents.filter(fact => Boolean(facts[fact])),
   };
 }
