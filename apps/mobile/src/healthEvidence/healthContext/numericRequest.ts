@@ -28,10 +28,38 @@ const operators = ['gt', 'gte', 'lt', 'lte'] as const;
 const isOperator = (value: unknown): value is (typeof operators)[number] =>
   operators.some(operator => operator === value);
 
+/** Compact wire fields normalize to the same strict request used by saved callers. */
+function compactNumeric(value: string) {
+  if (!value || value.length > 192) return;
+  const decoded: Record<string, unknown> = {};
+  for (const clause of value.split(';')) {
+    const split = clause.indexOf(':');
+    if (split < 0) return;
+    const tag = clause.slice(0, split);
+    const fields = clause.slice(split + 1).split(',');
+    if (tag === 'diff' && fields.length === 4 && !decoded.comparison) {
+      const [beforeStart, beforeEnd, afterStart, afterEnd] = fields;
+      decoded.comparison = {
+        before: { fromDate: beforeStart, toDateExclusive: beforeEnd },
+        after: { fromDate: afterStart, toDateExclusive: afterEnd },
+      };
+    } else if (tag === 'count' && fields.length === 4 && !decoded.threshold) {
+      const [concept, unit, operator, amount] = fields;
+      if (
+        !amount ||
+        !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/iu.test(amount)
+      )
+        return;
+      decoded.threshold = { concept, unit, operator, value: Number(amount) };
+    } else return;
+  }
+  return decoded;
+}
+
 export function parseHealthNumericRequests(
   value: unknown,
 ): HealthNumericRequests | undefined {
-  const v = object(value);
+  const v = typeof value === 'string' ? compactNumeric(value) : object(value);
   if (
     !v ||
     !Object.keys(v).length ||
@@ -77,40 +105,10 @@ export function parseHealthNumericRequests(
   };
 }
 
-const dateRange = () => ({
-  type: 'object',
-  properties: {
-    fromDate: { type: 'string' },
-    toDateExclusive: { type: 'string' },
-  },
-  required: ['fromDate', 'toDateExclusive'],
-  additionalProperties: false,
-});
-
 export const healthNumericToolSchema = () => ({
-  type: 'object',
+  type: 'string',
   description:
-    'Use app-computed results, not arithmetic from rows. Compare nonoverlapping YYYY-MM-DD calendar periods contained in the requested window; end dates are exclusive. Threshold counts apply only to the exact concept and unit (sleep_asleep in min). Request a single day for a single-day value.',
-  properties: {
-    comparison: {
-      type: 'object',
-      properties: { before: dateRange(), after: { ...dateRange } },
-      required: ['before', 'after'],
-      additionalProperties: false,
-    },
-    threshold: {
-      type: 'object',
-      properties: {
-        concept: { type: 'string' },
-        unit: { type: 'string' },
-        operator: { type: 'string', enum: [...operators] },
-        value: { type: 'number' },
-      },
-      required: ['concept', 'unit', 'operator', 'value'],
-      additionalProperties: false,
-    },
-  },
-  additionalProperties: false,
+    'Use computed facts. diff:beforeStart,beforeEnd,afterStart,afterEnd (YYYY-MM-DD, ends exclusive); count:concept,unit,gt|gte|lt|lte,value (sleep_asleep,min). Join with ;. Single-day value: request that day.',
 });
 
 type NumericFacts = {

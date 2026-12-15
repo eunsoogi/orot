@@ -170,7 +170,13 @@ test.each(['disease', 'rag', 'visit'] as const)(
       },
     };
     expect(tool.parseInput(input)).toMatchObject({ numeric: input.numeric });
-    const result = await tool.search({ ...request, input });
+    const compact = {
+      ...input,
+      numeric:
+        'diff:2025-01-01,2025-01-08,2025-01-08,2025-01-15;count:body_mass,kg,gt,10',
+    };
+    expect(tool.parseInput(compact)).toMatchObject({ numeric: input.numeric });
+    const result = await tool.search({ ...request, input: compact });
     if ('status' in result) throw new Error('Expected period evidence');
     const item = result.items[0]!;
     expect(
