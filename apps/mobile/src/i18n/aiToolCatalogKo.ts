@@ -11,12 +11,16 @@ export const aiToolCatalogKo = {
     '이 중 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
   'settings.aiTools.route.text': '글 대화',
   'settings.aiTools.route.live': '음성 통화',
-  'settings.aiTools.state.available': '지원',
-  'settings.aiTools.state.with-search-consent': '검색 동의 시 지원',
-  'settings.aiTools.state.text-only': '글 대화에서만',
-  'settings.aiTools.state.pending': '준비 중',
-  'settings.aiTools.rowLabel':
-    '{name}. {description} 글 대화: {text}. 음성 통화: {live}.',
+  // Pills: a route name alone means the tool is supported there.
+  'settings.aiTools.pill.searchConsent': '검색 동의 필요',
+  'settings.aiTools.pill.pending': '{route} 준비 중',
+  // Spoken route states; an unsupported route has no pill but is still read.
+  'settings.aiTools.spoken.available': '{route}에서 지원.',
+  'settings.aiTools.spoken.with-search-consent':
+    '{route}에서 검색 동의 후 지원.',
+  'settings.aiTools.spoken.text-only': '{route}에서는 쓰지 않아요.',
+  'settings.aiTools.spoken.pending': '{route}에서는 준비 중이에요.',
+  'settings.aiTools.rowLabel': '{name}. {description} {routes}',
   'settings.aiTools.group.health': '건강 기록',
   'settings.aiTools.group.records': '개인 기록',
   'settings.aiTools.group.memory': '기억',
