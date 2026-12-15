@@ -65,6 +65,25 @@ pnpm --filter @orot/mobile run bench:health-tool
 - `OROT_HEALTH_TOOL_BENCH_DAYS=30,365`, `OROT_HEALTH_TOOL_BENCH_RUNS=7`(최소 5), `OROT_HEALTH_TOOL_BENCH_JSON=<파일>`로 크기, 반복 수, 원본 결과 저장을 바꿉니다.
 - 시간은 CI 기준이 아닙니다. CI는 30일 크기의 호출당 횟수만 `healthToolLatencyCounts.test.ts`에서 확인합니다. 결과는 호스트 수치이며 기기 시간을 뜻하지 않습니다.
 
+### Apple Intelligence 대화 턴 측정
+
+실제 Apple 시스템 모델로 대화 한 턴의 모델 요청 수, 토큰, 시간을 Mac 호스트에서 측정합니다. macOS 27과 Xcode 27, 사용 가능한 Apple Intelligence가 필요합니다.
+
+```sh
+pnpm --filter @orot/mobile run bench:apple-turns
+```
+
+- 앱의 대화 서비스(`createAiFeatureServices().sendRagMessage`)가 만든 요청을 배송 `nativeBridge.ts`와 `serializeAppleRequest`로 직렬화하고, 배송 Swift 브리지 소스(`AppleFoundationModelsSession.swift`, `AppleNativeToolSession.swift` 등)를 수정 없이 컴파일한 호스트 프로세스가 실행합니다. 호스트는 SDK 세션만 측정용 대리 객체로 감싸 시간, `usage`, 입력 네 부분(instructions, prompt, tools, schema)의 native token 수를 기록합니다. 한 번에 응답하는 요청도 첫 토큰 시간을 읽기 위해 SDK 스트림으로 실행합니다.
+- 고정 시나리오: 조회 없는 일반 턴, 건강 기록 조회 1회, 근거 없이 먼저 답할 수 있는 턴, 한 대화의 2번째와 6번째 후속 턴. 모든 턴에서 템플릿 선택, 첫 답변, 그 검토, 본 답변 요청을 단계별로 나눠 보고합니다. 시나리오에는 사용자 입력과 이전 대화만 둘 수 있고, 앱 직렬화기를 거치지 않은 요청은 호스트로 보내지 않습니다(`appleConversationTurnsHarness.test.ts`).
+- 합성 데이터만 사용합니다. 30일 합성 건강 기록을 `.cache/test-tmp/`에 만들고 끝나면 지웁니다. 앱 시계는 합성 기록 끝 시각에서 시작합니다. 기억·문서·개인 검색은 기존 빈 fixture를 씁니다. 실기기와 Simulator는 쓰지 않습니다.
+- 시나리오를 라운드마다 번갈아 실행하고(기본 3라운드, `OROT_APPLE_TURN_ROUNDS`), 중앙값과 측정 중 load average, CPU를 많이 쓰는 다른 프로세스 이름을 함께 적습니다. 한 번의 건강 기록 조회를 비교할 때는 `OROT_APPLE_TURN_SCENARIOS=health-lookup`을 지정하고 실제 도구 호출 경로와 결과도 대조합니다.
+- 보고서 `apple-conversation-turns.json`과 `.md` 표는 기본적으로 `.cache/apple-conversation-turns/reports/` 아래 실행별 폴더에 저장합니다. `OROT_APPLE_TURN_OUT`으로 출력 폴더를 지정할 수 있습니다. 측정 원자료는 저장소에 커밋하지 않습니다.
+- 후속 턴은 측정 시작 전에 같은 합성 대화의 앞선 1회 또는 5회 문답을 별도 세션에 저장합니다. 앱이 저장된 대화를 읽고 입력 분량을 정할 때 호출한 `countTokens` 횟수와 실패 수는 `nativeCounting.packing`에 기록합니다. 앞서 센 문답은 앱이 캐시하므로 다음 라운드의 호출 수는 0일 수 있습니다.
+- 턴 시간 측정이 끝나면 원래 요청을 `appleContextTokenCounter`로 다시 세어 SDK가 받은 각 부분의 토큰 수와 대조합니다. 두 계수 작업 모두 모델 요청 수와 `usage` 합계에서 제외합니다.
+- JSON의 `requests[].generations[]`에는 SDK 호출 순서(`index`)와 측정용 세션 식별자(`sessionId`)가 있습니다. 세션을 재사용할 때도 호출마다 시작 직전과 종료 시점의 누적 사용량 차이만 기록합니다. 조회와 후속 답변의 세션이 같은지, 사이에 다른 호출이 있었는지 두 값으로 확인합니다.
+- 표의 Tools 열은 해당 요청에 등록된 도구만 셉니다. 전체 도구 목록을 재려면 모든 정의를 포함한 합성 요청을 `appleRequestPieces`에 전달하고, 반환된 `kind: 'tools'` 항목 하나를 배열로 묶어 호스트의 `countTokens`에 전달합니다. 정의 일부를 빼거나 도구별 토큰 수를 더하지 않습니다.
+- 종료 코드: 0 보고서 작성, 3 시스템 모델 사용 불가, 1 그 밖의 실패. 필수 CI에는 포함하지 않습니다. 결과는 호스트 수치이며 기기 시간을 뜻하지 않습니다.
+
 ## 로컬 디스크와 작업 사본 공유
 
 한 Mac에서 여러 작업을 동시에 진행할 때는 작업마다 Git 객체, pnpm 저장소, native 빌드 결과를 새로 만들지 않습니다. 작업 수에 비례해 같은 내용이 복제되어 디스크가 고갈되기 때문입니다. 이 절은 로컬 개발 호스트에만 적용하며 hosted CI 설정과 필수 검사는 바꾸지 않습니다.
