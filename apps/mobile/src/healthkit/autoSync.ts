@@ -17,6 +17,7 @@ import type {
 } from './autoSyncFeature';
 import { runAutoSyncPass, summarizeAutoSyncPasses } from './autoSyncPass';
 import type { AutoSyncOutcome } from './autoSyncPass';
+import { manualWorkoutHistoryReplayDue } from './workoutHistoryReplayWindow';
 
 export type { RunHealthKitAutoSyncOptions } from './autoSyncFeature';
 export type HealthKitAutoSyncStatus = 'skipped' | 'complete' | 'retryable';
@@ -37,6 +38,7 @@ interface ActiveRun {
   /** Categories whose turn in the current pass has already begun. */
   reached: Set<HealthKitAutoSyncFeature>;
   demand: HealthKitAutoSyncDemand;
+  workoutReplayHandled?: boolean;
   followUp: {
     features: Set<HealthKitAutoSyncFeature>;
     demand: HealthKitAutoSyncDemand;
@@ -60,14 +62,15 @@ export function refreshHealthKitAutoSyncSelection(
   return joinOrStart(options, true);
 }
 
-/** Only an explicit manual refresh replays the already-requested workout type.
+/** Only an explicit manual refresh may replay the already-requested workout
+ * type, and only once per manual replay window (see workoutHistoryReplayWindow).
  * It joins an ordinary refresh instead of waiting for it and traversing again. */
 export function runPreviouslyRequestedHealthKit(
   options: RunHealthKitAutoSyncOptions,
   mode: 'automatic' | 'manual',
 ) {
   return mode === 'manual'
-    ? joinOrStart({ ...options, replayWorkoutHistoryAfterReview: true }, false)
+    ? joinOrStart({ ...options, manualWorkoutHistoryReplay: true }, false)
     : runHealthKitAutoSync(options);
 }
 
@@ -77,6 +80,7 @@ function demandOf(
   return {
     replayWorkouts: options.replayWorkoutHistoryAfterReview === true,
     refreshDoseHistory: options.refreshMedicationDoseHistory === true,
+    replayWorkoutsIfDue: options.manualWorkoutHistoryReplay === true,
   };
 }
 
@@ -92,12 +96,13 @@ function joinOrStart(
   if (selectionChanged)
     active.settleStatus = beginAggregateSyncStatus(options.repository);
   const demand = demandOf(options);
+  const decideManualReplayLater = joinManualReplay(active, demand);
   const later = new Set<HealthKitAutoSyncFeature>(
     selectionChanged ? healthKitAutoSyncFeatures : [],
   );
   const lateDemand = { replayWorkouts: false, refreshDoseHistory: false };
   const apply = (
-    flag: keyof HealthKitAutoSyncDemand,
+    flag: 'replayWorkouts' | 'refreshDoseHistory',
     feature: HealthKitAutoSyncFeature,
   ) => {
     if (!demand[flag]) return;
@@ -134,7 +139,40 @@ function joinOrStart(
       }),
     () => undefined,
   );
-  return active.promise;
+  if (!decideManualReplayLater) return active.promise;
+  // Workouts were already read incrementally in this run. Queue a replay pass
+  // only when the manual window has elapsed; a repeat tap stays incremental.
+  const joined = active.promise;
+  return manualWorkoutHistoryReplayDue(options.repository, options.now()).then(
+    due =>
+      due
+        ? joinOrStart(
+            {
+              ...options,
+              manualWorkoutHistoryReplay: false,
+              replayWorkoutHistoryAfterReview: true,
+            },
+            false,
+          )
+        : joined,
+  );
+}
+
+/** Folds a manual replay request into the active run. Returns true when the
+ * window must be checked before a workouts-only follow-up can be queued. */
+function joinManualReplay(
+  active: ActiveRun,
+  demand: HealthKitAutoSyncDemand,
+): boolean {
+  if (!demand.replayWorkoutsIfDue || demand.replayWorkouts) return false;
+  demand.replayWorkoutsIfDue = false;
+  // A pass of this run already replayed or decided the window for workouts.
+  if (active.workoutReplayHandled) return false;
+  if (active.scope.includes('workouts') && !active.reached.has('workouts')) {
+    active.demand.replayWorkoutsIfDue = true;
+    return false;
+  }
+  return true;
 }
 
 function start(
