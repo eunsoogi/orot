@@ -1,5 +1,5 @@
+import '../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
 import type { HealthObservationMonthChart } from '@orot/storage';
 import { HealthRecordsLineChart } from '../HealthRecordsLineChart';
 import { mapBloodPressureCorrelation } from '../bloodPressure/mapper';
@@ -11,21 +11,6 @@ import {
 } from '../healthRecordsLibraryModel';
 import { buildHealthRecordsMonthChart } from '../healthRecordsMonthChart';
 import { chartRows } from '../../ui/charts/model';
-
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    LineChart: (props: object) => <View {...props} testID="line-renderer" />,
-    BarChart: (props: object) => <View {...props} testID="bar-renderer" />,
-  };
-});
-
-beforeEach(() => {
-  Dimensions.set({
-    window: { width: 390, height: 844, scale: 3, fontScale: 1 },
-  });
-});
 
 /** Synthetic pairs: day 1 keeps the imported spaced concept, day 4 the older
  * underscored spelling of the same components. */
