@@ -3,7 +3,7 @@ import type { LocalEvidenceSnapshot } from '../evidenceSnapshot';
 import {
   evidence,
   reference,
-} from '../../../diseaseHypotheses/taskTestSupport';
+} from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('reserves bounded evidence capacity for a model-selected literature search', async () => {
   const items = Array.from({ length: 8 }, (_, i) => ({

@@ -1,10 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   join,
   mkdtempSync,
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationConfirmedPhotoCleanup } from '../../ragConversation/conversationConfirmedPhotoCleanup';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -41,7 +41,7 @@ test('retries only confirmed originals after reopen and records only a verified 
   const start = () =>
     createConversationConfirmedPhotoCleanup(async () => storage, discard);
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const generation = await storage.currentGeneration();
     for (const session of ['confirmed', 'neighbor', 'hidden']) {
       await storage.createSession(session, generation);
@@ -146,7 +146,7 @@ test.each([false, true])(
       restoreSession: async () => [],
     });
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const generation = await storage.currentGeneration();
       for (const session of ['first', 'second'])
         await storage.createSession(session, generation);

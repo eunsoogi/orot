@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { expectSummarySelections } from './testSupport/expectSummarySelections';
 import {
   act,
@@ -21,7 +22,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { subscribeRecentMaterialChanges } from '../../storage/agentMemoryVisibilityEvents';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   createOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
@@ -31,7 +32,6 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
 

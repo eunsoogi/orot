@@ -1,10 +1,11 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert, Linking, NativeModules } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { dailyReminderNative } from '../../dailyReminders/nativeDailyReminder';
 import { t } from '../../i18n';
 import { SettingsNotificationsRoute } from '../SettingsNotificationsRoute';
@@ -13,6 +14,8 @@ jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
   dailyReminderNative: jest.fn(),
 }));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
+
+const setReplyNotification = mockNativeModulePerTest('ReplyNotificationModule');
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -30,7 +33,7 @@ test('keeps separate accessible help beside the actual notification controls wit
     authorized: jest.fn().mockResolvedValue(true),
     save: jest.fn(),
   };
-  NativeModules.ReplyNotificationModule = nativeReply;
+  setReplyNotification(nativeReply);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const systemSettings = jest
     .spyOn(Linking, 'openSettings')

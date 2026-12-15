@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -21,7 +22,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { refreshHold } from './testSupport/overviewRefreshHold';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const create = 'overview-create-possibility';

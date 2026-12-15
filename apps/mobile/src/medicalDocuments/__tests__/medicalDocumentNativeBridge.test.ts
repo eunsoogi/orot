@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import { NativeModules } from 'react-native';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository } from '@orot/storage';
@@ -17,10 +18,6 @@ import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWit
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 const stagedDocument: StagedMedicalDocument = {

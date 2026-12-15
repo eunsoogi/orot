@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -12,7 +13,6 @@ import {
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 const unreadable = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 test.each([

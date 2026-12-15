@@ -1,3 +1,4 @@
+import '../testSupport/mockEmptyRecordings';
 import { ownedConversationMaterialFixture } from '../../generatedReports/testSupport/ownedPossibilityFixture';
 import { installReportProtection } from '../testSupport/reportProtection';
 import {
@@ -15,7 +16,7 @@ import {
 } from '../../generatedReports/catalog';
 import { generatedReportCopy } from '../../generatedReports/text';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -27,21 +28,19 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').safeAreaMock(),
+);
+
 let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   ...jest.requireActual('../../navigation/NavigationGeometryProvider'),
   useNavigationGeometry: () => mockGeometry,
 }));
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
+
 jest.mock('../../generatedReports/readers', () => ({
   ...jest.requireActual('../../generatedReports/readers'),
   openGeneratedReportReader: jest.fn(),
@@ -49,13 +48,6 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
   const outcomes = ['commit', 'retire', 'lock', 'foreign', 'stale'];

@@ -10,7 +10,7 @@ import {
   chunk,
   now,
   ports,
-} from '../testing/evidenceServiceFixtures';
+} from '../testSupport/evidenceServiceFixtures';
 
 test.each(['unchanged', 'edited', 'deleted'] as const)(
   'validates the same explicitly selected appointment after a held evidence read: %s',

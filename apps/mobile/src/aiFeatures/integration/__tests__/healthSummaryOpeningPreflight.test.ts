@@ -1,9 +1,9 @@
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { createHealthSummaryDiagnostic } from '../healthSummaryDiagnostic';
-import { NativeModules } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { createHealthSummaryService } from '../healthSummaryService';
 
 function gate() {
@@ -104,9 +104,8 @@ test.each([
 ] as const)(
   'records the local opening preflight as %s without changing the request',
   async outcome => {
-    const original = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const state = runFixture(outcome);
     try {
       await state.began.done;
@@ -169,7 +168,7 @@ test.each([
     } finally {
       state.held.open();
       await state.result;
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
     }
   },
 );
@@ -197,9 +196,8 @@ test('Stop completes Apple summary without waiting for a held or rejecting local
 });
 
 test('retired shortcut cannot tag held preflight, opening or final workflow after release', async () => {
-  const original = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   let current = true;
   const state = runFixture('completed', () => current);
   try {
@@ -229,6 +227,6 @@ test('retired shortcut cannot tag held preflight, opening or final workflow afte
   } finally {
     state.held.open();
     await state.result;
-    NativeModules.OrotProviderDiagnostics = original;
+    restoreDiagnostics();
   }
 });

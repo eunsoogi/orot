@@ -1,3 +1,4 @@
+import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -34,5 +35,18 @@ export async function setup() {
     select: (value: string) => {
       model = value;
     },
+  };
+}
+
+/** Keep each mounted, unlocked session's lease and end spy independent. */
+export function activeSessionExecution(): ConversationExecutionAdapter {
+  return {
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => true,
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe: () => () => {},
   };
 }

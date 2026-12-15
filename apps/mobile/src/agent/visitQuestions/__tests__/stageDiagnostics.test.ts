@@ -1,11 +1,11 @@
 import { providerDiagnostic } from '../../../providers/diagnostics';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
   providerDiagnostic: jest.fn(),

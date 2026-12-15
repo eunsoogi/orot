@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { ConversationMessage } from '../ConversationMessage';
@@ -5,11 +6,6 @@ import type { DisplayMessage } from '../conversationDisplayMessage';
 import { projectTranscript } from '../conversationBubblePaint';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import { presentDirectPhotos } from '../directPhotoPresentation';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('an owned outgoing photo can zoom; retired or restored markers never open images', async () => {
   const message: DisplayMessage = {

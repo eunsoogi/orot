@@ -1,11 +1,7 @@
+import '../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { LiveVoiceStatusSpeechEntry } from '../e2e/liveVoiceStatusSpeechEntry';
 import { selectEntryRoute } from '../e2e/selectEntryRoute';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('the opt-in Live speech fixture supplies the real listening labels and can dismiss the modal', async () => {
   expect(selectEntryRoute({})).toBe('storage');

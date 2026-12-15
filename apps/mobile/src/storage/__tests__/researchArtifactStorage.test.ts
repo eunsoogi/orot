@@ -1,19 +1,12 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
 test('research snapshots are independently searchable and deletion fences an in-flight result', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-research-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const lease = await store.currentGeneration();
     const input = {
@@ -31,8 +24,7 @@ test('research snapshots are independently searchable and deletion fences an in-
       generatedText: null,
     };
     await store.append([input, input], lease);
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     const reopened = createResearchArtifactStorage(connection.database);
     await connection.database.execute(
       'UPDATE research_artifacts SET search_text = ?',
@@ -57,16 +49,11 @@ test('research snapshots are independently searchable and deletion fences an in-
     await createRecordRepository(connection.database).deleteAllLocalData();
     expect((await reopened.search('synthetic', null, 10)).items).toEqual([]);
     await expect(reopened.append([input], lease)).rejects.toThrow();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test('replaying the same saved request is idempotent and cannot resurrect a removed result', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const store = createResearchArtifactStorage(db.database);
     const lease = await store.currentGeneration();
     const item = {
@@ -90,15 +77,11 @@ test('replaying the same saved request is idempotent and cannot resurrect a remo
     await store.remove(1);
     await expect(store.append([item], lease)).rejects.toThrow('removed');
     expect((await store.search('synthetic', null, 10)).items).toEqual([]);
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('legacy web snapshots without complete input lineage are withheld', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const store = createResearchArtifactStorage(db.database);
     await store.currentGeneration();
     const legacy = {
@@ -122,15 +105,11 @@ test('legacy web snapshots without complete input lineage are withheld', async (
     expect(page.items).toEqual([]);
     expect(page.unavailableCount).toBe(1);
     expect(await store.read(1)).toBeNull();
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('saves and restores a large web explanation without weakening source metadata or deletion', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const store = createResearchArtifactStorage(db.database);
     const lease = await store.currentGeneration();
     const item = {
@@ -158,7 +137,5 @@ test('saves and restores a large web explanation without weakening source metada
     await createRecordRepository(db.database).deleteAllLocalData();
     expect(await store.read(found.items[0]!.id)).toBeNull();
     await expect(store.append([item], lease)).rejects.toThrow();
-  } finally {
-    db.close();
-  }
+  });
 });

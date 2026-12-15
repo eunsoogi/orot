@@ -1,29 +1,15 @@
+import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, processColor } from 'react-native';
+import { processColor } from 'react-native';
 import { appColorPalettes, appColors } from '../../../layout/appColors';
 import { ChartPlot } from '../ChartPlot';
 import { overviewPressureColors } from '../OverviewPressureLegend';
 import { day, rangeData } from '../testSupport/bloodPressureRangeFixture';
 import type { ChartData } from '../types';
 
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    LineChart: (props: object) => <View {...props} testID="line-renderer" />,
-    BarChart: (props: object) => <View {...props} testID="bar-renderer" />,
-  };
-});
-
 const { danger, primaryText, secondary } = appColorPalettes.light;
 // react-native-svg stores colours in processed form.
 const svg = (hex: string) => ({ payload: processColor(hex), type: 0 });
-
-beforeEach(() => {
-  Dimensions.set({
-    window: { width: 390, height: 844, scale: 3, fontScale: 1 },
-  });
-});
 
 const overview = (data: ChartData) => (
   <ChartPlot

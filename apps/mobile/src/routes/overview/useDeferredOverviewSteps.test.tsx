@@ -17,9 +17,11 @@ import { overviewMetricWindow } from './overviewMetricWindow';
 import type { OverviewMetricProjection } from './metricProjection';
 
 const mockReadDisplaySteps = jest.fn();
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: { readDisplaySteps: mockReadDisplaySteps },
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').overviewStepsMock(
+    mockReadDisplaySteps,
+  ),
+);
 
 const projection = {
   metric: 'steps',

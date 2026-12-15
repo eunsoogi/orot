@@ -1,11 +1,14 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { localData, memoryRecord, apple } from '../featureServiceFixtures';
+import {
+  localData,
+  memoryRecord,
+  apple,
+} from '../testSupport/featureServiceFixtures';
 import { toolsFor } from '../featureServiceExecution';
 import { conversationGeneratedTools } from '../conversationGeneratedTools';
 import { captureEvidenceSources } from '../captureEvidenceSources';
@@ -14,10 +17,9 @@ import { evidenceConsentScope } from '../evidenceConsentScope';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../../../agent/evidenceWorkflowBudget';
 
 test('a reviewed memory is reachable through the saved parent only with the same run and current revision', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
+  await withMigratedDatabase(async connection => {
     const { database } = connection;
-    await runMigrations(database);
+
     const storage = createSymptomSummaryStorage(database);
     const memory = memoryRecord(1);
     const local = localData([memory]);
@@ -133,7 +135,5 @@ test('a reviewed memory is reachable through the saved parent only with the same
       lookup(appDataReads.memorySource, { evidenceId }),
     ).rejects.toThrow();
     expect(await registry.revalidateEvidence([detail], signal)).toBe(false);
-  } finally {
-    connection.close();
-  }
+  });
 });

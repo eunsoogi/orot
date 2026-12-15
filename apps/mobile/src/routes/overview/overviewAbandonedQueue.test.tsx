@@ -1,5 +1,7 @@
+import '../../../test-support/mocks/focusedRoute';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { renderHook } from '@testing-library/react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -11,12 +13,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { tmpdir } = require('node:os');
 let mockDatabase: SqlDatabase;
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest.requireActual('@orot/storage').createRecordRepository(mockDatabase),
-  openLocalAgentMemoryDatabase: async () => mockDatabase,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').recordDatabaseMock(
+    () => mockDatabase,
+  ),
+);
 
 /** Real hook disposal queues behind a real aggregate on the installed JS
  * transaction scheduler. There is no artificial lock, sleep or provider call. */
@@ -54,7 +55,7 @@ test('discarded overview scenes do not run queued aggregate snapshots after a to
     },
   };
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     await ensureHealthContextGeneration(f.database);
     for (let batch = 0; batch < 30; batch++) {
       const rows = Array.from({ length: 1000 }, (_, offset) => {

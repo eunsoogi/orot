@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
@@ -9,9 +8,7 @@ import type {
 } from '../conversationExecutionLease';
 
 test('the protected request exists before transmission and completion follows answer commit', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -51,15 +48,11 @@ test('the protected request exists before transmission and completion follows an
       },
     ]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('execution expiry interrupts only its request without resubmitting', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -111,15 +104,11 @@ test('execution expiry interrupts only its request without resubmitting', async 
     ).toMatchObject([{ id: 'identity-2' }]);
     expect(await storage.listCompletionIdentities()).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a failed protected checkpoint stops before provider transmission', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.currentGeneration();
     await connection.database.execute(
@@ -142,7 +131,5 @@ test('a failed protected checkpoint stops before provider transmission', async (
     });
     expect(await storage.listCompletionIdentities()).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

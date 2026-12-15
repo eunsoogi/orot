@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/localStorage';
 import {
   act,
   render,
@@ -7,8 +9,8 @@ import {
 } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { openLocalRecordQueryService } from '../../agent/localRecordQuery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
@@ -27,10 +29,6 @@ import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsAr
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 
 jest.mock('../../agent/localRecordQuery');
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test.each(['saved', 'empty', 'primary-failed'] as const)(
   'confirmed startup awaits the exact local appointment and supports %s saved questions without an agent query',

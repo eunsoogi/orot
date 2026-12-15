@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { createSecureOverviewReader } from '../../../storage/secureOverviewReader';
 import {
   createRecordRepository,
-  runMigrations,
   type SqlDatabase,
   type SqlValue,
 } from '@orot/storage';
@@ -85,7 +85,7 @@ export function readonlyOpen(
 }
 
 export async function seed(db: SqlDatabase) {
-  await runMigrations(db);
+  await prepareBorrowedDatabase(db);
   await ensureHealthContextGeneration(db);
   const records = createRecordRepository(db);
   await saveOverviewMetricSelection(records, ['sleep', 'heartRate']);

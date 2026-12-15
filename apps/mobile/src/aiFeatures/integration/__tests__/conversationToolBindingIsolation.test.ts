@@ -2,7 +2,7 @@ import { healthContextFixture } from '../testSupport/healthContextPersistenceFix
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { bindLiveConversationToolSources } from '../bindLiveConversationToolSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 // Real SQLite: unrelated historical health changes must not invalidate a newly saved public call.
 test('source-change invalidation removes historical periods before binding a new public call', async () => {

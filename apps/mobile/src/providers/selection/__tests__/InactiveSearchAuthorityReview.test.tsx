@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   ACCESSIBLE,
@@ -7,7 +8,7 @@ import {
 } from 'react-native-keychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { openMigrationSqlite } from '../../../../../../packages/storage/__tests__/migrationSqliteDatabase';
-import { apple } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { resolveSelectedAiProvider } from '../../../aiFeatures/integration/provider';
 import {
   createConsentAuthority,
@@ -21,10 +22,6 @@ import { createSettingsConsentStorage } from '../../../storage/settingsConsentSt
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'AccessibleWhenUnlockedThisDeviceOnly',

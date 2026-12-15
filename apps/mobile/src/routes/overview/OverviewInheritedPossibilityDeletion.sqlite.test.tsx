@@ -19,7 +19,7 @@ import {
 import { AppState } from 'react-native';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { restoreConversationParentSource } from '../../aiFeatures/integration/restoreConversationParentSource';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -30,7 +30,9 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
 registerOverviewNativeSceneFixture();
 
 const parentSource = 'synthetic-parent-source';

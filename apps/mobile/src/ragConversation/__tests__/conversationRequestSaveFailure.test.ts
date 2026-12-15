@@ -1,13 +1,10 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
 test('a failed answer write emits no completion and a save-only retry commits once', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.currentGeneration();
     await connection.database.execute(
@@ -52,15 +49,11 @@ test('a failed answer write emits no completion and a save-only retry commits on
     expect(sessions.getSnapshot().sessions[0]?.unsavedCount).toBe(0);
     expect(await storage.listCompletionIdentities()).toHaveLength(1);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('an answer with no retention candidate is visibly unsaved', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -80,7 +73,5 @@ test('an answer with no retention candidate is visibly unsaved', async () => {
     );
     expect(await storage.listCompletionIdentities()).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

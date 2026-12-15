@@ -1,9 +1,9 @@
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 const unsupported = '기록이 정확한지 어떤 방법으로 확인하나요?';

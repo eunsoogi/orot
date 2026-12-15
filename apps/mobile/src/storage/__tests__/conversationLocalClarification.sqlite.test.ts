@@ -1,5 +1,9 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { t } from '../../i18n';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -13,9 +17,7 @@ const identity = {
 const approved = { callId: 'reviewed', text: 'Synthetic approved opening.' };
 
 test('local clarification remains in the display timeline only and cannot be promoted into an ordinary artifact', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
     const generation = await storage.currentGeneration();
     await storage.createSession(identity.sessionId, generation);
@@ -91,9 +93,7 @@ test('local clarification remains in the display timeline only and cannot be pro
         )
       ).rows,
     ).toEqual([]);
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test.each(['stop', 'owner-change'] as const)(
@@ -123,7 +123,7 @@ test.each(['stop', 'owner-change'] as const)(
         ),
     };
     try {
-      await runMigrations(protectedDb);
+      await prepareBorrowedDatabase(protectedDb);
       const storage = createConversationArtifactStorage(protectedDb);
       await storage.createSession(
         identity.sessionId,

@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 
@@ -157,7 +157,6 @@ test('Overview stages only the current file after the sheet has closed', async (
   mockPickImage.mockClear();
   const send = jest.fn();
   const name = 'ConversationFilePickerModule';
-  const previous = Object.getOwnPropertyDescriptor(NativeModules, name);
   const receipt = { id: 'local', mediaType: 'text/plain', byteCount: 6 };
   let finish!: (item: typeof receipt | null) => void;
   const pickFile = jest.fn(
@@ -169,14 +168,11 @@ test('Overview stages only the current file after the sheet has closed', async (
   const removeFile = jest.fn(async () => null);
   const consumeVerifiedOriginal = jest.fn();
   // Exercise the real wrapper, sheet and composer with only the OS replaced.
-  Object.defineProperty(NativeModules, name, {
-    configurable: true,
-    value: {
-      pickFile,
-      removeFile,
-      invalidateDraft: jest.fn(async () => null),
-      consumeVerifiedOriginal,
-    },
+  const restorePicker = installNativeModule(name, {
+    pickFile,
+    removeFile,
+    invalidateDraft: jest.fn(async () => null),
+    consumeVerifiedOriginal,
   });
   const home = (revision: number) => (
     <ConversationScreen
@@ -237,7 +233,6 @@ test('Overview stages only the current file after the sheet has closed', async (
     expect(send).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
-    if (previous) Object.defineProperty(NativeModules, name, previous);
-    else Reflect.deleteProperty(NativeModules, name);
+    restorePicker();
   }
 });

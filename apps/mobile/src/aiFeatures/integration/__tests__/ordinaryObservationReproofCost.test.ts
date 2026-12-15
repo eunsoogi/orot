@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
@@ -23,7 +20,7 @@ test('stock personal-record reproof batches only the current admitted observatio
   const f = openOpSqliteFileQueue();
   const database = guardedNativeDatabase(f.database);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const writer = createRecordRepository(database);
     for (let i = 0; i < 8; i++) {
       const row = healthObservation('synthetic-record-' + i, [], 70 + i);

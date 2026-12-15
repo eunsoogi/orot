@@ -12,7 +12,7 @@ import {
   oldQuestion,
   repository,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 declare const require: (specifier: string) => unknown;
 

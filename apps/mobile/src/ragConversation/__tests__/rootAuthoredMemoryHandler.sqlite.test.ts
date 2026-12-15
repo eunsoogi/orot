@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   autoLocalConversationMemoryIdPrefix,
   createManualHistoryRepository,
-  runMigrations,
 } from '@orot/storage';
 import {
   join,
@@ -9,7 +9,7 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { authoredPlanModel } from '../../aiFeatures/integration/testSupport/syntheticAuthoredPlan';
@@ -74,7 +74,7 @@ test.each(cases)(
     });
     let pending: Promise<boolean> | undefined;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       const owner = testOrdinaryMemoryOwner();
       // The stock handler receives the actual Plan provider backed by an inert transport.

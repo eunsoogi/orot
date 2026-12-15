@@ -1,3 +1,7 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
 import { chunkStructuredRecord } from '@orot/rag';
 import {
   act,
@@ -7,8 +11,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -22,7 +26,9 @@ import {
   removeLegacySymptom,
 } from '../legacySymptomDeletion';
 
-jest.mock('../../storage/secureDatabase', () => ({}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 
 const entry = {
   id: 'legacy-symptom',
@@ -39,7 +45,7 @@ test('legacy source remains readable and confirmed deletion invalidates linked s
   const { database, close } = createHealthEvidenceTestDatabase();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const repository = createRecordRepository(database);
     await repository.put('symptom_entry', entry);
     await repository.put(
@@ -122,25 +128,26 @@ test('legacy source remains readable and confirmed deletion invalidates linked s
 });
 
 test('keeps another record with the same ID when deleting the symptom', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const repository = createRecordRepository(database);
-    await repository.put('symptom_entry', entry);
-    await repository.put(
-      'health_observation',
-      healthObservation(entry.id, 'heart_rate', entry.effectiveAt),
-    );
-    const rag = createLocalE5RagService(database);
-    await rag.prepare();
-    await expect(removeLegacySymptom(repository, rag, entry.id)).resolves.toBe(
-      true,
-    );
-    expect(await repository.get('symptom_entry', entry.id)).toBeNull();
-    expect(await repository.get('health_observation', entry.id)).not.toBeNull();
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const repository = createRecordRepository(database);
+      await repository.put('symptom_entry', entry);
+      await repository.put(
+        'health_observation',
+        healthObservation(entry.id, 'heart_rate', entry.effectiveAt),
+      );
+      const rag = createLocalE5RagService(database);
+      await rag.prepare();
+      await expect(
+        removeLegacySymptom(repository, rag, entry.id),
+      ).resolves.toBe(true);
+      expect(await repository.get('symptom_entry', entry.id)).toBeNull();
+      expect(
+        await repository.get('health_observation', entry.id),
+      ).not.toBeNull();
+    },
+  );
 });
 
 test('opens symptom data created before current database migrations without altering it', async () => {
@@ -159,7 +166,7 @@ test('opens symptom data created before current database migrations without alte
         JSON.stringify(preStatusEntry),
       ],
     );
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const repository = createRecordRepository(database);
     const store = createLegacySymptomStore(repository, id =>
       repository.delete('symptom_entry', id),
@@ -171,29 +178,28 @@ test('opens symptom data created before current database migrations without alte
 });
 
 test('shows an unfinished deletion after reopening the data screen', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const records = createRecordRepository(database);
-    await records.put('symptom_entry', entry);
-    await pendingSymptomDeletions(records);
-    await database.execute(
-      'INSERT INTO legacy_symptom_deletion_pending (id) VALUES (?)',
-      [entry.id],
-    );
-    const view = await render(
-      <LegacySymptomData
-        openStore={async () =>
-          createLegacySymptomStore(records, id =>
-            records.delete('symptom_entry', id),
-          )
-        }
-      />,
-    );
-    expect(await screen.findByText(/삭제가 완료되지 않았어요/)).toBeTruthy();
-    expect(screen.getByText(entry.description)).toBeTruthy();
-    await view.unmount();
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const records = createRecordRepository(database);
+      await records.put('symptom_entry', entry);
+      await pendingSymptomDeletions(records);
+      await database.execute(
+        'INSERT INTO legacy_symptom_deletion_pending (id) VALUES (?)',
+        [entry.id],
+      );
+      const view = await render(
+        <LegacySymptomData
+          openStore={async () =>
+            createLegacySymptomStore(records, id =>
+              records.delete('symptom_entry', id),
+            )
+          }
+        />,
+      );
+      expect(await screen.findByText(/삭제가 완료되지 않았어요/)).toBeTruthy();
+      expect(screen.getByText(entry.description)).toBeTruthy();
+      await view.unmount();
+    },
+  );
 });

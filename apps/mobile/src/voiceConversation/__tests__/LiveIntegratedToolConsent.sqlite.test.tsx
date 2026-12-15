@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   assertGrantedHealthResult,
   assertNoInlineLiveToolReview,
@@ -32,10 +33,6 @@ import {
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));
@@ -57,12 +54,12 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
     captureVoicePairPublication: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').resettableKeychainMock(
+    'device',
+    false,
+  ),
+);
 jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
   loadLiveCallSettings: async () => {
     const { voiceSettingsStore: store } = jest.requireMock(
@@ -74,13 +71,13 @@ jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
     };
   },
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+    undefined,
+    true,
+  ),
+);
 const mockOpenData = jest.fn();
 jest.mock('../../aiFeatures/integration/localData', () => ({
   openAiFeatureLocalData: () => mockOpenData(),

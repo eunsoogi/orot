@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -16,20 +20,6 @@ import {
   notifyLocalSourceDeleted,
 } from '../src/storage/localDataClearEvents';
 
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 function gate() {
   let release = () => {};
   const promise = new Promise<void>(done => {

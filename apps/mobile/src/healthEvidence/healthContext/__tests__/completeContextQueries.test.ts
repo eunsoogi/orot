@@ -4,7 +4,7 @@ import {
   healthObservation,
   medicationDefinition,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readHealthQuantityContext } from '../quantityQuery';
 import { readHealthMedicationContext } from '../medicationQuery';
 import { readHealthSymptomContext } from '../symptomQuery';

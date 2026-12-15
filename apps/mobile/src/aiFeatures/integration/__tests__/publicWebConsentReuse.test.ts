@@ -1,4 +1,4 @@
-import { createHash } from '../../../agent/execution/consentHashTestSupport';
+import { createHash } from '../../../agent/execution/testSupport/consentHashTestSupport';
 import { createRememberedInferenceConfirmation } from '../../../agent/execution/rememberedInferenceConsent';
 import { createExecutionConsentRegistry } from '../../../agent/execution/consentRegistry';
 import { createPublicWebEvidence } from '../publicWebEvidence';

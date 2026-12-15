@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -8,14 +10,6 @@ import {
   two,
   resultFor,
 } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const result = () => screen.getByTestId('overview-workout-heart-rate-result');
 

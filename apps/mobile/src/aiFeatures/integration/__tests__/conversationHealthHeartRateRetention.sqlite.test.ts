@@ -8,12 +8,11 @@ import {
 } from '../testSupport/heartRateRetentionFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+  ),
+);
 test.each(['earlier', 'current'] as const)(
   'a saved %s heart-rate answer keeps its answer and opens its source',
   async mode => {

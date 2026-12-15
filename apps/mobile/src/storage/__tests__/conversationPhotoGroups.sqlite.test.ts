@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { conversationPhotoExclusion } from '../../healthEvidence/analysisExclusions';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -16,9 +15,7 @@ const before = '2026-02-28T23:59:59.999Z';
 const daily = { kind: 'daily_report', mode: 'new' } as const;
 
 test('direct groups keep their identities and only eligible groups control the unit', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const line = () =>
@@ -85,15 +82,11 @@ test('direct groups keep their identities and only eligible groups control the u
       [first],
     );
     expect(await line()).toBeUndefined();
-  } finally {
-    close();
-  }
+  });
 });
 
 test('legacy receipts are filtered before the first valid time is chosen for each source', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const store = createConversationArtifactStorage(database);
     const generation = await store.currentGeneration();
     await store.createSession('owned', generation);
@@ -159,7 +152,5 @@ test('legacy receipts are filtered before the first valid time is chosen for eac
       unit: 'attachments',
       attachmentDates: ['2026-03-03'],
     });
-  } finally {
-    close();
-  }
+  });
 });

@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import {
@@ -16,7 +18,7 @@ import {
   saveLocalHealthKitAutoSyncSelection,
   syncLocalPreviouslyRequestedHealthKit,
 } from '../src/healthkit/autoSyncLocal';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   saveLocalHealthKitAutoSyncSelection: jest.fn(
     async (features: readonly string[]) => ({
@@ -31,13 +33,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
     attemptedFeatures: [],
   })),
 }));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 function createCalendarBridge(): CalendarBridge {
   return {
     listUpcomingEvents: jest.fn(async () => ({

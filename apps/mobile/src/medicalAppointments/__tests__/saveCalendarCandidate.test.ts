@@ -6,7 +6,7 @@ import {
   event,
   repository,
   result,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 test('repeat imports reconfirm the same occurrence without creating another appointment', async () => {
   const occurrence = event('recurring', '치과 진료', '2035-06-02');

@@ -1,12 +1,16 @@
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { appointment, now, ports } from '../testing/evidenceServiceFixtures';
+import {
+  appointment,
+  now,
+  ports,
+} from '../testSupport/evidenceServiceFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 test('pins the selected visit and rejects later changes without selecting the next visit', async () => {
   const dependencies = ports();

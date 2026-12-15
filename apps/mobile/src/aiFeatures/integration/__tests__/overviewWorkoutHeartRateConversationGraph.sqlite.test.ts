@@ -1,5 +1,9 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
+import { mockLoadChoice } from '../testSupport/mockLiveSelection';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { NativeModules } from 'react-native';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import {
   resultFor,
   setup,
@@ -20,29 +24,6 @@ import { assertSavedHeartRateSource } from '../testSupport/assertSavedHeartRateS
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-
-const mockLoadChoice = jest.fn();
-jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
-  ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
-  providerSelectionStore: {
-    load: () => mockLoadChoice(),
-    liveWitness: () => () => true,
-  },
-}));
-jest.mock('../../../providers/chatGPTConsentIdentity', () => ({
-  ...jest.requireActual('../../../providers/chatGPTConsentIdentity'),
-  readChatGPTConsentCredential: async () => ({
-    epoch: 'synthetic',
-    isCurrent: () => true,
-  }),
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 function reply(
   answerKind: 'conversation' | 'grounded',
@@ -72,16 +53,14 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
     const database = await openLocalAgentMemoryDatabase();
     const local = createLocalEvidenceData(database);
     const operation = new AbortController();
-    const originalFingerprint = NativeModules.OrotConsentFingerprint;
-    const originalBridge = NativeModules.ConversationExecutionModule;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: async () =>
-        '00000000-0000-0000-0000-000000000001',
-    };
+    const restoreFingerprint = installConsentFingerprint();
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-0000-0000-000000000001',
+      },
+    );
     const registry = new LocalEvidenceReferenceRegistry();
     const fake = publicEvidenceFixture();
     mockLoadChoice.mockResolvedValue(fake.selected.selection);
@@ -240,8 +219,8 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
       expect(JSON.stringify(next)).not.toContain(groundedAnswer);
       expect(readOverview).toHaveBeenCalledTimes(1);
     } finally {
-      NativeModules.OrotConsentFingerprint = originalFingerprint;
-      NativeModules.ConversationExecutionModule = originalBridge;
+      restoreFingerprint();
+      restoreExecution();
       lane.close();
       f.close();
     }

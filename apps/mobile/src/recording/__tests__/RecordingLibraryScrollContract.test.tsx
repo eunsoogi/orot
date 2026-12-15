@@ -1,13 +1,7 @@
+import '../testSupport/mockRecordingBridge';
 import { render, screen, within } from '@testing-library/react-native';
 import RecordingScreen from '../RecordingScreen';
 import { createService } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 // This is the standalone production composition used by the synthetic library fixture.
 test('saved library belongs to the review scroller, not the fullscreen capture frame', async () => {

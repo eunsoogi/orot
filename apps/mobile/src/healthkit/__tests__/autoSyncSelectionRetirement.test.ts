@@ -5,7 +5,7 @@ import {
 } from '../autoSyncCheckpoint';
 import { runHealthKitAutoSync } from '../autoSync';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import type { HealthKitSampleChangesQuery } from '../types';
 

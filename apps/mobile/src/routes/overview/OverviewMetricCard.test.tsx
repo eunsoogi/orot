@@ -7,7 +7,7 @@ import {
   overviewMetricTitle,
 } from './OverviewMetricCard';
 import { overviewMetricChartData } from './overviewMetricChart';
-import { metricCardProjection as projection } from './overviewMetricCardFixture';
+import { metricCardProjection as projection } from './testSupport/overviewMetricCardFixture';
 import type { OverviewMetric } from './metricSelection';
 
 jest.mock('../../ui/charts', () => ({

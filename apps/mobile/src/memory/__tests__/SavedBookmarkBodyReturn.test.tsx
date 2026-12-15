@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -12,9 +13,6 @@ import type { SavedMemory } from '../unifiedSavedMemories';
 
 jest.mock('../openSavedGeneratedReportReferences', () => ({
   openSavedGeneratedReportReferences: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 const before = AppState.currentState;
 afterEach(() => {

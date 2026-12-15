@@ -1,6 +1,5 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
@@ -8,9 +7,7 @@ const createdAt = '2026-11-10T03:00:00.000Z';
 const task = { kind: 'daily_report' as const, identity };
 
 test('competing updates cannot both replace the same saved task revision', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const input = {
@@ -45,7 +42,5 @@ test('competing updates cannot both replace the same saved task revision', async
     const [saved] = await storage.readTaskCards('session', 0);
     expect(saved?.revision).toBe(2);
     expect([first, second]).toContainEqual(saved?.task);
-  } finally {
-    connection.close();
-  }
+  });
 });

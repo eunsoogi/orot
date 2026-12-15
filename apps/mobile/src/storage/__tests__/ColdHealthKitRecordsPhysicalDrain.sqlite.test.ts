@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -33,7 +34,7 @@ test('stock nonempty HealthKit mutation drains physical Overview reader and comm
   let sync: Promise<unknown> | undefined;
   let witness: ReturnType<typeof acquireIndependentReadEpoch>;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     await createSymptomSummaryStorage(owner).list();
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(owner),

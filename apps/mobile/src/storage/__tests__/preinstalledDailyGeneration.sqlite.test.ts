@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { prepareDailyReportGeneration } from '../../healthEvidence/healthContext/dailyReportGenerationPreparation';
 import { provePreinstalledHealthGeneration } from '../../healthEvidence/healthContext/preinstalledHealthGeneration';
@@ -17,8 +18,8 @@ test('preinstalled Daily generation skips all writes only under the live exact c
   const facade = agentMemoryDatabaseFacade(db);
   const trigger = 'health_context_health_observations_delete';
   try {
-    await runMigrations(db);
-    await runMigrations(other);
+    await prepareBorrowedDatabase(db);
+    await prepareBorrowedDatabase(other);
     await completeCanonicalLocalStorageSetup(
       db,
       createRecordRepository(db),
@@ -107,7 +108,7 @@ test('a real source deletion during catalog proof wins and preserves increasing 
   const at = '2035-01-01T00:00:00Z';
   let preparation: Promise<void> | undefined;
   try {
-    await runMigrations(db);
+    await prepareBorrowedDatabase(db);
     await completeCanonicalLocalStorageSetup(db, records, () => true);
     await records.put('health_observation', {
       id: 'synthetic-generation-source',

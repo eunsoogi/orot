@@ -11,7 +11,7 @@ import type { ProviderSelectionStore } from '../../../providers/selection/types'
 import type { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { sessionFixture } from '../../../storage/testSupport/promptCheckpointSessions';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, selectionStore } from '../featureServiceFixtures';
+import { localData, selectionStore } from './featureServiceFixtures';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
 /**

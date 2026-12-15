@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockFeatureConsent';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import { appSpacing } from '../../layout/appSpacing';
@@ -14,8 +17,8 @@ import {
 import * as readers from '../../generatedReports/readers';
 import { AppState, Dimensions, StyleSheet } from 'react-native';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import * as recent from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -24,32 +27,17 @@ import {
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
+);
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
 );
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
-    disclosureSheet: null,
-  }),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   ...jest.requireActual('../../encounterReview/localEncounterProtection'),

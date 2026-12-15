@@ -3,7 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 import type { WorkoutPeriodResult } from '../../../healthkit/workoutPeriodNativeRead';
 import { t } from '../../../i18n';
 import { OverviewHeartPanel } from '../OverviewHeartPanel';
-import { createMetric } from '../overviewMetricLayoutFixtures';
+import { createMetric } from './overviewMetricLayoutFixtures';
 
 /** Shared rendering and probes for the heart panel's row re-read tests. */
 export const heartRate = createMetric('heartRate');

@@ -40,6 +40,12 @@ test('nested JSX keeps callbacks excluded and reports display literals once', ()
   assert.throws(() => findDirectKoreanCopy('<Text>'), /invalid TSX/u);
 });
 
+test('old fixture directory names no longer hide source from the copy audit', () => {
+  for (const name of ['__fixtures__', 'testing', 'testFixtures']) {
+    assert.equal(isShippingTsx('apps/mobile/src/routes/' + name + '/Example.tsx'), true);
+  }
+});
+
 test('only explicit test/catalog/probe exclusions apply', () => {
   assert.equal(isShippingTsx('apps/mobile/src/routes/Example.tsx'), true);
   assert.equal(isShippingTsx('apps/mobile/src/routes/OtherProbe.tsx'), true);

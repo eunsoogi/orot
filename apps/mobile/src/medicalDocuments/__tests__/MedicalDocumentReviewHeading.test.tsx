@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { MedicalDocumentReview } from '../MedicalDocumentReview';
 
 /** The inline import review replaces the Records page, so it uses the

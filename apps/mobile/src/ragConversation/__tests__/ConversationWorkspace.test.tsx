@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { ConversationScreen } from '../ConversationScreen';
-import { Dimensions, View } from 'react-native';
+import { Dimensions } from 'react-native';
 import {
   fireEvent,
   render,
@@ -13,13 +14,7 @@ import { conversationToolEventFixtures } from '../testSupport/conversationToolEv
 import { conversationWorkspaceLayout } from '../conversationWorkspaceLayout';
 let mockHinge = true;
 let hostWidth = 390;
-const measurable = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
+
 let measurement: jest.SpyInstance;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   useNavigationGeometry: () => ({
@@ -71,9 +66,7 @@ const originalWindow = Dimensions.get('window');
 beforeEach(() => {
   mockHinge = true;
   hostWidth = 390;
-  measurement = jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, hostWidth, 800));
+  measurement = mockMeasureInWindow(callback => callback(0, 0, hostWidth, 800));
   Dimensions.set({ window: { ...originalWindow, fontScale: 1 } });
 });
 afterEach(() => {

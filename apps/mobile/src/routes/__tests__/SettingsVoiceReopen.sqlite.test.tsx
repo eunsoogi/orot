@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/deviceKeychain';
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/liveVoiceRuntime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -9,7 +13,6 @@ import { writeSettingsVoicePairSelection } from '../../storage/settingsVoicePair
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
-
 import {
   installSyntheticKeychain,
   key,
@@ -44,27 +47,14 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => {
   };
 });
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
 }));
 
 async function openVoiceModelSettings() {

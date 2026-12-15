@@ -1,4 +1,4 @@
-import './OverviewConversationSurface.testHarness';
+import './testSupport/OverviewConversationSurface.testHarness';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import {
   Platform,

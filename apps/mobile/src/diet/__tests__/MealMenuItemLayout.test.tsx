@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { emptyMealNutrients, newMealFromPhotos } from '@orot/domain';
 import {
   fireEvent,
@@ -10,8 +11,6 @@ import { appTypography } from '../../layout/appTypography';
 import { MealMenuEditor } from '../MealMenuEditor';
 import { manualMenuItem } from '../mealEdits';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const menu = {
   ...manualMenuItem('합성 메뉴'),

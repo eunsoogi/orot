@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import { installSummaryProtection as protection } from './testSupport/summaryProtection';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -8,8 +10,6 @@ import {
 } from '@testing-library/react-native';
 import { mountSummaryRecent } from './testSupport/mountSummaryRecent';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import {
   listRecentMaterial,
@@ -19,38 +19,14 @@ import { protectedConversationCatalogRemoval } from '../../generatedReports/prot
 import {
   overviewAppHealthSummaryFixture,
   overviewHealthSummaryFixture,
-} from './overviewHealthSummaryFixture';
+} from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
-
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
-}
-
-function protection() {
-  const watchers = new Set<(event: ConversationExecutionEvent) => void>();
-  let available = true;
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => available,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      watchers.add(listener);
-      return () => watchers.delete(listener);
-    },
-  });
-  return (next: boolean) => {
-    available = next;
-    for (const watch of watchers)
-      watch({ kind: 'protectedData', available: next });
-  };
 }
 
 const create = 'overview-artifact-health-summary-create';

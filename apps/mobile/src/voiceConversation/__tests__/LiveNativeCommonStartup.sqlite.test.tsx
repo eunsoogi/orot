@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import * as startup from '../testSupport/liveRegisteredStartup';
 import {
   act,
@@ -22,10 +23,6 @@ import {
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const mockReview = jest.fn();
 const mockSettings = jest.fn();
 const mockAuthorize = jest.fn();

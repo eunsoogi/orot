@@ -1,3 +1,4 @@
+import { preparePossibilityDetail } from './possibilityDetailSetup';
 import { generatedReportCopy } from '../text';
 import {
   syntheticTurn,
@@ -5,18 +6,11 @@ import {
 } from '../../storage/testSupport/toolAppendAttributionFixture';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { act, render, screen } from '@testing-library/react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../../storage/secureDatabase';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
-
-type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
-type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
 
 /** Opens a saved Possibilities report in the production Records detail, records
  * a tool event from another Conversation, and checks the body stays without a
@@ -28,40 +22,11 @@ export async function expectPossibilityDetailThroughToolEvents(
   syntheticSourceId: string,
   visibleBody: string,
 ) {
-  const now = () => '2026-10-05T00:00:01.000Z';
-  const legacy = {
-    ...saved,
-    id: 'legacy-identical-narrative',
-    createdAt: now(),
-    possibilityOriginal: undefined,
-  };
-  await storage.startRequest({
-    id: legacy.id,
-    sessionId: legacy.sessionId,
-    sessionVersion: 0,
-    question: legacy.question,
-    createdAt: legacy.createdAt,
-  });
-  await storage.append(legacy);
-
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
-  jest
-    .mocked(isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(candidate => candidate === database);
-  const native = jest.mocked(conversationExecutionNative);
-  const probe = jest.fn().mockResolvedValue(true);
-  const listeners = new Set<(event: Event) => void>();
-  native.mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: probe,
-    subscribe(listener: (event: Event) => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  } as unknown as Native);
+  const { legacy, probe, listeners } = await preparePossibilityDetail(
+    database,
+    storage,
+    saved,
+  );
 
   await storage.createSession(
     syntheticTurn.sessionId,

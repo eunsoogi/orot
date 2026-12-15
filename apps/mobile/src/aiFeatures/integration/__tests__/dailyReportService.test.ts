@@ -1,8 +1,8 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
@@ -55,9 +55,7 @@ const request = () => ({
 });
 
 test('uses real SQLite for explicit generation, source validation, save and reuse', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       record,
@@ -100,15 +98,11 @@ test('uses real SQLite for explicit generation, source validation, save and reus
     ).toBe('saved');
     expect((await service(request())).status).toBe('reused');
     expect(resolveSelected).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('rejects a source correction made while the provider is generating', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     await repository.put('health_observation', record);
     const provider = new InMemoryFakeLanguageModelProvider({
@@ -145,15 +139,11 @@ test('rejects a source correction made while the provider is generating', async 
         )
       ).rows,
     ).toHaveLength(0);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a failed regeneration write keeps the previous encrypted report revision', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       record,
@@ -207,7 +197,5 @@ test('a failed regeneration write keeps the previous encrypted report revision',
       revision: 1,
       report: { observations: [{ text: expect.stringContaining('72') }] },
     });
-  } finally {
-    connection.close();
-  }
+  });
 });

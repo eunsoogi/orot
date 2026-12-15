@@ -2,7 +2,7 @@ import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { runVisitQuestionWorkflow } from '../workflow';
 

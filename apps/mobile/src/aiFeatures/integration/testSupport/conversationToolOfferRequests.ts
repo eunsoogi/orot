@@ -1,7 +1,7 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { evidenceConsentScope } from '../evidenceConsentScope';
 import { createOrdinaryMemorySidecar } from '../../../ragConversation/ordinaryMemorySidecar';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from './featureServiceFixtures';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 

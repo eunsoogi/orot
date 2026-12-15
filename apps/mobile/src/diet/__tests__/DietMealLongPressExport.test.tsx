@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   fireEvent,
   render,
@@ -13,18 +16,6 @@ import {
   DietProviders,
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 beforeEach(async () => {

@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import * as activity from '../../../healthEvidence/healthContext/dailyReportActivityCoverage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -46,7 +47,7 @@ describe.each(['generated', 'stored'] as const)('%s sleep failure', surface => {
       native.revoke();
       try {
         const { database } = connection;
-        await runMigrations(database);
+        await prepareBorrowedDatabase(database);
         const steps = HealthObservationSchema.parse({
           ...calendarTestObservation,
           id: 'steps-phone',

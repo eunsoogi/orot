@@ -1,13 +1,15 @@
-import { NativeModules, Platform } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { Platform } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
 import { prepareMedicalDocumentThumbnailScope } from '../../medicalDocuments/medicalDocumentThumbnailOwnership';
 import { photoId } from '../testSupport/importedMedicalDocumentsFixture';
 
-const priorBridge = NativeModules.ConversationExecutionModule;
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const priorOS = Platform.OS;
 
 afterEach(() => {
-  NativeModules.ConversationExecutionModule = priorBridge;
+  setExecution.restore();
   Platform.OS = priorOS;
 });
 
@@ -24,9 +26,9 @@ const exact: MedicalDocumentSourceRecord = {
 test('a thumbnail scope needs no native protection generation and admits only its catalog', async () => {
   Platform.OS = 'ios';
   const read = jest.fn(async () => '11223344-0000-4000-8000-000000000001');
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     encounterProtectedDataGeneration: read,
-  };
+  });
   let current = true;
   const scope = await prepareMedicalDocumentThumbnailScope(
     [exact],
@@ -41,7 +43,7 @@ test('a thumbnail scope needs no native protection generation and admits only it
 
 test('a retired catalog mints no thumbnail scope', async () => {
   Platform.OS = 'ios';
-  NativeModules.ConversationExecutionModule = {};
+  setExecution({});
   await expect(
     prepareMedicalDocumentThumbnailScope([exact], () => false),
   ).resolves.toBeUndefined();

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import type { AppStateStatus } from 'react-native';
 import { AppState, StyleSheet } from 'react-native';
@@ -12,14 +14,8 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { MedicalDocumentDetailRoute } from '../MedicalDocumentDetailRoute';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentSourceView', () => ({
   MedicalDocumentSourceView: ({
     document,

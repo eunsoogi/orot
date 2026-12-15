@@ -1,20 +1,18 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { artifactSource } from '../artifactLineage';
 
 test.each(['identifier scan', 'alias validation'] as const)(
   'does not return a saved summary when its source is deleted during %s',
   async phase => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const history = createManualHistoryRepository(connection.database);
       const entry = await history.create({
         kind: 'note',
@@ -102,8 +100,6 @@ test.each(['identifier scan', 'alias validation'] as const)(
         }),
       ).rejects.toThrow();
       expect(artifactSource(registry, 'run', 'e1')).toBeUndefined();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

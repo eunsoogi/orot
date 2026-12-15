@@ -1,7 +1,6 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { readSelectedOverviewProjection } from '../../../routes/overview/selectedOverviewSnapshot';
@@ -10,31 +9,15 @@ import { readSelectedOverviewStepChange } from '../../../routes/overview/selecte
 import { captureConversationSources } from '../captureConversationSources';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 
 test('ordinary Sleep Recent Changes follows the display interval union and retains every approved overlapping source row', async () => {
-  const previousExecution = NativeModules.ConversationExecutionModule;
-  const previousFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
-  jest.useFakeTimers({
-    now,
-    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-  });
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () =>
-      '00000000-0000-4000-8000-000000000001',
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  const generation = '00000000-0000-4000-8000-000000000001';
+  const readGeneration = () => generation;
+  await withOverviewMetrics(now, readGeneration, async database => {
     await database.transaction(ensureHealthContextGeneration);
     const records = createRecordRepository(database);
     const at = (day: number, hour: number) =>
@@ -218,10 +201,5 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
     await expect(guarded(replacement.items)).resolves.toBe(false);
     await expect(search()).resolves.toMatchObject({ items: [{ content }] });
-  } finally {
-    close();
-    NativeModules.ConversationExecutionModule = previousExecution;
-    NativeModules.OrotConsentFingerprint = previousFingerprint;
-    jest.useRealTimers();
-  }
+  });
 });

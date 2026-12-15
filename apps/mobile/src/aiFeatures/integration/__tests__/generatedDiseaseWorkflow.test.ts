@@ -1,20 +1,23 @@
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
+import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { openMigratedMemoryDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createConversationArtifactStorage as createConversations } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, consent, selectionStore } from '../featureServiceFixtures';
+import {
+  localData,
+  consent,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import {
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
 test.each([
   'disease',
@@ -24,12 +27,9 @@ test.each([
 ] as const)(
   '%s workflow searches a prior answer and saves its actual generated lineage',
   async mode => {
-    const connection = openSqliteTestDatabase(':memory:');
+    const connection = await openMigratedMemoryDatabase();
     try {
-      await runMigrations(connection.database);
-      const conversations = createConversationArtifactStorage(
-        connection.database,
-      );
+      const conversations = createConversations(connection.database);
       await conversations.createSession(
         'session',
         await conversations.currentGeneration(),

@@ -22,12 +22,12 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'when-unlocked',
+    true,
+  ),
+);
 
 test('one Daily Summary tap survives an external transition settling before busy is reported', async () => {
   const fixture = await setup();

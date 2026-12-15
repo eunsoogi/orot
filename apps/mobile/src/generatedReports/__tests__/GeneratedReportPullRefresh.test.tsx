@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -22,10 +24,6 @@ import { openGeneratedReportReader } from '../readers';
 import type { GeneratedReportDetail, GeneratedReportRow } from '../types';
 
 jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock(
   'react-native/Libraries/Components/RefreshControl/RefreshControl',
   () => {
     const React = jest.requireActual('react');
@@ -33,9 +31,6 @@ jest.mock(
     return { default: (props: object) => React.createElement(View, props) };
   },
 );
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../recentMaterialReader', () => ({ loadRecentMaterial: jest.fn() }));
 jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
 

@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openOpSqliteFileQueue } from '../../../../test-support/dailyReportOpSqliteQueueFixture';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
@@ -6,7 +7,7 @@ import { prepareDailyReportGeneration } from '../../../healthEvidence/healthCont
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
 
 const structuralProbe = 'SELECT schema_version, data_version';
@@ -35,7 +36,7 @@ async function fixture() {
     throw new Error('Invalid synthetic calendar');
   }
   const database = guardedNativeDatabase(f.database);
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   await createRecordRepository(database).put(
     'health_observation',
     reportObservation,

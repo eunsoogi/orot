@@ -1,7 +1,7 @@
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { standardSearchFixture } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-standard-search-fixtures';
 import { providerSuccess } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { conversationSavedHistoryDisplayOption } from '../conversationSavedHistoryDisplayOption';
 import {
@@ -27,9 +27,7 @@ const synthetic = {
 test.each(['user-stop', 'cold-restart'] as const)(
   'an approved opening survives %s until a real deletion',
   async mode => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const records = createRecordRepository(db.database);
       await records.put('health_observation', reportObservation);
       const storage = createConversationArtifactStorage(db.database);
@@ -165,8 +163,6 @@ test.each(['user-stop', 'cold-restart'] as const)(
         async () => createConversationArtifactStorage(db.database),
       )(synthetic.owner, 0, signal);
       expect(afterDelete.rows[0]?.kind).toBe('interrupted');
-    } finally {
-      db.close();
-    }
+    });
   },
 );

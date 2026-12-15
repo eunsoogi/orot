@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   bindRecentDiagnosticPage,
   startRecentReadAttempt,
@@ -9,14 +9,15 @@ import { reportRecentSourceFailure } from '../../providers/recentSourceFailureDi
 import { BoundReadRevisionChanged } from '../../storage/boundReadResultWitness';
 import { observeRecentReadStage } from '../recentSavedMaterialReadDiagnostics';
 
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 test('opt-in separates overlapping stale, successful, and refused attempts', async () => {
-  const original = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
   try {
-    NativeModules.OrotProviderDiagnostics = {
+    setDiagnostics({
       enabled: true,
       reportRecentAttempt: report,
-    };
+    });
     const [stale, fresh, denied] = Array.from(
       { length: 3 },
       () => new AbortController().signal,
@@ -82,18 +83,17 @@ test('opt-in separates overlapping stale, successful, and refused attempts', asy
       ),
     ).toBe(true);
   } finally {
-    NativeModules.OrotProviderDiagnostics = original;
+    setDiagnostics.restore();
   }
 });
 
 test('default mode emits no attempt diagnostics', async () => {
-  const original = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
   try {
-    NativeModules.OrotProviderDiagnostics = {
+    setDiagnostics({
       enabled: false,
       reportRecentAttempt: report,
-    };
+    });
     const { signal } = new AbortController();
     startRecentReadAttempt(signal);
     traceRecentReadAttempt(signal, 'admission', 'unavailable');
@@ -108,6 +108,6 @@ test('default mode emits no attempt diagnostics', async () => {
     traceRecentFirstRow(rows[0]!);
     expect(report).not.toHaveBeenCalled();
   } finally {
-    NativeModules.OrotProviderDiagnostics = original;
+    setDiagnostics.restore();
   }
 });

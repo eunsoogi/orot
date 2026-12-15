@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { appointmentFor, event } from '../calendarTestUtils';
+import { appointmentFor, event } from '../testSupport/calendarTestUtils';
 import { CalendarMonthView } from '../CalendarMonthView';
 
 function queryWindow(start: string, end: string) {

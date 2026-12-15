@@ -5,7 +5,7 @@ import {
   input,
   makeProvider,
   workflowResponse,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 /** Consent review and provider latency share cancellation, without imposing an elapsed cutoff. */
 test.each(['consent', 'provider'] as const)(

@@ -1,27 +1,14 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { gate } from '../../../test-support/deferred';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { saveHealthKitAutoSyncStatus } from '../../healthkit/autoSyncCheckpoint';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
   'retains only the exact continuing Overview workout owner (%s)',
@@ -39,9 +26,9 @@ test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
     const enteredB = gate();
     const startedNative = gate();
     const native = gate();
-    const oldDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const tasks: Promise<unknown>[] = [];
     if (mode !== 'settled')
       lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
@@ -118,7 +105,7 @@ test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
       native.release();
       await Promise.allSettled(tasks);
       await view.unmount();
-      NativeModules.OrotProviderDiagnostics = oldDiagnostics;
+      restoreDiagnostics();
       await lane.close();
     }
   },

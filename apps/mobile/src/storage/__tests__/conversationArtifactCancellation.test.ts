@@ -1,3 +1,4 @@
+import { completedConversationTurn } from '../testSupport/conversationArtifactInputs';
 import type { SqlDatabase } from '@orot/storage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -20,17 +21,7 @@ test('commit wins when cancellation follows the final transactional check', asyn
     };
     const storage = createConversationArtifactStorage(database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     abortBeforeCommit = true;
     await expect(
       storage.append(value, controller.signal),
@@ -71,17 +62,7 @@ test('cancellation before the final transactional check rolls back the output', 
     };
     const storage = createConversationArtifactStorage(database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     abortOnInsert = true;
     await expect(storage.append(value, controller.signal)).rejects.toThrow();
     expect(controller.signal.aborted).toBe(true);
@@ -96,17 +77,7 @@ test('cancelling an idempotent retry cannot erase an output saved by an earlier 
   try {
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     await storage.append(value);
     const controller = new AbortController();
     controller.abort();

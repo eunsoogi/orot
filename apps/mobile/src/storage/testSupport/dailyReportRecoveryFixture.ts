@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -12,7 +9,7 @@ import { createDailyReportStorage } from '../dailyReportStorage';
 
 /** Synthetic validated candidate, never a provider response or user record. */
 export async function dailyReportRecoveryFixture(database: SqlDatabase) {
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const calendar = createDailyReportCalendarWindow({
     localDate: '2035-01-01',
     timeZone: 'UTC',

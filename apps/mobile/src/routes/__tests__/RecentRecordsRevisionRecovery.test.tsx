@@ -1,7 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import type { PropsWithChildren } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -18,13 +21,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));
@@ -100,7 +96,7 @@ test.each([
       );
     }
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await database.execute('CREATE TABLE lifecycle_fixture (used INTEGER)');
       await database.execute('INSERT INTO lifecycle_fixture VALUES (0)');
       await memory.append({

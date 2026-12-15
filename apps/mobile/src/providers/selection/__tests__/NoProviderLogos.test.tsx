@@ -9,7 +9,7 @@ import { VoiceCatalogAccount } from '../../../voiceSettings/VoiceCatalogAccount'
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { apiKeyProviders } from '../../apiKey/apiKeyProviderRegistry';
 import type { ChatGPTAccountSetup } from '../types';
-import { expectOnlyKeyTiles } from '../../../../test-helpers/providerKeyTiles';
+import { expectOnlyKeyTiles } from '../../../../test-support/providerKeyTiles';
 
 // #3359: providers are shown by name and the key icon, never a company logo
 // (using a logo needs that company's permission). Synthetic fixtures only.

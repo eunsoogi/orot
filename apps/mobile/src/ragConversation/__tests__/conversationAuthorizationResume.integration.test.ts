@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -16,8 +16,10 @@ const { partitionFixture } = jest.requireActual<{
 
 /** Real SQLite journal and LangGraph checkpoints; only provider responses and approval taps are synthetic. */
 async function fixture() {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(
+    openSqliteTestDatabase(':memory:'),
+  );
+
   const requests = createConversationArtifactStorage(connection.database);
   await requests.createSession('session', await requests.currentGeneration());
   const f = partitionFixture();

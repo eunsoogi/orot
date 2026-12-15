@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
@@ -15,10 +16,6 @@ import {
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 const sourceId = '123e4567-e89b-12d3-a456-426614174001';

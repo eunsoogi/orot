@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { RAG_WORKFLOW_PUBLIC_QUERY } from '../../../e2e/appleModelMockFixtures';
 import {
@@ -14,7 +15,7 @@ import {
   input,
   repository,
   sourceRecord,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
@@ -34,7 +35,7 @@ test('keeps summary, follow-up, grounded literature and edited visit questions i
   const opened = openSqliteTestDatabase(':memory:');
   const store = createConversationSessions();
   try {
-    await runMigrations(opened.database);
+    await prepareBorrowedDatabase(opened.database);
     const records = createRecordRepository(opened.database);
     await records.put('appointment', appointment);
     await records.put('source_record', sourceRecord as never);

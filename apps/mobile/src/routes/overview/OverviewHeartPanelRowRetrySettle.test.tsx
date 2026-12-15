@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import {
@@ -9,11 +10,6 @@ import {
   skeletonShown,
   panel,
 } from './testSupport/overviewHeartPanelRetryFixture';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 
 beforeEach(() => focus.mockClear());
 

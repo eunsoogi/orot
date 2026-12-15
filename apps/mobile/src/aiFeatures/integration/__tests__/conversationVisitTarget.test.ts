@@ -1,16 +1,15 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createResearchInputTracker } from '../researchInputTracker';
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
 import {
   createProtectedNextAppointmentSource,
@@ -18,9 +17,7 @@ import {
 } from '../conversationNextAppointment';
 
 test('binds the exact current appointment, redacts its identifiers and rejects later changes', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const appointment = {
       id: 'private-appointment-id',
@@ -93,14 +90,16 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       true,
     );
 
-    const previous = NativeModules.ConversationExecutionModule;
     const clock = jest.spyOn(Date, 'now').mockImplementation(now);
     let nativeEpoch = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      encounterProtectedDataGeneration: async () => nativeEpoch,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        encounterProtectedDataGeneration: async () => nativeEpoch,
+      },
+    );
     try {
       const bound = {
         data: {
@@ -160,7 +159,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       const retired = await tool.search(request);
       expect('items' in retired && retired.items).toEqual([]);
     } finally {
-      NativeModules.ConversationExecutionModule = previous;
+      restoreExecution();
       clock.mockRestore();
     }
 
@@ -232,7 +231,5 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
         now,
       }),
     ).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });

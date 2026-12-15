@@ -4,7 +4,7 @@ import { conversationGeneratedTools } from '../../aiFeatures/integration/convers
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { publicSearchNotice } from '../../aiFeatures/integration/defaultPublicSearch';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { finishConversationWorkflow } from '../../aiFeatures/integration/finishConversationWorkflow';
 import { t } from '../../i18n';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';

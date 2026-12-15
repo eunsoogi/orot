@@ -3,7 +3,7 @@ import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture'
 import {
   appointment,
   candidate,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';

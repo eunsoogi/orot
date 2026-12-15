@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -6,9 +7,6 @@ import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { useAppRootTab } from '../useAppRootTab';
 import { useRecentSavedMaterial } from '../useRecentSavedMaterial';
 
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 const row: RecentMaterialRow = {
   key: 'memory:synthetic',
   id: 'manual-history:synthetic',

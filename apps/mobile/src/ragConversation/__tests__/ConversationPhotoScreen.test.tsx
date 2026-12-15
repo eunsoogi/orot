@@ -1,4 +1,5 @@
 // These legacy protected-original tests enter the internal owner, not the image-only composer.
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -27,9 +28,6 @@ jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
     }),
     discardDocument: jest.fn().mockResolvedValue(undefined),
   },
-}));
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
 }));
 
 test('legacy prepared originals stay scoped to their owner without sending', async () => {

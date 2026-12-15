@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { TaskResponderInput } from '@orot/agent-runtime';
@@ -17,9 +18,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationSessions } from '../conversationSessions';
 import { ragConversationTask } from '../task';
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 const title1 = '근거 예시 보기';
 const title2 = '비교 방법 보기';
 const detail1 = '첫 번째 예시 문장';

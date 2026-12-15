@@ -1,9 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { DB } from '@op-engineering/op-sqlite';
-import {
-  createRecordRepository,
-  runMigrations,
-  type RecordWriter,
-} from '@orot/storage';
+import { createRecordRepository, type RecordWriter } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
@@ -37,7 +34,7 @@ test('synchronous mutation, prepare, and close veto before native dispatch', asy
   const afterForeign = gate();
   let stock: Promise<unknown> | undefined;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -89,7 +86,7 @@ test('a lost acknowledgement after an actual commit cannot authorize the writer'
     fixtureReceipt(f, () => substitute),
   );
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -119,8 +116,8 @@ test('an escaped transaction executor cannot write to the active owner', async (
   const other = openOpSqliteFileQueue();
   const owner = guardedNativeDatabase(f.database, undefined, fixtureReceipt(f));
   try {
-    await runMigrations(owner);
-    await runMigrations(other.database);
+    await prepareBorrowedDatabase(owner);
+    await prepareBorrowedDatabase(other.database);
     const local = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -161,7 +158,7 @@ test('an already queued unawaited write drains before rollback but never authori
   let orphan: Promise<unknown> | undefined;
   let finished: Promise<unknown> | undefined;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,

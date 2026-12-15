@@ -10,7 +10,7 @@ import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData'
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';

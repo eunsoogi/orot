@@ -19,7 +19,7 @@ export function isShippingTsx(file) {
     normalized.startsWith('apps/mobile/src/') &&
     normalized.endsWith('.tsx') &&
     !/\.(?:test|spec)\.tsx$/u.test(normalized) &&
-    !/(?:^|\/)(?:__tests__|__fixtures__|testSupport|testing|i18n)\//u.test(normalized) &&
+    !/(?:^|\/)(?:__tests__|testSupport|i18n)\//u.test(normalized) &&
     // Explicit development-only probe. Do not exempt arbitrary files named "Probe".
     normalized !== 'apps/mobile/src/encounterReview/NativeReviewProbe.tsx'
   );

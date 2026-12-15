@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
   render,
@@ -10,10 +12,8 @@ import { t } from '../../i18n';
 import { ko } from '../../i18n/ko';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

@@ -2,7 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import {
   periodWindow,
   visitHealthFixture,
-} from '../../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import {
   createHealthContextReader,
   type HealthContextReader,

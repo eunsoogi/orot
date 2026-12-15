@@ -1,13 +1,14 @@
-import { runMigrations } from '@orot/storage';
+import {
+  openMigratedConnection,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
 test('owned completion returns only the durable answer for its actual request', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -52,14 +53,14 @@ test('owned completion returns only the durable answer for its actual request', 
     expect(sender).toHaveBeenCalledTimes(1);
     expect(handle.cancel()).toBe(false);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a stale handle cannot cancel a later request in the same session', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(
+    openSqliteTestDatabase(':memory:'),
+  );
+
   const storage = createConversationArtifactStorage(connection.database);
   let sequence = 0;
   const retention = createConversationSessionRetention({
@@ -120,9 +121,7 @@ test('a request without protected retention never reports a committed answer', a
 });
 
 test('cancelling an owned request aborts only its controller', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const sessions = createConversationSessions({
@@ -161,15 +160,11 @@ test('cancelling an owned request aborts only its controller', async () => {
     });
     expect(await storage.listCompletionIdentities()).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a hidden session cannot return an earlier committed answer', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const sessions = createConversationSessions({
@@ -203,7 +198,5 @@ test('a hidden session cannot return an earlier committed answer', async () => {
       kind: 'unavailable',
     });
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -7,8 +9,7 @@ import {
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
-import type { ReactNode } from 'react';
-import { Alert, Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Alert, Dimensions, StyleSheet, Text } from 'react-native';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -21,36 +22,13 @@ jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
-
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const measuredBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
+
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 function viewport(width: number, fontScale = 1) {
@@ -92,15 +70,13 @@ function columnsAxis() {
 beforeEach(() => {
   measuredBounds.clear();
   Dimensions.set({ window: viewport(1600), screen: viewport(1600) });
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      const bounds = measuredBounds.get(this.props.testID ?? '');
-      if (bounds) callback(bounds.x, 0, bounds.width, 800);
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    const bounds = measuredBounds.get(this.props.testID ?? '');
+    if (bounds) callback(bounds.x, 0, bounds.width, 800);
+  });
 });
 
 afterEach(() => {

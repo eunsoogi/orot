@@ -1,8 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { CURRENT_SCHEMA_VERSION, createRecordRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -14,7 +16,7 @@ import { attachReadableRecordList } from '../../storage/readableRecordList';
 import { noteOverviewSchemaVersion } from '../../storage/overviewReadTrace';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { failingDatabase } from './testSupport/overviewTraceScene';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,
@@ -23,12 +25,13 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 declare const process: { env: Record<string, string | undefined> };
 declare const require: (name: 'fs') => {
   appendFileSync(path: string, text: string): void;
 };
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 /** ProcessDiagnosticWitness.overviewLine's allow-list. */
@@ -38,12 +41,12 @@ const sink = { enabled: true, report: jest.fn() };
 let phase: typeof AppState.currentState;
 beforeEach(() => {
   sink.report.mockReset();
-  NativeModules.OrotProviderDiagnostics = sink;
+  setDiagnostics(sink);
   phase = AppState.currentState;
   AppState.currentState = 'active';
 });
 afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics.restore();
   AppState.currentState = phase;
 });
 

@@ -9,7 +9,7 @@ import {
   candidate,
   input,
   repository as makeStore,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 // Native HealthKit sample IDs are external provenance, not source_record table keys.
 const observation = HealthObservationSchema.parse({

@@ -1,32 +1,22 @@
-import { NativeModules } from 'react-native';
+import {
+  overviewMetricTool,
+  selectedStepReader,
+} from '../testSupport/overviewMetricTool';
+import { installOverviewMetricBridges } from '../testSupport/overviewMetricBridges';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
-import { readSelectedOverviewStepEvidence } from '../../../routes/overview/selectedOverviewStepEvidence';
-import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
-import { createResearchInputTracker } from '../researchInputTracker';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('the live ordinary registry reads one Steps fact after exact native admission', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date('2035-01-13T12:00:00.000Z');
   jest.useFakeTimers({
     now,
     doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
   });
   let generation = '00000000-0000-4000-8000-000000000001';
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () => generation,
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  const restoreBridges = installOverviewMetricBridges(() => generation);
   try {
     await withMigratedDatabase(async ({ database }) => {
       const records = createRecordRepository(database);
@@ -47,20 +37,7 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
           source: { system: 'healthkit', sourceIdentifier: 'isolated-sensor' },
         },
       });
-      const read = jest.fn(
-        async (
-          asOf: Date,
-          signal: AbortSignal,
-          publish: (
-            value: Awaited<ReturnType<typeof readSelectedOverviewStepEvidence>>,
-          ) => void,
-        ) => {
-          await database.transaction(async tx => {
-            publish(await readSelectedOverviewStepEvidence(tx, asOf, signal));
-          });
-          return 'published' as const;
-        },
-      );
+      const read = selectedStepReader(database);
       const data = {
         ...localData([]).data,
         ...createProtectedOverviewStepSource(
@@ -69,18 +46,7 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
           read,
         ),
       };
-      const registry = new LocalEvidenceReferenceRegistry();
-      const signal = new AbortController().signal;
-      const ownership = { operationRunId: 'steps', signal };
-      const tool = (live: boolean) =>
-        createConversationToolBundle({
-          data,
-          registry,
-          observer: { inputOrigin: 'composer' },
-          researchInputs: createResearchInputTracker(registry),
-          publicSearchSucceeded: false,
-          ...(live ? { preparationOwner: ownership } : {}),
-        }).tools.find(selected => selected.id === 'local-personal-records')!;
+      const { registry, signal, tool } = overviewMetricTool(data);
       const input = {
         query: 'exact configured steps widget',
         view: 'overview_steps',
@@ -129,7 +95,6 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
     });
   } finally {
     jest.useRealTimers();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
+    restoreBridges();
   }
 });

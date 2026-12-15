@@ -2,7 +2,7 @@ import type { RecordRepository } from '@orot/storage';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../../../storage/nativeTransactionSettlement';
-import { secureDatabaseOpenFixture } from '../../../storage/__fixtures__/secureDatabaseOpenFixture';
+import { secureDatabaseOpenFixture } from '../../../storage/testSupport/secureDatabaseOpenFixture';
 import {
   seedTranscriptEvidence,
   type SyntheticSegment,

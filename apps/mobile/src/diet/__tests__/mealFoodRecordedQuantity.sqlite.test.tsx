@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/safeArea';
 import { emptyMealNutrients, mealNutritionTotals } from '@orot/domain';
 import {
   readCustomFood,
@@ -23,15 +25,8 @@ import {
   seedMealFoodPortionEditor,
 } from '../testSupport/mealFoodPortionEditorFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../nutritionReference/openBundledNutritionReference', () => ({
   openBundledNutritionReference: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test.each([

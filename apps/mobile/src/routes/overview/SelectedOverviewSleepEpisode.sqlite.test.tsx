@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { OverviewMetricCard } from './OverviewMetricCard';
 import { saveOverviewMetricSelection } from './metricSelection';
@@ -10,9 +10,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 jest.mock('../../ui/charts', () => ({ ChartPlot: () => null }));
 
 test('one exact selected overnight episode reproduces the mounted headline without substituting another tracker or history', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date(2035, 0, 21, 12);
@@ -118,7 +116,5 @@ test('one exact selected overnight episode reproduces the mounted headline witho
         ?.sleepEpisode,
     ).toBeUndefined();
     expect(await read()).toBeUndefined();
-  } finally {
-    close();
-  }
+  });
 });

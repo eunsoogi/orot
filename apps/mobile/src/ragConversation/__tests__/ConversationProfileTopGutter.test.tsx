@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, View } from 'react-native';
 import {
@@ -20,9 +21,6 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 jest.mock('../../assistantAppearance/AppearanceEditor', () => ({
   AvatarSymbol: () => null,
-}));
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => true,
 }));
 
 // Mobile RN testing holds width stable through the genuine top/side input transition.

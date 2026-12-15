@@ -1,12 +1,10 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { readSelectedOverviewHeartRate } from './selectedOverviewHeartRate';
 
 test('pooled selected BPM requires each distinct immutable stored sample', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const store = createRecordRepository(database);
     const now = new Date(2035, 0, 21, 17);
@@ -51,7 +49,5 @@ test('pooled selected BPM requires each distinct immutable stored sample', async
     await expect(
       readSelectedOverviewHeartRate(database, now, signal),
     ).rejects.toThrow('Disputed Overview BPM sample membership.');
-  } finally {
-    close();
-  }
+  });
 });

@@ -1,5 +1,6 @@
-import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
+import '../../../../test-support/mocks/memoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
@@ -8,13 +9,12 @@ import { parsePossibilityConversationReport } from '../../../ragConversation/con
 import { assertPossibilityTransportFailure } from '../testSupport/possibilityTransportFailureFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { possibilityTransportFixture } from '../testSupport/possibilityTransportFixture';
-import { localData, memoryTransportFixture } from '../featureServiceFixtures';
+import {
+  localData,
+  memoryTransportFixture,
+} from '../testSupport/featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // The native transport emits scripted packets only. JS provider mapping, consent,
@@ -35,11 +35,11 @@ test.each([
   'runs the possibility request across the native contract (%s, %s)',
   async (mode, modelId) => {
     const opened = openSqliteTestDatabase(':memory:');
-    const original = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     try {
-      await runMigrations(opened.database);
+      await prepareBorrowedDatabase(opened.database);
       jest
         .mocked(openLocalAgentMemoryDatabase)
         .mockResolvedValue(opened.database);
@@ -227,7 +227,7 @@ test.each([
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
     } finally {
       jest.restoreAllMocks();
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
       opened.close();
     }
   },

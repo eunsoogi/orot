@@ -15,11 +15,9 @@ import {
 } from '../dailyReminderDelivery';
 import type { SavedDailyReminderEntry } from '../dailyReminderDestination';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: {},
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').missingAccessibilityKeychainMock(),
+);
 
 /* An automatic notification History retry is addressed to the notified
  * Conversation A only. Another Conversation B, its in-flight selection and

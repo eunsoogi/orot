@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import {
   act,
   fireEvent,
@@ -15,15 +16,6 @@ import {
   onSendText,
 } from '../testSupport/directPhotoComposerFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 const attach = () =>
   fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));

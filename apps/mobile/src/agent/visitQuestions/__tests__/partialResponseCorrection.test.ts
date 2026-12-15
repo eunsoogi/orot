@@ -1,9 +1,9 @@
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { clarificationQuestions } from '../clarificationQuestions';
 

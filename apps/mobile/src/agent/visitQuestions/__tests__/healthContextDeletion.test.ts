@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 // A saved Visit question was valid when it was saved. A health row that only

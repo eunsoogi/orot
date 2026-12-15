@@ -3,7 +3,7 @@ import {
   medicationDefinition,
   importedDoseEvent,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../reader';
 import { healthContextContent } from '../../../aiFeatures/integration/healthContextEvidence';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';

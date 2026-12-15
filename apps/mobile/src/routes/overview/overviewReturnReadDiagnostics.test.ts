@@ -1,10 +1,9 @@
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { observeOverviewReturnRead } from './overviewReturnReadDiagnostics';
 
 test('pairs overlapping read attempts and records only accepted publication', async () => {
-  const previous = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const blockers: Array<() => void> = [];
   const read = (publish: (value: string) => void) =>
     new Promise<void>(resolve => {
@@ -31,6 +30,6 @@ test('pairs overlapping read attempts and records only accepted publication', as
       ['overview_return_read', 'read_finished', firstAttempt],
     ]);
   } finally {
-    NativeModules.OrotProviderDiagnostics = previous;
+    restoreDiagnostics();
   }
 });

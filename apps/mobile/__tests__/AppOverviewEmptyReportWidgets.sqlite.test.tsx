@@ -14,12 +14,12 @@ import {
 } from '@orot/storage';
 import App from '../App';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import {
   apple,
   selectionStore,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { startupSplashCeilingMs } from '../src/appEntry/StartupOverviewCanonicalEntry';
 import { ensureHealthContextGeneration } from '../src/healthEvidence/healthContext/generation';
 import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelection';

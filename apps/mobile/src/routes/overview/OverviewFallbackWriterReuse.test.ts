@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
@@ -17,7 +18,7 @@ test('an already-prepared selected Overview fallback does not revoke the concurr
   const read = () =>
     loadSelectedOverviewSnapshot(owner, now, new AbortController().signal);
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const repository = createRecordRepository(owner);
     await repository.put(
       'health_observation',

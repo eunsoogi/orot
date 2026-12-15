@@ -10,15 +10,12 @@ import { conversationA2UICatalog } from '../conversationA2UI';
 import type { ConversationA2UINode } from '../conversationA2UI';
 
 let mockFontScale = 1;
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({
-    width: 390,
-    height: 844,
-    scale: 3,
-    fontScale: mockFontScale,
-  }),
-}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () =>
+  require('../testSupport/a2uiWindowDimensions').a2uiWindowDimensions(
+    390,
+    () => mockFontScale,
+  ),
+);
 
 const textLeaf = (id: string, text: string): ConversationA2UINode => ({
   id,

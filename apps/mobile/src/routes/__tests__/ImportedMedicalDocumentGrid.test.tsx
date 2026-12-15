@@ -1,16 +1,12 @@
+import '../../../test-support/mocks/conversationExecution';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import {
-  Appearance,
-  AppState,
-  Dimensions,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Appearance, AppState, Dimensions, StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { medicalDocumentNativeBridge } from '../../medicalDocuments/medicalDocumentNativeBridge';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
@@ -19,8 +15,6 @@ import { NavigationContentFrameContext } from '../../navigation/navigationConten
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { MedicalDocumentDestination } from '../MedicalDocumentDestination';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const phase = AppState.currentState;
 const window = Dimensions.get('window');
@@ -89,19 +83,13 @@ test.each([
     const full = { x: 0, y: 0, width, height: 811 };
     // The title reaches up through the top inset only once its measured
     // window position proves it sits at the content top.
-    jest
-      .spyOn(
-        (View as unknown as { prototype: { measureInWindow: () => void } })
-          .prototype,
-        'measureInWindow',
-      )
-      .mockImplementation(function (
-        this: { props?: { testID?: string } },
-        callback: (x: number, y: number, w: number, h: number) => void,
-      ) {
-        if (this.props?.testID === 'medical-document-library-header')
-          callback(0, safeTop, usable, 66);
-      } as never);
+    mockMeasureInWindow(function (
+      this: { props?: { testID?: string } },
+      callback: (x: number, y: number, w: number, h: number) => void,
+    ) {
+      if (this.props?.testID === 'medical-document-library-header')
+        callback(0, safeTop, usable, 66);
+    });
     await render(
       <NavigationContentFrameContext.Provider
         value={{

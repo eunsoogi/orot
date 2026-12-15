@@ -5,11 +5,11 @@ import {
 import {
   periodWindow,
   visitHealthFixture,
-} from '../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { runDiseaseHypothesisAnalysis } from '../task';
-import { hypothesis, workflowOptions } from '../taskTestSupport';
+import { hypothesis, workflowOptions } from '../testSupport/taskTestSupport';
 
 test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
   'keeps one native evidence receipt with exact protected binding: %s',

@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { captureColdOverviewHostTrace } from '../../../test-support/coldOverviewHostTrace';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -7,17 +10,12 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import {
-  AppState,
-  DeviceEventEmitter,
-  NativeModules,
-  Text,
-} from 'react-native';
+import { AppState, DeviceEventEmitter, Text } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
@@ -40,12 +38,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { StartupOverviewSelectedReportPreparation } from './StartupOverviewReportPreparation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),
@@ -71,17 +63,20 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
       'reports-' + mode.replaceAll(' ', '-'),
     );
     const appState = AppState.currentState;
-    const native = NativeModules.ConversationExecutionModule;
+
     AppState.currentState = 'active';
     const summaryFixture =
       mode === 'summary' ? await overviewHealthSummaryFixture() : undefined;
     const f = summaryFixture ?? (await healthContextFixture());
     let allow = true;
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => allow,
-      addListener: () => {},
-      removeListeners: () => {},
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => allow,
+        addListener: () => {},
+        removeListeners: () => {},
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     installProtection(mode === 'summary');
     const model =
@@ -242,7 +237,7 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
       store.dispose();
       AppState.currentState = appState;
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
       f.close();
     }
   },

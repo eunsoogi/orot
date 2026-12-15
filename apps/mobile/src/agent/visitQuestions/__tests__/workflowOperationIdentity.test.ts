@@ -3,7 +3,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import type { runVisitQuestionWorkflow } from '../workflow';
 
 test('a reopened app does not reuse an earlier visit tool operation identity', async () => {

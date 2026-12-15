@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -10,7 +10,7 @@ test('period removal keeps indexed bounds for generic measurements and workout o
   const f = await healthContextFixture();
   const planDb = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(planDb.database);
+    await prepareBorrowedDatabase(planDb.database);
     await createConversationArtifactStorage(
       planDb.database,
     ).currentGeneration();

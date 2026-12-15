@@ -9,8 +9,8 @@ import {
   NavigationRootLayoutContext,
   resolveNavigationRootLayout,
 } from '../navigationRootLayout';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 /** Exposes fallback surface ordering and measured insets without claiming native proof. */
 function Surface({

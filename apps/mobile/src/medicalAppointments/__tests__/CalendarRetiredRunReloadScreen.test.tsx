@@ -9,7 +9,7 @@ import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProvid
 import { createCalendarBridge } from '../../calendar/calendarBridge';
 import type { CalendarBridge, CalendarEvent } from '../../calendar/types';
 import { useCalendarAutoSync } from '../../calendar/useCalendarAutoSync';
-import { selectedProvider } from '../MedicalAppointmentClassificationScreenTestFixtures';
+import { selectedProvider } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentClassificationScreen from '../MedicalAppointmentClassificationScreen';
 import { medicalAppointmentCopy as copy } from '../copy.ko';
 import {

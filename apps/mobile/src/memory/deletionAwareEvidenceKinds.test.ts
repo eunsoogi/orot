@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { openEncryptedStorage } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
@@ -10,11 +11,6 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 const reference: EvidenceReference = {
   sourceKind: 'reviewed_memory',

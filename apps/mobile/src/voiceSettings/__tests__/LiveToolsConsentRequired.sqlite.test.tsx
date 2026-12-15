@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockLiveToolConsent';
 import {
   act,
   fireEvent,
@@ -20,10 +22,6 @@ import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 // RNTL has no iOS Pressable handle. Keep the real control and substitute
 // that native handle only, by the rendered button's test ID.
 jest.mock('../../layout/AppButton', () => {
@@ -43,32 +41,6 @@ jest.mock('../../layout/AppButton', () => {
     },
   };
 });
-jest.mock('../../storage/settingsConsentAuthority', () => ({
-  settingsConsentAuthority: jest.fn(),
-}));
-jest.mock('../../storage/settingsConsentRepository', () => ({
-  settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../../agent/execution/settingsConsentCredential', () => ({
-  settingsConsentCredential: jest.fn(),
-}));
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    accountRevisionMatches: jest.fn(),
-    liveCredentials: jest.fn(),
-    loadCommittedVoicePair: jest.fn(),
-    stageVoicePair: jest.fn(),
-    activateVoicePair: jest.fn(),
-    captureVoicePairPublication: jest.fn(),
-  },
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
   backendModel: 'gpt-6-sol',

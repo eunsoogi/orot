@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert } from 'react-native';
 import { t } from '../../i18n';
@@ -13,9 +14,8 @@ import {
   press,
   renderGate,
   setup,
-} from '../firstRunRestoreGateTestSupport';
+} from '../testSupport/firstRunRestoreGateTestSupport';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () => (p: { children: never }) => p.children,

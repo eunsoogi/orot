@@ -4,14 +4,18 @@ import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { captureConversationSources } from '../captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, consent, localData } from '../featureServiceFixtures';
+import {
+  apple,
+  consent,
+  localData,
+} from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { overviewHeartRateComparisonFixture } from '../testSupport/overviewHeartRateComparisonFixture';
 import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({ bridgeAvailable: true }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(),
+);
 
 test.each([
   'current',

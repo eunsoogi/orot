@@ -1,3 +1,4 @@
+import '../testSupport/mockHealthSummaryStorage';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import {
@@ -11,15 +12,6 @@ import { renderStatisticChoices } from '../../../diseaseHypotheses/computedStati
 import { summaryProseForDisplay } from '../../../diseaseHypotheses/summaryPartialEvidence';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 test('new mounted Summary omits routine medication prose and preserves exact evidence lineage', async () => {
   const names = ['합성 등록약 가', '합성 등록약 나', '합성 등록약 다'];

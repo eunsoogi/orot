@@ -10,7 +10,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';

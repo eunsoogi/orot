@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import type { AppleNativeRequest } from '../../providers/apple/schema';
 import {
   createAppleTurnNativeModule,
@@ -90,8 +90,10 @@ test('a hand-written request never reaches the host', async () => {
 test('a Conversation turn reaches the host only through the app serializer and bridge', async () => {
   const { transport, payloads } = scriptedTransport();
   const native = createAppleTurnNativeModule(transport);
-  const previous = NativeModules.AppleFoundationModelsModule;
-  NativeModules.AppleFoundationModelsModule = native.module;
+  const restore = installNativeModule(
+    'AppleFoundationModelsModule',
+    native.module,
+  );
   try {
     // The shipping bridge reads the native module when it loads, so load it now.
     const { appleTurnServices, runAppleTurn } =
@@ -156,7 +158,7 @@ test('a Conversation turn reaches the host only through the app serializer and b
     });
     expect(native.rejected()).toEqual([]);
   } finally {
-    NativeModules.AppleFoundationModelsModule = previous;
+    restore();
   }
 });
 

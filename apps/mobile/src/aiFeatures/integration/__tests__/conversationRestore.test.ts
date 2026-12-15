@@ -1,26 +1,15 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreConversationSessionPage } from '../conversationSessionRestoration';
 import { fingerprint } from '../evidenceUtils';
-import { localData, memoryRecord } from '../featureServiceFixtures';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('reopens a saved conversation with fresh source aliases and rejects it after source deletion', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-conversation-restore-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const record = memoryRecord(1);
     await new SqlCipherAgentMemoryStorage(connection.database).append(record);
     let storage = createConversationArtifactStorage(connection.database);
@@ -55,8 +44,7 @@ test('reopens a saved conversation with fresh source aliases and rejects it afte
         },
       ],
     });
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     expect((await storage.listSessions()).items).toEqual([
       { id: 'session', updatedAt: '2026-10-05T00:00:00.000Z', version: 0 },
@@ -172,8 +160,5 @@ test('reopens a saved conversation with fresh source aliases and rejects it afte
         signal: new AbortController().signal,
       }),
     ).toBeNull();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

@@ -7,31 +7,9 @@ import { NavigationActionButton } from '../NavigationActionButton';
 import { appRadii } from '../../layout/appRadii';
 import { BottomNavigationMenu } from '../BottomNavigationMenu';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-
-  return {
-    SafeAreaInsetsContext: React.createContext(null),
-    SafeAreaView: ({
-      children,
-      edges,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      style?: object;
-      testID?: string;
-    }) =>
-      React.createElement(
-        NativeView,
-        { accessibilityHint: edges?.join(','), style, testID },
-        children,
-      ),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').edgeSafeAreaMock(),
+);
 
 const mockUseColorScheme = jest.mocked(useColorScheme);
 

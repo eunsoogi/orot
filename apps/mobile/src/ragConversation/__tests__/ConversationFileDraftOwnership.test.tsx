@@ -1,3 +1,5 @@
+import '../testSupport/mockSelectedFileAuthorization';
+import '../testSupport/mockConversationFilePicker';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   syntheticFileSelection,
@@ -11,23 +13,6 @@ import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts as ports } from '../conversationSelectedFileAuthorization';
 import * as dispatch from '../dispatchConversationFileSend';
 import { renderOwnedFileComposer } from '../testSupport/ownedFileComposer';
-
-jest.mock('../conversationFileNativeModule', () => ({
-  hasConversationFilePicker: jest.fn(() => true),
-  pickConversationFile: jest.fn(),
-  removeConversationFile: jest.fn(async () => {}),
-  invalidateConversationFileDraft: jest.fn(async () => {}),
-  consumeVerifiedConversationFile: jest.fn(async () => null),
-  conversationFileErrorCode: jest.fn(() => 'UNAVAILABLE'),
-}));
-
-jest.mock('../conversationSelectedFileAuthorization', () => ({
-  conversationSelectedFilePorts: {
-    authorization: jest.fn(),
-    grant: jest.fn(),
-    confirm: jest.fn(),
-  },
-}));
 
 // Synthetic draft only: surrounding and inner whitespace, tabs, line breaks.
 const RAW = ' \t\n합성  질문\n 중간\t3916\n ';

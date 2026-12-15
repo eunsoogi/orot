@@ -1,7 +1,10 @@
 import { toolsFor } from '../featureServiceExecution';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthOverviewTestFixture } from '../testSupport/healthOverviewTestSupport';
-import { localData, candidatesForInventory } from '../featureServiceFixtures';
+import {
+  localData,
+  candidatesForInventory,
+} from '../testSupport/featureServiceFixtures';
 import { inventory } from '../testSupport/personalEvidenceTestSupport';
 
 test('an explicit summary overview applies SQL selection lazily without embedding or unrelated memory reads', async () => {

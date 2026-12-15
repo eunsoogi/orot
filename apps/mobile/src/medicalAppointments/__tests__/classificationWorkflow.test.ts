@@ -8,7 +8,7 @@ import {
   makeProvider,
   workflowResponse,
   stringContent,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 describe('bounded Calendar classification workflow', () => {
   it('sends at most eight items per runtime call, binds remote consent, and preserves every class', async () => {

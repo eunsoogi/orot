@@ -1,7 +1,6 @@
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 
 export const sourceId = 'fixture-recording';
@@ -27,8 +26,8 @@ export function row(id: string, source: string, namespace = ['owner-a']) {
 }
 
 export async function fixture(legacy = false) {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  await runMigrations(database);
+  const { database, close } = await openMigratedMemoryDatabase();
+
   const storage = new SqlCipherAgentMemoryStorage(database);
   await storage.listRecords();
   if (legacy)

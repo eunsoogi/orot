@@ -2,7 +2,7 @@
 // questions on each surface, is plain text, and is absent when nothing applies.
 import { render, screen } from '@testing-library/react-native';
 import { syntheticDocumentVisitEvidence } from '../../medicalDocuments/testSupport/syntheticDocumentVisitEvidence';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { VisitDayQuestionsContent } from '../../routes/VisitDayQuestionsContent';
 import { EvidenceCaveats } from '../EvidenceCaveats';
 import { InlineVisitQuestionCard } from '../InlineVisitQuestionCard';

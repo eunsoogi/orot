@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -20,10 +21,6 @@ import { createConversationSummaryIntegration } from '../../aiFeatures/integrati
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 test.each([
   'admitted',

@@ -5,7 +5,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from './featureServiceFixtures';
 import { NextVisitQuestionsRoute } from '../NextVisitQuestionsRoute';
 import type { AiFeatureServiceDependencies } from '../featureServices';
 import type {

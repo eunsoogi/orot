@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appColors } from '../../layout/appColors';
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
 import { AppointmentReminderControls } from '../AppointmentReminderControls';

@@ -4,8 +4,8 @@ import {
   output,
   supported,
   unsupported,
-} from '../testing/numericCorrectionFixtures';
-import { makeProvider, selectedOption } from '../testing/workflowFixtures';
+} from '../testSupport/numericCorrectionFixtures';
+import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 test.each([true, false])(

@@ -1,81 +1,17 @@
-import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import '../testSupport/recentMemoryRouteMocks';
+import { savedMemoryCommitFixture } from '../testSupport/savedMemoryCommitFixture';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
-jest.mock('../../memory/unifiedSavedMemories', () => ({
-  ...jest.requireActual('../../memory/unifiedSavedMemories'),
-  loadUnifiedLocalMemories: jest.fn(async () => []),
-}));
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-jest.mock('../../memory/resumeStatementMemoryAfterRead', () => ({
-  resumeStatementMemoryAfterRead: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
-  deleteMedicalDocument: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../generatedReports/recentMaterialReader', () => ({
-  loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
-});
-
-import { runMigrations } from '@orot/storage';
 import { cleanup } from '@testing-library/react-native';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
-import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
-import { bindSavedMemoryDatabase } from '../../memory/savedMemoryReturn';
-import { subscribeAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 
 test.each(['append', 'tombstone', 'unchanged'] as const)(
   'a saved memory commit while another detail is open shows on Back: %s',
   async mode => {
-    const f = createHealthEvidenceTestDatabase();
-    const db = guardedNativeDatabase(f.database);
-    const storage = new SqlCipherAgentMemoryStorage(db);
-    const signal = jest.fn();
-    const stop = subscribeAgentMemoryVisibility(db, () => true, signal);
-    const read = async () => {
-      const rows = await readSavedLocalMemoryDatabase(db, () => true);
-      bindSavedMemoryDatabase(rows, () => true);
-      return rows;
-    };
-    const append = async (id: string) =>
-      storage.append({
-        id,
-        text: 'Visible ' + id,
-        vector: new Float32Array([1]),
-        tags: [],
-        entities: [],
-        importance: 0.5,
-        createdAt: 1000,
-        reinforcements: 0,
-        meta: {
-          memoryKey: id,
-          kind: 'preference',
-          provenance: { sourceIds: [], reviewState: 'user_confirmed' },
-        },
-      });
+    const fixture = savedMemoryCommitFixture();
+    const { append, f, read, signal, stop, storage } = fixture;
     try {
-      await runMigrations(db);
-      await append('review-first');
-      await append('review-other');
+      await fixture.seed();
       const load = jest
         .mocked(loadUnifiedLocalMemories)
         .mockImplementation(read);

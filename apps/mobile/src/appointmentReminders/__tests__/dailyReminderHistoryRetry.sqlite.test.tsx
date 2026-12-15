@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { AppState, DeviceEventEmitter, Text } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { ReminderGate } from '../../assistantAppearance/GatedReminderDeliveryHost';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
@@ -31,12 +31,12 @@ import {
 } from '../testSupport/dailyReminderHistoryFixture';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'when-unlocked',
+    true,
+  ),
+);
 
 jest.mock('../../appEntry/rootURLBridge', () => ({
   rootURLBridge: {

@@ -1,3 +1,5 @@
+import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -11,18 +13,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const caption = 'Synthetic owned photo caption';
 const input = () => screen.getByTestId('rag-conversation-input');

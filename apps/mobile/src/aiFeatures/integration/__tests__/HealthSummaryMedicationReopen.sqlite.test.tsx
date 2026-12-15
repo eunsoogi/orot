@@ -1,3 +1,4 @@
+import '../testSupport/mockHealthSummaryStorage';
 import { render, screen } from '@testing-library/react-native';
 import type { JsonObject } from '@orot/model-runtime';
 import { createRecordRepository, type runMigrations } from '@orot/storage';
@@ -9,15 +10,6 @@ import { HealthSummaryCard } from '../../../ragConversation/HealthSummaryCard';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 const observed = '합성 복용약';
 const registration = '합성 등록약';

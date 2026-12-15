@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { finishConversationWorkflow } from '../finishConversationWorkflow';
 import { createConversationRetentionBridge } from '../conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -13,13 +14,7 @@ jest.mock('../../../providers/diagnostics', () => ({
 const diagnostic = jest.mocked(providerDiagnostic);
 const capture = jest.mocked(captureConversationSources);
 const captured = () => ({ sources: [], mapping: new Map() });
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 function fixture(
   historyIsCurrent: () => Promise<boolean>,
   continuationFallback = false,

@@ -1,13 +1,12 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { finishRagConversation } from '../../aiFeatures/integration/finishRagConversation';
 import { ragConversationTask } from '../task';
-import { runMigrations } from '@orot/storage';
 import type {
   EvidenceSearchTool,
   EvidenceItem,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createPublicWebEvidence } from '../../aiFeatures/integration/publicWebEvidence';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { publicSearchNotice } from '../../aiFeatures/integration/defaultPublicSearch';
@@ -37,9 +36,7 @@ test.each([
 ] as const)(
   'failed research preserves local fallback across pause: $code / ranked=$ranked',
   async ({ grounded, code, ranked }) => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const requests = createConversationArtifactStorage(connection.database);
       await requests.createSession(
         'session',
@@ -208,8 +205,6 @@ test.each([
         answer: `${local.content}\n\n${publicSearchNotice('unavailable')}`,
       });
       expect(finish).toHaveBeenCalledWith(final);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

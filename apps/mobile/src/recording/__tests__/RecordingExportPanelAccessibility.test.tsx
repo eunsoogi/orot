@@ -5,7 +5,7 @@ import {
   createServices,
   original,
   source,
-} from '../recordingExportTestFixtures';
+} from '../testSupport/recordingExportTestFixtures';
 
 test('keeps accessible export descriptions visible outside their buttons', async () => {
   const initial = Dimensions.get('window');
