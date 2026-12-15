@@ -7,7 +7,7 @@ import { conversationLocalClarification } from './conversationLocalClarification
 import { createConversationDeliveryRetention } from './conversationDeliveryRetention';
 import { createConversationOpeningRetention } from './conversationOpeningRetention';
 import { notifyConversationInterruption } from '../replyNotifications/notifyConversationInterruption';
-import { completedMemorySource } from './ordinaryConversationMemoryTask';
+import { completedMemorySource } from './ordinaryConversationCompletionSource';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
 import type * as Retention from './conversationRetention';

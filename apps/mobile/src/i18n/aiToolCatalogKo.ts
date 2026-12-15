@@ -4,11 +4,9 @@ export const aiToolCatalogKo = {
   'settings.aiTools': 'AI 도구',
   'settings.aiTools.intro':
     '오롯이 대화 경로에 등록해 둔 도구예요. 이 목록은 보기 전용이에요. 실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요.',
-  // Only pending tools may be described as coming to Live (#1131 policy).
-  'settings.aiTools.liveGap':
-    '음성 통화에서는 도구 {count}개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요.',
+  // Counted from the rows being prepared for voice calls; hidden at zero.
   'settings.aiTools.livePending':
-    '이 중 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+    '도구 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.',
   'settings.aiTools.route.text': '글 대화',
   'settings.aiTools.route.live': '음성 통화',
   // Pills: a route name alone means the tool is supported there.
@@ -87,4 +85,7 @@ export const aiToolCatalogKo = {
   'settings.aiTools.tool.healthSummary.name': '건강 요약 기억',
   'settings.aiTools.tool.healthSummary.description':
     '방금 본 건강 요약을 기억으로 저장해요.',
+  'settings.aiTools.tool.visitQuestions.name': '진료 질문 기억',
+  'settings.aiTools.tool.visitQuestions.description':
+    '방금 본 진료 질문을 기억으로 저장해요.',
 } as const;

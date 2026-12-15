@@ -1,3 +1,5 @@
+import type { ConversationToolPrecondition } from './conversationToolPreconditions';
+
 /** Settings > AI tools purpose groups, in display order. */
 export const conversationToolGroups = [
   'health',
@@ -9,34 +11,14 @@ export const conversationToolGroups = [
 ] as const;
 export type ConversationToolGroup = (typeof conversationToolGroups)[number];
 
-/** Why a canonical Conversation tool is not yet registered on a Live call.
- * Each reason names the missing owner, not a weaker Voice variant. */
-export type LiveToolExclusion =
-  /** The tool requires a typed-composer prerequisite (recording selector or
-   * current-turn sidecar sentence index) that a Live call lacks. */
-  | 'composer-prerequisite'
-  /** The tool requires an Apple on-device or ChatGPT plan owner plus
-   * typed-composer prerequisites that remote Live Responses calls lack. */
-  | 'provider-or-composer-prerequisite'
-  /** A terminal local write needs an app-finalized Live user request receipt
-   * and an active Conversation request owner; native registration stays off
-   * until a verified finalized input source exists. */
-  | 'write-action-pending';
-
-/** Registered on every common Live call that carries Conversation tools. */
-type Registered = 'registered';
-/** Registered on a common-tools-v5 call only while the Conversation tab's
- * own search consent for that recipient is on. The query goes to the search
- * recipient under that consent; the Live grant covers only the results. */
-type SearchGated = 'registered-with-search-consent';
-export type LiveToolState = Registered | SearchGated | LiveToolExclusion;
-
 /** One canonical Conversation tool. Its key in a declaration set is the
  * Settings copy key (`settings.aiTools.tool.<key>.name|description`). */
 export interface ConversationToolDeclaration<Id extends string = string> {
   readonly id: Id;
   readonly kind: 'read' | 'action';
-  readonly live: LiveToolState;
+  /** Facts a request must have before this tool is offered, in the order
+   * they are checked. The shared builder reports the first missing one. */
+  readonly requires: readonly ConversationToolPrecondition[];
   readonly group: ConversationToolGroup;
 }
 
@@ -47,81 +29,130 @@ export type ConversationToolDeclarations = Readonly<
 const read = <const Id extends string>(
   id: Id,
   group: ConversationToolGroup,
-  live: LiveToolState,
-) => ({ id, kind: 'read', live, group }) as const;
+  ...requires: ConversationToolPrecondition[]
+) =>
+  ({
+    id,
+    kind: 'read',
+    requires: [
+      ...requires,
+      'read-consent',
+    ] as readonly ConversationToolPrecondition[],
+    group,
+  }) as const;
 const action = <const Id extends string>(
   id: Id,
   group: ConversationToolGroup,
-  live: LiveToolState,
-) => ({ id, kind: 'action', live, group }) as const;
+  ...requires: ConversationToolPrecondition[]
+) => ({ id, kind: 'action', requires, group }) as const;
+
+/** Every save acts on a request the app finalized from the user's words. */
+const userSave = [
+  'finalized-user-request',
+  'user-authored-request',
+] as const satisfies readonly ConversationToolPrecondition[];
 
 /**
- * The single source of the text Conversation tools (#3895): ID, kind, Live
- * state, Settings group and copy key. Each tool definition takes its ID from
- * here; the Live policy (#1131) and the Settings catalog (#3774) are derived
- * from this order. Tests pin it to the text tool builders both ways and to
- * the Live registration.
+ * The single source of the Conversation tools (#3895, #3938): ID, kind,
+ * preconditions, Settings group and copy key. Each tool definition takes its
+ * ID from here. Whether a request is offered a tool is decided only by
+ * `offerConversationTools` from these preconditions; the voice call policy
+ * (#1131) and the Settings catalog (#3774) are derived from the same result.
+ * Tests pin the declarations to the text and voice builders both ways.
  */
 export const conversationToolDeclarations = Object.freeze({
-  health: read('local-health-context', 'health', 'registered'),
-  records: read('local-personal-records', 'records', 'registered'),
-  memory: read('local-reviewed-memory', 'memory', 'registered'),
-  documents: read('local-medical-documents', 'records', 'registered'),
-  summaries: read('local-generated-artifacts', 'saved', 'registered'),
-  conversations: read('local-conversation-artifacts', 'saved', 'registered'),
-  research: read('local-research-artifacts', 'saved', 'registered'),
-  recordSource: read('artifact-personal-source', 'records', 'registered'),
-  memorySource: read('artifact-reviewed-memory-source', 'memory', 'registered'),
+  health: read('local-health-context', 'health', 'health-context-source'),
+  records: read('local-personal-records', 'records'),
+  memory: read('local-reviewed-memory', 'memory'),
+  documents: read('local-medical-documents', 'records'),
+  summaries: read('local-generated-artifacts', 'saved', 'summary-catalog'),
+  conversations: read(
+    'local-conversation-artifacts',
+    'saved',
+    'conversation-catalog',
+  ),
+  research: read('local-research-artifacts', 'saved', 'research-catalog'),
+  recordSource: read('artifact-personal-source', 'records', 'artifact-catalog'),
+  memorySource: read(
+    'artifact-reviewed-memory-source',
+    'memory',
+    'artifact-catalog',
+  ),
   recordingTranscript: read(
     'local-saved-recording-transcript',
     'records',
-    'composer-prerequisite',
+    'recording-in-request',
   ),
-  web: read('public-web-search', 'search', 'registered-with-search-consent'),
-  literature: read(
-    'europe-pmc-publication-search',
-    'search',
-    'registered-with-search-consent',
-  ),
+  web: read('public-web-search', 'search', 'search-consent'),
+  literature: read('europe-pmc-publication-search', 'search', 'search-consent'),
   ordinaryMemory: action(
     'save-ordinary-conversation-memory',
     'save',
-    'composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'ordinary-memory-to-propose',
+    'tool-calling-model',
   ),
+  // A canned shortcut prompt may still carry a past health statement.
   statedMemory: action(
     'save-past-health-history',
     'save',
-    'write-action-pending',
+    'finalized-user-request',
+    'open-ended-request',
+    'health-history-to-save',
   ),
   priorStatement: action(
     'remember-prior-user-statement',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'prior-user-statement',
+    'on-device-model',
   ),
   currentStatement: action(
     'remember-current-user-statement',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'statement-to-remember',
   ),
   answer: action(
     'remember-conversation-answer',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'answer-to-save',
   ),
   dailyReport: action(
     'remember-daily-report',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'daily-report-to-bookmark',
+    'on-device-model',
   ),
   possibilities: action(
     'remember-possibilities-report',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'possibility-report-to-bookmark',
+    'on-device-model',
   ),
   healthSummary: action(
     'remember-health-summary',
     'save',
-    'provider-or-composer-prerequisite',
+    ...userSave,
+    'open-ended-request',
+    'health-summary-to-bookmark',
+    'on-device-model',
+  ),
+  visitQuestions: action(
+    'remember-visit-questions',
+    'save',
+    ...userSave,
+    'open-ended-request',
+    'visit-questions-to-bookmark',
+    'on-device-model',
   ),
 } satisfies ConversationToolDeclarations);
 

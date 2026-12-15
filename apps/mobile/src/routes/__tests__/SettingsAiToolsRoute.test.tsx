@@ -6,7 +6,10 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { conversationToolCatalog } from '../../aiFeatures/integration/conversationToolCatalog';
+import { conversationToolPreconditions } from '../../conversationTools/conversationToolPreconditions';
 import { t } from '../../i18n';
+import { ko } from '../../i18n/ko';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
@@ -60,11 +63,13 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(screen.getByTestId('settings-ai-tools-title')).toHaveTextContent(
     'AI 도구',
   );
+  // Counts follow the rows, so removing a row elsewhere keeps this test.
+  const catalog = conversationToolCatalog();
+  const liveRows = catalog.groups.flatMap(group => group.tools);
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
-    '음성 통화에서는 도구 9개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+    `도구 ${liveRows.filter(row => row.live === 'pending').length}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.`,
   );
-  // Text-only tools carry no promise of coming to Live.
   expect(gap).not.toHaveTextContent(/아직/);
   expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
     /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
@@ -95,8 +100,8 @@ test('shows grouped, read-only tools with both route states', async () => {
   ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화에서는 쓰지 않아요\.$/);
-  // Every Live gap has its own row state: eight saves and one composer read.
+  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  // Match each spoken state to the catalog, without fixing a row count.
   const rows = screen.getAllByTestId(toolRowId);
   for (const row of rows) {
     expect(row.props.accessible).toBe(true);
@@ -105,14 +110,20 @@ test('shows grouped, read-only tools with both route states', async () => {
   const rowLabels = rows.map(row => row.props.accessibilityLabel as string);
   expect(
     rowLabels.filter(label => /음성 통화에서는 쓰지 않아요\.$/.test(label)),
-  ).toHaveLength(8);
+  ).toHaveLength(liveRows.filter(row => row.live === 'text-only').length);
   expect(
     rowLabels.filter(label => /음성 통화에서는 준비 중이에요\.$/.test(label)),
-  ).toHaveLength(1);
+  ).toHaveLength(liveRows.filter(row => row.live === 'pending').length);
   expect(
     screen.getByTestId('settings-ai-tool-recordingTranscript').props
       .accessibilityLabel,
-  ).toMatch(/음성 통화에서는 쓰지 않아요\.$/);
+  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  expect(
+    screen.getByTestId('settings-ai-tool-visitQuestions').props
+      .accessibilityLabel,
+  ).toBe(
+    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서는 준비 중이에요.',
+  );
   // Heart rate is read through the health record row, not a row of its own.
   expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();
   expect(
@@ -135,4 +146,18 @@ test('renders no internal tool identifiers', async () => {
     'europe-pmc',
   ])
     expect(page).not.toHaveTextContent(new RegExp(id));
+});
+
+test('never shows or speaks a precondition name', async () => {
+  await render(<SettingsAiToolsRoute />);
+  const page = screen.getByTestId('settings-ai-tools');
+  const spoken = screen
+    .getAllByTestId(toolRowId)
+    .map(row => String(row.props.accessibilityLabel ?? ''));
+  for (const name of Object.keys(conversationToolPreconditions)) {
+    expect(page).not.toHaveTextContent(new RegExp(name));
+    for (const label of spoken) expect(label).not.toContain(name);
+    // No state copy is keyed by a precondition either.
+    expect(Object.keys(ko)).not.toContain(`settings.aiTools.state.${name}`);
+  }
 });
