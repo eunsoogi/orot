@@ -1,13 +1,13 @@
+import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
-  coldSelectedModelIdentity,
+  coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
 } from './coldPromptDialogue';
-import { restoreConversationRequestBudget } from './restoreConversationRequestBudget';
+import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
-import { readColdPhotoBinding } from './coldPhotoBinding';
 import { restoreColdPhotoExecution } from './restoreColdPhotoExecution';
 import { readColdConversationSearch } from './coldConversationSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
@@ -17,12 +17,8 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import type { ConversationColdResumeDescriptor } from '../../storage/conversationColdResumeDescriptor';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
-import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
-import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
-import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { restoreColdConversationRegistry } from './restoreColdConversationRegistry';
 import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
 import type { ConversationArtifactSource } from '../../conversationTools/conversationArtifactSources';
@@ -34,40 +30,17 @@ import { conversationExternalEvidence } from '../../conversationTools/conversati
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { revalidateWithLocalDeletionGuard } from './deletionAwareEvidence';
+import { captureColdRagConversationState } from './coldRagConversationState';
 import {
-  assertColdRagFactoryState,
-  COLD_RAG_FACTORY_VERSION,
-  captureColdRagConversationState,
-} from './coldRagConversationState';
+  restoreColdRagInvocation,
+  type ColdRagInput,
+} from './restoreColdRagInvocation';
 /** Reconstruct only the app-owned RAG task with fresh adapters. Never call send or initial retrieval. */
-export async function restoreColdRagConversationFactory(input: {
-  descriptor: ConversationColdResumeDescriptor;
-  dependencies: RagConversationServiceDependencies;
-  observer?: RagConversationObserver;
-  signal: AbortSignal;
-  readKnownCallIds(): Promise<readonly string[]>;
-}) {
+export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const { descriptor: d, dependencies: deps, signal } = input;
-  const saved = d.reconstruction;
-  if (signal.aborted || saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
-    throw new Error('Unsupported cold conversation factory.');
-  assertColdRagFactoryState(saved);
-  const original = saved.invocation as unknown as {
-    request: string;
-    context: JsonObject;
-    initialEvidence: EvidenceBatch;
-    initialSearch: MultiAgentWorkflowOptions['initialSearch'];
-    photo: null;
-    task: { taskType: string; taskVersion: string };
-  };
-  if (!original || typeof original !== 'object' || !original.task)
-    throw new Error('Cold invocation snapshot missing.');
-  const task = restoreConversationTask(original.task, d.exactInput);
-  if (!task || original.request !== d.request)
-    throw new Error('Unsupported cold task or photo.');
-  const photo = readColdPhotoBinding(d, input.observer?.confirmPhotoResume);
+  const { saved, original, routedAnalysis, task, photo } =
+    restoreColdRagInvocation(input);
   const selected = await deps.selectedAi();
-  const expectedSelection = coldSelectedModelIdentity(selected);
   const data = await deps.loadLocalData();
   const dialogueCurrent = await createColdPromptDialogueGuard(
     saved.completion,
@@ -194,14 +167,26 @@ export async function restoreColdRagConversationFactory(input: {
         deps.deletionRevalidationStorage,
       ),
   };
-  options = restoreConversationRequestBudget(options, d.exactInput);
+  const routed = routedAnalysis
+    ? restoreColdRoutedPossibilityTask(
+        options,
+        original.context,
+        selected.option,
+        routedAnalysis,
+        registry,
+      )
+    : undefined;
+  options =
+    routed?.options ?? restoreBudget(options, d.exactInput, selected.option);
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as EvidenceBatch[],
     options,
     external,
     signal,
     registry,
+    routed?.recover,
   );
+  const expectedSelection = modelIdentity(selected, options.execution.budget);
   if (
     continuationInput(options) !== d.exactInput ||
     !(await historyIsCurrent())
@@ -218,7 +203,7 @@ export async function restoreColdRagConversationFactory(input: {
     async validateSelection(current: AbortSignal) {
       if (
         current.aborted ||
-        coldSelectedModelIdentity(await deps.selectedAi()) !==
+        modelIdentity(await deps.selectedAi(), options.execution.budget) !==
           expectedSelection ||
         current.aborted ||
         !(await historyIsCurrent())

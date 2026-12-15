@@ -1,10 +1,4 @@
-// Host SQLite coverage for the private on-device Health Record Summary when a
-// returned imported medical document joins the record topics. Synthetic data
-// and a scripted model stand-in only; no real model calls.
-//
-// With OROT_HEALTH_SUMMARY_PROFILE=1 it also prints closed stage names, model
-// call counts and host durations in milliseconds (no prompt, value or ID).
-// OROT_HEALTH_SUMMARY_MODEL_MS delays each stand-in model call.
+// Mounted synthetic SQLite tests for private Summary with imported documents.
 import { profileHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationProfile';
 import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
@@ -13,7 +7,6 @@ import {
   runHealthSummaryGeneration,
   type FinalReply,
 } from '../testSupport/healthSummaryGenerationHarness';
-
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalStorage: async () =>
     jest
@@ -22,20 +15,16 @@ jest.mock('../../../storage/secureDatabase', () => ({
       >('../testSupport/healthSummaryGenerationHarness')
       .currentHarnessRecords(),
 }));
-
 const env: Record<string, string | undefined> =
   jest.requireActual('node:process').env;
 const modelMs = Number(env.OROT_HEALTH_SUMMARY_MODEL_MS ?? 0);
-
 function sections(
   outcome: Awaited<ReturnType<typeof runHealthSummaryGeneration>>['outcome'],
 ) {
   if ('failure' in outcome) throw new Error(JSON.stringify(outcome.failure));
   return outcome.result.analysis.hypotheses;
 }
-
 const providers = ['on-device', 'remote'] as const;
-
 test.each(providers)(
   'records with a returned checkup document are generated, saved and read back (%s)',
   async provider => {
@@ -44,12 +33,13 @@ test.each(providers)(
       provider,
       withDocument: true,
       reply: selections,
+      reopen: true,
       modelMs,
     });
     const shown = sections(run.outcome);
-    // One record read, one document search, one final answer: no retry.
-    expect(run.modelCalls).toBe(3);
-    expect(run.stages.finalAttempts).toBe(1);
+    // The legacy budget splits the same evidence into three typed writers.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 4 : 6);
+    expect(run.stages.finalAttempts).toBe(provider === 'remote' ? 1 : 3);
     expect(
       run.diagnostics.filter(item => item.includes(':validation:')),
     ).toEqual([]);
@@ -65,9 +55,15 @@ test.each(providers)(
       status: 'saved',
     });
     expect(run.saved).toHaveLength(1);
+    expect(run.reopened?.id).toBe(run.saved[0]?.id);
+    expect(
+      Object.values(
+        parseSavedMedicalDocumentContext(run.reopened?.medicalDocuments)
+          ?.citations ?? {},
+      ).map(citation => citation.title),
+    ).toContain('synthetic-checkup.pdf');
   },
 );
-
 test('an exact saved summary lists whole imported documents omitted by the document limit', async () => {
   const run = await runHealthSummaryGeneration({
     provider: 'on-device',
@@ -75,7 +71,11 @@ test('an exact saved summary lists whole imported documents omitted by the docum
     extraDocuments: { count: 10 },
     reply: selections,
   });
-  expect(run.modelCalls).toBe(3);
+  expect(run.requestStages.slice(0, 3)).toEqual([
+    'lookup',
+    'lookup',
+    'readiness',
+  ]);
   expect(run.saved).toHaveLength(1);
   const saved = parseSavedMedicalDocumentContext(
     run.reopened?.medicalDocuments,
@@ -86,6 +86,9 @@ test('an exact saved summary lists whole imported documents omitted by the docum
     Object.values(saved!.citations).map(entry => entry.title),
   );
   expect(read.size).toBeGreaterThan(0);
+  // The stage chain writes each observed topic and admitted document once.
+  expect(run.stages.finalAttempts).toBe(read.size + 2);
+  expect(run.modelCalls).toBe(3 + run.stages.finalAttempts);
   const imported = [
     'synthetic-checkup.pdf',
     ...Array.from({ length: 10 }, (_, i) => `synthetic-overflow-${i}.pdf`),
@@ -110,7 +113,6 @@ test('an exact saved summary lists whole imported documents omitted by the docum
   expect(JSON.stringify(run.outcome.result.analysis.hypotheses)).not.toContain(
     wholeUnread!.documents[0]!.title,
   );
-
   const cancelled = await runHealthSummaryGeneration({
     provider: 'on-device',
     withDocument: true,
@@ -122,9 +124,8 @@ test('an exact saved summary lists whole imported documents omitted by the docum
   expect(cancelled.restored).toBeNull();
   expect(JSON.stringify(cancelled.outcome)).not.toContain('documentNotices');
 });
-
 test.each(providers)(
-  'records without documents keep the two-call source-bound path (%s)',
+  'records without documents keep the private source-bound path (%s)',
   async provider => {
     const run = await runHealthSummaryGeneration({
       provider,
@@ -133,32 +134,31 @@ test.each(providers)(
       modelMs,
     });
     expect(sections(run.outcome).length).toBeGreaterThan(0);
-    expect(run.modelCalls).toBe(2);
+    // Each route reads once and explicitly closes research. At 4096 the two
+    // observed topics require separate typed writers; both retain one answer.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 4);
     expect(run.saved).toHaveLength(1);
   },
 );
-
-test.each(providers)(
-  'one omitted citation gets one correction, then saves (%s)',
-  async provider => {
-    let attempts = 0;
-    const run = await runHealthSummaryGeneration({
-      provider,
-      withDocument: true,
-      reply: (schema, allowed) => {
-        const reply = selections(schema, allowed);
-        return attempts++ === 0
-          ? { ...reply, citations: reply.citations.slice(0, 1) }
-          : reply;
-      },
-    });
-    expect(sections(run.outcome).length).toBeGreaterThan(1);
-    expect(run.stages.finalAttempts).toBe(2);
-    expect(run.saved).toHaveLength(1);
-  },
-);
-
-test('both provider adapters show the same sections after the same calls', async () => {
+test('one omitted citation in the ordinary remote writer gets one correction', async () => {
+  let attempts = 0;
+  const run = await runHealthSummaryGeneration({
+    provider: 'remote',
+    withDocument: true,
+    reply: (schema, allowed) => {
+      const reply = selections(schema, allowed);
+      expect(reply.citations.length).toBeGreaterThan(1);
+      return attempts++ === 0
+        ? { ...reply, citations: reply.citations.slice(1) }
+        : reply;
+    },
+  });
+  expect(sections(run.outcome).length).toBeGreaterThan(1);
+  expect(run.stages.finalAttempts).toBe(2);
+  expect(attempts).toBe(2);
+  expect(run.saved).toHaveLength(1);
+});
+test('both providers show the same sections while the narrow route uses per-source writes', async () => {
   const runs = [];
   for (const provider of providers)
     runs.push(
@@ -172,9 +172,8 @@ test('both provider adapters show the same sections after the same calls', async
     sections(run.outcome).map(section => [section.title, section.summary]),
   );
   expect(shown[1]).toEqual(shown[0]);
-  expect(runs.map(run => run.modelCalls)).toEqual([3, 3]);
+  expect(runs.map(run => run.stages.finalAttempts)).toEqual([3, 1]);
 });
-
 test.each(providers)(
   'invalid replies stay hidden and unsaved (%s)',
   async provider => {
@@ -193,7 +192,7 @@ test.each(providers)(
     });
     const uncited: FinalReply = (schema, allowed) => ({
       ...selections(schema, allowed),
-      citations: selections(schema, allowed).citations.slice(0, 1),
+      citations: selections(schema, allowed).citations.slice(1),
     });
     const rewritten: FinalReply = (schema, allowed) => {
       const reply = selections(schema, allowed);
@@ -202,13 +201,19 @@ test.each(providers)(
         value.documentSummaries![id] = '공복혈당 99 mg/dL';
       return reply;
     };
-    for (const reply of [prose, uncited, rewritten]) {
+    for (const [problem, reply] of [
+      ['prose', prose],
+      ['uncited', uncited],
+      ['rewritten', rewritten],
+    ] as const) {
       const run = await runHealthSummaryGeneration({
         provider,
         withDocument: true,
         reply,
       });
-      expect('failure' in run.outcome && run.outcome.failure).toEqual({
+      if (!('failure' in run.outcome))
+        throw new Error(`Saved an invalid ${problem} response.`);
+      expect(run.outcome.failure).toEqual({
         status: 'failure',
         kind: 'validation_failed',
       });
@@ -216,7 +221,6 @@ test.each(providers)(
     }
   },
 );
-
 test.each([true, false])(
   'Apple rejects retired or unoffered sources; retired=%s',
   async retired => {
@@ -227,12 +231,11 @@ test.each([true, false])(
       requestUnavailableMemory: !retired,
       reply: selections,
     });
-    expect(run.modelCalls).toBe(retired ? 3 : 1);
+    expect(run.modelCalls).toBe(retired ? 4 : 1);
     expect(run.outcome).toHaveProperty('failure');
     expect(run.saved).toHaveLength(0);
   },
 );
-
 test('stage profile', async () => {
   if (env.OROT_HEALTH_SUMMARY_PROFILE !== '1') return;
   const samples = Number(env.OROT_HEALTH_SUMMARY_SAMPLES ?? 5);

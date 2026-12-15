@@ -3,6 +3,8 @@
 import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
 import { readEvidenceCandidates } from '../evidenceCandidates';
+import { readRankedEvidencePage } from '../rankedEvidencePages';
+import { readMedicalDocumentCoverage } from '../medicalDocumentCoverage';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -76,6 +78,85 @@ test('a query naming a whole file name admits only that document, also in the ex
         await readEvidenceCandidates(database, '자료 공복혈당'),
       ).sort(),
     ).toEqual([...spans].sort());
+  } finally {
+    close();
+  }
+});
+
+test('builds reusable SQLite title eligibility lists for ranking and period coverage', async () => {
+  const { database, close } = createHealthEvidenceTestDatabase();
+  try {
+    await runMigrations(database);
+    const files = [
+      ['61', 'trial-med-base.pdf', '2034-12-25T00:00:00Z'],
+      ['62', 'trial-med-base-recheck.pdf', '2035-03-03T00:00:00Z'],
+      ['63', 'trial-med-other.pdf', '2035-03-04T00:00:00Z'],
+    ] as const;
+    const ids: string[] = [];
+    for (const [tail, title, at] of files) {
+      const document = syntheticCheckupDocument(
+        `00000000-0000-4000-8000-0000000000${tail}`,
+        title,
+      );
+      ids.push(document.sections[0]!.id);
+      await saveSyntheticDocument(database, document, at);
+    }
+    const scope = {
+      selection: 'medical_documents' as const,
+      timeRange: {
+        fromInclusive: '2035-03-01T00:00:00Z',
+        toExclusive: '2035-04-01T00:00:00Z',
+      },
+    };
+    const plans: string[][] = [];
+    const executor = {
+      execute: async (
+        query: string,
+        bindings?: Parameters<typeof database.execute>[1],
+      ) => {
+        const plan = await database.execute(
+          `EXPLAIN QUERY PLAN ${query}`,
+          bindings,
+        );
+        plans.push(plan.rows.map(row => String(row.detail)));
+        return database.execute(query, bindings);
+      },
+    };
+    const named = await readRankedEvidencePage(
+      executor,
+      'evidence_span',
+      'trial-med-base-recheck.pdf',
+      { scope },
+    );
+    expect(named.records.map(entry => entry.record.id)).toEqual([ids[1]]);
+    const shared = await readRankedEvidencePage(
+      executor,
+      'evidence_span',
+      'trial',
+      { scope },
+    );
+    expect(shared.records).toEqual([]);
+    const inRange = await readMedicalDocumentCoverage(executor, {
+      query: 'trial-med-base-recheck.pdf',
+      scope,
+      documentCount: files.length,
+      admitted: named.records,
+    });
+    expect(inRange.notes).toEqual([]);
+    const outside = await readMedicalDocumentCoverage(executor, {
+      query: 'trial-med-base.pdf',
+      scope,
+      documentCount: files.length,
+      admitted: [],
+    });
+    expect(outside.notes).toEqual([
+      '검사일이 요청한 기간 밖인 관련 의료 문서 1건은 반영하지 않았어요.',
+    ]);
+    expect(plans).toHaveLength(4);
+    for (const plan of plans)
+      expect(plan).toEqual(
+        expect.arrayContaining([expect.stringMatching(/LIST SUBQUERY/)]),
+      );
   } finally {
     close();
   }

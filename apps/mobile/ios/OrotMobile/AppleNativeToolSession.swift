@@ -108,7 +108,17 @@ import Foundation
                 try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
             }
             if #available(iOS 26.4, macOS 26.4, *) {
-                await AppleNativeToolTrace.context(prompt: prompt, instructions: instructions, tools: tools, schema: schema)
+                let localWindow = request["modelRoute"] as? String == "private-cloud-compute"
+                    ? nil : request["analysisContextWindow"] as? Int
+                let callbackRoom = try await AppleNativeToolTrace.context(
+                    prompt: prompt, instructions: instructions, tools: tools, schema: schema,
+                    analysisWindow: localWindow, outputLimit: request["maxOutputTokens"] as? Int,
+                )
+                if let callbackRoom {
+                    guard generation.bindAnalysisCallbackCheck({ text in
+                        try await AppleNativeToolTrace.requireCallbackFit(text, room: callbackRoom)
+                    }) else { throw CancellationError() }
+                }
             }
             var finalText: String?
             if let snapshot {

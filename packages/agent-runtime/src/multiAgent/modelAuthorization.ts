@@ -1,3 +1,4 @@
+import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { executionLimit } from './executionLimits';
 import type { LanguageModelRequest } from '@orot/model-runtime';
@@ -43,6 +44,7 @@ export async function authorizeModelCall(
   execution: MultiAgentExecutionIdentity,
   consent: ExecutionConsentPort,
   signal: AbortSignal,
+  contextWindowTokens?: number,
 ): Promise<ModelAuthorizationResult> {
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
   const payload = snapshot(request);
@@ -50,6 +52,13 @@ export async function authorizeModelCall(
   if (!payload || !identity) {
     return { status: 'unavailable', errorCode: 'invalid_request' };
   }
+  // Analysis capacity applies even when timing and tool-call limits are unbounded.
+  if (
+    execution.budget.contextProfile === 'analysis_8k' &&
+    nativeAnalysisWindow(execution, contextWindowTokens) === undefined &&
+    !fitsAnalysisContext(request, contextWindowTokens, execution.budget.contextWindowTokens)
+  )
+    return { status: 'budget_exceeded' };
   // A local size limit is not an account/provider configuration failure. Reject before consent or dispatch.
   const limit =
     execution.budget.maxModelRequestBytes === undefined

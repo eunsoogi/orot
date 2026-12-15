@@ -2,17 +2,13 @@
 
 const { buildSyntheticClarificationResponse } = require('./clarification-response.cjs');
 
-const { parsedToolResult, evidenceFromRequest } = require('./request-evidence.cjs');
-
-function appointmentContextFromRequest(request) {
-  const prefix = 'Appointment and user context: ';
-  const content = request.messages.find(
-    (message) => message.role === 'user' && message.content?.includes(prefix),
-  )?.content;
-  const contextLine = content?.split('\n').find((line) => line.startsWith(prefix));
-  if (!contextLine) throw new Error('The model request omitted the appointment context.');
-  return JSON.parse(contextLine.slice(prefix.length));
-}
+const {
+  parsedToolResult,
+  evidenceFromRequest,
+  appointmentContextFromRequest,
+  isFinalizationRequest,
+  resolveFinalizedEvidence,
+} = require('./request-evidence.cjs');
 
 // Both full-batch and reference-only tool results preserve search coverage.
 function searchedKinds(request) {
@@ -104,12 +100,14 @@ function responseFor(testCase, evidenceItems) {
       status: 'suggestions',
       questions: [
         {
+          kind: 'confirmed_fact',
           questionText: '다음 진료 2030-05-09에 수면 기록을 함께 살펴볼까요?',
           rationale: '합성 메모리와 수면 기록을 진료에서 확인할 수 있어요.',
           priority: 'routine',
           evidenceIds: [appointment.evidenceId, memory.evidenceId],
         },
         {
+          kind: 'confirmed_fact',
           // The app validator matches source unit labels exactly; preserve them in the synthetic answer.
           questionText: '수면 기록의 7.5 hours와 450 minutes가 같은 기간을 가리키나요?',
           rationale: '두 합성 측정값이 같은 기간을 가리키는지 진료에서 확인할 수 있어요.',
@@ -117,6 +115,7 @@ function responseFor(testCase, evidenceItems) {
           evidenceIds: [sleepHours.evidenceId, minutes.evidenceId],
         },
         {
+          kind: 'confirmed_fact',
           questionText: '수면 기록에서 진료 때 확인할 내용을 정리할까요?',
           rationale: '검토된 합성 메모리의 관심 내용을 준비할 수 있어요.',
           priority: 'important',
@@ -133,6 +132,7 @@ function createScriptedProvider(testCase) {
   let calls = 0;
   const providerTurns = [];
   const providerInputs = [];
+  let finalizedEvidenceIds;
   const provider = {
     kind: 'language-model',
     id: 'orot-synthetic-evaluation-adapter',
@@ -154,11 +154,13 @@ function createScriptedProvider(testCase) {
       const kinds = searchedKinds(request);
       const toolResults = toolResultSummary(request);
       const offeredTools = (request.tools ?? []).map((tool) => tool.name);
-      const nextSource = !kinds.has('personal_record')
-        ? 'personal_record'
-        : testCase.expected.resultMode === 'suggestions' && !kinds.has('reviewed_memory')
-          ? 'reviewed_memory'
-          : undefined;
+      const nextSource = finalizedEvidenceIds
+        ? undefined
+        : !kinds.has('personal_record')
+          ? 'personal_record'
+          : testCase.expected.resultMode === 'suggestions' && !kinds.has('reviewed_memory')
+            ? 'reviewed_memory'
+            : undefined;
       if (nextSource) {
         const name =
           nextSource === 'personal_record'
@@ -178,7 +180,27 @@ function createScriptedProvider(testCase) {
           },
         };
       }
-      const items = evidenceFromRequest(request);
+      if (isFinalizationRequest(request)) {
+        if (finalizedEvidenceIds) throw new Error('The finalization decision was repeated.');
+        finalizedEvidenceIds = [
+          ...new Set(evidenceFromRequest(request).map((item) => item.evidenceId)),
+        ];
+        providerTurns.push(JSON.stringify({ requestedTool: 'finalization-decision' }));
+        return {
+          ok: true,
+          value: {
+            text: JSON.stringify({ decision: 'ready_to_finalize' }),
+            toolCalls: [],
+            finishReason: 'complete',
+          },
+        };
+      }
+      const items = finalizedEvidenceIds
+        ? resolveFinalizedEvidence(request, finalizedEvidenceIds)
+        : evidenceFromRequest(request);
+      if (finalizedEvidenceIds && (request.tools?.length || kinds.size)) {
+        throw new Error('The final response must not replay the completed research.');
+      }
       providerTurns.push(
         JSON.stringify({
           requestedTool: 'final-answer',

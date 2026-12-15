@@ -41,6 +41,7 @@ export function serializeAppleRecapRequest(
 
 export function serializeAppleRequest(
   request: LanguageModelRequest,
+  analysisContextWindow?: number,
 ): AppleNativeRequest {
   const instructions = [safetyInstructions];
   const conversation: string[] = [];
@@ -125,6 +126,7 @@ export function serializeAppleRequest(
           ? 'structured'
           : 'text';
   return {
+    ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
     instructions: instructions.join('\n\n'),
     ...(nativeToolInstructions === undefined ? {} : { nativeToolInstructions }),
     prompt: conversation.join('\n'),

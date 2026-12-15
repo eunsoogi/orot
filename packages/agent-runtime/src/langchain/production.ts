@@ -26,6 +26,7 @@ export async function invokeProductionRequest(
   onOwnedNativeText?: (
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
+  analysisContextWindow?: number,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
   const observed: LanguageModelProvider = {
@@ -34,7 +35,10 @@ export async function invokeProductionRequest(
       wire = restoreEmptyCollections(request, wire);
       assertSameRequest(request, wire);
       wire = restoreApprovedPlainTextIdentity(request, wire);
-      const result = await provider.generate(wire, options);
+      const result = await provider.generate(wire, {
+        ...options,
+        ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
+      });
       if (result.ok) response = result.value;
       return result;
     },
@@ -44,7 +48,10 @@ export async function invokeProductionRequest(
             wire = restoreEmptyCollections(request, wire);
             assertSameRequest(request, wire);
             wire = restoreApprovedPlainTextIdentity(request, wire);
-            const iterator = provider.stream!(wire, options)[Symbol.asyncIterator]();
+            const iterator = provider.stream!(wire, {
+              ...options,
+              ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
+            })[Symbol.asyncIterator]();
             const stop = () => {
               try {
                 if (iterator.return) {

@@ -57,7 +57,13 @@ export function liveModelSteering<TResult>(
       const prepared = await observeUntilAbort(prepare(signal, payload), signal);
       if (prepared.kind !== 'value' || prepared.value !== 'ready') return;
     }
-    const grant = await authorizeModelCall(payload, context.options.execution, consent, signal);
+    const grant = await authorizeModelCall(
+      payload,
+      context.options.execution,
+      consent,
+      signal,
+      provider.capabilities.contextWindowTokens,
+    );
     if (
       !active ||
       context.signal.aborted ||
