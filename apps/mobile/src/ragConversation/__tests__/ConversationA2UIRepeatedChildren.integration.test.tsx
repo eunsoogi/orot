@@ -1,3 +1,5 @@
+import { Text, View } from 'react-native';
+import { expectExactAnswerBody } from '../testSupport/expectExactAnswerBody';
 import { render, screen, within } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
@@ -191,7 +193,7 @@ test.each([
       );
       if (!accepts) {
         expect(presentation).toBeUndefined();
-        expect(frameBody.getByText(answer)).toBeTruthy();
+        expectExactAnswerBody(answer);
       } else {
         expect(presentation?.component).toBe(component);
         for (const paragraph of paragraphs)
@@ -212,5 +214,27 @@ test.each([
     } finally {
       sessions.dispose();
     }
+  },
+);
+
+test.each(['text-root', 'nested-text'] as const)(
+  'checks verbatim fallback prose in the %s answer shape',
+  async shape => {
+    const answer = 'Synthetic first line.\nSynthetic second line.';
+    const id = 'rag-conversation-answer-body';
+    await render(
+      shape === 'text-root' ? (
+        <Text testID={id}>{answer}</Text>
+      ) : (
+        <View testID={id}>
+          <Text>{answer}</Text>
+        </View>
+      ),
+    );
+    expectExactAnswerBody(answer);
+    expect(() => expectExactAnswerBody(answer.replace('\n', ' '))).toThrow();
+    expect(() =>
+      expectExactAnswerBody(answer.split('\n').reverse().join('\n')),
+    ).toThrow();
   },
 );
