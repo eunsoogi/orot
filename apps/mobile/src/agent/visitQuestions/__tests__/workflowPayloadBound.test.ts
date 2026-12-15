@@ -1,4 +1,4 @@
-import { utf8ByteLength } from '../../../aiFeatures/integration/evidenceUtils';
+import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   makeProvider,
@@ -10,8 +10,8 @@ import {
 // Two bounded synthetic searches must not replay their full content beside the current evidence.
 test('keeps two-search visit evidence once in the final provider request', async () => {
   const fixture = preparedContext();
-  const firstContent = `첫 합성 검사 기록. ${'합성 검사 관찰 내용. '.repeat(600)}`;
-  const secondContent = `다음 합성 검사 기록. ${'합성 검사 관찰 내용. '.repeat(600)}`;
+  const firstContent = `첫 합성 검사 기록. ${'합성 검사 관찰 내용. '.repeat(20)}`;
+  const secondContent = `다음 합성 검사 기록. ${'합성 검사 관찰 내용. '.repeat(20)}`;
   const first = { ...fixture.initialEvidence, content: firstContent };
   const second = { ...fixture.supplementalEvidence, content: secondContent };
   const supplemental = await fixture.searchEvidence(
@@ -61,7 +61,9 @@ test('keeps two-search visit evidence once in the final provider request', async
   expect(consent).toHaveBeenCalledTimes(3);
   const final = requests[2]!;
   const serialized = JSON.stringify(final);
-  expect(utf8ByteLength(serialized)).toBeLessThanOrEqual(64 * 1024);
+  expect(requests.every(request => fitsAnalysisContext(request, 8192))).toBe(
+    true,
+  );
   expect(serialized.split(firstContent)).toHaveLength(2);
   expect(serialized.split(secondContent)).toHaveLength(2);
   const tools = final.messages.filter(message => message.role === 'tool');

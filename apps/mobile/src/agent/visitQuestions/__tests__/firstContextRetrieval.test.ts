@@ -88,24 +88,19 @@ test('delivers scoped first-lookup guidance and accepts one lookup followed by a
   );
   expect(f.confirmConsent).toHaveBeenCalledTimes(2);
   expect(f.original.searchEvidence).not.toHaveBeenCalled();
-  // This provider advertises no context limit and keeps the original prompt.
+  // Compaction must preserve the first read's scope, detail and uncertainty guidance.
   const prompt = JSON.stringify(f.requests[0]);
   expect(prompt).toContain(
     'choose the topics relevant to the visit together in one call',
   );
   expect(prompt).toContain(
-    'comparing changes across weeks, request detail=weekly in that same call',
+    'use detail=weekly in that call for weekly comparisons',
   );
+  expect(prompt).toContain('Keep focused scope narrow');
   expect(prompt).toContain(
-    'Do not expand a focused request to unrelated topics or a longer period',
+    'follow only material coverage gaps or conflicts, never reconfirm',
   );
-  expect(prompt).toContain(
-    'Inspect the returned evidence, coverage gaps, truncation and conflicts.',
-  );
-  expect(prompt).toContain(
-    'without another lookup merely to reconfirm the same context',
-  );
-  expect(prompt).toContain('never treat a gap or a partial sample as absence.');
+  expect(prompt).toContain('Unknown is not absence or zero');
   if (f.result.status === 'ready')
     expect(f.result.questions[0]?.citations).toEqual([
       f.original.supplementalEvidence,
