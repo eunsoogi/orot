@@ -16,6 +16,7 @@ enum MedicalDocumentPhotoThumbnail {
         let width: Int
         let height: Int
         let file: MedicalDocumentThumbnailFileHold
+        var fitsPage = false
     }
 
     /// Worker-safe, read-only policy check for an existing protected compartment/file.
@@ -41,6 +42,31 @@ enum MedicalDocumentPhotoThumbnail {
         current: () -> Bool,
         protected: (URL) -> Bool = hasDeviceProtection,
     ) -> Result? {
+        readOriginal(root: root, sourceID: sourceID, expectedHash: expectedHash, current: current, protected: protected) {
+            bytes, fileExtension, hold in
+            switch fileExtension {
+            case "pdf", "txt":
+                guard let image = MedicalDocumentFileRaster.thumbnail(bytes, fileExtension: fileExtension, side: maximumSide)
+                else { return nil }
+                guard var rendered = encode(image, file: hold) else { return nil }
+                rendered.fitsPage = true
+                return rendered
+            default:
+                return resize(bytes, fileExtension: fileExtension, file: hold)
+            }
+        }
+    }
+
+    /// Use one protected file-incarnation gate for raster and full viewer.
+    /// Both conversions stay native; no path or original bytes cross React.
+    static func readOriginal<Value>(
+        root: URL,
+        sourceID: String,
+        expectedHash: String,
+        current: () -> Bool,
+        protected: (URL) -> Bool = hasDeviceProtection,
+        consume: (Data, String, MedicalDocumentThumbnailFileHold) -> Value?,
+    ) -> Value? {
         let hash = expectedHash.utf8
         guard hash.count == 71, expectedHash.hasPrefix("sha256:"),
               hash.dropFirst(7).allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) }),
@@ -50,6 +76,12 @@ enum MedicalDocumentPhotoThumbnail {
               let before = stamp(path, type: S_IFREG),
               before.st_nlink == 1, before.st_size > 0, before.st_size <= maximumInputBytes
         else { return nil }
+        let directory = open(root.path, O_EVTONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard directory >= 0 else { return nil }
+        defer { _ = close(directory) }
+        var openedRoot = stat()
+        guard fstat(directory, &openedRoot) == 0, sameFile(rootStamp, openedRoot, directory: true), current()
+        else { return nil }
         let fd = open(path.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -57,18 +89,18 @@ enum MedicalDocumentPhotoThumbnail {
         var opened = stat()
         guard fstat(fd, &opened) == 0, sameFile(before, opened), current() else { return nil }
         let exact = opened
-        guard let hold = MedicalDocumentThumbnailFileHold(descriptor: fd, verify: {
+        guard let hold = MedicalDocumentThumbnailFileHold(descriptor: fd, parent: directory, verify: {
             guard let finalPath = original(root: root, sourceID: sourceID), finalPath == path,
                   let finalFile = stamp(path, type: S_IFREG), sameFile(exact, finalFile),
                   let finalRoot = stamp(root, type: S_IFDIR)
             else { return false }
             return sameFile(rootStamp, finalRoot, directory: true)
-        }), let bytes = try? file.read(upToCount: maximumInputBytes + 1), bytes.count == opened.st_size,
+        }), current(), let bytes = try? file.read(upToCount: maximumInputBytes + 1), bytes.count == opened.st_size,
         MedicalDocumentFileStore.contentHash(bytes) == expectedHash, current(),
-        let thumbnail = resize(bytes, fileExtension: path.pathExtension, file: hold),
+        let value = consume(bytes, path.pathExtension, hold),
         protected(root), protected(path), hold.current(), current()
         else { return nil }
-        return thumbnail
+        return value
     }
 
     private static func original(root: URL, sourceID: String) -> URL? {
@@ -81,7 +113,7 @@ enum MedicalDocumentPhotoThumbnail {
                 guard errno == ENOENT else { return nil }
                 continue
             }
-            guard match == nil, ext != "pdf", ext != "txt", (info.st_mode & S_IFMT) == S_IFREG
+            guard match == nil, (info.st_mode & S_IFMT) == S_IFREG
             else { return nil }
             match = url
         }
@@ -117,6 +149,10 @@ enum MedicalDocumentPhotoThumbnail {
               ] as CFDictionary),
               (1 ... maximumSide).contains(scaled.width), (1 ... maximumSide).contains(scaled.height)
         else { return nil }
+        return encode(scaled, file: file)
+    }
+
+    private static func encode(_ scaled: CGImage, file: MedicalDocumentThumbnailFileHold) -> Result? {
         let output = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil)
         else { return nil }

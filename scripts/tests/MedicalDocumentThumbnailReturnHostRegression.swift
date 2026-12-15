@@ -4,18 +4,15 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Host for the shipping MedicalDocumentThumbnailView lifecycle. The runner
-/// splices the real Source, source, didMoveToWindow, retire and evaluate members
-/// into Host and compiles the real decoder, the file hold and
-/// MedicalDocumentThumbnailReturnHostDoubles.swift beside them.
-/// Synthetic JPG, PNG and PDF originals only. The view lifecycle is format
-/// agnostic; HEVC decoding is not available on every host, so HEIC is not used.
+/// The runner splices shipping lifecycle members and compiles the real protected decoder.
 @MainActor final class Host: ViewBase {
     var window: UIWindow?
     var onScreen = true
     var allowRead = true
     private var parked = false
     let view = ImageView()
+    let viewer = MedicalDocumentRetainedViewer()
+    var onPreviewState: (([String: Bool]) -> Void)?
     private var selected: Source?
     private var retiredThrough: UInt64 = 0
     private weak var owningWindow: UIWindow?
@@ -26,7 +23,7 @@ import UniformTypeIdentifiers
     private var demand: MedicalDocumentThumbnailReadPort.Fence?
     private var attempted = false
     private var displayed: MedicalDocumentThumbnailFileHold?
-    private func observeWindow() {}
+    private func observeWindow(_: UIWindow) {}
     private func observeViewport() {}
     private func visible() -> Bool {
         window != nil && onScreen
@@ -63,6 +60,18 @@ func synthetic(_ type: UTType, shade: CGFloat) -> Data {
     return Original(id: id, ext: ext, hash: MedicalDocumentFileStore.contentHash(bytes))
 }
 
+func syntheticPDF() -> Data {
+    let bytes = NSMutableData()
+    var page = CGRect(x: 0, y: 0, width: 200, height: 320)
+    let consumer = CGDataConsumer(data: bytes as CFMutableData)!
+    let writer = CGContext(consumer, mediaBox: &page, nil)!
+    writer.beginPDFPage(nil)
+    writer.setFillColor(CGColor(gray: 0.4, alpha: 1))
+    writer.fill(CGRect(x: 10, y: 15, width: 180, height: 100))
+    writer.endPDFPage()
+    writer.closePDF()
+    return bytes as Data
+}
 func newID() -> String {
     UUID().uuidString.lowercased()
 }
@@ -125,7 +134,33 @@ func newID() -> String {
         let pdfDecoded = MedicalDocumentPhotoThumbnail.decode(
             root: root, sourceID: pdf.id, expectedHash: pdf.hash, current: { true }, protected: { _ in true },
         )
-        check("pdf-baseline", pdfDecoded == nil, "pdf stays a file icon")
+        check("invalid-pdf", pdfDecoded == nil, "malformed PDF stays a file icon")
+
+        let pdfBytes = syntheticPDF()
+        let actualPDF = write(newID(), "pdf", pdfBytes)
+        let viewer = MedicalDocumentPhotoThumbnail.readOriginal(
+            root: root, sourceID: actualPDF.id, expectedHash: actualPDF.hash,
+            current: { true }, protected: { _ in true },
+        ) { bytes, format, file in
+            MedicalDocumentViewerOriginal(bytes: bytes, fileExtension: format, file: file)
+        }
+        if case let .pdf(opened)? = viewer?.content {
+            check("viewer-original", opened == pdfBytes, "exact retained PDF bytes")
+        } else { check("viewer-original", false, "missing PDF") }
+        let document = await shown(actualPDF)
+        check("pdf-first-page", document.view.image != nil && document.view.contentMode == .scaleAspectFit,
+              "first-page raster is displayed without cropping")
+        let textFile = write(newID(), "txt", Data("Synthetic original text".utf8))
+        let textTile = await shown(textFile)
+        check("text-preview", textTile.view.image != nil, "native raster of UTF-8, not OCR")
+        UIApplication.shared.isProtectedDataAvailable = false
+        let noRead = write(newID(), "pdf", syntheticPDF())
+        let locked = await shown(noRead)
+        check("locked-first-read", locked.view.image == nil && reads(noRead.id) == 0, "no protected read starts")
+        check("lock-keeps-preview", document.view.image != nil && reads(actualPDF.id) == 1, "already shown pixels stay")
+        UIApplication.shared.isProtectedDataAvailable = true
+        await roundTrip(locked)
+        check("unlock-retries-read", locked.view.image != nil && reads(noRead.id) == 1, "fresh exact read after unlock")
 
         for (ext, type) in [("jpg", UTType.jpeg), ("png", UTType.png)] {
             let file = write(newID(), ext, synthetic(type, shade: 0.2))
@@ -138,8 +173,9 @@ func newID() -> String {
             }
             check("\(ext)-repeated-returns", host.view.image != nil && reads(file.id) == 1, "reads \(reads(file.id))")
         }
-
-        // Back before the first read finishes: that read stops, the same row reads again.
+        await verifySceneThumbnailRegression(document, actualPDF)
+        await verifyViewerRouteRetirement()
+        verifyFrozenProjection()
         let pending = write(newID(), "jpg", synthetic(.jpeg, shade: 0.3))
         MedicalDocumentThumbnailReadPort.hold = true
         let early = Host()
@@ -154,8 +190,6 @@ func newID() -> String {
         early.move(to: screen)
         await settle(early)
         check("pending-read-return", early.view.image != nil && reads(pending.id) == 2, "reads \(reads(pending.id))")
-
-        // A changed original retires the shown owner; only a new row identity repaints it.
         var changed = write(newID(), "jpg", synthetic(.jpeg, shade: 0.4))
         let edited = await shown(changed)
         edited.move(to: nil)
@@ -167,8 +201,6 @@ func newID() -> String {
         _ = select(edited, changed)
         await settle(edited)
         check("changed-file-refreshes", edited.view.image != nil && reads(changed.id) == 2, "reads \(reads(changed.id))")
-
-        // A deleted original never returns, even with the same owner.
         let deleted = write(newID(), "jpg", synthetic(.jpeg, shade: 0.5))
         let removed = await shown(deleted)
         removed.move(to: nil)
@@ -177,8 +209,6 @@ func newID() -> String {
         removed.move(to: screen)
         await settle(removed)
         check("deleted-file", removed.view.image == nil && reads(deleted.id) == 1, "reads \(reads(deleted.id))")
-
-        // An owner switch replaces the row; the previous owner cannot be revived.
         let previous = write(newID(), "jpg", synthetic(.jpeg, shade: 0.6))
         let next = write(newID(), "png", synthetic(.png, shade: 0.7))
         let switched = Host()
@@ -197,23 +227,19 @@ func newID() -> String {
         _ = select(switched, previous, owner: oldOwner)
         await settle(switched)
         check("owner-switch-stale", switched.view.image == nil && reads(previous.id) == 1, "reads \(reads(previous.id))")
-
-        // A different window is a replacement, not a return.
         let moved = write(newID(), "jpg", synthetic(.jpeg, shade: 0.8))
         let replaced = await shown(moved)
         replaced.move(to: nil)
         replaced.move(to: UIWindow())
         await settle(replaced)
         check("window-replaced", replaced.view.image == nil && reads(moved.id) == 1, "reads \(reads(moved.id))")
-
-        // A whole original folder replaced at the same path while the detail
-        // is open: the file watch sees nothing, so Back must re-prove the file.
         let rebound = write(newID(), "jpg", synthetic(.jpeg, shade: 0.1))
         let folder = await shown(rebound)
         folder.move(to: nil)
         try! FileManager.default.moveItem(at: root, to: root.appendingPathExtension("old"))
         try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         _ = write(rebound.id, "jpg", synthetic(.jpeg, shade: 0.95))
+        await waitUntil { folder.view.image == nil }
         folder.move(to: screen)
         await settle(folder)
         check("folder-replaced", folder.view.image == nil && reads(rebound.id) == 1, "reads \(reads(rebound.id))")
