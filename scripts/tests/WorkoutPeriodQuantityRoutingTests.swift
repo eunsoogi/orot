@@ -40,9 +40,9 @@ final class WorkoutPeriodQuantityRoutingTests: XCTestCase {
         let early = UUID()
         let series = UUID()
 
-        // One admitted quantity on the first day, none on the middle day and
-        // three on the last. Neither the clipped edges nor a second link add weight.
         func period(_ earlyValue: Double?) -> Accumulator.Outcome {
+            // One optional quantity on the first day, none on the middle day and
+            // three on the last. Neither clipped edges nor a second link add weight.
             var links = Accumulator.Associations()
             if earlyValue != nil {
                 XCTAssertEqual(links.link(early, count: 2, source: "watch", window: first), .series)
