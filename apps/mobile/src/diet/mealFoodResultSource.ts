@@ -8,8 +8,8 @@ export function sourceDetail(result: MealFoodSearchResult) {
       result.food.dataVersion,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(' ');
   }
   const source = result.food.estimatedBy;
-  return source ? `${source.recipient} · ${source.model}` : undefined;
+  return source ? `${source.recipient} ${source.model}` : undefined;
 }

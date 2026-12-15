@@ -11,7 +11,7 @@ import {
 } from '../mealMenuRecognitionConsent';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { DietProviders, dietScreenFixture } from './dietScreenSupport';
-import { hashOf } from './dietTestSupport';
+import { hashOf, storedResult } from './dietTestSupport';
 import {
   cleanJpeg,
   fakePhotoInput,
@@ -36,6 +36,18 @@ export function cloudPreview(id: string) {
     revision: 'cloud:' + id,
     jpeg: cleanJpeg(id.charCodeAt(0)),
   };
+}
+
+/** A synthetic Photos bridge that makes staged originals readable by the fake file store. */
+export function availableDayPhoto(
+  store: (id: string) => void,
+  id: string,
+  revision: string | null,
+) {
+  if (!revision) return cloudPreview(id);
+  const original = storedResult(id, null);
+  store(original.id);
+  return original;
 }
 
 export async function renderDayClassification(options?: {

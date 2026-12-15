@@ -183,7 +183,7 @@ test('unread in-period and date-unknown documents beyond the search limit are re
     },
   ];
   const { savedContext, firstNotices, reopenedNotices } =
-    await runManyDocuments(seeds, 'checkup-05.pdf · 검사일 2026-10-04 · 1쪽');
+    await runManyDocuments(seeds, 'checkup-05.pdf 검사일 2026-10-04 1쪽');
   expect(Object.keys(savedContext?.citations ?? {})).toHaveLength(4);
   expect(savedContext?.notices).toEqual([
     {
@@ -214,10 +214,7 @@ test('unread documents beyond the limit stay separate from out-of-period documen
     })),
   ];
   const { savedContext, firstNotices, reopenedNotices } =
-    await runManyDocuments(
-      seeds,
-      'checkup-oct-6.pdf · 검사일 2026-10-04 · 1쪽',
-    );
+    await runManyDocuments(seeds, 'checkup-oct-6.pdf 검사일 2026-10-04 1쪽');
   expect(Object.keys(savedContext?.citations ?? {})).toHaveLength(4);
   expect(savedContext?.notices).toEqual([
     {

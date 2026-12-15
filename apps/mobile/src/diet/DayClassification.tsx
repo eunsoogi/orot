@@ -28,22 +28,15 @@ export function DayClassification({ day, actions, disabled }: Props) {
 
   const baseLabel =
     day === localDateKey() ? t('diet.day.today') : t('diet.day.chosenDate');
+  const showSheet = phase === 'consent' || flow.sheetOpen;
+  const outcome =
+    !running && !saving && !showSheet ? message || undefined : undefined;
+  const idleLabel = outcome ?? baseLabel;
   const buttonLabel = running
     ? t('diet.day.progressLabel', { label: baseLabel, percent })
     : saving
       ? t('diet.day.saving')
-      : baseLabel;
-  const showSheet = phase === 'consent' || flow.sheetOpen;
-  const canReview =
-    !running && !saving && !showSheet && flow.candidateCount > 0;
-  const reviewLabel = t('diet.day.reviewCandidates', {
-    count: flow.candidateCount,
-  });
-  const outcome =
-    !running && !saving && !showSheet
-      ? [canReview ? reviewLabel : '', message].filter(Boolean).join(' · ') ||
-        undefined
-      : undefined;
+      : idleLabel;
   const openModel =
     inlineKind === 'model' ||
     (inlineKind === 'error' &&
@@ -52,9 +45,8 @@ export function DayClassification({ day, actions, disabled }: Props) {
     outcome && scan?.access === 'limited' && inlineKind !== 'denied',
   );
   const rescan = inlineKind === 'noFresh';
-  const hint = canReview
-    ? undefined
-    : inlineKind === 'denied'
+  const hint =
+    inlineKind === 'denied'
       ? t('diet.openSettings')
       : openModel
         ? t('diet.day.openModel')
@@ -78,7 +70,6 @@ export function DayClassification({ day, actions, disabled }: Props) {
         pressableWhileBusy={running}
         disabled={!running && disabled}
         title={buttonLabel}
-        summary={outcome}
         accessibilityLabel={running ? t('diet.day.cancelActive') : undefined}
         accessibilityHint={running ? undefined : hint}
         accessibilityValue={
@@ -89,7 +80,6 @@ export function DayClassification({ day, actions, disabled }: Props) {
         onPress={() => {
           if (running) return flow.cancel();
           if (disabled || saving || showSheet) return;
-          if (canReview) return flow.review();
           if (inlineKind === 'denied') {
             flow.closeSheet();
             return Linking.openSettings();

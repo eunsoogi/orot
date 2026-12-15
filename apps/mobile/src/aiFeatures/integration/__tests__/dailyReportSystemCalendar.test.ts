@@ -95,7 +95,7 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
     );
     expect(
       result.report.supportedContext.some(item =>
-        item.text.includes('진료·건강 관련 단어'),
+        item.text.includes('진료나 건강 관련 단어'),
       ),
     ).toBe(true);
     const raw = JSON.stringify(

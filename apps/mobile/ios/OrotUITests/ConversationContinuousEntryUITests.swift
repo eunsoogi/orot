@@ -115,7 +115,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(question.frame.maxY, receiptSample.frame.minY)
         XCTAssertLessThanOrEqual(receiptSample.frame.maxY, answer.frame.minY)
         XCTAssertLessThanOrEqual(answer.frame.maxY, timestampSample.frame.minY)
-        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) · 보냄", accessibleText: "질문 제출 시각 \(user) · 보냄 \(user)", ocrAlternative: "\(user) • 보냄", attachmentName: "\(phase)-user-timestamp", testCase: self)
+        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) 보냄", accessibleText: "질문 제출 시각 \(user) 보냄 \(user)", ocrAlternative: nil, attachmentName: "\(phase)-user-timestamp", testCase: self)
         try RenderedTextUITestConditions.verify(timestampSample, equals: assistant, accessibleText: assistant, attachmentName: "\(phase)-assistant-timestamp", testCase: self)
     }
 

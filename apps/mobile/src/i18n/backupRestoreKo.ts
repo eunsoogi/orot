@@ -11,7 +11,7 @@ export const backupRestoreKo = {
   'restore.found.title': '오롯 백업을 찾았어요',
   'restore.found.body':
     '백업에서 기록, 상담 녹음, 가져온 의료 문서, 식단 사진을 되찾을 수 있어요.',
-  'restore.found.summary': '{device} · {time} · {size}',
+  'restore.found.summary': '{device}, {time}, {size}',
   'restore.found.restore': '이 백업으로 복원',
   'restore.found.startFresh': '복원하지 않고 새로 시작',
   'restore.checkFailed.title': 'iCloud 백업을 확인하지 못했어요',
@@ -61,7 +61,7 @@ export const backupRestoreKo = {
   'restore.success.start': '시작하기',
   'restore.failed.title': '복원하지 못했어요',
   'restore.failed.body':
-    '이 iPhone의 기록은 바뀌지 않았어요. 잠시 뒤 다시 시도해 주세요. · 오류 코드: {code}',
+    '이 iPhone의 기록은 바뀌지 않았어요. 잠시 뒤 다시 시도해 주세요. 오류 코드: {code}',
   'restore.failed.network':
     '네트워크 연결이 끊겨 복원을 멈췄어요. 이 iPhone의 기록은 바뀌지 않았어요.',
   'restore.failed.damaged':

@@ -33,8 +33,8 @@ async function savedRecords(
 }
 
 test.each([
-  ['2035-02-20T00:00:00+09:00', '검사일 2035-02-20 · 1쪽'],
-  [undefined, '검사일 미확인 · 1쪽'],
+  ['2035-02-20T00:00:00+09:00', '검사일 2035-02-20 1쪽'],
+  [undefined, '검사일 미확인 1쪽'],
 ])(
   'a document replaces its event-time line with the exam date and cited page (%s)',
   async (effectiveAt, leadingLine) => {

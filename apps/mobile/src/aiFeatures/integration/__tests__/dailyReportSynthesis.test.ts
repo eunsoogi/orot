@@ -181,6 +181,6 @@ test.each([
         : '2035-01-01T02:00:00Z';
   });
   const result = summarize(values);
-  expect(result[0]?.text).toContain('증가·감소로 해석하지 않았어요');
+  expect(result[0]?.text).toContain('증가나 감소로 해석하지 않았어요');
   expect(result[0]?.sourceReferences).toHaveLength(2);
 });

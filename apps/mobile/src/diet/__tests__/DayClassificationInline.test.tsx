@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking } from 'react-native';
 import {
+  availableDayPhoto,
   cloudPreview,
   deferred,
   renderDayClassification,
@@ -49,11 +50,13 @@ async function present(
 
 test('starts inline immediately when already consented and updates percentage in button', async () => {
   const f = await present({ granted: true });
+  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c', 'd'] });
-  f.native.dayPhoto = jest.fn(async (id: string) =>
-    cloudPreview(id),
+  f.native.dayPhoto = jest.fn(
+    async (id: string, _: string, revision: string | null) =>
+      availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
   const batch1 = deferred<{ status: 'text'; text: string }>();
   const batch2 = deferred<{ status: 'text'; text: string }>();
@@ -89,13 +92,13 @@ test('starts inline immediately when already consented and updates percentage in
   await act(async () => {
     batch2.resolve({ status: 'text', text: '["other"]' });
   });
-  await screen.findByText('음식 사진 1장 · 등록 검토');
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(
-    within(screen.getByTestId('diet-day-classification-button')).getByText(
-      '음식 사진 1장 · 등록 검토',
-    ),
-  ).toBeVisible();
-  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
+    f.session
+      .getState()
+      .review?.drafts[0]?.photos.map(photo => photo.assetLocalId),
+  ).toEqual(['a']);
 });
 
 test('denied access reports inline without modal and announces once', async () => {
@@ -161,13 +164,14 @@ test('the running percentage button cancels queued work and suppresses late revi
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('분류를 취소했어요.');
   expect(aborted).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/^(오늘|이날) 사진 분류$/)).toBeVisible();
+  expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
   await act(async () => {
     pending.resolve({ status: 'text', text: '["food","food","food"]' });
   });
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
+  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
 });
 
 test('zero food candidates are reported inside the existing trigger without a results browser', async () => {
@@ -182,12 +186,14 @@ test('zero food candidates are reported inside the existing trigger without a re
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('음식 사진을 찾지 못했어요.');
+  expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
   expect(
     within(screen.getByTestId('diet-day-classification-button')).getByText(
       '음식 사진을 찾지 못했어요.',
     ),
   ).toBeVisible();
   expect(screen.queryByTestId('diet-day-classification-notice')).toBeNull();
+  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
   expect(screen.queryByText('모두 보기')).toBeNull();
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
 });
@@ -206,9 +212,9 @@ test('empty day reports inline without opening a modal', async () => {
 test.each([
   [
     { status: 'text', text: '["food","bad","other"]' },
-    '모델의 분류 응답을 읽지 못했어요.',
+    '사진 분류에 실패했어요. 다시 시도',
   ],
-  [{ status: 'text', text: '["food"]' }, '모델의 분류 응답을 읽지 못했어요.'],
+  [{ status: 'text', text: '["food"]' }, '사진 분류에 실패했어요. 다시 시도'],
   [
     { status: 'failed', reason: 'refused' },
     '모델이 사진 분류에 응답하지 않았어요.',
@@ -228,6 +234,8 @@ test.each([
 
     await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
     await screen.findByText(notice);
+    expect(screen.getByRole('button', { name: notice })).toBeVisible();
+    expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
     expect(
       within(screen.getByTestId('diet-day-classification-button')).getByText(
         notice,

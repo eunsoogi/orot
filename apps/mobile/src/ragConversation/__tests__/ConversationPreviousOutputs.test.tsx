@@ -16,7 +16,7 @@ test('labels prior raw output separately from the validated answer without sourc
     />,
   );
   expect(
-    screen.getByText('추가 지시 전 중간 출력 · 최종 답변이 아니에요.'),
+    screen.getByText('추가 지시 전 중간 출력입니다. 최종 답변이 아니에요.'),
   ).toBeTruthy();
   expect(styles.messageText).toEqual({ fontSize: 16, lineHeight: 24 });
   const previous = screen.getByText('Earlier raw text');

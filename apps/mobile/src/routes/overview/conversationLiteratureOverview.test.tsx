@@ -144,7 +144,7 @@ test('a completed literature source can be opened while an independent Overview 
       screen.getByRole('button', { name: '의학 문헌 검색 완료' }),
     );
     await fireEvent.press(
-      screen.getByRole('button', { name: '원문 출처 확인 · 공개 의학 문헌' }),
+      screen.getByRole('button', { name: '원문 출처 확인 공개 의학 문헌' }),
     );
     const sheet = screen.getByTestId('conversation-public-tool-source-sheet');
     expect(within(sheet).getByRole('progressbar')).toBeVisible();
@@ -196,7 +196,7 @@ test('a completed literature source can be opened while an independent Overview 
       await Promise.all([toolResult, selectionResult]);
     });
     const link = await within(sheet).findByRole('link', {
-      name: '웹 출처 열기 · ' + paperTitle,
+      name: '웹 출처 열기 ' + paperTitle,
     });
     expect(link).toBeVisible();
     expect(call.mock.calls.length).toBeGreaterThanOrEqual(2);

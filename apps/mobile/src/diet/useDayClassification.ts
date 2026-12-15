@@ -30,7 +30,6 @@ type PendingSend = {
 type FlowData = {
   scan?: DayScanInfo;
   target?: SupportedPhotoInput;
-  foodIds?: Set<string>;
 };
 const emptyData: FlowData = {};
 
@@ -47,8 +46,9 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const [progress, setProgress] = useState({ count: 0, total: 0 });
   const pendingSend = useRef<PendingSend | null>(null);
   const active = () =>
-    actions.ownership?.isCurrent() !== false && session.getState().date === day;
-  const photos = data.scan?.fresh ?? [];
+    actions.ownership?.isCurrent() !== false &&
+    actions.ownership?.isRouteActive?.() !== false &&
+    session.getState().date === day;
   const isToday = day === localDateKey();
 
   const discardRef = useRef(() => {});
@@ -85,9 +85,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
       setUi(idleUi);
     },
     active,
-    controller,
-    locked,
-    registered: data.scan?.registered ?? 0,
+    withJob,
     saving: () =>
       setUi(prev => ({ ...prev, phase: 'saving', sheetMessage: '' })),
     finished: (error: boolean) => {
@@ -123,15 +121,16 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     if (signal.aborted) return finishInline(cancelledInline);
     const resolved = resolveDayBatchOutcome(batch, isToday);
     if (resolved.kind === 'accessChanged') {
-      setData(prev => ({ ...prev, scan: undefined, foodIds: undefined }));
+      setData(prev => ({ ...prev, scan: undefined }));
       return finishInline(resolved.outcome);
     }
     if (resolved.kind === 'sheet') {
-      setData(prev => ({
-        ...prev,
-        foodIds: new Set(resolved.foodIds),
-      }));
-      setUi(phaseUi('result', false, resolved.message));
+      const foodIds = new Set(resolved.foodIds);
+      await imports.prepare(
+        info.fresh.filter(photo => foodIds.has(photo.assetLocalId)),
+        signal,
+        info.registered,
+      );
       return;
     }
     finishInline(resolved.outcome);
@@ -220,14 +219,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
         controller.current.abort();
     },
     imports,
-    // Registration can edit selected food photos; no nonfood/uncertain photo reaches staging.
-    review: () =>
-      data.foodIds?.size &&
-      imports.prepare(
-        photos.filter(photo => data.foodIds?.has(photo.assetLocalId)),
-        data.foodIds,
-      ),
-    candidateCount: data.foodIds?.size ?? 0,
     scan: data.scan,
     target: data.target,
     phase: ui.phase,

@@ -62,7 +62,7 @@ export function heartRatePreviewSeries(
       label: combineSensors
         ? [...new Set(group.measurements.map(point => point.source))]
             .sort()
-            .join(' · ')
+            .join(', ')
         : group.label,
       unit,
       style: 'primary',

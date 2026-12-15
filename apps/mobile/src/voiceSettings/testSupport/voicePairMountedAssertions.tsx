@@ -72,7 +72,7 @@ export async function assertVerifiedVoicePairRows(
     expect(language).toHaveProp('accessibilityValue', { text: '한국어' });
     const voice = view.getByTestId('live-voice-voice');
     expect(voice).toBeDisabled();
-    expect(voice).toHaveProp('accessibilityValue', { text: '노을 · 한국어' });
+    expect(voice).toHaveProp('accessibilityValue', { text: '노을 (한국어)' });
     await fireEvent.press(language);
     expect(view.queryByRole('radiogroup')).toBeNull();
     expect(view.getByTestId('voice-settings-save')).toBeDisabled();
@@ -89,7 +89,7 @@ export async function assertVerifiedVoicePairRows(
       expect(view.getByTestId('voice-model-refresh')).toBeEnabled();
       expect(view.getByTestId('live-voice-voice')).toHaveProp(
         'accessibilityValue',
-        { text: '노을 · 한국어' },
+        { text: '노을 (한국어)' },
       );
     });
     expect(view.getByTestId('voice-settings-save')).toBeDisabled();
@@ -111,7 +111,7 @@ export async function assertVerifiedVoicePairRows(
       expect(await view.findByTestId('live-voice-language')).toBeDisabled();
       expect(view.getByTestId('live-voice-voice')).toHaveProp(
         'accessibilityValue',
-        { text: '노을 · 한국어' },
+        { text: '노을 (한국어)' },
       );
       expect(view.getByTestId('voice-tool-model-gpt-6-sol')).toBeDisabled();
       expect(view.getByTestId('live-tools-review')).toBeDisabled();

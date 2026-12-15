@@ -101,6 +101,7 @@ export function statisticSourceTime(
  * original source zone; partial-day coverage remains explicit. */
 export function statisticSourcePeriod(
   source: ComputedFact,
+  partialDaySuffix = t('computedTopic.partialDaySuffix'),
 ): string | undefined {
   const period = source.period;
   if (
@@ -124,7 +125,7 @@ export function statisticSourcePeriod(
       first: days[0]!.date,
       last: days.at(-1)!.date,
       zone: period.timeZone,
-      partial: partial ? t('computedTopic.partialDaySuffix') : '',
+      partial: partial ? partialDaySuffix : '',
     });
   } catch {
     return;

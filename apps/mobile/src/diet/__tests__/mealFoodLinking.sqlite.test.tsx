@@ -72,7 +72,7 @@ async function openLink() {
   await waitFor(() =>
     expect(searchLocalMealFoods).toHaveBeenCalledWith('김 밥', 'dish'),
   );
-  return screen.findByText('330 mL · 99 kcal');
+  return screen.findByText('330 mL 99 kcal');
 }
 
 test('explicit catalog choice links only the selected AI row with the exact saved sharing, even when the meal is full', async () => {
@@ -83,7 +83,7 @@ test('explicit catalog choice links only the selected AI row with the exact save
   await seedMealFoodPortionEditor(connection.database, id, [roll, ...others]);
   expect(screen.queryByTestId('diet-meal-menu-link-food-1')).toBeNull();
   const result = await openLink();
-  expect(await screen.findByText('230 g · 69 kcal')).toBeVisible();
+  expect(await screen.findByText('230 g 69 kcal')).toBeVisible();
   expect((await readMeal(connection.database, id))?.meal.menuItems[0]).toEqual(
     roll,
   );

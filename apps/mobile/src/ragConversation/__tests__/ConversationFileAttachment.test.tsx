@@ -84,7 +84,7 @@ test('stages a selected file from the attachment chooser, preserves draft text, 
     expect(fileNative.pickConversationFile).toHaveBeenCalledTimes(1);
     const chip = await screen.findByTestId('conversation-file-selection');
     expect(chip).toBeTruthy();
-    expect(screen.getByText('PDF 파일 · 2 KB')).toBeTruthy();
+    expect(screen.getByText('PDF 파일 2 KB')).toBeTruthy();
     expect(
       store.getSnapshot().sessions.find(item => item.id === id)?.draft,
     ).toBe('작성 중인 질문');

@@ -111,7 +111,7 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         }
         let launch = UITestConditions.element(app, "overview-artifact-daily-report-details")
         let detail = UITestConditions.element(app, "overview-daily-report-detail")
-        let subtitle = detail.staticTexts["\(date) · 비서의 분석"].firstMatch
+        let subtitle = detail.staticTexts["\(date) 비서의 분석"].firstMatch
         let savedBody = detail.staticTexts["Synthetic daily observation."].firstMatch
         try revealDailyControl(launch, in: overview, app: app)
         launch.tap()

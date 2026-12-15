@@ -199,7 +199,7 @@ test('keeps imported records in Records and only reclassifies and reconfirms an 
 
     await fireEvent.press(view.getByTestId('medical-appointment-import'));
     expect(
-      await view.findByText(/기존 분류 1건 재사용 · 새로 분류 0건/),
+      await view.findByText(/기존 분류 1건 재사용 새로 분류 0건/),
     ).toBeTruthy();
     expect(
       await view.findByText(/이미 저장된 일정 1건은 변경하지 않았어요\./),

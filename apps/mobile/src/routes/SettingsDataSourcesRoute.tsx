@@ -23,7 +23,7 @@ const DISPLAY_ORDER = ['dish', 'processed', 'raw'];
 function providerNames(dataset: ManifestDataset): string {
   // File-level providers keep the research institute names the portal lists for raw ingredients.
   // Institute names contain spaces, so a spaced separator keeps each name readable.
-  return [...new Set(dataset.files.map(file => file.provider))].join(' · ');
+  return [...new Set(dataset.files.map(file => file.provider))].join(', ');
 }
 
 /**

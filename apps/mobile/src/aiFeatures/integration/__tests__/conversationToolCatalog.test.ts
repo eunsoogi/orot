@@ -1,5 +1,12 @@
 import { ko } from '../../../i18n/ko';
-import { conversationToolCatalog } from '../conversationToolCatalog';
+import {
+  conversationToolCatalog,
+  conversationToolCatalogGroups,
+} from '../conversationToolCatalog';
+import {
+  conversationToolDeclarations,
+  conversationToolIds,
+} from '../../../conversationTools/conversationToolDeclarations';
 import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
 import {
   liveConversationToolPolicy,
@@ -10,6 +17,7 @@ import { conversationActionCatalog } from '../../../voiceConversation/testSuppor
 
 const entries = (catalog = conversationToolCatalog()) =>
   catalog.groups.flatMap(group => group.tools);
+const declared = Object.values(conversationToolDeclarations);
 
 /** The widest Live registration the app can make: v5 with both searches
  * granted. The policy test already pins the policy to the text builders. */
@@ -26,14 +34,15 @@ test('lists each canonical Conversation tool once, in purpose groups', () => {
   );
   // Every action a text builder can offer reaches the catalog.
   for (const id of conversationActionCatalog()) expect(ids).toContain(id);
-  expect(conversationToolCatalog().groups.map(group => group.group)).toEqual([
-    'health',
-    'records',
-    'memory',
-    'saved',
-    'search',
-    'save',
-  ]);
+  // Groups keep display order; rows keep declaration order inside a group.
+  const used = new Set(declared.map(tool => tool.group));
+  expect(conversationToolCatalog().groups.map(group => group.group)).toEqual(
+    conversationToolCatalogGroups.filter(group => used.has(group)),
+  );
+  for (const { group, tools } of conversationToolCatalog().groups)
+    expect(tools.map(tool => tool.id)).toEqual(
+      declared.filter(tool => tool.group === group).map(tool => tool.id),
+    );
 });
 
 test('shows Live availability from the actual Live registration', () => {
@@ -54,27 +63,25 @@ test('shows Live availability from the actual Live registration', () => {
 test('states the Live write gap instead of implying route parity', () => {
   const catalog = conversationToolCatalog();
   const actions = entries(catalog).filter(entry => entry.kind === 'action');
-  expect(actions).toHaveLength(8);
+  expect(actions.map(entry => entry.id)).toEqual(
+    declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
+  );
   for (const action of actions) {
     expect(action.text).toBe('available');
     expect(['pending', 'text-only']).toContain(action.live);
   }
-  expect(
-    actions.find(entry => entry.id === 'save-past-health-history')?.live,
-  ).toBe('pending');
-  // Ten tools are not on Live: the eight saves and the two composer reads.
+  // Each declared exclusion is a Live gap; only pending writes are pending.
+  const excluded = declared.filter(tool => !tool.live.startsWith('registered'));
   const missing = entries(catalog).filter(
     entry => entry.live === 'pending' || entry.live === 'text-only',
   );
   expect(missing.map(entry => entry.id).sort()).toEqual(
-    [
-      ...actions.map(entry => entry.id),
-      'local-saved-recording-transcript',
-      'local-typed-heart-rate',
-    ].sort(),
+    excluded.map(tool => tool.id).sort(),
   );
-  expect(catalog.liveUnavailable).toBe(missing.length);
-  expect(catalog.livePending).toBe(1);
+  expect(catalog.liveUnavailable).toBe(excluded.length);
+  expect(catalog.livePending).toBe(
+    excluded.filter(tool => tool.live === 'write-action-pending').length,
+  );
   // Searches need the same Conversation-tab consent on both routes.
   for (const id of searchGatedLiveConversationTools)
     expect(entries(catalog).find(entry => entry.id === id)?.text).toBe(
@@ -99,9 +106,10 @@ test('never claims Live availability for a tool the registration lacks', () => {
 test('follows a wider Live registration without a catalog change', () => {
   const base = conversationToolCatalog();
   const added = [
-    'remember-conversation-answer',
-    'local-typed-heart-rate',
-    'save-past-health-history',
+    // A text-only write, a composer read and a pending write.
+    conversationToolIds.answer,
+    conversationToolIds.heartRate,
+    conversationToolIds.statedMemory,
   ];
   const wider = conversationToolCatalog([...widestLive(), ...added]);
   for (const id of added)
@@ -117,7 +125,7 @@ test('does not depend on a provider or selected model', () => {
   expect(conversationToolCatalog()).toEqual(conversationToolCatalog());
 });
 
-test('has localized copy for every tool without internal identifiers', () => {
+test('has localized copy for every row without internal identifiers', () => {
   const copy = ko as Record<string, string>;
   for (const entry of entries()) {
     for (const part of ['name', 'description']) {

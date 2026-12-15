@@ -55,7 +55,7 @@ export function EvidenceLinks({
                 key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
                 accessibilityRole="button"
                 accessibilityLabel={t('summaryEvidence.open', {
-                  label: `${label}${date ? ` · ${date}` : ''}`,
+                  label: `${label}${date ? ` ${date}` : ''}`,
                 })}
                 style={styles.link}
                 onPress={() => {
@@ -85,7 +85,7 @@ export function EvidenceLinks({
                 />
                 <AppText numberOfLines={1}>
                   {label}
-                  {date ? ` · ${date}` : ''}
+                  {date ? ` ${date}` : ''}
                 </AppText>
               </Pressable>
             );

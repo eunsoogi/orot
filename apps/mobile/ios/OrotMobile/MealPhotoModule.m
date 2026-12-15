@@ -23,6 +23,9 @@ RCT_EXTERN_METHOD(capturePhoto : (RCTPromiseResolveBlock)resolve rejecter : (RCT
                       reject)
 RCT_EXTERN_METHOD(photoFiles : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(matchMealPhotoExamples : (NSString *)id examples : (NSArray<NSString *> *)
+                      examples resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(ensureStampedPhotos : (NSArray<NSDictionary *> *)requests resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(exportStampedPhotos : (NSArray<NSDictionary *> *)items anchor : (NSString *)

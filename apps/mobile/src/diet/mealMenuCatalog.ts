@@ -11,12 +11,17 @@ import type {
   NutritionReferenceSearch,
 } from '../nutritionReference/nutritionReferenceSearch';
 import { mealFoodSnapshot } from './mealFoodSnapshot';
+import {
+  sameExampleReference,
+  type MenuExampleReference,
+} from './mealMenuExamples';
 import { menuNameKey } from './mealMenuRecognitionResponse';
 
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
+  prefer?: MenuExampleReference,
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -59,10 +64,12 @@ function rank(
   name: string,
   foods: readonly NutritionReferenceFood[],
   generic?: MealMenuItem,
+  prefer?: MenuExampleReference,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: generic }
     : undefined;
+  let learned: typeof best;
   const rolls = foodSearchName(name).endsWith('김밥');
   const seen = new Set<string>();
   for (const food of foods) {
@@ -75,8 +82,12 @@ function rank(
     const score = match + (rolls && item.servingUnit === 'g' ? 2 : 0);
     // Do not replace a tie: keep the ordering from the existing catalog.
     if (!best || score > best.score) best = { score, item };
+    if (prefer && sameExampleReference(item.foodRef, prefer))
+      learned = { score, item };
   }
-  return best;
+  // The historical identity must pass this same text ranker and cannot
+  // displace a high-confidence result for another food.
+  return learned && (!best || best.score < 110) ? learned : best;
 }
 
 /** Match locally after the photo responder, storing the catalog's reference
@@ -84,7 +95,7 @@ function rank(
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName) => {
+  return async (names, current, hintByName, prefer) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
@@ -111,7 +122,7 @@ export function createMealMenuCatalogResolver(
         request === name ? hints : [name, ...hints.slice(0, 3)];
       const primary = await search(query ?? request);
       if (!current()) break;
-      let winner = rank(request, primary);
+      let winner = rank(request, primary, undefined, prefer);
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
@@ -134,7 +145,12 @@ export function createMealMenuCatalogResolver(
             )
           : undefined;
         if (!current()) break;
-        winner = rank(request, [...primary, ...alternatives.flat()], generic);
+        winner = rank(
+          request,
+          [...primary, ...alternatives.flat()],
+          generic,
+          prefer,
+        );
       }
       if (winner) matches.set(key, winner.item);
     }

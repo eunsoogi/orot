@@ -2,12 +2,19 @@ import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
 } from './calendarSql';
-import {
-  localQueryTimestampKey,
-  localQueryTimestampKeyExpression,
-} from '@orot/storage';
+import { localQueryTimestampKey } from '@orot/storage';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
+import {
+  storedHeartBindings,
+  storedHeartDaysSql,
+  storedHeartGroupsSql,
+} from './heartActivityDays';
+import { isIncompleteQuantityDayCatalog } from './quantityDaySchema';
+import {
+  admittedHeartSql,
+  admittedWorkoutsSql,
+  heartTimelineSql,
+} from './heartActivitySql';
 import {
   readHeartWithWorkoutPrefix,
   type AcquireHeartWorkoutPrefix,
@@ -30,8 +37,9 @@ import type {
  * At a shared instant, interval ends sort before workout starts and point samples after them:
  * [start, end) intervals exclude an adjacent workout, while points include a workout's start.
  * Workouts can include pauses; unmatched samples do not establish rest or inactivity.
- * If this statement admits no workouts, all samples are already known to be
- * unknown. Group the same heart rows without sorting them into the timeline.
+ * With `storedTimeZone`, completed dates whose stored groups are proven for
+ * this request reuse them in the same statement (heartActivityDays.ts);
+ * the result is identical.
  */
 export async function addHeartRateActivityContext(
   executor: SqlExecutor,
@@ -41,94 +49,47 @@ export async function addHeartRateActivityContext(
   dataAvailableThrough?: string,
   acquirePrefix?: AcquireHeartWorkoutPrefix,
   calendarTimestampKeys?: string,
+  storedTimeZone?: string,
 ): Promise<readonly HealthQuantitySeries[]> {
   if (!series.some(item => item.concept === 'heart_rate')) return series;
   if (!days.length) throw new RangeError('Invalid health context days.');
   if (signal?.aborted) throw new Error('Health context was cancelled.');
-  const from = localQueryTimestampKey(days[0]!.fromInclusive);
-  const to = localQueryTimestampKey(days.at(-1)!.toExclusive);
-  const at = localQueryTimestampKeyExpression('r.effective_at');
-  const end = localQueryTimestampKeyExpression(
-    "json_extract(r.payload_json, '$.endedAt')",
-  );
-  const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
-  const cutoff = dataAvailableThrough ? `AND ${ingestion} <= ?` : '';
-  const calendar =
-    calendarTimestampKeys ?? healthContextCalendarParameter(days);
-  const through: SqlValue[] = dataAvailableThrough
-    ? [localQueryTimestampKey(dataAvailableThrough)]
-    : [];
-  const workoutBindings = [to, from, ...through];
-  const heartBindings = [from, to, ...through];
-  const workoutsSql = `
-      SELECT ${at} AS start_key, ${end} AS end_key
-      FROM health_observations r
-      WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
-        AND json_extract(r.payload_json, '$.concept') = 'workout_duration'
-        AND ${currentEvidenceCondition('health_observation')}
-        AND ${at} < ? AND ${end} > ? AND ${end} > ${at} ${cutoff}
-    `;
-  const heartSql = `
-      SELECT ${at} AS start_key, ${end} AS end_key,
-        json_extract(r.payload_json, '$.value.unit') AS unit,
-        json_extract(r.payload_json, '$.value.amount') AS amount,
-        COALESCE(json_extract(r.payload_json, '$.provenance.source.sourceIdentifier'),
-          json_extract(r.payload_json, '$.provenance.origin')) || ':' ||
-        COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'),
-          json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS sensor, d.date AS date
-      FROM days d CROSS JOIN health_observations r
-      WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
-        AND json_extract(r.payload_json, '$.concept') = 'heart_rate'
-        AND ${currentEvidenceCondition('health_observation')}
-        AND ${at} >= d.from_key AND ${at} < d.to_key AND ${at} >= ? AND ${at} < ? ${cutoff}
-        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
-        AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
-        AND json_type(r.payload_json, '$.value.unit') = 'text'
-    `;
-  const releasePrefix = acquirePrefix ? await acquirePrefix() : undefined;
-  const result = releasePrefix
-    ? await readHeartWithWorkoutPrefix(executor, releasePrefix, {
-        calendarSql: healthContextCalendarSql,
-        calendar,
-        workoutsSql,
-        workoutBindings,
-        heartSql,
-        heartBindings,
-        to,
-      })
-    : await executor.execute(
-        `SELECT * FROM (
-    WITH days(date, from_key, to_key) AS MATERIALIZED (${healthContextCalendarSql}),
-    workouts AS MATERIALIZED (${workoutsSql}),
-    heart AS NOT MATERIALIZED (${heartSql}), events AS (
-      SELECT h.*, CASE WHEN h.end_key > h.start_key THEN h.end_key ELSE h.start_key END AS event_key,
-        CASE WHEN h.end_key > h.start_key THEN 0 ELSE 2 END AS event_order,
-        NULL AS workout_end FROM heart h WHERE EXISTS (SELECT 1 FROM workouts)
-      UNION ALL
-      SELECT NULL, NULL, NULL, NULL, NULL, NULL, start_key, 1, end_key FROM workouts
-    ), timeline AS (
-      SELECT start_key, end_key, unit, amount, sensor, date, event_order, max(workout_end) OVER (
-        ORDER BY event_key, event_order ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-      ) AS latest_workout_end FROM events e
-    ), classified AS (
-      SELECT h.date, h.unit, h.sensor, h.amount,
-        CASE WHEN h.end_key IS NULL OR h.end_key < h.start_key OR h.end_key > ? THEN 'unknown'
-        WHEN latest_workout_end > h.start_key THEN 'workout_overlap'
-        ELSE 'no_recorded_workout_overlap' END AS context
-      FROM timeline h WHERE event_order != 1
-      UNION ALL
-      SELECT h.date, h.unit, h.sensor, h.amount, 'unknown' FROM heart h
-      WHERE NOT EXISTS (SELECT 1 FROM workouts)
-    )
-    SELECT date, unit, sensor, context, count(*) AS samples,
-      min(amount) AS minimum, max(amount) AS maximum
-    FROM classified GROUP BY date, unit, sensor, context
-  )`,
-        [calendar, ...workoutBindings, ...heartBindings, to],
-      );
+  const input = {
+    from: localQueryTimestampKey(days[0]!.fromInclusive),
+    to: localQueryTimestampKey(days.at(-1)!.toExclusive),
+    cutoff: dataAvailableThrough
+      ? localQueryTimestampKey(dataAvailableThrough)
+      : undefined,
+    calendar: calendarTimestampKeys ?? healthContextCalendarParameter(days),
+    acquirePrefix,
+  };
+  // Completed dates with proven stored groups skip their raw rows in the
+  // same statement. The restoration workspace keeps its own raw sweep.
+  const stored =
+    storedTimeZone && !acquirePrefix
+      ? storedHeartBindings(days, { ...input, timeZone: storedTimeZone })
+      : undefined;
+  let rows;
+  try {
+    rows = await readHeartActivityGroups(executor, input, stored);
+  } catch (error) {
+    if (!stored || !isIncompleteQuantityDayCatalog(error)) throw error;
+    rows = await readHeartActivityGroups(executor, input);
+  }
+  if (stored)
+    // The raw GROUP BY emits the contexts of one date, unit and sensor in
+    // binary order; stored groups follow it. Only that order is observable,
+    // as groups are looked up by date, unit and sensor. Contexts are ASCII.
+    rows = [...rows].sort((a, b) =>
+      a.context === b.context
+        ? 0
+        : String(a.context) < String(b.context)
+          ? -1
+          : 1,
+    );
   if (signal?.aborted) throw new Error('Health context was cancelled.');
   const groups = new Map<string, HeartRateActivityGroup[]>();
-  for (const row of result.rows) {
+  for (const row of rows) {
     if (
       !['date', 'unit', 'sensor'].every(key => typeof row[key] === 'string') ||
       !['unknown', 'workout_overlap', 'no_recorded_workout_overlap'].includes(
@@ -164,4 +125,64 @@ export async function addHeartRateActivityContext(
           })),
         },
   );
+}
+
+/** The original calculation over raw rows. With `stored` bindings, the
+ * statement first proves which dates have stored groups, classifies only
+ * the other dates from raw rows and appends the stored groups. Workouts,
+ * the period end and the cutoff always remain the whole request's, so the
+ * period-wide rules never depend on which dates were stored. If this
+ * statement admits no workouts, all samples are already known to be
+ * unknown. Group the same heart rows without sorting them into the timeline. */
+async function readHeartActivityGroups(
+  executor: SqlExecutor,
+  input: {
+    from: string;
+    to: string;
+    cutoff?: string;
+    calendar: string;
+    acquirePrefix?: AcquireHeartWorkoutPrefix;
+  },
+  stored?: SqlValue[],
+) {
+  const { from, to, cutoff, calendar } = input;
+  const through: SqlValue[] = cutoff ? [cutoff] : [];
+  const workoutBindings = [to, from, ...through];
+  const heartBindings = [from, to, ...through];
+  const workoutsSql = admittedWorkoutsSql('?', '?', cutoff && '?');
+  const heartSql = admittedHeartSql(
+    '?',
+    '?',
+    cutoff && '?',
+    false,
+    stored ? 'missing_days' : 'days',
+  );
+  const releasePrefix =
+    input.acquirePrefix && !stored ? await input.acquirePrefix() : undefined;
+  const result = releasePrefix
+    ? await readHeartWithWorkoutPrefix(executor, releasePrefix, {
+        calendarSql: healthContextCalendarSql,
+        calendar,
+        workoutsSql,
+        workoutBindings,
+        heartSql,
+        heartBindings,
+        to,
+      })
+    : await executor.execute(
+        `SELECT * FROM (
+    WITH days(date, from_key, to_key) AS MATERIALIZED (${healthContextCalendarSql}),${stored ? `\n    ${storedHeartDaysSql},` : ''}
+    workouts AS MATERIALIZED (${workoutsSql}),
+    heart AS NOT MATERIALIZED (${heartSql}), ${heartTimelineSql(false)}
+      UNION ALL
+      SELECT h.date, h.unit, h.sensor, h.amount, 'unknown' FROM heart h
+      WHERE NOT EXISTS (SELECT 1 FROM workouts)
+    )
+    SELECT date, unit, sensor, context, count(*) AS samples,
+      min(amount) AS minimum, max(amount) AS maximum
+    FROM classified GROUP BY date, unit, sensor, context${stored ? `\n    UNION ALL\n    ${storedHeartGroupsSql}` : ''}
+  )`,
+        [calendar, ...(stored ?? []), ...workoutBindings, ...heartBindings, to],
+      );
+  return result.rows;
 }

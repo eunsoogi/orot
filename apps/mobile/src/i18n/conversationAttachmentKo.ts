@@ -51,7 +51,7 @@ export const conversationAttachmentKo = {
     '추출한 글자를 이 기기에서 처리해요. 사진 원본은 보내지 않아요.',
   'ragConversation.photo.consentApprove': '동의하고 계속',
   'ragConversation.photo.consentCancel': '취소',
-  'ragConversation.attachment.saved': '{time}:{seconds} · {position}번',
+  'ragConversation.attachment.saved': '{time}:{seconds} {position}번',
   'ragConversation.material.select': '저장된 생성 자료 선택',
   'ragConversation.material.remove': '선택한 생성 자료 제거',
   'ragConversation.material.daily': '일일 보고서',
@@ -91,7 +91,7 @@ export const conversationAttachmentKo = {
   'ragConversation.file.settingsConsentRequired':
     '설정에서 선택한 파일 전송에 동의해야 파일을 보낼 수 있어요. 설정에서 허용하거나 첨부 파일을 제거해 주세요.',
   'ragConversation.file.settingsConsentLabel':
-    '선택한 PDF·TXT 파일 전송 허용 ({recipient})',
+    '선택한 PDF 또는 TXT 파일 전송 허용 ({recipient})',
   'ragConversation.file.settingsConsentHint':
     '사진 전송 동의와는 별도로 관리되며 언제든 끌 수 있어요.',
   'ragConversation.file.settingsConsentDisclosure':

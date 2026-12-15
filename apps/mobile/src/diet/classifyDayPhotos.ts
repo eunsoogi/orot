@@ -24,7 +24,7 @@ function classificationPrompt(count: number): string {
     '사진마다 독립적으로 판단하고 입력 순서대로 결과를 적으세요.',
     'food: 실제 음식이나 음료가 보임. 커피, 차, 주스, 물도 음료입니다.',
     'other: 음식이나 음료가 보이지 않음. unsure: 가리거나 흐려서 판단하기 어려움.',
-    `정확히 ${count}개의 값을 가진 JSON 문자열 배열 하나만 출력하세요. 설명, 번호, 코드 블록은 쓰지 마세요.`,
+    `JSON 객체 하나만 출력하세요. 유일한 키는 "decisions"이고 값은 입력 순서대로 적은 정확히 ${count}개의 문자열 배열입니다. 각 문자열은 "food", "other", "unsure" 중 하나입니다. 설명과 코드 블록은 쓰지 마세요.`,
   ].join('\n');
 }
 
@@ -35,12 +35,21 @@ function decisions(text: string, count: number): Verdict[] | null {
   const fence = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/iu.exec(body);
   try {
     const parsed: unknown = JSON.parse(fence?.[1] ?? body);
+    // All providers use this feature-level contract. A legacy bare array has
+    // identical ordering and cardinality and needs no model repair request.
+    const labels =
+      parsed &&
+      typeof parsed === 'object' &&
+      Object.keys(parsed).length === 1 &&
+      'decisions' in parsed
+        ? parsed.decisions
+        : parsed;
     if (
-      Array.isArray(parsed) &&
-      parsed.length === count &&
-      parsed.every(v => v === 'food' || v === 'other' || v === 'unsure')
+      Array.isArray(labels) &&
+      labels.length === count &&
+      labels.every(v => v === 'food' || v === 'other' || v === 'unsure')
     )
-      return parsed;
+      return labels;
   } catch {
     // Deliberately do not turn an invalid response into per-photo judgments.
   }

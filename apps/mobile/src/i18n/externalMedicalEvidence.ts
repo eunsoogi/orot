@@ -1,6 +1,8 @@
 /** Korean catalog entries for user-consented literature and public web search. */
 export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.publicSearchRecipient': '{recipient} · 공개 웹검색',
+  'externalMedicalEvidence.publicSearchRecipientDisplay':
+    '{recipient} 공개 웹검색',
   'externalMedicalEvidence.publicSearchSourceTitle': '공개 웹검색',
   'externalMedicalEvidence.publicSearchKeyUnavailable':
     '이 키에서는 웹 검색을 쓸 수 없어요.',
@@ -73,9 +75,9 @@ export const externalMedicalEvidenceKo = {
   'externalMedicalEvidence.literature.relevanceAndLimitsUnknown':
     '질문과의 관련성 및 연구의 한계는 충분히 확인하지 못했어요. 원문 전체와 출판 상태는 확인하지 못했어요.',
   'externalMedicalEvidence.source.literatureFallbackTitle': 'Europe PMC 문헌',
-  'externalMedicalEvidence.source.provenance': 'Europe PMC · 공개 의학 문헌',
+  'externalMedicalEvidence.source.provenance': 'Europe PMC 공개 의학 문헌',
   'externalMedicalEvidence.source.providerCompact': 'Europe PMC',
-  'externalMedicalEvidence.source.retrievedAtInline': ' · 조회 {date}',
+  'externalMedicalEvidence.source.retrievedAtInline': ' 조회 {date}',
   'externalMedicalEvidence.source.openHint': '문헌 원문 열기',
   'externalMedicalEvidence.answer.publicWebDisclaimer':
     '공개 웹자료를 바탕으로 AI가 정리한 설명을 참고했어요. 함께 표시된 출처에서 원문을 확인할 수 있어요.',
@@ -83,7 +85,7 @@ export const externalMedicalEvidenceKo = {
     '공개 의학 문헌의 일부 검색 결과를 참고했어요. 개인의 진단이나 전체 문헌 검토를 대신하지 않아요.',
   'publicWeb.unavailable': '웹 출처 확인 불가',
   'publicWeb.check': '웹 출처 확인',
-  'publicWeb.open': '웹 출처 열기 · {title}',
+  'publicWeb.open': '웹 출처 열기 {title}',
   'publicWeb.generatedHint': '웹자료를 바탕으로 AI가 정리한 설명의 출처예요.',
-  'publicWeb.prefix': '웹 · ',
+  'publicWeb.prefix': '웹 ',
 } as const;

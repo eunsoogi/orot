@@ -211,15 +211,16 @@ test.each(['one', 'same-six', 'distinct-six'] as const)(
       expect(rejected.retained).toBe(false);
       expect(save).toHaveBeenCalledTimes(1);
       expect(failure).toHaveBeenCalledTimes(1);
-      // Each outer fence keeps its raw quantity read. Only the live reader
-      // checks stored days once per distinct window. The overlap statement
-      // is shared by both paths, so the total number of reads is unchanged.
+      // Each outer fence keeps its raw quantity and overlap reads. Only the
+      // live reader checks stored days once per distinct window, in its
+      // quantity and in its overlap statement, so the total number of reads
+      // is unchanged.
       const windows = variant === 'distinct-six' ? count : 1;
       const fences = (2 * count) / windows;
-      expect(storedReads).toEqual(Array(windows).fill(1));
+      expect(storedReads).toEqual(Array(2 * windows).fill(1));
       expect(repeats).toEqual([
-        ...Array.from({ length: windows }, () => [fences, fences + 1]).flat(),
-        ...Array(windows).fill(1),
+        ...Array.from({ length: windows }, () => [fences, fences]).flat(),
+        ...Array(2 * windows).fill(1),
       ]);
     } finally {
       spy.mockRestore();

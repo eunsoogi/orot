@@ -100,8 +100,8 @@ test('chart-only pressure keeps a concise non-color legend without detailed valu
       testID="pressure"
     />,
   );
-  expect(screen.getByText('수축기 (실선) · mmHg')).toBeTruthy();
-  expect(screen.getByText('이완기 (점선) · mmHg')).toBeTruthy();
+  expect(screen.getByText('수축기 (실선) (mmHg)')).toBeTruthy();
+  expect(screen.getByText('이완기 (점선) (mmHg)')).toBeTruthy();
   expect(screen.queryByTestId('pressure-details')).toBeNull();
   expect(screen.queryByText(/요청 범위:/)).toBeNull();
   expect(
@@ -132,7 +132,7 @@ test('one metric with multiple stored series can hide its raw legend and still a
     testID: 'steps-plot',
   };
   const view = await render(<ChartPlot {...props} compact hideDetails />);
-  expect(screen.getByText('걸음 (실선) · count')).toBeTruthy();
+  expect(screen.getByText('걸음 (실선) (count)')).toBeTruthy();
   await view.rerender(
     <ChartPlot {...props} compact hideDetails hideSeriesLegend />,
   );

@@ -55,9 +55,17 @@ test('uses one measured column on a narrow screen and two evenly sized cards on 
   }
   expect(cells()[2]).toHaveTextContent('식사 3');
 
-  await view.rerender(grid(1));
-  expect(screen.getByTestId('diet-meals-grid')).toHaveStyle({ width: 440 });
-  expect(cells()[0]).toHaveStyle({ width: 440 });
+  // Use a lane where a two-column card is visibly narrower than the 440pt cap.
+  await layout(800);
+  for (const count of [1, 2, 3, 1]) {
+    await view.rerender(grid(count));
+    expect(screen.getByTestId('diet-meals-grid')).toHaveStyle({ width: 800 });
+    expect(cells()).toHaveLength(count);
+    for (const cell of cells()) expect(cell).toHaveStyle({ width: 392 });
+  }
+  await layout(320);
+  expect(cells()).toHaveLength(1);
+  expect(cells()[0]).toHaveStyle({ width: 320 });
 });
 
 test('caps stale width at the navigation lane and switches to one column at large text scale', async () => {
@@ -73,15 +81,16 @@ test('caps stale width at the navigation lane and switches to one column at larg
     navigationFrame: null,
     reservedRegions: [],
   };
-  await view.rerender(grid(3, lane));
+  await view.rerender(grid(1, lane));
   expect(screen.getByTestId('diet-meals-grid')).toHaveStyle({ width: 440 });
   await layout(520);
   for (const cell of cells()) expect(cell).toHaveStyle({ width: 440 });
 
   windowSize.mockReturnValue({ ...dimensions, fontScale: 3.12 });
-  await view.rerender(grid(3));
+  await view.rerender(grid(1));
   await layout(720);
   expect(screen.getByTestId('diet-meals-grid')).toHaveStyle({ width: 440 });
+  expect(cells()[0]).toHaveStyle({ width: 440 });
 });
 
 test('confines the cards to one usable region when a hinge divides the measured body', async () => {

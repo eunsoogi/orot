@@ -61,7 +61,7 @@ afterEach(() => {
 async function expectDocumentResult(first: number) {
   expect(screen.getByTestId(body)).toHaveTextContent(FINDING, { exact: false });
   expect(screen.getByTestId(chip(first))).toHaveTextContent(
-    'synthetic-checkup.pdf · 검사일 2026-10-02 · 1쪽',
+    'synthetic-checkup.pdf 검사일 2026-10-02 1쪽',
     { exact: false },
   );
   // Only two chips show at first; the rest open with the "+N" control.
@@ -72,7 +72,7 @@ async function expectDocumentResult(first: number) {
       ),
     );
   expect(screen.getByTestId(chip(first + 1))).toHaveTextContent(
-    'synthetic-checkup-unknown.pdf · 검사일 미확인 · 1쪽',
+    'synthetic-checkup-unknown.pdf 검사일 미확인 1쪽',
     { exact: false },
   );
 }

@@ -148,7 +148,7 @@ function describeState(
   )
     return view(
       t('backup.state.staleChanges.title', { days }),
-      [last, cause?.title].filter(Boolean).join(' · ') || undefined,
+      [last, cause?.title].filter(Boolean).join(' ') || undefined,
       ['retry'],
       'warning',
     );
@@ -180,7 +180,7 @@ function describeState(
   if (input.pending)
     return view(
       t('backup.state.pendingChanges.title'),
-      `${t('backup.state.pendingChanges.body')} · ${last}`,
+      `${t('backup.state.pendingChanges.body')} ${last}`,
       ['backupNow'],
       'neutral',
     );
