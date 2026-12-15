@@ -53,7 +53,9 @@ export function withReopenableDatabase<T>(
       current = undefined;
       previous?.close();
     };
+    let finished = false;
     function reopen() {
+      if (finished) throw new Error('The fixture has been closed.');
       close();
       current = openSqliteTestDatabase(filename);
     }
@@ -66,7 +68,10 @@ export function withReopenableDatabase<T>(
           return current.database;
         },
         reopen,
-        close,
+        close() {
+          finished = true;
+          close();
+        },
       },
       runFixture,
     );
@@ -93,6 +98,12 @@ export async function openMigratedConnection<C extends Connection>(
     await connection.close();
     throw error;
   }
+}
+
+/** Return a live memory connection when a mounted owner outlives setup.
+ * Its owner remains responsible for closing it after the final read. */
+export function openMigratedMemoryDatabase() {
+  return openMigratedConnection(openSqliteTestDatabase(':memory:'));
 }
 
 /** Keep the caller's SQLite scheduler, instrumentation and extra handles.
