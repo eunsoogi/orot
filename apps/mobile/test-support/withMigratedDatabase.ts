@@ -44,11 +44,13 @@ export function withMigratedDatabase<T>(
 /** Reopen the same file without migrating again. Consumers can retain the
  * old handle to prove that a restarted reader observes committed data. */
 export function withReopenableDatabase<T>(
-  runFixture: (fixture: Fixture & { reopen(): void }) => Promise<T>,
+  runFixture: (
+    fixture: Fixture & { disconnect(): void; reopen(): void },
+  ) => Promise<T>,
 ) {
   return withDatabasePath(true, async filename => {
     let current: ReturnType<typeof openSqliteTestDatabase> | undefined;
-    const close = () => {
+    const disconnect = () => {
       const previous = current;
       current = undefined;
       previous?.close();
@@ -56,7 +58,7 @@ export function withReopenableDatabase<T>(
     let finished = false;
     function reopen() {
       if (finished) throw new Error('The fixture has been closed.');
-      close();
+      disconnect();
       current = openSqliteTestDatabase(filename);
     }
     reopen();
@@ -67,10 +69,11 @@ export function withReopenableDatabase<T>(
           if (!current) throw new Error('The fixture has been closed.');
           return current.database;
         },
+        disconnect,
         reopen,
         close() {
           finished = true;
-          close();
+          disconnect();
         },
       },
       runFixture,
