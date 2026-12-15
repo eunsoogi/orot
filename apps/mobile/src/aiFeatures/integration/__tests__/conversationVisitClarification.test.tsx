@@ -72,6 +72,22 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
       }),
     } as never);
     const citation = mode === 'invalid' ? 'synthetic-unissued' : evidenceId;
+    const suggestions = {
+      type: 'result',
+      value: {
+        status: 'suggestions',
+        questions: [
+          {
+            kind: 'confirmed_fact',
+            questionText: question,
+            rationale: '최근 수면 기록의 변화를 의료진과 확인할 수 있어요.',
+            priority: 'routine',
+            evidenceIds: [citation],
+          },
+        ],
+      },
+      citations: [citation],
+    };
     const final =
       mode === 'clarification'
         ? {
@@ -82,44 +98,23 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
             },
             citations: [],
           }
-        : {
-            type: 'result',
-            value: {
-              status: 'suggestions',
-              questions: [
-                {
-                  kind: 'confirmed_fact',
-                  questionText: question,
-                  rationale:
-                    '최근 수면 기록의 변화를 의료진과 확인할 수 있어요.',
-                  priority: 'routine',
-                  evidenceIds: [citation],
-                },
-              ],
-            },
-            citations: [citation],
-          };
-    // The actual typed Visit recommendation runs without a real model or preview retention.
-    const { provider, requests } = makeProvider(
-      [
-        JSON.stringify({
-          text: '',
-          toolCalls: [
-            {
-              id: 'synthetic-search',
-              name: 'visit-question-personal-record-search',
-              arguments: { query: '수면 기록' },
-            },
-          ],
-          finishReason: 'tool_calls',
-        }),
-        JSON.stringify(final),
-        JSON.stringify(final),
+        : suggestions;
+    const lookup = JSON.stringify({
+      text: '',
+      toolCalls: [
+        {
+          id: 'synthetic-search',
+          name: 'visit-question-personal-record-search',
+          arguments: { query: '수면 기록' },
+        },
       ],
-      (_request, call) => {
-        if (mode === 'stale' && call === 1) sourceIsCurrent = false;
-      },
-    );
+      finishReason: 'tool_calls',
+    });
+    // Feed a second synthetic structured Visit result only after the user's goal.
+    const outputs = [lookup, JSON.stringify(final), JSON.stringify(final)];
+    const { provider, requests } = makeProvider(outputs, (_request, call) => {
+      if (mode === 'stale' && call === 1) sourceIsCurrent = false;
+    });
     const { selection, option } = selectedOption(provider, 'on-device');
     const consent = {
       authorize: jest.fn(),
@@ -205,6 +200,26 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
     expect(push).not.toHaveBeenCalled();
     expect(sendRagMessage).not.toHaveBeenCalled();
     expect(searchEvidence).toHaveBeenCalledTimes(1);
+    if (mode === 'clarification') {
+      expect(
+        screen.getByTestId('conversation-visit-clarification'),
+      ).toHaveTextContent(t('overview.artifact.visitTitle'));
+      outputs.splice(
+        requests.length,
+        outputs.length,
+        lookup,
+        JSON.stringify(suggestions),
+      );
+      await fireEvent.changeText(
+        screen.getByTestId('rag-conversation-input'),
+        '진료에서 수면 중 깨는 횟수를 확인하고 싶어요.',
+      );
+      await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+      expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+      expect(screen.getByDisplayValue(question)).toBeTruthy();
+      expect(searchEvidence).toHaveBeenCalledTimes(2);
+      expect(sendRagMessage).not.toHaveBeenCalled();
+    }
     expect(consent.authorize).not.toHaveBeenCalled();
     expect(confirmConsent).not.toHaveBeenCalled();
     expect(

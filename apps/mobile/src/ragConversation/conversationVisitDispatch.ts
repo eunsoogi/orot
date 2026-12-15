@@ -5,6 +5,7 @@ import type { ConversationSession } from './conversationSessionTypes';
 import { conversationEntryForSession } from './useConversationEntryIntent';
 import { releaseFailedReportEntry } from './attemptedPossibilityEntry';
 import {
+  captureVisitGoalContinuation,
   pendingVisits,
   visitPreparationSender,
 } from './conversationVisitRetry';
@@ -142,6 +143,13 @@ export function sendConversationMessage(
     releaseFailedReportEntry(store, id);
   const selectedAtSend = conversationEntryForSession(store, id);
   const sendEntry = entryIntentSender(store, id, onSend, 'composer');
+  const visitGoal = captureVisitGoalContinuation(
+    store,
+    id,
+    session,
+    prepare,
+    isEntryCurrent,
+  );
   if (
     session &&
     (!selectedAtSend || selectedAtSend.intent === 'conversation') &&
@@ -191,13 +199,19 @@ export function sendConversationMessage(
       pendingVisits.get(store)?.delete(id);
       return sendEntry(question, history, signal, observer);
     }
+    if (visitGoal) return visitGoal(question, history, signal, observer);
     const pending = pendingVisits.get(store);
     const selected = conversationEntryForSession(store, id);
     // A newer in-place choice must not inherit a failed visit operation's retry sender.
     if (pending?.get(id) && pending.get(id)?.selected !== selected)
       pending.delete(id);
     const context = pending?.get(id)?.context ?? selected;
-    if (prepare && context && pending?.has(id))
+    if (
+      prepare &&
+      context &&
+      pending?.get(id) &&
+      !pending.get(id)?.awaitingGoal
+    )
       return visitPreparationSender(store, id, prepare, context)(
         question,
         history,
