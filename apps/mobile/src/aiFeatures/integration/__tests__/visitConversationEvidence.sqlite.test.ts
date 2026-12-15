@@ -12,7 +12,6 @@ import {
   addMeal,
   runVisit as visit,
   sentImages,
-  visitNow as now,
 } from '../testSupport/visitConversationEvidenceFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { savedConversationCitations } from '../savedVisitQuestionConversationSources';
