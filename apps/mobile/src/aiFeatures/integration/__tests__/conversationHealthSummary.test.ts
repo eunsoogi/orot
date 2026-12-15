@@ -1,5 +1,5 @@
 import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
-import { apple } from '../featureServiceFixtures';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { AiProviderSelectionError } from '../provider';
 import { createConversationHealthSummary } from '../conversationHealthSummary';
 import type { createHealthSummaryService } from '../healthSummaryService';

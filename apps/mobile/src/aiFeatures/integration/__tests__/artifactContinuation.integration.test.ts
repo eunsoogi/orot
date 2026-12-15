@@ -2,7 +2,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createManualHistoryRepository } from '@orot/storage';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createAiFeatureServices } from '../featureServices';
@@ -11,7 +11,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { fingerprint } from '../evidenceUtils';
 import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';

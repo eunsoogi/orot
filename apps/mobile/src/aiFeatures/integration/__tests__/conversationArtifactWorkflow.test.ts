@@ -8,14 +8,14 @@ import type { ArtifactContinuation } from '../../../ragConversation/artifactCont
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createAiFeatureServices } from '../featureServices';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { fingerprint } from '../evidenceUtils';
 import {
   apple,
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('conversation workflow can search retained prior answers and continue its own catalog locally', async () => {
   await withMigratedDatabase(async connection => {

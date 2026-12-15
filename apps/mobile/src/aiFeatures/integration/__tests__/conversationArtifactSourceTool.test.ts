@@ -1,9 +1,9 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';

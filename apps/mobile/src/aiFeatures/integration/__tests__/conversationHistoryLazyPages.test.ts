@@ -4,7 +4,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 
 test('app restoration pages committed text in batches of ten without hydrating evidence', async () => {

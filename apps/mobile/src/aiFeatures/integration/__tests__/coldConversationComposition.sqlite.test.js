@@ -11,7 +11,7 @@ import { conversationComposerDisabled } from '../../../ragConversation/conversat
 import * as diagnostics from '../../../providers/diagnostics';
 import * as historyDiagnostic from '../../../providers/conversationHistoryDiagnostic';
 import { createAiFeatureServices } from '../featureServices';
-import { consent } from '../featureServiceFixtures';
+import { consent } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { diverseHistoryProfileFixture } from '../testSupport/diverseHistoryProfileFixture';
 import { coldConversationProfile } from '../testSupport/coldConversationProfile';

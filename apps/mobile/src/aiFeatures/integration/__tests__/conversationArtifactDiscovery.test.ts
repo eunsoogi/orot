@@ -2,7 +2,7 @@ import { withReopenableDatabase } from '../../../../test-support/withMigratedDat
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { consent, localData } from '../featureServiceFixtures';
+import { consent, localData } from '../testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 import { generalEducation } from '../../../treatmentContext/localTreatmentEvidence';
 import { produceTreatmentRequest } from '../../../treatmentContext/treatmentRequestProducer';

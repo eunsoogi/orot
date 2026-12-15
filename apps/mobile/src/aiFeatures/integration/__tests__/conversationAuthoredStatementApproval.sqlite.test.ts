@@ -1,6 +1,6 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
 import type { AiFeatureLocalData } from '../localData';

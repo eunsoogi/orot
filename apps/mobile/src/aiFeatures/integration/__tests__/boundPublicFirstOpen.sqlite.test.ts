@@ -5,7 +5,7 @@ import { createResearchArtifactStorage } from '../../../storage/researchArtifact
 import { bindLiveConversationToolSources } from '../bindLiveConversationToolSources';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 function gate() {
   let release = () => {};

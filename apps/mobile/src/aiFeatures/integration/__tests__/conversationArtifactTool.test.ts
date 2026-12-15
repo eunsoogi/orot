@@ -3,7 +3,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationArtifactTool } from '../conversationArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('searches prior conversations with scoped cursors, bounded payloads and deletion-aware citations', async () => {
   await withMigratedDatabase(async connection => {

@@ -9,7 +9,7 @@ import type { ConversationSession } from '../../../ragConversation/conversationS
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
