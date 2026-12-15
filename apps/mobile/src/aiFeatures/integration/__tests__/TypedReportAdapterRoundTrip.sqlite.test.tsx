@@ -19,7 +19,7 @@ import {
 } from '../testSupport/healthSummarySelectionReply';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';

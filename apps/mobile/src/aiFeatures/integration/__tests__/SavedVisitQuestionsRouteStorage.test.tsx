@@ -8,7 +8,7 @@ import { SavedVisitQuestionsRoute } from '../SavedVisitQuestionsRoute';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
 test('shows a stored visit question and opens its revalidated source without generation', async () => {

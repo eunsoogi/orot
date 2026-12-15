@@ -9,7 +9,7 @@ import {
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   routesRegeneration,

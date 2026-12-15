@@ -6,7 +6,11 @@ import { tracePeriodReaderProvenance } from '../testSupport/tracePeriodReaderPro
 import { appendSyntheticPriorTools } from '../testSupport/appendSyntheticPriorTools';
 import { traceCaptureOwners } from '../testSupport/traceCaptureOwners';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, selectionStore, consent } from '../featureServiceFixtures';
+import {
+  apple,
+  selectionStore,
+  consent,
+} from '../testSupport/featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 /** Shipping send admission includes old direct sources, not only restored tool aliases. */
 const profileEnv: Record<string, string | undefined> =

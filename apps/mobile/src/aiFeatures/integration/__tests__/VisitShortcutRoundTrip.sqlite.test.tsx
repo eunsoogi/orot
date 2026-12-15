@@ -3,10 +3,14 @@ import '../../../../test-support/mocks/safeArea';
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { createConversationVisitTurn } from '../conversationVisitTurn';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

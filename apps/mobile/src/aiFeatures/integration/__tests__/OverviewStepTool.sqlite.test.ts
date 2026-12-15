@@ -7,7 +7,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('the live ordinary registry reads one Steps fact after exact native admission', async () => {
   const now = new Date('2035-01-13T12:00:00.000Z');

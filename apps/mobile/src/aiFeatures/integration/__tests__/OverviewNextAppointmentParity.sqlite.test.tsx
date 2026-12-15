@@ -20,7 +20,7 @@ import {
 } from '../../../routes/overview/overviewVisitSelection';
 import { useAppOverviewData } from '../../../routes/useAppOverviewData';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedNextAppointmentSource } from '../conversationNextAppointment';
 import { createResearchInputTracker } from '../researchInputTracker';
 

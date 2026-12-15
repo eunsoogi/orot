@@ -1,7 +1,11 @@
 import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import * as authority from '../boundCaptureAuthority';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, selectionStore, consent } from '../featureServiceFixtures';
+import {
+  apple,
+  selectionStore,
+  consent,
+} from '../testSupport/featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 /** Shipping send admission includes old direct sources, not only restored tool aliases. */
 test.each([

@@ -23,7 +23,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import {
   isCurrentLocalAgentMemoryDatabase,

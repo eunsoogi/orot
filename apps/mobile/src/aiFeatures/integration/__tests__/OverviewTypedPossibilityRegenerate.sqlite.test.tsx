@@ -18,7 +18,7 @@ import { answer } from '../../../ragConversation/testSupport/structuredPossibili
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { conversationIntentRequests } from '../conversationIntent';
 import type { AiFeatureLocalData } from '../localData';
 import {

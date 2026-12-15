@@ -2,7 +2,11 @@ import { installProviderDiagnosticsBridge } from '../../../../test-support/provi
 import * as authority from '../boundCaptureAuthority';
 import { traceCaptureOwners } from '../testSupport/traceCaptureOwners';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, selectionStore, consent } from '../featureServiceFixtures';
+import {
+  apple,
+  selectionStore,
+  consent,
+} from '../testSupport/featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 /** Shipping send admission includes old direct sources, not only restored tool aliases. */
 test.each(['nested-topics-three', 'nested-topics-six'] as const)(

@@ -25,7 +25,7 @@ import {
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import {
   isCurrentLocalAgentMemoryDatabase,

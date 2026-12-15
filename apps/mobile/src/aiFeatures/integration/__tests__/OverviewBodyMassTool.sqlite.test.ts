@@ -12,7 +12,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('the live ordinary registry reads and restores one exact Body Mass reading after exact native admission', async () => {
   const now = new Date(2035, 0, 21, 16);
