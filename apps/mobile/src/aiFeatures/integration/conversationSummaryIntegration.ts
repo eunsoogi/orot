@@ -1,7 +1,7 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
-import { proposeConversationTemplate } from '../../ragConversation/conversationTemplateProposal';
+import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
@@ -175,7 +175,7 @@ export function createConversationSummaryIntegration(input: {
         !context?.appointmentId &&
         !context?.dailyReport
       ) {
-        const proposed = await proposeConversationTemplate({
+        const proposed = await proposeOwnedComposerFeature({
           question,
           signal: operationSignal,
           observer,
@@ -204,6 +204,7 @@ export function createConversationSummaryIntegration(input: {
             !originalObserver?.templateProposalOwner?.current())
         )
           return { status: 'failure', kind: 'cancelled' } as const;
+        if (proposed?.runPattern) return proposed.runPattern();
         const target = conversationTemplateTarget(
           proposed?.intent,
           admission,

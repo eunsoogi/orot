@@ -30,11 +30,11 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 
 test.each([
-  ['overview-health-summary', 'health-summary'],
-  ['overview-disease-possibilities', 'possibilities'],
+  ['overview-health-summary', 'overview-health-pattern'],
+  ['overview-disease-possibilities', 'overview-analysis-possibilities'],
 ] as const)(
   'focuses only the pushed %s chrome for the retained session',
-  async (route, kind) => {
+  async (route, detailTestId) => {
     const navigation = createNavigationController<AiFeatureRouteName>('entry');
     const consent = { authorize: jest.fn() };
     let settle!: (value: { status: 'no_evidence' }) => void;
@@ -88,7 +88,7 @@ test.each([
       await act(async () => {
         navigation.push(route);
       });
-      expect(screen.getByTestId(`overview-analysis-${kind}`)).toBeVisible();
+      expect(screen.getByTestId(detailTestId)).toBeVisible();
       expect(screen.getAllByTestId('assistant-floating-identity')).toHaveLength(
         1,
       );
@@ -107,7 +107,7 @@ test.each([
         1,
       );
       expect(screen.getByTestId('assistant-current-activity')).toBeVisible();
-      expect(screen.getByTestId(`overview-analysis-${kind}`)).toBeVisible();
+      expect(screen.getByTestId(detailTestId)).toBeVisible();
       await act(() => settle({ status: 'no_evidence' }));
       await waitFor(() =>
         expect(screen.queryByTestId('assistant-current-activity')).toBeNull(),
@@ -116,7 +116,7 @@ test.each([
       await act(async () => {
         expect(await navigation.requestBack()).toBe(true);
       });
-      expect(screen.queryByTestId(`overview-analysis-${kind}`)).toBeNull();
+      expect(screen.queryByTestId(detailTestId)).toBeNull();
       expect(screen.getByTestId('rag-conversation-input')).toBe(rootInput);
       expect(screen.getByTestId('assistant-floating-identity')).toBe(
         rootProfile,

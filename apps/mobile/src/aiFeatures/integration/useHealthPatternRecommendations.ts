@@ -1,0 +1,69 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
+import {
+  eligibleHealthPatternPlans,
+  type HealthPatternRecommendationSummary,
+} from '../../healthEvidence/healthContext/healthPatternEligibility';
+import type { AiFeatureServices } from './featureServiceTypes';
+
+type Recommend = NonNullable<AiFeatureServices['recommendHealthPatterns']>;
+
+type Completed = {
+  readonly summary: HealthPatternRecommendationSummary;
+  readonly owner: () => boolean;
+  readonly recommend: Recommend;
+  readonly plans: readonly SuggestedHealthPatternPlan[];
+};
+
+const noPlans: readonly SuggestedHealthPatternPlan[] = [];
+
+/** One current summary and route lifetime. No detail reads, result persistence,
+ * new permission or provider selection. A synchronously available catalog is
+ * shown throughout preparation, not replaced with a loading screen. */
+export function useHealthPatternRecommendations({
+  summary,
+  isCurrent,
+  recommend,
+}: {
+  readonly summary?: HealthPatternRecommendationSummary;
+  /** A stable function bound to the current owner, not a boolean UI flag. */
+  readonly isCurrent: () => boolean;
+  readonly recommend?: Recommend;
+}): readonly SuggestedHealthPatternPlan[] {
+  const catalog = useMemo(
+    () => (summary ? eligibleHealthPatternPlans(summary).slice(0, 3) : noPlans),
+    [summary],
+  );
+  const [completed, setCompleted] = useState<Completed>();
+
+  useEffect(() => {
+    if (summary?.status !== 'ready' || !recommend || !isCurrent()) return;
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && isCurrent();
+    // Deferring launch one turn also cancels development effect replay without
+    // starting a second provider operation or withholding local suggestions.
+    Promise.resolve()
+      .then(async () => {
+        if (!current()) return;
+        const plans = await recommend({
+          summary,
+          isCurrent: current,
+          signal: controller.signal,
+        });
+        if (current())
+          setCompleted({ summary, owner: isCurrent, recommend, plans });
+      })
+      .catch(() => {
+        // Preparation is optional; retain the deterministic current catalog.
+      });
+    return () => controller.abort();
+  }, [isCurrent, recommend, summary]);
+
+  if (!isCurrent()) return noPlans;
+  return completed &&
+    completed.summary === summary &&
+    completed.owner === isCurrent &&
+    completed.recommend === recommend
+    ? completed.plans
+    : catalog;
+}

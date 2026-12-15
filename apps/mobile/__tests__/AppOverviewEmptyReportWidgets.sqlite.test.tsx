@@ -47,10 +47,10 @@ function last(events: readonly { event: string }[], card: Card) {
 }
 
 /** #3260: an account with no records, no model chosen yet, and so no
- * conversation and no saved-report lease. Health Record Summary and Disease
+ * conversation and no saved-report lease. Health Pattern and Disease
  * Possibility hand over from the display-only startup preview to their live
- * cards and reach a terminal state with their own actions: Summary is empty,
- * Possibility reports the missing model with its recovery. Before the fix the
+ * cards: Health Pattern has no offered questions, and Possibility reports
+ * the missing model with its recovery. Before the fix the
  * live cards never settled without a lease, so the preview (its loading copy
  * while its read ran, then its state, never an action) stayed for good.
  * The archive is a freshly migrated empty database; nothing is seeded.
@@ -162,10 +162,12 @@ test.each(['ready', 'late'] as const)(
       await fireEvent.press(
         screen.getByTestId('overview-open-analysis-health-summary'),
       );
-      // Live cards with their own actions, not the display-only preview.
+      // The old launcher slot now reaches the live Health Pattern screen.
+      expect(screen.getByTestId('overview-health-pattern')).toBeVisible();
+      expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
       expect(
-        screen.getByTestId('overview-artifact-health-summary-create'),
-      ).toBeVisible();
+        screen.queryByTestId('overview-artifact-health-summary-create', hidden),
+      ).toBeNull();
       expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
       await fireEvent.press(screen.getByTestId('navigation-back'));
       await fireEvent.press(
