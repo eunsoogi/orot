@@ -39,6 +39,8 @@ const foodForm = (text: string) =>
   )?.[0];
 const soupStem = (text: string) =>
   foodForm(text) === 'soup' ? text.replace(/(?:찌개|국|탕|전골)$/u, '') : '';
+const soupKind = (text: string) =>
+  text.match(/(?:찌개|국|탕|전골|스튜|soup|stew)$/u)?.[0];
 const coffeeStyle = (text: string) =>
   /아메리카노|americano/u.test(text)
     ? 'americano'
@@ -140,11 +142,6 @@ function namesScore(left: string, right: string): number {
   });
   if (short.length >= 2 && supportedSpan && (ratio >= 0.4 || isWord))
     return Math.max(isWord ? 73 : 0, 65 + 30 * ratio);
-  const leftStem = soupStem(short);
-  const rightStem = soupStem(long);
-  // A specific same-form base can surface a relevant neighboring catalog
-  // soup. Generic form alone or an incidental ingredient token cannot.
-  if (leftStem.length >= 2 && rightStem.endsWith(leftStem)) return 84;
   const sameForm = foodForm(a) && foodForm(a) === foodForm(b);
   if (
     leftTerms.some(
@@ -185,7 +182,11 @@ export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
   const wantedForm = foodForm(wanted);
   const itemForm =
     foodForm(item) ?? foodForm(representative) ?? foodForm(category);
-  if (wantedForm === 'soup' && !itemForm && wanted !== item) return 0;
+  if (wantedForm === 'soup' && wanted !== item) {
+    const kind = soupKind(wanted);
+    if (!kind || kind !== soupKind(item) || distance(wanted, item) > 1)
+      return 0;
+  }
   // A partially matching word alone can't turn a name with no supported
   // food-form signal into a cookie, powder, sauce or other transformed food.
   if (
