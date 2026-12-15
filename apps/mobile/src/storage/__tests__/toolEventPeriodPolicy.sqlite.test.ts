@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import {
@@ -21,9 +21,7 @@ async function withToolEvent(
     storage: ReturnType<typeof createConversationArtifactStorage>,
   ) => Promise<void>,
 ) {
-  const f = openOpSqliteFileQueue();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async f => {
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession(
       syntheticTurn.sessionId,
@@ -34,9 +32,7 @@ async function withToolEvent(
       event: startedToolEvent,
     });
     await run(f, storage);
-  } finally {
-    await f.close();
-  }
+  });
 }
 
 it('retains the terminal event without standalone period policy IO when the guarded prior row is current', () =>

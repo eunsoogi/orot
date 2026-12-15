@@ -1,14 +1,12 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { memoryRecord } from '../../aiFeatures/integration/featureServiceFixtures';
 
 test('retains a summary with a current manual source and removes it when that source is deleted', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = OFF');
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
@@ -74,15 +72,11 @@ test('retains a summary with a current manual source and removes it when that so
         )
       ).rows,
     ).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('protects a memory created after summary storage is first opened', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createSymptomSummaryStorage(connection.database);
     await store.list();
     await connection.database.execute(
@@ -152,7 +146,5 @@ test('protects a memory created after summary storage is first opened', async ()
     );
     const reopened = createSymptomSummaryStorage(connection.database);
     expect(await reopened.read('memory-summary-recreated')).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });

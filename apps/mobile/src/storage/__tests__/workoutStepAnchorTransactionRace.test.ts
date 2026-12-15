@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   acquireIndependentReadEpoch,
@@ -56,7 +57,7 @@ test.each(['queued-before-begin', 'arrived-during-proof'] as const)(
     let foreign: Promise<unknown> | undefined;
     let scoped: Promise<unknown> | undefined;
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await owner.execute('CREATE TABLE synthetic_source (revision INTEGER)');
       await owner.execute('INSERT INTO synthetic_source VALUES (0)');
       const records = bindProtectedLocalRepositories(
@@ -153,7 +154,7 @@ test('an observer retired after the metadata SQL rolls back before native commit
     },
   });
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const records = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,

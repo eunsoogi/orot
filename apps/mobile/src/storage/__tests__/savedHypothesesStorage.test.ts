@@ -1,23 +1,13 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { healthObservation } from '../../aiFeatures/integration/testSupport/personalEvidenceTestSupport';
 import { hypothesis, reference } from '../../diseaseHypotheses/taskTestSupport';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  mkdtempSync,
-  rmSync,
-  join,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 test('retains possibilities, contrary sources and uncertainty after closing and reopening storage', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-saved-hypotheses-'));
-  const path = join(directory, 'results.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const entry = healthObservation('synthetic-hypothesis-source', []);
     await createRecordRepository(connection.database).put(
       entry.kind,
@@ -55,8 +45,7 @@ test('retains possibilities, contrary sources and uncertainty after closing and 
       ],
     };
     await createSymptomSummaryStorage(connection.database).append(value);
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     const store = createSymptomSummaryStorage(connection.database);
     expect(await store.list()).toEqual([
       {
@@ -72,8 +61,5 @@ test('retains possibilities, contrary sources and uncertainty after closing and 
       entry.record.id,
     );
     expect(await store.read(value.id)).toBeNull();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

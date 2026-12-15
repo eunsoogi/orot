@@ -1,8 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 
@@ -31,9 +31,7 @@ function saved() {
 }
 
 test('hides saved symptom-derived prose and rejects delayed saves while deletion is pending', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const symptom = {
       id: 'symptom',
@@ -77,15 +75,11 @@ test('hides saved symptom-derived prose and rejects delayed saves while deletion
       (await connection.database.execute('SELECT id FROM symptom_summary_runs'))
         .rows,
     ).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('quarantines summaries citing ambiguous approved memory without deleting either row', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const memoryStorage = new SqlCipherAgentMemoryStorage(connection.database);
     const memory = await createAgentMemory({
       storage: memoryStorage,
@@ -135,7 +129,5 @@ test('quarantines summaries citing ambiguous approved memory without deleting ei
         .rows,
     ).toHaveLength(1);
     await memory.close();
-  } finally {
-    connection.close();
-  }
+  });
 });

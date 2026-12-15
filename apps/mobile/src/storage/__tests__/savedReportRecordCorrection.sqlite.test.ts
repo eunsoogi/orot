@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   join,
   mkdtempSync,
@@ -16,8 +17,6 @@ import { bindArchivedVisitBookmark } from '../archivedVisitBookmarkIdentity';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test.each(['deletion', 'provenance change'] as const)(
   'saved possibility and Visit reports allow quantity correction, then reject %s',

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/deviceKeychain';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { dailyReportDeviceAuthorityFixture } from '../testSupport/dailyReportDeviceAuthorityFixture';
 import { expectAutomaticReportReference } from '../testSupport/dailyReportAutomaticMemoryAcceptance';
@@ -5,7 +7,7 @@ import { expectBookmarkSynchronousCommit } from '../testSupport/savedGeneratedRe
 import { expectReportBookmarkMounted } from '../testSupport/savedGeneratedReportBookmarkAcceptance';
 import { prepareOwnedDailyBookmarkFixtureSession } from '../testSupport/dailyBookmarkDeviceSelectionFixture';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -19,11 +21,6 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 jest.mock('../../agent/execution/consentGeneration', () => {
   let sequence = 0;
   return {
@@ -46,7 +43,7 @@ test.each([
     const path = join(directory, 'records.sqlite');
     let connection = openSqliteTestDatabase(path);
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const repository = createRecordRepository(connection.database);
       const reports = createDailyReportStorage(connection.database);
       const calendar = createDailyReportCalendarWindow({

@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import * as evidence from '../../aiFeatures/integration/evidenceUtils';
@@ -98,7 +95,7 @@ test.each(['unchanged', 'changed', 'missing', 'stale'] as const)(
             .mockImplementation((_tx, validate) => validate())
         : undefined;
       try {
-        await runMigrations(owner);
+        await prepareBorrowedDatabase(owner);
         await createRecordRepository(owner).put('health_observation', row);
         const store = createConversationArtifactStorage(owner);
         await store.createSession(

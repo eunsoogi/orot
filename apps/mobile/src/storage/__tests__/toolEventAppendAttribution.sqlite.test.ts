@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -61,7 +61,7 @@ test('attributes a terminal append to owned phases and separates awaited SQL fro
     }
   });
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const warm = createConversationArtifactStorage(f.database);
     await warm.createSession(
       syntheticTurn.sessionId,
