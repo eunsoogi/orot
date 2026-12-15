@@ -26,6 +26,13 @@ export function scriptedTransport() {
       nativeTokens: { instructions: 5, prompt: 3, tools: 1, schema: 1 },
     });
   const transport: AppleTurnTransport = {
+    // Only the scripted CI transport uses the shared synthetic tokenizer.
+    // Load it after registering the module, as it imports the app bridge.
+    countTokens(pieces) {
+      const { nativeLikeTokenCounter } =
+        require('../../../providers/apple/testSupport/nativeLikeTokenCounter') as typeof import('../../../providers/apple/testSupport/nativeLikeTokenCounter');
+      return nativeLikeTokenCounter().countPieces(pieces);
+    },
     availability: async () => ({
       status: 'available',
       contextWindowTokens: 8192,

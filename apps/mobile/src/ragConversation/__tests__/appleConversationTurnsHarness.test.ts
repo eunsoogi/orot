@@ -18,17 +18,10 @@ import { scriptedTransport } from '../testSupport/appleConversationTurns/appleTu
 // Same provenance hook as the host benchmark: only the app's serializer output is admitted.
 jest.mock('../../providers/apple/serializeRequest', () => {
   const actual = jest.requireActual('../../providers/apple/serializeRequest');
-  const { serializedAppleRequests } = jest.requireActual(
+  const { trackAppleSerializer } = jest.requireActual(
     '../testSupport/appleConversationTurns/appleTurnNativeModule',
   );
-  return {
-    ...actual,
-    serializeAppleRequest: (...args: unknown[]) => {
-      const request = actual.serializeAppleRequest(...args);
-      serializedAppleRequests.add(request);
-      return request;
-    },
-  };
+  return trackAppleSerializer(actual);
 });
 
 jest.setTimeout(120_000);

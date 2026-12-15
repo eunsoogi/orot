@@ -1,3 +1,7 @@
+import type {
+  ContextTokenPiece,
+  LanguageModelRequest,
+} from '@orot/model-runtime';
 import { DeviceEventEmitter } from 'react-native';
 import type { AppleNativeRequest } from '../../../providers/apple/schema';
 import type { AppleTurnTransport } from './appleTurnTransport';
@@ -52,8 +56,27 @@ export function appleTurnStage(
   return tools.length ? 'answer' : 'other';
 }
 
-/** Payloads the app's own `serializeAppleRequest` returned in this process. */
-export const serializedAppleRequests = new WeakSet<object>();
+/** Only outputs from the real serializer may be sent. Retain their inputs
+ * in memory until the measured turn ends so the app can recount them. */
+const serializedAppleRequests = new WeakMap<
+  AppleNativeRequest,
+  LanguageModelRequest
+>();
+
+export function trackAppleSerializer(
+  actual: typeof import('../../../providers/apple/serializeRequest'),
+) {
+  return {
+    ...actual,
+    serializeAppleRequest(
+      ...args: Parameters<typeof actual.serializeAppleRequest>
+    ) {
+      const request = actual.serializeAppleRequest(...args);
+      serializedAppleRequests.set(request, args[0]);
+      return request;
+    },
+  };
+}
 
 export class HandWrittenRequestError extends Error {
   constructor() {
@@ -69,16 +92,21 @@ export class HandWrittenRequestError extends Error {
  * forwards it to the host process running the shipping Swift bridge. */
 export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
   const requests: BridgeRequestRecord[] = [];
+  const sources = new Map<string, LanguageModelRequest>();
+  const countStats = () => ({ calls: 0, pieces: 0, failed: 0 });
+  let counting = countStats();
   const rejected: string[] = [];
   const admit = (
     request: AppleNativeRequest,
     requestId: string,
     method: 'generate' | 'stream',
   ) => {
-    if (!serializedAppleRequests.has(request)) {
+    const source = serializedAppleRequests.get(request);
+    if (!source) {
       rejected.push(requestId);
       throw new HandWrittenRequestError();
     }
+    sources.set(requestId, source);
     const record: BridgeRequestRecord = {
       requestId,
       method,
@@ -94,6 +122,19 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
     addListener() {},
     removeListeners() {},
     getAvailability: () => transport.availability(),
+    // Counts use the native promise path only. They have no generation ID,
+    // stream events, usage or entry in the list of model requests.
+    async countTokens(pieces: readonly ContextTokenPiece[]) {
+      const stats = counting;
+      stats.calls++;
+      stats.pieces += pieces.length;
+      try {
+        return await transport.countTokens(pieces);
+      } catch (error) {
+        stats.failed++;
+        throw error;
+      }
+    },
     async generate(request: AppleNativeRequest, requestId: string) {
       const record = admit(request, requestId, 'generate');
       try {
@@ -139,8 +180,12 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
   };
   return {
     module,
+    source: (id: string) => sources.get(id),
+    counting: () => ({ ...counting }),
     /** Bridge requests since the last call, in issue order. */
     take() {
+      sources.clear();
+      counting = countStats();
       return requests.splice(0);
     },
     rejected: () => [...rejected],

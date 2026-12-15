@@ -37,6 +37,8 @@ const commit = spawnSync('git', ['rev-parse', 'HEAD'], {
   encoding: 'utf8',
 }).stdout.trim();
 const mobile = join(repositoryRoot, 'apps/mobile');
+// Preserve earlier baselines when the caller does not choose an output directory.
+const output = process.env.OROT_APPLE_TURN_OUT || join(scratch, 'reports', String(Date.now()));
 const jest = spawnSync(
   join(mobile, 'node_modules/.bin/jest'),
   [
@@ -50,7 +52,13 @@ const jest = spawnSync(
   {
     cwd: mobile,
     stdio: 'inherit',
-    env: { ...process.env, OROT_APPLE_TURN_HOST: host, OROT_APPLE_TURN_COMMIT: commit },
+    env: {
+      ...process.env,
+      OROT_APPLE_TURN_HOST: host,
+      OROT_APPLE_TURN_COMMIT: commit,
+      OROT_APPLE_TURN_OUT: output,
+    },
   },
 );
+if (jest.status === 0) process.stdout.write(`Reports: ${resolve(mobile, output)}\n`);
 process.exit(jest.status === 0 ? 0 : 1);

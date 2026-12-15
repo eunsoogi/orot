@@ -1,5 +1,4 @@
 import Foundation
-import FoundationModels
 
 // JSON lines on stdin/stdout stand in for the React Native module. Requests go to the
 // shipping `AppleFoundationModelsSession.generate` and `.stream` exactly as
@@ -16,6 +15,7 @@ func OrotAppleProtectionEpoch() -> String {
 
 @available(macOS 27.0, *)
 private final class HostServer: @unchecked Sendable {
+    private let module = AppleFoundationModelsModule()
     private let outputLock = NSLock()
     private let lock = NSLock()
     private var tasks: [String: Task<Void, Never>] = [:]
@@ -102,14 +102,29 @@ private final class HostServer: @unchecked Sendable {
             Task { [self] in
                 await write(["id": id, "result": ["requests": HostProbe.drain(timeoutMs: timeout)]])
             }
-        case "count":
-            // Native token count of a synthetic text for report context; never logged.
-            Task { [self] in
-                let model = SystemLanguageModel.default
-                let text = message["text"] as? String ?? ""
-                let prompt = try? await model.tokenCount(for: Prompt(text))
-                write(["id": id, "result": ["prompt": prompt ?? -1, "contextSize": model.contextSize]])
+        case "countTokens":
+            // The app may pack several requests concurrently. Keep each promise's
+            // ID, and never open a generation or add usage for a count.
+            guard let pieces = message["pieces"] as? [Any] else {
+                write(["id": id, "error": ["code": "INVALID_REQUEST", "message": "Missing token count pieces."]])
+                return
             }
+            module.countTokens(pieces, resolver: { [self] result in
+                guard let counts = result as? [Int], counts.count == pieces.count else {
+                    write(["id": id, "error": ["code": "INVALID_RESPONSE", "message": "Invalid token count result."]])
+                    return
+                }
+                write(["id": id, "result": counts])
+            }, rejecter: { [self] code, message, error in
+                var details = error.map(failure) ?? [:]
+                if let code {
+                    details["code"] = code
+                }
+                if let message {
+                    details["message"] = message
+                }
+                write(["id": id, "error": details])
+            })
         default:
             write(["id": id, "error": ["code": "INVALID_REQUEST", "message": "Unknown host operation."]])
         }

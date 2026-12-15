@@ -1,6 +1,7 @@
 import { NativeModules } from 'react-native';
 import { SYNTHETIC_HEALTH_END_AT } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
 import { createAppleTurnNativeModule } from './appleTurnNativeModule';
+import { checkAppleTurnCounts } from './appleTurnCountCheck';
 import { measureTurn, type MeasuredTurn } from './appleTurnReport';
 import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
 import { spawnAppleTurnHost } from './appleTurnTransport';
@@ -20,17 +21,10 @@ jest.mock('../../../providers/apple/serializeRequest', () => {
   const actual = jest.requireActual(
     '../../../providers/apple/serializeRequest',
   );
-  const { serializedAppleRequests } = jest.requireActual(
+  const { trackAppleSerializer } = jest.requireActual(
     './appleTurnNativeModule',
   );
-  return {
-    ...actual,
-    serializeAppleRequest: (...args: unknown[]) => {
-      const request = actual.serializeAppleRequest(...args);
-      serializedAppleRequests.add(request);
-      return request;
-    },
-  };
+  return trackAppleSerializer(actual);
 });
 
 const { env } = require('node:process') as {
@@ -72,6 +66,8 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
     const availability = await transport.availability();
     expect(availability.status).toBe('available');
     // Load the app graph only after the native module is registered.
+    const { appleContextTokenCounter } =
+      require('../../../providers/apple/contextTokenCounter') as typeof import('../../../providers/apple/contextTokenCounter');
     const { appleTurnServices, runAppleTurn } =
       require('./appleTurnRun') as typeof import('./appleTurnRun');
     const { withSyntheticHealthDatabase } =
@@ -84,6 +80,14 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
           diagnostics.length = 0;
           const outcome = await runAppleTurn(services, scenario, round);
           const generations = await transport.drain();
+          const loadAfter = machineLoad();
+          const nativeCounting = await checkAppleTurnCounts(
+            native,
+            appleContextTokenCounter,
+            generations,
+          );
+          // A count must never start an SDK session or charge the next turn.
+          expect(await transport.drain()).toEqual([]);
           turns.push(
             measureTurn({
               scenario: scenario.id,
@@ -91,8 +95,9 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
               outcome,
               bridge: native.take(),
               generations,
+              nativeCounting,
               loadBefore,
-              loadAfter: machineLoad(),
+              loadAfter,
               diagnostics: [...diagnostics],
             }),
           );

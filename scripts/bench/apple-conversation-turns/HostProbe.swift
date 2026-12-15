@@ -57,9 +57,9 @@ final class HostRequestRecord: @unchecked Sendable {
         return endedAt != nil || startedAt == nil
     }
 
-    /// Native counts use the same SDK calls as the bridge's opt-in context diagnostic.
+    /// Count the values actually passed to the SDK, independently of the
+    /// app's serialized pieces. Both paths use the shipping SDK helpers.
     func report() async -> [String: Any] {
-        let model = SystemLanguageModel.default
         var value: [String: Any] = ["index": index, "route": route, "toolCount": tools.count]
         let (prompt, schema, startedAt, firstAt, endedAt, usage, failure) = lock.withLock {
             (self.prompt, self.schema, self.startedAt, self.firstAt, self.endedAt, self.usage, self.failure)
@@ -87,13 +87,13 @@ final class HostRequestRecord: @unchecked Sendable {
         }
         var native: [String: Any] = [:]
         if let instructions {
-            native["instructions"] = try? await model.tokenCount(for: Instructions(instructions))
+            native["instructions"] = try? await AppleNativeTokenCount.instructions(instructions)
         }
         if let prompt {
-            native["prompt"] = try? await model.tokenCount(for: Prompt(prompt))
+            native["prompt"] = try? await AppleNativeTokenCount.prompt(prompt)
         }
-        native["tools"] = tools.isEmpty ? 0 : try? await model.tokenCount(for: tools)
-        native["schema"] = schema == nil ? 0 : try? await model.tokenCount(for: schema!)
+        native["tools"] = try? await AppleNativeTokenCount.tools(tools)
+        native["schema"] = try? await AppleNativeTokenCount.schema(schema)
         value["nativeTokens"] = native
         value["hasSchema"] = schema != nil
         return value

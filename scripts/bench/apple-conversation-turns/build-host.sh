@@ -7,7 +7,7 @@ here="$repository_root/scripts/bench/apple-conversation-turns"
 bridge="$repository_root/apps/mobile/ios/OrotMobile"
 out="${1:?output directory}"
 mkdir -p "$out"
-# The shipping support file imports React for one promise type; a stub module supplies it.
+# The shipping module uses React's promise callbacks, supplied by the host on macOS.
 xcrun swiftc -parse-as-library -emit-module -emit-library -static -module-name React \
   -emit-module-path "$out/React.swiftmodule" "$here/React.swift" -o "$out/libReact.a"
 xcrun swiftc -O -parse-as-library -module-name AppleConversationTurnHost -I "$out" -L "$out" -lReact \

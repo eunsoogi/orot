@@ -1,4 +1,5 @@
 import type { AppleTurnOutcome } from './appleTurnRun';
+import type { AppleTurnCountCheck } from './appleTurnCountCheck';
 import type {
   AppleTurnStage,
   BridgeRequestRecord,
@@ -36,6 +37,7 @@ export interface MeasuredRequest {
 }
 
 export interface MeasuredTurn {
+  readonly nativeCounting?: AppleTurnCountCheck;
   readonly scenario: string;
   readonly round: number;
   readonly status: string;
@@ -61,6 +63,7 @@ const ms = (from?: number, to?: number) =>
   from === undefined || to === undefined ? undefined : Math.round(to - from);
 
 export function measureTurn(input: {
+  nativeCounting?: AppleTurnCountCheck;
   scenario: string;
   round: number;
   outcome: AppleTurnOutcome;
@@ -99,6 +102,7 @@ export function measureTurn(input: {
   const inputTokens = sum(usage => usage.input);
   const cachedTokens = sum(usage => usage.cached);
   return {
+    nativeCounting: input.nativeCounting,
     scenario: input.scenario,
     round: input.round,
     status: outcome.status,

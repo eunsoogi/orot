@@ -1,4 +1,7 @@
-import type { LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  ContextTokenPiece,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
 import type {
   AppleModelAvailability,
   AppleNativeStreamPacket,
@@ -33,6 +36,7 @@ export interface HostGeneration {
 /** The calls `AppleFoundationModelsModule` receives, served by a host process. */
 export interface AppleTurnTransport {
   availability(): Promise<AppleModelAvailability>;
+  countTokens(pieces: readonly ContextTokenPiece[]): Promise<readonly number[]>;
   generate(
     payload: AppleNativeRequest,
     requestId: string,
@@ -137,6 +141,7 @@ export function spawnAppleTurnHost(executable: string): AppleTurnTransport {
     });
   return {
     availability: () => call({ op: 'availability' }),
+    countTokens: pieces => call({ op: 'countTokens', pieces }),
     generate: (payload, requestId) =>
       call({ op: 'generate', payload, requestId }),
     stream(payload, requestId, onPacket) {
@@ -159,9 +164,12 @@ export function spawnAppleTurnHost(executable: string): AppleTurnTransport {
     async close() {
       if (exited) return;
       await new Promise<void>(resolve => {
-        child.on('exit', () => resolve());
+        const timer = setTimeout(() => child.kill(), 5_000);
+        child.on('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
         child.stdin.end();
-        setTimeout(() => child.kill(), 5_000);
       });
     },
   };

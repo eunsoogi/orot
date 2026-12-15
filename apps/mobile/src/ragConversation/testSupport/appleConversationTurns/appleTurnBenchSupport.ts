@@ -85,10 +85,25 @@ export function writeAppleTurnReport(
     turn.loadAfter.loadAverage[0],
   ]);
   const busy = new Map<string, number>();
+  // Multiple workers with the same name still occupy one sample.
   for (const turn of turns)
-    for (const entry of [...turn.loadBefore.busiest, ...turn.loadAfter.busiest])
-      busy.set(entry.command, (busy.get(entry.command) ?? 0) + 1);
+    for (const sample of [turn.loadBefore, turn.loadAfter])
+      for (const command of new Set(sample.busiest.map(entry => entry.command)))
+        busy.set(command, (busy.get(command) ?? 0) + 1);
+  const packing = turns.map(turn => turn.nativeCounting?.packing);
   const host = {
+    'Native packing calls': String(
+      packing.reduce((n, p) => n + (p?.calls ?? 0), 0),
+    ),
+    'Failed packing calls': String(
+      packing.reduce((n, p) => n + (p?.failed ?? 0), 0),
+    ),
+    'Generations verified after timing': String(
+      turns.reduce(
+        (n, t) => n + (t.nativeCounting?.verifiedGenerations ?? 0),
+        0,
+      ),
+    ),
     Machine: `${os.cpus()[0]?.model ?? 'unknown CPU'} x${os.cpus().length}, ${Math.round(os.totalmem() / 2 ** 30)} GiB`,
     'Darwin release': os.release(),
     Node: version,
