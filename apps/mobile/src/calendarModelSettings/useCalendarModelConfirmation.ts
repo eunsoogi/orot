@@ -1,6 +1,7 @@
 import { useModelSettingsReview } from '../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';
+import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import type { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import type {
   ProviderSelection,
@@ -72,7 +73,7 @@ export function useCalendarModelConfirmation({
         undefined,
         async isCurrent => {
           const owned = () => isCurrent() && owner === generation.current;
-          if (current.provider.id === 'openai-api-decisions') {
+          if (isCalendarDecisionsProvider(current.provider.id)) {
             const account = await voiceSettingsStore.accountStatus();
             if (
               !owned() ||

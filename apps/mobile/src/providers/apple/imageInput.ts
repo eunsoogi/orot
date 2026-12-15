@@ -1,11 +1,11 @@
 import {
   bindImageInputPort,
+  captureDirectPhotoGroup,
   type ImageInputPort,
   type ImageInputSupport,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import { appleNativeFailure } from '@orot/provider-apple';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { APPLE_PCC_MODEL_ID } from '../selection/privateCloudCompute';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../selection/options';
 import {

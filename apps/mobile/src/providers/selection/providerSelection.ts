@@ -72,3 +72,29 @@ export function resolveProviderSelection(
 
   return { ok: true, provider: selected.provider };
 }
+
+/** A resolved text selection may already be wrapped by an execution observer.
+ * Recheck its current option without resolving an account or choosing a fallback. */
+export function selectedTextModelError(
+  selected: {
+    readonly selection: ProviderSelection;
+    readonly provider: LanguageModelProvider;
+    readonly option: ProviderSelectionOption;
+    readonly modelId: string;
+    readonly remoteProcessing: boolean;
+  },
+  { requireMatchingOption = true } = {},
+): 'provider_unavailable' | 'unsupported_capability' | undefined {
+  const { option, provider, modelId, remoteProcessing, selection } = selected;
+  if (
+    selection.providerId !== provider.id ||
+    selection.modelId !== modelId ||
+    option.availability.status !== 'available' ||
+    (requireMatchingOption &&
+      (option.provider !== provider || option.modelId !== modelId)) ||
+    remoteProcessing !== (option.privacyBoundary === 'selected-context-remote')
+  )
+    return 'provider_unavailable';
+  if (!supportsProviderRequirements(provider, { inputTypes: ['text'] }))
+    return 'unsupported_capability';
+}

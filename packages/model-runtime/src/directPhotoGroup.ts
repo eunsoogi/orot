@@ -1,4 +1,4 @@
-import { isBoundedInlineJPEG } from './direct-photo-jpeg';
+import { isBoundedInlineJPEG } from './directPhotoJpeg';
 
 const maximumPhotos = 3;
 const maximumTotalBytes = 4 * 1024 * 1024;

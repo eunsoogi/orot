@@ -1,13 +1,12 @@
 import {
+  bindImageInputPort,
+  captureDirectPhotoGroup,
   providerFailure,
+  type ImageInputPort,
   type LanguageModelProvider,
   type ProviderError,
   type PublicWebSearch,
 } from '@orot/model-runtime';
-import {
-  captureDirectPhotoGroup,
-  chatGPTPlanDirectPhoto,
-} from '@orot/provider-openai';
 import { isControlledPublicWebQuery } from '../../agent/execution/publicWebQuery';
 import {
   connectionErrorKind,
@@ -17,7 +16,9 @@ import {
 import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 
-type PhotoPort = NonNullable<ReturnType<typeof chatGPTPlanDirectPhoto>> & {
+type PhotoPort = {
+  readonly model: string;
+  readonly port: ImageInputPort;
   readonly recipient: string;
 };
 const ports = new WeakMap<LanguageModelProvider, PhotoPort>();
@@ -38,8 +39,7 @@ export function bindApiPhoto(
     requestKey,
     transport = fetchApiHttpTransport,
   } = options;
-  const send: PhotoPort['send'] = async ({
-    jpegBase64,
+  const send: ImageInputPort['send'] = async ({
     jpegBase64s,
     text,
     signal,
@@ -47,7 +47,7 @@ export function bindApiPhoto(
     beforeNativeStart,
     onFailure,
   }) => {
-    const photos = captureDirectPhotoGroup(jpegBase64s ?? [jpegBase64]);
+    const photos = captureDirectPhotoGroup(jpegBase64s);
     const current = () => !signal.aborted && isCurrent();
     const report = (error: ProviderError) => {
       if (!current()) return;
@@ -57,13 +57,7 @@ export function bindApiPhoto(
         /* Failure observation must not alter return handling. */
       }
     };
-    if (
-      !photos ||
-      (jpegBase64s && jpegBase64 !== undefined) ||
-      text.length > 4000 ||
-      !current()
-    )
-      return null;
+    if (!photos || text.length > 4000 || !current()) return null;
     try {
       const key = await requestKey();
       if (!key) {
@@ -107,9 +101,14 @@ export function bindApiPhoto(
       return null;
     }
   };
+  const port = bindImageInputPort(provider, {
+    model: modelId,
+    destination: 'remote',
+    send,
+  });
   ports.set(
     provider,
-    Object.freeze({ model: modelId, recipient: descriptor.recipient, send }),
+    Object.freeze({ model: modelId, recipient: descriptor.recipient, port }),
   );
 }
 

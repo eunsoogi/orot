@@ -1,6 +1,6 @@
 import type { HealthSummaryDiagnostic } from './healthSummaryDiagnostic';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { supportsSummaryOpeningDiagnostic } from '../../providers/summaryDiagnostics';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { AiFeatureLocalData } from './localData';
 import {
@@ -25,9 +25,7 @@ async function loadHealthSummaryOpeningData(
     observer.onTaskStreamEvent &&
     !observer.suppressContextualOpening &&
     !observer.photoInput &&
-    selected.provider.id === APPLE_PROVIDER_ID &&
-    selected.option.privacyBoundary === 'on-device' &&
-    !selected.remoteProcessing,
+    supportsSummaryOpeningDiagnostic(selected),
   );
   // The existing native opt-in sink independently allowlists the closed tuple.
   if (observe) reportOpening('opening_preflight', 'started', feature);

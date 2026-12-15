@@ -22,6 +22,11 @@ type SummaryMetadata = ArtifactMetadata & {
   readonly inputLineage: 'complete' | 'unknown';
 };
 
+type SummaryDiscovery = ArtifactDiscovery<
+  SummaryMetadata,
+  DiseaseHypothesisAnalysis
+>;
+
 function metadata(saved: SavedSymptomSummary): SummaryMetadata {
   const summary = saved.analysis.presentation === 'symptom_summary';
   return {
@@ -50,7 +55,12 @@ export function createSummaryArtifactDiscovery(input: {
   readonly storage: SymptomSummaryStorage;
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
-}): ArtifactDiscovery<SummaryMetadata, DiseaseHypothesisAnalysis> & {
+}): Omit<SummaryDiscovery, 'read'> & {
+  read(
+    id: string,
+    signal?: AbortSignal,
+    mode?: 'saved-source',
+  ): ReturnType<SummaryDiscovery['read']>;
   revalidatePage(
     items: readonly { id: string; revision: string }[],
     signal: AbortSignal,
@@ -161,14 +171,14 @@ export function createSummaryArtifactDiscovery(input: {
         ...(unknownLineageCount ? { unknownLineageCount } : {}),
       };
     },
-    async read(id, signal) {
+    async read(id, signal, mode) {
       checkCancelled(signal);
       const daily = await input.database.execute(
         'SELECT run_id FROM daily_report_revisions WHERE run_id = ?',
         [id],
       );
       if (daily.rows.length)
-        return readDailyReportArtifact({ ...input, id, signal });
+        return readDailyReportArtifact({ ...input, id, signal, mode });
       const saved = await input.storage.read(id);
       if (!saved) return null;
       // Older rows retained citations only; their uncited deleted inputs cannot be revalidated.
@@ -177,6 +187,8 @@ export function createSummaryArtifactDiscovery(input: {
         saved,
         input.registry,
         input.data,
+        false,
+        mode,
       );
       checkCancelled(signal);
       // Source deletion can remove the artifact while its dependencies are being read.

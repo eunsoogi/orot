@@ -200,6 +200,7 @@ export async function readLatestOwnedPossibility(
       report,
       proof.renderCurrent,
       display && sameSession ? last.value.generation : undefined,
+      last.value.newDocumentAvailable,
     );
     return sameSession ? projected : earlierSavedPossibilityDisplay(projected);
   } finally {

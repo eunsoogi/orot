@@ -1,3 +1,4 @@
+import { providerProcessingLocation } from '@orot/model-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
@@ -55,6 +56,7 @@ export async function proposeConversationTemplate(input: {
     admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
   let spent = false;
+  let localActionOnly = false;
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -104,6 +106,11 @@ export async function proposeConversationTemplate(input: {
         // A refused preflight cannot suppress the ordinary reviewed opening.
         onProviderExecution: () => {
           spent = true;
+          localActionOnly =
+            live.status === 'ready' &&
+            !live.remoteProcessing &&
+            providerProcessingLocation(live.provider.capabilities) ===
+              'on-device';
           return undefined;
         },
       });
@@ -157,11 +164,13 @@ export async function proposeConversationTemplate(input: {
     return {
       intent: current() ? intent : undefined,
       spent,
+      ...(localActionOnly ? { localActionOnly: true } : {}),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
       spent,
+      ...(localActionOnly ? { localActionOnly: true } : {}),
       intent: undefined,
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };

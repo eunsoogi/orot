@@ -1,4 +1,4 @@
-import { captureDirectPhotoGroup } from '../src/direct-photo-group';
+import { captureDirectPhotoGroup } from '../src';
 
 const first = Buffer.from([255, 216, 255, 1, 255, 217]).toString('base64');
 const second = Buffer.from([255, 216, 255, 2, 255, 217]).toString('base64');

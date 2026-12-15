@@ -1,4 +1,5 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
+import { isRemoteAnswerMemoryProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { SelectedAiResolution } from './provider';
 
 type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
@@ -12,7 +13,7 @@ export function conversationAnswerMemoryProviderOwner(
   const proof = observer?.templateProposalOwner;
   if (
     !selected.remoteProcessing ||
-    !selected.provider.id.startsWith('chatgpt-plan:') ||
+    !isRemoteAnswerMemoryProvider(selected.provider.id) ||
     !selected.provider.capabilities.toolCalling ||
     observer?.protectedLocalInput ||
     observer?.expectedVoiceSelection ||

@@ -135,6 +135,7 @@ export function OverviewPossibilityArtifact({
           <GeneratedReportContent
             detail={artifact.detail}
             savedReader={reportDetail}
+            showPossibilityDocumentNotice={false}
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy || artifact.refreshing}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}
