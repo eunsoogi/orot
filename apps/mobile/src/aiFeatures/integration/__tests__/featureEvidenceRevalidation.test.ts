@@ -2,7 +2,6 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { bindFeatureEvidenceRevalidation } from '../featureServiceExecution';
 import { overviewHeartRateComparisonView } from '../overviewStepChangeFact';
-import { createTypedHeartRateDispatch } from '../typedHeartRateReusePolicy';
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',
@@ -80,32 +79,13 @@ test('external evidence needs the turn-owned source validator before local proof
   ).resolves.toBe(false);
 });
 
-test('typed evidence needs the current turn grant before and after registry validation', async () => {
+test('heart-rate evidence revalidates through the registry like any health read', async () => {
   const registry = new LocalEvidenceReferenceRegistry();
   const local = source(registry, { kind: overviewHeartRateComparisonView });
   const signal = new AbortController().signal;
-  const dispatch = createTypedHeartRateDispatch();
-  const revalidate = bindFeatureEvidenceRevalidation({
-    registry,
-    typedHeartRateDispatch: dispatch,
-  });
-  await expect(revalidate([local.item], signal)).resolves.toBe(false);
-  expect(local.validate).not.toHaveBeenCalled();
-
-  let active = true;
-  dispatch.bind(
-    local.item,
-    () => active,
-    async () => true,
-    {
-      acquire: () => undefined,
-      reprove: async () => true,
-    },
-  );
+  const revalidate = bindFeatureEvidenceRevalidation({ registry });
   await expect(revalidate([local.item], signal)).resolves.toBe(true);
-  local.validate.mockImplementationOnce(async () => {
-    active = false;
-    return true;
-  });
+  expect(local.validate).toHaveBeenCalledTimes(1);
+  local.revise();
   await expect(revalidate([local.item], signal)).resolves.toBe(false);
 });

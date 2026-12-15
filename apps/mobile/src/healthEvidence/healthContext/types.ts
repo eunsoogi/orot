@@ -9,11 +9,30 @@ export const HEALTH_CONTEXT_TOPICS = [
 ] as const;
 export type HealthContextTopic = (typeof HEALTH_CONTEXT_TOPICS)[number];
 
+/** Heart-rate categories a health-context period read can name (#1914).
+ * Each is a separate measure: ordinary average is the mean of eligible
+ * ordinary samples, resting and walking are distinct HealthKit estimates, and
+ * workout heart rate needs a proven workout association. None substitutes
+ * for another. Kept import-free so the Live descriptor generator can load it. */
+export const HEALTH_CONTEXT_HEART_RATE_CATEGORIES = [
+  'ordinary_average',
+  'resting_heart_rate',
+  'walking_heart_rate_average',
+  'workout_heart_rate',
+] as const;
+export type HealthContextHeartRateCategory =
+  (typeof HEALTH_CONTEXT_HEART_RATE_CATEGORIES)[number];
+
+/** Longest heart-rate category period, in days of 86,400 seconds from the
+ * start instant. A longer request is refused, never truncated. */
+export const HEALTH_CONTEXT_HEART_RATE_MAX_DAYS = 31;
+
 export interface HealthContextWindow {
   readonly fromInclusive: string;
   readonly toExclusive: string;
   readonly timeZone: string;
-  /** Private typed selection: never supplied by the generic health-context tool. */
+  /** One heart-rate category for a UTC period scope. The tool input names it
+   * as `window.heartRate`; the stored scope keeps this persisted key. */
   readonly typedHeartRateCategory?: TypedHeartRateCategory;
   /** Optional ingestion cutoff for reproducible snapshots; occurrence time still selects the day. */
   readonly dataAvailableThrough?: string;

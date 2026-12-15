@@ -26,9 +26,6 @@ export const aiToolCatalogKo = {
   'settings.aiTools.tool.health.name': '건강 기록 확인',
   'settings.aiTools.tool.health.description':
     '건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요.',
-  'settings.aiTools.tool.heartRate.name': '심박수 확인',
-  'settings.aiTools.tool.heartRate.description':
-    '물어본 기간의 심박수 기록을 확인해요.',
   'settings.aiTools.tool.records.name': '개인 기록 검색',
   'settings.aiTools.tool.records.description':
     '직접 남긴 기록과 진료 기록에서 관련 내용을 찾아요.',

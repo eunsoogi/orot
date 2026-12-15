@@ -61,7 +61,7 @@ function reply(
 
 const groundedAnswer = '합성 운동 중 평균 심박수는 120 BPM이에요.';
 
-test.each(['approved', 'deleted', 'cancelled'] as const)(
+test.each(['current', 'deleted', 'cancelled'] as const)(
   'Overview workout data registered for synthesis cannot leak into a later turn (%s)',
   async mode => {
     const { f, data } = await actualSendRetentionFixture('one');
@@ -88,10 +88,13 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     const toExclusive = new Date(
       Date.parse(period.toExclusive) + 60_000,
     ).toISOString();
-    const scope = {
-      category: 'workout_heart_rate',
-      fromInclusive: period.fromInclusive,
-      toExclusive,
+    const toolArguments = {
+      window: {
+        fromInclusive: period.fromInclusive,
+        toExclusive,
+        timeZone: 'UTC',
+        heartRate: 'workout_heart_rate',
+      },
       view: 'overview_heart_rate',
     };
     lane.queryWorkoutPeriodHeartRate.mockImplementation(async req =>
@@ -105,13 +108,14 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     );
     Object.assign(data, {
       readHealthContext: local.readHealthContext,
-      acquireHeartRateSourceEpoch: local.acquireHeartRateSourceEpoch,
       readOverviewWorkoutHeartRateSource: readOverview,
     });
     const propose = (id: string) =>
       providerSuccess({
         text: '',
-        toolCalls: [{ id, name: 'local-typed-heart-rate', arguments: scope }],
+        toolCalls: [
+          { id, name: 'local-health-context', arguments: toolArguments },
+        ],
         finishReason: 'tool_calls' as const,
       });
     let following = false;
@@ -120,8 +124,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       const serialized = JSON.stringify(request);
       if (following) {
         expect(serialized).not.toContain('overview_workout_heart_rate: {');
+        // The earlier answer is not replayed as prior dialogue.
         expect(serialized).not.toContain(groundedAnswer);
-        if (mode === 'approved') return propose('followup-proposal');
         return reply('conversation', '다시 확인해 주세요.', []);
       }
       if (!serialized.includes('overview_workout_heart_rate: {')) {
@@ -172,7 +176,6 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       ragRunner: runRagConversationTurn,
     });
     try {
-      const confirm = jest.fn(async () => !following);
       const sessionVersion = (await f.storage.activeSessionVersion('session'))!;
       type Observer = NonNullable<Parameters<typeof send>[3]>;
       type Candidate = Parameters<
@@ -200,7 +203,6 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       const observer: Observer = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
-        confirmTypedHeartRate: confirm,
         retentionSession: { id: 'session', version: sessionVersion },
         onRetentionCandidate: retain,
         onRetentionFailure: retentionFailed,
@@ -208,8 +210,7 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       const question = 'Overview의 운동 중 평균 심박수를 알려 주세요.';
       const result = await send(question, [], operation.signal, observer);
       expect(observedBatch).toBe(true);
-      expect(confirm).toHaveBeenCalledTimes(1);
-      if (mode === 'approved') {
+      if (mode === 'current') {
         expect(result).toMatchObject({
           status: 'answer',
           answer: expect.stringContaining(groundedAnswer),
@@ -228,13 +229,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       const followUp = '방금 확인한 값을 다시 알려 주세요.';
       const nextSignal = new AbortController().signal;
       const next = await send(followUp, [], nextSignal, observer);
-      expect(next).toMatchObject(
-        mode === 'approved'
-          ? { status: 'failure', kind: 'consent_required' }
-          : { status: 'answer' },
-      );
+      expect(next).toMatchObject({ status: 'answer' });
       expect(JSON.stringify(next)).not.toContain(groundedAnswer);
-      expect(confirm).toHaveBeenCalledTimes(mode === 'approved' ? 2 : 1);
       expect(readOverview).toHaveBeenCalledTimes(1);
     } finally {
       NativeModules.OrotConsentFingerprint = originalFingerprint;

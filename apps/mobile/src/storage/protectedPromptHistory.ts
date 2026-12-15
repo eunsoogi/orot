@@ -18,8 +18,8 @@ const owner = `SELECT s.id FROM conversation_artifact_sessions s
 const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{}' END`;
 // An answer kept after a cited source was deleted or changed (#3158) is
 // never sent back to a model: its stored text may repeat the removed data.
-// Exclude typed heart-rate turns (both period-scoped and Overview locator kinds)
-// so follow-up priorDialogue cannot reuse prior readings without fresh consent.
+// Exclude heart-rate category and Overview heart-rate turns: their answers
+// stay readable but are not reused as priorDialogue (see heartRateAnswerReuse).
 const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)

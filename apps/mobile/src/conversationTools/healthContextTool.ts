@@ -17,6 +17,10 @@ import { registerHealthContextEvidence } from '../aiFeatures/integration/healthC
 import { refreshHealthContextRead } from '../aiFeatures/integration/refreshHealthContextRead';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
+import {
+  healthContextHeartRatePeriod,
+  searchHealthContextHeartRate,
+} from './healthContextHeartRate';
 
 /** A request can prove its exact canonical scope before asking for local access. */
 export function parseHealthContextToolInput(
@@ -46,6 +50,11 @@ export function parseHealthContextToolInput(
         )))
   )
     return undefined;
+  // A heart-rate category is a measurement read over the same explicit window.
+  const { heartRate, ...period } =
+    v.window && typeof v.window === 'object' && !Array.isArray(v.window)
+      ? (v.window as Record<string, unknown>)
+      : { heartRate: undefined };
   const scope =
     v.window === undefined
       ? undefined
@@ -53,9 +62,10 @@ export function parseHealthContextToolInput(
           kind: 'health_context_period',
           version: 1,
           topic: 'medications',
-          window: v.window,
+          window: heartRate === undefined ? v.window : period,
         });
-  // Explicit clinical periods are available to every feature; dose history remains RAG-only.
+  // Explicit clinical periods are available to every feature; dose history
+  // and heart-rate categories remain Conversation-only.
   if (
     v.window !== undefined &&
     (v.days !== undefined ||
@@ -66,13 +76,24 @@ export function parseHealthContextToolInput(
         (v.topics as unknown[]).some(topic => topic !== 'medications')))
   )
     return undefined;
+  if (
+    heartRate !== undefined &&
+    (!allowDoseHistory ||
+      scope?.window.doseHistory ||
+      !healthContextHeartRatePeriod(v.window) ||
+      (v.topics !== undefined &&
+        (v.topics as unknown[]).some(topic => topic !== 'measurements')))
+  )
+    return undefined;
   return {
     ...(v.days === undefined ? {} : { days: v.days as number }),
     topics:
       (v.topics as string[]) ??
       (scope?.window.doseHistory
         ? ['medications']
-        : [...HEALTH_CONTEXT_TOPICS]),
+        : heartRate !== undefined
+          ? ['measurements']
+          : [...HEALTH_CONTEXT_TOPICS]),
     detail: v.detail ?? 'summary',
     ...(v.window ? { window: v.window as JsonObject } : {}),
   };
@@ -126,6 +147,9 @@ export function createHealthContextTool(
         );
         return batch();
       }
+      const heartRate = healthContextHeartRatePeriod(input.window);
+      if (heartRate)
+        return searchHealthContextHeartRate(read, registry, heartRate, request);
       const window = input.window
         ? parseHealthContextScope({
             kind: 'health_context_period',

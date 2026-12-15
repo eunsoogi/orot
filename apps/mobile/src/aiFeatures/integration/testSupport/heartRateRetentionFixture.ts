@@ -2,12 +2,20 @@ import { HealthObservationSchema } from '@orot/domain';
 import type { actualSendRetentionFixture } from './actualSendRetentionFixture';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
 import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { presentEvidenceSource } from '../evidenceSourcePresentation';
 
 const period = {
   fromInclusive: '2026-10-01T00:00:00Z',
   toExclusive: '2026-10-03T00:00:00Z',
 };
+/** The removed heart-rate tool's input for this synthetic period. */
 export const scope = { category: 'resting_heart_rate', ...period };
+/** The same request through `local-health-context`. */
+export const healthWindow = {
+  ...period,
+  timeZone: 'UTC',
+  heartRate: 'resting_heart_rate',
+};
 export const fixtureBpm = 63;
 export const record = HealthObservationSchema.parse({
   id: 'healthkit:restingHeartRate:private-source',
@@ -27,13 +35,19 @@ export const record = HealthObservationSchema.parse({
 
 type Fixture = Awaited<ReturnType<typeof actualSendRetentionFixture>>;
 
-export async function assertTypedHeartRateRetention(
+/** A saved heart-rate answer keeps its text and source. It opens and
+ * restores from storage without a new read approval, and it is still not
+ * replayed as prior dialogue. Deleting the source record still withdraws it. */
+export async function assertHeartRateRetention(
   f: Fixture['f'],
   data: Fixture['data'],
   acceptedSnapshot: ReturnType<LocalEvidenceReferenceRegistry['snapshot']>,
   signal: AbortSignal,
+  answer: string,
 ) {
   const saved = await f.storage.read('typed-answer');
+  expect(saved?.answer).toContain(answer);
+  expect(saved?.sources).toHaveLength(1);
   expect(saved?.sources[0]).toMatchObject({
     kind: 'health_context_period',
     scope: {
@@ -48,14 +62,19 @@ export async function assertTypedHeartRateRetention(
       signal,
     ),
   ).toEqual([]);
-  await expect(
-    restoreColdConversationRegistry({
-      snapshot: acceptedSnapshot,
-      sources: saved!.sources,
-      data,
-      signal: signal,
-    }),
-  ).rejects.toThrow('new typed heart-rate approval');
+  const restored = await restoreColdConversationRegistry({
+    snapshot: acceptedSnapshot,
+    sources: saved!.sources,
+    data,
+    signal,
+  });
+  const [entry] = restored.snapshot().entries;
+  const opened = await restored.readSource(entry!.alias, signal);
+  if (opened.status !== 'available')
+    throw new Error('The saved heart-rate source did not open.');
+  expect(JSON.stringify(presentEvidenceSource(opened.document))).toContain(
+    String(fixtureBpm),
+  );
   await f.repository.delete('health_observation', record.id);
   await expect(f.storage.read('typed-answer')).resolves.toBeNull();
 }

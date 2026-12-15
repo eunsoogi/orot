@@ -1,6 +1,10 @@
 import { appDataReads } from './appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
+import {
+  HEALTH_CONTEXT_HEART_RATE_CATEGORIES,
+  HEALTH_CONTEXT_HEART_RATE_MAX_DAYS,
+  HEALTH_CONTEXT_TOPICS,
+} from '../healthEvidence/healthContext/types';
 
 // Keep the wire hint consistent with TimestampSchema without changing admission.
 const visitTimestampHint =
@@ -28,7 +32,9 @@ export function healthContextToolDescription(
     'For broad summaries choose topics and summary, weekly, or daily detail. Step sensor sums are separate, not merged totals. Measurements include heart-rate sample ranges grouped by time overlap with already imported workout intervals, not proof of exercise, rest or causation. No new HealthKit reads are performed.' +
     ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
     (feature === 'rag'
-      ? ' Medication doseHistory supports an exact medicationName and nonnegative page with pageSize 1-20. Follow hasMore. Registration and scheduled times are not intake; absent events are unknown.'
+      ? ' Medication doseHistory supports an exact medicationName and nonnegative page with pageSize 1-20. Follow hasMore. Registration and scheduled times are not intake; absent events are unknown.' +
+        // One category per read. Short on purpose: it is sent with every turn.
+        ` window.heartRate reads one heart-rate category for at most ${HEALTH_CONTEXT_HEART_RATE_MAX_DAYS} days. Categories are distinct, never substitutes; missing data is not zero. Workout heart rate needs a proven workout.`
       : '')
   );
 }
@@ -91,6 +97,10 @@ export function healthContextToolDefinition(
               },
               ...(feature === 'rag'
                 ? {
+                    heartRate: {
+                      type: 'string',
+                      enum: [...HEALTH_CONTEXT_HEART_RATE_CATEGORIES],
+                    },
                     doseHistory: {
                       type: 'object',
                       properties: {
