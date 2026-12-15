@@ -1,35 +1,11 @@
-import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
+import {
+  conversationHistoryInput as input,
+  openConversationHistoryFixture as fixture,
+} from '../testSupport/activeConversationHistoryFixture';
+
 import { recoverConversationHealthHistory } from '../recoverConversationHealthHistory';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
+
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
-
-const input = {
-  requestId: 'synthetic-action',
-  sessionId: 'synthetic-session',
-  sessionVersion: 1,
-  question: '과거 건강 기록으로 저장해: 예전에 수술한 것 같아요.',
-  operation: { operationRunId: 'run-1', operationKey: 'tool-1' },
-};
-
-async function fixture() {
-  const db = await openMigratedConnection(createHealthEvidenceTestDatabase());
-
-  await db.database.execute(
-    'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
-  );
-  await db.database.execute(
-    'CREATE TABLE conversation_requests (id TEXT PRIMARY KEY, session_id TEXT, session_version INTEGER, question TEXT, status TEXT)',
-  );
-  await db.database.execute(
-    'INSERT INTO conversation_artifact_sessions VALUES (?, 1, 0)',
-    [input.sessionId],
-  );
-  await db.database.execute(
-    "INSERT INTO conversation_requests VALUES (?, ?, 1, ?, 'active')",
-    [input.requestId, input.sessionId, input.question],
-  );
-  return db;
-}
 
 // Distinct user sources retain separate exact operation receipts in real SQLite.
 test('saves and restores distinct sources while fencing replay, deletion and changed identities', async () => {
