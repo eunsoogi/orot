@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockLiveToolConsent';
 import {
   fireEvent,
   render,
@@ -21,32 +22,6 @@ import { initialPreferences } from '../liveVoicePreferences';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
-
-jest.mock('../../storage/settingsConsentAuthority', () => ({
-  settingsConsentAuthority: jest.fn(),
-}));
-jest.mock('../../storage/settingsConsentRepository', () => ({
-  settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../../agent/execution/settingsConsentCredential', () => ({
-  settingsConsentCredential: jest.fn(),
-}));
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    accountRevisionMatches: jest.fn(),
-    liveCredentials: jest.fn(),
-    loadCommittedVoicePair: jest.fn(),
-    stageVoicePair: jest.fn(),
-    activateVoicePair: jest.fn(),
-    captureVoicePairPublication: jest.fn(),
-  },
-}));
-jest.mock('react-native-keychain', () =>
-  require('../../../test-support/keychainMock').resettableKeychainMock(
-    'device',
-    false,
-  ),
-);
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
