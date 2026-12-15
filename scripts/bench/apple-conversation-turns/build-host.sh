@@ -19,6 +19,7 @@ xcrun swiftc -O -parse-as-library -module-name AppleConversationTurnHost -I "$ou
   "$bridge/AppleFoundationModelsCodec.swift" \
   "$bridge/AppleFoundationModelsSupport.swift" \
   "$here/HostSession.swift" \
+  "$here/HostProbe.swift" \
   "$here/HostMain.swift" \
   -o "$out/apple-conversation-turn-host" >&2
 printf '%s\n' "$out/apple-conversation-turn-host"

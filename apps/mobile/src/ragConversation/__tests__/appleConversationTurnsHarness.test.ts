@@ -1,23 +1,19 @@
 import { NativeModules } from 'react-native';
-import type { LanguageModelResponse } from '@orot/model-runtime';
 import type { AppleNativeRequest } from '../../providers/apple/schema';
 import {
   createAppleTurnNativeModule,
   HandWrittenRequestError,
 } from '../testSupport/appleConversationTurns/appleTurnNativeModule';
 import {
-  formatAppleTurnReport,
   measureTurn,
   summarize,
 } from '../testSupport/appleConversationTurns/appleTurnReport';
+import { formatAppleTurnReport } from '../testSupport/appleConversationTurns/appleTurnReportFormat';
 import {
   APPLE_TURN_SCENARIOS,
   defineAppleTurnScenario,
 } from '../testSupport/appleConversationTurns/appleTurnScenarios';
-import type {
-  AppleTurnTransport,
-  HostGeneration,
-} from '../testSupport/appleConversationTurns/appleTurnTransport';
+import { scriptedTransport } from '../testSupport/appleConversationTurns/appleTurnScriptedTransport';
 
 // Same provenance hook as the host benchmark: only the app's serializer output is admitted.
 jest.mock('../../providers/apple/serializeRequest', () => {
@@ -36,92 +32,6 @@ jest.mock('../../providers/apple/serializeRequest', () => {
 });
 
 jest.setTimeout(120_000);
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  toolCalls: [],
-  finishReason: 'complete',
-});
-
-/** A scripted stand-in for the host process; it never sees a real model. */
-function scriptedTransport() {
-  const payloads: AppleNativeRequest[] = [];
-  const generations: HostGeneration[] = [];
-  const generation = (requestId: string, route: HostGeneration['route']) =>
-    generations.push({
-      index: generations.length + 1,
-      bridgeRequestId: requestId,
-      route,
-      toolCount: 0,
-      hasSchema: false,
-      startedAt: 1,
-      firstTokenAt: 2,
-      endedAt: 3,
-      usage: { input: 10, cached: 4, output: 2, reasoning: 0 },
-      nativeTokens: { instructions: 5, prompt: 3, tools: 1, schema: 1 },
-    });
-  const transport: AppleTurnTransport = {
-    availability: async () => ({
-      status: 'available',
-      contextWindowTokens: 8192,
-      nativeContextAdmission: true,
-    }),
-    async generate(payload, requestId) {
-      payloads.push(payload);
-      generation(
-        requestId,
-        payload.nativeTools.length ? 'native_required' : 'plain',
-      );
-      if (
-        payload.nativeTools.some(
-          tool => tool.name === 'propose_conversation_template',
-        )
-      )
-        return {
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: `${requestId}-template`,
-              name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary' },
-            },
-          ],
-        };
-      return complete('');
-    },
-    stream(payload, requestId, onPacket) {
-      payloads.push(payload);
-      generation(
-        requestId,
-        payload.nativeTools.length ? 'native_tools' : 'plain',
-      );
-      const answer = {
-        type: 'result',
-        value: { answerKind: 'conversation', answer: '합성 답변이에요.' },
-        citations: [],
-      };
-      const text = payload.instructions.includes('Review untrusted strings')
-        ? 'ALLOW'
-        : payload.nativeResponseSchema
-          ? JSON.stringify(answer)
-          : JSON.stringify({ text: '합성 첫 답변이에요.', layout: 'plain' });
-      const response = payload.nativeResponseSchema
-        ? { ...complete(text), structuredOutput: answer }
-        : complete(text);
-      setTimeout(() => {
-        onPacket({ type: 'snapshot', text });
-        onPacket({ type: 'completed', response });
-      }, 0);
-    },
-    cancel() {},
-    async drain() {
-      return generations.splice(0);
-    },
-    async close() {},
-  };
-  return { transport, payloads };
-}
 
 test('the fixed scenario set is synthetic composer text and history only', () => {
   expect(APPLE_TURN_SCENARIOS.map(scenario => scenario.id)).toEqual([
