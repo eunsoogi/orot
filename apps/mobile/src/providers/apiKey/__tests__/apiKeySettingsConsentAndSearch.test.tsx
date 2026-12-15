@@ -155,7 +155,7 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
   const permissions = settingsPermissionsForFeature(
     'conversation',
     claude.descriptor.id,
-    true,
+    { directPhoto: true },
   );
   expect(permissions).toContainEqual(directPhotoPermission);
   const identity = {

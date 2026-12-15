@@ -65,6 +65,7 @@ export function NextVisitQuestionsScreenView<
   const {
     savedQuestions,
     savedCaveats,
+    savedLocalNotices,
     savedError,
     savedStatus,
     savedRestorationNotice,
@@ -73,6 +74,8 @@ export function NextVisitQuestionsScreenView<
     props.savedQuestions,
     controller.savedOverride,
   );
+  const reviewSaved = () =>
+    controller.startReview(savedQuestions, savedCaveats, savedLocalNotices);
   const canGenerate =
     props.appointment.status === 'ready' &&
     props.provider.status === 'available';
@@ -86,7 +89,7 @@ export function NextVisitQuestionsScreenView<
     controller,
     canGenerate,
     savedQuestions.length > 0,
-    () => controller.startReview(savedQuestions, savedCaveats),
+    reviewSaved,
   );
 
   const openSource = (reference: TReference) => {
@@ -142,6 +145,7 @@ export function NextVisitQuestionsScreenView<
       {isReviewing ? (
         <QuestionReviewSection
           caveats={controller.caveats}
+          localNotices={controller.localNotices}
           isSaving={isSaving}
           onMove={controller.moveQuestion}
           onOpenSource={openSource}
@@ -154,11 +158,12 @@ export function NextVisitQuestionsScreenView<
       ) : null}
       <SavedQuestionsSection
         caveats={savedCaveats}
+        localNotices={savedLocalNotices}
         errorMessage={savedError?.message}
         failureReason={savedError?.failureReason}
         isReviewing={isReviewing}
         hasSharedAction={hasSharedAction}
-        onEdit={() => controller.startReview(savedQuestions, savedCaveats)}
+        onEdit={reviewSaved}
         onOpenSource={openSource}
         onRetry={props.onRetrySavedQuestions}
         questions={savedQuestions}

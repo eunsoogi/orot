@@ -52,6 +52,10 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   readonly validateHealthContext?: (
     source: VisitQuestionHealthContextSource,
   ) => Promise<boolean>;
+  /** Conversation photos and meals live outside the record rows. */
+  readonly validateConversationSource?: (
+    source: NonNullable<VisitQuestionEvidenceMetadata['conversationSource']>,
+  ) => Promise<boolean>;
 }): (
   citations: readonly VisitQuestionEvidenceItem[],
   options?: { readonly allowEmpty: boolean },
@@ -92,13 +96,23 @@ export function createVisitQuestionEvidenceRevalidator(input: {
         citation =>
           citation.sourceKind === 'personal_record' &&
           !input.metadataByCitation.get(visitQuestionCitationKey(citation))
-            ?.healthContextSource,
+            ?.healthContextSource &&
+          !input.metadataByCitation.get(visitQuestionCitationKey(citation))
+            ?.conversationSource,
       );
       for (const citation of citations) {
         if (citation.sourceKind === 'generated_artifact') continue;
-        const period = input.metadataByCitation.get(
+        const metadata = input.metadataByCitation.get(
           visitQuestionCitationKey(citation),
-        )?.healthContextSource;
+        );
+        const conversation = metadata?.conversationSource;
+        // A missing validator cannot vouch for a photo or meal that changed.
+        if (
+          conversation &&
+          !(await input.validateConversationSource?.(conversation))
+        )
+          return false;
+        const period = metadata?.healthContextSource;
         if (
           period &&
           !(await observeVisitEvidencePhase('evidence_period', async () =>

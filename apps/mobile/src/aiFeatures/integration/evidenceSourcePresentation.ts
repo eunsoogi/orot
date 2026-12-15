@@ -12,6 +12,7 @@ import { manualHistoryPresentation } from './manualHistorySourcePresentation';
 import { presentHealthContextDocument } from './healthContextPresentation';
 import { presentResearchSource } from './researchSourcePresentation';
 import { evidenceSourceManagementFields } from './evidenceSourceManagementFields';
+import { conversationEvidencePresentation } from './conversationEvidencePresentation';
 import {
   evidenceRecordHero,
   type EvidenceRecordHero,
@@ -222,6 +223,8 @@ export function presentEvidenceSource(
         consumedLabels: [],
       },
     }));
+  if (document.sourceKind === 'conversation_evidence')
+    return conversationEvidencePresentation(document);
   if (document.sourceKind === 'conversation_photo')
     return [
       {

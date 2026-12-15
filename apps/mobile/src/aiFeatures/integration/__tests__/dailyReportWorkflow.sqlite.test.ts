@@ -19,6 +19,7 @@ afterEach(() => jest.restoreAllMocks());
 // both the selected evidence and the revision proof used for a later save.
 test.each([
   ['approved', 3, 1, 1, 'completed'],
+  ['freshness-unavailable', 3, 1, 1, 'completed'],
   ['denied', 1, 0, 0, 'consent_required'],
   ['cancelled', 1, 0, 0, 'cancelled'],
   ['malformed', 2, 1, 0, 'malformed_output'],
@@ -87,7 +88,16 @@ test.each([
           ? ('renewal_required' as const)
           : ('authorized' as const);
       });
+      const snapshot = evidence.readDailyReportSnapshot;
       const read = jest.spyOn(evidence, 'readDailyReportSnapshot');
+      if (mode === 'freshness-unavailable') {
+        read
+          .mockImplementationOnce((...args) => snapshot(...args))
+          .mockImplementationOnce((...args) => snapshot(...args))
+          .mockRejectedValueOnce(
+            new Error('Local freshness read unavailable.'),
+          );
+      }
       const save = jest.spyOn(persistence, 'persistDailyReportCandidate');
       const send = provider.generate.bind(provider);
       const generate = jest

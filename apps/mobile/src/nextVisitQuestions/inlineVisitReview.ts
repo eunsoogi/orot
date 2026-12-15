@@ -39,6 +39,7 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
   caveats: readonly EvidenceCaveat[],
   createId: () => string = createQuestionIdentity,
   generationCaveats?: readonly EvidenceCaveat[],
+  generationNotices: readonly string[] = [],
 ): InlineVisitReview<T> {
   if (!ownerKey) throw new Error('A conversation review owner is required.');
   const expectedSavedQuestions = saved.map(question => {
@@ -82,6 +83,9 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
               .filter(item => item.origin === 'candidate')
               .map(item => item.question.identity!.id),
             caveats: [...generationCaveats],
+            ...(generationNotices.length
+              ? { localNotices: [...generationNotices] }
+              : {}),
           },
         }),
   };

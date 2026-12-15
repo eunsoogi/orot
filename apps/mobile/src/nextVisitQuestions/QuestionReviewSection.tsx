@@ -15,6 +15,7 @@ interface QuestionReviewSectionProps<
 > {
   readonly questions: readonly NextVisitQuestion<TReference>[];
   readonly caveats: readonly EvidenceCaveat[];
+  readonly localNotices?: readonly string[];
   readonly saveMessage: string | null;
   readonly isSaving: boolean;
   readonly theme: NextVisitQuestionsTheme;
@@ -38,6 +39,7 @@ export function QuestionReviewSection<
 >({
   questions,
   caveats,
+  localNotices,
   saveMessage,
   isSaving,
   theme,
@@ -68,7 +70,12 @@ export function QuestionReviewSection<
           />
         ))
       )}
-      <EvidenceCaveats caveats={caveats} questions={questions} theme={theme} />
+      <EvidenceCaveats
+        caveats={caveats}
+        notices={localNotices}
+        questions={questions}
+        theme={theme}
+      />
       <Text style={styles.muted}>{copy.review.saveHint}</Text>
       <Text style={styles.muted}>{copy.clinicalNotice}</Text>
       {saveMessage ? (
