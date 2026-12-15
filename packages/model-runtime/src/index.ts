@@ -1,6 +1,12 @@
 export * from './contracts';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
+export { nativeContextTokenCounter } from './contextTokens';
+export type {
+  ContextTokenPiece,
+  NativeContextTokenCounter,
+  NativeContextTokenSource,
+} from './contextTokens';
 export type {
   PublicWebSearch,
   PublicWebSearchRequest,

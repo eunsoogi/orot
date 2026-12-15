@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import {
@@ -17,6 +18,15 @@ import { ConversationSessionsProvider } from '../../ragConversation/Conversation
 import { healthPatternQuestion } from './healthPatternQuestionLabels';
 import type { HealthPatternReadOwner } from './healthPatternScreenTypes';
 import { OverviewOwnedAnalysisRoute } from './OverviewOwnedAnalysisRoute';
+
+let previousPhase: typeof AppState.currentState;
+beforeEach(() => {
+  previousPhase = AppState.currentState;
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = previousPhase;
+});
 
 function weekpart(metric: HealthPatternMetric) {
   return healthPatternPlanFor(
@@ -45,7 +55,7 @@ const dataBacked = [
 ];
 const current = () => true;
 const ownership = { isCurrent: current, subscribe: () => () => {} };
-const buttons = () => screen.getAllByTestId(/^health-pattern-question-/u);
+const buttons = () => screen.queryAllByTestId(/^health-pattern-question-/u);
 
 function fixture(
   count: number,
@@ -113,12 +123,12 @@ function fixture(
 }
 
 test.each([0, 1, 2, 5])(
-  'the owned analysis entry offers at least three distinct choices with %i eligible plans',
+  'the owned analysis entry offers only verified choices with %i eligible plans',
   async count => {
     const f = fixture(count);
     await render(f.view);
     await screen.findByTestId('health-pattern-other-questions');
-    expect(buttons()).toHaveLength(Math.max(3, count));
+    expect(buttons()).toHaveLength(count);
     for (const [index, plan] of f.plans.entries()) {
       expect(
         screen.getByTestId(`health-pattern-question-${index}`),
@@ -127,7 +137,7 @@ test.each([0, 1, 2, 5])(
     expect(screen.getByText(t('healthPatterns.composer'))).toBeVisible();
     expect(f.recommended).not.toHaveBeenCalled();
     expect(f.launch).not.toHaveBeenCalled();
-    if (count < 3) {
+    if (count > 0) {
       await fireEvent.press(buttons().at(-1)!);
       expect(
         await screen.findByText(t('healthPatterns.nonComparable')),
@@ -139,8 +149,28 @@ test.each([0, 1, 2, 5])(
   },
 );
 
-test('switching periods leaves three starter questions without starting analysis or recommendations', async () => {
-  const f = fixture(0, 'model-unavailable');
+test('an offered answer uses the same owned period and displays its result', async () => {
+  const f = fixture(1);
+  f.launch.mockResolvedValueOnce({
+    status: 'ready',
+    question: healthPatternQuestion(f.plans[0]!),
+    period: '최근 4주',
+    statement: '합성 비교 결과',
+    comparison: '평일 1,000걸음 · 주말 2,000걸음',
+    rule: '기록이 있는 월~금과 토~일을 비교했어요.',
+    references: [],
+  });
+  await render(f.view);
+  await screen.findByTestId('health-pattern-other-questions');
+  await fireEvent.press(buttons()[0]!);
+  expect(await screen.findByText('합성 비교 결과')).toBeVisible();
+  expect(f.launch.mock.calls[0]?.[1]).toEqual(
+    f.readSummary.mock.calls[0]?.[0].window,
+  );
+});
+
+test('switching periods keeps a verified question without starting analysis or recommendations', async () => {
+  const f = fixture(1, 'model-unavailable');
   await render(f.view);
   await screen.findByTestId('health-pattern-other-questions');
   const recentEightWeeks = screen.getByRole('tab', {
@@ -148,7 +178,7 @@ test('switching periods leaves three starter questions without starting analysis
   });
   await fireEvent.press(recentEightWeeks);
   await waitFor(() => expect(f.readSummary).toHaveBeenCalledTimes(2));
-  expect(buttons()).toHaveLength(3);
+  expect(buttons()).toHaveLength(1);
   expect(f.launch).not.toHaveBeenCalled();
   expect(f.recommended).not.toHaveBeenCalled();
   await fireEvent.press(buttons()[0]!);

@@ -1,3 +1,5 @@
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
+import { subscribeHealthPatternPresentationLoss } from './healthPatternPresentationLoss';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
@@ -8,13 +10,13 @@ import {
 import type {
   ComparableHealthPattern,
   HealthPatternRouteCapability,
+  HealthPatternScreenOutcome,
 } from '../../routes/overview/healthPatternScreenTypes';
 import { presentOwnedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
 import {
   sendSelectedHealthPatternChoice,
   selectedHealthPatternTurn,
 } from './selectedHealthPatternTurn';
-import type { HealthPatternScreenOutcome } from '../../routes/overview/healthPatternScreenTypes';
 import { createSelectedHealthPatternService } from './selectedHealthPatternService';
 import type { PatternResult } from './selectedHealthPatternTypes';
 
@@ -34,31 +36,63 @@ export function createOwnedHealthPatternRoute(
       if (!database || !native?.isForeground() || !confirmProtection) return;
       let retired = false;
       let stopProtection: (() => void) | undefined;
-      const current = () =>
+      let stopOwnerLoss: (() => void) | undefined;
+      let foreground: ReturnType<typeof subscribeToAppStateChanges> | undefined;
+      const ownsPresentation = () =>
         !retired &&
         !scope.signal.aborted &&
         scope.isCurrent() &&
-        native.isForeground() &&
         currentCanonicalEvidenceOwner() === database;
+      let foregroundActive = native.isForeground();
+      let generationProven = false;
+      let returningUnproven = false;
+      let epoch = 0;
+      const authorization = new Set<() => void>();
+      const publish = () => [...authorization].forEach(listener => listener());
+      const current = () =>
+        ownsPresentation() &&
+        foregroundActive &&
+        native.isForeground() &&
+        generationProven;
+      const mayRender = () =>
+        ownsPresentation() &&
+        !returningUnproven &&
+        (!native.isForeground() || current());
       const dispose = () => {
         if (retired) return;
         retired = true;
         stopProtection?.();
+        stopOwnerLoss?.();
+        foreground?.remove();
         scope.signal.removeEventListener('abort', dispose);
+        authorization.clear();
       };
       const retire = () => {
         dispose();
         scope.retire();
       };
-      const confirm = async () => {
-        if (current() && (await confirmProtection()) && current()) return true;
-        retire();
-        return false;
+      const prove = async (checkEpoch: number) => {
+        const stillCurrent = () =>
+          ownsPresentation() &&
+          foregroundActive &&
+          native.isForeground() &&
+          epoch === checkEpoch;
+        const allowed = await confirmProtection(stillCurrent);
+        if (!stillCurrent()) return false;
+        if (!allowed) retire();
+        else if (!generationProven) {
+          generationProven = true;
+          returningUnproven = false;
+          publish();
+        }
+        return allowed;
       };
+      const confirm = () => (current() ? prove(epoch) : Promise.resolve(false));
       try {
         scope.signal.addEventListener('abort', dispose, { once: true });
-        stopProtection = native.subscribeToLoss(retire);
-        if (!(await confirm())) {
+        stopProtection = native.subscribeToLoss(retire, false);
+        stopOwnerLoss = subscribeHealthPatternPresentationLoss(retire);
+        if (!(await prove(epoch))) {
           dispose();
           return;
         }
@@ -66,8 +100,20 @@ export function createOwnedHealthPatternRoute(
         dispose();
         return;
       }
-      // A stock request writes to this same connection before it invokes the selected
-      // sender. Per-operation evidence owns its independent epoch, not this route.
+      foreground = subscribeToAppStateChanges(phase => {
+        const nextActive = phase === 'active';
+        if (nextActive === foregroundActive) return;
+        foregroundActive = nextActive;
+        generationProven = false;
+        if (nextActive) returningUnproven = true;
+        const checkEpoch = ++epoch;
+        publish();
+        if (nextActive && ownsPresentation()) {
+          prove(checkEpoch).catch(() => {
+            if (epoch === checkEpoch && ownsPresentation()) retire();
+          });
+        }
+      });
       const readSelectedSeries = createSelectedPatternQuantityReader(database, {
         isCurrent: current,
         protectedDataAvailable: confirm,
@@ -76,16 +122,25 @@ export function createOwnedHealthPatternRoute(
         ...dependencies,
         requireOnDeviceSelectionWitness: true,
       });
-      // A view model carries no source authority. Only the exact original result does.
       const results = new WeakMap<ComparableHealthPattern, PatternResult>();
       return {
         isCurrent: current,
+        ownsPresentation,
+        mayRender,
+        subscribeAuthorization(listener) {
+          authorization.add(listener);
+          return () => authorization.delete(listener);
+        },
         signal: scope.signal,
         confirm,
         dispose,
         async launch(selected, window, operation) {
+          const admittedEpoch = epoch;
           const active = () =>
-            !operation.signal.aborted && operation.isCurrent() && current();
+            epoch === admittedEpoch &&
+            !operation.signal.aborted &&
+            operation.isCurrent() &&
+            current();
           if (
             !active() ||
             !supportsSelectedHealthPatternPlan(selected.plan) ||
@@ -93,7 +148,6 @@ export function createOwnedHealthPatternRoute(
             !active()
           )
             return cancelled;
-          // Each explicit retry gets a fresh, one-use service operation for the same reviewed option.
           const question = Object.freeze({ ...selected });
           if (
             !service.prepare({
@@ -125,7 +179,6 @@ export function createOwnedHealthPatternRoute(
               );
               if (!presented)
                 throw new Error('Pattern presentation was unavailable.');
-              // Persist the same app-authored projection, not provider prose or a UI-only success note.
               retainedAnswer = [
                 presented.question,
                 presented.period,
@@ -165,6 +218,7 @@ export function createOwnedHealthPatternRoute(
                 scope.store,
                 session,
                 input,
+                operation.signal,
               );
               if (!request) return { status: 'failed' };
               await request;
@@ -176,7 +230,12 @@ export function createOwnedHealthPatternRoute(
         },
         readSource(shown, reference, isCurrent, signal) {
           const original = results.get(shown);
-          const active = () => !signal.aborted && current() && isCurrent();
+          const admittedEpoch = epoch;
+          const active = () =>
+            epoch === admittedEpoch &&
+            !signal.aborted &&
+            current() &&
+            isCurrent();
           return original && active()
             ? service.openSource(original, reference, {
                 signal,

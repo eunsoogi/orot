@@ -1,0 +1,160 @@
+import {
+  nativeContextTokenCounter,
+  type ContextTokenPiece,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
+  type NativeContextTokenCounter,
+} from '@orot/model-runtime';
+import {
+  ANALYSIS_RESPONSE_RESERVE,
+  fitsAnalysisContext,
+  nativeAnalysisWindow,
+} from './analysisContextBudget';
+import type { MultiAgentExecutionIdentity } from './contracts';
+
+/** Matches the fixed framing room the native send-time check adds. */
+export const NATIVE_ENVELOPE_RESERVE = 256;
+// Keys hold piece text; bound memory, not correctness (a miss only recounts).
+const CACHE_LIMIT = 256;
+
+function pieceKey(piece: ContextTokenPiece) {
+  return (
+    piece.kind + '\u0000' + ('text' in piece ? piece.text : (JSON.stringify(piece.value) ?? ''))
+  );
+}
+
+/** Counts each distinct piece once per provider, across turns. Pieces are
+ * keyed by content, so unchanged instructions, tools and schema are read from
+ * the cache and only new pieces reach the bridge, in one call per request.
+ * A request sums the values it read or received itself, so a later eviction
+ * can never drop a piece it needs, and concurrent requests share one count of
+ * the same piece while it is in flight. */
+export class NativeContextTokenMeter {
+  private readonly counts = new Map<string, number>();
+  private readonly pending = new Map<string, Promise<number>>();
+
+  constructor(private readonly counter: NativeContextTokenCounter) {}
+
+  /** Native counts in the order given; never an estimate. */
+  count(pieces: readonly ContextTokenPiece[]): Promise<number[]> {
+    const keys = pieces.map(pieceKey);
+    const missing = new Map<string, ContextTokenPiece>();
+    keys.forEach((key, index) => {
+      if (!this.counts.has(key) && !this.pending.has(key)) missing.set(key, pieces[index]!);
+    });
+    if (missing.size) {
+      const batch = this.counter.countPieces([...missing.values()]).then((counted) => {
+        if (
+          counted.length !== missing.size ||
+          !counted.every((count) => Number.isSafeInteger(count) && count >= 0)
+        )
+          throw new Error('The native token count was invalid.');
+        return counted;
+      });
+      [...missing.keys()].forEach((key, index) => {
+        const value = batch.then((counted) => this.remember(key, counted[index]!));
+        this.pending.set(key, value);
+        // Settled counts leave the in-flight table; failures are not cached.
+        value.then(
+          () => this.pending.delete(key),
+          () => this.pending.delete(key),
+        );
+      });
+    }
+    // Cached values are read now, before any other count can evict them.
+    return Promise.all(keys.map((key) => this.read(key) ?? this.pending.get(key)!));
+  }
+
+  /** The same sum of prompt, instructions, tools and schema as the send-time check. */
+  async requestTokens(request: LanguageModelRequest): Promise<number> {
+    const counts = await this.count(this.counter.requestPieces(request));
+    return counts.reduce((total, count) => total + count, 0);
+  }
+
+  /** Least recently used eviction: pieces every request reuses stay cached. */
+  private read(key: string): number | undefined {
+    const count = this.counts.get(key);
+    if (count === undefined) return undefined;
+    this.counts.delete(key);
+    this.counts.set(key, count);
+    return count;
+  }
+
+  private remember(key: string, count: number) {
+    if (!this.counts.has(key) && this.counts.size >= CACHE_LIMIT) {
+      const oldest = this.counts.keys().next();
+      if (!oldest.done) this.counts.delete(oldest.value);
+    }
+    this.counts.set(key, count);
+    return count;
+  }
+}
+
+const meters = new WeakMap<NativeContextTokenCounter, NativeContextTokenMeter>();
+
+/** The provider's shared meter, whatever the route. Callers decide whether
+ * the route's send-time check is native; only then is the count used. */
+export function nativeTokenMeter(
+  provider: LanguageModelProvider,
+): NativeContextTokenMeter | undefined {
+  const counter = nativeContextTokenCounter(provider);
+  if (!counter) return undefined;
+  let meter = meters.get(counter);
+  if (!meter) meters.set(counter, (meter = new NativeContextTokenMeter(counter)));
+  return meter;
+}
+
+/** The provider's shared meter, only where the SDK also certifies admission. */
+export function nativeContextMeter(
+  provider: LanguageModelProvider,
+  execution: MultiAgentExecutionIdentity,
+): { readonly meter: NativeContextTokenMeter; readonly window: number } | undefined {
+  const window = nativeAnalysisWindow(execution, provider.capabilities.contextWindowTokens);
+  const meter = window === undefined ? undefined : nativeTokenMeter(provider);
+  if (!meter || window === undefined) return undefined;
+  return { meter, window };
+}
+
+/** The same sum and reserve as the native send-time check. A request without
+ * an output limit reserves the shared default; the SDK check still refuses it. */
+export function fitsNativeContext(tokens: number, request: LanguageModelRequest, window: number) {
+  const output = request.maxOutputTokens ?? ANALYSIS_RESPONSE_RESERVE;
+  return (
+    Number.isSafeInteger(output) &&
+    output > 0 &&
+    output <= window &&
+    tokens + output + NATIVE_ENVELOPE_RESERVE <= window
+  );
+}
+
+/** The native decision for this exact request, or undefined when this route
+ * has no native count (no counter, not the local native route, or a failed
+ * count). Callers then keep their former behavior. */
+export async function nativeAnalysisFit(
+  provider: LanguageModelProvider,
+  execution: MultiAgentExecutionIdentity,
+  request: LanguageModelRequest,
+): Promise<boolean | undefined> {
+  const native = nativeContextMeter(provider, execution);
+  if (!native) return undefined;
+  try {
+    return fitsNativeContext(await native.meter.requestTokens(request), request, native.window);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Include, trim and stage decisions on the local native route use native
+ * counts. Without a counter, or when counting fails, the shared estimate
+ * decides exactly as before; the native send-time check stays the final gate. */
+export async function fitsSelectedAnalysisContext(
+  provider: LanguageModelProvider,
+  execution: MultiAgentExecutionIdentity,
+  request: LanguageModelRequest,
+  selectedWindowTokens: number | undefined,
+): Promise<boolean> {
+  return (
+    (await nativeAnalysisFit(provider, execution, request)) ??
+    fitsAnalysisContext(request, provider.capabilities.contextWindowTokens, selectedWindowTokens)
+  );
+}

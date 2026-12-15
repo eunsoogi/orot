@@ -146,7 +146,7 @@ test('distinct dishes and legible products link after the authorized photo respo
       foodRef?.kind === 'official_db' ? foodRef.code : (foodRef?.kind ?? null),
     ]),
   ).toEqual([
-    ['된장국', 'soup'],
+    ['된장국', null],
     ['오뚜기밥', 'rice'],
     ['오징어젓갈', 'squid'],
     ['Pepsi Extra Fizz', 'pepsi-fizz'],

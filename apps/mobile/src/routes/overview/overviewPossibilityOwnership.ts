@@ -15,6 +15,9 @@ export function overviewPossibilityStamp(session?: ConversationSession) {
   const createdAt =
     latest?.committedPossibilityCreatedAt ??
     latest?.committedOverviewPossibilityCreatedAt;
+  const recovered = session?.possibilityRollbackStamp;
+  if (recovered && (!createdAt || recovered.createdAt > createdAt))
+    return recovered;
   return { artifactId, createdAt };
 }
 /** This is lifetime authority and deliberately independent of foreground.
