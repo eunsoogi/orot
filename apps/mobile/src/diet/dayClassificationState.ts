@@ -3,7 +3,6 @@ import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import { filterDay, scanDay } from './dayPhotoLibrary';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { mealPhotoNative } from './mealPhotoNative';
-
 export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
 export type DayClassificationPhase =
   'idle' | 'loading' | 'consent' | 'sending' | 'result' | 'saving';
@@ -25,8 +24,9 @@ export type DayErrorReason =
   | 'auth'
   | 'quota'
   | 'accessChanged'
-  | 'scanError';
-
+  | 'scanError'
+  | 'invalidResponse'
+  | 'refused';
 export type DayScanInfo = Awaited<ReturnType<typeof scanDay>>;
 export type DayInlineOutcome = {
   readonly kind: DayInlineKind;
@@ -55,7 +55,6 @@ export const unavailableInline: DayInlineOutcome = {
   message: t('diet.day.unavailable'),
   reason: 'unavailable',
 };
-
 export const dayProblems: Record<string, string> = {
   accessChanged: t('diet.day.accessChanged'),
   unselected: t('diet.day.unselected'),
@@ -65,9 +64,10 @@ export const dayProblems: Record<string, string> = {
   auth: t('diet.day.auth'),
   quota: t('diet.day.quota'),
   cancelled: t('diet.day.cancelled'),
+  invalidResponse: t('diet.day.invalidResponse'),
+  refused: t('diet.day.refused'),
   complete: '',
 };
-
 /** Maps a completed day scan to an inline stop outcome, or null when fresh photos are ready. */
 export function inlineOutcomeForScan(
   info: DayScanInfo,
@@ -98,7 +98,6 @@ export function inlineOutcomeForScan(
     reason: 'scanError',
   };
 }
-
 /** Maps a classification outcome with zero food candidates to its Diet home inline outcome. */
 export function inlineOutcomeWithoutFood(reason: string): DayInlineOutcome {
   if (reason === 'cancelled')

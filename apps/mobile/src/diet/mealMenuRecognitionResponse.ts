@@ -21,8 +21,8 @@ export type MealMenuRecognitionParse =
   | {
       readonly status: 'names';
       readonly names: readonly string[];
-      /** Optional exact subset when stripped descriptive words make matching unsafe. */
-      readonly catalogNames?: readonly string[];
+      /** Local-only recipe hints keyed by the unchanged detected menu name. */
+      readonly catalogHints?: Readonly<Record<string, string>>;
     }
   /** Empty answer, refusal, "none", or only prose. */
   | { readonly status: 'not_found' }
@@ -96,7 +96,7 @@ function jsonLines(reply: string): string[] | null {
 function readLine(
   raw: string,
 ):
-  | { kind: 'name'; name: string; catalogSafe: boolean }
+  | { kind: 'name'; name: string; catalogHint?: string }
   | { kind: 'prose' }
   | { kind: 'other' } {
   const line = stripQuotes(
@@ -123,14 +123,18 @@ function readLine(
   const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
     part.slice(1, -1),
   );
-  // Discard reply prose as before, but don't silently equate a dropped recipe
-  // word (e.g. vanilla or tuna) with the unmodified catalog food.
-  const quantityOnly = (part: string) =>
-    !part.trim().replace(TRAILING_AMOUNT, '').trim();
-  const catalogSafe =
-    qualifiers.every(quantityOnly) &&
-    descriptions.every(
-      part => quantityOnly(part) || NUTRIENT_COMMENT.test(part.trim()),
+  // Short ingredient/flavor words can help rank a catalog variant. Any
+  // measured amount, nutrient judgment, or explanatory prose stays discarded.
+  const hints = [...descriptions, ...qualifiers]
+    .map(part => part.trim().replace(TRAILING_AMOUNT, '').trim())
+    .filter(
+      part =>
+        /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part) &&
+        !NUTRIENT_COMMENT.test(part) &&
+        !/^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)(?:\s|$)/u.test(
+          part,
+        ) &&
+        !KOREAN_SENTENCE_ENDING.test(part),
     );
   for (let previous = ''; previous !== name;) {
     previous = name;
@@ -143,7 +147,14 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  return { kind: 'name', name, catalogSafe };
+  const hint = hints.length ? `${name} ${hints.join(' ')}` : undefined;
+  return {
+    kind: 'name',
+    name,
+    ...(hint && hint.length <= MEAL_LIMITS.menuNameLength
+      ? { catalogHint: hint }
+      : {}),
+  };
 }
 
 /** Name comparison ignores spacing and letter case only. */
@@ -167,16 +178,16 @@ export function parseMealMenuRecognitionReply(
   if (!lines.length) return { status: 'not_found' };
   const names: string[] = [];
   const seen = new Set<string>();
-  const excluded = new Set<string>();
+  const catalogHints = new Map<string, string>();
   let prose = 0;
   for (const line of lines) {
     const read = readLine(line);
     if (read.kind === 'prose') prose += 1;
     if (read.kind !== 'name') continue;
     const key = menuNameKey(read.name);
-    if (!read.catalogSafe) excluded.add(key);
     if (seen.has(key)) continue;
     seen.add(key);
+    if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);
     names.push(read.name);
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
   }
@@ -184,12 +195,8 @@ export function parseMealMenuRecognitionReply(
     return {
       status: 'names',
       names,
-      ...(excluded.size
-        ? {
-            catalogNames: names.filter(
-              name => !excluded.has(menuNameKey(name)),
-            ),
-          }
+      ...(catalogHints.size
+        ? { catalogHints: Object.fromEntries(catalogHints) }
         : {}),
     };
   return prose === lines.length

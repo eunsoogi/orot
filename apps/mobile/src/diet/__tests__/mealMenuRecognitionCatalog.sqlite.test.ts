@@ -22,7 +22,6 @@ beforeEach(async () => {
 afterEach(() => {
   f.close();
 });
-
 const text = (value: string): ConversationPhotoReply => ({
   status: 'text',
   text: value,
@@ -45,7 +44,6 @@ async function run(
     ...overrides,
   });
 }
-
 const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
@@ -155,12 +153,13 @@ test('photo menus link the best valid catalog reference while unrelated results 
     foodRef: { kind: 'official_db', code: coffee.code },
     nutrientsPerServing: { energyKcal: 12 },
   });
-  expect(items[3]).toEqual({ ...manualMenuItem('샐러드'), nameSource: 'ai' });
-  expect(search).toHaveBeenCalledWith('김밥', {
-    kind: 'dish',
-    exactUnbranded: true,
-    limit: 30,
+  expect(items[3]).toMatchObject({
+    name: '샐러드',
+    nameSource: 'ai',
+    nutritionSource: 'official_db',
+    nutrientsPerServing: { energyKcal: 30 },
   });
+  expect(search).toHaveBeenCalledWith('김밥', { limit: 30 });
   await expect(
     run(photo, ['catalog'], { resolveCatalog }),
   ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 0 }] });
@@ -207,7 +206,7 @@ test('cancelling a pending catalog lookup leaves the menu and recognition state 
   expect((await stored('retired')).menuRecognition).toBeNull();
 });
 
-test('cold coffee does not link a guessed recipe, powdered drink, dessert or brand', async () => {
+test('cold coffee excludes unrelated products and a flavor can fall back to its generic drink', async () => {
   await f.addMeal('unmatched');
   await f.addMeal('qualified');
   const generic = officialDish('커피', '100ml', '240ml', 5, {
@@ -242,6 +241,10 @@ test('cold coffee does not link a guessed recipe, powdered drink, dessert or bra
   await run(narrowed, ['qualified'], {
     resolveCatalog: createMealMenuCatalogResolver(openReference),
   });
-  expect(openReference).not.toHaveBeenCalled();
-  expect((await stored('qualified')).meal.menuItems[0]?.foodRef).toBeNull();
+  expect(openReference).toHaveBeenCalledTimes(1);
+  expect((await stored('qualified')).meal.menuItems[0]).toMatchObject({
+    name: '아이스 커피',
+    foodRef: { code: generic.code },
+    nutrientsPerServing: { energyKcal: 12 },
+  });
 });

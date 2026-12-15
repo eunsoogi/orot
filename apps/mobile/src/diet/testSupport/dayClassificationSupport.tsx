@@ -74,16 +74,14 @@ export async function renderDayClassification(options?: {
     );
   }
   jest.mocked(mealPhotoNative).mockReturnValue(f.native);
-  const manual = jest.fn();
   await render(
     <DietProviders repository={f.repository} session={f.session}>
-      <DayClassification day={day} actions={f.actions} manual={manual} />
+      <DayClassification day={day} actions={f.actions} />
     </DietProviders>,
   );
   return {
     ...f,
     model,
-    manual,
     consent,
     closeAll() {
       grants.close();
