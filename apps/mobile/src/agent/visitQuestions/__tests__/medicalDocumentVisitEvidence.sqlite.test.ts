@@ -2,7 +2,7 @@
 // real SQLite chunk builder. Synthetic data only; the ranker is a pass-through
 // stub, so on-device E5 ranking is not exercised here.
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createBoundedVisitQuestionChunkBuilder } from '../boundedEvidenceChunks';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';

@@ -4,7 +4,7 @@ import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 
 it('returns source-free clarification questions after a completed empty search', async () => {

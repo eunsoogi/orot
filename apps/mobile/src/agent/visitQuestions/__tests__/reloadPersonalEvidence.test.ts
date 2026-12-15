@@ -6,7 +6,7 @@ import {
   evidenceSpan,
   sourceRecord,
   repository,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 import type { VisitQuestionChunkBuilder } from '../evidenceRevalidation';
 
 it('reloads a reviewed citation by bounded identities without a text query', async () => {

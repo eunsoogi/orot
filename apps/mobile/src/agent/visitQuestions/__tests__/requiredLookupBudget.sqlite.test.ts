@@ -9,8 +9,8 @@ import { runVisitQuestionWorkflow } from '../workflow';
 import {
   periodWindow,
   visitHealthFixture,
-} from '../testing/healthContextFixture';
-import { selectedOption } from '../testing/workflowFixtures';
+} from '../testSupport/healthContextFixture';
+import { selectedOption } from '../testSupport/workflowFixtures';
 
 test.each(['read', 'missing-tool'] as const)(
   'admits the bounded portable first Visit lookup and never accepts it as a final answer (%s)',
