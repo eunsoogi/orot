@@ -1,12 +1,6 @@
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  mkdtempSync,
-  rmSync,
-  join,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -25,11 +19,8 @@ const observation = HealthObservationSchema.parse({
   value: { kind: 'quantity', amount: 72, unit: 'count/min' },
 });
 test('serializes revisions, survives reopening and removes source-derived text on deletion', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'daily-report-'));
-  const path = join(directory, 'reports.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
+    const path = connection.filename;
     let store = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -156,10 +147,10 @@ test('serializes revisions, survives reopening and removes source-derived text o
         )
       ).rows,
     ).toHaveLength(0);
-    connection.close();
+    connection.disconnect();
     // A terminated process leaves an uncommitted pointer change for SQLite to roll back on reopen.
     expect(crashUncommittedPointer(path)).toBe(23);
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     store = createDailyReportStorage(connection.database);
     expect(
       (
@@ -243,8 +234,5 @@ test('serializes revisions, survives reopening and removes source-derived text o
     expect(await store.save({ ...input, context: restoredContext })).toEqual({
       status: 'deleted',
     });
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

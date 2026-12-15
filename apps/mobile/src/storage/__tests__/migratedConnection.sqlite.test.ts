@@ -75,3 +75,18 @@ test('a retained reopen callback cannot recreate a closed file', async () => {
   const retired = await withReopenableDatabase(async ({ reopen }) => reopen);
   expect(retired).toThrow('The fixture has been closed.');
 });
+
+test('a failure between disconnect and reopen removes the database file', async () => {
+  let filename = '';
+  const fault = new Error('synthetic interrupted restart');
+  await expect(
+    withReopenableDatabase(async fixture => {
+      filename = fixture.filename;
+      fixture.disconnect();
+      expect(() => fixture.database).toThrow('The fixture has been closed.');
+      expect(fs.existsSync(filename)).toBe(true);
+      throw fault;
+    }),
+  ).rejects.toBe(fault);
+  expect(fs.existsSync(filename)).toBe(false);
+});
