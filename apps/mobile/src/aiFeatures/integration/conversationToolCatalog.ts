@@ -75,8 +75,11 @@ export interface ConversationToolCatalog {
     readonly group: ConversationToolCatalogGroup;
     readonly tools: readonly ConversationToolCatalogEntry[];
   }[];
-  /** Save actions that ordinary chat offers and Live does not register. */
-  readonly liveMissingActions: number;
+  /** Tools that Live does not register, counted from the rows above. */
+  readonly liveUnavailable: number;
+  /** The subset of `liveUnavailable` whose Live owner is still being built;
+   * only these may be described as coming to Live. */
+  readonly livePending: number;
 }
 
 const searchGated = new Set<string>(searchGatedLiveConversationTools);
@@ -131,10 +134,9 @@ export function conversationToolCatalog(
           .map(item => item.entry),
       }))
       .filter(item => item.tools.length > 0),
-    liveMissingActions: entries.filter(
-      ({ entry }) =>
-        entry.kind === 'action' &&
-        (entry.live === 'pending' || entry.live === 'text-only'),
+    liveUnavailable: entries.filter(
+      ({ entry }) => entry.live === 'pending' || entry.live === 'text-only',
     ).length,
+    livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
   };
 }

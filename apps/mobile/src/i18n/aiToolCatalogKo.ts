@@ -3,13 +3,16 @@
 export const aiToolCatalogKo = {
   'settings.aiTools': 'AI 도구',
   'settings.aiTools.intro':
-    '오롯의 AI가 대화에서 쓸 수 있는 도구예요. 이 목록은 보기 전용이에요. 실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라질 수 있어요.',
+    '오롯이 대화 경로에 등록해 둔 도구예요. 이 목록은 보기 전용이에요. 실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요.',
+  // Only pending tools may be described as coming to Live (#1131 policy).
   'settings.aiTools.liveGap':
-    '음성 통화에서는 저장 도구 {count}개를 아직 쓸 수 없어요. 기억이나 기록 저장은 글 대화에서 요청해 주세요.',
+    '음성 통화에서는 도구 {count}개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요.',
+  'settings.aiTools.livePending':
+    '이 중 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
   'settings.aiTools.route.text': '글 대화',
   'settings.aiTools.route.live': '음성 통화',
-  'settings.aiTools.state.available': '사용 가능',
-  'settings.aiTools.state.with-search-consent': '검색 동의 시',
+  'settings.aiTools.state.available': '지원',
+  'settings.aiTools.state.with-search-consent': '검색 동의 시 지원',
   'settings.aiTools.state.text-only': '글 대화에서만',
   'settings.aiTools.state.pending': '준비 중',
   'settings.aiTools.rowLabel':

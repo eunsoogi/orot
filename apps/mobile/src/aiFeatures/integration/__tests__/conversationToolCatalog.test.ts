@@ -62,7 +62,19 @@ test('states the Live write gap instead of implying route parity', () => {
   expect(
     actions.find(entry => entry.id === 'save-past-health-history')?.live,
   ).toBe('pending');
-  expect(catalog.liveMissingActions).toBe(8);
+  // Ten tools are not on Live: the eight saves and the two composer reads.
+  const missing = entries(catalog).filter(
+    entry => entry.live === 'pending' || entry.live === 'text-only',
+  );
+  expect(missing.map(entry => entry.id).sort()).toEqual(
+    [
+      ...actions.map(entry => entry.id),
+      'local-saved-recording-transcript',
+      'local-typed-heart-rate',
+    ].sort(),
+  );
+  expect(catalog.liveUnavailable).toBe(missing.length);
+  expect(catalog.livePending).toBe(1);
   // Searches need the same Conversation-tab consent on both routes.
   for (const id of searchGatedLiveConversationTools)
     expect(entries(catalog).find(entry => entry.id === id)?.text).toBe(
@@ -82,6 +94,22 @@ test('never claims Live availability for a tool the registration lacks', () => {
   );
   for (const id of searchGatedLiveConversationTools)
     expect(catalog.find(entry => entry.id === id)?.live).toBe('text-only');
+});
+
+test('follows a wider Live registration without a catalog change', () => {
+  const base = conversationToolCatalog();
+  const added = [
+    'remember-conversation-answer',
+    'local-typed-heart-rate',
+    'save-past-health-history',
+  ];
+  const wider = conversationToolCatalog([...widestLive(), ...added]);
+  for (const id of added)
+    expect(entries(wider).find(entry => entry.id === id)?.live).toBe(
+      'available',
+    );
+  expect(wider.liveUnavailable).toBe(base.liveUnavailable - added.length);
+  expect(wider.livePending).toBe(base.livePending - 1);
 });
 
 test('does not depend on a provider or selected model', () => {

@@ -58,8 +58,14 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(screen.getByTestId('settings-ai-tools-title')).toHaveTextContent(
     'AI 도구',
   );
-  expect(screen.getByTestId('settings-ai-tools-live-gap')).toHaveTextContent(
-    /음성 통화에서는 저장 도구 8개를 아직 쓸 수 없어요/,
+  const gap = screen.getByTestId('settings-ai-tools-live-gap');
+  expect(gap).toHaveTextContent(
+    '음성 통화에서는 도구 10개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+  );
+  // Text-only tools carry no promise of coming to Live.
+  expect(gap).not.toHaveTextContent(/아직/);
+  expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
+    /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
   );
   for (const group of ['health', 'records', 'memory', 'saved', 'search']) {
     const section = screen.getByTestId(`settings-ai-tools-group-${group}`);
@@ -74,18 +80,33 @@ test('shows grouped, read-only tools with both route states', async () => {
   const health = screen.getByTestId('settings-ai-tool-health');
   expect(health.props.accessible).toBe(true);
   expect(health.props.accessibilityLabel).toBe(
-    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화: 사용 가능. 음성 통화: 사용 가능.',
+    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화: 지원. 음성 통화: 지원.',
   );
   expect(
     screen.getByTestId('settings-ai-tool-web').props.accessibilityLabel,
-  ).toMatch(/글 대화: 검색 동의 시\. 음성 통화: 검색 동의 시\.$/);
+  ).toMatch(/글 대화: 검색 동의 시 지원\. 음성 통화: 검색 동의 시 지원\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화: 사용 가능\. 음성 통화: 준비 중\.$/);
+  ).toMatch(/글 대화: 지원\. 음성 통화: 준비 중\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
   ).toMatch(/음성 통화: 글 대화에서만\.$/);
+  // Every Live gap has its own row state: eight saves and two composer reads.
+  const rowLabels = screen
+    .getAllByTestId(/^settings-ai-tool-/)
+    .map(row => row.props.accessibilityLabel as string);
+  expect(
+    rowLabels.filter(label => /음성 통화: 글 대화에서만\.$/.test(label)),
+  ).toHaveLength(9);
+  expect(
+    rowLabels.filter(label => /음성 통화: 준비 중\.$/.test(label)),
+  ).toHaveLength(1);
+  for (const key of ['recordingTranscript', 'heartRate'])
+    expect(
+      screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
+    ).toMatch(/음성 통화: 글 대화에서만\.$/);
+  expect(rowLabels.join(' ')).not.toMatch(/아직/);
 });
 
 test('renders no internal tool identifiers', async () => {
