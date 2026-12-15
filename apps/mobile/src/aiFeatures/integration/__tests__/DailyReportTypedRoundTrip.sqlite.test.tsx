@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   createRecordRepository,
@@ -21,12 +23,7 @@ import {
 import type { AiFeatureLocalData } from '../localData';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.mock('../conversationNativeSelectionWitness', () => ({
   captureNativeConversationSelectionWitness: () => () => () => true,
 }));

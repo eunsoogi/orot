@@ -1,13 +1,10 @@
+import '../../../../test-support/mocks/safeArea';
 import { conversationIntentRequests } from '../conversationIntent';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AiFeatureFlow } from '../AiFeatureFlow';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';
 import { createAiFeatureServices } from '../featureServices';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../../providers/selection/options', () => {
   const actual = jest.requireActual('../../../providers/selection/options');
   return {

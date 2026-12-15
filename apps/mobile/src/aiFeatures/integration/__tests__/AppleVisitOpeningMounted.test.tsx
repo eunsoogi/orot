@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   gate,
   visitServices,
@@ -33,10 +34,6 @@ import { createAiFeatureServices } from '../featureServices';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { loadVisitQuestionAppointment } from '../visitQuestionAppointment';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../visitQuestionAppointment');
 jest.mock('../visitQuestionsContextLoader');
 const opening = '다음 진료에서 꺼낼 이야기를 살펴볼게요.';

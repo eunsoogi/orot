@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localAndMemoryStorage';
 import {
   act,
   fireEvent,
@@ -28,11 +29,6 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 import { createHeldLocalSynthesis } from '../testSupport/heldLocalSynthesis';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 const at = '2026-11-24T12:00:00.000Z';
 const owner = 'synthetic-composer-owner';
