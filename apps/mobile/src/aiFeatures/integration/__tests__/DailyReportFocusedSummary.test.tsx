@@ -122,15 +122,15 @@ test('the same selected-provider request bounds prose and leaves urgent override
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('one takeaway'),
+    content: expect.stringMatching(/one takeaway/i),
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('same metric, unit, source'),
+    content: expect.stringContaining('Match metric/unit/source/conditions'),
   });
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('return an empty analysis array'),
+    content: expect.stringContaining('Safety: use an empty analysis array'),
   });
 });
 

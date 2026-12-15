@@ -3,7 +3,11 @@ import type {
   LanguageModelRequest,
   ProviderError,
 } from '@orot/model-runtime';
-import type { AppleAvailabilityStatus } from './types';
+import type {
+  AppleAvailabilityStatus,
+  AppleGenerationOptions,
+  AppleModelAvailability,
+} from './types';
 
 export function validateRequest(request: LanguageModelRequest): ProviderError | undefined {
   if (!request || !Array.isArray(request.messages) || request.messages.length === 0) {
@@ -26,6 +30,21 @@ export function validateRequest(request: LanguageModelRequest): ProviderError | 
         retryable: false,
       }
     : undefined;
+}
+
+export function analysisArguments(options: AppleGenerationOptions): [] | [number] {
+  const window = options.analysisContextWindow;
+  return window === undefined ? [] : [window];
+}
+
+export function appleAvailabilityFailure(
+  availability: AppleModelAvailability,
+  analysisWindow?: number,
+): ProviderError | undefined {
+  if (availability.status !== 'available') return unavailableFailure(availability.status);
+  if (analysisWindow !== undefined && availability.nativeContextAdmission !== true)
+    return unavailableFailure('unavailable');
+  return undefined;
 }
 
 export function unavailableFailure(status: AppleAvailabilityStatus): ProviderError {

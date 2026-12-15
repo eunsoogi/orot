@@ -11,6 +11,7 @@
     "test": "pnpm run test:unit",
     "test:unit": "jest --config jest.config.js",
     "test:unit:serial": "jest --config jest.config.js --runInBand",
+    "bench:health-tool": "jest --config jest.config.js --runInBand --testMatch '**/testSupport/healthToolLatency/*.bench.ts'",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

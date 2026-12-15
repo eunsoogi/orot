@@ -1,6 +1,9 @@
+import { stableEvidenceReference } from './stableEvidenceReference';
+import { stableJson } from './evidenceUtils';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type {
   EvidenceReference,
+  EvidenceItem,
   EvidenceSearchOutcome,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
@@ -42,8 +45,10 @@ export function createMedicalDocumentSearchTool(input: {
 }): {
   readonly tool: EvidenceSearchTool;
   admits(reference: EvidenceReference, window: HealthContextWindow): boolean;
+  ownsPromptEvidence(item: EvidenceItem): boolean;
 } {
   const returned = new Set<string>();
+  const promptItems = new Map<string, { content: string; period: string }>();
   const key = (reference: EvidenceReference) =>
     JSON.stringify([
       reference.sourceId,
@@ -85,7 +90,8 @@ export function createMedicalDocumentSearchTool(input: {
         MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
         MEDICAL_DOCUMENT_USE_GUIDANCE,
       async search(request, runtime): Promise<EvidenceSearchOutcome> {
-        if (!input.period())
+        const window = input.period();
+        if (!window)
           return {
             items: [],
             coverage: [
@@ -100,11 +106,31 @@ export function createMedicalDocumentSearchTool(input: {
             ],
             conflicts: [],
           };
+        const period = stableJson(window);
         const batch = await tool.search(request, runtime);
         if ('items' in batch)
-          for (const item of batch.items) returned.add(key(item));
+          for (const item of batch.items) {
+            returned.add(key(item));
+            if (
+              !request.signal.aborted &&
+              stableJson(input.period()) === period
+            )
+              promptItems.set(stableEvidenceReference(item), {
+                content: item.content,
+                period,
+              });
+          }
         return batch;
       },
+    },
+    ownsPromptEvidence(item) {
+      const current = input.period();
+      const proof = promptItems.get(stableEvidenceReference(item));
+      return Boolean(
+        current &&
+        proof?.content === item.content &&
+        proof.period === stableJson(current),
+      );
     },
     admits(reference, window) {
       if (!returned.has(key(reference))) return false;

@@ -65,7 +65,7 @@ final class ProductionRagConversationUITests: XCTestCase {
         defer { app.terminate() }
         stage("harness_launched")
 
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         guard UITestConditions.exists(node(app, "rag-conversation-screen")) else { throw failure("conversation_unavailable") }
         try tap(app, "ai-feature-select-provider")
         guard UITestConditions.exists(node(app, "settings-provider-screen")) else { throw failure("provider_selection_unavailable") }

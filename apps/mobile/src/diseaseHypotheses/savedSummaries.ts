@@ -1,9 +1,11 @@
+import type { DocumentExcerptCoverage } from '../generatedReports/documentExcerptCoverage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RecordKind } from '@orot/storage';
 import type { DiseaseHypothesisAnalysis } from './types';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 
 export interface SavedRecordSummarySource {
+  readonly documentExcerptCoverage?: DocumentExcerptCoverage;
   readonly reference: EvidenceReference;
   readonly records: readonly {
     readonly kind: RecordKind | 'reviewed_memory' | 'manual_history';

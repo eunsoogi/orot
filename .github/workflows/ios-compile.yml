@@ -1,0 +1,100 @@
+name: iOS Compile
+
+on:
+  pull_request:
+    # Drafts validate source events too; status-only transitions must not replace their checks.
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Isolate main commits because push events can be delivered out of order.
+# Keep per-PR supersession and same-commit deduplication.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  TZ: UTC
+  EXPECTED_NODE_VERSION: '22.23.2'
+
+jobs:
+  selection:
+    name: Select iOS compile scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      selection_complete: ${{ steps.select.outputs.selection_complete }}
+      compile: ${{ steps.select.outputs.compile }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - name: Select compile for changed native inputs
+        id: select
+        run: node scripts/ci/ios-compile-selection.mjs
+
+  # Allocate a Mac only when native sources or their build inputs changed.
+  device_compile:
+    name: Compile OrotMobile for iOS
+    needs: selection
+    if: ${{ needs.selection.outputs.compile == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      # Pin the named bundle because the hosted image default can change between releases.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - name: Disable and verify Spotlight
+        uses: ./.github/actions/ios-host-bootstrap
+      - uses: ./.github/actions/ios-native-toolchain
+      - uses: ./.github/actions/ios-platform-dependencies
+      - name: Compile the app target without signing
+        run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
+      - name: Preserve compile diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ios-compile-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/ios-compile/*.log
+            artifacts/ios-focus/*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The protected check. A skipped compile passes only when selection completed and chose no Mac work;
+  # a cancelled, timed-out or unallocated compile fails until a rerun succeeds.
+  required:
+    name: iOS app compile
+    needs: [selection, device_compile]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a completed selection and compile result
+        env:
+          SELECTION_RESULT: ${{ needs.selection.result }}
+          SELECTION_COMPLETE: ${{ needs.selection.outputs.selection_complete }}
+          COMPILE_SELECTED: ${{ needs.selection.outputs.compile }}
+          COMPILE_RESULT: ${{ needs.device_compile.result }}
+        run: |
+          printf 'selection=%s complete=%s compile=%s result=%s\n' \
+            "$SELECTION_RESULT" "$SELECTION_COMPLETE" "$COMPILE_SELECTED" "$COMPILE_RESULT"
+          [[ "$SELECTION_RESULT" == 'success' && "$SELECTION_COMPLETE" == 'true' ]]
+          if [[ "$COMPILE_SELECTED" == 'true' ]]; then
+            [[ "$COMPILE_RESULT" == 'success' ]]
+          else
+            [[ "$COMPILE_SELECTED" == 'false' && "$COMPILE_RESULT" == 'skipped' ]]
+          fi

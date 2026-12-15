@@ -83,6 +83,7 @@ export function createHealthContextTool(
   feature: 'disease' | 'rag' | 'visit' = 'disease',
   refreshUnexposed = false,
   resolveWindow?: ResolveHealthContextWindow,
+  compactReport = feature !== 'rag',
 ): EvidenceSearchTool {
   return {
     ...healthContextToolDefinition(feature),
@@ -171,6 +172,7 @@ export function createHealthContextTool(
               : report,
           scope: { kind: 'health_context_period', version: 1, topic, window },
           detail: input.detail as HealthContextDetail,
+          compactReport,
         });
         items.push(item);
         // Legacy bounded callers keep their envelope allowance; interactive work

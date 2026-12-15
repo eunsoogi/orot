@@ -15,6 +15,7 @@ import {
   LocalEvidenceReferenceRegistry,
   type EvidenceSourceReadResult,
 } from './evidenceRegistry';
+import { compactReportToolFacts } from '../../healthEvidence/healthContext/reportToolProjection';
 import { fingerprint } from './evidenceUtils';
 import { isImmutableReportSnapshot } from '../../healthEvidence/healthContext/committedReportScope';
 
@@ -27,10 +28,12 @@ export function healthContextContent(
   scope: HealthContextScope,
   report: HealthContextReport,
   detail: HealthContextDetail = 'summary',
+  compactReport = false,
 ) {
   // Restoring aliases and reviewing saved prose use the same summary. Share
   // that pure projection only for an immutable report, never source validity.
-  const reusable = detail === 'summary' && isImmutableReportSnapshot(report);
+  const reusable =
+    !compactReport && detail === 'summary' && isImmutableReportSnapshot(report);
   const cached = reusable ? summaryContent.get(report) : undefined;
   if (cached?.topic === scope.topic) return cached.content;
   if (scope.window.typedHeartRateCategory !== undefined) {
@@ -54,11 +57,13 @@ export function healthContextContent(
   const projected = projectHealthContext(report, detail);
   const { period, calendarDays, partialDates, limitations } = projected;
   const facts =
-    scope.topic === 'measurements' || scope.topic === 'activity'
-      ? { quantities: projected.quantities }
-      : scope.topic === 'medications' && projected.doseHistory
-        ? {}
-        : { [scope.topic]: projected[scope.topic] };
+    compactReport && detail === 'summary' && !projected.doseHistory
+      ? compactReportToolFacts(scope.topic, projected)
+      : scope.topic === 'measurements' || scope.topic === 'activity'
+        ? { quantities: projected.quantities }
+        : scope.topic === 'medications' && projected.doseHistory
+          ? {}
+          : { [scope.topic]: projected[scope.topic] };
   const content =
     'health_context: ' +
     JSON.stringify({
@@ -117,6 +122,7 @@ export function registerHealthContextEvidence(input: {
   readonly scope: HealthContextScope;
   readonly report: HealthContextReport;
   readonly detail?: HealthContextDetail;
+  readonly compactReport?: boolean;
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
 }) {
@@ -184,7 +190,12 @@ export function registerHealthContextEvidence(input: {
       effectiveTime: null,
       reviewState: 'unknown',
     },
-    content: healthContextContent(scope, report, input.detail),
+    content: healthContextContent(
+      scope,
+      report,
+      input.detail,
+      input.compactReport,
+    ),
     ...readers,
   });
   let current = issuedHealthPromptEvidence.get(input.registry);

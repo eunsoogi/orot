@@ -8,7 +8,7 @@ import { window } from './healthContextPersistenceFixture';
 
 function requestEvidence(
   messages: LanguageModelRequest['messages'],
-  allowMultiple = false,
+  { embedded = false, allowMultiple = false } = {},
 ) {
   for (const message of messages) {
     if (message.role !== 'user' || typeof message.content !== 'string')
@@ -21,11 +21,25 @@ function requestEvidence(
     if (!text.startsWith('{')) continue;
     const payload = JSON.parse(text) as {
       records?: { evidenceId?: string; content?: string }[];
+      evidence?: {
+        evidenceId?: string;
+        content?: string | { health_context?: unknown };
+      }[];
     };
     const source = payload.records?.find(row =>
       row.content?.startsWith('health_context: '),
     );
     if (source?.evidenceId) return source.evidenceId;
+    if (!embedded) continue;
+    const current = payload.evidence?.find(
+      row =>
+        typeof row.evidenceId === 'string' &&
+        (allowMultiple ||
+          (typeof row.content === 'string'
+            ? row.content.startsWith('health_context: ')
+            : Boolean(row.content?.health_context))),
+    );
+    if (current?.evidenceId) return current.evidenceId;
   }
 }
 
@@ -51,7 +65,34 @@ export function syntheticPossibilityReportWorkflow(medication?: {
   }: Pick<LanguageModelRequest, 'messages'> & {
     tools?: readonly { name: string }[];
   }): LanguageModelResponse => {
-    const source = requestEvidence(messages, Boolean(medication));
+    const first = messages[0];
+    const isScout =
+      first?.role === 'system' &&
+      typeof first.content === 'string' &&
+      first.content.startsWith(
+        'Pick one available read using only its exact name',
+      );
+    const embedded =
+      isScout ||
+      messages.some(
+        message =>
+          message.role === 'user' &&
+          typeof message.content === 'string' &&
+          message.content.startsWith('JSON only:') &&
+          message.content.includes(
+            'Include all five nonempty Korean body sections',
+          ),
+      );
+    const source = requestEvidence(messages, {
+      embedded,
+      allowMultiple: Boolean(medication),
+    });
+    if (isScout)
+      return complete(
+        JSON.stringify(
+          source ? { decision: 'ready_to_finalize' } : { tool: name },
+        ),
+      );
     if (source) {
       final++;
       if (medication?.failFinal)

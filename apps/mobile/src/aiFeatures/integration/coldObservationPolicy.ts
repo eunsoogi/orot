@@ -1,4 +1,5 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceSourceDocument } from './evidenceRegistry';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   isBulkSensorObservation,
@@ -8,7 +9,20 @@ import {
   providerRecordFacts,
   providerJsonContent,
 } from './providerObservationEvidence';
+import { registerCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import {
+  registerCanonicalMedicationPromptEvidence,
+  registerCanonicalSensorPromptEvidence,
+} from './canonicalMedicationSensorPromptEvidence';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
+
+export type RecoveredPeriodObserver = (
+  item: EvidenceItem,
+  document: Extract<
+    EvidenceSourceDocument,
+    { sourceKind: 'health_context_period' }
+  >,
+) => void;
 
 /** Protected checkpoints preserve exact bytes, not permanent permission to replay
  * raw sensor samples. Recompute current allowed projections without rewriting a
@@ -17,6 +31,7 @@ export async function validateColdObservationPolicy(
   items: readonly EvidenceItem[],
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
+  recoveredPeriod?: RecoveredPeriodObserver,
 ): Promise<void> {
   for (const item of items) {
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
@@ -25,7 +40,17 @@ export async function validateColdObservationPolicy(
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
     if (source.status !== 'available')
       throw new Error('Cold source is unavailable.');
+    if (source.document.sourceKind === 'health_context_period')
+      recoveredPeriod?.(item, source.document);
     if (source.document.sourceKind !== 'personal_record') continue;
+    registerCanonicalDocumentPromptEvidence(
+      registry,
+      item,
+      source.document.records,
+    );
+    for (const row of source.document.records)
+      if (row.kind === 'medication_definition')
+        registerCanonicalMedicationPromptEvidence(registry, item, row);
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.
     if (!source.document.records.some(isBulkSensorObservation)) continue;
@@ -75,11 +100,12 @@ export async function validateColdObservationPolicy(
         /* Invalid protected content remains ineligible below. */
       }
     }
-    const safe = new Set<string>(
-      summaries.map(summary =>
-        providerJsonContent(registry, summary, 'sensor_period_summary: '),
-      ),
+    const projectedSensors = summaries.map(summary =>
+      providerJsonContent(registry, summary, 'sensor_period_summary: '),
     );
+    for (const projected of projectedSensors)
+      registerCanonicalSensorPromptEvidence(registry, item, projected);
+    const safe = new Set<string>(projectedSensors);
     const facts = providerRecordFacts(records);
     let overview: Record<string, unknown> | undefined;
     try {

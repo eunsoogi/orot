@@ -67,8 +67,13 @@ test('current Routes checks every real saved kind and keeps the retired Overview
     'XCTAssertFalse(app.buttons[label].exists',
     // Overview is the single Conversation home; the retired conversation tab must stay absent.
     'route(app, markers: ["rag-conversation-screen"])',
-    'XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists',
+    'NavigationUITestConditions.assertRetiredConversationTabAbsent(app)',
   ]);
+  const navigation = read(`${ios}NavigationUITestConditions.swift`);
+  assert.match(
+    navigation,
+    /static func assertRetiredConversationTabAbsent\(_ app: XCUIApplication\) \{\s*XCTAssertFalse\(UITestConditions\.element\(app, "navigation-tab-conversation"\)\.exists, app\.debugDescription\)/,
+  );
   assert.doesNotMatch(helper, /tap\(back, in: app|"목록으로"/);
   assert.doesNotMatch(helper, /openTab\(app, "conversation"/);
   assert.doesNotMatch(source, /scene\.frame\.minY > app\.frame\.minY/);

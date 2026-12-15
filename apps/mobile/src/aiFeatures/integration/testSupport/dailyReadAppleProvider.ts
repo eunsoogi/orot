@@ -1,3 +1,4 @@
+import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import * as selection from '../provider';
@@ -13,11 +14,66 @@ export function dailyReadAppleProvider(
   let index = -1;
   let heart = -1;
   let plan = -1;
+  let quoted = false;
   const generate = jest
     .spyOn(nativeBridge, 'generate')
     .mockImplementation(async request => {
+      expect(request.maxOutputTokens).toBe(1024);
+      expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
       const serialized = serializeAppleRequest(request);
       const count = serialized.nativeToolResults.length;
+      if (request.responseFormat?.name === 'DailyDocumentQuoteRanges') {
+        const source = request.messages.at(-1);
+        if (source?.role !== 'user' || typeof source.content !== 'string')
+          throw new Error('Missing approved document.');
+        const approved = JSON.parse(source.content).text as string;
+        if (!approved.startsWith(prefix)) throw new Error('Wrong document.');
+        quoted = true;
+        return {
+          text: JSON.stringify({
+            ranges: [{ start: prefix.length, end: approved.length }],
+          }),
+          toolCalls: [],
+          finishReason: 'complete',
+        };
+      }
+      if (quoted && count === 0) {
+        if (mode === 'invalid-source')
+          return {
+            text: JSON.stringify({ indexes: [9999] }),
+            toolCalls: [],
+            finishReason: 'complete',
+          };
+        return {
+          text: '',
+          finishReason: 'tool_calls',
+          toolCalls: [
+            {
+              id: 'lookup-1',
+              name: 'local-health-context',
+              arguments: { index: heart },
+            },
+          ],
+        };
+      }
+      if (quoted && count === 1 && mode === 'read')
+        return {
+          text: '',
+          finishReason: 'tool_calls',
+          toolCalls: [
+            {
+              id: 'lookup-2',
+              name: 'local-personal-records',
+              arguments: { index: plan },
+            },
+          ],
+        };
+      if (quoted && count === 2)
+        return {
+          text: JSON.stringify({ indexes: [plan, heart, index] }),
+          toolCalls: [],
+          finishReason: 'complete',
+        };
       if (mode === 'read' && (count === 1 || count === 2)) {
         return {
           text: '',
@@ -47,7 +103,8 @@ export function dailyReadAppleProvider(
       const facts: { text: string; index: number }[] = JSON.parse(
         user.content,
       ).facts;
-      index = facts.find(fact => fact.text.includes(prefix))?.index ?? -1;
+      index =
+        facts.find(fact => fact.text.includes('document_excerpt'))?.index ?? -1;
       heart = facts.find(fact => fact.text.includes('72'))?.index ?? -1;
       plan =
         facts.find(

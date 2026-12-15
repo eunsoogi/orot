@@ -1,3 +1,5 @@
+import type { AllowedEvidenceScope, TaskResponderContract } from '@orot/agent-runtime';
+
 // Only explicit literature requests use this route; a past mention is not a request to search.
 const koreanSource = /문헌|논문|학술\s*자료|연구\s*결과/u;
 const koreanAction = /설명|요약|찾|검색|알려|분석|비교|근거|무엇|어떤|보여/u;
@@ -39,4 +41,24 @@ export function isEvidenceIndependentConversation(
     value.answerKind === 'conversation' &&
     !requestsLiteratureExplanation(input.request)
   );
+}
+
+/** The native literature entry must perform its exact allowlisted read.
+ * Ordinary conversation and other analysis contracts are never narrowed here. */
+export function requireScopedLiteratureEvidence<TResult>(
+  task: TaskResponderContract<TResult>,
+  intent: string | undefined,
+  scope: AllowedEvidenceScope | undefined,
+): TaskResponderContract<TResult> {
+  if (
+    intent !== 'medical-literature' ||
+    !Array.isArray(scope?.sourceKinds) ||
+    scope.sourceKinds.length !== 1 ||
+    scope.sourceKinds[0] !== 'external_medical' ||
+    !Array.isArray(scope.sourceIds) ||
+    scope.sourceIds.length !== 1 ||
+    scope.sourceIds[0] !== 'europe-pmc'
+  )
+    return task;
+  return { ...task, requiredToolEvidenceKinds: ['external_medical'] };
 }

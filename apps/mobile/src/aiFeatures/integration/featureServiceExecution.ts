@@ -6,7 +6,10 @@ import {
   type TypedHeartRateDispatch,
 } from './typedHeartRateReusePolicy';
 import type { createExternalConversationEvidence } from './externalConversationEvidence';
-import { EVIDENCE_WORKFLOW_BUDGET } from '../../agent/evidenceWorkflowBudget';
+import {
+  analysisWorkflowBudget,
+  EVIDENCE_WORKFLOW_BUDGET,
+} from '../../agent/evidenceWorkflowBudget';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type {
   EvidenceReference,
@@ -146,12 +149,10 @@ export function executionOptions(input: {
         ],
       },
       // Both local and literature tools need time for retrieval plus a cited answer.
-      budget: {
-        ...EVIDENCE_WORKFLOW_BUDGET,
-        ...(input.consentPurpose === 'record_conversation'
-          ? { maxAccumulatedEvidenceItems: null }
-          : {}),
-      },
+      budget:
+        input.consentPurpose === 'record_conversation'
+          ? EVIDENCE_WORKFLOW_BUDGET
+          : analysisWorkflowBudget(input.selected.option),
     },
     provider: input.typedHeartRateDispatch
       ? guardTypedHeartRateProvider(

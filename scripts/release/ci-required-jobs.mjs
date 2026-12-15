@@ -17,6 +17,7 @@ export const REQUIRED_CI_JOBS_BY_WORKFLOW = {
   ],
   '.github/workflows/unit-test.yml': ['TypeScript typecheck', 'Unit and component tests'],
   '.github/workflows/policy-check.yml': ['CI, release, and quality gate tests'],
+  '.github/workflows/ios-compile.yml': ['iOS app compile'],
 };
 
 // Nightly E2E remains trusted release evidence, but its results are no longer PR branch-protection checks.

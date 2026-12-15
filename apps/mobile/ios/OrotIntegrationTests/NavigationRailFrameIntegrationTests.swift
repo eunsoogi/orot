@@ -32,15 +32,15 @@ final class NavigationRailFrameIntegrationTests: OrotFailFastTestCase {
         // Contextual Back is measured separately from the current four root-tab targets.
         surface.actions = [
             ("back", "chevron.backward", false),
-            ("conversation", "sparkles", true),
-            ("overview", "house", true),
+            ("overview", "square.grid.2x2", true),
+            ("diet", "fork.knife", true),
             ("records", "doc.text", true),
             ("settings", "gearshape", true),
         ].map { tab, symbol, isRootTab -> [String: Any] in
             return ["id": isRootTab ? "tab-\(tab)" : tab, "label": tab,
                     "accessibilityLabel": isRootTab ? "\(tab) tab" : "Back",
                     "testID": isRootTab ? "navigation-tab-\(tab)" : "navigation-back",
-                    "rootTab": isRootTab, "selected": isRootTab && tab == "conversation",
+                    "rootTab": isRootTab, "selected": isRootTab && tab == "overview",
                     "systemImageName": symbol]
         } as NSArray
         surface.layoutIfNeeded()

@@ -22,6 +22,9 @@ export interface ProviderSelectionOption {
   readonly displayName: string;
   readonly privacyBoundary: ProviderPrivacyBoundary;
   readonly availability: ProviderAvailability;
+  /** Ephemeral trusted capacity from this exact selected option, not persisted settings. */
+  readonly contextWindowTokens?: number;
+  readonly nativeContextAdmission?: true;
   /** Exact data recipient named in consent. Options without it keep the established
    * Apple, PCC or ChatGPT recipient resolution. */
   readonly recipient?: string;

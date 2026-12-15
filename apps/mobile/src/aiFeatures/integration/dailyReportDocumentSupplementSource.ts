@@ -4,7 +4,13 @@ import { medicalDocumentExamDate } from '../../medicalDocuments/medicalDocumentE
 import { dailyReportDocumentPreviewLimit } from './dailyReportDocumentFacts';
 import { stableJson, utf8ByteLength } from './evidenceUtils';
 
-export type SpanFact = Readonly<{ index: number; text: string; stamp: string }>;
+export type SpanFact = Readonly<{
+  index: number;
+  text: string;
+  stamp: string;
+  metadata: string;
+  parentMetadata?: { index: number; metadata: string };
+}>;
 export const maxSupplementBytes = 4096;
 
 /** Identify the same source and exact fact ordinal without opening a new corpus. */
@@ -51,9 +57,37 @@ export function admittedSpan(
     !parentReceipt.revision
   )
     return;
+  const parentFact = factSourceIndexes.findIndex(
+    group => group.length === 1 && group[0] === parentPosition,
+  );
   return {
     index,
     text: span.record.text,
+    ...(parentFact < 0
+      ? {}
+      : {
+          parentMetadata: {
+            index: parentFact,
+            metadata: `Medical document: ${parent.record.title ?? 'untitled'}; exam=${medicalDocumentExamDate(parent.record)}; imported=${parent.record.ingestedAt}; at=${parentReceipt.occurrence.startInclusive}; origin=${parent.record.provenance.origin}`,
+          },
+        }),
+    metadata: JSON.stringify({
+      kind: 'document_excerpt',
+      parentFact: parentFact >= 0 ? parentFact : undefined,
+      ...(parentFact < 0
+        ? {
+            title: parent.record.title ?? null,
+            examDate: medicalDocumentExamDate(parent.record),
+            at: receipt.occurrence.startInclusive,
+          }
+        : {}),
+      page: span.record.pageNumber ?? null,
+      ...(receipt.occurrence.endExclusive
+        ? { through: receipt.occurrence.endExclusive }
+        : {}),
+      origin: span.record.provenance.origin,
+      textRequiresRead: true,
+    }),
     stamp: stableJson([
       receipt,
       parentReceipt,

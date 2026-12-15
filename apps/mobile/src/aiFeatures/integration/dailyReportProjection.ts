@@ -40,7 +40,7 @@ export async function dailyReportProviderFacts(
     // Numeric statistics and timestamps are typed data, not free text to scan for record IDs.
     // Redacting their JSON serialization could turn a value equal to an identifier into an alias.
     text: fact.sensorSummary
-      ? JSON.stringify({
+      ? compactSensorSummary({
           ...fact.sensorSummary,
           concept: identifiers.redact(
             fact.sensorSummary.concept,
@@ -56,4 +56,43 @@ export async function dailyReportProviderFacts(
         })
       : identifiers.redact(fact.modelText, identifierPlaceholder),
   }));
+}
+
+const implicitSensorLimits = new Set([
+  'retrieved_subset_not_complete_history',
+  'descriptive_statistics_not_diagnosis',
+  'sensor_sources_not_merged',
+  'missing_samples_are_unknown_not_zero',
+]);
+
+/** Stable Daily-only wire. The shared prompt specifies the constant meanings;
+ * specific limitations, values, scope, label and all local citations survive. */
+function compactSensorSummary(summary: ProviderObservationSummary): string {
+  const { concept, unit, sourceLabel, sampleCount, period, statistics, sleep } =
+    summary;
+  const limitations = summary.limitations.filter(
+    value => !implicitSensorLimits.has(value),
+  );
+  const equal =
+    statistics &&
+    statistics.minimum === statistics.maximum &&
+    statistics.minimum === statistics.mean;
+  return JSON.stringify({
+    kind: summary.kind,
+    concept,
+    unit,
+    sourceLabel,
+    sampleCount,
+    period:
+      period.fromInclusive === period.toInclusive
+        ? { fromInclusive: period.fromInclusive }
+        : period,
+    ...(equal
+      ? { value: statistics.minimum }
+      : statistics
+        ? { statistics }
+        : {}),
+    ...(sleep ? { sleep } : {}),
+    ...(limitations.length ? { limitations } : {}),
+  });
 }

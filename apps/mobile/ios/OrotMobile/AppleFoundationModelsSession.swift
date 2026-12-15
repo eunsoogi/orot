@@ -10,9 +10,15 @@ import Foundation
             #if OROT_TESTS && targetEnvironment(simulator)
                 return AppleFoundationModelsMock.shared.availability()
             #else
-                switch SystemLanguageModel.default.availability {
+                let model = SystemLanguageModel.default
+                switch model.availability {
                 case .available:
-                    return ["status": SystemLanguageModel.default.supportsLocale(Locale(identifier: "ko-KR")) ? "available" : "unsupportedLanguage"]
+                    guard model.supportsLocale(Locale(identifier: "ko-KR")) else { return ["status": "unsupportedLanguage"] }
+                    // A capability of the selected local system model, not a measured request size.
+                    if #available(iOS 26.4, macOS 26.4, *) {
+                        return ["status": "available", "contextWindowTokens": model.contextSize, "nativeContextAdmission": true]
+                    }
+                    return ["status": "available"]
                 case let .unavailable(reason):
                     switch reason {
                     case .deviceNotEligible: return ["status": "unsupportedDevice"]
@@ -46,6 +52,11 @@ import Foundation
         }
 
         static func validateRoute(_ request: [String: Any]) throws {
+            if request["analysisContextWindow"] != nil {
+                guard #available(iOS 26.4, macOS 26.4, *), request["modelRoute"] == nil, request["profile"] == nil,
+                      let window = request["analysisContextWindow"] as? Int, (1 ... 8192).contains(window)
+                else { throw appleContextLimitFailure() }
+            }
             guard request["modelRoute"] == nil || request["modelRoute"] as? String == "on-device" ||
                 request["modelRoute"] as? String == "private-cloud-compute"
             else { throw appleFoundationModelsFailure("INVALID_REQUEST", "Unknown Apple model route.", nil) }
@@ -126,6 +137,7 @@ import Foundation
                     text = try await AppleFoundationModelsMock.shared.respond(request)
                 }
             #else
+                try await AppleNativeToolTrace.requireAnalysisFit(request, prompt: prompt, instructions: instructions, schema: schema)
                 let session = try session(request, instructions: instructions)
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
                 if let admission, let schema {
@@ -189,6 +201,7 @@ import Foundation
             #if OROT_TESTS && targetEnvironment(simulator)
                 finalText = try await AppleFoundationModelsMock.shared.stream(request, snapshot: snapshot)
             #else
+                try await AppleNativeToolTrace.requireAnalysisFit(request, prompt: prompt, instructions: instructions, schema: schema)
                 let session = try session(request, instructions: instructions)
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
                 var latest: String?
@@ -221,7 +234,10 @@ import Foundation
         }
 
         private static func usesNativeTools(_ request: [String: Any]) -> Bool {
-            !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
+            // A fresh Daily stage may have drained its last tool callback.
+            // Its native protection receipt must still go through the registry.
+            request["dailyOwner"] != nil || request["dailyProtection"] != nil ||
+                !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
                 !(request["nativeToolResults"] as? [Any] ?? []).isEmpty
         }
     }

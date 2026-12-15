@@ -1,3 +1,5 @@
+import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
+import { parsePossibilityConversationReport } from './conversationReportTemplate';
 import type { JsonValue } from '@orot/model-runtime';
 import type { RagConversationRunOptions } from './service';
 import { boundedProviderHistory } from './conversationHistoryPayload';
@@ -7,11 +9,41 @@ export function conversationWorkflowContext(
   options: RagConversationRunOptions,
 ): JsonValue {
   const history = boundedProviderHistory(options.previousMessages);
+  const execution = options.workflow?.execution;
+  const providerWindow =
+    options.workflow?.provider?.capabilities.contextWindowTokens ?? 4096;
+  const repeatAnalysis =
+    options.entryIntent === 'possibilities' &&
+    options.explicitPossibilityChoice === true &&
+    !options.authoredCurrentRequest &&
+    !options.photoEvidence?.length &&
+    !options.publicEvidence &&
+    !options.workflow?.initialSearch &&
+    !options.targetVisitEvidence &&
+    !options.dailyReportEvidence?.length &&
+    options.question === conversationIntentRequests.possibilities &&
+    execution?.remoteProcessing === false &&
+    execution.budget.contextProfile === 'analysis_8k' &&
+    execution.budget.contextWindowTokens === 4096 &&
+    Number.isSafeInteger(providerWindow) &&
+    Math.min(providerWindow, execution.budget.contextWindowTokens) === 4096 &&
+    !!execution.allowedScope &&
+    !execution.allowedScope.sourceIds?.length;
+  // A fresh fixed Analyze command reads current sources; a previous generated
+  // report is not input to that analysis. Keep all protected lineage and
+  // previous user text, and never alter follow-up or typed request history.
+  const priorDialogue = repeatAnalysis
+    ? options.validatedPriorTurns?.filter(
+        turn =>
+          turn.question !== options.question ||
+          !parsePossibilityConversationReport(turn.answer),
+      )
+    : options.validatedPriorTurns;
   if (
     !options.entryIntent &&
     !options.suppressA2UIPresentation &&
     !options.photoEvidence?.length &&
-    !options.validatedPriorTurns?.length &&
+    !priorDialogue?.length &&
     !options.priorDialogueOmitted
   )
     return history as unknown as JsonValue;
@@ -36,9 +68,7 @@ export function conversationWorkflowContext(
     !options.photoEvidence?.length
       ? { explicitPossibilityChoice: true }
       : {}),
-    ...(options.validatedPriorTurns?.length
-      ? { priorDialogue: options.validatedPriorTurns }
-      : {}),
+    ...(priorDialogue?.length ? { priorDialogue } : {}),
     ...(options.priorDialogueOmitted ? { priorDialogueOmitted: true } : {}),
     ...(options.targetVisitEvidence
       ? { targetEvidenceId: options.targetVisitEvidence.evidenceId }

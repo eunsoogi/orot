@@ -1,6 +1,7 @@
 import { runMigrations } from '@orot/storage';
 import { providerSuccess, providerFailure } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -108,18 +109,22 @@ test.each([
         );
       }
       if (grounded) mockGroundedPossibilityGeneration(generate);
+      // A remote ChatGPT choice must not inherit the legacy on-device 4K
+      // option from the shared synthetic public-search fixture.
+      const [chatGPT] = createChatGPTSelectionOptions('synthetic', [
+        { slug: f.selected.modelId, displayName: 'Synthetic ChatGPT' },
+      ]);
+      const provider = {
+        ...chatGPT!.provider,
+        generate,
+        searchPublicWeb: f.search,
+        stream: undefined,
+        capabilities: { ...chatGPT!.provider.capabilities, streaming: false },
+      };
       const selected = {
         ...f.selected,
-        provider: {
-          ...f.selected.provider,
-          generate,
-          stream: undefined,
-          capabilities: {
-            ...f.selected.provider.capabilities,
-            streaming: false,
-            ...(grounded || checkedEmpty ? { toolCalling: true } : {}),
-          },
-        },
+        provider,
+        option: { ...chatGPT!, provider },
       };
       const transportFixture = memoryTransportFixture();
       const local = localData(grounded ? transportFixture.records : []);

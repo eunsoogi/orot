@@ -131,6 +131,7 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
       options.execution.allowedScope,
       availableEvidenceTools(options, state).filter((tool) => canReserveToolModelCall(tool, state)),
       state.budget,
+      options.task.portableResearchPlanner === true,
     );
     const outcome = await callModelWithEvidenceFreshness(context, request);
     if (!outcome) return completeState();

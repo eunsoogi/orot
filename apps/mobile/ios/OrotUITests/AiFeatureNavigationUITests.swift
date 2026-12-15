@@ -29,7 +29,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         let schedule = node(app, "records-open-schedule")
         XCTAssertTrue(UITestConditions.exists(schedule), app.debugDescription)
         XCTAssertEqual(schedule.label, "일정")
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         XCTAssertFalse(node(app, "ai-features-screen").exists)
         XCTAssertFalse(node(app, "external-evidence-search").exists)
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
@@ -67,7 +67,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try RoutesVisibleContentUITestConditions.settingsRootAfterProviderBack(in: app)
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         try RoutesVisibleContentUITestConditions.conversationMessage(
             identifier: "rag-conversation-error", expected: "대화 기록이나 선택한 AI를 확인하지 못해 전송하지 않았어요. 다시 보내 주세요.", in: app,
         )
@@ -110,7 +110,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
             let suffix = dark ? "dark" : "light"
             // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
             try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
-            XCTAssertFalse(node(app, "navigation-tab-conversation").exists, app.debugDescription)
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
             try captureAppearance(app, "conversation-empty-\(suffix)")
             try GeneratedRecordsRoutesUITestConditions.inspect(app, suffix: suffix, testCase: self)
             try openSchedule(app)
