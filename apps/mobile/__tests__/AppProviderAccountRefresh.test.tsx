@@ -2,6 +2,7 @@ import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
+import '../test-support/mocks/availableAppleOption';
 import { Alert } from 'react-native';
 import {
   act,
@@ -22,16 +23,6 @@ import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { OpenAIAccountSummary } from '../src/providers/openai';
 import { createAppointmentStore } from '../test-support/appointmentStore';
-
-jest.mock('../src/providers/selection/options', () => {
-  const actual = jest.requireActual('../src/providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 afterEach(() => jest.restoreAllMocks());
 

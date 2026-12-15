@@ -3,6 +3,7 @@ import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
+import '../test-support/mocks/availableAppleOption';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
@@ -43,15 +44,6 @@ jest.mock('../src/storage/settingsConsentRepository', () => ({
 }));
 
 // Route behavior is tested with native storage unopened and deterministic safe-area insets.
-jest.mock('../src/providers/selection/options', () => {
-  const actual = jest.requireActual('../src/providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 afterEach(() => jest.restoreAllMocks());
 

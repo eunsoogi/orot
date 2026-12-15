@@ -2,6 +2,7 @@ import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
+import '../test-support/mocks/availableAppleOption';
 import {
   act,
   fireEvent,
@@ -23,16 +24,6 @@ import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGP
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
 import { createAppointmentStore } from '../test-support/appointmentStore';
-
-jest.mock('../src/providers/selection/options', () => {
-  const actual = jest.requireActual('../src/providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 afterEach(() => jest.restoreAllMocks());
 

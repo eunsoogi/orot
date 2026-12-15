@@ -1,4 +1,4 @@
-import '../testSupport/mockAvailableAppleOption';
+import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';

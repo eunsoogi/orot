@@ -1,5 +1,5 @@
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
+jest.mock('../../src/providers/selection/options', () => {
+  const actual = jest.requireActual('../../src/providers/selection/options');
   return {
     ...actual,
     loadAppleSelectionOption: jest.fn(async () =>

@@ -1,4 +1,4 @@
-import '../testSupport/mockAvailableAppleOption';
+import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 import { conversationIntentRequests } from '../conversationIntent';
 import { fireEvent, render, screen } from '@testing-library/react-native';

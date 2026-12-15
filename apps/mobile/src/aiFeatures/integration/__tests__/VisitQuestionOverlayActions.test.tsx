@@ -1,5 +1,5 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
-import '../testSupport/mockAvailableAppleOption';
+import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
