@@ -126,7 +126,7 @@ export function retiredConversationTabFindings(source, entry = '', sinks = tabSi
           k > i &&
           (t.value === 'in' ||
             keywords.has(t.value) ||
-            !/^[(),:\[\]<>?-]$|^[A-Za-z_]\w*$/.test(t.value)),
+            !/^[(),:[\]<>?-]$|^[A-Za-z_]\w*$/.test(t.value)),
       );
       if (tokens[head]?.value === 'in' && head > i + 1) {
         const receiver =
