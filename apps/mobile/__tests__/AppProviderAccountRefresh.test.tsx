@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { Alert } from 'react-native';
 import {
   act,
@@ -29,10 +30,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/providers/selection/options', () => {
   const actual = jest.requireActual('../src/providers/selection/options');
   return {

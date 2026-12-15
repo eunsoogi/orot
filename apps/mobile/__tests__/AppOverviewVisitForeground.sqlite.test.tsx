@@ -1,3 +1,5 @@
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -25,14 +27,9 @@ import {
   upcoming,
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 
-jest.mock('../src/ragConversation/conversationExecutionNative');
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each(['saved', 'generated'] as const)(
   'stock App preserves the mounted %s Visit through foreground return and file-access notifications',

@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { runMigrations } from '@orot/storage';
 import {
   fireEvent,
@@ -14,10 +15,6 @@ import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 jest.mock('react-native-get-random-values', () => ({}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/aiFeatures/integration/localData', () => ({
   openAiFeatureLocalData: jest.fn(),
 }));

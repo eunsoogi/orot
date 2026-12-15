@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import {
   fireEvent,
@@ -20,10 +21,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('shows concrete permission guidance and opens the iOS app settings page', async () => {
   const openSettings = jest

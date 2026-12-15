@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { notifyOverviewHeartRateImportCommitted } from '../src/healthkit/workoutImportEvents';
 import { act, render, screen } from '@testing-library/react-native';
 import App from '../App';
@@ -42,10 +43,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const lock = '11111111-1111-1111-1111-111111111111';
 const window = '22222222-2222-2222-2222-222222222222';

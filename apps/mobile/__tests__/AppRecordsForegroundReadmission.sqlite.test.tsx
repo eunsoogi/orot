@@ -1,3 +1,5 @@
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import {
   appRecordsForegroundFixture,
   observeRecordsForegroundSql,
@@ -45,9 +47,6 @@ jest.mock('@op-engineering/op-sqlite', () => ({
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
-jest.mock('../src/ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 const mockEnableWorkoutObserver = jest.fn();
 jest.mock('../src/healthkit/nativeBridge', () => ({
   ...jest.requireActual('../src/healthkit/nativeBridge'),
@@ -89,10 +88,6 @@ jest.mock('../src/generatedReports/recentMaterialReader', () => ({
       options,
     ),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 /** Observe the stock App callback and source readers; only native inputs are fake. */
 test.each([false, true])(

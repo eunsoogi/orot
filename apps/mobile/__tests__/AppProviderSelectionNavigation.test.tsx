@@ -1,4 +1,5 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
+import '../test-support/mocks/safeArea';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
@@ -49,10 +50,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/providers/selection/options', () => {
   const actual = jest.requireActual('../src/providers/selection/options');
   return {

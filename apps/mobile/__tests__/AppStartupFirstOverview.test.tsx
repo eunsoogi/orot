@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { captureColdOverviewHostTrace } from '../test-support/coldOverviewHostTrace';
 import {
   act,
@@ -49,10 +50,6 @@ jest.mock('../src/routes/overview/useOverviewDailyReportArtifact', () => ({
     );
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({
     status: 'skipped',

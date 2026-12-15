@@ -1,3 +1,5 @@
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
@@ -13,14 +15,9 @@ jest.mock(
   '../src/appointmentReminders/appointmentReminderDefaultLoader',
   () => ({ defaultReminderAppointmentLoader: jest.fn() }),
 );
-jest.mock('../src/ragConversation/conversationExecutionNative');
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 type Change =
   | 'none'
