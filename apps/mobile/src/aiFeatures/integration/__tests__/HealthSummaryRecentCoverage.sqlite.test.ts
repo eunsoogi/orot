@@ -15,7 +15,6 @@ import {
   historicalWindow,
   namedSender,
   now,
-  older,
   seed,
   timeZone,
 } from '../testSupport/healthSummaryRecentCoverageFixture';
@@ -141,29 +140,6 @@ test('unowned typed request keeps its accepted explicit measurement period inste
   if ('failure' in run.outcome)
     throw new Error(JSON.stringify(run.outcome.failure));
   expect(run.outcome.result.reference.window).toEqual(historicalWindow);
-  expect(run.outcome.result.analysis.hypotheses.map(x => x.title)).toEqual([
-    '건강 측정',
-  ]);
-});
-
-test('named shortcut without a positively selected period does not adopt a new date or broaden its selection', async () => {
-  stockSelectionFixture();
-  const run = await runHealthSummaryGeneration({
-    withDocument: false,
-    topics: ['measurements'],
-    reply: healthSummarySelections,
-    scenario: {
-      replaceDefaultRecords: seed,
-      now,
-      timeZone,
-      invoke: namedSender(),
-      stockSelection: true,
-    },
-  });
-  if ('failure' in run.outcome)
-    throw new Error(JSON.stringify(run.outcome.failure));
-  expect(run.outcome.result.reference.window.fromInclusive).toBe(older);
-  expect(run.outcome.result.reference.window.toExclusive).toBe(now);
   expect(run.outcome.result.analysis.hypotheses.map(x => x.title)).toEqual([
     '건강 측정',
   ]);

@@ -24,6 +24,7 @@ import { modelSettingsKo } from './modelSettings';
 import { nextVisitCopyKo } from './nextVisitCopyKo';
 import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
+import { aiToolCatalogKo } from './aiToolCatalogKo';
 import { dietPhotoKo } from './dietPhotoKo';
 import { dietKo } from './dietKo';
 import { dietOnDeviceKo } from './dietOnDeviceKo';
@@ -34,6 +35,7 @@ export const localizedCopyKo = {
   'app.startup.migratingDatabase': '저장된 데이터를 업데이트하고 있어요.',
   ...realtimeToolConsentKo,
   ...nutritionReferenceKo,
+  ...aiToolCatalogKo,
   ...dietNutritionKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,
