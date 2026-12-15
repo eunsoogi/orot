@@ -1,4 +1,5 @@
 import { MEAL_LIMITS } from '@orot/domain';
+import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -9,6 +10,8 @@ import { MEAL_LIMITS } from '@orot/domain';
  */
 export const MEAL_MENU_RECOGNITION_PROMPT = [
   '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',
+  '사진에서 구별할 수 있는 재료와 조리법까지 이름에 담아 주세요. 확인되는 음식 이름을 국, 반찬, 음료 같은 종류명으로 줄이지 마세요.',
+  '포장 글자가 읽히면 브랜드·제품명과 읽히는 맛 또는 제로 같은 변형을 이름에 함께 적어 주세요. 이때만 브랜드와 제품명을 띄어 쓰고 이름 뒤에 [상표=브랜드]를 붙이세요. 보이지 않는 상표나 제품 변형은 추측하지 마세요.',
   '최대 8개까지 적어 주세요.',
   '번호, 설명, 열량, 영양성분, 양, 평가는 적지 마세요.',
   "음식이 보이지 않으면 '없음'이라고만 적어 주세요.",
@@ -99,12 +102,19 @@ function readLine(
   | { kind: 'name'; name: string; catalogHint?: string }
   | { kind: 'prose' }
   | { kind: 'other' } {
-  const line = stripQuotes(
+  const annotated = stripQuotes(
     raw
       .replace(LIST_MARKER, '')
       .trim()
       .replace(/[,;]+$/u, ''),
   );
+  if (annotated.includes(productLabelHintSeparator)) return { kind: 'other' };
+  const product = /\s*\[상표=([\p{L}\p{N}][\p{L}\p{N} .&-]{0,23})\]\s*$/u.exec(
+    annotated,
+  );
+  const line = product
+    ? annotated.slice(0, product.index).trimEnd()
+    : annotated;
   if (!line) return { kind: 'other' };
   if (NONE_ANSWERS.has(line.toLowerCase())) return { kind: 'prose' };
   if (HEADING.test(line)) return { kind: 'prose' };
@@ -147,7 +157,11 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  const hint = hints.length ? `${name} ${hints.join(' ')}` : undefined;
+  const hint = product?.[1]
+    ? `${name}${productLabelHintSeparator}${product[1].trim()}`
+    : hints.length
+      ? `${name} ${hints.join(' ')}`
+      : undefined;
   return {
     kind: 'name',
     name,
