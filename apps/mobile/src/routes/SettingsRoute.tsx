@@ -26,6 +26,8 @@ interface SettingsRouteProps {
   readonly onOpenMemory: () => void;
   /** Opens the public data credits; the row is hidden where a caller has no data-source destination. */
   readonly onOpenDataSources?: () => void;
+  /** Opens the read-only AI tool catalog; hidden where a caller has no such destination. */
+  readonly onOpenAiTools?: () => void;
 }
 
 /** The root list only navigates; persisted controls mount on their own screens. */
@@ -38,6 +40,7 @@ export function SettingsRoute({
   onOpenNotifications,
   onOpenMemory,
   onOpenDataSources,
+  onOpenAiTools,
 }: SettingsRouteProps) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -91,6 +94,15 @@ export function SettingsRoute({
                 onPress={onOpenMemory}
                 testID="settings-open-memory"
               />
+              {onOpenAiTools ? (
+                <SettingsRouteRow
+                  symbol="wrench.and.screwdriver"
+                  tone="purple"
+                  title={t('settings.aiTools')}
+                  onPress={onOpenAiTools}
+                  testID="settings-open-ai-tools"
+                />
+              ) : null}
               <SettingsBackupRow onPress={onOpenPrivacy} />
               <SettingsRouteRow
                 symbol="hand.raised.fill"
