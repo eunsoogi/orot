@@ -2,10 +2,7 @@ import type { AiFeatureLocalData } from './localData';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 
 type Discovery = { readonly read: unknown };
-type Storage = Pick<
-  ReturnType<typeof createConversationArtifactStorage>,
-  'read'
->;
+type Storage = ReturnType<typeof createConversationArtifactStorage>;
 const owners = new WeakMap<
   Discovery,
   {
@@ -31,9 +28,17 @@ export function registerConversationParentReadOwner(
   });
 }
 
+/** A legacy discovery adapter can lend only its own protected session store.
+ * A replaced read callback or an unregistered custom adapter lends nothing. */
+export function discoveryPromptStorage(discovery: Discovery | undefined) {
+  const owner = discovery && owners.get(discovery);
+  if (owner && ownsConversationParentRead(discovery, owner.storage, owner.data))
+    return owner.storage;
+}
+
 export function ownsConversationParentRead(
   discovery: Discovery | undefined,
-  storage: Storage,
+  storage: Pick<Storage, 'read'>,
   data: AiFeatureLocalData,
 ): boolean {
   const owner = discovery && owners.get(discovery);

@@ -129,13 +129,30 @@ test('weekday and weekend workout clocks use exact first and last complete local
       });
       active = true;
     }
-    await repository.delete('health_observation', 'workout-clock-1');
     const plan = healthPatternPlanFor(
       'workout-start-clock',
       'workout-start-clock',
       'same_civil_day',
       'weekday_vs_weekend_observed',
     )!;
+    const beforeDeletion = await read(plan, scope, input);
+    if (beforeDeletion.status !== 'ready') throw Error(beforeDeletion.status);
+    await repository.delete('health_observation', 'workout-clock-1');
+    expect(await beforeDeletion.reproveScope(signal)).toBe(false);
+    const remaining = await read(plan, scope, input);
+    if (remaining.status !== 'ready') throw Error(remaining.status);
+    const reduced = compareHealthPattern(
+      plan,
+      remaining.exposure,
+      remaining.outcome,
+    );
+    if (reduced.status !== 'difference') throw Error(reduced.status);
+    expect(reduced.lower.mean).toBe(660);
+    expect(reduced.upper.mean).toBe(780);
+    expect(reduced.lower.pairs).toHaveLength(4);
+    expect(reduced.upper.pairs).toHaveLength(3);
+    for (const index of [2, 5, 6, 7])
+      await repository.delete('health_observation', 'workout-clock-' + index);
     await expect(read(plan, scope, input)).resolves.toEqual({
       status: 'non-comparable',
     });

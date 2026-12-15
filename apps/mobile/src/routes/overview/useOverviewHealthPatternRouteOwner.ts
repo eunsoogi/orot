@@ -1,7 +1,6 @@
 import {
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -20,12 +19,15 @@ import {
   type HealthPatternScreenOwner,
   type HealthPatternWindowWeeks,
 } from './healthPatternScreenTypes';
-import { prepareHealthPatternQuestion } from './healthPatternQuestionLabels';
+import { prepareOverviewHealthPatternQuestions } from './healthPatternQuestionLabels';
 import { openOwnedPatternSource } from './openOwnedPatternSource';
 import { usePatternRecommendationIntent } from './usePatternRecommendationIntent';
+import { useHealthPatternReadLifetime } from './useHealthPatternReadLifetime';
 import { useOverviewOwnedPatternSuggestions } from './useOverviewOwnedPatternSuggestions';
 
 const periods = [2, 4, 8] as const;
+const ownsAdmittedPattern = (read?: HealthPatternReadOwner) =>
+  (read?.ownsPresentation?.() ?? read?.isCurrent()) === true;
 
 /** Keep one actual calendar window per selected period from a shared end boundary.
  * A recommendation never launches an analysis or reads detailed rows. */
@@ -44,7 +46,6 @@ export function useOverviewHealthPatternRouteOwner({
 }) {
   const store = useConversationSessions();
   const visible = useSyncExternalStore(subscribe, canAct);
-  const [revision, setRevision] = useState(0);
   const open = useContext(PersonalToolSourceRoute);
   const [acquisition, setAcquisition] = useState<'pending' | 'settled'>(
     'pending',
@@ -60,50 +61,15 @@ export function useOverviewHealthPatternRouteOwner({
     read: HealthPatternReadOwner;
     end: ReturnType<typeof recentHealthContextWindow>;
   }>();
-  useEffect(() => {
-    if (!visible) return;
-    setAcquisition('pending');
-    const operation = new AbortController();
-    let acquired: HealthPatternReadOwner | undefined;
-    const current = () => !operation.signal.aborted && canAct() && ownsRoute();
-    // Revoke immediately on every true route retirement, not merely on a rendered change.
-    const stop = subscribe(() => {
-      if (!current() && !operation.signal.aborted) {
-        operation.abort();
-        setRevision(value => value + 1);
-      }
-    });
-    capability
-      .acquire({
-        signal: operation.signal,
-        store,
-        isCurrent: current,
-        retire() {
-          operation.abort();
-          setAcquisition('settled');
-          setOwned(previous =>
-            previous?.read === acquired ? undefined : previous,
-          );
-        },
-      })
-      .then(read => {
-        if (current()) setAcquisition('settled');
-        if (!read || !current()) {
-          read?.dispose();
-          return;
-        }
-        acquired = read;
-        setOwned({ read, end: recentHealthContextWindow(1) });
-      })
-      .catch(() => {
-        if (current()) setAcquisition('settled');
-      });
-    return () => {
-      operation.abort();
-      acquired?.dispose();
-      stop();
-    };
-  }, [capability, visible, revision, canAct, ownsRoute, subscribe, store]);
+  useHealthPatternReadLifetime({
+    capability,
+    canAct,
+    ownsRoute,
+    subscribe,
+    store,
+    setAcquisition,
+    setOwned,
+  });
   const window = useMemo(() => {
     if (!owned) return;
     // Use completed civil days, not an assumed 24-hour interval or a partially sampled last day.
@@ -126,6 +92,17 @@ export function useOverviewHealthPatternRouteOwner({
       weeks,
       setPeriod,
     });
+  const subscribeActions = useCallback(
+    (listener: () => void) => {
+      const stopRoute = subscribe(listener);
+      const stopProtection = owned?.read.subscribeAuthorization?.(listener);
+      return () => {
+        stopRoute();
+        stopProtection?.();
+      };
+    },
+    [owned, subscribe],
+  );
   const guardedServices = useMemo(() => {
     const read = services.readCommittedHealthPatternSummary;
     const recommendation = services.recommendHealthPatterns;
@@ -174,7 +151,8 @@ export function useOverviewHealthPatternRouteOwner({
     },
     window,
     actionsCurrent: active,
-    subscribe,
+    retainOnInactive: true,
+    subscribe: subscribeActions,
   });
   const options = useMemo(
     () =>
@@ -182,7 +160,7 @@ export function useOverviewHealthPatternRouteOwner({
         weeks: period,
         questions:
           period === weeks && window
-            ? plans.flatMap(prepareHealthPatternQuestion)
+            ? prepareOverviewHealthPatternQuestions(plans)
             : [],
       })),
     [plans, weeks, window],
@@ -198,11 +176,14 @@ export function useOverviewHealthPatternRouteOwner({
       get windows() {
         return live.current.options;
       },
-      ownsData: () => ownsRoute() && owned?.read.isCurrent() === true,
+      ownsData: () => ownsRoute() && ownsAdmittedPattern(owned?.read),
+      mayRender: () =>
+        ownsRoute() &&
+        (owned?.read.mayRender?.() ?? ownsAdmittedPattern(owned?.read)),
       canAct: active,
       subscribe(listener) {
         optionListeners.current.add(listener);
-        const stop = subscribe(listener);
+        const stop = subscribeActions(listener);
         return () => {
           optionListeners.current.delete(listener);
           stop();
@@ -225,11 +206,11 @@ export function useOverviewHealthPatternRouteOwner({
       openSource: (result, reference) =>
         openOwnedPatternSource(open, owned?.read, active, result, reference),
     }),
-    [ownsRoute, owned, active, subscribe, open],
+    [ownsRoute, owned, active, subscribeActions, open],
   );
   const phase = healthPatternPreparationPhase(
-    visible,
-    !!window && active(),
+    visible || !!window,
+    !!window && ownsRoute() && ownsAdmittedPattern(owned?.read),
     acquisition,
     !!services.readCommittedHealthPatternSummary,
     summaryState?.window === window ? summaryState?.status : undefined,

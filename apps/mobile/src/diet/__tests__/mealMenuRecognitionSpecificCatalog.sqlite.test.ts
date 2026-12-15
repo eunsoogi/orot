@@ -136,7 +136,7 @@ test('distinct dishes and legible products link after the authorized photo respo
   expect(photo.send).toHaveBeenCalledTimes(1);
   const sent = photo.send.mock.calls[0]![0];
   expect(sent.jpegBase64s).toEqual([cleanJpeg(0), cleanJpeg(1), cleanJpeg(2)]);
-  expect(sent.prompt).toContain('재료와 조리법');
+  expect(sent.prompt).toContain('국·반찬·음료 대신');
   expect(sent.prompt).toContain('브랜드·제품명');
   expect(sent.prompt).toContain('추측하지 마세요');
   const items = (await stored('specific')).meal.menuItems;
@@ -146,7 +146,7 @@ test('distinct dishes and legible products link after the authorized photo respo
       foodRef?.kind === 'official_db' ? foodRef.code : (foodRef?.kind ?? null),
     ]),
   ).toEqual([
-    ['된장국', 'soup'],
+    ['된장국', null],
     ['오뚜기밥', 'rice'],
     ['오징어젓갈', 'squid'],
     ['Pepsi Extra Fizz', 'pepsi-fizz'],

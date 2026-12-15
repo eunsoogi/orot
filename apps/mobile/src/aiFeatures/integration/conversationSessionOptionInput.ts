@@ -10,6 +10,8 @@ export interface ConversationSessionOptionInput {
   readonly coldResume?: ConversationSessionOptions['coldResume'];
   readonly loadLocalData: () => Promise<AiFeatureLocalData>;
   readonly registry: LocalEvidenceReferenceRegistry;
+  /** Claim the conversation lease without a catalog fetch. Photos keep their own capability check. */
+  readonly selectText?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly selectedAi?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly captureSelectionWitness?: () =>
     | ((providerId: string, purpose?: 'template') => (() => boolean) | null)

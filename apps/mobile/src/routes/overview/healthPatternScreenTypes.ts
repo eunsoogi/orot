@@ -46,6 +46,7 @@ export interface HealthPatternScreenOwner {
     questions: readonly PreparedHealthPatternQuestion[];
   }>[];
   readonly ownsData: () => boolean;
+  readonly mayRender?: () => boolean;
   readonly canAct: () => boolean;
   readonly subscribe: (callback: () => void) => () => void;
   readonly launchSelected: (
@@ -76,6 +77,10 @@ export interface HealthPatternRouteCapability {
 }
 
 export interface HealthPatternReadOwner {
+  /** Already admitted presentation, distinct from authority to execute a request. */
+  readonly ownsPresentation?: () => boolean;
+  readonly mayRender?: () => boolean;
+  readonly subscribeAuthorization?: (listener: () => void) => () => void;
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
   readonly dispose: () => void;

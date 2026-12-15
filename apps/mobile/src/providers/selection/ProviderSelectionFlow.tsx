@@ -11,6 +11,7 @@ import {
   visitRecommendationRequirements,
 } from './options';
 import { providerSelectionText } from './text';
+import { refreshSavedTextModel } from './savedTextModel';
 import { providerSelectionStore } from './keychainSelectionStore';
 import { useCancelSignInOnUnmount } from './flowHelpers';
 import { useProviderSelectionAccounts } from './useProviderSelectionAccounts';
@@ -101,6 +102,15 @@ export default function ProviderSelectionFlow({
   useCancelSignInOnUnmount(chatGPTServices.cancelSignIn);
   const apiKeyCatalog = useApiKeySelectionOptions(accountRefreshKey);
   const apiKeyOptions = apiKeyCatalog.options;
+  useEffect(() => {
+    let active = true;
+    refreshSavedTextModel(selectionStore, apiKeyOptions, () => active).catch(
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [selectionStore, apiKeyOptions]);
 
   const { selectedAccount, displayAccountID, cachedOptions, captureRefresh } =
     useConversationCatalogState({

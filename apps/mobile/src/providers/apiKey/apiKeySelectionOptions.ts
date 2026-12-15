@@ -3,13 +3,23 @@ import type {
   ApiConnectionErrorKind,
   ApiHttpTransport,
   ApiKeyProviderDescriptor,
+  ApiModelSummary,
 } from './apiKeyProviderTypes';
 import {
   apiKeyProviderDescriptor,
   apiKeyProviders,
 } from './apiKeyProviderRegistry';
+import { isSafeModelId } from './wireJson';
+import type {
+  ProviderSelection,
+  ProviderSelectionStore,
+} from '../selection/types';
+import { declaredContextWindow } from '../selection/contextWindow';
 import { apiKeyCredentialStore } from './apiKeyCredentialStore';
-import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
+import type {
+  ApiKeyCredentialStore,
+  ApiKeyConsentCredential,
+} from './apiKeyCredentialStore';
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 import { createApiKeyLanguageModelProvider } from './apiKeyLanguageModelProvider';
 
@@ -28,6 +38,16 @@ export interface ApiKeySelectionDependencies {
   ) => ApiKeyCredentialStore;
   readonly transport?: ApiHttpTransport;
   readonly signal?: AbortSignal;
+}
+
+// Keep the epoch witness on the exact adapter. It is not a grant, and a
+// stale catalog response cannot label a replacement key's saved selection.
+const owners = new WeakMap<
+  ProviderSelectionOption['provider'],
+  ApiKeyConsentCredential
+>();
+export function apiOptionOwner(option: ProviderSelectionOption) {
+  return owners.get(option.provider);
 }
 
 /** Loads one vendor's selectable models. Each provider is bound to the credential epoch
@@ -50,27 +70,83 @@ export async function loadApiKeyCatalogOptions(
   });
   if (!catalog.ok)
     return { state: { status: 'failed', kind: catalog.kind }, options: [] };
-  const epoch = credential.epoch;
   return {
     state: { status: 'ready' },
-    options: catalog.models.map(model => ({
-      provider: createApiKeyLanguageModelProvider({
+    options: catalog.models.map(model =>
+      apiKeyOption(
         descriptor,
-        modelId: model.id,
-        catalogModel: model,
-        modelDisplayName: model.displayName,
-        requestKey: () => store.requestKey(epoch),
-        transport: dependencies.transport,
-      }),
-      modelId: model.id,
-      displayName: model.displayName,
-      privacyBoundary: 'selected-context-remote',
-      availability: { status: 'available' },
-      recipient: descriptor.recipient,
-      billingEntity: descriptor.billingEntity,
-      catalogGroup: { id: descriptor.id, title: descriptor.displayName },
-    })),
+        model,
+        store,
+        credential,
+        dependencies.transport,
+      ),
+    ),
   };
+}
+
+/** Both the picker and a saved text send use the same epoch-bound transport.
+ * Only a fresh catalog can create a separate direct-photo capability. */
+function apiKeyOption(
+  descriptor: ApiKeyProviderDescriptor,
+  model: ApiModelSummary,
+  store: ApiKeyCredentialStore,
+  credential: ApiKeyConsentCredential,
+  transport?: ApiHttpTransport,
+): ProviderSelectionOption {
+  const provider = createApiKeyLanguageModelProvider({
+    descriptor,
+    modelId: model.id,
+    catalogModel: model,
+    modelDisplayName: model.displayName,
+    requestKey: () => store.requestKey(credential.epoch),
+    transport,
+  });
+  owners.set(provider, credential);
+  return {
+    provider,
+    ...declaredContextWindow(model.contextWindowTokens),
+    modelId: model.id,
+    displayName: model.displayName,
+    privacyBoundary: 'selected-context-remote',
+    availability: { status: 'available' },
+    recipient: descriptor.recipient,
+    billingEntity: descriptor.billingEntity,
+    catalogGroup: { id: descriptor.id, title: descriptor.displayName },
+  };
+}
+
+/** Recheck the key, but never list models as a side effect of sending text. */
+export async function loadSavedApiKeyOption(
+  descriptor: ApiKeyProviderDescriptor,
+  selection: ProviderSelection,
+  selectionStore: ProviderSelectionStore,
+  dependencies: ApiKeySelectionDependencies = {},
+): Promise<ProviderSelectionOption | undefined> {
+  if (
+    selection.providerId !== descriptor.id ||
+    !isSafeModelId(selection.modelId)
+  )
+    return;
+  const store = (dependencies.storeFor ?? apiKeyCredentialStore)(descriptor);
+  const credential = await store.consentCredential();
+  if (!credential) return;
+  const saved = await selectionStore
+    .loadTextModel?.(selection)
+    .catch(() => undefined);
+  if (!credential.isCurrent()) return;
+  const model = saved?.epoch === credential.epoch ? saved : undefined;
+  return apiKeyOption(
+    descriptor,
+    {
+      id: selection.modelId,
+      displayName: selection.modelId,
+      ...declaredContextWindow(model?.contextWindowTokens),
+      ...(model?.publicSearch ? { publicSearch: true } : {}),
+    },
+    store,
+    credential,
+    dependencies.transport,
+  );
 }
 
 /** Loads every registered vendor independently; one failure never hides another. */

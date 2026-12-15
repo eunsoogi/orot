@@ -5,6 +5,8 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { OverviewReportNativeRoute } from './OverviewReportNativeRoute';
 import type { OverviewReportKind } from './OverviewReportNavigation';
 import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
+import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
@@ -52,6 +54,7 @@ function OverviewHealthPatternRoute({
   );
   const runtimeActive = useAppRuntimeActive();
   const runtimeAdmission = useRef(false);
+  const foregroundAdmission = useRef(AppState.currentState === 'active');
   const listeners = useRef(new Set<() => void>());
   useLayoutEffect(() => {
     runtimeAdmission.current = runtimeActive;
@@ -60,8 +63,20 @@ function OverviewHealthPatternRoute({
       runtimeAdmission.current = false;
     };
   }, [runtimeActive]);
+  useLayoutEffect(() => {
+    const applyPhase = (phase: typeof AppState.currentState) => {
+      foregroundAdmission.current = phase === 'active';
+      for (const listener of listeners.current) listener();
+    };
+    const subscription = subscribeToAppStateChanges(applyPhase);
+    applyPhase(AppState.currentState);
+    return () => subscription.remove();
+  }, []);
   const canAct = useCallback(
-    () => runtimeAdmission.current && actionsCurrent(),
+    () =>
+      runtimeAdmission.current &&
+      foregroundAdmission.current &&
+      actionsCurrent(),
     [actionsCurrent],
   );
   const subscribe = useCallback(

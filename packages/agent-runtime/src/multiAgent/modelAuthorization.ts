@@ -1,12 +1,13 @@
 import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { executionLimit } from './executionLimits';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
 import type {
   ExecutionConsentPort,
   MultiAgentExecutionIdentity,
   OutboundProcessingRequest,
 } from './contracts';
+import { nativeAnalysisFit } from './nativeContextTokens';
 import { observeUntilAbort } from './operationObservation';
 import { utf8ByteLength } from './protocol';
 
@@ -38,15 +39,20 @@ function snapshot(value: unknown): string | undefined {
   }
 }
 
-/** Authorization has no provider side effect. Dispatch must consume a fresh matching grant. */
+/** Authorization has no provider side effect. Dispatch must consume a fresh matching grant.
+ * `selected` is the provider's context window, or the selected provider itself: on the
+ * local native route its native count then refuses an overflowing request before consent
+ * and dispatch, so it never reaches the SDK's send-time refusal. */
 export async function authorizeModelCall(
   request: LanguageModelRequest,
   execution: MultiAgentExecutionIdentity,
   consent: ExecutionConsentPort,
   signal: AbortSignal,
-  contextWindowTokens?: number,
+  selected?: number | LanguageModelProvider,
 ): Promise<ModelAuthorizationResult> {
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
+  const contextWindowTokens =
+    typeof selected === 'object' ? selected.capabilities.contextWindowTokens : selected;
   const payload = snapshot(request);
   const identity = snapshot(execution);
   if (!payload || !identity) {
@@ -59,6 +65,14 @@ export async function authorizeModelCall(
     !fitsAnalysisContext(request, contextWindowTokens, execution.budget.contextWindowTokens)
   )
     return { status: 'budget_exceeded' };
+  if (
+    execution.budget.contextProfile === 'analysis_8k' &&
+    typeof selected === 'object' &&
+    (await nativeAnalysisFit(selected, execution, request)) === false
+  )
+    return signal.aborted
+      ? { status: 'cancelled', providerStop: 'not_started' }
+      : { status: 'budget_exceeded' };
   // A local size limit is not an account/provider configuration failure. Reject before consent or dispatch.
   const limit =
     execution.budget.maxModelRequestBytes === undefined

@@ -1,13 +1,19 @@
-import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import {
+  AppleFoundationModelsProvider,
+  AppleOnDeviceFoundationModelsProvider,
+} from '@orot/provider-apple';
+import { appleContextTokenCounter } from './contextTokenCounter';
 import {
   appleFoundationModelsNativeBridge,
   appleRecapNativeBridge,
   applePrivateCloudComputeNativeBridge,
 } from './nativeBridge';
 
-export const appleFoundationModelsProvider = new AppleFoundationModelsProvider(
-  appleFoundationModelsNativeBridge,
-);
+export const appleFoundationModelsProvider =
+  new AppleOnDeviceFoundationModelsProvider(
+    appleFoundationModelsNativeBridge,
+    appleContextTokenCounter,
+  );
 
 export const applePrivateCloudComputeProvider =
   new AppleFoundationModelsProvider(

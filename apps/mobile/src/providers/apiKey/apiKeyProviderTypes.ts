@@ -45,6 +45,7 @@ export type ApiConnectionErrorKind =
   | 'malformed';
 
 export interface ApiModelSummary {
+  readonly contextWindowTokens?: number;
   readonly id: string;
   readonly displayName: string;
   readonly directPhoto?: true;

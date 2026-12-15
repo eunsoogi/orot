@@ -169,3 +169,27 @@ test('keeps history in a measured region and restores saved content and provenan
   expect(history.list).toHaveBeenCalled();
   expect(generate).not.toHaveBeenCalled();
 });
+
+test('active conversation history does not repeat the saved AI results shortcut', async () => {
+  const history = {
+    list: jest.fn(async () => []),
+    read: jest.fn(async () => undefined),
+  };
+  jest.mocked(createAiFeatureServices).mockReturnValue({
+    conversationSessionOptions: () => ({}),
+    summaryHistory: history,
+  } as unknown as AiFeatureServices);
+  await render(
+    <AiFeatureRoute initialRoute="conversation-history" onBack={jest.fn()} />,
+  );
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  expect(screen.getByTestId('rag-conversation-history')).toBeVisible();
+  expect(
+    screen.queryByTestId('conversation-history-saved-outputs-title'),
+  ).toBeNull();
+  expect(screen.queryByTestId('conversation-saved-analysis')).toBeNull();
+  expect(history.list).not.toHaveBeenCalled();
+  expect(history.read).not.toHaveBeenCalled();
+});

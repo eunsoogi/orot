@@ -1,4 +1,10 @@
 export * from './contracts';
+export { nativeContextTokenCounter } from './contextTokens';
+export type {
+  ContextTokenPiece,
+  NativeContextTokenCounter,
+  NativeContextTokenSource,
+} from './contextTokens';
 export type {
   PublicWebSearch,
   PublicWebSearchRequest,

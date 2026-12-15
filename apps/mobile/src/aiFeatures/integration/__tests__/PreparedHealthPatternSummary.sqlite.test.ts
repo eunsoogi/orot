@@ -76,8 +76,11 @@ test('canonical route can produce a fresh non-catalog plan and retirement invali
     expect(defaultPlans.map(plan => plan.id).sort()).toEqual([
       'following_civil_day:body-mass:diastolic-pressure:lower_vs_upper_observed',
       'following_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed',
+      'same_civil_day:body-mass:body-mass:weekday_vs_weekend_observed',
       'same_civil_day:body-mass:diastolic-pressure:lower_vs_upper_observed',
       'same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed',
+      'same_civil_day:diastolic-pressure:diastolic-pressure:weekday_vs_weekend_observed',
+      'same_civil_day:systolic-pressure:systolic-pressure:weekday_vs_weekend_observed',
     ]);
     expect(defaultPlans).not.toContain(novel);
     expect(eligibleHealthPatternPlans(summary, [novel])).toContain(novel);

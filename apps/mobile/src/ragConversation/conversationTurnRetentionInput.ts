@@ -24,6 +24,7 @@ export type ConversationTurnRetentionInput = {
         | 'writePreview'
       >
     >;
+  readonly hideStorage?: ReturnType<typeof createConversationArtifactStorage>;
   readonly sessionId: string;
   readonly turnId: string;
   readonly createdAt: string;

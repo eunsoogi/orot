@@ -12,7 +12,7 @@ import {
   appleFoundationModelsProvider,
   applePrivateCloudComputeProvider,
 } from '.';
-import { appleImageNative } from './nativeBridge';
+import { appleFoundationModelsNative } from './nativeBridge';
 
 /**
  * Apple Intelligence image input (iOS 27 Foundation Models). The two routes are
@@ -96,7 +96,7 @@ export function createAppleImageInputPort(
 
 /** Binds each route to its own provider instance and exact selection model id. */
 export function bindAppleImageInput(
-  native: () => AppleImageNative | undefined = appleImageNative,
+  native: () => AppleImageNative | undefined = appleFoundationModelsNative,
   providers: {
     onDevice: LanguageModelProvider;
     privateCloud: LanguageModelProvider;
