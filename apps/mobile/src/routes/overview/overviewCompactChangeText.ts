@@ -72,9 +72,7 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
     metric.metric === 'steps'
       ? steps(delta, evidence(displayDelta), displayDelta === value(0))
       : pressure
-        ? overviewBloodPressureMovement(pressure, amount =>
-            evidence(String(amount)),
-          )
+        ? overviewBloodPressureMovement(pressure, evidence)
         : displayDelta === value(0)
           ? t('overview.recentChangesSame')
           : t(
