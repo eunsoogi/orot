@@ -99,7 +99,6 @@ export async function runVisitQuestionWorkflow(input: {
     } as const;
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
-  const providerWindow = resolution.provider.capabilities.contextWindowTokens;
   const budget = visitTaskBudget(selectedOption);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
@@ -186,8 +185,9 @@ export async function runVisitQuestionWorkflow(input: {
     task: visitQuestionPromptFor(
       createVisitQuestionTaskResponder(),
       budget,
-      providerWindow,
+      resolution.provider.capabilities,
       item => periodContent.get(item.evidenceId) === item.content,
+      Boolean(input.generatedTools?.length),
     ),
     initialEvidence: aliases.batch,
     tools,
