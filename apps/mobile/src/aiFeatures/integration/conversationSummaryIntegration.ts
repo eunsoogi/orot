@@ -1,8 +1,8 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
@@ -110,8 +110,9 @@ export function createConversationSummaryIntegration(input: {
           intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
-        originalObserver?.expectedConversationModel?.providerId !==
-          APPLE_PROVIDER_ID
+        !isOnDeviceAppDataProvider(
+          originalObserver?.expectedConversationModel?.providerId,
+        )
       )
         return {
           status: 'failure',
@@ -209,14 +210,10 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // The local Apple proposal returns an action only. When no template
+        // The local proposal returns an action only. When no template
         // takes ownership, it did not display an opening and cannot replace the
         // ordinary on-device turn's existing reviewed opening.
-        if (
-          proposed?.spent &&
-          (target ||
-            observer?.templateProposalOwner?.providerId !== APPLE_PROVIDER_ID)
-        )
+        if (proposed?.spent && (target || !proposed.localActionOnly))
           observer = { ...observer, suppressContextualOpening: true };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
           return admission.prepareVisit(

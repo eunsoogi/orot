@@ -1,15 +1,12 @@
-import { readChatGPTConsentCredential } from '../../providers/chatGPTConsentIdentity';
-import { createChatGPTSelectionOptions } from '../../providers/selection/options';
-import type {
-  ProviderSelection,
-  ProviderSelectionStore,
-} from '../../providers/selection/types';
-import { loadSavedApiKeyOption } from '../../providers/apiKey/apiKeySelectionOptions';
+import { readChatGPTConsentCredential } from '../chatGPTConsentIdentity';
+import { createChatGPTSelectionOptions } from './options';
+import type { ProviderSelection, ProviderSelectionStore } from './types';
+import { loadSavedApiKeyOption } from '../apiKey/apiKeySelectionOptions';
 import { readySelection } from './selectedAiProviderResolution';
 import type {
   SelectedAiResolverOptions,
   SelectedAiResolution,
-} from './provider';
+} from './resolveSelectedAiProvider';
 
 /** Resolve the exact saved API model or an account already checked for Plan
  * access. The display cache never selects a model or authorizes a transfer. */

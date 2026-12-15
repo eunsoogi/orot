@@ -1,3 +1,4 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -207,7 +208,7 @@ test('ordinary Workouts Recent Changes follows the displayed source total, compl
     await expect(guarded(result.items)).resolves.toBe(false);
     await expect(
       data.restoreOverviewStepChangeSource?.(
-        captured.reference.locator,
+        comparisonReceipt(captured.reference.locator),
         signal,
       ),
     ).resolves.toBeUndefined();

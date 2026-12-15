@@ -106,7 +106,7 @@ export function createHealthSummaryService(input: {
         consent,
         registry: input.registry,
         tools: summary.toolsForProvider(
-          selected,
+          selected.option,
           coverage?.tool(bound.tool) ?? bound.tool,
           documents.tool,
         ),
@@ -143,10 +143,10 @@ export function createHealthSummaryService(input: {
       if (signal.aborted)
         return { failure: { status: 'failure', kind: 'cancelled' } };
       const task = summary.localOnlyHealthSummaryTask(
-        selected.provider.id,
+        selected.option,
         input.registry,
         feature,
-        { ...selected.option, ownsDocument: documents.ownsPromptEvidence },
+        documents.ownsPromptEvidence,
       );
       const outcome = await input.runner(
         {

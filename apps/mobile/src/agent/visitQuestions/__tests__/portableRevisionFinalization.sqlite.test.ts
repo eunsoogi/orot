@@ -1,5 +1,4 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { visitHealthFixture } from '../testing/healthContextFixture';
 import { selectedOption } from '../testing/workflowFixtures';
@@ -31,13 +30,14 @@ test.each([
     const selected = selectedOption(
       {
         ...provider,
-        id: APPLE_PROVIDER_ID,
+        id: 'synthetic-guided-visit',
         capabilities: {
           ...provider.capabilities,
           ...(mode === 'known-small-context'
             ? { contextWindowTokens: 6100 }
             : {}),
           toolCalling: true,
+          nativeVisitToolGuidance: true,
           structuredOutput: true,
           requestControls: ['maxOutputTokens'],
         },

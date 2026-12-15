@@ -1,5 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
+import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { AiProviderSelectionError, type requireSelectedAi } from './provider';
 import { withProviderStage } from '../../providers/diagnostics';
@@ -27,10 +27,7 @@ export async function resolveConversationSelection(
   if (owner && !(await owner()))
     throw new AiProviderSelectionError('selection-required');
   const selected = conversationReceiptSelection(ready, observer);
-  if (
-    observer?.protectedLocalInput &&
-    (selected.provider.id !== APPLE_PROVIDER_ID || selected.remoteProcessing)
-  )
+  if (observer?.protectedLocalInput && !isOnDeviceAppDataSelection(selected))
     return null;
   return voiceSelectionMatches(observer, selected) ? selected : null;
 }
