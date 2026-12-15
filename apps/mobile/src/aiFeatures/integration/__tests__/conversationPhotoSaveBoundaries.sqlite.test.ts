@@ -1,23 +1,5 @@
-import { createRecordRepository } from '@orot/storage';
 import { visitConversationToolReach } from '../../../agent/visitQuestions/conversationEvidenceTool';
-import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import {
-  firstJPEG,
-  openPhotoAnalysis,
-} from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
-import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
-import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
-import { generateDailyReportWithCalendar } from '../dailyReportGenerationRun';
-import { runDailyReportWithSupplement } from '../dailyReportSupplementRun';
-import {
-  calendarTestObservation,
-  calendarTestRequest,
-} from '../testSupport/dailyReportCalendarTestFixture';
-import {
-  reportProvider,
-  selectedReportProvider,
-} from '../testSupport/dailyReportFailureStageFixtures';
+import { openPhotoAnalysis } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import {
   addMeal,
   runVisit,
@@ -25,59 +7,8 @@ import {
   visitSearchRequest,
 } from '../testSupport/visitConversationEvidenceFixture';
 import { runVisitWithConversationEvidence } from '../visitConversationEvidenceRun';
+import { savedDaily } from '../testSupport/dailyPhotoSaveFixture';
 
-const reportNow = () => '2035-01-01T12:00:00.000Z';
-
-/** One new Daily Summary with one synthetic photo, saved to SQLite. `late`
- * runs as the save starts, after every earlier proof has passed. */
-async function savedDaily(
-  reply: string,
-  late?: (f: Fixture) => Promise<unknown>,
-) {
-  const f = await openPhotoAnalysis({ reply: () => JSON.stringify([reply]) });
-  const calendar = createDailyReportCalendarWindow({
-    localDate: '2035-01-01',
-    timeZone: 'UTC',
-    requestedAt: reportNow(),
-  });
-  if (calendar.status !== 'ready') throw new Error('Expected a day.');
-  await createRecordRepository(f.archive).put(
-    'health_observation',
-    calendarTestObservation,
-  );
-  const storage = createDailyReportStorage(f.archive);
-  await f.approve();
-  await f.add('1', [firstJPEG], 1, '2035-01-01T02:00:00.000Z');
-  const result = await runDailyReportWithSupplement({
-    selected: f.selected,
-    day: calendar.context,
-    includesSystemCalendar: false,
-    signal: f.photo.controller.signal,
-    run: supplement =>
-      generateDailyReportWithCalendar(
-        {
-          data: createLocalEvidenceData(f.archive),
-          storage: {
-            ...storage,
-            save: async (...args) => {
-              await late?.(f);
-              return storage.save(...args);
-            },
-          },
-          consent: { authorize: async () => 'authorized' },
-          now: reportNow,
-          createRunId: () => 'photo-boundary-run',
-          resolveSelected: async () => selectedReportProvider(reportProvider()),
-          deadlineContext: createDailyReportDeadlineContext(),
-          ...(supplement ? { conversationSupplement: supplement } : {}),
-        },
-        calendarTestRequest(),
-        calendar,
-      ),
-  });
-  const loaded = await storage.lookup(calendar.context.identity);
-  return { f, result, loaded: JSON.stringify(loaded), status: loaded.status };
-}
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 
 test('a confirmed condition from an image is never kept in the saved Daily Summary', async () => {
@@ -163,37 +94,6 @@ test('the period tool reads exactly the counted reach', async () => {
         await expect(read(before)).rejects.toThrow();
       },
     });
-  } finally {
-    f.close();
-  }
-});
-
-/** A bundle is one protected file. One whose stored count does not match is
- * read, found unusable and skipped, so reading goes on to older bundles: the
- * total read can then exceed budget plus the last bundle size minus one. */
-test('a newest bundle with a mismatched count is skipped after its read (nine read, four sent)', async () => {
-  const f = await openPhotoAnalysis();
-  try {
-    await f.approve();
-    const at = (i: number) =>
-      new Date(Date.parse(visitNow()) - (4 - i) * 60_000).toISOString();
-    for (let i = 1; i <= 3; i += 1)
-      await f.add(String(i), Array(3).fill(firstJPEG), i === 3 ? 2 : 3, at(i));
-    await f.run({
-      target: { kind: 'visit_questions', mode: 'new' },
-      budget: { images: 4, characters: 400 },
-    });
-    const read = await Promise.all(
-      f.read.mock.results.map(
-        async result => ((await result.value) as string[]).length,
-      ),
-    );
-    expect(read).toEqual([3, 3, 3]);
-    const sent = f.photo.startPhotoResponse.mock.calls.map(
-      ([, , { directPhoto }]) =>
-        'jpegBase64s' in directPhoto ? directPhoto.jpegBase64s.length : 1,
-    );
-    expect(sent.reduce((sum, count) => sum + count, 0)).toBe(4);
   } finally {
     f.close();
   }

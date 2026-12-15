@@ -10,6 +10,10 @@ import {
   type PhotoAnalysisTarget,
 } from './analysisExclusions';
 import {
+  CONVERSATION_PHOTO_BUNDLE_MAX,
+  photoReadCap,
+} from './conversationReviewLimits';
+import {
   collectConversationImages,
   conversationImageInstruction,
   type PhotoBudget,
@@ -105,6 +109,10 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       { images: readonly string[]; read: number }
     >();
     let left = collected.remaining();
+    // Reserve a whole bundle before opening one, so even a bundle whose stored
+    // count is wrong cannot push the local read past the decided cap.
+    const cap = photoReadCap(left);
+    let opened = 0;
     const order = kind === 'daily_report' ? groups : [...groups].reverse();
     for (const group of order) {
       if (!active()) return false;
@@ -112,7 +120,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         collected.omit(group, 'missing');
         continue;
       }
-      if (!left) {
+      if (!left || opened + CONVERSATION_PHOTO_BUNDLE_MAX > cap) {
         collected.omit(group, 'budget');
         continue;
       }
@@ -123,8 +131,10 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       if (!(await protectedNow()) || !active()) return false;
       const images = await archive.read(group.direct, active);
       if (!active()) return false;
+      opened += images?.length ?? 0;
       if (
         !images ||
+        images.length > CONVERSATION_PHOTO_BUNDLE_MAX ||
         (group.photoCount !== undefined && images.length !== group.photoCount)
       ) {
         collected.omit(group, 'missing');

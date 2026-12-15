@@ -26,6 +26,17 @@ export const DISEASE_POSSIBILITY_PHOTO_BUDGET = {
   characters: 400,
 } as const;
 
+/** A Conversation photo bundle holds at most three images. */
+export const CONVERSATION_PHOTO_BUNDLE_MAX = 3;
+
+/** A bundle is one protected file and is read whole, so the local read may
+ * pass the image budget by at most one bundle minus one image (Daily Summary
+ * 8, Visit Questions and Disease Possibility 6). Images past the budget are
+ * dropped before any request is built. */
+export function photoReadCap(images: number) {
+  return images + CONVERSATION_PHOTO_BUNDLE_MAX - 1;
+}
+
 /** The `days` that end at `now` as UTC instants: start inclusive, end
  * exclusive, so a photo attached exactly at `now` is not used. */
 export function photoReviewPeriod(days: number, now: string) {

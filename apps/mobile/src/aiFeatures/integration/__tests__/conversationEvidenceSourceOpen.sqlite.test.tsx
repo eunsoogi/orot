@@ -31,8 +31,14 @@ test('a saved photo citation opens to its label and kept description, and a dele
   try {
     const registry = new LocalEvidenceReferenceRegistry();
     const [photo, meal] = savedConversationCitations(sources, registry);
+    const reads = f.read.mock.calls.length;
+    const sends = f.photo.startPhotoResponse.mock.calls.length;
     const opened = await registry.readSource(photo!, signal());
     expect(opened.status).toBe('available');
+    // Opening reuses the description saved with the result: no image is read
+    // and no model is asked to describe it again.
+    expect(f.read.mock.calls.length).toBe(reads);
+    expect(f.photo.startPhotoResponse.mock.calls.length).toBe(sends);
     if (opened.status !== 'available') return;
     const [section] = presentEvidenceSource(opened.document);
     expect(section!.title).toBe('대화 사진');
