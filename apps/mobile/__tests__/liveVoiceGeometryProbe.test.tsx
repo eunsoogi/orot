@@ -1,14 +1,10 @@
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, NativeModules } from 'react-native';
 import { LiveVoiceGeometryEntry } from '../e2e/liveVoiceGeometryEntry';
 import { t } from '../src/i18n';
 import type { NativeRealtimeVoice } from '../src/voiceConversation/nativeRealtimeVoiceTypes';
 import * as realtimeVoice from '../src/voiceConversation/realtimeVoiceSession';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const priorTestControl = NativeModules.OrotTestControl;
 afterEach(() => {

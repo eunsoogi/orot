@@ -1,3 +1,4 @@
+import '../test-support/mocks/localAndMemoryStorage';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import { RoutesGeneratedRecordsApp } from '../e2e/routesGeneratedRecordsProbeEntry';
@@ -10,10 +11,6 @@ jest.mock('../App', () => ({
     mockMounted();
     return null;
   },
-}));
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 jest.mock('../e2e/routesGeneratedRecordsFixture', () => ({
   seedRoutesGeneratedRecords: jest.fn(),

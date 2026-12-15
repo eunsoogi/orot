@@ -1,3 +1,5 @@
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import { AppState } from 'react-native';
 import {
   act,
@@ -19,7 +21,6 @@ import {
   expectSavedVisitReadFailure,
   savedOverviewQuestions,
 } from '../test-helpers/overviewFixtures';
-jest.mock('../src/ragConversation/conversationExecutionNative');
 let protectedData = true;
 const watchers = new Set<(event: ConversationExecutionEvent) => void>();
 const exposeProtectedData = (available: boolean) => {
@@ -90,10 +91,6 @@ test('a visit canceled after Home loads never falls back to another future Calen
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 function appointment(
   id: string,

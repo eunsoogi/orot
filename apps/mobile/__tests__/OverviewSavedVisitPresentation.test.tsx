@@ -1,3 +1,5 @@
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import { AppState } from 'react-native';
 import { render, screen, within } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
@@ -6,14 +8,9 @@ import { conversationExecutionNative } from '../src/ragConversation/conversation
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { savedOverviewQuestions } from '../test-helpers/overviewFixtures';
 
-jest.mock('../src/ragConversation/conversationExecutionNative');
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const mockLoadSaved = jest.fn();
 jest.mock('../src/aiFeatures/integration/featureServices', () => {

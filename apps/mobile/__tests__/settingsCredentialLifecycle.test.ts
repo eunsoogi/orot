@@ -1,3 +1,4 @@
+import '../test-support/mocks/deviceKeychain';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createVoiceSettingsStore } from '../src/voiceSettings/createVoiceSettingsStore';
@@ -5,12 +6,6 @@ import { createSettingsConsentPersistenceFixture } from '../e2e/settingsConsentP
 import type { ConsentAuthorityState } from '../src/agent/execution/consentAuthority';
 import type { ProviderSelection } from '../src/providers/selection/types';
 import type { SettingsConsentSlot } from '../src/storage/settingsConsentStorage';
-
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 
 // Real SQLite and production credential writer; Keychain is an explicit fake.
 // Recreating owners here is not evidence of an actual OS process restart.
