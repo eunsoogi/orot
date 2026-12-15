@@ -121,6 +121,8 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
+  // Retire only a queued scroll frame. On return, check the retained page and focus again.
+  'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
   'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',

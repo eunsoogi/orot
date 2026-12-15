@@ -1,5 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, ScrollView } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { DeviceEventEmitter, ScrollView } from 'react-native';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+  monitorDisplayCommits,
+} from '../../../test-support/displayTransitions';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 
@@ -12,24 +17,8 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test('keeps the expanded Memory list mounted in its original scroll host across app return', async () => {
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  const listeners = new Set<Parameters<typeof AppState.addEventListener>[1]>();
-  const app = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_type, listener) => {
-      listeners.add(listener);
-      return {
-        remove: () => {
-          listeners.delete(listener);
-        },
-      };
-    });
-  const phase = async (value: 'inactive' | 'background' | 'active') =>
-    act(async () => {
-      AppState.currentState = value;
-      for (const listener of [...listeners]) listener(value);
-    });
+  const app = captureDisplayTransitions();
+  const commits = monitorDisplayCommits();
   const scrollTo = jest
     .spyOn(ScrollView.prototype, 'scrollTo')
     .mockImplementation(() => undefined);
@@ -50,11 +39,27 @@ test('keeps the expanded Memory list mounted in its original scroll host across 
           finish = resolve;
         }),
     );
-  const owner = { isCurrent: () => true, subscribe: () => () => undefined };
+  let available = true;
+  const owner = {
+    isRetained: () => true,
+    isCurrent: () => available,
+    subscribe(changed: () => void) {
+      const sub = DeviceEventEmitter.addListener(
+        'ConversationExecutionChanged',
+        event => {
+          if (event.kind !== 'protectedData') return;
+          available = event.available;
+          changed();
+        },
+      );
+      return () => sub.remove();
+    },
+  };
   const view = await render(
     <NavigationRouteScrollView>
       <SavedMemoryBrowser load={load} ownership={owner} />
     </NavigationRouteScrollView>,
+    { wrapper: commits.wrapper },
   );
   try {
     await fireEvent.press(await screen.findByText('더 보기'));
@@ -63,20 +68,24 @@ test('keeps the expanded Memory list mounted in its original scroll host across 
     await fireEvent.scroll(host, {
       nativeEvent: { contentOffset: { x: 0, y: 425 } },
     });
-    await phase('inactive');
-    await phase('background');
-    // The expanded list and its scroll host stay mounted; nothing rereads.
-    expect(screen.getByText('Synthetic memory 20')).toBeTruthy();
-    await phase('active');
-    expect(screen.getByText('Synthetic memory 20')).toBeTruthy();
-    expect(screen.getByTestId('navigation-route-scroll')).toBe(host);
-    expect(scrollTo).not.toHaveBeenCalled();
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(finish).toBeUndefined();
+    const lastRow = screen.getByText('Synthetic memory 20');
+    const stable = () => {
+      expect(screen.getByText('Synthetic memory 20')).toBe(lastRow);
+      expect(screen.getByTestId('navigation-route-scroll')).toBe(host);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(finish).toBeUndefined();
+    };
+    commits.watch(stable);
+    await exerciseDisplayTransitions(app, phase => {
+      if (phase === 'lock' || phase === 'unlock')
+        expect(available).toBe(phase === 'unlock');
+      stable();
+    });
   } finally {
+    commits.stop();
     await view.unmount();
-    app.mockRestore();
+    app.restore();
     scrollTo.mockRestore();
-    AppState.currentState = previous;
   }
 });
