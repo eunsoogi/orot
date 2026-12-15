@@ -1,22 +1,12 @@
 import { phases } from '../testSupport/schedulePhases';
 import { act, render, waitFor } from '@testing-library/react-native';
 import {
+  startSettledTimeline as started,
   date,
   deferred,
   fixture,
   syntheticOwner,
 } from '../testSupport/scheduleTimelineWindowTestFixture';
-
-async function started(f: ReturnType<typeof fixture>) {
-  await act(f.owner.start);
-  await act(() => {
-    const host = f.native();
-    host.onSourceReady({
-      sessionRevision: host.sessionRevision,
-      sourceOwner: syntheticOwner('settled-source'),
-    });
-  });
-}
 
 it('keeps the painted generation and retires only the read token on routine return', async () => {
   const phase = phases();

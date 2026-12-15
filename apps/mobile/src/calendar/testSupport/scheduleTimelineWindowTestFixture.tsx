@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react-native';
 import { CalendarAutoSyncController } from '../calendarAutoSync';
 import { event, bridge, repository } from './calendarLinkingTestFixtures';
 import { ScheduleTimelineDataBoundary } from '../ScheduleTimelineDataBoundary';
@@ -177,4 +178,15 @@ export function fixture(extraEvents = false) {
       for (const notify of [...notifications]) notify();
     },
   };
+}
+
+export async function startSettledTimeline(f: ReturnType<typeof fixture>) {
+  await act(f.owner.start);
+  await act(() => {
+    const host = f.native();
+    host.onSourceReady({
+      sessionRevision: host.sessionRevision,
+      sourceOwner: syntheticOwner('settled-source'),
+    });
+  });
 }

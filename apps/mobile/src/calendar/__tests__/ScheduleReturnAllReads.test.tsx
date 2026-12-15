@@ -1,20 +1,9 @@
 import { phases } from '../testSupport/schedulePhases';
 import { act, render, waitFor } from '@testing-library/react-native';
 import {
+  startSettledTimeline as started,
   fixture,
-  syntheticOwner,
 } from '../testSupport/scheduleTimelineWindowTestFixture';
-
-async function started(f: ReturnType<typeof fixture>) {
-  await act(f.owner.start);
-  await act(() => {
-    const host = f.native();
-    host.onSourceReady({
-      sessionRevision: host.sessionRevision,
-      sourceOwner: syntheticOwner('settled-source'),
-    });
-  });
-}
 
 it.each(['current', 'compatibility'])(
   'counts all settled schedule return reads: %s',
