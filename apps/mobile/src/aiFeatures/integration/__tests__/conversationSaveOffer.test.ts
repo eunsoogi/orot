@@ -205,7 +205,9 @@ test('no save is left out or added outside the builder in any combination', () =
   const mismatches: string[] = [];
   const everBuilt = new Set<string>();
   for (let mask = 0; mask < 2 ** variations.length; mask++) {
-    const chosen = variations.filter((_, bit) => mask & (1 << bit));
+    const chosen = variations.filter(
+      (_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1,
+    );
     const observer = Object.assign({}, ...chosen.map(([o]) => o));
     const options = Object.assign({}, ...chosen.map(([, o]) => o));
     const result = saves(observer, options);
