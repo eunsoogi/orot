@@ -96,7 +96,7 @@ test.each([
         `${food.name}, ${spoken(revisedLabel)}`,
       );
       const list = await render(<MealCardMenuPills items={[changed]} />);
-      expect(screen.getByText(`${food.name} · ${revisedLabel}`)).toBeVisible();
+      expect(screen.getByText(`${food.name} ${revisedLabel}`)).toBeVisible();
       await list.unmount();
       const editedEnergy = Math.round(changed.portion * 90);
       await openAmount(
