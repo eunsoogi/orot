@@ -7,6 +7,7 @@ import {
 import { appSymbolMock } from '../../../test-support/appSymbolMock';
 import {
   keychainMock,
+  readyDatabaseKeychainMock,
   writableKeychainMock,
 } from '../../../test-support/keychainMock';
 import {
@@ -20,6 +21,8 @@ import {
 } from '../../../test-support/safeAreaMock';
 import {
   secureDatabaseMock,
+  checkpointDatabaseMock,
+  unavailableOverviewMock,
   sourcePresenceMock,
 } from '../../../test-support/secureDatabaseMock';
 
@@ -124,4 +127,30 @@ test('measurement preserves the native receiver and restores the prototype', () 
   expect(view.prototype.measureInWindow).toBe(original);
   measuredHost(callback => callback(5, 6, 7, 8)).measureInWindow(result);
   expect(result).toHaveBeenLastCalledWith(5, 6, 7, 8);
+});
+
+test('the two keychain services and checkpoint storage keep distinct contracts', async () => {
+  const keys = readyDatabaseKeychainMock();
+  await expect(
+    keys.getGenericPassword({ service: 'initialization' }),
+  ).resolves.toMatchObject({ username: 'state' });
+  await expect(
+    keys.getGenericPassword({ service: 'data' }),
+  ).resolves.toMatchObject({ username: 'database' });
+  expect(checkpointDatabaseMock()).not.toHaveProperty('readIsolatedOverview');
+  const write = jest.fn();
+  const first = unavailableOverviewMock(() => ({ value: 'initial' }), write);
+  const repository = await first.openLocalStorage();
+  await expect(repository.getSyncCheckpoint()).resolves.toEqual({
+    value: 'initial',
+  });
+  await repository.transaction(async writer => {
+    const save = writer as {
+      putSyncCheckpoint(entry: { value: string }): Promise<void>;
+    };
+    await save.putSyncCheckpoint({ value: 'saved' });
+  });
+  expect(write).toHaveBeenCalledWith({ value: 'saved' });
+  await expect(first.readIsolatedOverview()).resolves.toBe('unavailable');
+  expect(unavailableOverviewMock().readIsolatedOverview).not.toHaveBeenCalled();
 });

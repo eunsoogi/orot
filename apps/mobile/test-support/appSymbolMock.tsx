@@ -10,3 +10,8 @@ export function appSymbolMock(prefix?: string) {
         : ({ name }: { name: string }) => <View testID={prefix + name} />,
   };
 }
+
+/** Use a spy only when the suite inspects which symbol props were supplied. */
+export function observedSymbolMock() {
+  return { AppSymbol: jest.fn(() => null) };
+}

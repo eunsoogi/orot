@@ -22,3 +22,39 @@ export function writableKeychainMock(
     setGenericPassword: jest.fn(),
   };
 }
+
+/** Existing-database tests require both initialization and synthetic key
+ * records. Never consult the actual keychain during the opening sequence. */
+export function readyDatabaseKeychainMock() {
+  const mock = writableKeychainMock('this-device', true);
+  mock.getGenericPassword.mockImplementation(
+    async ({ service }: { service: string }) =>
+      service.includes('initialization')
+        ? { username: 'state', password: 'ready' }
+        : { username: 'database', password: 'a'.repeat(64) },
+  );
+  mock.setGenericPassword.mockResolvedValue(true);
+  return {
+    ...mock,
+    ACCESSIBLE: { ...mock.ACCESSIBLE, WHEN_UNLOCKED: 'unlocked' },
+  };
+}
+
+/** A missing account and a successful synthetic write are separate states. */
+export function emptyWritableKeychainMock() {
+  const mock = writableKeychainMock('stub');
+  mock.getGenericPassword.mockResolvedValue(false);
+  mock.setGenericPassword.mockResolvedValue(true);
+  return mock;
+}
+
+export function resettableKeychainMock() {
+  return {
+    ...writableKeychainMock('WhenUnlockedThisDeviceOnly', true),
+    resetGenericPassword: jest.fn(),
+  };
+}
+
+export function removableKeychainMock() {
+  return { ...keychainMock(), resetGenericPassword: jest.fn(async () => true) };
+}

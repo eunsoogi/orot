@@ -10,3 +10,21 @@ export function navigationMock(
     useIsFocused,
   };
 }
+
+/** A mounted route must keep reading the current controller, including
+ * the synthetic focus listener exposed by the test. */
+export function controlledNavigationMock<T extends { isFocused(): boolean }>(
+  get: () => T,
+) {
+  return {
+    ...navigationMock(() => get().isFocused(), true),
+    useNavigation: get,
+  };
+}
+
+export function navigationContextMock() {
+  return {
+    ...navigationMock(),
+    NavigationContext: require('react').createContext(null),
+  };
+}

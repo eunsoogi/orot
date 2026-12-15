@@ -1,7 +1,9 @@
 /** Never share a Jest function between module factories. The default is
  * deliberately unconfigured so absence and an explicit null stay distinct. */
-export function conversationExecutionNativeMock() {
-  return { conversationExecutionNative: jest.fn() };
+export function conversationExecutionNativeMock(initial?: () => null) {
+  const conversationExecutionNative = jest.fn();
+  if (initial) conversationExecutionNative.mockImplementation(initial);
+  return { conversationExecutionNative };
 }
 
 /** Resolve bridge state at access time, including during a simulated lock.

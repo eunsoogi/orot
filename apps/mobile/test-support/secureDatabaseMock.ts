@@ -31,3 +31,88 @@ export function sourcePresenceMock(has: (id: string) => boolean = () => true) {
     }),
   };
 }
+
+/** Keep custom record stores lazy so the host can install them after imports. */
+export function localStorageMock(read: () => unknown) {
+  return { openLocalStorage: async () => read() };
+}
+
+export function overviewStepsMock(readDisplaySteps = jest.fn()) {
+  return { readIsolatedOverview: { readDisplaySteps } };
+}
+
+type Checkpoint = { value: string };
+
+/** Model the checkpoint writer separately from the display reader so a
+ * missing reader remains distinguishable from an unavailable display. */
+export function checkpointDatabaseMock(
+  read: () => Checkpoint | null = () => null,
+  write: (entry: Checkpoint) => void = () => {},
+) {
+  return {
+    openLocalStorage: async () => ({
+      getSyncCheckpoint: async () => read(),
+      transaction: async (operation: (writer: unknown) => Promise<void>) =>
+        operation({
+          putSyncCheckpoint: async (entry: Checkpoint) => write(entry),
+        }),
+    }),
+    openLocalAgentMemoryDatabase: async () => ({}),
+  };
+}
+
+export function unavailableOverviewMock(
+  ...args: Parameters<typeof checkpointDatabaseMock>
+) {
+  return {
+    ...checkpointDatabaseMock(...args),
+    readIsolatedOverview: jest.fn(async () => 'unavailable'),
+  };
+}
+
+/** Keep production exports intact for suites that exercise other storage operations. */
+export function partialMemoryDatabaseMock() {
+  return {
+    ...jest.requireActual('../src/storage/secureDatabase'),
+    ...secureDatabaseMock(
+      'openLocalAgentMemoryDatabase',
+      'isCurrentLocalAgentMemoryDatabase',
+    ),
+  };
+}
+
+export function ownedRecordDatabaseMock(
+  current: () => SqlDatabase | undefined,
+) {
+  return {
+    ...recordDatabaseMock(current),
+    isCurrentLocalAgentMemoryDatabase: (value: SqlDatabase) => {
+      const owner = current();
+      return !!owner && value === owner;
+    },
+  };
+}
+
+export function retainedSourceDatabaseMock() {
+  return {
+    ...secureDatabaseMock(
+      'isCurrentLocalAgentMemoryDatabase',
+      'openLocalAgentMemoryDatabase',
+    ),
+    ...sourcePresenceMock(),
+  };
+}
+
+export function emptyMemoryDatabaseMock() {
+  return {
+    ...secureDatabaseMock('openLocalStorage'),
+    openLocalAgentMemoryDatabase: jest.fn(async () => ({})),
+  };
+}
+
+export function currentOwnerDatabaseMock() {
+  return {
+    ...secureDatabaseMock('openLocalStorage', 'openLocalAgentMemoryDatabase'),
+    isCurrentLocalAgentMemoryDatabase: jest.fn(() => true),
+  };
+}
