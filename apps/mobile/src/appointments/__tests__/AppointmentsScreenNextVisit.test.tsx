@@ -1,3 +1,4 @@
+import { appointment, now } from '../testSupport/appointmentSelection';
 import {
   act,
   fireEvent,
@@ -6,29 +7,9 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
-import type { Appointment } from '@orot/storage';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { appColors } from '../../layout/appColors';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-
-const now = Date.parse('2026-10-20T12:00:00Z');
-
-function appointment(
-  id: string,
-  effectiveAt: number,
-  status: Appointment['status'] = 'scheduled',
-): Appointment {
-  return {
-    id,
-    effectiveAt: new Date(effectiveAt).toISOString(),
-    recordedAt: new Date(now).toISOString(),
-    ingestedAt: new Date(now).toISOString(),
-    provenance: { origin: 'user_reported', sourceRecordIds: [] },
-    reviewState: { status: 'unreviewed' },
-    status,
-    clinicLabel: id,
-  };
-}
 
 beforeEach(() => {
   jest.useFakeTimers();
