@@ -27,6 +27,12 @@ export type ConversationToolRouteState =
    * voice call for a declared reason other than search consent. */
   | 'pending';
 
+/** The conversation routes each row reports, in display order. Each is a
+ * route-state field of `ConversationToolCatalogEntry`; Settings draws its
+ * pills from this list, so it keeps no route list of its own. */
+export const conversationToolRoutes = ['text', 'live'] as const;
+export type ConversationToolRoute = (typeof conversationToolRoutes)[number];
+
 type Declared = typeof conversationToolDeclarations;
 
 export interface ConversationToolCatalogEntry<

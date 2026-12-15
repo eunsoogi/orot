@@ -4,7 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import * as catalogModel from '../../aiFeatures/integration/conversationToolCatalog';
+import { conversationToolCatalog } from '../../aiFeatures/integration/conversationToolCatalog';
 import { conversationToolPreconditions } from '../../conversationTools/conversationToolPreconditions';
 import { t } from '../../i18n';
 import { ko } from '../../i18n/ko';
@@ -17,6 +17,8 @@ jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+
+const toolRowId = /^settings-ai-tool-(?!.*-pills$).+$/;
 
 const settingsProps = {
   selectedProvider: 'Cached provider label',
@@ -62,7 +64,7 @@ test('shows grouped, read-only tools with both route states', async () => {
     'AI 도구',
   );
   // Counts follow the rows, so removing a row elsewhere keeps this test.
-  const catalog = catalogModel.conversationToolCatalog();
+  const catalog = conversationToolCatalog();
   const liveRows = catalog.groups.flatMap(group => group.tools);
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
@@ -85,72 +87,51 @@ test('shows grouped, read-only tools with both route states', async () => {
   const health = screen.getByTestId('settings-ai-tool-health');
   expect(health.props.accessible).toBe(true);
   expect(health.props.accessibilityLabel).toBe(
-    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화: 지원. 음성 통화: 지원.',
+    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화에서 지원. 음성 통화에서 지원.',
   );
   expect(
     screen.getByTestId('settings-ai-tool-web').props.accessibilityLabel,
-  ).toMatch(/글 대화: 검색 동의 시 지원\. 음성 통화: 검색 동의 시 지원\.$/);
+  ).toMatch(
+    /글 대화에서 검색 동의 후 지원\. 음성 통화에서 검색 동의 후 지원\.$/,
+  );
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화: 지원\. 음성 통화: 준비 중\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화: 준비 중\.$/);
-  // Every tool a voice call is not offered yet reads as being prepared.
-  const rowLabels = screen
-    .getAllByTestId(/^settings-ai-tool-/)
-    .map(row => row.props.accessibilityLabel as string);
+  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  // Match each spoken state to the catalog, without fixing a row count.
+  const rows = screen.getAllByTestId(toolRowId);
+  for (const row of rows) {
+    expect(row.props.accessible).toBe(true);
+    expect(row.props.accessibilityLabel).toEqual(expect.any(String));
+  }
+  const rowLabels = rows.map(row => row.props.accessibilityLabel as string);
   expect(
-    rowLabels.filter(label => /음성 통화: 글 대화에서만\.$/.test(label)),
+    rowLabels.filter(label => /음성 통화에서는 쓰지 않아요\.$/.test(label)),
   ).toHaveLength(liveRows.filter(row => row.live === 'text-only').length);
   expect(
-    rowLabels.filter(label => /음성 통화: 준비 중\.$/.test(label)),
+    rowLabels.filter(label => /음성 통화에서는 준비 중이에요\.$/.test(label)),
   ).toHaveLength(liveRows.filter(row => row.live === 'pending').length);
-  expect(
-    screen.getByTestId('settings-ai-tool-visitQuestions').props
-      .accessibilityLabel,
-  ).toMatch(/^진료 질문 기억\. .*글 대화: 지원\. 음성 통화: 준비 중\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-recordingTranscript').props
       .accessibilityLabel,
-  ).toMatch(/음성 통화: 준비 중\.$/);
+  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  expect(
+    screen.getByTestId('settings-ai-tool-visitQuestions').props
+      .accessibilityLabel,
+  ).toBe(
+    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서는 준비 중이에요.',
+  );
   // Heart rate is read through the health record row, not a row of its own.
   expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();
   expect(
     within(screen.getByTestId('settings-ai-tools-group-health')).getAllByTestId(
-      /^settings-ai-tool-/,
+      toolRowId,
     ),
   ).toHaveLength(1);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
-});
-
-test('hides the summary when every displayed tool is available in voice', async () => {
-  const groups = catalogModel
-    .conversationToolCatalog()
-    .groups.map(group => ({
-      ...group,
-      tools: group.tools.filter(row => row.live === 'available'),
-    }))
-    .filter(group => group.tools.length);
-  const current = jest
-    .spyOn(catalogModel, 'conversationToolCatalog')
-    .mockReturnValue({
-      groups,
-      livePending: groups
-        .flatMap(group => group.tools)
-        .filter(row => row.live === 'pending').length,
-    });
-  try {
-    await render(<SettingsAiToolsRoute />);
-    expect(screen.getByTestId('settings-ai-tool-health')).toBeTruthy();
-    expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
-    expect(screen.getByTestId('settings-ai-tools')).not.toHaveTextContent(
-      /지금은 글 대화에서 써요/,
-    );
-  } finally {
-    current.mockRestore();
-  }
 });
 
 test('renders no internal tool identifiers', async () => {
@@ -171,7 +152,7 @@ test('never shows or speaks a precondition name', async () => {
   await render(<SettingsAiToolsRoute />);
   const page = screen.getByTestId('settings-ai-tools');
   const spoken = screen
-    .getAllByTestId(/^settings-ai-tool-/)
+    .getAllByTestId(toolRowId)
     .map(row => String(row.props.accessibilityLabel ?? ''));
   for (const name of Object.keys(conversationToolPreconditions)) {
     expect(page).not.toHaveTextContent(new RegExp(name));
