@@ -110,6 +110,8 @@ export type RagConversationObserver = Pick<
     readonly visitFollowup?: { readonly appointmentId: string };
     readonly prepareVisit?: import('./ConversationScreenProps').ConversationScreenProps['prepareVisitQuestions'];
   };
+  /** Runtime-only admission captured from the current Pattern Finder route, never restored from chat history. */
+  readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;

@@ -72,6 +72,15 @@ export interface HeartRateActivityGroup {
   readonly maximum: number;
 }
 
+/** Only these exact canonical single-sample selectors admit source row IDs. */
+export type HealthPatternQuantitySelector =
+  | Readonly<{ concept: 'body_mass'; unit: 'kg'; capture?: true }>
+  | Readonly<{
+      concept: 'blood pressure systolic' | 'blood pressure diastolic';
+      unit: 'mmHg';
+      capture?: true;
+    }>;
+
 export interface HealthQuantityDay {
   readonly date: string;
   readonly samples: number;
@@ -83,6 +92,8 @@ export interface HealthQuantityDay {
   readonly firstAt: string;
   readonly lastAt: string;
   readonly activityContext?: readonly HeartRateActivityGroup[];
+  /** Internal selected-pattern provenance; never emitted by the generic reader. */
+  readonly selectedSingleRecord?: import('@orot/domain').HealthObservation;
 }
 
 export interface HealthQuantitySeries {

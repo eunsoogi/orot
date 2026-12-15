@@ -121,7 +121,13 @@ test('new menus seed only the explicit default and save one share; cancelling do
     expect(saved.partySize).toBe(3);
     expect(saved.menuItems).toEqual([
       old,
-      { ...drink, sharePeople: 3, shareTotal: 6, portion: 2 },
+      {
+        ...drink,
+        sharePeople: 3,
+        shareTotal: 6,
+        portion: 2,
+        enteredQuantity: { unit: 'ml', value: 600 },
+      },
     ]);
     expect(mealNutritionTotals(saved.menuItems)?.energyKcal.value).toBe(400);
     await create.unmount();

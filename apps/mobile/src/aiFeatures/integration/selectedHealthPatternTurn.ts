@@ -1,0 +1,121 @@
+import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
+import { AppState } from 'react-native';
+import {
+  canSelectConversationChoice,
+  overviewChoiceOptions,
+} from '../../ragConversation/selectConversationChoice';
+import type {
+  ConversationSender,
+  ConversationSessions,
+} from '../../ragConversation/conversationSessions';
+import type {
+  createSelectedHealthPatternService,
+  SelectedHealthPatternOutcome,
+} from './selectedHealthPatternService';
+import type { Question, PatternResult } from './selectedHealthPatternTypes';
+
+type Input = {
+  service: ReturnType<typeof createSelectedHealthPatternService>;
+  question: Question;
+  /** The actual current composer owner, not text or authority suggested by the model. */
+  authoredRequest?: Readonly<{
+    text: string;
+    observer: RagConversationObserver;
+  }>;
+  isCurrent(): boolean;
+  /** Existing presentation formatter only; the model result never carries prose. */
+  present(result: PatternResult): string;
+  settled(result: SelectedHealthPatternOutcome): void;
+};
+const cancelled = { status: 'failure', kind: 'cancelled' } as const;
+
+/** Uses the caller's stock retained turn. No second submission for a typed
+ * composer action, and no model-router bypass for free-form input. */
+export function selectedHealthPatternTurn(input: Input): ConversationSender {
+  return async (question, _history, signal, observer) => {
+    if (
+      !signal ||
+      !observer?.onRetentionCandidate ||
+      (input.authoredRequest
+        ? observer !== input.authoredRequest.observer ||
+          question !== input.authoredRequest.text
+        : question !== input.question.question.trim()) ||
+      signal.aborted ||
+      !input.isCurrent()
+    )
+      return cancelled;
+    const current = () => !signal.aborted && input.isCurrent();
+    const outcome = await input.service.launch(input.question, {
+      signal,
+      isCurrent: current,
+    });
+    if (!current()) return cancelled;
+    if (
+      outcome.status !== 'ready' &&
+      outcome.status !== 'no-meaningful-difference'
+    ) {
+      input.settled(outcome);
+      return outcome.status === 'non-comparable'
+        ? { status: 'no_evidence' }
+        : {
+            status: 'failure',
+            kind:
+              outcome.status === 'denied'
+                ? 'consent_required'
+                : outcome.status === 'model-unavailable'
+                  ? 'provider_unavailable'
+                  : outcome.status === 'cancelled'
+                    ? 'cancelled'
+                    : 'retrieval_failed',
+          };
+    }
+    const answer = input.present(outcome);
+    const saved = await input.service.retain(outcome, {
+      signal,
+      isCurrent: current,
+      answer,
+      requestText: question,
+      onRetentionCandidate: observer.onRetentionCandidate,
+    });
+    if (!saved) {
+      if (!current()) return cancelled;
+      input.settled({ status: 'failed' });
+      return { status: 'failure', kind: 'retrieval_failed' };
+    }
+    if (current()) input.settled(outcome);
+    // Existing archive source pills carry canonical retained ordinal identities.
+    return {
+      status: 'answer',
+      answer,
+      citations: [],
+      healthPatternResult: true,
+    };
+  };
+}
+
+/** A genuine recommendation tap obtains the ordinary existing active session
+ * and retention/cancel lifecycle. It neither reads nor clears composer drafts. */
+export function sendSelectedHealthPatternChoice(
+  store: ConversationSessions,
+  sessionId: number,
+  input: Omit<Input, 'authoredRequest'>,
+) {
+  const initial = store.getSnapshot();
+  const session = initial.sessions.find(row => row.id === sessionId);
+  const isCurrent = () =>
+    input.isCurrent() &&
+    AppState.currentState === 'active' &&
+    store.ownsActiveSession(sessionId);
+  if (
+    !session ||
+    initial.activeId !== sessionId ||
+    !isCurrent() ||
+    !canSelectConversationChoice(store, session, overviewChoiceOptions)
+  )
+    return;
+  return store.sendQuickPrompt(
+    sessionId,
+    input.question.question,
+    selectedHealthPatternTurn({ ...input, isCurrent }),
+  );
+}

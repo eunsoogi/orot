@@ -52,7 +52,12 @@ export function liveRagConversationCapture(
         : {}),
       completion: JSON.parse(
         JSON.stringify({
-          version: saved.history.historicalDialogueParents ? 2 : 1,
+          version: saved.history.remoteDialogue
+            ? 3
+            : saved.history.historicalDialogueParents
+              ? 2
+              : 1,
+          remoteDialogue: saved.history.remoteDialogue,
           ...(saved.history.historicalDialogueParents
             ? {
                 historicalDialogueParents:

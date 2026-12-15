@@ -1,3 +1,4 @@
+import { declaredContextWindow } from '../selection/contextWindow';
 import { providerFailure, type ToolCall } from '@orot/model-runtime';
 import {
   nextLocalCallSuffix,
@@ -24,7 +25,6 @@ import {
   geminiLocalCallIdPrefix as localCallIdPrefix,
   geminiRequestBody as requestBody,
 } from './geminiRequestBody';
-
 /** Gemini API generateContent wire format; request construction is in geminiRequestBody.
  * Spec: https://ai.google.dev/api/generate-content
  * Models: https://ai.google.dev/api/models
@@ -111,6 +111,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         {
           id,
           displayName,
+          ...declaredContextWindow(entry.inputTokenLimit),
           ...(imageModels.has(id) ? { directPhoto: true as const } : {}),
         },
       ];

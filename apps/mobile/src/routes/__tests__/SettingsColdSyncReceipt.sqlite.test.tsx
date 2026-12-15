@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';

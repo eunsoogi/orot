@@ -1,7 +1,7 @@
 import { OverviewRemovalRoute } from '../../routes/overview/OverviewReportRemoval';
 import { renderSavedFeatureScreen } from './renderSavedFeatureScreen';
 import { DailyReportRoute } from '../../routes/overview/OverviewDailyReportNativeBody';
-import { OverviewReportNativeRoute } from '../../routes/overview/OverviewReportNativeRoute';
+import { OverviewOwnedAnalysisRoute } from '../../routes/overview/OverviewOwnedAnalysisRoute';
 import { useVisitPreparationAdapter } from './useVisitPreparationAdapter';
 import { useOwnedOverviewContent } from './useOwnedOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
@@ -12,13 +12,13 @@ import { ConversationSavedReportMessage } from './ConversationSavedReportMessage
 import { ConversationReportTask } from './ConversationReportTask';
 import { conversationIntentForRoute } from './conversationIntent';
 import { AiProviderSelectorRow } from './AiProviderSelectorRow';
+import { ConversationComposerFocusScope } from '../../ragConversation/ConversationComposerFocus';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { ConversationReadOnlyRoute } from './ConversationReadOnlyRoute';
 import { useColorScheme } from 'react-native';
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import { ConversationVisitQuestionCard } from './ConversationVisitQuestionCard';
 import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperations';
-
 export type {
   VisitQuestionsRenderInput,
   VisitQuestionsRouteState,
@@ -33,7 +33,6 @@ export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
   if (analysisKind(props.route) && !props.analysisRouteOwner) return null;
   return <EditableFeatureScreen {...props} />;
 }
-
 function analysisKind(route: AiFeatureFlowScreenProps['route']) {
   return route === 'overview-daily-summary'
     ? 'daily-summary'
@@ -43,7 +42,6 @@ function analysisKind(route: AiFeatureFlowScreenProps['route']) {
         ? 'possibilities'
         : undefined;
 }
-
 function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
   const {
     isEntryCurrent,
@@ -85,7 +83,7 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
     analysis === 'daily-summary' ? (
       <DailyReportRoute {...props} />
     ) : analysis && analysisRouteOwner ? (
-      <OverviewReportNativeRoute
+      <OverviewOwnedAnalysisRoute
         kind={analysis}
         ownership={analysisRouteOwner}
         isCurrent={isEntryCurrent}
@@ -109,7 +107,6 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
     navigationRouteKey ?? '',
   );
   const colorScheme = useColorScheme();
-  // Navigation prepares a request; only an explicit Send can start inference or consent.
   const conversationScreen = (
     <ConversationScreen
       isEntryCurrent={isEntryCurrent}
@@ -239,10 +236,15 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
       owner={isEntryCurrent}
       services={services}
     >
-      {conversationScreen}
+      <ConversationComposerFocusScope
+        enabled={
+          analysis === 'health-summary' && Boolean(services.healthPatternRoute)
+        }
+      >
+        {conversationScreen}
+      </ConversationComposerFocusScope>
     </ConversationSourcePresentationScopes>
   );
   if (analysis || intent !== null) return conversation;
-
   return renderSavedFeatureScreen(props, conversation);
 }
