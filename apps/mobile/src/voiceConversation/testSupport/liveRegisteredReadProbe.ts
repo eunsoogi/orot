@@ -3,7 +3,7 @@ import {
   createLiveToolManifest,
 } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
