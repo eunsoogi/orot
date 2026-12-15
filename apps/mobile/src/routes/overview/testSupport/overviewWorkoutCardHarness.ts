@@ -1,6 +1,6 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
-import { NativeModules } from 'react-native';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -14,6 +14,8 @@ import {
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from '../../../healthkit/commonObservations/mapper';
+
+const setHealthKit = mockNativeModulePerTest('HealthKitModule');
 
 type Protection = NonNullable<ReturnType<typeof conversationExecutionNative>>;
 type ProtectionEvent = Parameters<Parameters<Protection['subscribe']>[0]>[0];
@@ -36,7 +38,7 @@ export function resultFor(period: {
     membershipRevision: 'v1:' + '0'.repeat(64),
   };
 }
-const original = NativeModules.HealthKitModule;
+
 function fixture(id: string, hoursAgo: number) {
   const start = new Date(Date.now() - hoursAgo * 3600000).toISOString();
   const end = new Date(Date.parse(start) + 60000).toISOString();
@@ -115,13 +117,13 @@ export async function setup(
   const queryWorkoutHeartRate = jest.fn();
   const requestReadAuthorizations = jest.fn();
   const querySamples = jest.fn();
-  NativeModules.HealthKitModule = {
+  setHealthKit({
     queryWorkoutHeartRate,
     queryWorkoutPeriodHeartRate,
     cancelWorkoutPeriodHeartRate,
     requestReadAuthorizations,
     querySamples,
-  };
+  });
   return {
     close,
     repository,
@@ -240,6 +242,6 @@ export async function setup(
   };
 }
 afterEach(() => {
-  NativeModules.HealthKitModule = original;
+  setHealthKit.restore();
   jest.clearAllMocks();
 });
