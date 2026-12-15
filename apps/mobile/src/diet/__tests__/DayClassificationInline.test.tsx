@@ -182,9 +182,14 @@ test('zero food candidates are reported inside the existing trigger without a re
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('음식 사진을 찾지 못했어요.');
+  expect(
+    within(screen.getByTestId('diet-day-classification-button')).getByText(
+      '음식 사진을 찾지 못했어요.',
+    ),
+  ).toBeVisible();
+  expect(screen.queryByTestId('diet-day-classification-notice')).toBeNull();
+  expect(screen.queryByText('모두 보기')).toBeNull();
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
-  await fireEvent.press(screen.getByText('모두 보기'));
-  await screen.findByText(/분류된 사진/);
 });
 
 test('empty day reports inline without opening a modal', async () => {
