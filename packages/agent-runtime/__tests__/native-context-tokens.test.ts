@@ -1,0 +1,142 @@
+import type {
+  ContextTokenPiece,
+  LanguageModelProvider,
+  LanguageModelRequest,
+  NativeContextTokenCounter,
+} from '@orot/model-runtime';
+import * as analysis from '../src/multiAgent/analysisContextBudget';
+import { DEFAULT_MULTI_AGENT_BUDGET } from '../src/multiAgent/contracts';
+import { fitsSelectedAnalysisContext } from '../src/multiAgent/nativeContextTokens';
+import { makeProvider } from './multiAgent-external-evidence-fixtures';
+import { nativeEmptyInstructions, nativeFixtures, nativeNoTools } from './nativeTokenFixtures';
+
+const measured = new Map<string, number>(nativeFixtures.map(({ text, native }) => [text, native]));
+
+/** Stands in for the Swift bridge: returns the host-measured native counts. */
+function nativeCounter(): NativeContextTokenCounter & { countPieces: jest.Mock } {
+  return {
+    requestPieces: (request: LanguageModelRequest): ContextTokenPiece[] => [
+      {
+        kind: 'prompt',
+        text: request.messages.map((message) => String(message.content)).join('\n'),
+      },
+      { kind: 'instructions', text: '' },
+      { kind: 'tools', value: [] },
+    ],
+    countPieces: jest.fn(async (pieces: readonly ContextTokenPiece[]) =>
+      pieces.map((piece) => {
+        if (piece.kind === 'instructions') return nativeEmptyInstructions;
+        if (piece.kind === 'tools') return nativeNoTools;
+        const count = 'text' in piece ? measured.get(piece.text) : undefined;
+        if (count === undefined) throw new Error('Unmeasured synthetic text.');
+        return count;
+      }),
+    ),
+  };
+}
+
+const execution = (contextWindowTokens: number, remoteProcessing = false) =>
+  ({
+    operationRunId: 'native-count-run',
+    providerId: 'synthetic-provider',
+    modelId: 'synthetic-model',
+    recipient: 'synthetic-recipient',
+    remoteProcessing,
+    allowedScope: { sourceKinds: [] },
+    budget: {
+      ...DEFAULT_MULTI_AGENT_BUDGET,
+      executionLimits: 'unbounded',
+      contextProfile: 'analysis_8k',
+      contextWindowTokens,
+      nativeContextAdmission: true,
+    },
+  }) as const;
+
+function provider(counter?: NativeContextTokenCounter): LanguageModelProvider {
+  const base = makeProvider([]).provider;
+  return counter ? Object.assign(base, { contextTokenCounter: counter }) : base;
+}
+
+const request = (text: string): LanguageModelRequest => ({
+  messages: [{ role: 'user', content: text }],
+  maxOutputTokens: 1024,
+});
+
+/** Same occupancy the Swift check computes: prompt, instructions, tools, output and 256. */
+const sendTimeFits = (native: number, window: number) =>
+  native + nativeEmptyInstructions + nativeNoTools + 1024 + 256 <= window;
+
+afterEach(() => jest.restoreAllMocks());
+
+test.each(nativeFixtures)(
+  'packs $name with the count the send-time check computes, not the estimate',
+  async ({ text, native }) => {
+    const estimate = jest.spyOn(analysis, 'fitsAnalysisContext');
+    for (const window of [native + 1326, native + 1327, 2048, 8192]) {
+      const decided = await fitsSelectedAnalysisContext(
+        provider(nativeCounter()),
+        execution(window),
+        request(text),
+        window,
+      );
+      expect(decided).toBe(sendTimeFits(native, Math.min(window, 8192)));
+    }
+    expect(estimate).not.toHaveBeenCalled();
+  },
+);
+
+test('admits Korean history the estimate refuses and refuses a table the estimate admits', async () => {
+  const history = request(nativeFixtures[4].text);
+  const table = request(nativeFixtures[5].text);
+  expect(analysis.fitsAnalysisContext(history, 6144, 6144)).toBe(false);
+  await expect(
+    fitsSelectedAnalysisContext(provider(nativeCounter()), execution(6144), history, 6144),
+  ).resolves.toBe(true);
+  expect(analysis.fitsAnalysisContext(table, 5120, 5120)).toBe(true);
+  await expect(
+    fitsSelectedAnalysisContext(provider(nativeCounter()), execution(5120), table, 5120),
+  ).resolves.toBe(false);
+});
+
+test('counts unchanged instructions and tools once, and a repeated request not at all', async () => {
+  const counter = nativeCounter();
+  const selected = provider(counter);
+  for (const fixture of nativeFixtures.slice(0, 3))
+    await fitsSelectedAnalysisContext(selected, execution(8192), request(fixture.text), 8192);
+  await fitsSelectedAnalysisContext(
+    selected,
+    execution(8192),
+    request(nativeFixtures[0].text),
+    8192,
+  );
+  const batches = counter.countPieces.mock.calls.map(([pieces]) =>
+    (pieces as ContextTokenPiece[]).map((piece) => piece.kind),
+  );
+  expect(batches).toEqual([['prompt', 'instructions', 'tools'], ['prompt'], ['prompt']]);
+});
+
+test('keeps the estimate where native counts are unavailable', async () => {
+  const text = nativeFixtures[4].text;
+  const failing = nativeCounter();
+  failing.countPieces.mockRejectedValue(new Error('unavailable'));
+  const cases = [
+    [provider(), execution(8192)],
+    [provider(nativeCounter()), execution(8192, true)],
+    [provider(failing), execution(8192)],
+    [
+      provider(nativeCounter()),
+      {
+        ...execution(8192),
+        budget: { ...execution(8192).budget, nativeContextAdmission: undefined },
+      },
+    ],
+  ] as const;
+  for (const [selected, identity] of cases) {
+    const estimate = jest.spyOn(analysis, 'fitsAnalysisContext');
+    await expect(
+      fitsSelectedAnalysisContext(selected, identity, request(text), 8192),
+    ).resolves.toBe(analysis.fitsAnalysisContext(request(text), undefined, 8192));
+    expect(estimate).toHaveBeenCalledWith(request(text), undefined, 8192);
+    estimate.mockRestore();
+  }
+});

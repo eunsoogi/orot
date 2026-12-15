@@ -189,6 +189,11 @@ export {
   AnalysisContextBudgetError,
   fitsAnalysisContext,
 } from './multiAgent/analysisContextBudget';
+export {
+  NativeContextTokenMeter,
+  fitsSelectedAnalysisContext,
+  nativeContextMeter,
+} from './multiAgent/nativeContextTokens';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';

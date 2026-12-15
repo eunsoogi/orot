@@ -1,5 +1,4 @@
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
-import { fitsAnalysisContext } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
@@ -10,6 +9,7 @@ import { completeState, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { finishModelFailure } from './taskResponseCorrection';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
+import { fitsSelectedAnalysisContext } from './nativeContextTokens';
 
 async function selection(response: LanguageModelResponse, state: WorkflowState) {
   if (
@@ -99,12 +99,13 @@ export async function runStagedNativeAnalysis<TResult>(
     ],
   };
   const fits = (wire: LanguageModelRequest) =>
-    fitsAnalysisContext(
+    fitsSelectedAnalysisContext(
+      options.provider,
+      options.execution,
       wire,
-      options.provider.capabilities.contextWindowTokens,
       state.budget.contextWindowTokens,
     );
-  if (!fits(control))
+  if (!(await fits(control)))
     return fail('budget_exceeded', 'The available evidence does not fit the read selection stage.');
   const scout = await callModelWithEvidenceFreshness(context, control);
   if (!scout) return { state: completeState() };
@@ -133,7 +134,7 @@ export async function runStagedNativeAnalysis<TResult>(
       tools: [tool],
       toolChoice: 'required',
     };
-    if (!fits(scoped))
+    if (!(await fits(scoped)))
       return fail('budget_exceeded', 'The selected read does not fit its context budget.');
     const outcome = await callModelWithEvidenceFreshness(context, scoped);
     if (!outcome) return { state: { ...completeState(), modelCalls: next.modelCalls } };
@@ -161,7 +162,7 @@ export async function runStagedNativeAnalysis<TResult>(
     },
   };
   const final = await buildTaskRequest(options.provider, options.task, finalInput, state.budget);
-  if (final.status !== 'ready' || !fits(final.request))
+  if (final.status !== 'ready' || !(await fits(final.request)))
     return fail('budget_exceeded', 'The verified evidence does not fit the final context budget.');
   const outcome = await callModelWithEvidenceFreshness(context, final.request);
   if (outcome?.status === 'response' && outcome.response.toolCalls.length)
