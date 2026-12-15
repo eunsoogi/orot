@@ -28,14 +28,15 @@ export function DayClassification({ day, actions, disabled }: Props) {
 
   const baseLabel =
     day === localDateKey() ? t('diet.day.today') : t('diet.day.chosenDate');
+  const showSheet = phase === 'consent' || flow.sheetOpen;
+  const outcome =
+    !running && !saving && !showSheet ? message || undefined : undefined;
+  const idleLabel = outcome ?? baseLabel;
   const buttonLabel = running
     ? t('diet.day.progressLabel', { label: baseLabel, percent })
     : saving
       ? t('diet.day.saving')
-      : baseLabel;
-  const showSheet = phase === 'consent' || flow.sheetOpen;
-  const outcome =
-    !running && !saving && !showSheet ? message || undefined : undefined;
+      : idleLabel;
   const openModel =
     inlineKind === 'model' ||
     (inlineKind === 'error' &&
@@ -69,7 +70,6 @@ export function DayClassification({ day, actions, disabled }: Props) {
         pressableWhileBusy={running}
         disabled={!running && disabled}
         title={buttonLabel}
-        summary={outcome}
         accessibilityLabel={running ? t('diet.day.cancelActive') : undefined}
         accessibilityHint={running ? undefined : hint}
         accessibilityValue={
