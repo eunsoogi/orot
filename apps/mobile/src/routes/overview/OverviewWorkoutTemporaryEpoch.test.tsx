@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { gate } from '../../../test-support/deferred';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen } from '@testing-library/react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -8,14 +9,6 @@ import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
   'retains only the exact continuing Overview workout owner (%s)',

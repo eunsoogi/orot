@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { gate } from '../../../test-support/deferred';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -21,13 +22,6 @@ import {
   two,
 } from './testSupport/overviewWorkoutCardHarness';
 
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 test.each([
   'unrelated',
   'certified',
