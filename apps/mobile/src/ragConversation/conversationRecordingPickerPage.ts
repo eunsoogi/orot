@@ -39,6 +39,22 @@ export type RecordingPickerRequest = {
   rows: readonly RecentMediaRow[];
 };
 
+/** Detach pending work while retaining the rows the user has already seen. */
+export function pauseRecordingPicker(
+  picker: { current: RecordingPickerRequest | null },
+  setPage: Dispatch<SetStateAction<RecordingPickerState>>,
+) {
+  const owner = picker.current;
+  if (!owner) return;
+  owner.controller.abort();
+  picker.current = {
+    ...owner,
+    controller: new AbortController(),
+    pending: false,
+  };
+  if (owner.pending) setPage(page => ({ ...page, loading: false, more: true }));
+}
+
 /** Reuse only the bounded committed metadata index, with no transcript or audio browse access. */
 export async function requestRecordingPickerPage(
   owner: RecordingPickerRequest,
