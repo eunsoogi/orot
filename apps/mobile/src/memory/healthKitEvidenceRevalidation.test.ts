@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { openEncryptedStorage } from '@orot/storage';
@@ -12,11 +13,6 @@ import {
 import { sample, storedSample } from '../healthkit/sleep/sleepImporterFixtures';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 describe('HealthKit evidence revalidation', () => {
   beforeEach(() => jest.clearAllMocks());

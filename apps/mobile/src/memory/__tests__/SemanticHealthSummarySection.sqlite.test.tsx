@@ -1,4 +1,5 @@
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -34,7 +35,6 @@ import { healthSummarySectionSelectedModel } from '../testSupport/healthSummaryS
 import { expectSavedHealthSummarySectionDetail } from '../testSupport/expectSavedHealthSummarySectionDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../openSavedGeneratedReportReferences');
 const section = {
   title: 'Synthetic chosen section',

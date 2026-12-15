@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/localAndMemoryStorage';
 import { createManualHistoryRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
@@ -19,12 +22,6 @@ import { appColors } from '../../layout/appColors';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.mock('../../storage/ragEmbeddingStorage', () => ({
   SqlCipherRagEmbeddingStorage: {
     forCallerTransaction: jest

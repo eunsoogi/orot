@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { openEncryptedStorage } from '@orot/storage';
 import {
@@ -8,11 +9,6 @@ import {
 } from '../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 describe('deletion-aware evidence cancellation', () => {
   it('stops protected record reads when cancellation happens during storage open', async () => {

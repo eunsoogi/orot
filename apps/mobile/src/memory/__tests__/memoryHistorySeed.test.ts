@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import { runMigrations, createRecordRepository } from '@orot/storage';
 import { listSavedMemories } from '@orot/agent-memory';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
@@ -10,10 +11,6 @@ import { createAppearanceStore } from '../../assistantAppearance/appearanceStore
 import { selectTestRoute } from '../../../e2e/testRoute';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 jest.unmock('../../assistantAppearance/appearanceStore');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 it('admits only the named native scenarios', () => {
   expect(selectTestRoute({ OROT_TEST_SCENARIO: 'memory-history' })).toBe(
     'memory-history',

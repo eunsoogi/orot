@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { expectMaterialArchive } from '../../ragConversation/testSupport/expectMaterialArchive';
 import {
   savedVisitQuestionFixture,
@@ -32,7 +33,6 @@ import type { SavedMemory } from '../unifiedSavedMemories';
 
 jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/ConversationSessionsContext');
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const current = () => true;
 

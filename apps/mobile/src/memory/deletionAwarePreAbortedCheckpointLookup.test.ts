@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type {
   EvidenceReference,
   MultiAgentWorkflowOptions,
@@ -9,11 +10,6 @@ import {
   evidenceFor,
   providerFor,
 } from './__fixtures__/persistentGraphResumeTestSupport';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
