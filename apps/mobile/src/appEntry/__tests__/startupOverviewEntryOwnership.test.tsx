@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { useEffect } from 'react';
 import { AppState, Text } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
@@ -25,7 +26,6 @@ import { rootURLBridge } from '../rootURLBridge';
 
 jest.unmock('../useStartupMinimumDisplay');
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../assistantAppearance/appearanceStore');
 jest.mock('../../storage/secureDatabase', () => ({
   readIsolatedOverview: jest.fn(async () => 'published'),

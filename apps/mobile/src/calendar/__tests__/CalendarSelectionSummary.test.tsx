@@ -8,12 +8,9 @@ import { StyleSheet } from 'react-native';
 import { CalendarSelectionSummary } from '../CalendarSelectionSummary';
 import { appointmentFor, event } from '../calendarLinkingTestFixtures';
 
-jest.mock('../../layout/AppSymbol', () => ({
-  AppSymbol: ({ name }: { name: string }) =>
-    require('react').createElement(require('react-native').View, {
-      testID: `symbol-${name}`,
-    }),
-}));
+jest.mock('../../layout/AppSymbol', () =>
+  require('../../../test-support/appSymbolMock').appSymbolMock('symbol-'),
+);
 
 test('shows the saved visit with a shared title and countdown, without an action or a time zone name', async () => {
   const saved = event('Synthetic visit');

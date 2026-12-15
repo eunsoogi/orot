@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { DiseaseHypothesesScreen } from '../DiseaseHypothesesScreen';
 import type {
   DiseaseHypothesisAnalysis,
@@ -15,25 +16,16 @@ const measuredWidths = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 beforeEach(() => {
   measuredWidths.clear();
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      const bounds = measuredWidths.get(this.props.testID ?? '');
-      if (bounds) callback(bounds.x, 0, bounds.width, 800);
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    const bounds = measuredWidths.get(this.props.testID ?? '');
+    if (bounds) callback(bounds.x, 0, bounds.width, 800);
+  });
 });
 
 afterEach(() => {

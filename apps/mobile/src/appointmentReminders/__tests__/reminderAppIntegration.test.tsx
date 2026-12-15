@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
   fireEvent,
@@ -33,10 +34,6 @@ jest.mock('../nativeReminderBridge', () => ({
   },
   consumeAppointmentReminderTarget: jest.fn(async () => null),
   subscribeAppointmentReminderOpened: jest.fn(() => () => {}),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
 }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),

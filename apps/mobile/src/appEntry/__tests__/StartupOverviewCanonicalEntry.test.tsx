@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useContext, useEffect } from 'react';
 import { Text } from 'react-native';
@@ -8,11 +9,6 @@ import {
 } from '../StartupOverviewCanonicalEntry';
 import { t } from '../../i18n';
 import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOverviewReportPreparation';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const reportOwner = {} as StartupOverviewReportOwner;
 let entry: NonNullable<React.ContextType<typeof StartupInitialEntry>>;

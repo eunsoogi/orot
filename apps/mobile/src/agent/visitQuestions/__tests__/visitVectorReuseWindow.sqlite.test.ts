@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { NativeModules } from 'react-native';
 import {
   LOCAL_EMBEDDING_IDENTITY,
@@ -13,9 +14,6 @@ import {
 
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test('a page above the one-window limit cannot return an earlier proof after a later digest mutates its map', async () => {

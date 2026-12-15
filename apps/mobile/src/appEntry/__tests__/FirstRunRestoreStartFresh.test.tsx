@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
 import { act, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -13,7 +14,6 @@ import {
 } from '../firstRunRestoreGateTestSupport';
 import { CHECKING_SLOW_MS } from '../useCheckingPhase';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () => (p: { children: never }) => p.children,

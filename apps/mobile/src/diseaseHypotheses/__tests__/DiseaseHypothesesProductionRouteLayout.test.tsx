@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Button, Dimensions, StyleSheet, View } from 'react-native';
+import { Button, Dimensions, StyleSheet } from 'react-native';
 import { AiFeatureFlowScreen } from '../../aiFeatures/integration/AiFeatureFlowScreen';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -16,57 +17,47 @@ const originalScreen = Dimensions.get('screen');
 let activeGeometry = geometry(1280, false);
 let routeController: NavigationController<AppNavigationRoute> | undefined;
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const testID = this.props.testID ?? '';
-    const routeKey = routeController?.getSnapshot().currentRoute.key;
-    if (testID === `navigation-route-columns-${routeKey}-host`) {
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const testID = this.props.testID ?? '';
+  const routeKey = routeController?.getSnapshot().currentRoute.key;
+  if (testID === `navigation-route-columns-${routeKey}-host`) {
+    callback(
+      activeGeometry.windowBounds.x,
+      0,
+      activeGeometry.windowBounds.width,
+      600,
+    );
+    return;
+  }
+  if (testID === 'summary-history-columns-frame-host') {
+    const parentPanel = routeKey
+      ? screen.queryByTestId(`navigation-route-columns-${routeKey}-primary`)
+      : null;
+    if (parentPanel) {
+      const parentLayout = screen.getByTestId(
+        `navigation-route-columns-${routeKey}`,
+      );
+      const panelStyle = StyleSheet.flatten(parentPanel.props.style);
+      const layoutStyle = StyleSheet.flatten(parentLayout.props.style);
       callback(
-        activeGeometry.windowBounds.x,
+        activeGeometry.windowBounds.x + Number(layoutStyle.marginStart ?? 0),
         0,
-        activeGeometry.windowBounds.width,
+        Number(panelStyle.width ?? 0),
         600,
       );
       return;
     }
-    if (testID === 'summary-history-columns-frame-host') {
-      const parentPanel = routeKey
-        ? screen.queryByTestId(`navigation-route-columns-${routeKey}-primary`)
-        : null;
-      if (parentPanel) {
-        const parentLayout = screen.getByTestId(
-          `navigation-route-columns-${routeKey}`,
-        );
-        const panelStyle = StyleSheet.flatten(parentPanel.props.style);
-        const layoutStyle = StyleSheet.flatten(parentLayout.props.style);
-        callback(
-          activeGeometry.windowBounds.x + Number(layoutStyle.marginStart ?? 0),
-          0,
-          Number(panelStyle.width ?? 0),
-          600,
-        );
-        return;
-      }
-      callback(
-        activeGeometry.windowBounds.x,
-        0,
-        activeGeometry.windowBounds.width,
-        600,
-      );
-    }
-  });
+    callback(
+      activeGeometry.windowBounds.x,
+      0,
+      activeGeometry.windowBounds.width,
+      600,
+    );
+  }
+});
 
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');

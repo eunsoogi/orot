@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { NativeModules } from 'react-native';
 import type { LocalEmbeddingBackend } from '@orot/rag';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
@@ -9,9 +10,6 @@ import {
 
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test.each(['already-quarantined', 'during-proof'] as const)(

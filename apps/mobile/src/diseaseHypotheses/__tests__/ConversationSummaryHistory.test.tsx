@@ -1,10 +1,6 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationSummaryHistory } from '../ConversationSummaryHistory';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('shows unavailable storage rather than an empty history or generation form', async () => {
   await render(<ConversationSummaryHistory onOpenSource={jest.fn()} />);

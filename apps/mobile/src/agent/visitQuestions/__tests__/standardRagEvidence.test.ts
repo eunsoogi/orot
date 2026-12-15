@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { chunkTranscriptSegment } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
@@ -18,9 +19,6 @@ jest.mock('../../../rag/localE5NativeBackend', () => ({
     embedBatch: jest.fn(),
     cancel: jest.fn(),
   },
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 it('preserves real evidence citations and coverage through ranking, correction and recording deletion', async () => {

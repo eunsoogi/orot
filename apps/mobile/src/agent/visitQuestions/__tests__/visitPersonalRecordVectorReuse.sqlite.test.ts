@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import {
   join,
   mkdtempSync,
@@ -18,9 +19,6 @@ import type { VisitQuestionEvidenceRepository } from '../evidenceRevalidation';
 
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test('warm Visit personal-record search reuses only an entirely verified candidate window', async () => {
