@@ -6,21 +6,25 @@ import {
   type ConversationToolDeclarations,
 } from '../conversationToolDeclarations';
 
-const toolCopy = /^settings\.aiTools\.tool\.(.+)\.(name|description)$/u;
+const toolCopyPrefix = 'settings.aiTools.tool.';
+/** The only copy parts the Settings row reads for a declared tool. */
+const toolCopyParts = ['name', 'description'] as const;
 
-/** Both ways: each declaration needs name and description copy, and each
- * tool copy key must belong to a declaration. */
-function copyDrift(declarations: ConversationToolDeclarations) {
-  const copy = ko as Record<string, string>;
-  const missing = Object.keys(declarations).flatMap(key =>
-    ['name', 'description']
-      .map(part => `settings.aiTools.tool.${key}.${part}`)
-      .filter(copyKey => !copy[copyKey]),
+/** Both ways: each declaration needs name and description copy, and every
+ * key under the tool copy prefix must be one of those parts of a declared
+ * tool. Another suffix or an undeclared tool is orphaned. */
+function copyDrift(
+  declarations: ConversationToolDeclarations,
+  copy: Readonly<Record<string, string>> = ko,
+) {
+  const owned = Object.keys(declarations).flatMap(key =>
+    toolCopyParts.map(part => `${toolCopyPrefix}${key}.${part}`),
   );
-  const orphaned = Object.keys(copy).filter(copyKey => {
-    const key = toolCopy.exec(copyKey)?.[1];
-    return key !== undefined && !Object.hasOwn(declarations, key);
-  });
+  const missing = owned.filter(copyKey => !copy[copyKey]);
+  const ownedSet = new Set(owned);
+  const orphaned = Object.keys(copy).filter(
+    copyKey => copyKey.startsWith(toolCopyPrefix) && !ownedSet.has(copyKey),
+  );
   return { missing, orphaned };
 }
 
@@ -42,6 +46,37 @@ test('every declaration has copy and every tool copy has a declaration', () => {
     missing: [],
     orphaned: [],
   });
+});
+
+test('every settings.aiTools.tool key must be owned by a declaration', () => {
+  const extra = (keys: string[]) =>
+    copyDrift(conversationToolDeclarations, {
+      ...ko,
+      ...Object.fromEntries(keys.map(key => [key, '합성 문구'])),
+    }).orphaned;
+  // An undeclared tool, with standard or any other suffix.
+  expect(extra(['settings.aiTools.tool.removed.hint'])).toEqual([
+    'settings.aiTools.tool.removed.hint',
+  ]);
+  expect(extra(['settings.aiTools.tool.removed.name'])).toEqual([
+    'settings.aiTools.tool.removed.name',
+  ]);
+  // A declared tool with a suffix the catalog never reads.
+  expect(
+    extra([
+      'settings.aiTools.tool.health.hint',
+      'settings.aiTools.tool.health.name.extra',
+      'settings.aiTools.tool.health',
+    ]),
+  ).toEqual([
+    'settings.aiTools.tool.health.hint',
+    'settings.aiTools.tool.health.name.extra',
+    'settings.aiTools.tool.health',
+  ]);
+  // Standard keys of declared tools, and keys outside the prefix, stay owned.
+  expect(
+    extra(['settings.aiTools.tool.health.name', 'settings.aiTools.intro']),
+  ).toEqual([]);
 });
 
 test('adding a declaration adds its row and Live policy entry', () => {
