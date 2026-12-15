@@ -3,7 +3,7 @@ import type { HealthKitSampleChangesResult } from '../../types';
 import { healthKitSampleChangesCheckpointKey } from '../../sampleChangesCheckpoint';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample, MemoryObservationRepository } from '../testSupport';
-import { healthKit, observedAt, page } from '../testSyncSupport';
+import { healthKit, observedAt, page } from '../testSupport/sync';
 
 describe('common observation import concurrency', () => {
   it('waits for an older page before applying a reopened import deletion', async () => {

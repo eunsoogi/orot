@@ -13,7 +13,7 @@ import {
   SLEEP_SAMPLE_CHECKPOINT_KEY,
   type SleepHealthKitClient,
 } from '../importer';
-import { page, sample } from '../sleepImporterFixtures';
+import { page, sample } from '../testSupport/sleepImporterFixtures';
 
 it('separates source wait and the SQLite commit for a complete first sleep page', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');
