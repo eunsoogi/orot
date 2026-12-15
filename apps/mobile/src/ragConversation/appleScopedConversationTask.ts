@@ -86,9 +86,10 @@ export function scopeAppleConversationTask(
 ): Task {
   const { provider, execution, tools } = options.workflow;
   if (
-    execution.remoteProcessing ||
+    execution?.remoteProcessing !== false ||
     execution.providerId !== APPLE_PROVIDER_ID ||
-    provider.id !== APPLE_PROVIDER_ID ||
+    provider?.id !== APPLE_PROVIDER_ID ||
+    !Array.isArray(tools) ||
     !Object.hasOwn(bases, task.taskVersion)
   )
     return task;

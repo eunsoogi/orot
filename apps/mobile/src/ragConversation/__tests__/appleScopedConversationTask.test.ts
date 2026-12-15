@@ -224,3 +224,27 @@ test.each([
     expect(restoreConversationTask(base)?.systemPrompt).toBe(base.systemPrompt);
   },
 );
+test('an incomplete workflow selection cannot replace the existing task', () => {
+  const base = freshCompactOrdinaryConversationTask;
+  const local = options([health]);
+  for (const workflow of [
+    {},
+    { tools: [health] },
+    { execution: local.workflow.execution },
+    {
+      ...local.workflow,
+      execution: { ...local.workflow.execution, remoteProcessing: undefined },
+    },
+  ]) {
+    expect(
+      scopeAppleConversationTask(
+        base,
+        {
+          ...local,
+          workflow: workflow as Options['workflow'],
+        },
+        evidence,
+      ),
+    ).toBe(base);
+  }
+});
