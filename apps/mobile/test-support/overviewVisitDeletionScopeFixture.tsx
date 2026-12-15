@@ -4,11 +4,11 @@ import App from '../App';
 import { defaultReminderAppointmentLoader } from '../src/appointmentReminders/AppointmentReminderContext';
 import { commitHealthKitChanges } from '../src/healthkit/commitHealthKitChanges';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from './appointmentStore';
 import * as AppAi from '../src/routes/AppConversationScene';
-import { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../src/agent/visitQuestions/testSupport/healthContextFixture';
 import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
-import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
 import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData';
@@ -19,7 +19,7 @@ import {
   fixture,
   upcoming,
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
-import { setOverviewRefocusReader } from '../test-helpers/overviewRefocusMocks';
+import { setOverviewRefocusReader } from './overviewRefocusMocks';
 import { fixture as chartFixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 
 export type VisitMode = 'saved' | 'generated';

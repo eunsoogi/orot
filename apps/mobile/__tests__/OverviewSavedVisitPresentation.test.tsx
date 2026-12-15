@@ -6,8 +6,8 @@ import { render, screen, within } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import App from '../App';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
-import { savedOverviewQuestions } from '../test-helpers/overviewFixtures';
+import { createAppointmentStore } from '../test-support/appointmentStore';
+import { savedOverviewQuestions } from '../test-support/overviewFixtures';
 
 const mockLoadSaved = jest.fn();
 jest.mock('../src/aiFeatures/integration/featureServices', () => {

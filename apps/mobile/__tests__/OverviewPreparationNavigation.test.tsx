@@ -17,11 +17,11 @@ import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integrati
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../src/ragConversation/conversationExecutionLease';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import {
   expectSavedVisitReadFailure,
   savedOverviewQuestions,
-} from '../test-helpers/overviewFixtures';
+} from '../test-support/overviewFixtures';
 let protectedData = true;
 const watchers = new Set<(event: ConversationExecutionEvent) => void>();
 const exposeProtectedData = (available: boolean) => {

@@ -2,7 +2,7 @@ import type { RecordRepository } from '@orot/storage';
 import { clarificationQuestions } from '../src/agent/visitQuestions/clarificationQuestions';
 import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
-import { appointment } from '../src/agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../src/agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   mapCommonObservationSample,
   toCommonObservationRecord,

@@ -12,7 +12,7 @@ import {
   updateAppointment,
 } from '@orot/domain';
 import App from '../App';
-import { RetainedAppointmentRouteFixture } from '../test-helpers/RetainedAppointmentRouteFixture';
+import { RetainedAppointmentRouteFixture } from '../test-support/RetainedAppointmentRouteFixture';
 import { name as appName } from '../app.json';
 import type { CalendarBridge, CalendarEvent } from '../src/calendar/types';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
