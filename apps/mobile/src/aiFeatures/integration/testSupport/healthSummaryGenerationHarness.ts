@@ -21,7 +21,7 @@ import {
   seedSummaryDocuments,
 } from './healthSummaryGenerationRecords';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
+import { traceSummaryAdmissionRunner } from './healthSummaryAdmissionTrace';
 import { restoreHealthSummary } from '../restoreHealthSummary';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -49,6 +49,7 @@ const ALL_TOPICS = [
 /** Runs one synthetic generation with the requested tool and reply fixtures. */
 export async function runHealthSummaryGeneration(
   input: HealthSummaryGenerationInput,
+  traceAdmission = false,
 ) {
   const { database, close } = createHealthEvidenceTestDatabase();
   const diagnostics: string[] = [];
@@ -190,7 +191,7 @@ export async function runHealthSummaryGeneration(
       loadData: async () => data,
       registry: new LocalEvidenceReferenceRegistry(),
       consent,
-      runner: runDiseaseHypothesisAnalysis,
+      runner: traceSummaryAdmissionRunner(diagnostics, traceAdmission),
       storage: () =>
         input.scenario?.acquireStorage?.(database) ?? Promise.resolve(storage),
       createRunId: () => 'synthetic-run',

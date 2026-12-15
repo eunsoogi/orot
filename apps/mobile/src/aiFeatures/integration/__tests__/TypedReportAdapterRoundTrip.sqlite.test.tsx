@@ -85,7 +85,18 @@ test.each(
         if (intent === 'possibilities') return possibility.workflow(request);
         const { messages, tools } = request;
         if (intent === 'health-summary') {
-          const ready = summaryFixtureReady(request);
+          // ChatGPT Plan gets the readiness directive as plain system text,
+          // not a response format or a JSON-schema prompt.
+          const decision = messages[0];
+          const ready =
+            summaryFixtureReady(request) ??
+            (decision?.role === 'system' &&
+            typeof decision.content === 'string' &&
+            decision.content.endsWith(
+              'Otherwise return only {"decision":"ready_to_finalize"}; do not author an answer.',
+            )
+              ? { decision: 'ready_to_finalize' }
+              : undefined);
           const response = ready ?? selectedSummaryFixtureReply(request);
           if (response) {
             if (!ready) final++;

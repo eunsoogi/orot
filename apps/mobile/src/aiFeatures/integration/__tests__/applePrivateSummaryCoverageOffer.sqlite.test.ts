@@ -34,23 +34,29 @@ test.each([
   '%s only offers a provable optional note on the saved path; document=%s',
   async (provider, withDocument) => {
     const offers: boolean[] = [];
-    const run = await runHealthSummaryGeneration({
-      provider,
-      withDocument,
-      topics: withDocument ? undefined : ['measurements'],
-      reply: (schema, allowed) => {
-        const reply = healthSummarySelections(schema, allowed);
-        const offer = noteOffered(schema);
-        offers.push(offer);
-        // Exercise a model that fills the optional enum if its schema offers it.
-        return offer
-          ? {
-              ...reply,
-              value: { ...(reply.value as JsonObject), coverageNotes: [note] },
-            }
-          : reply;
+    const run = await runHealthSummaryGeneration(
+      {
+        provider,
+        withDocument,
+        topics: withDocument ? undefined : ['measurements'],
+        reply: (schema, allowed) => {
+          const reply = healthSummarySelections(schema, allowed);
+          const offer = noteOffered(schema);
+          offers.push(offer);
+          // Exercise a model that fills the optional enum if its schema offers it.
+          return offer
+            ? {
+                ...reply,
+                value: {
+                  ...(reply.value as JsonObject),
+                  coverageNotes: [note],
+                },
+              }
+            : reply;
+        },
       },
-    });
+      true,
+    );
     if ('failure' in run.outcome)
       throw new Error(
         JSON.stringify([

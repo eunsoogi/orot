@@ -168,6 +168,11 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
       );
     }
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    expect(attempts[2]).toContain('verified-prior-count:1');
+    expect(wires[2]).toEqual(
+      expect.arrayContaining(['scout', 'read', 'final']),
+    );
+    expect(wires[2]?.some(stage => stage.endsWith(':prior-body'))).toBe(false);
     expect(await widget().findByText(answer.observations)).toBeVisible();
     expect(await feature.storage().listCompletionIdentities()).toEqual([
       completion,

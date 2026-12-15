@@ -1,3 +1,4 @@
+import { buildOverflowPortableResult } from './overflowPortableResult';
 import { compactRequiredEvidenceLookup } from './requiredEvidenceLookup';
 import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
@@ -45,9 +46,12 @@ export async function callConversationalResponder<TResult>(
     : undefined;
   const offered = withNativeTools(context, state, request);
   const lookup = compactRequiredEvidenceLookup(context, state, offered, input);
+  const compact = lookup
+    ? undefined
+    : await buildOverflowPortableResult(context, state, offered, input);
   const outcome = await callModelWithEvidenceFreshness(
     context,
-    lookup ?? offered,
+    lookup ?? compact ?? offered,
     lookup ? undefined : onTaskText,
     lookup ? undefined : replay,
   );

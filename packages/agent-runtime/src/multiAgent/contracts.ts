@@ -125,6 +125,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly nativeToolResultMode?: 'evidence_references';
   /** A narrow-window task may describe the same JSON result compactly, without sending a duplicate native schema. */
   readonly compactPortableResultInstructions?: string;
+  /** Same validated result in prose instructions, only after the ordinary adjusted wire fails admission. */
+  overflowPortableResultInstructions?(input: TaskResponderInput): string | undefined;
   /** Permit the existing local-read/decision stage before as well as after the first evidence search. */
   readonly allowInitialPortableFinalization?: boolean;
   /** Explicit fresh contract only; selectors and final responses are separate protected calls. */

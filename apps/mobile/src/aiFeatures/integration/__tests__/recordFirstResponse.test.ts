@@ -34,7 +34,7 @@ const saved = (coverage: DailyReportOutput['coverage']) =>
     },
   }) as unknown as Extract<DailyReportLookup, { status: 'saved' }>;
 
-test('new Chat and actual Daily request share a record-first system prompt without changing typed evidence rules', () => {
+test('new Chat and compact Daily requests preserve record-first grounding and typed evidence rules', () => {
   const old = restoreConversationTask({
     taskType: ragConversationTask.taskType,
     taskVersion: '16',
@@ -137,12 +137,13 @@ test('new Chat and actual Daily request share a record-first system prompt witho
   ) {
     throw new Error('Expected the real system and source-message boundaries.');
   }
-  expect(system.content).toContain(recordFirstResponsePrompt);
-  expect(system.content).toContain(observedRecordAnswerPolicy);
-  expect(system.content).toContain('Every paragraph must cite');
+  expect(system.content).toContain('Cite values/units/scope');
+  expect(system.content).toContain('no unproven comparisons or generic caveats');
+  expect(system.content).toContain('Keep real conflicts, failure, urgency');
+  expect(system.content).toContain('cite each paragraph');
   expect(system.content).not.toContain(fact);
   expect(user.content).toContain(fact);
-  expect(urgentSystem.content).toContain('return an empty analysis array');
+  expect(urgentSystem.content).toContain('use an empty analysis array');
 });
 
 test('sparse daily writing shows the actual recorded scope, but only flags a concrete source problem', () => {

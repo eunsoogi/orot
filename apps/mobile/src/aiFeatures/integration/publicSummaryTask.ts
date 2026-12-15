@@ -79,6 +79,11 @@ function supportsBoundedPublicSummary(route?: PublicSummaryRoute): boolean {
   );
 }
 
+const generatedPublicPortableResult =
+  'JSON only {type:"result",value:{sections},citations}. 1–8 sections. Fields: title (1–120 chars), summary (1–1200), supportingEvidence [one exact matching ID], contraryEvidence []. Optional uncertaintyNotes: ≤3 nonempty Korean strings, ≤500 chars combined, no placeholders; missingData: Korean strings, 1–160 chars each. No coverageNotes or extra fields. citations=unique union of used IDs.';
+
+// Use the same result contract without repeating the full guidance schema, only
+// after the complete normal wire and both tool receipts fail shared admission.
 /** A web-search explanation is a model-generated secondary source, not a paper. */
 export function publicSummaryTask(
   base: TaskResponderContract<DiseaseHypothesisAnalysis>,
@@ -131,6 +136,11 @@ export function publicSummaryTask(
         ' A public-web-search item is a model-generated explanation based on linked web pages, not an original publication. Describe it as an AI-generated public-web explanation. Europe PMC items are publication records; do not call web explanations papers or imply a web retrieval date is a publication date.',
     ...(bounded
       ? {
+          overflowPortableResultInstructions(input: TaskResponderInput) {
+            return generatedPlan(input)
+              ? generatedPublicPortableResult
+              : undefined;
+          },
           nativeToolDescriptions: {
             ...base.nativeToolDescriptions,
             [appDataReads.personal]:

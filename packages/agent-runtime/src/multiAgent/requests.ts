@@ -19,6 +19,7 @@ export async function buildTaskRequest<TResult>(
   budget: MultiAgentBudget,
   correctionInstruction?: string,
   correctionResponse?: LanguageModelResponse,
+  overflowInstructions?: string,
 ): Promise<TaskRequestBuild> {
   try {
     const compact = budget.contextProfile === 'analysis_8k';
@@ -56,6 +57,7 @@ export async function buildTaskRequest<TResult>(
       ? contract.closedPortableResultInstructions?.(effectiveInput)
       : undefined;
     const portableInstructions =
+      overflowInstructions ??
       exactClosedInstructions ??
       (compact && (nativeResearch || compactFinal)
         ? contract.compactPortableResultInstructions
