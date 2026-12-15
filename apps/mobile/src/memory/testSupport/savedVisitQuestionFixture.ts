@@ -1,5 +1,5 @@
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';

@@ -10,7 +10,10 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { sample, storedSample } from '../healthkit/sleep/sleepImporterFixtures';
+import {
+  sample,
+  storedSample,
+} from '../healthkit/sleep/testSupport/sleepImporterFixtures';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
 

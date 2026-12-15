@@ -23,13 +23,13 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
-import { createPersistentDeletionWorkflow } from './__fixtures__/deletionAwareEvidenceTestSupport';
+import { createPersistentDeletionWorkflow } from './testSupport/deletionAwareEvidenceTestSupport';
 import {
   appendPendingModelCheckpoint,
   evidenceFor,
   persistGraphResumeBoundary,
   providerFor,
-} from './__fixtures__/persistentGraphResumeTestSupport';
+} from './testSupport/persistentGraphResumeTestSupport';
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),

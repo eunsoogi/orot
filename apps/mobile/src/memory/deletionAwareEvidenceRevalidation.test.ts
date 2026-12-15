@@ -16,7 +16,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
-import { createDeletionResume } from './__fixtures__/deletionAwareEvidenceTestSupport';
+import { createDeletionResume } from './testSupport/deletionAwareEvidenceTestSupport';
 
 describe('deleted evidence checkpoint revalidation', () => {
   it('connects live references, deletion tombstones, and a reopened database to runtime resume', async () => {

@@ -25,13 +25,13 @@ import {
 } from '../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-import { createPersistentDeletionWorkflow } from './__fixtures__/deletionAwareEvidenceTestSupport';
+import { createPersistentDeletionWorkflow } from './testSupport/deletionAwareEvidenceTestSupport';
 import {
   evidenceFor,
   persistGraphResumeBoundary,
   providerFor,
   removePersistedSourceThroughApplicationPath,
-} from './__fixtures__/persistentGraphResumeTestSupport';
+} from './testSupport/persistentGraphResumeTestSupport';
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
