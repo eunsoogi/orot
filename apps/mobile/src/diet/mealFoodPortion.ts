@@ -171,12 +171,20 @@ export function selectMealFoodAmount(
   people: number | null,
   edited: boolean,
 ): MealMenuItem | null {
-  const recalculate = edited || (item.sharePeople === null && people !== null);
+  const selected = unit !== (item.enteredQuantity?.unit ?? 'servings');
+  // Choosing another unit from an exact physical amount deliberately applies
+  // the current same-dimension serving basis. Merely reopening preserves the old tuple.
+  const rebaseMeasured =
+    selected &&
+    item.enteredQuantity !== undefined &&
+    item.enteredQuantity.unit !== 'servings' &&
+    item.enteredQuantity.unit === item.servingUnit;
+  const recalculate =
+    edited || rebaseMeasured || (item.sharePeople === null && people !== null);
   const next = recalculate
     ? calculateMealFoodAmount(item, draft, people)
     : item;
   if (!next) return null;
-  const selected = unit !== (item.enteredQuantity?.unit ?? 'servings');
   if (!edited && !selected) return { ...item, ...next };
   const value = quantityInUnit(item, draft, unit);
   if (value === null) return null;

@@ -11,7 +11,7 @@ export function mealCardMenuAccessibilityLabel(item: MealMenuItem) {
     item.nameSource === 'ai'
       ? t('diet.menu.aiItem', { name: item.name })
       : item.name,
-    mealFoodPortionLabel(item),
+    mealFoodPortionLabel(item, true),
   ].join(', ');
 }
 

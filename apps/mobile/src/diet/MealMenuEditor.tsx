@@ -110,7 +110,7 @@ export function MealMenuEditor({
                       accessibilityState={{ disabled }}
                       accessibilityLabel={t('diet.food.editPortionLabel', {
                         name: item.name,
-                        portion: mealFoodPortionLabel(item),
+                        portion: mealFoodPortionLabel(item, true),
                         energy: mealFoodEnergyLabel(item, true),
                       })}
                       disabled={disabled}
