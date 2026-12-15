@@ -176,6 +176,7 @@ export function localOnlyHealthSummaryTask(
                 properties,
                 owns,
                 legacy ? ownsDocument : undefined,
+                legacy,
               );
             },
             scopedFinalPartition(input: TaskResponderInput) {

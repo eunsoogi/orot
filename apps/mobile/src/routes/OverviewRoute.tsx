@@ -1,4 +1,4 @@
-import { useContext, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import {
   OverviewVisitArtifactBoundary,
   useOverviewOwnedTemplates,
@@ -6,13 +6,12 @@ import {
 import { OverviewPreparedVisits } from './OverviewPreparedVisits';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
+import { useOverviewPageStyle } from './overview/useOverviewPageStyle';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
 import { OverviewMetrics } from './overview/OverviewMetrics';
@@ -66,9 +65,7 @@ function OverviewRouteBody({
   healthSummaryWidget,
 }: OverviewRouteProps) {
   const owned = useOverviewOwnedTemplates();
-  const rootLayout = useContext(NavigationRootLayoutContext);
-  const { width } = useWindowDimensions();
-  const wide = rootLayout.placement === 'right' || width >= 630;
+  const pageStyle = useOverviewPageStyle();
   const visit = (
     <OverviewNextVisitCard
       appointment={appointment}
@@ -89,7 +86,7 @@ function OverviewRouteBody({
 
   return (
     <ChartTooltipHost
-      style={[styles.container, wide && styles.wide]}
+      style={[styles.container, pageStyle]}
       testID="overview-screen"
     >
       <PageHeading style={styles.accessibleTitle} testID="overview-title">
@@ -127,13 +124,9 @@ const styles = StyleSheet.create({
   container: {
     // Let the shared ScrollView measure long Dynamic Type content past its viewport.
     gap: appSpacing.xxl,
-    ...pageHeadingStyles.inset,
     // The measured floating profile already reserves the start of this page.
     paddingTop: appSpacing.none,
-    // The route scroller supplies the only end gutter before the composer.
-    backgroundColor: appColors.background,
   },
-  wide: { paddingHorizontal: appSpacing.lg + appSpacing.sm },
   accessibleTitle: {
     position: 'absolute',
     width: 1,

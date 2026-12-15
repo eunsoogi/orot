@@ -7,8 +7,7 @@ import {
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { readHealthContextGeneration } from '../healthEvidence/healthContext/generation';
-import { prepareDailyReportGeneration } from '../healthEvidence/healthContext/dailyReportGenerationPreparation';
-import { createSymptomSummaryStorage } from './symptomSummaryStorage';
+import { ensureDailyReportSchema } from './dailyReportSchema';
 import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
 import {
   retainedDailyReportRecords,
@@ -35,24 +34,6 @@ export type {
   DailyReportLineage,
   DailyReportSave,
 } from './dailyReportStorageTypes';
-const dailyReportSchemaReady = new WeakMap<SqlDatabase, Promise<void>>();
-
-/** Share only schema preparation for the exact open connection. A failed
- * preparation can retry; report data, source proof and authorization never reuse it. */
-function ensureDailyReportSchema(database: SqlDatabase): Promise<void> {
-  const existing = dailyReportSchemaReady.get(database);
-  if (existing) return existing;
-  const ready: Promise<void> = (async () => {
-    await createSymptomSummaryStorage(database).prepareRetentionGuards();
-    await prepareDailyReportGeneration(database);
-  })().catch(error => {
-    if (dailyReportSchemaReady.get(database) === ready)
-      dailyReportSchemaReady.delete(database);
-    throw error;
-  });
-  dailyReportSchemaReady.set(database, ready);
-  return ready;
-}
 
 /** The same encrypted summary database serializes both entry points and all revision changes. */
 export function createDailyReportStorage(
@@ -246,5 +227,12 @@ export function createDailyReportStorage(
       guard.dispose();
     }
   }
-  return { lookup, save };
+  /** Fence a committed run whose sources a caller proved changed after the
+   * commit, through the same ancestry fence as a replaced run. A later
+   * lookup reads it as stale and shows no report body. */
+  async function invalidate(runId: string) {
+    await ensure();
+    await invalidateDailyReportRun(database, runId);
+  }
+  return { lookup, save, invalidate };
 }

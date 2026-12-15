@@ -55,6 +55,19 @@ export function createReviewedVisitQuestionRecord(input: {
     )?.healthContextSource;
     return source ? [source] : [];
   });
+  // A photo or meal keeps its saved label even after the source is deleted.
+  const conversationSources = input.question.citations
+    .flatMap(citation => {
+      const source = input.metadataByCitation.get(
+        visitQuestionCitationKey(citation),
+      )?.conversationSource;
+      return source ? [source] : [];
+    })
+    .filter(
+      (source, index, all) =>
+        all.findIndex(c => c.kind === source.kind && c.id === source.id) ===
+        index,
+    );
   const generatedArtifactSources = [
     ...input.question.citations,
     ...(input.question.generatedArtifactContext ?? []),
@@ -97,6 +110,7 @@ export function createReviewedVisitQuestionRecord(input: {
     evidenceSpanIds,
     ...(healthContextSources.length ? { healthContextSources } : {}),
     ...(generatedArtifactSources.length ? { generatedArtifactSources } : {}),
+    ...(conversationSources.length ? { conversationSources } : {}),
     appointmentId: input.appointmentId,
     position: input.position,
   });

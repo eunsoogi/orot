@@ -7,7 +7,7 @@ import { generatedMaterialTitles } from './generatedMaterialTitles';
 export const overviewKo = {
   ...overviewBloodPressureKo,
   ...overviewMetricStatesKo,
-  'healthPatterns.title': '건강 패턴 찾기',
+  'healthPatterns.title': generatedMaterialTitles.health_pattern,
   'healthPatterns.metric.asleep': '수면 시간',
   'healthPatterns.metric.deepSleep': '깊은 수면 시간',
   'healthPatterns.metric.remSleep': '렘 수면 시간',
@@ -84,11 +84,11 @@ export const overviewKo = {
   'healthPatterns.comparison.earlier':
     '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
   'healthPatterns.comparison.timingGroups':
-    '이른 그룹 {low} ({lowCount}쌍) · 늦은 그룹 {high} ({highCount}쌍)',
+    '이른 그룹 {low} ({lowCount}쌍), 늦은 그룹 {high} ({highCount}쌍)',
   'healthPatterns.comparison.amountGroups':
-    '낮은 그룹 {low} ({lowCount}쌍) · 높은 그룹 {high} ({highCount}쌍)',
+    '낮은 그룹 {low} ({lowCount}쌍), 높은 그룹 {high} ({highCount}쌍)',
   'healthPatterns.comparison.weekpartGroups':
-    '평일 평균 {low} ({lowCount}일) · 주말 평균 {high} ({highCount}일)',
+    '평일 평균 {low} ({lowCount}일), 주말 평균 {high} ({highCount}일)',
   'healthPatterns.comparison.weekpartHigher':
     '주말 평균이 평일보다 {diff} 높았어요.',
   'healthPatterns.comparison.weekpartLower':
@@ -186,8 +186,7 @@ export const overviewKo = {
   'overview.comparisonRowCoverage': '{count}일 기록',
   'overview.partialToday': '오늘 진행 중',
   'overview.recentChanges': '최근 달라진 점',
-  'overview.recentChangesOpenHint': '최근 변화의 비교 기간과 내용을 열어요.',
-  'overview.recentChangesPeriod': '{previous}와 {recent} 비교',
+  'overview.recentChangesOpenHint': '최근 달라진 점을 자세히 봐요.',
   'overview.recentChangesEmpty':
     '비교할 수 있는 기록에서 뚜렷한 변화가 없어요.',
   'overview.recentChangesUnavailable': '지금은 최근 변화를 확인할 수 없어요.',

@@ -15,6 +15,29 @@ export type ResolveHealthContextWindow = (
   timeZone?: string,
 ) => Promise<HealthContextWindow | null>;
 
+/** Matching the first available record and checking a later boundary must
+ * use the same stored times, including legacy symptom onset. */
+export const healthContextSources: readonly (readonly [
+  string,
+  RecordKind,
+  string,
+])[] = [
+  ['health_observations', 'health_observation', 'r.effective_at'],
+  [
+    'symptom_entries',
+    'symptom_entry',
+    "coalesce(json_extract(r.payload_json, '$.startedAt'), r.effective_at)",
+  ],
+  ['dose_events', 'dose_event', 'r.effective_at'],
+  ['medication_assertions', 'medication_assertion', 'r.effective_at'],
+  // A registration has no occurrence timestamp; ingestion establishes when it became available.
+  [
+    'medication_definitions',
+    'medication_definition',
+    'coalesce(r.effective_at, r.ingested_at)',
+  ],
+];
+
 /** Resolve imported, current data only. The fixed ingestion cutoff prevents later
  * arrivals from silently expanding a summary's admitted period between topics. */
 export async function readAvailableHealthContextWindow(
@@ -26,24 +49,8 @@ export async function readAvailableHealthContextWindow(
   if (signal?.aborted) throw new Error('Health context was cancelled.');
   TimestampSchema.parse(endAt);
   new Intl.DateTimeFormat('en', { timeZone }).format(new Date(endAt));
-  const sources: readonly [string, RecordKind, string][] = [
-    ['health_observations', 'health_observation', 'r.effective_at'],
-    [
-      'symptom_entries',
-      'symptom_entry',
-      "coalesce(json_extract(r.payload_json, '$.startedAt'), r.effective_at)",
-    ],
-    ['dose_events', 'dose_event', 'r.effective_at'],
-    ['medication_assertions', 'medication_assertion', 'r.effective_at'],
-    // A registration has no occurrence timestamp; ingestion establishes when it became available.
-    [
-      'medication_definitions',
-      'medication_definition',
-      'coalesce(r.effective_at, r.ingested_at)',
-    ],
-  ];
   const cutoff = localQueryTimestampKey(endAt);
-  const queries = sources.map(([table, kind, occurrence]) => {
+  const queries = healthContextSources.map(([table, kind, occurrence]) => {
     const key = localQueryTimestampKeyExpression(occurrence);
     return `SELECT ${occurrence} AS occurred, ${key} AS time_key FROM ${table} r
       WHERE ${occurrence} IS NOT NULL AND ${key} ${kind === 'medication_definition' ? '<=' : '<'} ?
@@ -55,7 +62,7 @@ export async function readAvailableHealthContextWindow(
     // global minimum is then among at most five rows, not all imported samples.
     // This is an exact minimum reduction, never a record/history result cap.
     `SELECT occurred FROM (${queries.map(query => `SELECT * FROM (${query} ORDER BY time_key LIMIT 1)`).join(' UNION ALL ')}) ORDER BY time_key LIMIT 1`,
-    sources.flatMap(() => [cutoff, cutoff]),
+    healthContextSources.flatMap(() => [cutoff, cutoff]),
   );
   if (signal?.aborted) throw new Error('Health context was cancelled.');
   if (!result.rows.length) return null;

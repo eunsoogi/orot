@@ -2,14 +2,19 @@ import type { SqlExecutor } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { removedDerivedResults } from '../removedDerivedResults';
 
-async function fixture({ summaryExists = true } = {}) {
+async function fixture({
+  summaryExists = true,
+  artifactExists = true,
+  exact = false,
+} = {}) {
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     if (summaryExists)
       await database.execute('CREATE TABLE symptom_summary_runs (id TEXT)');
-    await database.execute(
-      'CREATE TABLE conversation_deleted_artifacts (id TEXT)',
-    );
+    if (artifactExists)
+      await database.execute(
+        'CREATE TABLE conversation_deleted_artifacts (id TEXT)',
+      );
   } catch (error) {
     close();
     throw error;
@@ -39,7 +44,7 @@ async function fixture({ summaryExists = true } = {}) {
           return tx.execute(query, params);
         },
       };
-      const scope = removedDerivedResults(traced);
+      const scope = removedDerivedResults(traced, exact ? 'exact' : undefined);
       await scope.beforeWrite();
       await mutate(tx);
       await scope.collect();
@@ -154,6 +159,51 @@ test('an unreadable before snapshot remains unknown instead of passing as empty'
       }),
     ).resolves.toEqual({ summaries: undefined, artifacts: undefined });
     expect(f.counts.artifacts).toBe(0);
+  } finally {
+    f.close();
+  }
+});
+
+test('exact withdrawal keeps a missing Summary before-snapshot unknown without losing a known artifact', async () => {
+  const f = await fixture({ summaryExists: false, exact: true });
+  try {
+    await expect(
+      f.commit(async tx => {
+        await tx.execute('CREATE TABLE symptom_summary_runs (id TEXT)');
+        await tx.execute("INSERT INTO symptom_summary_runs VALUES ('added')");
+        await tx.execute(
+          "INSERT INTO conversation_deleted_artifacts VALUES ('removed')",
+        );
+      }),
+    ).resolves.toEqual({
+      summaries: undefined,
+      artifacts: new Set(['removed']),
+    });
+  } finally {
+    f.close();
+  }
+});
+
+test('exact withdrawal keeps a newly installed artifact journal unknown without losing a proved Summary removal', async () => {
+  const f = await fixture({ artifactExists: false, exact: true });
+  try {
+    await f.database.execute(
+      "INSERT INTO symptom_summary_runs VALUES ('removed')",
+    );
+    await expect(
+      f.commit(async tx => {
+        await tx.execute("DELETE FROM symptom_summary_runs WHERE id='removed'");
+        await tx.execute(
+          'CREATE TABLE conversation_deleted_artifacts (id TEXT)',
+        );
+        await tx.execute(
+          "INSERT INTO conversation_deleted_artifacts VALUES ('unknown-before')",
+        );
+      }),
+    ).resolves.toEqual({
+      summaries: new Set(['removed']),
+      artifacts: undefined,
+    });
   } finally {
     f.close();
   }

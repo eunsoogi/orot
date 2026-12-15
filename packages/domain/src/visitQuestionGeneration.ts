@@ -39,6 +39,9 @@ export const VisitQuestionGenerationSchema = z.strictObject({
       }),
     )
     .max(6),
+  /** Optional and additive: app-written lines about Conversation photos or
+   * meals that the run could not use. Shown as saved, never sent to a model. */
+  notices: z.array(z.string().trim().min(1).max(400)).max(4).optional(),
 });
 export type VisitQuestionGeneration = z.infer<typeof VisitQuestionGenerationSchema>;
 export type VisitQuestionCaveat = z.infer<typeof VisitQuestionCaveatSchema>;

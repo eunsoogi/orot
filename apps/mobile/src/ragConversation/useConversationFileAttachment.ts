@@ -1,8 +1,8 @@
+import { ownsAttachment } from './conversationAttachmentRoute';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { CONVERSATION_API_DOCUMENT_MAX_BYTES } from '../providers/apiKey/apiKeyDocumentMedia';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import {
   conversationFileErrorCode,
   hasConversationFilePicker,
@@ -64,26 +64,28 @@ export function useConversationFileAttachment(input: {
   const entryRef = useRef(isEntryCurrent);
   entryRef.current = isEntryCurrent;
 
-  const isCurrent = useCallback(() => {
-    const snapshot = store.getSnapshot();
-    const session = snapshot.sessions.find(item => item.id === id);
-    return Boolean(
-      mounted.current &&
-      enabled &&
-      snapshot.activeId === id &&
-      session &&
-      (Boolean(sendControllerRef.current) ||
-        (!session.busy && !session.preparingSend)) &&
-      !session.restoreFailed &&
-      !session.quarantined &&
-      !store.directPhotoDrafts.paused() &&
-      !store.directPhotoDrafts.read(id) &&
-      store.photoDrafts.get(id).status === 'empty' &&
-      (entryRef.current?.() ?? true),
-    );
-  }, [store, id, enabled]);
+  const isCurrent = useCallback(
+    (purpose?: 'display') => {
+      const snapshot = store.getSnapshot();
+      const session = snapshot.sessions.find(item => item.id === id);
+      return Boolean(
+        mounted.current &&
+        enabled &&
+        snapshot.activeId === id &&
+        session &&
+        (Boolean(sendControllerRef.current) ||
+          (!session.busy && !session.preparingSend)) &&
+        !session.restoreFailed &&
+        !session.quarantined &&
+        !store.directPhotoDrafts.read(id) &&
+        store.photoDrafts.get(id).status === 'empty' &&
+        ownsAttachment(store.directPhotoDrafts, entryRef.current, purpose),
+      );
+    },
+    [store, id, enabled],
+  );
 
-  const clear = useCallback(() => {
+  const resetSelection = useCallback(() => {
     tokenRef.current += 1;
     sendControllerRef.current?.abort();
     sendControllerRef.current = null;
@@ -91,24 +93,28 @@ export function useConversationFileAttachment(input: {
     setSending(false);
     setSelected(null);
     setError(undefined);
+  }, []);
+  const clear = useCallback(() => {
+    resetSelection();
     invalidateConversationFileDraft(draftKey).catch(() => {});
-  }, [draftKey]);
+  }, [draftKey, resetSelection]);
 
   useLayoutEffect(() => {
     mounted.current = true;
     const observe = () => {
-      if (!isCurrent()) clear();
+      if (!isCurrent('display')) clear();
     };
     const stops = [
       store.subscribe(observe),
       store.photoDrafts.subscribe(observe),
-      store.directPhotoDrafts.interrupt(clear),
+      store.directPhotoDrafts.interrupt(clear, () => {
+        ++tokenRef.current;
+        setPicking(false);
+        sendControllerRef.current?.abort();
+      }),
       subscribeLocalDataClear(clear),
       subscribeRoot?.(visible => {
         if (!visible) clear();
-      }),
-      conversationExecutionNative()?.subscribe(event => {
-        if (event.kind === 'protectedData' && !event.available) clear();
       }),
     ];
     return () => {
@@ -147,17 +153,11 @@ export function useConversationFileAttachment(input: {
 
   const remove = useCallback(() => {
     const current = selected;
-    tokenRef.current += 1;
-    sendControllerRef.current?.abort();
-    sendControllerRef.current = null;
-    setPicking(false);
-    setSending(false);
-    setSelected(null);
-    setError(undefined);
+    resetSelection();
     if (current) {
       removeConversationFile(draftKey, current.id).catch(() => {});
     }
-  }, [draftKey, selected]);
+  }, [draftKey, selected, resetSelection]);
 
   const selectedLabel = selected
     ? `${

@@ -1,10 +1,11 @@
 import { appDataReads } from './appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { healthNumericToolSchema } from '../healthEvidence/healthContext/numericRequest';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 
 // Keep the wire hint consistent with TimestampSchema without changing admission.
 const visitTimestampHint =
-  'Use a full ISO timestamp with Z or a colon-separated offset (for example, 2026-01-01T00:00:00+09:00). Do not send a date alone or an offset like +0900.';
+  'Use full ISO instants with Z or ±HH:MM (e.g. +09:00, not +0900 or dates alone), and an IANA zone like Asia/Seoul, not an offset.';
 
 export type HealthContextToolDefinition = Pick<
   EvidenceSearchTool,
@@ -62,35 +63,23 @@ export function healthContextToolDefinition(
           maxItems: 5,
           items: { type: 'string', enum: [...HEALTH_CONTEXT_TOPICS] },
         },
+        numeric: healthNumericToolSchema(),
         detail: { type: 'string', enum: ['summary', 'weekly', 'daily'] },
         ...{
           window: {
             type: 'object',
             description:
-              'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days.' +
+              (feature === 'visit'
+                ? 'Period [fromInclusive,toExclusive). Omit days. ' +
+                  visitTimestampHint
+                : 'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days.') +
               (feature === 'rag'
                 ? ' Optional doseHistory { medicationName?: exact name, page: zero-based integer, pageSize: 1-20 } is medications-only.'
                 : ''),
             properties: {
-              fromInclusive: {
-                type: 'string',
-                ...(feature === 'visit' && {
-                  description: 'Inclusive start. ' + visitTimestampHint,
-                }),
-              },
-              toExclusive: {
-                type: 'string',
-                ...(feature === 'visit' && {
-                  description: 'Exclusive end. ' + visitTimestampHint,
-                }),
-              },
-              timeZone: {
-                type: 'string',
-                ...(feature === 'visit' && {
-                  description:
-                    'Use the IANA time-zone name for the requested calendar, such as Asia/Seoul, not an offset.',
-                }),
-              },
+              fromInclusive: { type: 'string' },
+              toExclusive: { type: 'string' },
+              timeZone: { type: 'string' },
               ...(feature === 'rag'
                 ? {
                     doseHistory: {

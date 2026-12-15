@@ -26,6 +26,7 @@ export function useConversationModelConfirmation({
   currentPendingOption,
   confirmationOption,
   searchChoices,
+  mealRecords,
   saving,
   setSaving,
   setSaveError,
@@ -44,6 +45,7 @@ export function useConversationModelConfirmation({
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
   searchChoices: SettingsSearchChoices;
+  mealRecords: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -68,6 +70,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
+      mealRecords,
       selectedFile.enabled,
     ]),
     selectionStore,
@@ -108,15 +111,12 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewedPhoto, reviewedSelectedFile) =>
-          saveConsent(
-            currentPendingOption,
-            search,
-            isCurrent,
-            reviewedPhoto,
-            reviewedSelectedFile,
-          ),
-        unifiedReview ? selectedFile.enabled : undefined,
+        (isCurrent, reviewed) =>
+          saveConsent(currentPendingOption, search, isCurrent, reviewed),
+        {
+          mealRecords: unifiedReview && remote && mealRecords,
+          selectedFile: unifiedReview ? selectedFile.enabled : undefined,
+        },
       );
       if (!saved) return;
       // Both the regular and joint review paths have now committed the pair.

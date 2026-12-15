@@ -16,12 +16,10 @@ import {
   type ReportModelAnalysis,
 } from './dailyReportModelAnalysis';
 import {
+  type ConsentDecision,
+  type ExecutionConsentPort,
   guardProviderAuthorization,
   isExecutionConsentCurrent,
-} from '@orot/agent-runtime';
-import type {
-  ConsentDecision,
-  ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
@@ -42,6 +40,8 @@ export async function selectDailyReportFacts(input: {
   allowAnalysis?: boolean;
   reportContext?: ReportModelContext;
   includesSystemCalendar?: boolean;
+  includesMeals?: boolean;
+  supplementCurrent?: () => boolean;
   signal: AbortSignal;
   timeoutMs: number | null;
   deadlineContext: DailyReportDeadlineContext;
@@ -104,13 +104,14 @@ export async function selectDailyReportFacts(input: {
   const outbound = dailyReportConsentRequest(
     input.selected,
     input.runId,
-    input.includesSystemCalendar === true,
+    input,
     request,
     controller.signal,
   );
   const consentCurrent = () =>
-    !input.selected.remoteProcessing ||
-    isExecutionConsentCurrent(input.consent, outbound);
+    input.supplementCurrent?.() !== false &&
+    (!input.selected.remoteProcessing ||
+      isExecutionConsentCurrent(input.consent, outbound));
   try {
     // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();

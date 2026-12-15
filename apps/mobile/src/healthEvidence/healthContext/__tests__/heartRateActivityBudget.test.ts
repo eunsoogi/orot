@@ -96,36 +96,37 @@ test.each(['summary', 'weekly', 'daily'] as const)(
     expect(jsonByteLength(result)).toBeLessThanOrEqual(request.maxPayloadBytes);
     expect(result.items.length).toBeLessThanOrEqual(request.resultLimit);
     expect(JSON.stringify(result)).not.toContain('private-synthetic-sensor');
+    expect(result.items).toHaveLength(1);
+    const content = JSON.parse(
+      result.items[0]!.content.slice('health_context: '.length),
+    ) as ReturnType<typeof projectHealthContext>;
+    const expected = (samples: number) => [
+      {
+        context: 'no_recorded_workout_overlap',
+        samples,
+        minimum: 110,
+        maximum: 110,
+      },
+      { context: 'unknown', samples, minimum: 70, maximum: 70 },
+      { context: 'workout_overlap', samples, minimum: 150, maximum: 150 },
+    ];
+    expect(content.quantities[0]?.activityContext).toEqual(expected(90));
     if (detail === 'daily') {
-      expect(result.items).toHaveLength(0);
-      expect(result.coverage[0]?.gaps).toContain(
-        'period_detail_exceeds_payload_limit_choose_fewer_topics_or_summary',
-      );
-    } else {
-      expect(result.items).toHaveLength(1);
-      const content = JSON.parse(
-        result.items[0]!.content.slice('health_context: '.length),
-      ) as ReturnType<typeof projectHealthContext>;
-      const expected = (samples: number) => [
-        {
-          context: 'no_recorded_workout_overlap',
-          samples,
-          minimum: 110,
-          maximum: 110,
-        },
-        { context: 'unknown', samples, minimum: 70, maximum: 70 },
-        { context: 'workout_overlap', samples, minimum: 150, maximum: 150 },
-      ];
-      expect(content.quantities[0]?.activityContext).toEqual(expected(90));
-      if (detail === 'weekly')
-        expect(
-          content.quantities[0]?.weeks?.map(week => week.activityContext),
-        ).toEqual(
-          Array.from({ length: 13 }, (_, index) =>
-            expected(index === 12 ? 6 : 7),
-          ),
-        );
+      expect(content.detailRowsOmitted).toMatchObject({
+        requested: 'daily',
+        next: 'Request a narrower period for detail rows.',
+      });
+      expect(content.quantities[0]?.days).toBeUndefined();
+      expect(content.quantities[0]?.recordedDays).toBe(90);
     }
+    if (detail === 'weekly')
+      expect(
+        content.quantities[0]?.weeks?.map(week => week.activityContext),
+      ).toEqual(
+        Array.from({ length: 13 }, (_, index) =>
+          expected(index === 12 ? 6 : 7),
+        ),
+      );
   },
 );
 
@@ -153,23 +154,22 @@ test.each([
   },
 );
 
-test('returns requested daily strata above the old feature cap when the caller permits the full envelope', async () => {
+test('keeps every activity stratum in a narrowed daily result and revalidates its original scope', async () => {
   const f = fixture();
+  const narrow = { ...window, toExclusive: '2026-01-15T00:00:00Z' };
   const result = await f.tool.search({
     ...request,
-    maxPayloadBytes: 65536,
-    input: { ...request.input, detail: 'daily' },
+    input: { ...request.input, window: narrow, detail: 'daily' },
   });
   if ('status' in result) throw new Error('Expected period evidence');
   expect(result.items).toHaveLength(1);
-  expect(jsonByteLength(result)).toBeGreaterThan(20480);
-  expect(jsonByteLength(result)).toBeLessThanOrEqual(65536);
+  expect(jsonByteLength(result)).toBeLessThanOrEqual(request.maxPayloadBytes);
   expect(result.coverage[0]?.gaps).toEqual([]);
   expect(result.coverage[0]?.truncated).toBe(false);
   const content = JSON.parse(
     result.items[0]!.content.slice('health_context: '.length),
   );
-  expect(content.quantities[0].days).toHaveLength(90);
+  expect(content.quantities[0].days).toHaveLength(14);
   for (const day of content.quantities[0].days) {
     expect(day.activityContext).toHaveLength(3);
     expect(
@@ -183,7 +183,7 @@ test('returns requested daily strata above the old feature cap when the caller p
   expect(
     await f.registry.revalidateEvidence(result.items, request.signal),
   ).toBe(true);
-  const current = await f.read(window, ['measurements'], request.signal);
+  const current = await f.read(narrow, ['measurements'], request.signal);
   f.read.mockResolvedValue({
     ...current,
     deletionGeneration: current.deletionGeneration + 1,
