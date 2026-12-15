@@ -6,16 +6,20 @@ import {
 import { sameExampleReference, type MealMenuExample } from './mealMenuExamples';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 
-async function boundedExample(get: () => Promise<MealMenuExample | undefined>) {
+async function boundedExample(
+  get: (active: () => boolean) => Promise<MealMenuExample | undefined>,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let active = true;
   try {
     return await Promise.race([
-      get().catch(() => undefined),
+      get(() => active).catch(() => undefined),
       new Promise<undefined>(resolve => {
         timer = setTimeout(resolve, 3000);
       }),
     ]);
   } finally {
+    active = false;
     clearTimeout(timer);
   }
 }
@@ -30,30 +34,32 @@ export async function completeMealMenuReply(
   current: () => boolean,
   now: () => string,
 ) {
+  const { resolveCatalog } = input;
   const parsed = parseMealMenuRecognitionReply(text);
   const names = parsed.status === 'names' ? parsed.names : [];
   const hints = parsed.status === 'names' ? parsed.catalogHints : undefined;
   const catalog = names.length
-    ? await input.resolveCatalog?.(names, current, hints).catch(() => undefined)
+    ? await resolveCatalog?.(names, current, hints).catch(() => undefined)
     : undefined;
   const complete = input.store.complete.bind(input.store, meal.meal.id);
   const fallback = names.length ? { names, catalog } : undefined;
   if (
     current() &&
-    input.resolveCatalog &&
+    resolveCatalog &&
     input.store.example &&
     (names.length === 1 ||
       (parsed.status === 'not_found' && text.trim() === '없음'))
   ) {
-    const evidence = await boundedExample(() =>
-      input.store.example!(meal, current),
+    const example = input.store.example.bind(input.store);
+    const evidence = await boundedExample(active =>
+      example(meal, () => active() && current(), resolveCatalog),
     );
     if (evidence && current()) {
       const query = names[0] ?? evidence.name;
       const candidate = (
-        await input
-          .resolveCatalog([query], current, hints, evidence.reference)
-          .catch(() => undefined)
+        await resolveCatalog([query], current, hints, evidence.reference).catch(
+          () => undefined,
+        )
       )?.get(menuNameKey(query));
       if (
         candidate &&

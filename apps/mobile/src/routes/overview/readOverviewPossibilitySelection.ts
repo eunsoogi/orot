@@ -39,15 +39,15 @@ export async function readOverviewPossibilitySelection({
     !admission.isCurrentDatabase(database)
   )
     throw new Error('Report database owner is unavailable.');
-  // Unstamped display can select and decode the global winner once under
-  // the exact existing display owner. Never reuse an unprotected locator result.
-  if (!stamp && admission.overviewContinuity)
+  // Rank and decode under the exact existing display owner, including the
+  // stamped path. Never reuse a locator result from another transaction.
+  if (admission.overviewContinuity)
     return readLatestOwnedPossibility(
       database,
       activeLease,
       signal,
       admission,
-      undefined,
+      stamp,
       observeExactOriginal,
       'overview',
       {
