@@ -5,7 +5,7 @@ import { MEAL_LIMITS } from '@orot/domain';
  * no meal time, slot, party size, existing menu, health record or earlier
  * conversation is ever added (privacy boundary of the meal menu lookup). It asks for
  * food names only; calories, nutrients, amounts and judgments are neither requested
- * nor stored.
+ * nor stored from the model. Reference nutrition is looked up locally afterward.
  */
 export const MEAL_MENU_RECOGNITION_PROMPT = [
   '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',

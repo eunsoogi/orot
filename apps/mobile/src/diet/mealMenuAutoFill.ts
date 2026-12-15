@@ -1,4 +1,4 @@
-import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
+import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { manualMenuItem } from './mealEdits';
 import { menuNameKey } from './mealMenuRecognitionResponse';
 
@@ -13,15 +13,17 @@ export interface MealMenuAutoFill {
 /**
  * Puts names found by the AI straight into the meal (no suggestion step). Existing
  * items are never renamed, reordered or removed: only names the meal does not have yet
- * (ignoring spacing and letter case) are appended, as `nameSource: 'ai'` with unknown
- * nutrition, until the 12-item limit. So a repeated lookup cannot overwrite what the
- * person typed or corrected. Renaming an AI item later makes it `manual`
+ * (ignoring spacing and letter case) are appended with AI name provenance, until the
+ * 12-item limit. A verified catalog snapshot supplies the reference serving.
+ * Repeated lookup cannot overwrite what the person typed or corrected.
+ * Renaming an AI item later makes it `manual`
  * (`renameMenuItem`). The meal is returned unchanged when nothing new was added.
  */
 export function fillRecognizedMenu(
   meal: MealEntry,
   names: readonly string[],
   now: string,
+  catalog?: ReadonlyMap<string, MealMenuItem>,
 ): MealMenuAutoFill {
   const known = new Set(meal.menuItems.map(item => menuNameKey(item.name)));
   const items = [...meal.menuItems];
@@ -37,7 +39,11 @@ export function fillRecognizedMenu(
       overflow += 1;
       continue;
     }
-    items.push({ ...manualMenuItem(name), nameSource: 'ai' });
+    items.push({
+      ...(catalog?.get(key) ?? manualMenuItem(name)),
+      name,
+      nameSource: 'ai',
+    });
     added.push(name);
   }
   return {

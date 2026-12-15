@@ -1,4 +1,4 @@
-import type { MealMenuRecognition } from '@orot/domain';
+import type { MealMenuItem, MealMenuRecognition } from '@orot/domain';
 import {
   clearInterruptedMealMenuRecognitions,
   MealNotFoundError,
@@ -31,11 +31,15 @@ export interface MealMenuRecognitionStore {
     reason: MealMenuRecognitionFailure,
     now: string,
   ): Promise<void>;
-  /** Adds new names in the same transaction that marks the lookup complete. */
+  /** Adds new names and any local catalog snapshots in the completion transaction. */
   complete(
     mealId: string,
     names: readonly string[],
     now: string,
+    input?: {
+      readonly catalog?: ReadonlyMap<string, MealMenuItem>;
+      readonly current: () => boolean;
+    },
   ): Promise<MealMenuAutoFill | null>;
   recoverInterrupted(): Promise<void>;
 }
@@ -47,6 +51,7 @@ const ignoreMissing = (error: unknown) => {
 export function createMealMenuRecognitionStore(
   openDatabase: () => Promise<SqlDatabase>,
 ): MealMenuRecognitionStore {
+  const retired = new Error('Meal recognition was retired.');
   const setState = async (mealId: string, state: MealMenuRecognition | null) =>
     setMealMenuRecognition(await openDatabase(), mealId, state);
   return {
@@ -72,21 +77,34 @@ export function createMealMenuRecognitionStore(
         reason,
       }).catch(ignoreMissing);
     },
-    async complete(mealId, names, now) {
+    async complete(mealId, names, now, input) {
       const database = await openDatabase();
       let result: MealMenuAutoFill | null = null;
-      await database.transaction(async tx => {
-        // Read inside the write so edits saved during the lookup are kept as they are.
-        const stored = await readMeal(tx, mealId);
-        if (!stored) return;
-        const fill = fillRecognizedMenu(stored.meal, names, now);
-        if (fill.added.length) await updateMeal(tx, fill.meal);
-        await setMealMenuRecognition(tx, mealId, {
-          status: 'complete',
-          finishedAt: now,
+      await database
+        .transaction(async tx => {
+          // Read inside the write so edits saved during the lookup are kept as they are.
+          const stored = await readMeal(tx, mealId);
+          if (!stored || input?.current() === false) return;
+          const fill = fillRecognizedMenu(
+            stored.meal,
+            names,
+            now,
+            input?.catalog,
+          );
+          if (fill.added.length) await updateMeal(tx, fill.meal);
+          // The local read can outlast consent or the selected model. Roll back
+          // both the menu and lookup status if that authority retires mid-write.
+          if (input?.current() === false) throw retired;
+          await setMealMenuRecognition(tx, mealId, {
+            status: 'complete',
+            finishedAt: now,
+          });
+          if (input?.current() === false) throw retired;
+          result = fill;
+        })
+        .catch(error => {
+          if (error !== retired) throw error;
         });
-        result = fill;
-      });
       return result;
     },
     async recoverInterrupted() {

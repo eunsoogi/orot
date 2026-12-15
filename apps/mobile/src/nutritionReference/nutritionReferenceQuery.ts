@@ -172,11 +172,25 @@ export function buildNutritionReferenceSearch(
     indexMode: NutritionReferenceIndexMode;
     kind?: NutritionReferenceKind;
     limit?: number;
+    exactUnbranded?: true;
   },
 ): NutritionReferenceQuery | null {
   const query = foodSearchName(input);
   if (!query) return null;
   const limit = options.limit ?? NUTRITION_REFERENCE_RESULT_LIMIT;
+  // Photo recognition must never rank a partial name or a branded product as an exact dish.
+  if (options.exactUnbranded) {
+    const kind =
+      options.kind === undefined
+        ? []
+        : [NUTRITION_REFERENCE_KINDS[options.kind]];
+    return {
+      sql: `${NUTRITION_REFERENCE_SELECT}, 0 AS tier FROM food f${LABEL_JOINS}
+WHERE f.search_name = ? AND f.manufacturer_id IS NULL${kind.length ? ' AND f.kind = ?' : ''}
+ORDER BY f.id LIMIT ?`,
+      parameters: [query, ...kind, limit],
+    };
+  }
   const cafe = cafeCandidates(query, options, limit);
   if (cafe) return cafe;
   const kindSql = options.kind === undefined ? '' : ' AND f.kind = ?';
