@@ -13,7 +13,7 @@ import {
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { derivedInspectionCheckpointKey } from '../automaticHealthMetadataKeys';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 const features = ['restingHeartRate', 'walkingHeartRateAverage'] as const;

@@ -17,7 +17,7 @@ import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';

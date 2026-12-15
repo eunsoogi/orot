@@ -2,7 +2,7 @@ import { configureHealthKitAutoSync } from '../autoSyncSettings';
 import { runHealthKitAutoSync } from '../autoSync';
 import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { page } from '../sleep/sleepImporterFixtures';
+import { page } from '../sleep/testSupport/sleepImporterFixtures';
 import type { HealthKitSampleChangesResult } from '../types';
 
 /** A selection saved during launch sync must get its own pass over all newly opted-in types. */

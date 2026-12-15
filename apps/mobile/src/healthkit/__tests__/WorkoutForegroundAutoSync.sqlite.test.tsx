@@ -15,7 +15,7 @@ import {
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { commonObservationFeatures } from '../commonObservations/types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 const cases = (['Records', 'Overview'] as const).flatMap(surface =>

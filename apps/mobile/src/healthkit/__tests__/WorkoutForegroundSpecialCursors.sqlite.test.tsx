@@ -13,7 +13,7 @@ import {
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { BLOOD_PRESSURE_CHECKPOINT_KEY } from '../bloodPressure/importChanges';
 import { SLEEP_SAMPLE_CHECKPOINT_KEY } from '../sleep/importer';
 import { DOSE_EVENT_CHECKPOINT_KEY } from '../medications/syncTypes';

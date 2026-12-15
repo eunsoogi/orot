@@ -6,7 +6,7 @@ import {
   healthKit,
   observedAt,
   page,
-} from '../commonObservations/testSyncSupport';
+} from '../commonObservations/testSupport/sync';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { syncHealthKitBloodPressure } from '../bloodPressure/sync';
 

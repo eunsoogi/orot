@@ -17,7 +17,7 @@ import {
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
