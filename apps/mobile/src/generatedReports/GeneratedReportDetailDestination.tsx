@@ -201,7 +201,8 @@ export function GeneratedReportDetailDestination({
     visible,
     current: isCurrent,
     presented: isCurrent,
-    routeCurrent: () => !retired.current && canActForCurrentRender(),
+    routeCurrent: () =>
+      canActForCurrentRender() && selectedOwner.current?.() !== false,
     onDeleted,
   });
   if (!visible && !sourceTrip.current) return null;
