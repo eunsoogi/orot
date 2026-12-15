@@ -66,7 +66,9 @@ export function createLongEncounterReview(
       const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
-      if (remote === 'unsupported') return { status: 'transcript-too-long' };
+      // Every selectable conversation route pages the transcript. An unknown
+      // selection is not a length problem and must not report one.
+      if (remote === 'unsupported') return { status: 'unavailable' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;
