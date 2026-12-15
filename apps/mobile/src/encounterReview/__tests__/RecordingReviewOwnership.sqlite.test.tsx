@@ -4,7 +4,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { providerSuccess } from '@orot/model-runtime';
-import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
+import { startStockSavedRecordingAnalysis } from '../testSupport/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import {
   act,
@@ -16,7 +16,7 @@ import {
 import type { ReactNode } from 'react';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
-import { harness, fixture } from '../__fixtures__/longReviewHarness';
+import { harness, fixture } from '../testSupport/longReviewHarness';
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
@@ -44,7 +44,7 @@ jest.mock('../../recording/RecordingSelectionContext', () => ({
       summary: {
         source: {
           id: (
-            require('../__fixtures__/longReviewHarness') as typeof import('../__fixtures__/longReviewHarness')
+            require('../testSupport/longReviewHarness') as typeof import('../testSupport/longReviewHarness')
           ).recordingId,
         },
         durationMs: 3000,

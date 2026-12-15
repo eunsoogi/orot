@@ -4,12 +4,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
-import { consent } from '../__fixtures__/sqliteReview';
+import { consent } from '../testSupport/sqliteReview';
 import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { EncounterReviewActions } from '../EncounterReviewActions';
 import { reviewCopy } from '../strings';

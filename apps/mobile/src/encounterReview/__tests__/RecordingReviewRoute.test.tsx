@@ -16,7 +16,7 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { encounterReviewService } from '../service';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
-import { pending } from '../__fixtures__/pending';
+import { pending } from '../testSupport/pending';
 import { reviewCopy } from '../strings';
 
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.

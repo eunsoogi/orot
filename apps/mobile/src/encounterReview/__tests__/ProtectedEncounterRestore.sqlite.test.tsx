@@ -13,7 +13,7 @@ import {
   consent,
   sourceId,
   sqliteReviewFixture,
-} from '../__fixtures__/sqliteReview';
+} from '../testSupport/sqliteReview';
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),

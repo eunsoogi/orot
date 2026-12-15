@@ -4,12 +4,12 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import { AppState } from 'react-native';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
-import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
+import { startStockSavedRecordingAnalysis } from '../testSupport/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
-import { harness, fixture } from '../__fixtures__/longReviewHarness';
+import { harness, fixture } from '../testSupport/longReviewHarness';
 import { encounterReviewService } from '../service';
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
@@ -38,7 +38,7 @@ jest.mock('../../recording/RecordingSelectionContext', () => ({
       summary: {
         source: {
           id: (
-            require('../__fixtures__/longReviewHarness') as typeof import('../__fixtures__/longReviewHarness')
+            require('../testSupport/longReviewHarness') as typeof import('../testSupport/longReviewHarness')
           ).recordingId,
         },
         durationMs: 3000,

@@ -2,7 +2,7 @@ import '../testSupport/mockSelectedProvider';
 import {
   sqliteEncounterFixture,
   sourceId,
-} from '../../agent/encounter/__fixtures__/sqliteFixture';
+} from '../../agent/encounter/testSupport/sqliteFixture';
 import { syntheticEncounterModel } from '../../agent/encounter/syntheticFixture';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createEncounterReviewService } from '../service';

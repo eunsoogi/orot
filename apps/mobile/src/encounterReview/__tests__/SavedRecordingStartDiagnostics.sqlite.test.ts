@@ -8,7 +8,7 @@ import {
   sqliteReviewFixture,
   sourceId,
   consent,
-} from '../__fixtures__/sqliteReview';
+} from '../testSupport/sqliteReview';
 import { createEncounterReviewService } from '../service';
 
 jest.mock('../../providers/diagnostics', () => ({
