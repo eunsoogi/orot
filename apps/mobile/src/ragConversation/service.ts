@@ -124,20 +124,25 @@ export async function runRagConversationTurn(
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
-    const knownProviderWindow = provider.capabilities.contextWindowTokens;
+    // Ordinary chat never selects or reads the report-specific context envelope.
+    const analysisBudget =
+      options.entryIntent === 'possibilities' ? execution.budget : undefined;
     // Use staged reads only on the already negotiated local 8K route. Unknown
     // or smaller admitted windows and receipts keep their established profiles.
     const freshStagedNative =
       !validPhoto &&
-      options.entryIntent === 'possibilities' &&
       !!options.proveCanonicalHealthPromptEvidence &&
-      execution.budget.contextProfile === 'analysis_8k' &&
-      execution.budget.nativeContextAdmission === true &&
-      execution.budget.contextWindowTokens === 8192 &&
+      analysisBudget?.contextProfile === 'analysis_8k' &&
+      analysisBudget.nativeContextAdmission === true &&
+      analysisBudget.contextWindowTokens === 8192 &&
       !execution.remoteProcessing &&
       provider.capabilities.toolCalling &&
-      (knownProviderWindow === undefined || knownProviderWindow >= 8192) &&
+      (provider.capabilities.contextWindowTokens ?? Infinity) >= 8192 &&
       !actions?.length;
+    const conversationTask = bindPossibilityClinicalRelevance(
+      conversationTaskForRequest(options),
+      options.resolveLocalEvidenceIdentity,
+    );
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
@@ -156,20 +161,19 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          withRoutedPossibilityAnalysisTask(
-            bindPossibilityClinicalRelevance(
-              conversationTaskForRequest(options),
-              options.resolveLocalEvidenceIdentity,
-            ),
-            { context },
-            options.workflow.execution.budget,
-            freshStagedNative
-              ? routedStagedNativeVersion
-              : routedPortableResearchVersion,
-            freshStagedNative
-              ? options.proveCanonicalHealthPromptEvidence
-              : undefined,
-          ),
+          analysisBudget
+            ? withRoutedPossibilityAnalysisTask(
+                conversationTask,
+                { context },
+                analysisBudget,
+                freshStagedNative
+                  ? routedStagedNativeVersion
+                  : routedPortableResearchVersion,
+                freshStagedNative
+                  ? options.proveCanonicalHealthPromptEvidence
+                  : undefined,
+              )
+            : conversationTask,
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,

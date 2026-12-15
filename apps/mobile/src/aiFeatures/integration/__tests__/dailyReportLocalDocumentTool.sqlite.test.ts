@@ -98,7 +98,22 @@ test.each([
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
         }
-        if (requests.length === 2)
+        if (request.responseFormat?.name === 'DailyDocumentQuoteRanges') {
+          const quote = request.messages.at(-1);
+          if (quote?.role !== 'user' || typeof quote.content !== 'string')
+            throw new Error('Missing authorized document quote offer.');
+          const { text } = JSON.parse(quote.content) as { text: string };
+          const start = text.lastIndexOf(tail);
+          if (start < 0) throw new Error('Missing exact approved quote.');
+          return {
+            ...final,
+            text: '',
+            structuredOutput: {
+              ranges: [{ start, end: start + tail.length }],
+            },
+          };
+        }
+        if (requests.length === 3)
           return {
             ...final,
             text: '',
@@ -112,7 +127,9 @@ test.each([
         const facts: { index: number; text: string }[] = JSON.parse(
           admitted.content,
         ).facts;
-        selectedIndex = facts.find(fact => fact.text.includes(preview))?.index;
+        selectedIndex = facts.find(fact =>
+          fact.text.includes('"textRequiresRead":true'),
+        )?.index;
         if (selectedIndex === undefined)
           throw new Error('Missing already admitted document fact.');
         if (mode === 'deleted')
@@ -194,17 +211,28 @@ test.each([
         expect(openNativeDailyDocumentOwner).toHaveBeenCalledWith(
           expect.objectContaining({ runId }),
         );
-        expect(requests).toHaveLength(2);
-        expect(JSON.stringify(requests[0])).toContain(preview);
+        expect(requests).toHaveLength(3);
+        expect(JSON.stringify(requests[0])).not.toContain(preview);
         expect(JSON.stringify(requests[0])).not.toContain(tail);
         expect(requests[1]?.tools?.map(t => t.name)).toEqual([
           'local-health-context',
         ]);
-        expect(requests[1]?.messages.at(-1)).toEqual({
+        expect(requests[1]?.responseFormat?.name).toBe(
+          'DailyDocumentQuoteRanges',
+        );
+        expect(requests[1]?.messages).toContainEqual({
           role: 'tool',
           toolCallId: 'synthetic-native-call',
-          result: { items: [{ index: selectedIndex, text: tail }] },
+          result: { index: selectedIndex, quoteSelectionPending: true },
         });
+        expect(JSON.stringify(requests[1])).toContain(preview);
+        expect(JSON.stringify(requests[1])).toContain(tail);
+        expect(JSON.stringify(requests[2])).toContain('exactExcerptQuotes');
+        expect(JSON.stringify(requests[2])).toContain(tail);
+        expect(JSON.stringify(requests[2])).not.toContain(preview);
+        expect(
+          requests[2]?.messages.some(message => message.role === 'tool'),
+        ).toBe(false);
         expect(persisted.heads).toHaveLength(1);
         if (result.status !== 'completed')
           throw new Error('Missing saved report.');
