@@ -169,6 +169,7 @@ export type GenerationOutcome<TReference extends NextVisitEvidenceReference> =
     }
   | {
       readonly status:
+        | 'no_evidence'
         | 'needs_clarification'
         | 'refresh_required'
         | 'provider_unavailable'

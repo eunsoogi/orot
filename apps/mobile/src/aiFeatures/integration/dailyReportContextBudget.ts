@@ -1,5 +1,5 @@
 import {
-  ANALYSIS_CONTEXT_TOKENS,
+  analysisContextWindow,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
   fitsAnalysisContext,
@@ -35,7 +35,10 @@ export function dailyNativeContextWindow(selected: AnalysisSelection) {
   return !selected.remoteProcessing &&
     nativeContextAdmission === true &&
     contextWindowTokens !== undefined
-    ? Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens)
+    ? analysisContextWindow(
+        selected.provider.capabilities.contextWindowTokens,
+        contextWindowTokens,
+      )
     : undefined;
 }
 

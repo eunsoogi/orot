@@ -141,7 +141,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     matches(expected);
-  const { pending, start } = useOverviewVisitAction({
+  const { pending, start, noEvidence } = useOverviewVisitAction({
     appointment,
     prepare,
     session,
@@ -226,6 +226,7 @@ export function useOverviewVisitQuestionsArtifact(
       }
       actionBusy={pending}
       generationFailed={failed}
+      generationNoEvidence={noEvidence}
       onCreate={() => {
         if (!saving) start();
       }}

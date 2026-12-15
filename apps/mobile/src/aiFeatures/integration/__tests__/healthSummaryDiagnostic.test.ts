@@ -1,5 +1,5 @@
 import { NativeModules } from 'react-native';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { apple } from '../featureServiceFixtures';
@@ -118,7 +118,7 @@ test('attributes task_summary validation diagnostics to health_summary when expl
   NativeModules.OrotProviderDiagnostics = { enabled: true, report };
   try {
     const task = localOnlyHealthSummaryTask(
-      APPLE_PROVIDER_ID,
+      apple,
       undefined,
       () => 'health_summary',
     );

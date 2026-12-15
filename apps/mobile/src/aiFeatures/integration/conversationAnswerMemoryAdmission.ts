@@ -1,5 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../ragConversation/service';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
@@ -9,7 +9,8 @@ import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProv
 function archivedAnswerMemoryLocalOwner(observer?: RagConversationObserver) {
   const model = observer?.expectedConversationModel;
   const proof = observer?.templateProposalOwner;
-  return model?.providerId === APPLE_PROVIDER_ID &&
+  return isOnDeviceAppDataProvider(model?.providerId) &&
+    model &&
     proof?.providerId === model.providerId &&
     proof.modelId === model.modelId &&
     proof.current()

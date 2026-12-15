@@ -7,6 +7,7 @@ import type { HealthContextTrace } from '../healthEvidence/healthContext/trace';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,
+  type HealthContextWindow,
 } from '../healthEvidence/healthContext/types';
 import type { HealthContextDetail } from '../healthEvidence/healthContext/projection';
 import { recentHealthContextWindow } from '../healthEvidence/healthContext/window';
@@ -143,6 +144,7 @@ export function createHealthContextTool(
           'An explicit health context period is required when availability cannot be resolved.',
         );
       if (window === null) return batch();
+      let actualWindow: HealthContextWindow = window;
       const topics = [...new Set(input.topics as HealthContextTopic[])];
       // Custom readers retain the original per-topic read and refresh order.
       const topicRead = healthContextTopicReader(read);
@@ -159,17 +161,25 @@ export function createHealthContextTool(
         const capacity = request.resultLimit - items.length;
         const size = topicRead && Number.isSafeInteger(capacity) ? capacity : 1;
         const chunk = topics.slice(next, next + size);
+        // Resolve a moving period only once. Any later chunks, the durable
+        // locator and same-turn freshness reads must use the actual period.
+        const moving =
+          next === 0 && !input.window
+            ? ((input.days as number | undefined) ?? 'available')
+            : undefined;
         next += chunk.length;
         const reports = topicRead
-          ? await topicRead(window, chunk, request.signal, trace)
+          ? await topicRead(actualWindow, chunk, request.signal, trace, moving)
           : [await read(window, chunk, request.signal, trace)];
+        if (moving !== undefined && topicRead)
+          actualWindow = reports[0]!.window;
         for (const [index, topic] of chunk.entries()) {
           const report = reports[index]!;
           const scope = {
             kind: 'health_context_period',
             version: 1,
             topic,
-            window,
+            window: actualWindow,
           } as const;
           const item = registerHealthContextEvidence({
             registry,

@@ -1,6 +1,7 @@
 export { createChatGPTPlanProvider, listChatGPTPlanModels } from './provider';
-export { captureDirectPhotoGroup } from './direct-photo-group';
-export { chatGPTPlanDirectPhoto, isBoundedInlineJPEG } from './direct-photo';
+// Keep the existing public imports valid while all adapters share one validator.
+export { captureDirectPhotoGroup, isBoundedInlineJPEG } from '@orot/model-runtime';
+export { chatGPTPlanDirectPhoto } from './direct-photo';
 export type { ChatGPTPlanModel, ChatGPTPlanProviderOptions } from './provider';
 export type {
   ChatGPTPlanModelDescriptor,

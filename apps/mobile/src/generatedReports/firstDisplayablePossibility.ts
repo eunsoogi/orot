@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { rememberSavedReport } from '../storage/savedReportIdentity';
 import type { SqlDatabase, SqlExecutor, SqlValue } from '@orot/storage';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
@@ -81,10 +82,20 @@ export function presentPossibility(
     Parameters<typeof projectConversationPossibility>[2] | null | undefined,
   current: () => boolean,
   generation: unknown,
+  newDocumentAvailable = false,
 ) {
-  const detail = report
+  const display = report
     ? projectConversationPossibility(original, lease.version, report, current)
     : savedPossibilityText(original, lease.version, current);
+  const detail = newDocumentAvailable
+    ? {
+        ...display,
+        documentNotices: [
+          ...(display.documentNotices ?? []),
+          t('medicalDocument.examDate.newReportDocument'),
+        ],
+      }
+    : display;
   if (typeof generation === 'number')
     rememberSavedReport(detail, {
       database,

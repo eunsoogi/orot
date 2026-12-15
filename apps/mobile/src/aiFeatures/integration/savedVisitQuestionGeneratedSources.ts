@@ -15,6 +15,7 @@ function restore(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
+  mode?: 'saved-source',
 ) {
   const input = {
     reference: savedGeneratedReference(source),
@@ -40,6 +41,7 @@ function restore(
           registry,
           data,
           signal,
+          mode,
         );
 }
 
@@ -67,17 +69,18 @@ export function registerSavedGeneratedSources(
   registry: LocalEvidenceReferenceRegistry,
 ): EvidenceItem[] {
   return sources.map(source => {
-    const current = async (signal: AbortSignal) => {
+    const current = async (signal: AbortSignal, mode?: 'saved-source') => {
       if (!data || signal.aborted) return null;
-      return (await restore(source, data, registry, signal)) ?? null;
+      return (await restore(source, data, registry, signal, mode)) ?? null;
     };
     const readSource = async (
       signal: AbortSignal,
+      mode?: 'saved-source',
     ): Promise<EvidenceSourceReadResult> => {
       try {
-        const restored = await current(signal);
+        const restored = await current(signal, mode);
         if (!restored) return { status: data ? 'changed' : 'unavailable' };
-        return await registry.readSource(restored.reference, signal);
+        return await registry.readSource(restored.reference, signal, mode);
       } catch {
         return { status: 'unavailable' };
       }
@@ -87,8 +90,13 @@ export function registerSavedGeneratedSources(
         reference: savedGeneratedReference(source),
         content: '',
         readSource,
-        validate: async signal =>
-          (await readSource(signal)).status === 'available',
+        validate: async (signal, context) =>
+          (
+            await readSource(
+              signal,
+              context.savedSource ? 'saved-source' : undefined,
+            )
+          ).status === 'available',
       }),
       content: '질문 생성에 사용한 이전 AI 결과',
     };

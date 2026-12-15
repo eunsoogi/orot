@@ -68,7 +68,7 @@ function countTable(sizes: readonly HealthToolSizeResult[], call: Call) {
   const aggregate = (c: HealthToolCallResult['counts']) =>
     Object.entries(c.aggregateStatements)
       .map(([stage, n]) => `${stage} ${n}`)
-      .join(', ');
+      .join(', ') || '0';
   const rows = (c: HealthToolCallResult['counts']) =>
     Object.entries(c.rowsReturned)
       .filter(([, n]) => n > 0)

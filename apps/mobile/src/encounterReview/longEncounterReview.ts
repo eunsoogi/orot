@@ -9,7 +9,7 @@ import type {
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
 import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
@@ -49,7 +49,7 @@ export function createLongEncounterReview(
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
       if (!choice) return { status: 'selection-required' };
-      const local = choice.providerId === APPLE_PROVIDER_ID;
+      const local = isOnDeviceAppDataProvider(choice.providerId);
       const remote = local
         ? undefined
         : await remoteReview.admitRemoteLongEncounter({

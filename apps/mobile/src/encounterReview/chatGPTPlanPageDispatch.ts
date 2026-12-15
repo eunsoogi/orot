@@ -10,9 +10,9 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import {
-  protectedEncounterPageWire,
-  type ProtectedEncounterPageWire,
-} from '@orot/provider-openai';
+  encounterPageWire,
+  type EncounterPageWire,
+} from '../providers/encounterPages/encounterPageWire';
 
 export type NativePlanPageEntry = Readonly<{
   operation: string;
@@ -20,7 +20,7 @@ export type NativePlanPageEntry = Readonly<{
   model: string;
   source: string;
   revisions: readonly Readonly<{ id: string; revision: number }>[];
-  wire: ProtectedEncounterPageWire;
+  wire: EncounterPageWire;
 }>;
 
 export type NativePlanPageSubmission = Readonly<{
@@ -45,10 +45,7 @@ export interface NativeChatGPTEncounterPageOwner {
   ): Promise<PreparedNativePlanPage | null>;
 }
 
-function sameWire(
-  a: ProtectedEncounterPageWire,
-  b: ProtectedEncounterPageWire,
-) {
+function sameWire(a: EncounterPageWire, b: EncounterPageWire) {
   return (
     a.instruction === b.instruction &&
     a.transcript === b.transcript &&
@@ -81,7 +78,7 @@ export function bindChatGPTPlanPageDispatch(input: {
     ),
   );
   let approved: OutboundProcessingRequest | undefined;
-  let wire: ProtectedEncounterPageWire | undefined;
+  let wire: EncounterPageWire | undefined;
   let attempted = false;
   let submitted = false;
   let retired = false;
@@ -116,7 +113,7 @@ export function bindChatGPTPlanPageDispatch(input: {
   const current = (r: OutboundProcessingRequest): boolean => {
     if (approved !== r) return false;
     try {
-      const saved = wire && protectedEncounterPageWire(r.payload);
+      const saved = wire && encounterPageWire(r.payload);
       return Boolean(
         approved === r &&
         !r.signal.aborted &&
@@ -150,7 +147,7 @@ export function bindChatGPTPlanPageDispatch(input: {
         )
           return 'renewal_required';
         attempted = true;
-        const payload = protectedEncounterPageWire(r.payload);
+        const payload = encounterPageWire(r.payload);
         if (!payload || (await consent.authorize(r)) !== 'authorized')
           return 'renewal_required';
         approved = r;
@@ -183,7 +180,7 @@ export function bindChatGPTPlanPageDispatch(input: {
           !current(saved)
         )
           return unavailable();
-        const payload = protectedEncounterPageWire(request);
+        const payload = encounterPageWire(request);
         if (!payload || !sameWire(wire, payload) || !current(saved))
           return unavailable();
         // Preparing refreshes the selected account but cannot start Responses.

@@ -1,3 +1,5 @@
+import type { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
+import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   providerSuccess,
@@ -7,10 +9,10 @@ import {
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 
-const original = '방금 요약한 건강 정보에서 기억할 만한 걸 기억해줘';
+const originalQuestion = '방금 요약한 건강 정보에서 기억할 만한 걸 기억해줘';
 
 export const healthSummarySectionCases = [
-  { mode: 'selected', question: original },
+  { mode: 'selected', question: originalQuestion },
   {
     mode: 'selected',
     question: '아까 정리해 준 내용 중 다음에도 볼 만한 대목 하나만 남겨 줄래?',
@@ -35,14 +37,14 @@ export const healthSummarySectionCases = [
     mode: 'whole-summary',
     question: 'Keep a link to the entire health summary for later, please.',
   },
-  { mode: 'remote', question: original },
-  { mode: 'no-selection-proof', question: original },
-  { mode: 'malformed-tool', question: original },
-  { mode: 'protection-lost', question: original },
-  { mode: 'selection-before', question: original },
-  { mode: 'selection-after', question: original },
-  { mode: 'selection-during-classifier', question: original },
-  { mode: 'stop-during-classifier', question: original },
+  { mode: 'remote', question: originalQuestion },
+  { mode: 'no-selection-proof', question: originalQuestion },
+  { mode: 'malformed-tool', question: originalQuestion },
+  { mode: 'protection-lost', question: originalQuestion },
+  { mode: 'selection-before', question: originalQuestion },
+  { mode: 'selection-after', question: originalQuestion },
+  { mode: 'selection-during-classifier', question: originalQuestion },
+  { mode: 'stop-during-classifier', question: originalQuestion },
 ] as const;
 
 export const replaceSelection = () =>
@@ -134,4 +136,32 @@ export function expectedHealthSummaryMemoryTools(
   )
     return ['classify-memory-request'];
   return ['classify-memory-request', 'remember-health-summary-section'];
+}
+
+export async function seedHealthSummarySections(
+  f: Awaited<ReturnType<typeof setup>>,
+  sessionId: string,
+) {
+  const section = {
+    title: 'Synthetic chosen section',
+    summary: 'Synthetic chosen content',
+  };
+  const first = f.saved.analysis.hypotheses[0]!;
+  const original = {
+    ...f.saved,
+    analysis: {
+      ...f.saved.analysis,
+      hypotheses: [first, { ...first, ...section }],
+    },
+  };
+  await f.summaryStorage.append(original);
+  await f.save('owned-summary', {
+    sessionId,
+    question: 'Earlier synthetic prompt',
+    providerId: original.providerId,
+    modelId: original.modelId,
+    healthSummary: { summaryId: original.id, window },
+  });
+
+  return { first, section };
 }

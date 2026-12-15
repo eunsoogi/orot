@@ -37,10 +37,15 @@ export async function restoreRetainedSources(
   sources: readonly SavedSummarySource[],
   registry: LocalEvidenceReferenceRegistry,
   data: AiFeatureLocalData,
-  review: 'project' | 'omit' | 'medication-period' = 'project',
+  projection:
+    | 'project'
+    | 'omit'
+    | 'medication-period'
+    | { saved: 'omit' | 'medication-period' } = 'project',
   initial?: ReadonlyMap<SavedSummarySource, EvidenceSourceReadResult>,
   ownerSignal?: AbortSignal,
 ) {
+  const review = typeof projection === 'string' ? projection : projection.saved;
   const mapping = new Map<string, EvidenceReference>();
   let sourceChanged = false;
   const reviewEvidence: EvidenceItem[] = [];
@@ -61,6 +66,7 @@ export async function restoreRetainedSources(
               registry,
               data,
               signal,
+              typeof projection === 'string' ? undefined : 'saved-source',
             )
           : await restoreConversationParentSource(
               source,

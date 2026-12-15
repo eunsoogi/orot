@@ -3,6 +3,7 @@ import {
   isConversationMaterialKind,
 } from './conversationMaterialKind';
 import { readSavedPatternDetail } from './readSavedPatternDetail';
+import { t } from '../i18n';
 import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { isConversationPhotoSource } from '../conversationTools/conversationArtifactSources';
@@ -154,12 +155,21 @@ export async function readConversationReportEvidence(
           : {}),
       };
     keep = true;
-    return projectConversationPossibility(
+    const detail = projectConversationPossibility(
       saved,
       sessionVersion,
       report,
       proof?.renderCurrent,
     );
+    return exact?.newDocumentAvailable
+      ? {
+          ...detail,
+          documentNotices: [
+            ...(detail.documentNotices ?? []),
+            t('medicalDocument.examDate.newReportDocument'),
+          ],
+        }
+      : detail;
   } finally {
     if (!keep) proof?.dispose();
   }

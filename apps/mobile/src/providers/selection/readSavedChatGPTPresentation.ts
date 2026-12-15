@@ -1,8 +1,8 @@
-import { readChatGPTConsentCredential } from '../../providers/chatGPTConsentIdentity';
-import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import type { ProviderSelection } from '../../providers/selection/types';
-import type { OnDeviceSelectionWitness } from './provider';
-import { savedChatGPTModelLabel } from './savedChatGPTModelLabel';
+import { readChatGPTConsentCredential } from '../chatGPTConsentIdentity';
+import { providerSelectionStore } from './keychainSelectionStore';
+import type { ProviderSelection } from './types';
+import type { OnDeviceSelectionWitness } from './resolveSelectedAiProvider';
+import { savedConversationModelLabel } from './knownChatGPTModelLabel';
 
 /** Local display lookup only. It cannot read an arbitrary account's title or
  * turn cached metadata into availability, processing approval, or dispatch. */
@@ -49,7 +49,7 @@ export function publishSavedChatGPTNames(input: {
     subscribeCredential,
     publish,
   } = input;
-  const fixed = savedChatGPTModelLabel(selection.modelId);
+  const fixed = savedConversationModelLabel(selection.modelId);
   if (fixed)
     publish(fixed, {
       isCurrent: credentialCurrent,
