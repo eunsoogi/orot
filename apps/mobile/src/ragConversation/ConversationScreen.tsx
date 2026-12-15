@@ -149,7 +149,7 @@ export function ConversationScreen({
                   ? voiceSelection?.revision
                   : undefined
               }
-              controls={{ ...composer, photo }}
+              controls={{ ...composer, photo, restart }}
               session={session}
               store={store}
               isEntryCurrent={isEntryCurrent}

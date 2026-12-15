@@ -42,7 +42,7 @@ export function ConversationComposer({
   trailingAction,
   status = '',
   preflightError = '',
-  retryAnswer = false,
+  retryAnswer,
   cancelling = false,
   steeringControls,
   onSteer,
@@ -69,7 +69,7 @@ export function ConversationComposer({
   readonly trailingAction?: ReactNode;
   readonly status?: string;
   readonly preflightError?: string;
-  readonly retryAnswer?: boolean;
+  readonly retryAnswer?: () => void;
   readonly photo?: Omit<
     ConversationPhotoAttachmentProps,
     'compact' | 'disabled' | 'children'
@@ -185,8 +185,8 @@ export function ConversationComposer({
           variant="text"
           size="compact"
           title={t('assistantAppearance.retry')}
-          disabled={disabled || stopping || !value.trim()}
-          onPress={onSend}
+          disabled={disabled || stopping}
+          onPress={retryAnswer}
         />
       ) : null}
       <ComposerField

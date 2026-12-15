@@ -17,6 +17,7 @@ export function conversationFailureReporter(
   retain: (id: number, activity: string) => void,
   id: number,
 ) {
+  const draftRevision = find(id).draftEditRevision ?? 0;
   return (
     failure:
       | RagConversationFailureKind
@@ -37,8 +38,9 @@ export function conversationFailureReporter(
         request.userMessageId,
         failureCopy,
         false,
-        request.restorePromptToComposer,
-        'lookupRetry',
+        request.restorePromptToComposer &&
+          (find(id).draftEditRevision ?? 0) === draftRevision,
+        request.restorePromptToComposer ? 'composer' : 'shortcut',
       );
     }
     if (interruptedVisit) {
@@ -170,11 +172,21 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
-  errorSurface?: ConversationSession['errorSurface'],
+  retryOrigin?: 'composer' | 'shortcut',
 ) {
   const session = find(id);
-  const hasDifferentDraft =
-    session.draft.trim().length > 0 && session.draft.trim() !== question;
+  const hasDifferentDraft = retryOrigin
+    ? session.draft.length > 0
+    : session.draft.trim().length > 0 && session.draft.trim() !== question;
+  const lookupRetry = retryOrigin
+    ? {
+        origin: retryOrigin,
+        restoredDraftRevision:
+          restorePromptToComposer && !hasDifferentDraft
+            ? (session.draftEditRevision ?? 0)
+            : undefined,
+      }
+    : undefined;
   update(id, {
     pendingMessage: null,
     ...(restorePromptToComposer
@@ -182,11 +194,16 @@ export function restoreFailedPrompt(
       : {}),
     messages: session.messages.map(message =>
       message.id === userMessageId
-        ? { ...message, failed: true, deliveryPending: false }
+        ? {
+            ...message,
+            failed: true,
+            deliveryPending: false,
+            ...(lookupRetry && { lookupRetry }),
+          }
         : message,
     ),
     ...(error === undefined ? {} : { error }),
-    ...(errorSurface ? { errorSurface } : {}),
+    ...(retryOrigin ? { errorSurface: 'lookupRetry' } : {}),
     ...(idle ? { busy: false } : {}),
   });
 }

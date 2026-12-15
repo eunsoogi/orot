@@ -1,3 +1,4 @@
+import type { ExplicitQuestion } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
 import {
   bindWarmDispatchReservation,
@@ -19,7 +20,6 @@ import type {
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-
 /** Preflight belongs to the same cancellable request as model dispatch, including voice-owned turns. */
 export function conversationDispatch(input: {
   requests: ReturnType<typeof createConversationSessionRequests>;
@@ -68,7 +68,7 @@ export function conversationDispatch(input: {
   const send = async (
     id: number,
     sender: ConversationSender,
-    prompt?: string,
+    prompt?: ExplicitQuestion,
     registerOwner?: (cancel: () => boolean) => void,
     quickChoice = false,
     visitRetryOf?: number,
@@ -126,7 +126,7 @@ export function conversationDispatch(input: {
         preparingSend: true,
         error: '',
         preparingQuickChoice:
-          quickChoice && current()
+          quickChoice && typeof prompt === 'string' && current()
             ? reserveQuickChoice(prompt, input.requests.reserveUserMessageId)
             : undefined,
       });
@@ -231,7 +231,7 @@ export function conversationDispatch(input: {
     send: (id: number, sender: ConversationSender) => send(id, sender),
     sendPrompt: (
       id: number,
-      prompt: string,
+      prompt: ExplicitQuestion,
       sender: ConversationSender,
       visitRetryOf?: number,
     ) => send(id, sender, prompt, undefined, false, visitRetryOf),
