@@ -1,19 +1,10 @@
 import '../testSupport/remoteConversationKeychain';
-import {
-  providerSuccess,
-  type LanguageModelRequest,
-} from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { t } from '../../../i18n';
 import { withPromptCheckpointFile } from '../../../storage/testSupport/promptCheckpointSessions';
-import { createAiFeatureServices } from '../featureServices';
-import { localData, selectionStore } from '../featureServiceFixtures';
 import {
   longSession,
-  modelId,
-  onDeviceModel,
   question,
 } from '../testSupport/onDeviceConversationFixture';
+import { ordinaryConversation } from '../testSupport/onDeviceOrdinaryConversationFixture';
 
 /**
  * An ordinary composer send on the on-device model goes through the compact
@@ -22,68 +13,15 @@ import {
  * of the admitted turns, and the omission flag only when the user also sees
  * the omission notice. Synthetic turns and a stub Apple model only.
  */
-const notice = t('ragConversation.conversation.priorDialogueOmitted');
 const marker = (n: number) => `qa-answer-${n}!`;
 const covered = 'Synthetic covered summary.';
 
-function ordinaryConversation(target: Awaited<ReturnType<typeof longSession>>) {
-  const model = onDeviceModel();
-  const answers: LanguageModelRequest[] = [];
-  model.generate.mockImplementation(async (request: LanguageModelRequest) => {
-    const summary = JSON.stringify(request.messages).includes(
-      'You condense the earlier',
-    );
-    if (!summary) answers.push(request);
-    return providerSuccess({
-      text: summary
-        ? covered
-        : JSON.stringify({
-            type: 'result',
-            value: {
-              answerKind: 'conversation',
-              answer: '천만에요!',
-              a2uiFrames: [],
-            },
-            citations: [],
-          }),
-      finishReason: 'complete',
-      toolCalls: [],
-    });
-  });
-  const authorize = jest.fn(async () => 'authorized' as const);
-  const services = createAiFeatureServices(
-    { authorize },
-    {
-      selectedAi: {
-        selectionStore: selectionStore({
-          providerId: APPLE_PROVIDER_ID,
-          modelId,
-        }),
-        loadAppleOption: async () => model.option,
-      },
-      loadLocalData: async () => ({
-        ...localData([]).data,
-        openConversationArtifactStorage: async () => target.storage,
-      }),
-      externalQueryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: async () => ({ status: 'empty' }) },
-    },
-  );
+function ordinarySends(target: Awaited<ReturnType<typeof longSession>>) {
+  const live = ordinaryConversation(target);
   return {
-    authorize,
+    authorize: live.authorize,
     async send() {
-      const outcome = await services.sendRagMessage(
-        '고마워요.',
-        [],
-        new AbortController().signal,
-        {
-          inputOrigin: 'composer',
-          suppressContextualOpening: true,
-          retentionSession: target.session,
-        },
-        { intent: 'conversation', entryKey: 'ordinary' },
-      );
-      const wire = JSON.stringify(answers.at(-1)?.messages ?? []);
+      const { outcome, wire, notice } = await live.send();
       const numbers = Array.from({ length: 20 }, (_, i) => i + 1);
       return {
         outcome,
@@ -91,7 +29,7 @@ function ordinaryConversation(target: Awaited<ReturnType<typeof longSession>>) {
         questions: numbers.filter(n => wire.includes(`${question(n)}\\"`)),
         summary: wire.includes(covered),
         flag: wire.includes('priorDialogueOmitted\\":true'),
-        notice: outcome.status === 'answer' && outcome.answer.includes(notice),
+        notice,
       };
     },
   };
@@ -113,7 +51,7 @@ test.each([
         n => marker(n) + '한'.repeat(chars),
       );
       try {
-        const live = ordinaryConversation(first);
+        const live = ordinarySends(first);
         const sent = await live.send();
         expect(sent.outcome.status).toBe('answer');
         expect(live.authorize).not.toHaveBeenCalled();
@@ -132,7 +70,7 @@ test('after compaction the summary and all of the latest four answers reach the 
   await withPromptCheckpointFile(async path => {
     const first = await longSession(path, 20, n => marker(n) + '한'.repeat(96));
     try {
-      const live = ordinaryConversation(first);
+      const live = ordinarySends(first);
       let sent = await live.send();
       // While catching up, the flag and the user notice agree on every send.
       for (let n = 0; n < 8 && !sent.summary; n++) {

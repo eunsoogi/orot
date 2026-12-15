@@ -45,17 +45,20 @@ export function onDeviceConversationHistory(contextWindowTokens: number) {
   return {
     budget,
     bound: { contextWindowTokens, maxOutputTokens },
-    /** Estimated tokens a summary's text may use beside these latest turns:
-     * what they leave in the budget after the summary's own message cost,
-     * at most half the budget and at most the response limit. The shared
-     * estimator overcounts model tokens on purpose, so a summary inside this
-     * room also stays inside its response limit. */
+    /** `room`: what these latest turns leave in the budget (compared with the
+     * minimum before any summary call). `summaryTokens`: what the summary's
+     * text may use, the room less the summary's own message cost, at most
+     * half the budget and at most the response limit. The shared estimator
+     * overcounts model tokens on purpose, so a summary inside this target
+     * also stays inside its response limit. */
     summaryRoom(latest: readonly ConversationContextTurn[]) {
-      const left =
-        budget -
-        conversationHistoryTokens({ turns: latest }) -
-        estimatedMessagesTokens([{ role: 'user', content: '' }]);
-      return Math.min(left, Math.floor(budget / 2), maxOutputTokens);
+      const room = budget - conversationHistoryTokens({ turns: latest });
+      const summaryTokens = Math.min(
+        room - estimatedMessagesTokens([{ role: 'user', content: '' }]),
+        Math.floor(budget / 2),
+        maxOutputTokens,
+      );
+      return { room, summaryTokens };
     },
   };
 }

@@ -15,9 +15,16 @@ import { syntheticPorts, syntheticStore, syntheticTurns } from './conversationCo
  */
 const signal = () => new AbortController().signal;
 
+/** The room port returns what the latest four leave (`room`) and, as an app
+ * would, the summary text target less a fixed message cost. */
+const MESSAGE_COST = 12;
+
 function roomPorts(store: ReturnType<typeof syntheticStore>, room: () => number, n = 6) {
   const made = syntheticPorts(store, { budgetBytes: 2400 });
-  const summaryRoom = jest.fn((_latest: readonly ConversationContextTurn[]) => room());
+  const summaryRoom = jest.fn((_latest: readonly ConversationContextTurn[]) => ({
+    room: room(),
+    summaryTokens: room() - MESSAGE_COST,
+  }));
   const fitsSummary = jest.fn((input: { turns: readonly unknown[] }) => input.turns.length <= n);
   const ports: ConversationContextPorts = { ...made.ports, fitsSummary, summaryRoom };
   return { ...made, ports, summaryRoom, fitsSummary };
@@ -75,13 +82,24 @@ test('a catch-up step is also skipped once the latest four turns leave too littl
   expect(summarize).toHaveBeenCalledTimes(1);
 });
 
-test('the summary input carries the measured room as its length target', async () => {
+test('the summary input carries the text target derived from the room', async () => {
   const store = syntheticStore(syntheticTurns(20));
   const { ports, summarize, fitsSummary } = roomPorts(store, () => 600);
   await prepareConversationContext(ports, signal());
-  expect(summarize.mock.calls[0]![0].summaryTokens).toBe(600);
+  expect(summarize.mock.calls[0]![0].summaryTokens).toBe(600 - MESSAGE_COST);
   for (const [input] of fitsSummary.mock.calls)
-    expect((input as { summaryTokens?: number }).summaryTokens).toBe(600);
+    expect((input as { summaryTokens?: number }).summaryTokens).toBe(600 - MESSAGE_COST);
+});
+
+test.each([
+  [MIN_CONVERSATION_SUMMARY_ROOM_TOKENS - 1, 0],
+  [MIN_CONVERSATION_SUMMARY_ROOM_TOKENS, 1],
+  [MIN_CONVERSATION_SUMMARY_ROOM_TOKENS + 1, 1],
+])('a room of %i left by the latest four turns makes %i summary calls', async (room, calls) => {
+  const store = syntheticStore(syntheticTurns(20));
+  const { ports, summarize } = roomPorts(store, () => room);
+  await prepareConversationContext(ports, signal());
+  expect(summarize).toHaveBeenCalledTimes(calls);
 });
 
 test('a route without a room port keeps the unbounded behavior', async () => {

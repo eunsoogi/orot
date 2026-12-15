@@ -122,6 +122,7 @@ export async function longSession(
   path: string,
   count: number,
   answer: (n: number) => string = n => `Synthetic answer turn-${n}. ${padding}`,
+  ask: (n: number) => string = n => `Synthetic question turn-${n}`,
 ) {
   const first = await sessionFixture(path);
   for (let n = 1; n <= count; n++) {
@@ -129,7 +130,7 @@ export async function longSession(
       id: `turn-${n}`,
       sessionId: first.session.id,
       createdAt: `2026-12-01T00:${String(n).padStart(2, '0')}:00.000Z`,
-      question: `Synthetic question turn-${n}`,
+      question: ask(n),
     };
     await first.storage.startRequest({ ...row, sessionVersion: 0 });
     await first.storage.append({

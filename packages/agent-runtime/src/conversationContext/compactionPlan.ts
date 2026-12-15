@@ -109,8 +109,10 @@ function summaryLength(
   summaryRoom?: ConversationContextPorts['summaryRoom'],
 ): { summaryTokens?: number } | null {
   if (!summaryRoom) return {};
-  const room = summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
-  return room >= MIN_CONVERSATION_SUMMARY_ROOM_TOKENS ? { summaryTokens: room } : null;
+  const { room, summaryTokens } = summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
+  return room >= MIN_CONVERSATION_SUMMARY_ROOM_TOKENS && summaryTokens > 0
+    ? { summaryTokens }
+    : null;
 }
 
 /** The oldest turns before the latest four that one summary request may

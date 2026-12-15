@@ -109,7 +109,7 @@ test('an old Hangul turn too large for one summary request is never sent and is 
 
 test('a single old turn above about 750 Hangul characters does not fit one 4,096 summary request', () => {
   const { bound, summaryRoom } = onDeviceConversationHistory(4096);
-  const room = summaryRoom([1, 2, 3, 4].map(n => shortTurn(n)));
+  const room = summaryRoom([1, 2, 3, 4].map(n => shortTurn(n))).summaryTokens;
   const fits = (chars: number) =>
     conversationSummaryFits(
       { turns: [shortTurn(9, hangul(chars))], summaryTokens: room },
@@ -132,7 +132,9 @@ test.each([
       contextWindowTokens: window,
       maxOutputTokens: response,
     });
-    const room = local.summaryRoom([1, 2, 3, 4].map(n => shortTurn(n)));
+    const room = local.summaryRoom(
+      [1, 2, 3, 4].map(n => shortTurn(n)),
+    ).summaryTokens;
     // Half the history budget, and never more than the response limit.
     expect(room).toBe(Math.min(Math.floor(budget / 2), response));
     expect(

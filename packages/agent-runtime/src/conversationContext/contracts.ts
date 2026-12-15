@@ -89,11 +89,16 @@ export interface ConversationContextPorts {
    */
   fitsSummary?(input: ConversationSummaryInput): boolean;
   /**
-   * Bounded routes only: estimated tokens that a summary may use beside the
-   * given latest four turns within the history budget. Measured before any
-   * summary call, complete or partial; below the named minimum no call is made.
+   * Bounded routes only, measured before any summary call, complete or
+   * partial, under the shared estimator. `room` is what the given latest four
+   * turns leave in the history budget; below the named minimum no call is
+   * made. `summaryTokens` is what the summary text itself may use: the room
+   * less the summary's own message cost, within the route's caps.
    */
-  summaryRoom?(latest: readonly ConversationContextTurn[]): number;
+  summaryRoom?(latest: readonly ConversationContextTurn[]): {
+    readonly room: number;
+    readonly summaryTokens: number;
+  };
   summarize(
     input: ConversationSummaryInput,
     signal: AbortSignal,
