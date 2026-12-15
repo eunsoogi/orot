@@ -1,12 +1,18 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 
+import {
+  mealCatalogLabelQueries,
+  mealProductKey,
+} from './mealMenuCatalogLabel';
+
 const MAX_QUERY_VARIANTS = 5;
 const MIN_SCORE = 65;
 
 const words = (name: string) =>
   name.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
-const foodKey = (name: string) => foodSearchName(words(name).join(' '));
+const foodKey = (name: string) =>
+  foodSearchName(words(name).join(' ')).replace(/오징어젓갈/gu, '오징어젓');
 const formModifiers = /(?:소스|드레싱)\s*별도/gu;
 const weakWord =
   /^(?:아이스|차가운|핫|따뜻한|오트|바닐라|초코|스페셜|카페|iced|ice|hot)$/u;
@@ -96,7 +102,7 @@ function namesScore(left: string, right: string): number {
   const a = foodKey(left);
   const b = foodKey(right);
   if (!a || !b || conflicts(a, b)) return 0;
-  if (a === b) return 115;
+  if (a === b || mealProductKey(left) === mealProductKey(right)) return 115;
   if (
     foodKey(left.replace(formModifiers, '')) ===
     foodKey(right.replace(formModifiers, ''))
@@ -213,6 +219,7 @@ export function catalogQueries(name: string): readonly string[] {
   // Extra lookups exist only to rescue close candidates from the same indexed
   // search. No unbounded catalog scan, account data, or network is involved.
   const hints = [
+    ...mealCatalogLabelQueries(name),
     ...tokens.filter(word => word.length >= 2).reverse(),
     ...(key.length >= 4 ? [key.slice(-2), key.slice(-3), key.slice(0, 2)] : []),
     ...(key.length === 2 && /^[가-힣]{2}$/u.test(key) ? [...key] : []),
