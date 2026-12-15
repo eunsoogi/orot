@@ -24,6 +24,9 @@ export interface ConversationToolRequest {
   /** Tool IDs whose search recipient the existing consent covers for this
    * request. This only reads consent state; it never grants or widens it. */
   readonly searchConsent: readonly string[];
+  /** Reads covered by a versioned transfer grant. Other requests have no
+   * version cap. Execution still proves the scope and current owner. */
+  readonly readConsent?: readonly string[];
   /** What the request carries. */
   readonly contains: readonly ConversationRequestContent[];
   /** A feature's bound scope (for example one report period). It limits what
@@ -64,6 +67,10 @@ function meets(
       return request.model.toolCalling;
     case 'on-device-model':
       return request.model.onDevice;
+    case 'read-consent':
+      return (
+        request.readConsent === undefined || request.readConsent.includes(id)
+      );
     case 'search-consent':
       return request.searchConsent.includes(id);
     default:

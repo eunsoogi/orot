@@ -119,8 +119,10 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const reportReady = reportBookmarkAvailable(observer, runId);
   const facts: Record<ConversationSaveTargetFact, unknown> = {
     'open-ended-request': !isolated,
-    // An earlier statement, when it binds, replaces the history save.
+    // OCR is not an authored statement. A bound earlier statement also
+    // replaces the history save on a local turn.
     'health-history-to-save':
+      !input.photo &&
       !observer?.protectedLocalInput &&
       !(prior && localModel) &&
       conversationHistoryAvailable(data, observer),

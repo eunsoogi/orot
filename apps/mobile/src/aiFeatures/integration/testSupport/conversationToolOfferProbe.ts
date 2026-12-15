@@ -1,123 +1,32 @@
-import { conversationMutationExecution } from '../conversationMutationExecution';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { executionOptions } from '../featureServiceExecution';
+import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { bindOwnedLiveConversationInvocation } from '../../../voiceConversation/ownedLiveConversationInvocation';
 import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
-import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
-import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import {
   composer,
   noIO,
-  onDevice,
-  prior,
-  remote,
   textData,
   textRequests,
   yes,
 } from './conversationToolOfferRequests';
+import { prepareTextOffer } from './conversationPreparedOffer';
 
-/**
- * Synthetic requests for the text Conversation and voice call tool lists.
- * Each probe runs the real route builders with synthetic owners that open
- * their gates; nothing is authorized, read, saved or sent. The result maps a
- * request name to the tool IDs that route offers, so the same requests can
- * be compared before and after a change in where the decision is made.
- */
-
-/** The tools and actions the text Conversation builders offer per request. */
-export function textConversationOffers() {
+/** Compare IDs on the prepared workflow, including any photo substitution. */
+export async function textConversationOffers() {
   return Object.fromEntries(
-    Object.entries(textRequests).map(([name, request]) => {
-      const data = textData();
-      const registry = new LocalEvidenceReferenceRegistry();
-      const selected = request.remote ? remote() : onDevice;
-      const researchInputs = createResearchInputTracker(
-        registry,
-        data,
-        'synthetic',
-      );
-      const { consent } = publicEvidenceFixture();
-      const external = request.search
-        ? conversationExternalEvidence({
-            selected: remote(),
-            consent,
-            observer: { inputOrigin: 'composer' },
-            queryConsent: { authorize: noIO },
-            externalEvidence: { search: noIO },
-            loadLocalData: noIO,
-            researchInputs,
-          } as never).tools
-        : [];
-      const bundle = createConversationToolBundle({
-        data,
-        registry,
-        observer: request.observer,
-        researchInputs,
-        externalTools: external,
-        publicSearchSucceeded: true,
-        literatureOnly: request.literatureOnly,
-      });
-      const baseExecution = executionOptions({
-        selected: selected as never,
-        operationRunId: 'synthetic-run',
-        registry,
-        consent,
-        consentPurpose: 'record_conversation',
-        tools: bundle.tools,
-      });
-      const mutation = conversationMutationExecution({
-        baseExecution,
-        photo: undefined,
-        photoEvidence: undefined,
-        selected: selected as never,
-        data,
-        registry,
-        observer: request.observer,
-        question: request.question ?? '오늘 걸음 수 알려 줘.',
-        history: {
-          priorTurns: [],
-          references: [],
-          historicalDialogueParents: request.priorAnswer
-            ? [{ id: 'answer' }]
-            : [],
-          protectedAuthoredSources: request.priorStatement
-            ? [
-                {
-                  id: 'prior',
-                  createdAt: '2026-01-01T00:00:00Z',
-                  question: prior,
-                },
-              ]
-            : [],
-        } as never,
-        ...(request.visitAdmission
-          ? {
-              visitQuestionsLinkAdmission: {
-                scope: 'visit-questions-link',
-                isCurrent: yes,
-              } as never,
-            }
-          : {}),
-      });
-      const actions =
-        'actions' in mutation.execution
-          ? (mutation.execution.actions ?? [])
-          : [];
-      return [
-        name,
-        [
-          ...bundle.tools.map(tool => tool.id),
-          ...actions.map(action => action.id),
-        ],
-      ];
-    }),
-  ) as Record<string, string[]>;
+    await Promise.all(
+      Object.entries(textRequests).map(async ([name, request]) => {
+        const { ids } = await prepareTextOffer(request);
+        return [name, ids] as const;
+      }),
+    ),
+  );
 }
 
-const liveRequests = {
+export const liveRequests = {
   'voice v3 call': { policy: 'common-tools-v3', search: [] },
   'voice v4 call': { policy: 'common-tools-v4', search: [] },
   'voice v5 call without search consent': {
@@ -164,5 +73,46 @@ export function voiceCallOffers() {
     'voice call bound reads with a composer-like observer': bound(
       composer({ recordingClarification: { stage: noIO } } as never),
     ),
+  };
+}
+
+/** Exercise the whole registration, including the same external read definitions
+ * the text fixture exposes. The native permission check is still independent. */
+export function voiceOfferSnapshot({
+  policy,
+  search,
+}: (typeof liveRequests)[keyof typeof liveRequests]) {
+  const registered = canonicalLiveCommonRegistration({ policy } as never, [
+    ...search,
+  ]).tools;
+  const data = textData();
+  const registry = new LocalEvidenceReferenceRegistry();
+  const { selected, consent } = publicEvidenceFixture();
+  const external = conversationExternalEvidence({
+    selected,
+    consent,
+    observer: { inputOrigin: 'composer' },
+    queryConsent: { authorize: noIO },
+    externalEvidence: { search: noIO },
+    loadLocalData: noIO,
+    researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
+  });
+  // Live snapshots are in registration order (web before literature),
+  // whereas the text lookup fixture puts the medical lookup first.
+  const tools = search.flatMap(id =>
+    external.tools.filter(tool => tool.id === id),
+  );
+  const bound = bindOwnedLiveConversationInvocation({
+    data,
+    registry,
+    current: yes,
+    registration: registered,
+    search: { tools, validates: external.validates },
+    permits: tool => registered.some(item => item.name === tool.id),
+    beforeRead: noIO,
+  });
+  return {
+    registered: registered.map(tool => tool.name),
+    bound: bound?.tools.map(tool => tool.id),
   };
 }

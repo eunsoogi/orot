@@ -32,7 +32,7 @@ const reads =
   'health records memory documents summaries conversations research recordSource memorySource';
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 
-// What `main` 1d5199a30 offered for the same synthetic requests, as copy keys
+// What the merge base offered for prepared synthetic requests, as copy keys
 // in declaration order. #3938 moves where the decision is made, not the
 // result: a change here changes what a text or voice request is offered.
 // prettier-ignore
@@ -49,7 +49,7 @@ const mainOffers: Record<string, string> = {
   'composer possibility report on screen': `${composer} possibilities`,
   'composer visit questions on screen': `${composer} visitQuestions`,
   'composer remote model': `${reads} statedMemory`,
-  'composer photo': `${reads} ordinaryMemory statedMemory`,
+  'composer photo': reads,
   'composer selected recording': `${reads} statedMemory`,
   'composer current statement cue': `${reads} currentStatement`,
   'shortcut plain': `${reads} statedMemory`,
@@ -70,8 +70,8 @@ const asKeys = (ids: readonly string[]) =>
     .sort((a, b) => order.indexOf(a) - order.indexOf(b))
     .join(' ');
 
-test('text and voice requests are offered the same tools as on main', () => {
-  const offers = { ...textConversationOffers(), ...voiceCallOffers() };
+test('text and voice requests are offered the same tools as on main', async () => {
+  const offers = { ...(await textConversationOffers()), ...voiceCallOffers() };
   expect(Object.keys(offers).sort()).toEqual(Object.keys(mainOffers).sort());
   for (const [request, ids] of Object.entries(offers)) {
     expect([request, asKeys(ids)]).toEqual([request, mainOffers[request]]);
@@ -114,6 +114,7 @@ test('each tool left out gets exactly one declared reason', () => {
     feature: 'conversation',
     model: { toolCalling: false, onDevice: false },
     searchConsent: [],
+    readConsent: [],
     contains: [],
   };
   const offer = offerConversationTools(nothing);
@@ -126,10 +127,8 @@ test('each tool left out gets exactly one declared reason', () => {
     expect(item.precondition).toBe(tool.requires[0]);
     expect(item.reason).toBe(conversationToolPreconditions[item.precondition]);
   }
-  // Reads with no precondition are never left out.
-  expect(offer.offered).toEqual(
-    declared.filter(([, tool]) => !tool.requires.length).map(([, t]) => t.id),
-  );
+  // An explicitly empty transfer grant cannot admit an unconsented read.
+  expect(offer.offered).toEqual([]);
 });
 
 test('the feature never changes the result; only request facts do', () => {

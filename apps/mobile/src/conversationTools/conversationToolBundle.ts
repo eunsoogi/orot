@@ -86,12 +86,17 @@ export function createConversationToolBundle(input: {
       ? external
       : [];
   // The shared builder decides every declared tool this bundle may offer.
+  // The save pass uses the same recipient snapshot, including the
+  // literature-only restriction. It cannot infer a grant from the observer.
+  const readFacts = {
+    literatureOnly: input.literatureOnly,
+    searchConsent: eligibleExternal.map(tool => tool.id),
+  };
   const offer = offerConversationTools(
     describeConversationToolRequest({
       observer: input.observer,
       selected: input.selected,
-      literatureOnly: input.literatureOnly,
-      searchConsent: eligibleExternal.map(tool => tool.id),
+      ...readFacts,
     }),
   );
   const typed = offer.offers(conversationToolIds.heartRate)
@@ -190,6 +195,7 @@ export function createConversationToolBundle(input: {
   const toolExecution = { tools, typedHeartRateDispatch: typed?.dispatch };
   return {
     tools,
+    readFacts,
     bindRevalidation() {
       return bindFeatureEvidenceRevalidation({
         registry: input.registry,

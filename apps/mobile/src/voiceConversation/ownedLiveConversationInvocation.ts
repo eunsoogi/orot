@@ -26,6 +26,7 @@ export function bindOwnedLiveConversationInvocation(input: {
   readonly data: AiFeatureLocalData;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
   readonly registry: LocalEvidenceReferenceRegistry;
+  readonly registration?: readonly { readonly name: string }[];
   readonly observer?: RagConversationObserver;
   readonly current: () => boolean;
   readonly permits: (tool: OwnedConversationReadTool) => boolean;
@@ -54,7 +55,10 @@ export function bindOwnedLiveConversationInvocation(input: {
   // The shared builder decides what this voice call is offered; the search
   // snapshot supplies the recipients whose consent was on at call start.
   const offer = offerConversationTools(
-    voiceCallToolRequest(input.search?.tools.map(tool => tool.id) ?? []),
+    voiceCallToolRequest(
+      input.search?.tools.map(tool => tool.id) ?? [],
+      input.registration,
+    ),
   );
   const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);
   if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)

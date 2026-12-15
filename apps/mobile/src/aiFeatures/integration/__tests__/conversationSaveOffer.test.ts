@@ -1,104 +1,37 @@
-import { conversationMutationExecution } from '../conversationMutationExecution';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { executionOptions } from '../featureServiceExecution';
-import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
+import { prepareTextOffer } from '../testSupport/conversationPreparedOffer';
 import {
-  composer,
-  onDevice,
-  prior,
-  remote,
-  textData,
-  textRequests,
-  yes,
-} from '../testSupport/conversationToolOfferRequests';
+  saveInput,
+  owner,
+  cue,
+  saveCombinations,
+  additionalSaveInputs,
+} from '../testSupport/conversationSaveCombinations';
 import {
   conversationToolDeclarations,
   conversationToolIds as ids,
 } from '../../../conversationTools/conversationToolDeclarations';
 import { conversationToolPreconditions } from '../../../conversationTools/conversationToolPreconditions';
-import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 
-/**
- * A save is offered or left out only by the shared builder (#3938). Each case
- * changes one thing a save needs before the model runs, starting from Visit
- * Questions on screen: the request, its save confirmation, the model owner,
- * the statement cue, the visit link admission, the ordinary memory binding.
- * The saves built for the model must equal the saves the builder offered,
- * and every save left out must carry the builder's declared reason.
- */
-const visit = textRequests['composer visit questions on screen'].observer;
-const owner = visit.templateProposalOwner!;
-const cue = textRequests['composer current statement cue'].question!;
+const declared = Object.values(conversationToolDeclarations);
 const actionIds = new Set<string>(
-  Object.values(conversationToolDeclarations)
-    .filter(tool => tool.kind === 'action')
-    .map(tool => tool.id),
+  declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
 );
+const allIds = declared
+  .map(tool => tool.id)
+  .sort()
+  .join();
 
-function saves(
-  observer: Partial<RagConversationObserver>,
-  options: {
-    question?: string;
-    admission?: boolean;
-    remote?: boolean;
-    prior?: boolean;
-  } = {},
-) {
-  const data = textData();
-  const registry = new LocalEvidenceReferenceRegistry();
-  const { consent } = publicEvidenceFixture();
-  const selected = (options.remote ? remote() : onDevice) as never;
-  const mutation = conversationMutationExecution({
-    baseExecution: executionOptions({
-      selected,
-      operationRunId: 'synthetic-run',
-      registry,
-      consent,
-      consentPurpose: 'record_conversation',
-      tools: [],
-    }),
-    photo: undefined,
-    photoEvidence: undefined,
-    selected,
-    data,
-    registry,
-    observer: composer({ ...visit, ...observer }),
-    question: options.question ?? '오늘 걸음 수 알려 줘.',
-    history: {
-      priorTurns: [],
-      references: [],
-      historicalDialogueParents: observer.retainedHistory
-        ? [{ id: 'answer' }]
-        : [],
-      protectedAuthoredSources: options.prior
-        ? [{ id: 'prior', createdAt: '2026-01-01T00:00:00Z', question: prior }]
-        : [],
-    } as never,
-    remoteMemory: true,
-    ...(options.admission === false
-      ? {}
-      : {
-          visitQuestionsLinkAdmission: {
-            scope: 'visit-questions-link',
-            isCurrent: yes,
-          } as never,
-        }),
-  });
-  const execution = mutation.execution as { actions?: { id: string }[] };
-  const built = (execution.actions ?? []).map(action => action.id).sort();
-  const offered = mutation.toolOffer.offered
-    .filter(id => actionIds.has(id))
-    .sort();
-  const reasons = Object.fromEntries(
-    mutation.toolOffer.excluded.map(item => [item.id, item]),
-  );
-  mutation.disposeAnswerMemory();
-  return { built, offered, reasons };
+async function saves(...args: Parameters<typeof saveInput>) {
+  const { actions, offer } = await prepareTextOffer(saveInput(...args));
+  return {
+    built: actions.sort(),
+    offered: offer.offered.filter(id => actionIds.has(id)).sort(),
+    reasons: Object.fromEntries(offer.excluded.map(item => [item.id, item])),
+  };
 }
 
-const ready = saves({});
-
-test('the ready request is offered and built every save it can bind', () => {
+test('the ready request is offered and built every save it can bind', async () => {
+  const ready = await saves({});
   expect(ready.built).toEqual(ready.offered);
   expect(ready.built).toEqual(
     [
@@ -159,8 +92,9 @@ test.each([
   ],
 ] as const)(
   'a save left out %s is left out by the builder with its reason',
-  (_case, observer, options, expected) => {
-    const result = saves(observer as never, options);
+  async (_case, observer, options, expected) => {
+    const ready = await saves({});
+    const result = await saves(observer as never, options);
     expect(result.built).toEqual(result.offered);
     for (const [id, precondition] of Object.entries(expected)) {
       expect(result.built).not.toContain(id);
@@ -175,51 +109,57 @@ test.each([
   },
 );
 
-/** One thing each save may need before the model runs, toggled one bit each. */
-const variations: readonly [
-  Partial<RagConversationObserver>,
-  Parameters<typeof saves>[1],
-][] = [
-  [{ retentionSession: undefined }, {}],
-  [{ retentionRequestId: undefined }, {}],
-  [{ confirmHistorySave: undefined }, {}],
-  [{ templateProposalOwner: { ...owner, current: () => false } }, {}],
-  [{ expectedVoiceSelection: {} } as never, {}],
-  [{ protectedLocalInput: true }, {}],
-  [{ inputOrigin: 'shortcut' }, {}],
-  [{ ordinaryMemorySidecarReady: () => false }, {}],
-  [
-    {
-      retainedHistory: [{ id: 'answer', question: prior, answer: 'synthetic' }],
-      reportBookmark: { lease: { id: 'session', version: 0 }, current: yes },
-    } as never,
-    {},
-  ],
-  [{}, { question: cue }],
-  [{}, { admission: false }],
-  [{}, { remote: true }],
-  [{}, { prior: true }],
-];
-
-test('no save is left out or added outside the builder in any combination', () => {
-  const mismatches: string[] = [];
+// The builder must describe the final, bound request in both directions.
+// Also prove that a missing tool has exactly one declared reason.
+test.each([
+  ['save combinations', saveCombinations, 8192],
+  ['further inputs and pairs', additionalSaveInputs, 280],
+] as const)('%s match the complete prepared list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
-  for (let mask = 0; mask < 2 ** variations.length; mask++) {
-    const chosen = variations.filter(
-      (_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1,
-    );
-    const observer = Object.assign({}, ...chosen.map(([o]) => o));
-    const options = Object.assign({}, ...chosen.map(([, o]) => o));
-    const result = saves(observer, options);
-    result.built.forEach(id => everBuilt.add(id));
-    if (result.built.join() !== result.offered.join())
-      mismatches.push(`${mask}: ${result.built} != ${result.offered}`);
+  const differences: number[] = [];
+  let index = 0;
+  let rejected = 0;
+  for (const request of cases()) {
+    index++;
+    // Photo ownership is checked before a request can be prepared.
+    if (request.observer.photoInput && !request.observer.retentionSession) {
+      await expect(prepareTextOffer(request)).rejects.toThrow(
+        'Conversation photo is unavailable.',
+      );
+      rejected++;
+      continue;
+    }
+    const {
+      ids: prepared,
+      nativeIds,
+      actions,
+      offer,
+    } = await prepareTextOffer(request);
+    actions.forEach(id => everBuilt.add(id));
+    const omitted = offer.excluded.map(item => item.id);
+    if (
+      nativeIds.join() !==
+        (request.withoutToolCalling ? '' : prepared.join()) ||
+      prepared.sort().join() !== [...offer.offered].sort().join() ||
+      [...prepared, ...omitted].sort().join() !== allIds ||
+      offer.excluded.some(
+        item =>
+          item.reason !== conversationToolPreconditions[item.precondition],
+      )
+    ) {
+      differences.push(index);
+    }
   }
-  expect(mismatches).toEqual([]);
-  // The combinations reach every save a composer request can bind.
-  expect([...everBuilt].sort()).toEqual(
-    [...actionIds]
-      .filter(id => id !== ids.dailyReport && id !== ids.possibilities)
-      .sort(),
-  );
+  expect(index).toBe(count);
+  expect(rejected).toBe(cases === saveCombinations ? 0 : 1);
+  expect(differences).toEqual([]);
+  if (cases === saveCombinations) {
+    expect([...everBuilt].sort()).toEqual(
+      [...actionIds]
+        .filter(id => id !== ids.dailyReport && id !== ids.possibilities)
+        .sort(),
+    );
+  } else {
+    expect([...everBuilt].sort()).toEqual([...actionIds].sort());
+  }
 });

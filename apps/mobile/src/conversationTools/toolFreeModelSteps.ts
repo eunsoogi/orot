@@ -1,50 +1,134 @@
 /**
- * Model steps that run with no tools on purpose (#3937 principle 6). Every
- * other model step builds its tools from `conversationToolDeclarations`.
- *
- * A step belongs here only when the app computes its whole input before the
- * model runs, so a read by the model could add nothing the step may use.
- * Each entry names the module that passes the empty tool list, why its input
- * needs no reads, and the issue that decided it. A test fails when a module
- * passes an empty tool list and is not listed, or when an entry goes stale.
+ * Model steps without an offered tool pool. An internal selector can use a
+ * single private function as its output format. It cannot offer that function
+ * to a Conversation turn. A feature that has not migrated yet is never a
+ * helper just because the app supplied its whole input.
  */
-export interface ToolFreeModelStep {
-  /** The behavior the step performs. */
+type OutputUse =
+  | 'choose-next-step'
+  | 'input-to-later-step'
+  | 'checked-opening'
+  | 'confirmed-photo'
+  | 'owner-exception';
+
+interface ToolFreeStep {
   readonly step: string;
-  /** Module path under `apps/mobile/src` that passes the empty tool list. */
+  /** Repository-relative source that builds or dispatches this request. */
   readonly module: string;
-  readonly reason: string;
-  /** Number of the issue that decided the step runs without tools. */
-  readonly decidedBy: number;
 }
 
-export const toolFreeModelSteps: readonly ToolFreeModelStep[] = Object.freeze([
+type IntentionalStep = ToolFreeStep & {
+  readonly use: OutputUse;
+  readonly reason: string;
+  readonly decision?: string;
+};
+
+const mobile = 'apps/mobile/src/';
+const runtime = 'packages/agent-runtime/src/';
+const integration = mobile + 'aiFeatures/integration/';
+const ownerDecision =
+  'https://github.com/eunsoogi/orot/issues/3938#issuecomment-7740739144';
+
+/** The output has one of the reviewed uses below. The two exceptions are
+ * explicit owner decisions for the named steps, never a general exemption. */
+export const toolFreeModelSteps: readonly IntentionalStep[] = Object.freeze([
   {
-    step: 'encounter transcript extraction',
-    module: 'agent/encounter/extraction.ts',
-    reason:
-      'The confirmed transcript segments are the whole input, given as initial evidence; the step extracts only from them.',
-    decidedBy: 28,
+    step: 'conversation template selection',
+    module: runtime + 'multiAgent/conversationTemplateProposal.ts',
+    use: 'choose-next-step',
+    reason: 'The app uses the chosen intent to route the request.',
+  },
+  {
+    step: 'opening line and review',
+    module: runtime + 'multiAgent/contextualInitialReply.ts',
+    use: 'checked-opening',
+    reason: 'A second pass rejects an opening that makes a factual claim.',
+  },
+  {
+    step: 'summary of earlier turns',
+    module: runtime + 'conversationContext/summaryRequest.ts',
+    use: 'input-to-later-step',
+    reason: 'A later turn consumes the summary as conversation context.',
+  },
+  {
+    step: 'memory request classification',
+    module: integration + 'classifyHealthSummaryMemory.ts',
+    use: 'choose-next-step',
+    reason: 'The request kind determines whether to offer a section.',
+  },
+  {
+    step: 'health summary section selection',
+    module: integration + 'rememberHealthSummarySection.ts',
+    use: 'choose-next-step',
+    reason: 'An opaque slot selects app-owned text for a local bookmark.',
+  },
+  {
+    step: 'food photo recognition',
+    module: mobile + 'diet/classifyDayPhotos.ts',
+    use: 'confirmed-photo',
+    reason: 'The user reviews the food recognized in a submitted photo.',
+  },
+  {
+    step: 'meal menu recognition',
+    module: mobile + 'diet/mealMenuRecognitionSend.ts',
+    use: 'confirmed-photo',
+    reason: 'The user confirms the menu derived from the meal photos.',
   },
   {
     step: 'calendar appointment classification',
-    module: 'medicalAppointments/classificationWorkflow.ts',
-    reason:
-      'Each batch of calendar events is the whole input, given as initial evidence under the calendar consent scope; the step classifies only those events.',
-    decidedBy: 108,
+    module: mobile + 'medicalAppointments/classificationWorkflow.ts',
+    use: 'owner-exception',
+    reason: 'The owner chose to keep calendar classification tool-free.',
+    decision: ownerDecision,
   },
   {
-    step: 'health pattern answer presentation',
-    module: 'aiFeatures/integration/healthPatternAnswerTask.ts',
-    reason:
-      'The app computes the pattern comparison before the model runs and gives it as one scoped receipt; the step only chooses an app-authored layout for that result.',
-    decidedBy: 3811,
+    step: 'recording title',
+    module: mobile + 'recording/recordingTitleRequest.ts',
+    use: 'owner-exception',
+    reason: 'The owner chose to keep the transcript-only title tool-free.',
+    decision: ownerDecision,
+  },
+]);
+
+/** Each owner removes its entry as the feature starts using tools. This
+ * list may shrink only. Remove the list once the final feature moves. */
+export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
+  readonly issue: number;
+})[] = Object.freeze([
+  {
+    step: 'health pattern answer',
+    module: integration + 'healthPatternAnswerTask.ts',
+    issue: 3960,
   },
   {
-    step: 'health pattern question recommendation',
-    module: 'aiFeatures/integration/healthPatternRecommendations.ts',
-    reason:
-      'The prepared health pattern summary is the whole input and holds no detailed records; the step only picks among app-eligible pattern questions.',
-    decidedBy: 3811,
+    step: 'health pattern question suggestions',
+    module: integration + 'healthPatternRecommendations.ts',
+    issue: 3960,
+  },
+  {
+    step: 'recording medication and plan candidates',
+    module: mobile + 'agent/encounter/extraction.ts',
+    issue: 3968,
+  },
+  {
+    step: 'recording recap',
+    module: runtime + 'recap/extract.ts',
+    issue: 3968,
+  },
+  {
+    step: 'conversation photo answer',
+    module: integration + 'sendConversationPhotoImage.ts',
+    issue: 3970,
+  },
+  {
+    step: 'conversation file answer',
+    module: integration + 'sendConversationSelectedFile.ts',
+    issue: 3970,
+  },
+  {
+    step: 'daily summary without local reads',
+    // The feature selects this branch before the budget adapter forwards it.
+    module: integration + 'dailyReportModel.ts',
+    issue: 3942,
   },
 ]);

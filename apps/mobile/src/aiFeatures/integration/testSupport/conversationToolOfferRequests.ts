@@ -1,4 +1,6 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { evidenceConsentScope } from '../evidenceConsentScope';
+import { createOrdinaryMemorySidecar } from '../../../ragConversation/ordinaryMemorySidecar';
 import { apple, localData } from '../featureServiceFixtures';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
@@ -67,11 +69,53 @@ export function composer(extra: Partial<RagConversationObserver> = {}) {
     confirmHistorySave: noIO,
     expectedConversationModel: { ...selection, isCurrent: yes },
     templateProposalOwner: { ...owner, watch: () => () => {} },
-    bindOrdinaryMemorySidecar: () => ({
-      id: 'save-ordinary-conversation-memory',
-    }),
+    bindOrdinaryMemorySidecar: (runId: string) =>
+      createOrdinaryMemorySidecar({ question: prior, runId, stage: noIO }),
     ...extra,
   } as unknown as RagConversationObserver;
+}
+
+// Use a submitted synthetic OCR section with the selected model and the
+// same consent categories as the workflow. A flag alone misses the photo path.
+export function offerPhoto(question: string, isRemote = false) {
+  const selected = isRemote ? remote() : onDevice;
+  return {
+    stagingGeneration: 0,
+    confirm: noIO,
+    submitted: {
+      schemaVersion: 1,
+      inputRevision: 1,
+      sessionId: session.id,
+      requestId: 'request',
+      question,
+      ocr: {
+        providerId: selected.provider.id,
+        modelId: selected.modelId,
+        recipient: selected.recipient,
+        remoteProcessing: selected.remoteProcessing,
+        consentScope: evidenceConsentScope({
+          purpose: 'record_conversation',
+          generatedArtifacts: true,
+          external: false,
+          publicWeb: false,
+          photo: true,
+        }),
+        source: {
+          id: '12345678-1234-4234-8234-123456789abc',
+          contentHash: `sha256:${'a'.repeat(64)}`,
+        },
+        deletionGeneration: 0,
+        sections: [
+          {
+            id: 'section',
+            text: 'synthetic OCR',
+            startOffset: 0,
+            endOffset: 13,
+          },
+        ],
+      },
+    },
+  } satisfies NonNullable<RagConversationObserver['photoInput']>;
 }
 
 export const textRequests: Record<
@@ -137,7 +181,7 @@ export const textRequests: Record<
     priorAnswer: true,
   },
   'composer photo': {
-    observer: composer({ photoInput: { id: 'photo' } } as never),
+    observer: composer({ photoInput: offerPhoto('오늘 걸음 수 알려 줘.') }),
   },
   'composer selected recording': {
     observer: composer({

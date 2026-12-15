@@ -25,6 +25,10 @@ type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
   baseExecution: ReturnType<typeof executionOptions>;
+  readFacts?: Pick<
+    Parameters<typeof describeConversationToolRequest>[0],
+    'literatureOnly' | 'searchConsent'
+  >;
   photo: RagConversationObserver['photoInput'];
   photoEvidence: Awaited<ReturnType<typeof prepareConversationPhoto>>;
   selected: PhotoBind['selected'];
@@ -48,14 +52,36 @@ export function conversationMutationExecution(input: {
     question,
     history,
   } = input;
-  const lanes = conversationSaveTargets(input);
+  let lanes = conversationSaveTargets(input);
   const { runId } = lanes;
   // The shared builder decides every save from the request's facts. Each save
   // below is built exactly when it is offered; it still proves its owner,
   // lease and consent again when it runs.
-  const offer = offerConversationTools(
-    describeConversationToolRequest({ ...input, saveTargets: lanes.facts }),
-  );
+  const decide = () =>
+    offerConversationTools(
+      describeConversationToolRequest({
+        observer,
+        selected,
+        ...input.readFacts,
+        saveTargets: lanes.facts,
+      }),
+    );
+  let offer = decide();
+  const ordinaryMemorySidecar =
+    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
+      : undefined;
+  // Installing the owner watch can fail after the readiness check. Do
+  // not retry the binding or drop the action outside the common decision.
+  if (offer.offers(ids.ordinaryMemory) && !ordinaryMemorySidecar) {
+    // The same owner might also have retired a bookmark or a statement.
+    // Read those facts again without installing a second watch.
+    lanes = conversationSaveTargets({
+      ...input,
+      observer: { ...observer, bindOrdinaryMemorySidecar: undefined },
+    });
+    offer = decide();
+  }
   const reportBookmark = [
     ids.dailyReport,
     ids.healthSummary,
@@ -70,10 +96,6 @@ export function conversationMutationExecution(input: {
         input.visitQuestionsLinkAdmission,
       )
     : undefined;
-  const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
-      : undefined;
   const authoredMemory = offer.offers(ids.currentStatement)
     ? conversationAuthoredMemoryAction({
         data,

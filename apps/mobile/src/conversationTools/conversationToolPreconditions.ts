@@ -24,6 +24,8 @@ export const conversationToolPreconditions = Object.freeze({
   'on-device-model': 'model-cannot-call-tool',
   /** The Conversation tab's search consent covers this tool's recipient. */
   'search-consent': 'consent-absent',
+  /** A versioned transfer grant may cover only a subset of local reads. */
+  'read-consent': 'consent-absent',
   /** The app finalized the user's request before the tools were chosen. A
    * voice call registers its tools at call start, before any request. */
   'finalized-user-request': 'request-lacks-target',
@@ -72,7 +74,7 @@ export type ConversationToolPrecondition =
  * consent. A route lists the ones its request has. */
 export type ConversationRequestContent = Exclude<
   ConversationToolPrecondition,
-  'tool-calling-model' | 'on-device-model' | 'search-consent'
+  'tool-calling-model' | 'on-device-model' | 'search-consent' | 'read-consent'
 >;
 
 export const conversationRequestContents = Object.freeze(

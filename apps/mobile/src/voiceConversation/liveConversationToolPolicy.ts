@@ -19,11 +19,14 @@ import type { ConversationToolPrecondition } from '../conversationTools/conversa
  */
 export function voiceCallToolRequest(
   searchConsent: readonly string[] = [],
+  transfer?: readonly { readonly name: string }[],
 ): ConversationToolRequest {
   return {
     feature: 'voice-call',
     model: { toolCalling: true, onDevice: false },
     searchConsent,
+    // Older grants need a new consent before any additional read can be offered.
+    readConsent: transfer?.map(tool => tool.name),
     contains: [],
   };
 }

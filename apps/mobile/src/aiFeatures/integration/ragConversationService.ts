@@ -142,7 +142,7 @@ export function createRagConversationService(
         ),
       });
       if (searchPlan.eager.status === 'cancelled') return run.cancelled;
-      const { prepareExecution, generated, localRetrievalFailed } =
+      const { prepareExecution, generated, localRetrievalFailed, readFacts } =
         createConversationToolBundle({
           data,
           registry,
@@ -178,6 +178,7 @@ export function createRagConversationService(
         return { status: 'failure', kind: 'retrieval_failed' };
       const mutation = await prepareConversationMutation(signal, {
         baseExecution,
+        readFacts,
         photo,
         photoEvidence,
         selected,

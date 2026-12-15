@@ -30,7 +30,16 @@ const read = <const Id extends string>(
   id: Id,
   group: ConversationToolGroup,
   ...requires: ConversationToolPrecondition[]
-) => ({ id, kind: 'read', requires, group }) as const;
+) =>
+  ({
+    id,
+    kind: 'read',
+    requires: [
+      ...requires,
+      'read-consent',
+    ] as readonly ConversationToolPrecondition[],
+    group,
+  }) as const;
 const action = <const Id extends string>(
   id: Id,
   group: ConversationToolGroup,
