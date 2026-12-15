@@ -1,22 +1,16 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { dietHomeFixture } from '../testSupport/dietHomeFixture';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { DietNotice } from '../DietNotice';
-import { mealIdsFor } from '../dietRegistration';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
-import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
+import { storedResult } from '../testSupport/dietTestSupport';
 
 jest.mock('../mealMenuRecognitionStore', () => ({
   ...jest.requireActual('../mealMenuRecognitionStore'),
@@ -45,25 +39,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-async function saveMeal(capturedAt = '2026-12-07T03:34:10.000Z', digit = 'a') {
-  const photo = preparedPhoto(digit, capturedAt);
-  fixture.store(photo.id);
-  const drafts = [{ key: photo.id, photos: [photo] }];
-  await fixture.repository.saveDrafts(
-    drafts,
-    mealIdsFor(drafts),
-    '2026-12-07T05:00:00.000Z',
-  );
-  return `meal-${photo.id}`;
-}
-
-function renderHome() {
-  return render(
-    <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
-    </DietProviders>,
-  );
-}
+const { saveMeal, renderHome } = dietHomeFixture(() => fixture);
 
 test('shows committed meals before cold photo recovery but holds photo actions', async () => {
   const mealId = await saveMeal();
