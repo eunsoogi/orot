@@ -1,4 +1,4 @@
-import { clarificationKeys } from '../clarificationQuestions';
+import { clarificationQuestions } from '../clarificationQuestions';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   makeProvider,
@@ -31,10 +31,11 @@ it('returns source-free clarification questions after a completed empty search',
     },
   }));
   const prepared = { ...base, evidence: empty, searchEvidence };
-  const questions = clarificationKeys.slice(0, 3).map(clarificationId => ({
+  const questions = clarificationQuestions.slice(0, 3).map(item => ({
+    ...item,
     kind: 'clarification',
-    clarificationId,
     priority: 'routine',
+    evidenceIds: [],
   }));
   const { provider } = makeProvider([
     JSON.stringify({
@@ -97,10 +98,11 @@ it('preserves exact citations alongside clarification after partial retrieval', 
       priority: 'routine',
       evidenceIds: [alias.evidenceId],
     },
-    ...clarificationKeys.slice(0, 2).map(clarificationId => ({
+    ...clarificationQuestions.slice(0, 2).map(item => ({
+      ...item,
       kind: 'clarification',
-      clarificationId,
       priority: 'routine',
+      evidenceIds: [],
     })),
   ];
   const { provider } = makeProvider([
@@ -134,10 +136,11 @@ it('offers clarification without asserting either side of a conflicting batch', 
       conflicts: ['Values conflict at the same time.'],
     },
   };
-  const questions = clarificationKeys.slice(0, 3).map(clarificationId => ({
+  const questions = clarificationQuestions.slice(0, 3).map(item => ({
+    ...item,
     kind: 'clarification',
-    clarificationId,
     priority: 'routine',
+    evidenceIds: [],
   }));
   const { provider } = makeProvider([
     JSON.stringify({
@@ -170,10 +173,11 @@ it('corrects a mixed conflicting response into safe questions instead of discard
   };
   const alias = createVisitQuestionEvidenceAliases(evidence.batch).batch
     .items[0]!;
-  const safe = clarificationKeys.slice(0, 3).map(clarificationId => ({
+  const safe = clarificationQuestions.slice(0, 3).map(item => ({
+    ...item,
     kind: 'clarification',
-    clarificationId,
     priority: 'routine',
+    evidenceIds: [],
   }));
   const conflicting = {
     kind: 'confirmed_fact',

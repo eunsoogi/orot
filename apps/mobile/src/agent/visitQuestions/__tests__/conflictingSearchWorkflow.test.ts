@@ -5,7 +5,7 @@ import {
   successfulOutputs,
 } from '../testing/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { clarificationKeys } from '../clarificationQuestions';
+import { clarificationQuestions } from '../clarificationQuestions';
 
 describe('conflicting search results', () => {
   it('produces clarification questions when supplemental evidence reveals a conflict', async () => {
@@ -34,10 +34,11 @@ describe('conflicting search results', () => {
         type: 'result',
         value: {
           status: 'suggestions',
-          questions: clarificationKeys.slice(0, 3).map(clarificationId => ({
+          questions: clarificationQuestions.slice(0, 3).map(item => ({
+            ...item,
             kind: 'clarification',
-            clarificationId,
             priority: 'routine',
+            evidenceIds: [],
           })),
         },
         citations: [],

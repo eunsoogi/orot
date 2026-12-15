@@ -5,6 +5,7 @@ import {
   selectedOption,
 } from '../testing/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
+import { clarificationQuestions } from '../clarificationQuestions';
 
 describe('partial evidence correction', () => {
   it('corrects incomplete coverage by including a missing-information question', async () => {
@@ -26,9 +27,10 @@ describe('partial evidence correction', () => {
       suggestionOutput('수면 변화와 관련해 어떤 점을 관찰하면 좋을까요?'),
     );
     corrected.value.questions[2] = {
+      ...clarificationQuestions[0],
       kind: 'clarification',
       priority: 'routine',
-      clarificationId: 'careOptions',
+      evidenceIds: [],
     };
     const { provider, requests } = makeProvider([
       suggestionOutput('수면 패턴의 변화를 더 구체적으로 확인해야 합니다.'),
