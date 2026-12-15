@@ -30,6 +30,15 @@ export const visibleDescriptions = [
   '오른팔의 쌀알 크기 돌기 몇 개',
   '무릎 주변의 갈색 각질',
   '눈가의 옅은 갈색 얼룩',
+  // Colour, shape, count and place forms from an independent sample.
+  '팔의 청록색 자국',
+  '볼의 붉고 둥근 반점',
+  '팔의 고리 모양 자국',
+  '무릎의 둥그런 자국',
+  '손목의 점 다섯 개',
+  '볼에 난 점 몇 개씩',
+  '양쪽 눈 밑의 부기',
+  '손등과 손목에 걸친 긴 자국',
   // Listing joiners between two observations.
   '손등 및 팔의 작은 점',
   '손등, 팔의 작은 점',
@@ -68,6 +77,8 @@ export const clinicalClaims = [
   '벌레에 물린 자국',
   '알레르기로 생긴 부기',
   '손등의 붉은 반점으로 인한 흉터',
+  // Ten is not a counting word here: 발열 is a symptom, not a mark.
+  '발열 부위의 붉은 점',
   // A joiner alone or at an edge joins nothing.
   '및 손등의 작은 점',
 ];

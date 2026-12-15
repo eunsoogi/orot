@@ -33,7 +33,7 @@ const colour = words(
   '붉은 빨간 빨강 불그스름한 푸른 파란 파랑 푸르스름한 노란 노랑 누런 노르스름한 ' +
     '흰 하얀 하양 검은 까만 검정 거무스름한 보라 보랏 분홍 초록 주황 자주 연두 ' +
     '적색 청색 황색 흑색 백색 녹색 홍색 자색 갈색 회색 살색 적갈색 황갈색 흑갈색 ' +
-    '붉어진 빨개진 연한 진한 옅은 짙은 색 빛 색깔 빛깔',
+    '청록 하늘 살구 남색 붉어진 빨개진 연한 진한 옅은 짙은 색 빛 색깔 빛깔',
 );
 
 /** Visible marks and surface qualities. */
@@ -47,20 +47,32 @@ const mark = words(
 const form = words(
   '원 타원 사각 삼각 반원 형 모양 크기 둥근 동그란 네모난 세모난 길쭉한 납작한 ' +
     '뾰족한 불규칙한 작은 큰 넓은 좁은 긴 짧은 얇은 두꺼운 뚜렷한 흐린 희미한 ' +
-    '촉촉한 거친 매끈한 건조한 동전 쌀알 콩알 좁쌀 팥알 정도 만한 만큼 남짓',
+    '촉촉한 거친 매끈한 건조한 둥그런 둥그스름한 동글동글한 고리 반지 별 동전 ' +
+    '쌀알 콩알 좁쌀 팥알 정도 만한 만큼 남짓',
+);
+
+/** The -고 connective of the colour and form adjectives, which joins two
+ * descriptions of the same mark as in "붉고 둥근 반점". Only these listed
+ * adjectives connect; a verb or a claim never takes this form here. */
+const connective = words(
+  '붉고 희고 하얗고 검고 까맣고 노랗고 파랗고 푸르고 둥글고 동그랗고 작고 크고 ' +
+    '넓고 좁고 길고 짧고 얇고 두껍고 거칠고 뚜렷하고 희미하고 볼록하고 납작하고 길쭉하고',
 );
 
 /** How it lies or appears, as an adnominal or adverb, never a finished verb. */
 const appearance = words(
   '보이는 있는 없는 생긴 난 나 나타난 퍼진 번진 모인 흩어진 솟은 볼록한 오목한 ' +
     '부은 부어오른 갈라진 벗겨진 긁힌 패인 튀어나온 올라온 들어간 덮인 맺힌 ' +
-    '번들거리는 움푹 약간 살짝 다소 조금 꽤 넓게 작게 크게 길게 둥글게 붉게 희미하게',
+    '번들거리는 걸친 이어진 뻗은 움푹 약간 살짝 다소 조금 꽤 넓게 작게 크게 길게 ' +
+    '둥글게 붉게 희미하게',
 );
 
-/** Count and placement. Korean counting words only; digits are refused elsewhere. */
+/** Count and placement. Korean counting words only; digits are refused
+ * elsewhere. 열 (ten) is left out because it would also read 발 + 열 (fever). */
 const placement = words(
-  '한 두 세 네 몇 여러 개 군데 곳 쪽 한쪽 양쪽 왼쪽 오른쪽 위쪽 아래쪽 가운데 ' +
-    '주변 안쪽 바깥쪽 근처 일부 전체 위 아래 옆 사이 끝 전반',
+  '한 두 세 네 다섯 여섯 일곱 여덟 아홉 서너 너덧 몇 여러 개 군데 곳 쪽 한쪽 양쪽 ' +
+    '왼쪽 오른쪽 위쪽 아래쪽 가운데 주변 안쪽 바깥쪽 근처 일부 전체 위 아래 밑 옆 ' +
+    '사이 끝 전반',
 );
 
 /** Word endings: plural, particles and joiners. The means or cause particle
@@ -69,7 +81,7 @@ const placement = words(
  * 의한, 인한, 인해, 탓) and cause nouns (햇빛, 알레르기, 벌레) are not in any
  * piece set, so a phrase that uses them never parses. */
 const ending = words(
-  '들 의 에 에서 에도 에는 도 과 와 및 이 가 을 를 만 까지 처럼 쯤 은 는 또는 ' +
+  '들 씩 의 에 에서 에도 에는 도 과 와 및 이 가 을 를 만 까지 처럼 쯤 은 는 또는 ' +
     '이나 나 랑',
 );
 
@@ -77,13 +89,14 @@ const ending = words(
  * "손등 및 팔의 작은 점". A comma is already a word boundary. */
 const joiner = new Set(words('및 또는 그리고 혹은 과 와'));
 
-const visible = new Set([...colour, ...mark, ...form]);
+const visible = new Set([...colour, ...mark, ...form, ...connective]);
 const prefixes = new Set(prefix);
 const contents = new Set([
   ...location,
   ...colour,
   ...mark,
   ...form,
+  ...connective,
   ...appearance,
   ...placement,
 ]);
