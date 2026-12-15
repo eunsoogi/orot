@@ -1,5 +1,5 @@
-import type { SqlValue } from '@orot/storage';
-import type { GeneratedReportKind } from './types';
+import type { SqlDatabase, SqlValue } from '@orot/storage';
+import type { GeneratedReportKind, GeneratedReportRow } from './types';
 
 export function isConversationMaterialKind(kind: GeneratedReportKind) {
   return kind === 'possibilities' || kind === 'health_pattern';
@@ -50,4 +50,34 @@ export function conversationMaterialKind(tables?: ReadonlySet<SqlValue>) {
         AND json_type(a.result_json,'$.healthPattern') IS NULL THEN 'possibilities'
       ${patterns ? completedPattern : ''}
     END END END`;
+}
+
+/** Recheck the selected kind, saved identity and current session in one read. */
+export async function readConversationMaterialLease(
+  database: SqlDatabase,
+  row: GeneratedReportRow,
+) {
+  const lease = await database.execute(
+    `SELECT a.session_id, s.version,
+       CASE WHEN json_valid(a.result_json) THEN json_type(a.result_json, '$.possibilityOriginal') END AS typed_original
+       FROM conversation_artifacts a
+       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE a.id = ? AND a.created_at = ? AND (${conversationMaterialKind()})=?`,
+    [row.id, row.createdAt, row.kind],
+  );
+  const sessionId = lease.rows[0]?.session_id;
+  const sessionVersion = lease.rows[0]?.version;
+  if (
+    typeof sessionId !== 'string' ||
+    typeof sessionVersion !== 'number' ||
+    !Number.isSafeInteger(sessionVersion) ||
+    sessionVersion < 0
+  )
+    return null;
+  return {
+    sessionId,
+    sessionVersion,
+    typed: lease.rows[0]?.typed_original != null,
+  };
 }

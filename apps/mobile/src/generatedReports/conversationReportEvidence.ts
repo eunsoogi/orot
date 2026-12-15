@@ -1,5 +1,5 @@
 import {
-  conversationMaterialKind,
+  readConversationMaterialLease,
   isConversationMaterialKind,
 } from './conversationMaterialKind';
 import { readSavedPatternDetail } from './readSavedPatternDetail';
@@ -67,25 +67,9 @@ export async function readConversationReportEvidence(
   );
   await storage.currentGeneration();
   if (!current()) return null;
-  const lease = await database.execute(
-    `SELECT a.session_id, s.version,
-       CASE WHEN json_valid(a.result_json) THEN json_type(a.result_json, '$.possibilityOriginal') END AS typed_original
-       FROM conversation_artifacts a
-       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ? AND a.created_at = ? AND (${conversationMaterialKind()})=?`,
-    [row.id, row.createdAt, row.kind],
-  );
-  const sessionId = lease.rows[0]?.session_id;
-  const sessionVersion = lease.rows[0]?.version;
-  if (
-    typeof sessionId !== 'string' ||
-    typeof sessionVersion !== 'number' ||
-    !Number.isSafeInteger(sessionVersion) ||
-    sessionVersion < 0 ||
-    !current()
-  )
-    return null;
+  const lease = await readConversationMaterialLease(database, row);
+  if (!lease || !current()) return null;
+  const { sessionId, sessionVersion, typed } = lease;
   if (row.kind === 'health_pattern')
     return readSavedPatternDetail(
       storage,
@@ -94,7 +78,6 @@ export async function readConversationReportEvidence(
       sessionVersion,
       current,
     );
-  const typed = lease.rows[0]?.typed_original != null;
   const proof = typed
     ? (retainedDisplayOwner(database, signal, admission) ??
       holdSelectedPossibilityAdmission(database, signal, admission))
