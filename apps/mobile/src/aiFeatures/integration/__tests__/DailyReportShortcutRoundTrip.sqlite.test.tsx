@@ -26,6 +26,17 @@ jest.mock(
 );
 jest.mock('../openDailyReportDatabase');
 
+beforeEach(() => {
+  // The mounted shortcut and its SQLite fixture must agree on today's civil day,
+  // including a CI run that happens to start just after midnight.
+  jest.useFakeTimers({
+    now: new Date(2035, 0, 29, 12),
+    doNotFake: ['performance'],
+  });
+});
+
+afterEach(() => jest.useRealTimers());
+
 function held() {
   let release!: () => void;
   const done = new Promise<void>(resolve => {
