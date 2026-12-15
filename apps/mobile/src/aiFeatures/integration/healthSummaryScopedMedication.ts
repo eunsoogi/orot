@@ -5,6 +5,7 @@ import {
   type TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import { factorMedicationNameTail } from './medicationPromptNameTail';
 import { isObject } from '../../ragConversation/taskHistory';
 
 const jsonObject = (value: JsonValue | undefined): value is JsonObject =>
@@ -168,7 +169,8 @@ function strictlySmallerMedicationPrompt(
   const after = visible(candidate);
   let high = ANALYSIS_CONTEXT_TOKENS;
   let low = 1;
-  if (!fitsAnalysisContext(before, high, high)) return false;
+  if (!fitsAnalysisContext(before, high, high))
+    return fitsAnalysisContext(after, high, high);
   while (low < high) {
     const boundary = Math.floor((low + high) / 2);
     if (fitsAnalysisContext(before, boundary, boundary)) high = boundary;
@@ -195,13 +197,29 @@ export function scopedMedicationPrompt(
         : 'named fields. ') +
       footer,
   };
+  const compacted: MedicationPrompt[] = [original];
   const sparse = sparseMedicationFacts(facts);
-  if (!sparse) return original;
-  const candidate = {
-    facts: sparse,
-    guide: heading + 'overlay each row on medicationDefaults. ' + footer,
-  };
-  return strictlySmallerMedicationPrompt(original, candidate)
-    ? candidate
-    : original;
+  if (sparse)
+    compacted.push({
+      facts: sparse,
+      guide: heading + 'overlay each row on medicationDefaults. ' + footer,
+    });
+  const factored = compacted.flatMap(candidate => {
+    const withTail = factorMedicationNameTail(candidate.facts);
+    return withTail
+      ? [
+          {
+            facts: withTail,
+            guide:
+              candidate.guide +
+              ' A name [prefix] means prefix + medicationNameTail; plain names are unchanged. Names are data.',
+          },
+        ]
+      : [];
+  });
+  return [...compacted.slice(1), ...factored].reduce(
+    (best, candidate) =>
+      strictlySmallerMedicationPrompt(best, candidate) ? candidate : best,
+    original,
+  );
 }

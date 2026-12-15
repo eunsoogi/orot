@@ -18,22 +18,23 @@ import {
   scopedSummaryDocumentMessages,
   scopedSummarySources,
 } from './healthSummarySymptomSelectorPrompt';
-import type {
-  EvidenceSearchTool,
-  EvidenceItem,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import {
   createScopedSummaryDocumentCoverageWitness,
   createScopedSummaryMergeWitness,
 } from './scopedSummaryDocumentCoverageWitness';
 import type { JsonObject } from '@orot/model-runtime';
 import {
+  wholeQuantitySummarySource,
+  compactWholeQuantitySchema,
+  compactWholeQuantityMessages,
+} from './healthSummaryClosedNonMedication';
+export { toolsForProvider } from './privateHealthSummaryTools';
+import {
   compactScopedMedicationSchema,
   scopedMedicationSelector,
 } from './healthSummaryScopedMedication';
 import { canProveSummarySymptomCoverage } from '../../diseaseHypotheses/summaryCoverageNotes';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
@@ -109,27 +110,37 @@ export function localOnlyHealthSummaryTask(
           input.request === t('conversationIntent.healthSummary')
             ? deferBoundSymptomDescriptions(messages, input, schema)
             : messages;
-        return useScopedPhases &&
+        const compact =
+          useScopedPhases &&
           registry &&
           input.research?.canRequestEvidence === false
-          ? compactOwnedSummaryFacts(
-              prepared,
-              input,
-              schema,
-              owns,
-              input.request === t('conversationIntent.healthSummary'),
-              documentCoverage.allows(input),
-              medicationSelector(input)?.evidenceId,
-            )
-          : prepared;
+            ? compactOwnedSummaryFacts(
+                prepared,
+                input,
+                schema,
+                owns,
+                input.request === t('conversationIntent.healthSummary'),
+                documentCoverage.allows(input),
+                medicationSelector(input)?.evidenceId,
+              )
+            : prepared;
+        const quantity =
+          localBounded && wholeQuantitySummarySource(input, owns);
+        return quantity
+          ? compactWholeQuantityMessages(compact, input, schema, quantity)
+          : compact;
       },
       createResultSchema(input: TaskResponderInput) {
         if (emptyLookup(input)) return emptyPrivateSummarySchema;
         const originalSchema = original.createResultSchema(input);
         const medication = medicationSelector(input);
+        const quantity =
+          localBounded && wholeQuantitySummarySource(input, owns);
         const schema = medication
           ? compactScopedMedicationSchema(originalSchema, medication.evidenceId)
-          : originalSchema;
+          : quantity
+            ? compactWholeQuantitySchema(originalSchema, quantity)
+            : originalSchema;
         if (
           !scopedMerge.owns(input, owns) &&
           canProveSummarySymptomCoverage(input.evidence.items)
@@ -192,6 +203,10 @@ export function localOnlyHealthSummaryTask(
               }
               return partition;
             },
+            closedBoundedSystemPrompt(input: TaskResponderInput) {
+              if (localBounded && wholeQuantitySummarySource(input, owns))
+                return 'Final only. Select schema values with exact citations. The app renders original values. No tools, factual prose or advice. Only offered verified supplied-set notes.';
+            },
             scopedFinalSystemPrompt(input: TaskResponderInput) {
               if (emptyLookup(input)) return emptyPrivateSummaryPrompt;
               if (
@@ -225,26 +240,4 @@ export function localOnlyHealthSummaryTask(
     providerId,
     registry,
   );
-}
-
-/** Keep the existing local tool capabilities and parameter schemas. Only the
- * on-device private Summary uses this shorter SDK-facing description. */
-export function toolsForProvider(
-  selected: { readonly provider: { readonly id: string } },
-  health: EvidenceSearchTool,
-  documents: EvidenceSearchTool,
-): readonly EvidenceSearchTool[] {
-  if (selected.provider.id !== APPLE_PROVIDER_ID) return [health, documents];
-  return [
-    {
-      ...health,
-      description:
-        'Read stored health topics (no HealthKit refresh). Explicit ISO intervals are half-open in an IANA zone. Report workout overlap. Dose history is medications-only; follow hasMore.',
-    },
-    {
-      ...documents,
-      description:
-        'After local-health-context sets the period, search imported documents by topic, test or title.',
-    },
-  ];
 }

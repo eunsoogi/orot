@@ -1,4 +1,9 @@
-import { scopedMedicationPrompt } from '../healthSummaryScopedMedication';
+import { fitsAnalysisContext } from '@orot/agent-runtime';
+import { factorMedicationNameTail } from '../medicationPromptNameTail';
+import {
+  compactScopedMedicationSchema,
+  scopedMedicationPrompt,
+} from '../healthSummaryScopedMedication';
 
 test('represents every scheduled row and its exact choices with one set of defaults', () => {
   const medicationFields = [
@@ -67,4 +72,114 @@ test('keeps the exact original tuple and guide when sparse keys cost more', () =
   expect(result?.guide).toBe(
     'mN=medications[N] (zero-based); columns: medicationFields. Null is unknown; period and limitation indexes are zero-based.',
   );
+});
+
+test('fits the long catalog without dropping a name, dose, or ordinal selector', () => {
+  const longTail = '긴이름'.repeat(25);
+  const medicationFields = [
+    'name',
+    'source',
+    'scheduleRegistered',
+    'taken',
+    'skipped',
+    'doseText',
+  ];
+  const medications = [
+    ['합성 관측 복약', 'healthkit_registration', true, 1, 0, '10 mg'],
+    ...Array.from({ length: 24 }, (_, i) => [
+      `합성 등록 ${i + 1} ${longTail}`,
+      'healthkit_registration',
+      true,
+      0,
+      0,
+      null,
+    ]),
+  ];
+  const exact = { topic: 'medications', medicationFields, medications };
+  const result = scopedMedicationPrompt('e5', 'e5', exact)!;
+  const {
+    medicationNameTail,
+    medicationDefaults,
+    medications: rows,
+  } = result.facts as {
+    medicationNameTail: string;
+    medicationDefaults?: Record<string, unknown>;
+    medications: (readonly unknown[] | Record<string, unknown>)[];
+  };
+  expect(medicationNameTail).toBe(' ' + longTail);
+  expect(
+    rows.map(row => {
+      const cells = Array.isArray(row)
+        ? [...row]
+        : medicationFields.map(
+            field =>
+              ({ ...medicationDefaults, ...(row as Record<string, unknown>) })[
+                field
+              ],
+          );
+      if (Array.isArray(cells[0])) cells[0] = cells[0][0] + medicationNameTail;
+      return cells;
+    }),
+  ).toEqual(medications);
+  expect(rows).toHaveLength(25);
+  const slots = Object.fromEntries(
+    medications.map((_, i) => [
+      `m${i}`,
+      {
+        type: 'string',
+        enum: ['status', 'dose_history'],
+        description: `medications[${i}] status or dose history`,
+      },
+    ]),
+  );
+  const schema = compactScopedMedicationSchema(
+    {
+      type: 'object',
+      properties: {
+        recordSummaries: {
+          type: 'object',
+          properties: {
+            e5: {
+              type: 'object',
+              properties: slots,
+              required: Object.keys(slots),
+            },
+          },
+        },
+      },
+    },
+    'e5',
+  );
+  const wire = (facts: Record<string, unknown>, guide: string) => ({
+    model: 'synthetic',
+    maxOutputTokens: 1024,
+    messages: [
+      {
+        role: 'system' as const,
+        content:
+          'Select schema values, cite exact IDs. Omit coverage notes. No claims or advice.',
+      },
+      {
+        role: 'user' as const,
+        content: JSON.stringify({
+          facts,
+          guide,
+          periodIndex: 0,
+          evidenceId: 'e5',
+        }),
+      },
+    ],
+    responseFormat: { name: 'workflow_result', schema },
+  });
+  expect(fitsAnalysisContext(wire(exact, 'original'), 4096, 4096)).toBe(false);
+  expect(
+    fitsAnalysisContext(wire(result.facts, result.guide), 4096, 4096),
+  ).toBe(true);
+});
+
+test('does not replace unrelated names or repeat a unique label', () => {
+  const meds = [['one'], ['two'], ['three']];
+  expect(
+    factorMedicationNameTail({ medicationFields: ['name'], medications: meds }),
+  ).toBeUndefined();
 });

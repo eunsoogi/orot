@@ -14,6 +14,8 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** Closed task wire already presents each exact citation ID beside its source.
    * Returning undefined retains the normal full schema and citation list. */
   closedPortableResultInstructions?(input: TaskResponderInput): string | undefined;
+  /** Replace only the redundant closed-writer preamble; keep native/JSON schema guidance. */
+  closedBoundedSystemPrompt?(input: TaskResponderInput): string | undefined;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;

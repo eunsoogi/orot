@@ -84,6 +84,28 @@ export function traceSummaryAdmissionRunner(
         resolve,
         {
           ...task,
+          createMessages(input) {
+            const { items, conflicts, coverage } = input.evidence;
+            if (!items.length) {
+              events.push(
+                'empty_wire:' +
+                  [
+                    input.research?.canRequestEvidence === false
+                      ? 'closed'
+                      : 'open',
+                    conflicts.length,
+                    coverage.length,
+                    coverage.filter(row => row.returnedCount === 0).length,
+                    coverage.filter(row => row.searchedSourceIds.length > 0)
+                      .length,
+                    coverage.filter(row => row.truncated || row.unavailable)
+                      .length,
+                    coverage.filter(row => row.gaps.length > 0).length,
+                  ].join(':'),
+              );
+            }
+            return task.createMessages(input);
+          },
           scopedFinalizationMessages(input) {
             const out = task.scopedFinalizationMessages?.(input);
             events.push(
