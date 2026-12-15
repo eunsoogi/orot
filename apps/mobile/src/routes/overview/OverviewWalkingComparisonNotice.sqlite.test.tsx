@@ -3,10 +3,11 @@
 // step records. Synthetic HealthKit samples go through the product mapper into
 // a file-backed SQLite database, then through the real display state.
 import '../../../test-support/mocks/unfocusedNavigator';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { render, screen, waitFor, within } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -79,7 +80,7 @@ test.each([
       ).toISOString();
     let unmount: (() => unknown) | undefined;
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
       const put = async (

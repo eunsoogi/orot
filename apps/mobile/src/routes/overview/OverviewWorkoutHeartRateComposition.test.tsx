@@ -1,13 +1,13 @@
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/localStorage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { OverviewMetricSelectionEditor } from './OverviewMetricSelectionEditor';
 import { overviewMetricTitle } from './OverviewMetricCard';
@@ -26,9 +26,7 @@ import {
 jest.mock('./useOverviewMetrics');
 
 test('keeps one heart choice in the editor and associates workout only in the grouped card', async () => {
-  const lane = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(lane.database);
+  await withMigratedDatabase(async lane => {
     const repository = createRecordRepository(lane.database);
     const selected: OverviewMetricChoice[] = ['sleep', 'heartRate'];
     let moved: OverviewMetricChoice[] | null = null;
@@ -88,9 +86,7 @@ test('keeps one heart choice in the editor and associates workout only in the gr
     ).toBeNull();
     expect(openLocalStorage).not.toHaveBeenCalled();
     await grid.unmount();
-  } finally {
-    lane.close();
-  }
+  });
 });
 
 test('announces the exact source and whole BPM of each available heart reading', async () => {

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   fireEvent,
   render,
@@ -6,14 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import {
   calendarFixture,
@@ -29,13 +23,9 @@ const containing = (text: string) =>
 test.each(['mixed', 'heart-only', 'restricted'] as const)(
   'the collapsed Daily report shows only its own admitted context (%s)',
   async mode => {
-    const folder = mkdtempSync(join(tmpdir(), 'orot-daily-overview-context-'));
-    const file = join(folder, 'daily.sqlite');
-    let connection = openSqliteTestDatabase(file);
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withReopenableDatabase(async connection => {
       const records = createRecordRepository(connection.database);
       const observation = calendarTestObservation;
       await records.put('health_observation', observation);
@@ -75,8 +65,7 @@ test.each(['mixed', 'heart-only', 'restricted'] as const)(
           : request,
       );
       if (result.status !== 'completed') throw new Error(result.status);
-      connection.close();
-      connection = openSqliteTestDatabase(file);
+      connection.reopen();
       const storage = createDailyReportStorage(
         connection.database,
         native.read,
@@ -135,9 +124,6 @@ test.each(['mixed', 'heart-only', 'restricted'] as const)(
       } finally {
         await view.unmount();
       }
-    } finally {
-      connection.close();
-      rmSync(folder, { recursive: true, force: true });
-    }
+    });
   },
 );

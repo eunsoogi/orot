@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportRequests } from '../../aiFeatures/integration/dailyReportRequests';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
@@ -61,7 +62,7 @@ test('the real Overview Daily widget can read an exact tombstone without rebuild
   });
   const store = createConversationSessions();
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     await completeCanonicalLocalStorageSetup(
       owner,
       createRecordRepository(owner),

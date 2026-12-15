@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
 import {
@@ -51,7 +52,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
   });
   let ui: Awaited<ReturnType<typeof render>> | undefined;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const startDate = new Date(Date.now() - 3600000).toISOString();
     const endDate = new Date(Date.now() - 3540000).toISOString();
     const mapped = mapCommonObservationSample(
