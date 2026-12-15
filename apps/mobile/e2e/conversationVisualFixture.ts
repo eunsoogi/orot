@@ -76,9 +76,8 @@ const visualSessionRetention: NonNullable<
       requestCreatedAt: new Date(0).toISOString(),
       answerCreatedAt: () => undefined,
       ordinaryMemorySource: () => undefined,
-      admitDailyReportMemory() {
-        return undefined;
-      },
+      admitDailyReportMemory: () => undefined,
+      captureInitialPossibilityWriteForHide: () => undefined,
       retainOpening() {},
       persistReviewedOpening: undefined,
       retainDelivery() {},

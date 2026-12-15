@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native';
 import {
   fireEvent,
   render,
@@ -24,6 +25,17 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+// Measure actual cards with the production Reduced Motion path. A host
+// renderer cannot settle the native-driven bubble entrance.
+beforeEach(() => {
+  jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockResolvedValue(true);
+});
+afterEach(() => {
+  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockRestore();
+});
+
 jest.mock('../visitQuestionAppointment');
 jest.mock('../visitQuestionsContextLoader');
 

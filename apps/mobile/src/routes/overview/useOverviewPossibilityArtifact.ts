@@ -189,7 +189,6 @@ export function useOverviewPossibilityArtifact({
   ]);
   const generation = useOverviewPossibilityGeneration({
     store,
-    // Actions follow the live selection, never a held one.
     session: live,
     lease: liveLease,
     admitted:
@@ -199,6 +198,7 @@ export function useOverviewPossibilityArtifact({
       session === live,
     isCurrent,
     actionsCurrent: access.canActForCurrentRender,
+    ownership,
     send,
   });
   const canAct = () => isCurrent() && access.canActForCurrentRender();
@@ -239,6 +239,7 @@ export function useOverviewPossibilityArtifact({
         : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
+    retryRollback: generation.retryRollback,
     createBlocked: active ? generation.blocked : undefined,
     recoverCreate: active ? generation.recover : undefined,
     reload:

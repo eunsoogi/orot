@@ -28,7 +28,11 @@ export type ContinuousConversationStore = {
   select(id: number): void;
   cancel(id: number): void;
   remove(
-    id: number,
+    ...args: Parameters<
+      ReturnType<
+        typeof import('./conversationSessionRemoval').createConversationSessionRemoval
+      >['remove']
+    >
   ): ReturnType<
     ReturnType<
       typeof import('./conversationSessionRemoval').createConversationSessionRemoval

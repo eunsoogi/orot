@@ -11,6 +11,7 @@ export function interruptConversationLifetime(
   erase: boolean,
   execution: ConversationExecutionAdapter | undefined,
   reportFenceFailure: () => void,
+  atomicHide = false,
 ) {
   entry.status = status;
   entry.backgroundStatus?.close();
@@ -22,6 +23,7 @@ export function interruptConversationLifetime(
   } catch {
     // A missing/broken optional bridge must not prevent provider abort or the protected fence.
   }
+  if (atomicHide) return;
   // Stop keeps submitted input. Only destructive abandonment erases it, after the initial row exists.
   entry.fence = (async () => {
     await entry.start?.catch(() => {});
@@ -31,4 +33,28 @@ export function interruptConversationLifetime(
         (status === 'cancelled' ? 'user-stopped' : 'provider-failed'),
     );
   })().catch(reportFenceFailure);
+}
+
+/** Synchronous stop for the exact operation that owns durable atomic Hide. */
+export function stopConversationForOwnedHide(
+  entry: ConversationLifetimeEntry | undefined,
+  turn: ConversationLifetimeEntry['turn'],
+  execution: ConversationExecutionAdapter | undefined,
+) {
+  if (
+    !entry ||
+    entry.turn !== turn ||
+    entry.status ||
+    entry.controller.signal.aborted
+  )
+    return false;
+  interruptConversationLifetime(
+    entry,
+    'cancelled',
+    true,
+    execution,
+    () => {},
+    true,
+  );
+  return true;
 }

@@ -14,12 +14,11 @@ import {
   prepareReportDatabase,
   reportObservation,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { prepareOverviewHealthPatternQuestions } from '../../../routes/overview/healthPatternQuestionLabels';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
 for (const failure of [
   'none',
-  'starter-data-empty',
+  'unoffered-data-empty',
   'source-removed',
   'native-generation',
   'database-replaced',
@@ -61,7 +60,6 @@ for (const failure of [
               ingestedAt: at,
             });
         }
-        // Finish schema writes before opening the selected evidence epoch.
         const storage = createConversationArtifactStorage(f.database);
         const sessionId = 'pattern-owned';
         await storage.createSession(
@@ -139,20 +137,19 @@ for (const failure of [
           }),
           consent: { authorize: async () => 'authorized' },
         });
+        const missingSteps = failure === 'unoffered-data-empty';
         const plan = healthPatternPlanFor(
-          'body-mass',
-          'systolic-pressure',
+          missingSteps ? 'steps' : 'body-mass',
+          missingSteps ? 'steps' : 'systolic-pressure',
           'same_civil_day',
-          'lower_vs_upper_observed',
+          missingSteps
+            ? 'weekday_vs_weekend_observed'
+            : 'lower_vs_upper_observed',
         )!;
         const choice = {
           plan,
           question: 'Synthetic selected measurement comparison',
         };
-        const selected =
-          failure === 'starter-data-empty'
-            ? prepareOverviewHealthPatternQuestions([])[0]!
-            : choice;
         const window = {
           fromInclusive: '2035-01-01T00:00:00Z',
           toExclusive: createdAt,
@@ -174,12 +171,12 @@ for (const failure of [
         if (!owned) throw Error('Missing protected Pattern owner');
         expect(evidenceReads).toBe(0);
         expect(generate).not.toHaveBeenCalled();
-        const result = await owned.launch(selected, window, {
+        const result = await owned.launch(choice, window, {
           weeks: 4,
           signal: controller.signal,
           isCurrent: () => !controller.signal.aborted,
         });
-        if (failure === 'starter-data-empty') {
+        if (failure === 'unoffered-data-empty') {
           expect(result).toEqual({ status: 'non-comparable' });
           expect(generate).not.toHaveBeenCalled();
           expect(await storage.listCompletionIdentities()).toEqual([]);

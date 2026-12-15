@@ -1,3 +1,4 @@
+import type { ConversationRequestHideOperation } from '../storage/conversationRequestAdmission';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import { protectConversationPhotosForUndo } from '../storage/conversationPhotoUndoProtection';
 import type { ConversationRetentionSlot } from './conversationSessionTurns';
@@ -32,7 +33,14 @@ export function createConversationRetentionRemoval(
     releaseProtections() {
       for (const [id, protection] of protections) release(id, protection);
     },
-    async hide(id: number) {
+    async hide(
+      id: number,
+      owned?: {
+        storage: Storage;
+        operation: ConversationRequestHideOperation;
+        generation: number;
+      },
+    ) {
       const slot = slots.get(id);
       if (!slot) return null;
       slot.hidden = true;
@@ -46,11 +54,15 @@ export function createConversationRetentionRemoval(
       let hiddenVersion: number | null = null;
       try {
         const storage = await input.openStorage();
-        const generation = await storage.currentGeneration();
+        if (owned && owned.storage !== storage)
+          throw new Error('Conversation storage owner changed.');
+        const generation =
+          owned?.generation ?? (await storage.currentGeneration());
         hiddenVersion = await storage.hideSession(
           slot.id,
           slot.version,
           generation,
+          owned?.operation,
         );
         for (const turn of slot.turns) turn.discardRetry();
         const handle = { id: slot.id, version: hiddenVersion };

@@ -1,5 +1,16 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { readConversationGeneration } from './conversationGeneration';
+import {
+  bindConversationRequestHide,
+  readOwnedHideGeneration,
+  readOriginalRequestAdmission,
+  type ConversationRequestHideOperation,
+  type ConversationRequestAdmission,
+} from './conversationRequestAdmission';
+import {
+  abandonOriginalHideRequest,
+  takeConversationHideRollback,
+} from './conversationHideRollback';
+import { createHideOwnedConversationSession } from './hideOwnedConversationSession';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
@@ -10,13 +21,34 @@ const pendingPhotoClaim = `p.pending = 1
   AND EXISTS (SELECT 1 FROM conversation_request_removed_sources m WHERE m.id = p.source_id)
   AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = p.source_id)
   AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = p.source_id)`;
-
 /** Hide immediately from discovery while keeping one recoverable undo until finalization. */
 export function createConversationSessionVisibility(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
   return {
+    bindHideRequest(
+      receipt: ConversationRequestAdmission,
+      signal: AbortSignal,
+      current: () => boolean,
+    ) {
+      const operation = bindConversationRequestHide(
+        database,
+        receipt,
+        signal,
+        current,
+      );
+      if (!operation) return;
+      const generation = readOwnedHideGeneration(database, operation);
+      return generation === undefined ? undefined : { operation, generation };
+    },
+    async abandonInitialHide(receipt: ConversationRequestAdmission) {
+      const original = readOriginalRequestAdmission(database, receipt);
+      return original ? abandonOriginalHideRequest(database, original) : false;
+    },
+    takeHideRollback(operation: ConversationRequestHideOperation) {
+      return takeConversationHideRollback(database, operation);
+    },
     async activeSessionVersion(id: string) {
       await ensure();
       const result = await database.execute(
@@ -40,62 +72,7 @@ export function createConversationSessionVisibility(
       await ensure();
       return listConversationSessionPage(database, cursor, limit);
     },
-    async hideSession(
-      id: string,
-      expectedVersion = 0,
-      expectedGeneration?: number,
-    ) {
-      if (
-        !Number.isSafeInteger(expectedVersion) ||
-        expectedVersion < 0 ||
-        expectedVersion >= Number.MAX_SAFE_INTEGER
-      )
-        throw new Error('Conversation session version is invalid.');
-      await ensure();
-      let version: number | null = null;
-      let changed = false;
-      await database.transaction(async tx => {
-        if (
-          expectedGeneration !== undefined &&
-          (await readConversationGeneration(tx)) !== expectedGeneration
-        )
-          throw new Error('Conversation generation changed.');
-        const session = await tx.execute(
-          'SELECT hidden, version, generation FROM conversation_artifact_sessions WHERE id = ?',
-          [id],
-        );
-        if (!session.rows.length) {
-          // A late asynchronous create cannot revive an already deleted session.
-          await tx.execute(
-            'INSERT OR IGNORE INTO conversation_artifact_removed_sessions (id) VALUES (?)',
-            [id],
-          );
-          return;
-        }
-        const row = session.rows[0]!;
-        if (
-          (expectedGeneration !== undefined &&
-            row.generation !== expectedGeneration) ||
-          typeof row.version !== 'number' ||
-          !Number.isSafeInteger(row.version) ||
-          row.version < 0 ||
-          (row.hidden !== 0 && row.hidden !== 1) ||
-          (row.hidden === 0 && row.version !== expectedVersion) ||
-          (row.hidden === 1 && row.version !== expectedVersion + 1)
-        )
-          throw new Error('Conversation session state is invalid.');
-        version = row.hidden === 1 ? row.version : row.version + 1;
-        if (row.hidden === 0) {
-          await tx.execute(
-            'UPDATE conversation_artifact_sessions SET hidden = 1, version = ? WHERE id = ?',
-            [version, id],
-          );
-          changed = true;
-        }
-      });
-      if (changed) notifyConversationVisibilityChanged(id, 'hidden');
-      return version;
-    },
+    hideSession: createHideOwnedConversationSession(database, ensure),
     async undoHiddenSession(
       id: string,
       expectedVersion: number,
