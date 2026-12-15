@@ -14,6 +14,7 @@ import type {
   AgentMemoryStorageAdapter,
   PersistedMemoryRecord,
   AgentMemorySourceCascade,
+  AgentMemorySourceCascadeReceipt,
 } from '@orot/agent-memory';
 import {
   deletedSymptomIds,
@@ -48,7 +49,9 @@ export async function commitAgentMemoryWrites(
   captureDerivedWithdrawal = false,
 ) {
   let changed = false;
-  let derivedWithdrawal;
+  const receipt: {
+    derivedWithdrawal?: AgentMemorySourceCascadeReceipt['derivedWithdrawal'];
+  } = {};
   const committedMemoryIds: string[] = [];
   await timeOwnedSqlTransaction(
     database,
@@ -192,7 +195,7 @@ export async function commitAgentMemoryWrites(
         const artifactIds = derived.artifactIds();
         const summaryIds = derived.summaryIds();
         if (artifactIds?.size || summaryIds?.size)
-          derivedWithdrawal = {
+          receipt.derivedWithdrawal = {
             ...(artifactIds && { artifactIds }),
             ...(summaryIds && { summaryIds }),
           };
@@ -207,5 +210,5 @@ export async function commitAgentMemoryWrites(
           );
       }),
   );
-  return { changed, committedMemoryIds, derivedWithdrawal };
+  return { changed, committedMemoryIds, ...receipt };
 }
