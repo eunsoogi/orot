@@ -143,6 +143,7 @@ export function conversationRunRequest(input: {
         : {}),
       proveCanonicalHealthPromptEvidence: item =>
         ownsCanonicalHealthPromptEvidence(input.registry, item),
+      documentRangeRecovery: input.retention.documentRangeRecovery,
       proveCanonicalDocumentPromptEvidence: item =>
         ownsCanonicalDocumentPromptEvidence(input.registry, item),
       proveCanonicalMedicationSensorPromptEvidence: item =>
@@ -214,8 +215,7 @@ export function observeConversationReceiptTiming(send: RagSend): RagSend {
     }
   };
 }
-/** The final runner excludes opening generation and review, which already
- * emit their own independently gated spans. A runner return is not a receipt. */
+/** Track only the final runner; opening has its own spans, and a return is not a receipt. */
 export function observeConversationMain(
   run: typeof import('../../ragConversation/service').runRagConversationTurn,
 ): typeof run {

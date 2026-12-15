@@ -4,6 +4,9 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import type { EvidenceReference } from '@orot/agent-runtime';
+import type { ColdConversationSourceOwner } from '../coldConversationSourceResolvers';
+import { ResolveArchivedCitationContext } from '../../../ragConversation/useArchivedCitationOpen';
 import { act, render } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
 import { runMigrations, type SqlDatabase } from '@orot/storage';
@@ -31,6 +34,11 @@ export async function createMountedShortcutRoundTrip(
   options: {
     readonly archiveOwner?: true;
     readonly overview?: true;
+    readonly onOpenArchivedSource?: (
+      services: AiFeatureServices,
+      reference: EvidenceReference,
+      owner: ColdConversationSourceOwner,
+    ) => void;
     /** Mount the canonical At a Glance root: its widgets and its own composer. */
     readonly dedicatedReportAnalysis?: boolean;
     readonly home?: () => import('react').ReactNode;
@@ -78,7 +86,6 @@ export async function createMountedShortcutRoundTrip(
     registerLeaveState: () => () => {},
   };
   const isCurrent = () => true;
-  const noop = () => {};
 
   async function mount() {
     const { services, dependencies, consent } = await setup(database);
@@ -92,7 +99,10 @@ export async function createMountedShortcutRoundTrip(
           ownership: route.ownership,
           services,
           store: owner,
-          onOpenSource: noop,
+          onOpenSource: (reference, owner) => {
+            if (owner)
+              options.onOpenArchivedSource?.(services, reference, owner);
+          },
         }).possibility ?? null
       );
     }
@@ -128,7 +138,11 @@ export async function createMountedShortcutRoundTrip(
       return options.overview ? (
         <>
           {flow}
-          <Widget />
+          <ResolveArchivedCitationContext.Provider
+            value={services.resolveArchivedCitation}
+          >
+            <Widget />
+          </ResolveArchivedCitationContext.Provider>
         </>
       ) : (
         flow

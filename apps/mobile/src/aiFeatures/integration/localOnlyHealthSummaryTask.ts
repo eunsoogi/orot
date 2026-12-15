@@ -117,7 +117,7 @@ export function localOnlyHealthSummaryTask(
         )
           return {
             status: 'valid',
-            value: { hypotheses: [], presentation: 'symptom_summary' },
+            value: { hypotheses: [], presentation: 'symptom_summary' as const },
           };
         return original.validateResult(value, input);
       },

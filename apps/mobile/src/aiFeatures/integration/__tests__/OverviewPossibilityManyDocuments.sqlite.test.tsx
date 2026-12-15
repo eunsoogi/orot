@@ -4,33 +4,9 @@
 // not be read are named in the saved notice. Deterministic synthetic model
 // responses; real model wording is not verified. Synthetic data only.
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { createRecordRepository } from '@orot/storage';
 import type { StagedMedicalDocument } from '../../../medicalDocuments/medicalDocumentNativeBridge';
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import {
-  passThroughRag,
-  saveSyntheticDocument,
-  syntheticCheckupDocument,
-} from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
-import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
-import type { AiFeatureLocalData } from '../localData';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-  openLocalStorage,
-} from '../../../storage/secureDatabase';
-import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
-import {
-  conversationTemplateAdapters,
-  stockConversationTemplateTransport,
-} from '../testSupport/stockConversationTemplateTransport';
-import { syntheticDocumentPossibilityModel } from '../testSupport/syntheticDocumentPossibilityModel';
+import { syntheticCheckupDocument } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
+import { broadPossibilityDocumentReport as broadReport } from '../testSupport/mountedPossibilityDocumentReport';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -43,9 +19,6 @@ jest.mock('../../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-
-const prompt = '질병 가능성 보고서를 작성해 줘';
-const FINDING = '가져온 문서에 검사 수치가 기록돼 있어요.';
 
 type Seed = {
   readonly document: StagedMedicalDocument;
@@ -93,108 +66,14 @@ const recent = (count: number) =>
     ),
   );
 
-async function broadReport(seeds: readonly Seed[]) {
-  const model = syntheticDocumentPossibilityModel(FINDING, {
-    tool: 'local-medical-documents',
-    query: '질병 가능성 보고서',
-  });
-  stockConversationTemplateTransport(
-    conversationTemplateAdapters[0]!,
-    () => 'possibilities',
-    model.respond,
-  );
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const feature = await createMountedShortcutRoundTrip(
-    async database => {
-      const repository = createRecordRepository(database);
-      if (!(await repository.get('source_record', seeds[0]!.document.id)))
-        for (const seed of seeds)
-          await saveSyntheticDocument(database, seed.document, seed.examAt);
-      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
-      jest.mocked(openLocalStorage).mockResolvedValue(repository);
-      jest
-        .mocked(isCurrentLocalAgentMemoryDatabase)
-        .mockImplementation(candidate => candidate === database);
-      const data: AiFeatureLocalData = {
-        ...localData([]).data,
-        ...createLocalEvidenceData(database),
-        rag: passThroughRag,
-        repository: createLocalHealthEvidenceRepository(database),
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-      };
-      const dependencies = {
-        loadLocalData: async () => data,
-        externalQueryConsent: { authorize: async () => 'denied' as const },
-      };
-      return {
-        services: createAiFeatureServices(consent, dependencies),
-        dependencies,
-        consent,
-      };
-    },
-    { archiveOwner: true, overview: true },
-  );
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-    begin: async () => true,
-    isActive: async () => true,
-    end: () => {},
-  });
-  try {
-    await feature.mount();
-    await screen.findByText(
-      '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
-    );
-    await fireEvent.changeText(
-      screen.getByTestId('rag-conversation-input'),
-      prompt,
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('rag-conversation-send').props.disabled).toBe(
-        false,
-      ),
-    );
-    await act(async () => {
-      screen.getByTestId('rag-conversation-send').props.onComposerPress();
-    });
-    await waitFor(async () => {
-      expect(await feature.storage().listCompletionIdentities()).toHaveLength(
-        1,
-      );
-    });
-    const [completion] = await feature.storage().listCompletionIdentities();
-    const saved = await feature.storage().read(completion!.messageId);
-    const spans = new Set(
-      saved?.sources.flatMap(source =>
-        'records' in source
-          ? source.records
-              .filter(row => row.kind === 'evidence_span')
-              .map(row => row.id)
-          : [],
-      ),
-    );
-    // Documents with at least one page in the saved report input.
-    const read = seeds
-      .filter(seed => seed.document.sections.some(s => spans.has(s.id)))
-      .map(seed => seed.document.displayName);
-    const notices = parseSavedMedicalDocumentContext(
-      saved?.medicalDocuments,
-    )?.notices;
-    return { read, pages: spans.size, notices };
-  } finally {
-    await feature.close();
-    jest.restoreAllMocks();
-  }
-}
-
 beforeEach(() => jest.clearAllMocks());
 
 test('six recent dated photos do not crowd out the HEIC and JPG photos', async () => {
-  const { read, pages, notices } = await broadReport([HEIC, JPG, ...recent(6)]);
+  const { read, pages, notices, rangeReceipts } = await broadReport(
+    [HEIC, JPG, ...recent(6)],
+    true,
+  );
+  expect(rangeReceipts).toEqual([]);
   expect(pages).toBe(8);
   expect(read).toEqual(expect.arrayContaining(['사진.heic', '사진.jpg']));
   expect(read).toHaveLength(8);
@@ -244,6 +123,32 @@ test('documents beyond one read are named as not reflected even when others were
       documents: [
         { title: '사진.heic', examDate: null },
         { title: '사진.jpg', examDate: '2035-02-20' },
+      ],
+    },
+  ]);
+});
+
+test('a very long Korean page saves and reopens the exact source with a bounded window', async () => {
+  const admitted = '중성지방 170 mg/dL';
+  const omitted = 'SYNTHETIC_LONG_TAIL_CITATION_PROOF_39017';
+  const text =
+    '합성 검사 결과\n' +
+    admitted +
+    '\n' +
+    '검사 결과 예시'.repeat(2000) +
+    omitted;
+  const { read, notices, rangeReceipts } = await broadReport(
+    [{ document: syntheticCheckupDocument(id(75), '긴 검사 결과.pdf', text) }],
+    true,
+    { admitted, omitted },
+  );
+  expect(read).toEqual(['긴 검사 결과.pdf']);
+  expect(notices).toEqual([]);
+  expect(rangeReceipts).toEqual([
+    {
+      version: 1,
+      ranges: [
+        { start: 0, end: '합성 검사 결과\n중성지방 170 mg/dL\n'.length },
       ],
     },
   ]);

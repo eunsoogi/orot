@@ -13,11 +13,11 @@ import type {
   RagConversationOutcome,
 } from '../../ragConversation/service';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { createDocumentExcerptRun } from './retainDocumentExcerptCoverage';
 import { captureConversationSources } from './captureConversationSources';
 import { stableJson } from './evidenceUtils';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { healthSourceDependencies } from '../../ragConversation/conversationHealthDeletion';
-
 /** Capture every input before saving; missing lineage never masquerades as a successful write. */
 export function createConversationRetentionBridge(input: {
   readonly observer?: RagConversationObserver;
@@ -34,7 +34,9 @@ export function createConversationRetentionBridge(input: {
   readonly signal: AbortSignal;
 }) {
   let references: readonly EvidenceReference[] | undefined;
+  const documentExcerpt = createDocumentExcerptRun(input.registry);
   return {
+    documentRangeRecovery: documentExcerpt.recovery,
     onValidatedEvidence(value: readonly EvidenceReference[]) {
       references = value;
     },
@@ -42,8 +44,6 @@ export function createConversationRetentionBridge(input: {
       readonly outcome: RagConversationOutcome;
       readonly retained: boolean;
     }> {
-      // A verified local Memory receipt acknowledges the original answer's pin;
-      // it is not another model-generated answer to capture or retry saving.
       if (
         outcome.status === 'answer' &&
         (outcome.committedAnswerMemory || outcome.alreadySavedAnswerMemory)
@@ -105,6 +105,7 @@ export function createConversationRetentionBridge(input: {
             [...admitted, ...outcome.citations],
             input.registry,
             signal,
+            documentExcerpt.current(),
           ),
         );
         const citations = outcome.citations.map(reference =>

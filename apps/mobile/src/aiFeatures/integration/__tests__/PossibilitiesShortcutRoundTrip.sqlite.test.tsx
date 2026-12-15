@@ -9,10 +9,10 @@ import {
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
+import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
 import { apple, localData, selectionStore } from '../featureServiceFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
-import { window } from '../testSupport/healthContextPersistenceFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -24,55 +24,13 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-function firstEvidence(request: LanguageModelRequest) {
-  for (const message of request.messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    if (!message.content.startsWith('Allowed citation references (')) continue;
-    const ids: string[] = JSON.parse(message.content.split('\n').at(-1)!);
-    if (ids.length === 1) return ids[0];
-  }
-}
-
 test.each(['local', 'pcc-denied'] as const)(
   'real Possibilities shortcut uses exact chosen Apple route: %s',
   async scenario => {
-    let finalCalls = 0;
-    let opening = 0;
-    const generate = jest.fn(async (request: LanguageModelRequest) => {
-      const source = firstEvidence(request);
-      if (source) {
-        finalCalls++;
-        const response = {
-          type: 'result',
-          value: { answerKind: 'grounded', answer },
-          citations: [source],
-        };
-        return providerSuccess({
-          text: JSON.stringify(response),
-          structuredOutput: response,
-          toolCalls: [],
-          finishReason: 'complete' as const,
-        });
-      }
-      if (request.tools?.some(tool => tool.name === 'local-health-context'))
-        return providerSuccess({
-          text: '',
-          toolCalls: [
-            {
-              id: 'health-context-call',
-              name: 'local-health-context',
-              arguments: { window, topics: ['measurements'] },
-            },
-          ],
-          finishReason: 'tool_calls' as const,
-        });
-      return providerSuccess({
-        text: opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.',
-        toolCalls: [],
-        finishReason: 'complete' as const,
-      });
-    });
+    const fixture = syntheticPossibilityReportWorkflow();
+    const generate = jest.fn(async (request: LanguageModelRequest) =>
+      providerSuccess(fixture.workflow(request)),
+    );
     const pcc = scenario === 'pcc-denied';
     const validRequests: ReturnType<typeof serializeAppleRequest>[] = [];
     const complete = async (request: LanguageModelRequest) => {
@@ -155,7 +113,7 @@ test.each(['local', 'pcc-denied'] as const)(
       expect(await screen.findByText(title)).toBeVisible();
       for (const body of Object.values(answer))
         expect(screen.getByText(body, { exact: false })).toBeVisible();
-      expect(finalCalls).toBe(1);
+      expect(fixture.finals()).toBe(1);
       expect(
         validRequests.some(r => r.toolNames.includes('local-health-context')),
       ).toBe(true);

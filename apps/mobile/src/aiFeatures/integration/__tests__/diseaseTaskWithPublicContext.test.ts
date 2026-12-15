@@ -63,11 +63,20 @@ test('compacts only the bounded Disease instruction without replacing its eviden
   });
   const [originalMessage] = original.createMessages(input);
   const [compactMessage] = compact.createMessages(input);
+  if (
+    !originalMessage ||
+    originalMessage.role === 'tool' ||
+    typeof originalMessage.content !== 'string' ||
+    !compactMessage ||
+    compactMessage.role === 'tool' ||
+    typeof compactMessage.content !== 'string'
+  )
+    throw new Error('Expected string report inputs');
   const { outputInstructions, ...sourcePayload } = JSON.parse(
-    originalMessage?.content as string,
+    originalMessage.content,
   );
   expect(outputInstructions).toContain('exact evidenceId');
-  expect(JSON.parse(compactMessage?.content as string)).toEqual(sourcePayload);
+  expect(JSON.parse(compactMessage.content)).toEqual(sourcePayload);
   expect(compact.validateResult({ hypotheses: [hypothesis()] }, input)).toEqual(
     original.validateResult({ hypotheses: [hypothesis()] }, input),
   );

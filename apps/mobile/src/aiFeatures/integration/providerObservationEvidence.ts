@@ -126,7 +126,7 @@ export function providerObservationEvidence(
           references: references.map(reference => ({ ...reference! })),
         },
         effectiveTime: null,
-        reviewState: members.every(item => item.reviewState === 'reviewed')
+        reviewState: members.every(member => member.reviewState === 'reviewed')
           ? 'reviewed'
           : 'unknown',
       },

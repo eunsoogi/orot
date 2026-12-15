@@ -2,31 +2,135 @@ import { symptomSummaryTaskForProvider } from '../../diseaseHypotheses/partition
 import { closedOverviewResult } from '../../diseaseHypotheses/summaryOverviewWritingPrompt';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
-import type { TaskResponderContract } from '@orot/agent-runtime';
+import {
+  ANALYSIS_CONTEXT_TOKENS,
+  type MultiAgentBudget,
+  type TaskResponderContract,
+} from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import { isObject } from '../../ragConversation/taskHistory';
+import { appDataReads } from '../../conversationTools/appDataReads';
+
+// This is only the bounded generation prompt. It cannot alter the selected
+// tools, source-kind separation, consent, citation checks or stored evidence.
+const compactPublicSummaryPrompt = [
+  'Korean factual summary, 1–8 concrete sections. Separate personal observations, public context and earlier AI outputs. Use exact evidence IDs in citations only. No diagnosis, causal/risk inference, treatment or invented facts. Report material limits and urgent findings. Failed/missing is not zero; empty is about the supplied records.',
+  'Read local-health-context summary across relevant medications, measurements, steps, activity, sleep and symptoms. Use the requested zone/range; otherwise all imported history. If unavailable use personal records health_overview. Keep dates, zones and units, step counts, separate sensors and actual sleep durations. Do not treat a raw sleep interval or day union as a whole night.',
+  'Registration, current confirmed use, prescription and dose events differ. Do not infer intake or absence from an omitted record. For relevant imported documents cite title, confirmed exam date or unknown, exact lines, units and values, never import time as exam date.',
+  'Use supplied public sources for general context, or a permitted literature tool for generic concepts only, never private identifiers or record text. A public-web-search explanation is AI-generated context with linked sources, not a publication. Europe PMC is publication evidence; retrieval date is not publication date. Translate public titles and summaries to Korean; do not copy English titles or abstracts. Report material retrieval or consent limits without invention.',
+  'Use only verified coverage notes; no empty symptom section, record/source audits or speculative caveats. Keep contraryEvidence empty. Use Korean uncertaintyNotes only for material uncertainty: no placeholders, at most 500 characters across all notes. Put decision-critical unavailable facts in missingData; otherwise omit or use empty arrays.',
+].join(' ');
+
+/** Guidance for plain bounded public sections lives in the task prompt; the
+ * JSON Schema still carries every field, exact ID enum and source separation. */
+function concisePublicSectionSchema(schema: JsonObject): JsonObject {
+  const { description: _description, ...rest } = schema;
+  const children = (value: unknown): value is JsonObject => isObject(value);
+  return {
+    ...rest,
+    ...(children(schema.properties)
+      ? {
+          properties: Object.fromEntries(
+            Object.entries(schema.properties).map(([name, child]) => [
+              name,
+              children(child) ? concisePublicSectionSchema(child) : child,
+            ]),
+          ) as JsonValue,
+        }
+      : {}),
+    ...(children(schema.items)
+      ? { items: concisePublicSectionSchema(schema.items) }
+      : {}),
+    ...(Array.isArray(schema.anyOf)
+      ? {
+          anyOf: schema.anyOf.map(child =>
+            children(child) ? concisePublicSectionSchema(child) : child,
+          ),
+        }
+      : {}),
+  };
+}
+
+type PublicSummaryRoute = {
+  readonly budget: Pick<
+    MultiAgentBudget,
+    'contextProfile' | 'contextWindowTokens'
+  >;
+  readonly providerWindowTokens?: number;
+  readonly remoteProcessing: boolean;
+  readonly authorizedPublicContext: boolean;
+};
+
+function supportsBoundedPublicSummary(route?: PublicSummaryRoute): boolean {
+  if (
+    route?.budget.contextProfile !== 'analysis_8k' ||
+    !route.remoteProcessing ||
+    !route.authorizedPublicContext
+  )
+    return false;
+  const windows = [
+    route.budget.contextWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
+    route.providerWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
+  ];
+  return windows.every(
+    window => Number.isSafeInteger(window) && window >= ANALYSIS_CONTEXT_TOKENS,
+  );
+}
 
 /** A web-search explanation is a model-generated secondary source, not a paper. */
 export function publicSummaryTask(
   base: TaskResponderContract<DiseaseHypothesisAnalysis>,
+  route?: PublicSummaryRoute,
 ): TaskResponderContract<DiseaseHypothesisAnalysis> {
+  const bounded = supportsBoundedPublicSummary(route);
   return {
     ...base,
-    systemPrompt:
-      base.systemPrompt
-        .replace(
-          'After searching personal records, use the public medical literature tool for related general concepts.',
-          'Use the supplied relevant public sources for general medical context.',
-        )
-        .replace(
-          'Cite only retrieved publications for medical context.',
-          'Cite the supplied public source for medical context.',
-        ) +
-      ' A public-web-search item is a model-generated explanation based on linked web pages, not an original publication. Describe it as an AI-generated public-web explanation. Europe PMC items are publication records; do not call web explanations papers or imply a web retrieval date is a publication date.',
+    systemPrompt: bounded
+      ? compactPublicSummaryPrompt
+      : base.systemPrompt
+          .replace(
+            'After searching personal records, use the public medical literature tool for related general concepts.',
+            'Use the supplied relevant public sources for general medical context.',
+          )
+          .replace(
+            'Cite only retrieved publications for medical context.',
+            'Cite the supplied public source for medical context.',
+          ) +
+        ' A public-web-search item is a model-generated explanation based on linked web pages, not an original publication. Describe it as an AI-generated public-web explanation. Europe PMC items are publication records; do not call web explanations papers or imply a web retrieval date is a publication date.',
+    ...(bounded
+      ? {
+          nativeToolDescriptions: {
+            ...base.nativeToolDescriptions,
+            [appDataReads.personal]:
+              'Read relevant local records. Use view=health_overview for broad summaries or query for named details and imported documents. Ranked results are a subset, not evidence of absence.',
+          },
+          createResultSchema(
+            input: Parameters<NonNullable<typeof base.createResultSchema>>[0],
+            jsonPrompt?: true,
+          ) {
+            const schema =
+              base.createResultSchema?.(input, jsonPrompt) ?? base.resultSchema;
+            const properties = schema.properties;
+            if (
+              !isObject(properties) ||
+              !properties.sections ||
+              Object.keys(properties).some(
+                key => key !== 'sections' && key !== 'coverageNotes',
+              )
+            )
+              return schema;
+            return concisePublicSectionSchema(schema);
+          },
+        }
+      : {}),
     createMessages(input) {
       const messages = base.createMessages(input);
       // The closed personal-only writer cannot cite a public source. Its
       // existing projected facts and concise output protocol are sufficient.
+      // Bounded prose already puts the public-source policy in its system prompt.
       if (
+        bounded ||
         base.closedPortableResultInstructions?.(input) === closedOverviewResult
       )
         return messages;
@@ -46,9 +150,10 @@ export function publicSummaryTask(
 export function publicSummaryTaskForProvider(
   providerId: string,
   registry: LocalEvidenceReferenceRegistry,
+  route?: PublicSummaryRoute,
 ) {
   return withSummaryHealthPromptWitness(
-    publicSummaryTask(symptomSummaryTaskForProvider(providerId)),
+    publicSummaryTask(symptomSummaryTaskForProvider(providerId), route),
     providerId,
     registry,
   );
