@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
   fireEvent,
@@ -18,10 +19,6 @@ import { pending } from '../__fixtures__/pending';
 import { reviewCopy } from '../strings';
 
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,

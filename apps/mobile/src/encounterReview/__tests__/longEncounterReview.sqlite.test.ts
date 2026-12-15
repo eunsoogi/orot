@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import {
@@ -24,9 +25,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test.each(['save', 'edit', 'lock', 'dispose'] as const)(

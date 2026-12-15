@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
 import { AppState } from 'react-native';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
@@ -8,10 +10,6 @@ import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { harness, fixture } from '../__fixtures__/longReviewHarness';
 import { encounterReviewService } from '../service';
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
@@ -73,9 +71,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test.each(['current', 'retired'] as const)(

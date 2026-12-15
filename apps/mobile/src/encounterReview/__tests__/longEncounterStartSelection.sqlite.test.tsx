@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -38,9 +39,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('a long review cannot adopt a newer selection after its initial protected read', async () => {

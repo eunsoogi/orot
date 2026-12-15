@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
@@ -19,9 +20,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 // Eight current segments still fit one request. The same selected model gets

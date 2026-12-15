@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { consent } from '../__fixtures__/sqliteReview';
@@ -9,9 +10,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('explicit long review Save binds normalized evidence text to its exact source span', async () => {

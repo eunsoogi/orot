@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { consent } from '../__fixtures__/sqliteReview';
 import { fixture, harness } from '../__fixtures__/longReviewHarness';
 
@@ -7,9 +8,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test.each([

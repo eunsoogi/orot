@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { consent } from '../__fixtures__/sqliteReview';
@@ -9,9 +10,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 function gate() {

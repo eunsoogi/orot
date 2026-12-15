@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -11,9 +12,6 @@ import { createEncounterReviewService } from '../service';
 
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 jest.mock('../../providers/diagnostics', () => ({
   ...jest.requireActual('../../providers/diagnostics'),

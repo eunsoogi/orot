@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -12,9 +13,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('a same-owner committed correction retires the exact published review without another read', async () => {

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { providerSuccess } from '@orot/model-runtime';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
@@ -14,10 +16,6 @@ import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { harness, fixture } from '../__fixtures__/longReviewHarness';
 // Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
@@ -78,9 +76,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');

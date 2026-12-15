@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { consent } from '../__fixtures__/sqliteReview';
@@ -19,9 +20,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('a stock nine-segment start cannot adopt a later selection after the first local read', async () => {

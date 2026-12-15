@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
@@ -27,9 +28,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test('retired candidate callbacks cannot edit or approve the same ID in a replaced long review', async () => {
