@@ -89,18 +89,14 @@ function featureDependencies() {
 describe('feature code vendor boundary', () => {
   it('records the exact vendor dependencies of every feature file', () => {
     const recorded: Record<string, string> = {};
-    for (const [file, [, dependencies]] of Object.entries({
-      ...featureVendorPending,
-      ...featureVendorPolicy,
-    }))
+    for (const [file, [, dependencies]] of Object.entries(featureVendorPolicy))
       recorded[file] = dependencies;
     expect(featureDependencies()).toEqual(recorded);
   });
 
   it('keeps policy to the named consent and app-data files', () => {
     expect(Object.keys(featureVendorPolicy).sort()).toEqual(policyFiles);
-    for (const file of Object.keys(featureVendorPending))
-      expect(policyFiles).not.toContain(file);
+    expect(policyFiles).toHaveLength(8);
   });
 
   it('uses the remote answer-memory list only for the answer-memory owner', () => {
@@ -114,24 +110,8 @@ describe('feature code vendor boundary', () => {
     ]);
   });
 
-  it('keeps the migrated steps out of the pending list', () => {
-    // Stage 4 moved Calendar Decisions into src/providers/calendarDecisions.
-    // Stage 5 moved encounter page dispatch and recording and voice selection
-    // behind provider ports. Only selection and account resolution remains.
-    const pending = Object.keys(featureVendorPending);
-    expect(pending).toHaveLength(9);
-    expect(
-      pending.filter(file =>
-        /^(calendarModelSettings|encounterReview|voiceSettings)\//.test(file),
-      ),
-    ).toEqual([]);
-    expect(
-      new Set(Object.values(featureVendorPending).map(([reason]) => reason)),
-    ).toEqual(
-      new Set([
-        'Selection or account resolution; moves to the provider layer before the last step.',
-      ]),
-    );
+  it('allows no deferred vendor dependencies in feature code', () => {
+    expect(Object.keys(featureVendorPending)).toEqual([]);
   });
 
   it('explains every remaining entry', () => {

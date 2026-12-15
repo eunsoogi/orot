@@ -1,7 +1,5 @@
 import type { WarmConversationSelectionProof } from '../../ragConversation/conversationWarmAdmission';
-import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
-import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
+import { warmAccountSelection } from '../../providers/selection/warmAccountSelection';
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 import type { createConversationSessionStorage } from './conversationSessionStorage';
 
@@ -22,27 +20,15 @@ export async function warmNativeChatGPTSelection(
 ): Promise<WarmConversationSelectionProof | undefined> {
   if (prior?.id !== lease.id || prior.version !== lease.version) return;
   const model = prior.model;
-  const account = selectedChatGPTAccountId(model);
-  const witness = prior.selectionCurrent;
-  if (!account || !witness?.()) return;
-  const current = () => !signal.aborted && witness();
-  function assertCurrent() {
-    if (!current()) throw new Error('Conversation selection cancelled.');
-  }
+  const proof = await warmAccountSelection(
+    model,
+    prior.selectionCurrent,
+    signal,
+  );
+  if (!proof) return;
+  const { current, assertCurrent } = proof;
+  // Ownership can change across the adapter's promise boundary, before storage opens.
   assertCurrent();
-  const saved = await providerSelectionStore.load();
-  assertCurrent();
-  if (saved?.providerId !== model.providerId || saved.modelId !== model.modelId)
-    return; // An already changed saved selection still follows the original strict path.
-  const summary =
-    await nativeChatGPTSelectionServices.loadAccountSummary(account);
-  assertCurrent();
-  if (
-    summary?.issuedClientID !== account ||
-    !summary.hasDirectPlanAccess ||
-    summary.requiresSignIn
-  )
-    throw new Error('The conversation account is unavailable.');
   const storage = await openStorage();
   assertCurrent();
   if (!(await storage.validateWarmLease(model, lease, signal)))

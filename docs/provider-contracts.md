@@ -100,10 +100,10 @@ feature source file outside `src/providers` with
 vendor adapter module, including hyphenated and nested adapter paths, type-only,
 side-effect, re-export, `import()` and `require()` references, and a vendor name
 that a neutral `src/providers` module re-exports. It also counts vendor provider
-id references. Each file's dependencies must equal its entry in
-`featureVendorPolicy.ts` or `featureVendorPending.ts` exactly, so a new vendor
-name or id comparison in an already listed file fails, and an entry that no
-longer matches fails until it is removed.
+id references. Each file's dependencies must exactly match
+`featureVendorPolicy.ts`. New imports, extra ID comparisons and stale entries
+fail the check. A separate assertion requires `featureVendorPending.ts` to be
+empty. Adding an entry there cannot exempt a dependency from the scan.
 `featureVendorScan.test.ts` covers each reference form with synthetic sources.
 
 `policy` entries are documented exceptions that stay. The check allows them only
@@ -129,28 +129,68 @@ suspended and no grant storage opened, a direct remote save stops before any
 selection or grant, the photo permission and the credential owner are absent,
 and a joint calendar review with an unregistered party is refused.
 
-Stage 2 of [#3669](https://github.com/eunsoogi/orot/issues/3669) removed
-eight migrated photo paths and one Conversation diagnostic from 43 pending
-entries. Stage 3 removes 12 more after migrating their dependencies, including
-the small-context branches that waited for #3804. The eight policy entries
-are unchanged. Stage 4 moves Calendar Decisions into
-`src/providers/calendarDecisions`: the OpenAI adapter and its native transport,
-the request check, the stored provider and model identity and the Decisions
-branch of calendar model resolution. Feature code keeps the settings, catalog
-and confirmation flow and asks that folder for the identity. Calendar
-classification still runs through the shared workflow and the LangChain bridge,
-and a test-only structured-output provider classifies without any calendar
-feature change. Stored ids, settings, consent and saved choices do not change.
-Stage 5 moves the encounter page and recording paths behind ports in
-`src/providers`: `encounterPages/encounterPageWire.ts` reads the protected
-page wire, `encounterPages/encounterPageRoutes.ts` names the local page
-handoff and the exact selected-model page route, `recording/nativeHandoffFence.ts`
-names the adapters that accept a native handoff fence, and
-`selection/unavailablePrivateCloudComputeVoiceOption.ts` builds the display-only
-Voice option. Local encounter and recording reads use the on-device app-data
-allowlist. Saved data, consent, wording and restored selections do not change.
-The 9 remaining feature files are selection and account resolution, and the
-boundary test pins that count and that reason. The later stages remain open.
+## Feature and transport coverage
+
+[The migration](https://github.com/eunsoogi/orot/issues/3669) started with 43
+non-policy dependencies. Conversation and photos removed 9, Daily and shared
+analysis removed 12, Calendar removed 6, and the encounter and recording
+adapters plus the Voice option removed 7. The final selection change moves the
+remaining 9 and the account listener introduced by #3965. The resulting
+inventory contains zero pending files and the eight policy files above.
+
+The table identifies the app entry that exercises each boundary. The tests use
+synthetic inputs and the installed runtime. For model workflows the observer
+wraps the actual compiled graph, its bound nodes and the LangChain chat model,
+then calls the original implementations. Dedicated document and audio ports
+retain their own authorization and lifecycle.
+
+| Entry                                       | Runtime and adapter boundary                                                                                                                                                                 | Synthetic evidence                                                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation text and reviewed OCR          | `ragConversation/service.ts` and `conversationWorkflowContinuation.ts` run the multi-agent graph with the selected chat model.                                                               | `conversationProviderRoute.sqlite.test.ts` and `conversationPhotoWorkflow.test.ts` check dispatch, citations and retained output.                                                               |
+| Conversation photo attachments              | `sendConversationPhotoImage.ts` uses the image graph and the selected image port. The caption and approved bytes travel together.                                                            | `conversationPhotoRoute.sqlite.test.ts` and `sendConversationPhotoApprovalOwnership.test.ts` cover consent, cancellation, ownership changes and persistence.                                    |
+| Selected files                              | `sendConversationSelectedFile.ts` uses `providers/directFilePort.ts` for a supported API-key instance. The file has its own grant and current-owner check.                                   | `sendConversationSelectedFileApprovalOwnership.test.ts` rechecks changes during approval and the original read.                                                                                 |
+| Manual and opted-in automatic meal analysis | `diet/mealMenuRecognitionSend.ts` shares `runImageAnalysisWorkflow` and `ImageInputChatModel` with the bound meal route.                                                                     | `providerImageCapability.sqlite.test.ts` and `mealPhotoAdapterSubmission.sqlite.test.ts` check the new adapter, unsupported and unbound choices, meal consent and storage.                      |
+| Visit Questions                             | `agent/visitQuestions/workflow.ts` uses the selected graph responder and evidence tools. The adapter controls wire guidance.                                                                 | `workflow.test.ts` observes two calls, renewed consent and restored citations. `workflowNativeTokenCount.test.ts` checks admission before dispatch.                                             |
+| Daily Summary                               | `dailyReportGenerationRun.ts` runs the three Daily nodes below. The selected chat model owns the wire and the local document requires the exact app instance.                                | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                      |
+| Health Record Summary                       | The current Conversation entry in `conversationSummaryIntegration.ts` connects `createConversationHealthSummary` to `createHealthSummaryService` and the shared analysis runner.             | `healthSummaryProviderRoute.sqlite.test.ts` observes four calls for a test provider, reopens a saved result and checks zero writes on cancellation before save.                                 |
+| Disease Possibility                         | `diseaseHypotheses/task.ts` runs `runMultiAgentWorkflow`. The feature validates evidence and owns the saved lineage.                                                                         | `generatedDiseaseWorkflow.test.ts` observes three calls, history lookup, source deletion and unavailable model assets.                                                                          |
+| Calendar classification and Decisions       | `medicalAppointments/classificationWorkflow.ts` uses the graph responder. `providers/calendarDecisions` resolves the saved pair and maps the structured request to the OpenAI API transport. | `calendarClassificationProviderPort.test.ts` and `calendarDecisionsAdapter.test.ts` cover a test provider, the existing adapter and renewal before dispatch.                                    |
+| Recording, titles, recap and section memory | `selectedRecordingProvider.ts` requests a native fence. `recapCompletion.ts` uses `transcriptRecapPort`. Titles and section memory retain their separate write policies.                     | `nativeHandoffFence.test.ts`, `recordingTitleGeneration.sqlite.test.ts`, `recapProviderRoute.test.ts` and `SemanticHealthSummarySection.sqlite.test.tsx` check handoff, stale owners and saves. |
+| Encounter review                            | `longEncounterReview.ts` resolves the local receipt, the protected Plan page wire or a selected PCC or API-key model per page through `providers/encounterPages`.                            | `encounterPageRoutes.test.ts`, `chatGPTPlanPageDispatch.test.ts` and `longEncounterReview.sqlite.test.ts` cover route selection and transcript validation.                                      |
+| Voice                                       | Local speech uses selected Conversation. `ConversationVoiceEntry.tsx` passes one bound Live transport to `LiveConversationVoiceEntry.tsx`.                                                   | `boundLiveVoiceTransport.test.tsx` verifies one synthetic open and no open for missing binding, unavailable transport, denied consent or a changed selection.                                   |
+
+### Selection and account ownership
+
+`providers/selection/resolveSelectedAiProvider.ts` restores the saved pair.
+The ChatGPT plan resolves its own account and model catalog. Claude and Gemini
+use their separate descriptors, model restrictions and API-key owners.
+Calendar Decisions and Live use distinct OpenAI API ports. Neither can borrow
+the Plan account. Apple on-device and Private Cloud Compute (PCC) have separate
+identities and availability checks. An unavailable choice stays unavailable.
+The settings rows share a read-only account snapshot. Fixed names, persisted
+titles and display-only PCC options convey no authority.
+
+`warmAccountSelection.ts` checks a current account before Conversation reuses
+its existing session lease. `subscribeSelectionOwnerChanges.ts` observes
+selection, account and key changes without reading credentials. Health Patterns
+adds its own consent, voice-key and data-clear notifications. A normal app
+return reuses a settled answer once protection is confirmed. Losing an owner
+retires the answer immediately, including while a return check is pending.
+Acquisition failure and teardown release the listeners. The ownership tests
+also cover a replacement with the same public model ID.
+
+`providers/recording/nativeHandoffFence.ts` retains the native adapter class
+check for both Apple IDs. An independently constructed
+`AppleFoundationModelsProvider` or its on-device subclass can supply the fence.
+A plain object with a copied ID cannot. The local Daily document has a separate,
+stricter instance binding.
+
+`providers/selection/liveVoiceTransport.ts` pairs the existing audio factory
+with its saved-credential reader. A missing binding returns `unsupported-model`
+before native startup. A bound factory can still be unavailable. The Live
+registration, permission versions, tool policy and session lifecycle remain in
+their existing owners. The scanner rejects direct feature imports of the
+factory or call-credential reader. No other provider gains Live access.
 
 ## Conversation and image input
 

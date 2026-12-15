@@ -77,6 +77,20 @@ export function isVendorModule(module: string): boolean {
   return vendorPackage.test(module) || vendorProviderModule.test(module);
 }
 
+// These two native-facing modules also export presentation types and settings
+// readers. Only the Live factory and call credentials belong to the audio port.
+const liveTransportExports = new Map([
+  ['voiceConversation/nativeRealtimeVoice', 'nativeLiveVoice'],
+  ['voiceSettings/liveVoicePreferencesKeychain', 'loadLiveCallSettings'],
+]);
+function vendorBinding(module: string, name: string): boolean {
+  const transport = liveTransportExports.get(module);
+  return (
+    isVendorModule(module) ||
+    (transport !== undefined && (name === '*' || name === transport))
+  );
+}
+
 /**
  * Pairs of `[name in the source module, name bound here]` for a clause. In an
  * import the bound name is the local alias; in an export it is the public name a
@@ -116,13 +130,15 @@ export function vendorReexports(file: string, source: string): Set<string> {
   const exportFrom =
     /\bexport\s+((?:type\s+)?[^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
   for (const match of source.matchAll(exportFrom))
-    if (isVendorModule(resolveSpecifier(file, match[2])))
-      for (const [, name] of clauseBindings(match[1])) exported.add(name);
+    for (const [from, name] of clauseBindings(match[1]))
+      if (vendorBinding(resolveSpecifier(file, match[2]), from))
+        exported.add(name);
   const importFrom =
     /\bimport\s+((?:type\s+)?[^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g;
   for (const match of source.matchAll(importFrom))
-    if (isVendorModule(resolveSpecifier(file, match[2])))
-      for (const [, local] of clauseBindings(match[1])) imported.add(local);
+    for (const [from, local] of clauseBindings(match[1]))
+      if (vendorBinding(resolveSpecifier(file, match[2]), from))
+        imported.add(local);
   for (const match of source.matchAll(
     /\bexport\s+(?:type\s+)?\{([^}]*)\}\s*;/g,
   ))
@@ -142,7 +158,7 @@ export function vendorDependencies(
     const module = resolveSpecifier(file, specifier);
     const passed = reexports.get(module);
     for (const name of names)
-      if (module === '<dynamic>' || isVendorModule(module))
+      if (module === '<dynamic>' || vendorBinding(module, name))
         found.add(`${module}#${name}`);
       else if (passed && (passed.has('*') || passed.has(name) || name === '*'))
         found.add(`${module}#${name}`);

@@ -1,3 +1,4 @@
+import { observeConversationGraph } from '../../ragConversation/testSupport/observeConversationGraph';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { providerSuccess } from '@orot/model-runtime';
 import type {
@@ -56,7 +57,8 @@ function structuredResult(request: LanguageModelRequest) {
 }
 
 test('a test-only structured-output provider classifies through the LangChain bridge', async () => {
-  const model = jest.spyOn(BaseChatModel.prototype, 'invoke');
+  const route = observeConversationGraph();
+  const { model } = route;
   const generate = jest.fn(async (request: LanguageModelRequest) =>
     structuredResult(request),
   );
@@ -80,7 +82,7 @@ test('a test-only structured-output provider classifies through the LangChain br
   ]);
   expect(authorize).toHaveBeenCalledTimes(1);
   expect(generate).toHaveBeenCalledTimes(1);
-  expect(model).toHaveBeenCalledTimes(1);
+  route.expectRoute(['prepareResponder', 'invokeResponder'], 'orot-native');
   expect(model.mock.invocationCallOrder[0]).toBeLessThan(
     generate.mock.invocationCallOrder[0]!,
   );

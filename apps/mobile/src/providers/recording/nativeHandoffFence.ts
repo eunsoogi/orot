@@ -13,7 +13,8 @@ export type NativeHandoffFence = () => Promise<
 
 /**
  * How an adapter can hold a fresh source witness at its innermost native
- * handoff. `fenced`: this exact instance accepts the fence on every request.
+ * handoff. `fenced`: an instance of the Apple adapter class accepts the
+ * fence, including its on-device subclass and separately constructed instances.
  * `refused`: the id belongs to a fenced adapter, but this object is a wrapper
  * or copy that cannot honor the fence, so it must not be used. Nothing: the
  * adapter has no native fence and the caller checks before dispatch.

@@ -29,7 +29,7 @@ export function observeConversationGraph() {
     graph,
     model,
     steps,
-    expectRoute(nodes: string[], adapter: string) {
+    expectRoute(nodes: string[], adapter: string, calls = 1) {
       expect(graph).toHaveBeenCalledTimes(1);
       let previous = graph.mock.invocationCallOrder[0]!;
       for (const name of nodes) {
@@ -39,10 +39,9 @@ export function observeConversationGraph() {
         expect(order).toBeGreaterThan(previous);
         previous = order;
       }
-      expect(model).toHaveBeenCalledTimes(1);
-      expect((model.mock.contexts[0] as BaseChatModel)._llmType()).toBe(
-        adapter,
-      );
+      expect(model).toHaveBeenCalledTimes(calls);
+      for (const instance of model.mock.contexts)
+        expect((instance as BaseChatModel)._llmType()).toBe(adapter);
       expect(model.mock.invocationCallOrder[0]).toBeGreaterThan(previous);
     },
   };

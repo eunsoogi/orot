@@ -1,3 +1,5 @@
+import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import {
@@ -55,7 +57,7 @@ function copiedStockAdapter() {
   return { copy, generate };
 }
 
-test('only the exact stock adapter instances accept the native handoff fence', () => {
+test('the native fence recognizes the Apple adapter class and rejects plain copies', () => {
   expect(nativeHandoffFence(appleFoundationModelsProvider)?.kind).toBe(
     'fenced',
   );
@@ -68,6 +70,19 @@ test('only the exact stock adapter instances accept the native handoff fence', (
   expect(nativeHandoffFence(testOnDeviceProvider())).toBeUndefined();
   expect(nativeHandoffFence(testRemoteProvider().provider)).toBeUndefined();
 });
+
+test.each(['on-device', 'private-cloud-compute'] as const)(
+  'a separate genuine %s adapter accepts the fence without singleton identity',
+  route => {
+    const separate = new AppleFoundationModelsProvider(
+      new FakeNativeBridge(),
+      route,
+    );
+    expect(separate).not.toBe(appleFoundationModelsProvider);
+    expect(separate).not.toBe(applePrivateCloudComputeProvider);
+    expect(nativeHandoffFence(separate)?.kind).toBe('fenced');
+  },
+);
 
 test('a copied fenced adapter never dispatches a timestamp-held recording turn', async () => {
   const { copy, generate } = copiedStockAdapter();
