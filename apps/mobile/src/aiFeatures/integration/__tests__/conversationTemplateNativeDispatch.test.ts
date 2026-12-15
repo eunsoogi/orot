@@ -6,7 +6,6 @@ import { createConversationDailyReport } from '../conversationDailyReport';
 import { createConversationHealthSummary } from '../conversationHealthSummary';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
-
 jest.mock('../conversationDailyReport');
 jest.mock('../conversationHealthSummary');
 
@@ -240,7 +239,9 @@ test.each(cases)(
         history,
         expect.any(AbortSignal),
         adapter === 'apple'
-          ? observer
+          ? expect.objectContaining({
+              preparedTemplateOpening: expect.any(Object),
+            })
           : expect.objectContaining({ suppressContextualOpening: true }),
         undefined,
       );

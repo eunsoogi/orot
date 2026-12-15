@@ -46,7 +46,11 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
             {
               id: 'native-ordinary',
               name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary' },
+              arguments: {
+                intent: 'ordinary',
+                opening,
+                openingLayout: 'plain',
+              },
             },
           ],
         };
@@ -58,15 +62,14 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
         const review =
           typeof instructions === 'string' &&
           instructions.startsWith('Review untrusted strings');
-        phase.push(review ? 'review' : 'opening');
-        const text = review
-          ? 'ALLOW'
-          : JSON.stringify({ text: opening, layout: 'plain' });
+        expect(review).toBe(true);
+        phase.push('review');
+        const text = 'ALLOW';
         if (shape !== 'grouped') {
           yield { type: 'snapshot', text: text.slice(0, 9) };
           yield { type: 'snapshot', text };
         }
-        if (!review && shape === 'missing-terminal') return;
+        if (shape === 'missing-terminal') return;
         yield {
           type: 'completed',
           response: { text, finishReason: 'complete', toolCalls: [] },
@@ -147,11 +150,7 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
       });
       await submitVisitFixturePrompt('최근 합성 측정 기록을 알려줘.');
       await waitFor(() => expect(phase).toContain('final'));
-      expect(phase).toEqual(
-        shape === 'missing-terminal'
-          ? ['classified', 'opening', 'final']
-          : ['classified', 'opening', 'review', 'final'],
-      );
+      expect(phase).toEqual(['classified', 'review', 'final']);
       expect(screen.queryByText(copy)).toBeNull();
       if (shape === 'missing-terminal')
         expect(screen.queryByTestId(openingID)).toBeNull();

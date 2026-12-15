@@ -59,7 +59,7 @@ test.each(['ALLOW', 'DENY'] as const)(
     try {
       await opening.done;
       expect(f.generate).toHaveBeenCalledTimes(2);
-      expect(f.authorization).toHaveBeenCalledTimes(2);
+      expect(f.authorization).not.toHaveBeenCalled();
       expect(f.input.observer.onTaskStreamEvent).toHaveBeenCalledTimes(
         verdict === 'ALLOW' ? 1 : 0,
       );
@@ -70,7 +70,7 @@ test.each(['ALLOW', 'DENY'] as const)(
 );
 
 test.each([true, false])(
-  'review authorization rechecks the prepared owner before dispatch (retired: %s)',
+  'native review rechecks the prepared owner before dispatch (retired: %s)',
   async retired => {
     const f = fixture(
       choice({
@@ -98,10 +98,14 @@ test.each([true, false])(
     const release = new Promise<void>(resolve => {
       releaseAuth = resolve;
     });
-    f.authorization.mockImplementationOnce(async () => {
-      startAuth();
-      await release;
-      return 'authorized';
+    let proofs = 0;
+    f.isDurablyCurrent.mockImplementation(async () => {
+      // The fourth call follows canonical local authorization immediately before dispatch.
+      if (++proofs === 4) {
+        startAuth();
+        await release;
+      }
+      return f.current();
     });
     f.generate.mockImplementationOnce(async () =>
       providerSuccess({
@@ -118,11 +122,16 @@ test.each([true, false])(
       f.input.signal,
     );
     try {
-      await started;
+      expect(
+        await Promise.race([
+          started.then(() => true),
+          opening.done.then(() => false),
+        ]),
+      ).toBe(true);
       if (retired) f.current.mockReturnValue(false);
       // The production owner uses a durable check distinct from the generic
       // opening currentness; make that exact source check retire too.
-      if (retired) f.isDurablyCurrent.mockResolvedValue(false);
+
       releaseAuth();
       await opening.done;
       expect(f.generate).toHaveBeenCalledTimes(retired ? 1 : 2);
