@@ -30,7 +30,7 @@ export function DayClassificationSheet({
   openModelSettings,
   openManual,
 }: Props) {
-  const { scan, phase, message, checked, results, target, count, total } = flow;
+  const { scan, phase, message, checked, results, target, total } = flow;
   const [expanded, setExpanded] = useState(initialExpanded);
   const focusKey =
     phase === 'consent'
@@ -119,7 +119,7 @@ export function DayClassificationSheet({
               <>
                 <Text accessibilityLiveRegion="polite">
                   {t('diet.day.summary', {
-                    count,
+                    count: results.size,
                     selected: checked.size,
                     other: [...results.values()].filter(v => v === 'other')
                       .length,

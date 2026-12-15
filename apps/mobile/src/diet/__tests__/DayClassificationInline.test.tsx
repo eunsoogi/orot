@@ -173,3 +173,35 @@ test('empty day reports inline without opening a modal', async () => {
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).not.toHaveBeenCalled();
 });
+
+test.each([
+  [
+    { status: 'text', text: '["food","bad","other"]' },
+    '모델의 분류 응답을 읽지 못했어요.',
+  ],
+  [{ status: 'text', text: '["food"]' }, '모델의 분류 응답을 읽지 못했어요.'],
+  [
+    { status: 'failed', reason: 'refused' },
+    '모델이 사진 분류에 응답하지 않았어요.',
+  ],
+] as const)(
+  'reports invalid or refused batches without fabricating photo judgments',
+  async (reply, notice) => {
+    const f = await present({ granted: true });
+    jest.mocked(f.native.dayPhotos).mockResolvedValue({
+      access: 'full',
+      ids: ['a', 'b', 'c'],
+    });
+    f.native.dayPhoto = jest.fn(async (id: string) =>
+      cloudPreview(id),
+    ) as unknown as typeof f.native.dayPhoto;
+    f.model.send.mockResolvedValue(reply);
+
+    await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
+    await screen.findByText(notice);
+    expect(screen.queryByText('음식 사진을 찾지 못했어요.')).toBeNull();
+    expect(screen.queryByText('모두 보기')).toBeNull();
+    expect(screen.getByText('직접 고르기')).toBeVisible();
+    expect(f.model.send).toHaveBeenCalledTimes(1);
+  },
+);

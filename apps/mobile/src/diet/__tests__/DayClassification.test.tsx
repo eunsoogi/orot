@@ -158,16 +158,16 @@ test('distinct previews of the same downloaded original create just one draft ph
 
 test('uses the admitted local Apple classification model and sends nothing before local consent', async () => {
   const apple = appleImageInputFixture({
-    reply: async () => ({ text: '["food"]' }),
+    reply: async () => ({ text: '```json\n["food","other","unsure"]\n```' }),
   });
   const f = await present({ selectedModel: apple.onDevice });
   jest
     .mocked(f.native.dayPhotos)
-    .mockResolvedValue({ access: 'full', ids: ['a'] });
+    .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c'] });
   f.native.dayPhoto = jest.fn(async (id: string) =>
     cloudPreview(id),
   ) as unknown as typeof f.native.dayPhoto;
-  const photo = cloudPreview('a').jpeg;
+  const photos = ['a', 'b', 'c'].map(id => cloudPreview(id).jpeg);
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   expect(await screen.findByText(/사진은 외부로 보내지 않아요/)).toBeVisible();
   expect(screen.queryByText('이 모델에 사진 전송 동의')).toBeNull();
@@ -178,10 +178,14 @@ test('uses the admitted local Apple classification model and sends nothing befor
   expect(apple.requests).toEqual([
     {
       route: 'on-device',
-      prompt: expect.stringContaining('음식 사진인가?'),
-      jpegBase64s: [photo],
+      prompt: expect.stringContaining('커피, 차, 주스, 물도 음료입니다.'),
+      jpegBase64s: photos,
     },
   ]);
+  expect(screen.getByText('선택한 사진 1장 등록 검토')).toBeVisible();
+  await fireEvent.press(screen.getByText('모두 보기'));
+  expect(screen.getByLabelText(/음식 아님$/)).toBeVisible();
+  expect(screen.getByLabelText(/판단 어려움$/)).toBeVisible();
   expect(f.model.send).not.toHaveBeenCalled();
 });
 

@@ -59,10 +59,14 @@ export function DayClassification({ day, actions, manual, disabled }: Props) {
     inlineKind === 'model' ||
     (inlineKind === 'error' &&
       (errorReason === 'auth' || errorReason === 'unavailable'));
+  const incompleteReply =
+    inlineKind === 'error' &&
+    (errorReason === 'invalidResponse' || errorReason === 'refused');
   const showManual =
     inlineKind === 'denied' ||
     inlineKind === 'model' ||
     inlineKind === 'noFood' ||
+    incompleteReply ||
     (inlineKind === 'error' &&
       (errorReason === 'quota' ||
         errorReason === 'offline' ||
@@ -160,7 +164,8 @@ export function DayClassification({ day, actions, manual, disabled }: Props) {
                 }}
               />
             ) : null}
-            {inlineKind === 'noFood' && flow.results?.size ? (
+            {(inlineKind === 'noFood' || incompleteReply) &&
+            flow.results?.size ? (
               <AppButton
                 size="compact"
                 variant="secondary"
