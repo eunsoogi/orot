@@ -91,6 +91,8 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.inferenceDisclosure.webResults': '공개 웹검색 자료',
   'medicalAppointments.inferenceDisclosure.healthRecords':
     '건강, 복약, 활동, 수면, 증상 기록',
+  'medicalAppointments.inferenceDisclosure.mealRecords':
+    '식단 기록(식사 시각, 끼니, 메뉴 이름만 전송하며 식단 사진은 제외)',
   'medicalAppointments.inferenceDisclosure.memory': '확인한 기억',
   'medicalAppointments.inferenceDisclosure.conversation': '질문과 대화',
   'medicalAppointments.inferenceDisclosure.generatedArtifacts':

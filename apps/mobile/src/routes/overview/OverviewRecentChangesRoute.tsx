@@ -8,19 +8,30 @@ import { t } from '../../i18n';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import type { NavigationRoute } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import { OverviewChangeSentence } from './OverviewChangeSentence';
+import { OverviewWidgetHeading } from './OverviewWidgetHeading';
+import {
+  overviewMetricSymbol,
+  overviewMetricTitle,
+} from './overviewMetricPresentation';
+import { overviewMetricStyles } from './overviewMetricStyles';
 import { OverviewRecentChangesRegistration } from './overviewRecentChangesRegistration';
+import { useOverviewPageStyle } from './useOverviewPageStyle';
 
 const noSubscribe = () => () => {};
-function periodLabel([first, last]: readonly [string, string]) {
-  return first === last ? first : `${first}–${last}`;
-}
+const card = [
+  overviewMetricStyles.card,
+  overviewMetricStyles.metricWidgetShell,
+];
 
+/** The navigation scene owns scrolling and Back clearance, even at large text sizes. */
 export function OverviewRecentChangesRoute({
   route,
 }: {
   readonly route: NavigationRoute<AppNavigationRoute>;
 }) {
   const registration = useContext(OverviewRecentChangesRegistration);
+  const pageStyle = useOverviewPageStyle();
   const value = useSyncExternalStore(
     registration?.subscribe ?? noSubscribe,
     () => registration?.get(route),
@@ -34,44 +45,53 @@ export function OverviewRecentChangesRoute({
     inputRevision: 0,
   });
   return (
-    <View style={styles.content} testID="overview-recent-changes-detail">
+    <View
+      style={[pageStyle, overviewMetricStyles.sections, styles.content]}
+      testID="overview-recent-changes-detail"
+    >
       <PageHeading accessibilityFocusKey={route.key}>
         {t('overview.recentChanges')}
       </PageHeading>
       {value?.kind === 'ready' ? (
-        <>
-          <Text
-            style={appTypography.caption}
-            testID="overview-recent-changes-period"
-          >
-            {t('overview.recentChangesPeriod', {
-              previous: periodLabel(value.previous),
-              recent: periodLabel(value.recent),
-            })}
-          </Text>
-          {value.findings.map(finding => (
-            <Text key={finding.metric} style={appTypography.body}>
-              {finding.sentence}
-            </Text>
-          ))}
-        </>
+        value.findings.map(({ metric, sentence, spans }) => {
+          const title = overviewMetricTitle(metric);
+          return (
+            <View
+              accessible
+              accessibilityRole="text"
+              accessibilityLabel={`${title}. ${sentence}`}
+              key={metric}
+              style={card}
+              testID={`overview-recent-change-card-${metric}`}
+            >
+              <OverviewWidgetHeading
+                accessible={false}
+                symbol={overviewMetricSymbol(metric)}
+                testID={`overview-recent-change-heading-${metric}`}
+                title={title}
+              />
+              <OverviewChangeSentence
+                spans={spans}
+                testID={`overview-recent-change-sentence-${metric}`}
+              />
+            </View>
+          );
+        })
       ) : (
-        <Text style={appTypography.body}>
-          {t(
-            value?.kind === 'empty'
-              ? 'overview.recentChangesEmpty'
-              : 'overview.recentChangesUnavailable',
-          )}
-        </Text>
+        <View style={card} testID="overview-recent-change-card-status">
+          <Text style={appTypography.body}>
+            {t(
+              value?.kind === 'empty'
+                ? 'overview.recentChangesEmpty'
+                : 'overview.recentChangesUnavailable',
+            )}
+          </Text>
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: appSpacing.md,
-    paddingHorizontal: appSpacing.xl,
-    paddingTop: appSpacing.lg,
-  },
+  content: { paddingTop: appSpacing.lg },
 });

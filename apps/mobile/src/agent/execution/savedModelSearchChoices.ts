@@ -5,10 +5,12 @@ import {
   publicSearchSettingsPermissions,
   SETTINGS_CONSENT_CATALOG_VERSION,
 } from './settingsConsentCatalog';
-import type {
-  SettingsConsentGrant,
-  SettingsConsentIdentity,
-  SettingsConsentPermission,
+import {
+  sameSettingsIdentity,
+  settingsPermissionKey,
+  type SettingsConsentGrant,
+  type SettingsConsentIdentity,
+  type SettingsConsentPermission,
 } from './settingsConsentGrant';
 import type { SettingsConsentReadServices } from './SettingsConsentReadServices';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
@@ -19,21 +21,6 @@ export const uncheckedSearchChoices: SettingsSearchChoices = {
   medical: false,
 };
 
-const sameIdentity = (a: SettingsConsentIdentity, b: SettingsConsentIdentity) =>
-  a.providerId === b.providerId &&
-  a.modelId === b.modelId &&
-  a.recipient === b.recipient &&
-  a.authorityGeneration === b.authorityGeneration &&
-  a.credentialEpoch === b.credentialEpoch;
-
-const permissionKey = (permission: SettingsConsentPermission) =>
-  JSON.stringify([
-    permission.purpose,
-    permission.policyVersion,
-    [...permission.dataCategories].sort(),
-    [...permission.sourceKinds].sort(),
-  ]);
-
 /** Compare the full stored search receipt with the expected owner and one permission. */
 export function matchesSavedSearchGrant(
   grant: SettingsConsentGrant,
@@ -41,10 +28,11 @@ export function matchesSavedSearchGrant(
   permission: SettingsConsentPermission,
 ) {
   return (
-    sameIdentity(grant.identity, identity) &&
+    sameSettingsIdentity(grant.identity, identity) &&
     grant.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
     grant.permissions.length === 1 &&
-    permissionKey(grant.permissions[0]!) === permissionKey(permission)
+    settingsPermissionKey(grant.permissions[0]!) ===
+      settingsPermissionKey(permission)
   );
 }
 

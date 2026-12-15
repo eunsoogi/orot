@@ -12,10 +12,12 @@ import type { DailyReportCalendarResult } from '../../healthEvidence/healthConte
 import { providerDiagnostic } from '../../providers/diagnostics';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import {
+  dailyReportPublicationContext,
   dailyReportResult,
   type DailyReportSelectedFacts,
 } from './dailyReportResult';
-import { fingerprint, stableJson } from './evidenceUtils';
+import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
+import { afterSave } from './dailyReportSupplement';
 import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
@@ -56,7 +58,8 @@ export async function generateDailyReportWithCalendar(
     providerDiagnostic('daily_report', 'data', 'started');
     try {
       snapshot = await readInitial(selected);
-      if (!snapshot.values.length) {
+      const facts = input.conversationSupplement?.facts;
+      if (!snapshot.values.length && !facts?.length) {
         providerDiagnostic('daily_report', 'data', 'unavailable');
         return fail('source_unavailable');
       }
@@ -89,7 +92,9 @@ export async function generateDailyReportWithCalendar(
         calendar.context,
         runId,
       );
-      if (!resumed) return fail('cancelled');
+      // An observation may only accompany the model that received the image.
+      if (!resumed || (resumed !== true && input.conversationSupplement))
+        return fail('cancelled');
       if (resumed !== true) selected = resumed;
     }
     return {
@@ -135,13 +140,18 @@ export async function generateDailyReportWithCalendar(
     // A pre-dispatch reproof can have replaced the initial snapshot.
     // Only validate and save the evidence the model actually received.
     const { refresh, snapshot, prepared } = currentSelection;
-    const { sourceSnapshot } = prepared;
     let proven = currentSelection.proven;
     if (refresh) {
-      const latest = await reportData.postProviderProof(
-        request.signal,
-        refresh.inspect,
-      );
+      // An unavailable optional freshness read is not a new authorization.
+      // Keep the dispatched proof; the atomic save still checks retained
+      // records, epochs, Calendar, cancellation and the current owner.
+      const latest = await reportData
+        .postProviderProof(request.signal, refresh.inspect)
+        .catch(() => ({
+          status: request.signal.aborted
+            ? ('retired' as const)
+            : ('unavailable' as const),
+        }));
       if (
         latest.status === 'mismatch' ||
         latest.status === 'retired' ||
@@ -154,21 +164,20 @@ export async function generateDailyReportWithCalendar(
         );
       if (latest.status === 'equivalent') proven = latest.snapshot;
     }
+    // Protected attachments are outside the local snapshot's mutation proof.
+    if (
+      input.conversationSupplement &&
+      !(await input.conversationSupplement.reprove())
+    )
+      return fail('source_unconfirmed_after_dispatch');
     if (!currentSelection.currentOwner()) return fail('cancelled');
-    const context = createDailyReportContext(
-      calendar.context,
-      {
-        ...sourceSnapshot,
-        mutationGeneration: proven.sourceSnapshot.mutationGeneration,
-        revision: external
-          ? fingerprint({
-              local: proven.sourceSnapshot.revision,
-              systemCalendar: external.binding,
-            })
-          : proven.sourceSnapshot.revision,
-      },
+    const context = dailyReportPublicationContext(
+      prepared,
+      proven,
       original.provider,
-      external?.binding,
+      calendar.context,
+      external,
+      input.conversationSupplement,
     );
     const report = dailyReportResult(
       currentSelection,
@@ -176,6 +185,7 @@ export async function generateDailyReportWithCalendar(
       calendar.context,
       input.now(),
       external,
+      input.conversationSupplement,
     );
     const result = { status: 'completed' as const, report };
     input.deadlineContext.stage = 'validation';
@@ -216,18 +226,16 @@ export async function generateDailyReportWithCalendar(
       },
     );
     if (saved.status === 'failed') return fail(saved.code);
-    if (!saved.publicationCurrent()) return fail('cancelled');
-    if (external && !(await external.snapshot.revalidate(signal))) {
-      if (!saved.publicationCurrent()) return fail('cancelled');
-      const reread = await input.storage.lookup(saved.context.identity, signal);
-      if (!saved.publicationCurrent()) return fail('cancelled');
-      if (
-        reread.status !== 'saved' ||
-        reread.runId !== runId ||
-        stableJson(reread.context) !== stableJson(saved.context)
-      )
-        return fail('source_unconfirmed_after_dispatch'); // Route rechecks it.
-    }
+    const invalid = await afterSave(input, runId, saved);
+    if (invalid) return fail(invalid);
+    const settled = await settleCalendarAfterSave(
+      external,
+      saved,
+      input,
+      runId,
+      signal,
+    );
+    if (settled) return fail(settled);
     if (!saved.publicationCurrent()) return fail('cancelled');
     providerDiagnostic('daily_report', 'persistence', 'completed');
     providerDiagnostic('daily_report', 'workflow', 'result');

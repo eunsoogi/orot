@@ -161,4 +161,58 @@ final class ICloudBackupRestoreRollbackTests: XCTestCase {
         setWritable(photoFolder, true)
         try await assertRetryCompletes()
     }
+
+    func testUndoNeverReplacesAFileThatAppearedInStaging() async throws {
+        let directory = try await prepare()
+        let staged = directory.files.appendingPathComponent("mealPhotos/\(photos[0])")
+        let foreign = Data("new synthetic staging file".utf8)
+        XCTAssertThrowsError(try placement {
+            try foreign.write(to: staged, options: .withoutOverwriting)
+            throw ICloudBackupFailure.failed
+        }.install(directory)) { error in
+            XCTAssertEqual(error as? ICloudBackupRestoreError, .stoppedPartway)
+        }
+        XCTAssertEqual(try Data(contentsOf: staged), foreign)
+        XCTAssertEqual(file("mealPhotos", photos[0]), Data("meal 0".utf8))
+        XCTAssertEqual(file("mealPhotos", photos[1]), Data("device meal".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: database.path))
+    }
+
+    func testBatchNeverOverwritesAnExistingPreservedFile() async throws {
+        let directory = try await prepare()
+        let occupied = preserved.appendingPathComponent("mealPhotos/\(photos[1])")
+        try FileManager.default.createDirectory(at: occupied.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let earlierPreserved = Data("an earlier synthetic original".utf8)
+        try earlierPreserved.write(to: occupied, options: .withoutOverwriting)
+        let before = deviceFiles()
+        XCTAssertThrowsError(try placement().install(directory))
+        XCTAssertEqual(deviceFiles(), before)
+        XCTAssertEqual(try Data(contentsOf: occupied), earlierPreserved)
+        for (index, photo) in photos.enumerated() {
+            XCTAssertEqual(
+                try Data(contentsOf: directory.files.appendingPathComponent("mealPhotos/\(photo)")),
+                Data("meal \(index)".utf8),
+            )
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: database.path))
+    }
+
+    func testCompleteUndoOnlyRemovesEmptyPreservedDirectories() async throws {
+        let directory = try await prepare()
+        let before = deviceFiles()
+        let foreign = preserved.appendingPathComponent("unrelated/foreign.bin")
+        let bytes = Data("foreign synthetic contents".utf8)
+        XCTAssertThrowsError(try placement {
+            try FileManager.default.createDirectory(at: foreign.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: foreign, options: .withoutOverwriting)
+            throw ICloudBackupFailure.failed
+        }.install(directory)) { error in
+            XCTAssertNotEqual(error as? ICloudBackupRestoreError, .stoppedPartway)
+        }
+        XCTAssertEqual(try Data(contentsOf: foreign), bytes)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: preserved.appendingPathComponent("mealPhotos").path))
+        var after = deviceFiles()
+        after["PreservedBeforeRestore/slot/unrelated/foreign.bin"] = nil
+        XCTAssertEqual(after, before)
+    }
 }

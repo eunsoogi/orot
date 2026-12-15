@@ -5,7 +5,7 @@ import Foundation
 enum LiveStockHealthAttestation {
     // BEGIN GENERATED CHAT HEALTH DESCRIPTOR
     // Generated from the stock Conversation contract; do not edit.
-    private static let stockDigest = "4ec103ccf14506509faf29b2a1b2079ec0a47484a4f897b2b91efe0b139b2139"
+    private static let stockDigest = "62f47fb4ef3308abbefff68e7d779d15d99157cdd743a338b1a58cecd303c7e9"
     private static let stockBytes =
         "eyJkZXNjcmlwdGlvbiI6IlJlYWQgbG9uZ2l0dWRpbmFsIGhlYWx0aCBjb250ZXh0IGFjcm9zcyBhbGwgYXZhaWxhYmxlIGlt" +
         "cG9ydGVkIGhpc3RvcnkgYnkgZGVmYXVsdC4gU3BlY2lmeSBwb3NpdGl2ZSBjYWxlbmRhciBkYXlzIG9yIGFuIGV4cGxpY2l0" +
@@ -25,20 +25,23 @@ enum LiveStockHealthAttestation {
         "bmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsiZGF5cyI6eyJkZXNjcmlwdGlvbiI6IlBvc2l0aXZlIGxvY2Fs" +
         "IGNhbGVuZGFyIGRheXMgb25seSBmb3IgYSByZXF1ZXN0ZWQgcmVsYXRpdmUgcGVyaW9kOyBvbWl0IGZvciBhbGwgYXZhaWxh" +
         "YmxlIGhpc3RvcnkuIiwidHlwZSI6ImludGVnZXIifSwiZGV0YWlsIjp7ImVudW0iOlsic3VtbWFyeSIsIndlZWtseSIsImRh" +
-        "aWx5Il0sInR5cGUiOiJzdHJpbmcifSwidG9waWNzIjp7Iml0ZW1zIjp7ImVudW0iOlsibWVkaWNhdGlvbnMiLCJtZWFzdXJl" +
-        "bWVudHMiLCJhY3Rpdml0eSIsInNsZWVwIiwic3ltcHRvbXMiXSwidHlwZSI6InN0cmluZyJ9LCJtYXhJdGVtcyI6NSwibWlu" +
-        "SXRlbXMiOjEsInR5cGUiOiJhcnJheSJ9LCJ3aW5kb3ciOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJkZXNjcmlw" +
-        "dGlvbiI6IlBlcmlvZCBmb3Igc2VsZWN0ZWQgdG9waWNzOiBleHBsaWNpdCBJU08gaW5zdGFudCBmcm9tSW5jbHVzaXZlIGFu" +
-        "ZCB0b0V4Y2x1c2l2ZSwgSUFOQSB0aW1lWm9uZS4gT21pdCBkYXlzLiBPcHRpb25hbCBkb3NlSGlzdG9yeSB7IG1lZGljYXRp" +
-        "b25OYW1lPzogZXhhY3QgbmFtZSwgcGFnZTogemVyby1iYXNlZCBpbnRlZ2VyLCBwYWdlU2l6ZTogMS0yMCB9IGlzIG1lZGlj" +
-        "YXRpb25zLW9ubHkuIiwicHJvcGVydGllcyI6eyJkb3NlSGlzdG9yeSI6eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2Us" +
-        "InByb3BlcnRpZXMiOnsibWVkaWNhdGlvbk5hbWUiOnsidHlwZSI6InN0cmluZyJ9LCJwYWdlIjp7InR5cGUiOiJpbnRlZ2Vy" +
-        "In0sInBhZ2VTaXplIjp7InR5cGUiOiJpbnRlZ2VyIn19LCJyZXF1aXJlZCI6WyJwYWdlIiwicGFnZVNpemUiXSwidHlwZSI6" +
-        "Im9iamVjdCJ9LCJmcm9tSW5jbHVzaXZlIjp7InR5cGUiOiJzdHJpbmcifSwiaGVhcnRSYXRlIjp7ImVudW0iOlsib3JkaW5h" +
-        "cnlfYXZlcmFnZSIsInJlc3RpbmdfaGVhcnRfcmF0ZSIsIndhbGtpbmdfaGVhcnRfcmF0ZV9hdmVyYWdlIiwid29ya291dF9o" +
-        "ZWFydF9yYXRlIl0sInR5cGUiOiJzdHJpbmcifSwidGltZVpvbmUiOnsidHlwZSI6InN0cmluZyJ9LCJ0b0V4Y2x1c2l2ZSI6" +
-        "eyJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJmcm9tSW5jbHVzaXZlIiwidG9FeGNsdXNpdmUiLCJ0aW1lWm9uZSJd" +
-        "LCJ0eXBlIjoib2JqZWN0In19LCJ0eXBlIjoib2JqZWN0In19"
+        "aWx5Il0sInR5cGUiOiJzdHJpbmcifSwibnVtZXJpYyI6eyJkZXNjcmlwdGlvbiI6IlVzZSBjb21wdXRlZCBmYWN0cy4gZGlm" +
+        "ZjpiZWZvcmVTdGFydCxiZWZvcmVFbmQsYWZ0ZXJTdGFydCxhZnRlckVuZCAoWVlZWS1NTS1ERCwgZW5kcyBleGNsdXNpdmUp" +
+        "OyBjb3VudDpjb25jZXB0LHVuaXQsZ3R8Z3RlfGx0fGx0ZSx2YWx1ZSAoc2xlZXBfYXNsZWVwLG1pbikuIEpvaW4gd2l0aCA7" +
+        "LiBTaW5nbGUtZGF5IHZhbHVlOiByZXF1ZXN0IHRoYXQgZGF5LiIsInR5cGUiOiJzdHJpbmcifSwidG9waWNzIjp7Iml0ZW1z" +
+        "Ijp7ImVudW0iOlsibWVkaWNhdGlvbnMiLCJtZWFzdXJlbWVudHMiLCJhY3Rpdml0eSIsInNsZWVwIiwic3ltcHRvbXMiXSwi" +
+        "dHlwZSI6InN0cmluZyJ9LCJtYXhJdGVtcyI6NSwibWluSXRlbXMiOjEsInR5cGUiOiJhcnJheSJ9LCJ3aW5kb3ciOnsiYWRk" +
+        "aXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJkZXNjcmlwdGlvbiI6IlBlcmlvZCBmb3Igc2VsZWN0ZWQgdG9waWNzOiBleHBs" +
+        "aWNpdCBJU08gaW5zdGFudCBmcm9tSW5jbHVzaXZlIGFuZCB0b0V4Y2x1c2l2ZSwgSUFOQSB0aW1lWm9uZS4gT21pdCBkYXlz" +
+        "LiBPcHRpb25hbCBkb3NlSGlzdG9yeSB7IG1lZGljYXRpb25OYW1lPzogZXhhY3QgbmFtZSwgcGFnZTogemVyby1iYXNlZCBp" +
+        "bnRlZ2VyLCBwYWdlU2l6ZTogMS0yMCB9IGlzIG1lZGljYXRpb25zLW9ubHkuIiwicHJvcGVydGllcyI6eyJkb3NlSGlzdG9y" +
+        "eSI6eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsibWVkaWNhdGlvbk5hbWUiOnsidHlwZSI6" +
+        "InN0cmluZyJ9LCJwYWdlIjp7InR5cGUiOiJpbnRlZ2VyIn0sInBhZ2VTaXplIjp7InR5cGUiOiJpbnRlZ2VyIn19LCJyZXF1" +
+        "aXJlZCI6WyJwYWdlIiwicGFnZVNpemUiXSwidHlwZSI6Im9iamVjdCJ9LCJmcm9tSW5jbHVzaXZlIjp7InR5cGUiOiJzdHJp" +
+        "bmcifSwiaGVhcnRSYXRlIjp7ImVudW0iOlsib3JkaW5hcnlfYXZlcmFnZSIsInJlc3RpbmdfaGVhcnRfcmF0ZSIsIndhbGtp" +
+        "bmdfaGVhcnRfcmF0ZV9hdmVyYWdlIiwid29ya291dF9oZWFydF9yYXRlIl0sInR5cGUiOiJzdHJpbmcifSwidGltZVpvbmUi" +
+        "OnsidHlwZSI6InN0cmluZyJ9LCJ0b0V4Y2x1c2l2ZSI6eyJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJmcm9tSW5j" +
+        "bHVzaXZlIiwidG9FeGNsdXNpdmUiLCJ0aW1lWm9uZSJdLCJ0eXBlIjoib2JqZWN0In19LCJ0eXBlIjoib2JqZWN0In19"
     // END GENERATED CHAT HEALTH DESCRIPTOR
 
     // BEGIN GENERATED LIVE SEARCH CATALOG

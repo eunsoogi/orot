@@ -22,6 +22,7 @@ import { prepareConversationPhoto as preparePhoto } from './conversationPhotoSer
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
+import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
@@ -125,12 +126,7 @@ export function createRagConversationService(
           observer,
           selected,
           selectedAi,
-          {
-            registry,
-            tracker: researchInputs,
-            external,
-            signal,
-          },
+          { registry, tracker: researchInputs, external, signal },
           () => ({
             history,
             entryContext,
@@ -187,7 +183,13 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
       });
-      const main = run.observeConversationMain(deps.ragRunner);
+      const main = routedPhotos(
+        run.observeConversationMain(deps.ragRunner),
+        selected,
+        signal,
+        undefined,
+        deps.selectedAiForImages,
+      );
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,

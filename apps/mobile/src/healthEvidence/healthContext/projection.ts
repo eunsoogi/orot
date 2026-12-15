@@ -1,3 +1,12 @@
+import {
+  datedQuantityExtrema,
+  datedSleepExtrema,
+  quantityNumericFacts,
+  sleepNumericFacts,
+  maximumDetailRows,
+  omitsHealthDetailRows,
+  type HealthNumericRequests,
+} from './numericProjection';
 import { healthSleepAwakeConflict } from './observationSemantics';
 import type {
   HealthContextReport,
@@ -48,12 +57,7 @@ function quantities(days: readonly HealthQuantityDay[], step: boolean) {
       : {}),
     recordedDays: days.length,
     sampleCount: days.reduce((sum, day) => sum + day.samples, 0),
-    minimumSample: days.length
-      ? Math.min(...days.map(day => day.minimum))
-      : null,
-    maximumSample: days.length
-      ? Math.max(...days.map(day => day.maximum))
-      : null,
+    ...datedQuantityExtrema(days),
     meanOfRecordedDailyMeans: step
       ? undefined
       : average(days.map(day => day.mean)),
@@ -68,6 +72,7 @@ function quantities(days: readonly HealthQuantityDay[], step: boolean) {
 export function projectHealthContext(
   report: HealthContextReport,
   detail: HealthContextDetail = 'summary',
+  numeric?: HealthNumericRequests,
 ) {
   const dates = report.days.map(day => day.date);
   const completeDates = report.days
@@ -79,8 +84,9 @@ export function projectHealthContext(
   // sets once, without scanning the full calendar for every reported sample day.
   const recentDateSet = new Set(recentDates);
   const previousDateSet = new Set(previousDates);
+  const omitRows = omitsHealthDetailRows(report, detail);
   const weeks =
-    detail === 'weekly'
+    detail === 'weekly' && !omitRows
       ? Array.from({ length: Math.ceil(dates.length / 7) }, (_, index) =>
           dates.slice(index * 7, index * 7 + 7),
         )
@@ -98,6 +104,15 @@ export function projectHealthContext(
   return {
     period: report.window,
     calendarDays: dates.length,
+    ...(omitRows
+      ? {
+          detailRowsOmitted: {
+            requested: detail,
+            maximumRows: maximumDetailRows,
+            next: 'Request a narrower period for detail rows.',
+          },
+        }
+      : {}),
     partialDates: report.days.filter(day => day.partial).map(day => day.date),
     quantities: report.quantities.map((series, index) => {
       const step =
@@ -117,6 +132,7 @@ export function projectHealthContext(
           ? 'separate_sensor_sample_sums_not_merged_health_daily_totals'
           : 'separate_sensor_daily_measurements',
         ...quantities(series.days, step),
+        ...quantityNumericFacts(report, series, step, numeric),
         missingCalendarDays: dates.length - series.days.length,
         comparison: {
           method: step ? 'mean_of_daily_sample_sums' : 'mean_of_daily_means',
@@ -129,7 +145,7 @@ export function projectHealthContext(
           difference:
             before !== null && after !== null ? round(after - before) : null,
         },
-        ...(detail === 'weekly'
+        ...(detail === 'weekly' && !omitRows
           ? {
               weeks: weeks.map(week => ({
                 fromDate: week[0],
@@ -141,7 +157,7 @@ export function projectHealthContext(
               })),
             }
           : {}),
-        ...(detail === 'daily'
+        ...(detail === 'daily' && !omitRows
           ? {
               days: series.days.map(day => ({
                 ...day,
@@ -160,6 +176,10 @@ export function projectHealthContext(
       ...(publishAsleepTotal
         ? { observedAsleepSeconds: Number(observedAsleepSeconds.toFixed(3)) }
         : {}),
+      ...(publishAsleepTotal && {
+        ...datedSleepExtrema(report),
+        ...sleepNumericFacts(report, numeric),
+      }),
       recordedDays: asleepDays.length,
       missingCalendarDays: dates.length - asleepDays.length,
       meanRecordedDailyMinutes: average(
@@ -184,7 +204,7 @@ export function projectHealthContext(
           0,
         ) / 60,
       ),
-      ...(detail === 'summary'
+      ...(detail === 'summary' || omitRows
         ? {}
         : {
             days: report.sleep.map(day => ({

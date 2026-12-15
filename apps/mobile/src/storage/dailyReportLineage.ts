@@ -3,6 +3,7 @@ import type { DailyReportSave } from './dailyReportStorageTypes';
 import { isRecordKind } from '@orot/storage';
 import type { DailyReportContext } from '@orot/domain';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
+import { dailyReportSupplementSources } from '../aiFeatures/integration/dailyReportSupplement';
 import type { DailyReportLineage } from './dailyReportStorageTypes';
 
 /** Reject incomplete or malformed bindings before exposing or retaining report text. */
@@ -41,8 +42,13 @@ export function parseDailyReportLineage(
     });
   }
   const expected = context.sourceSnapshot.records
-    // The context schema binds native calendar evidence separately from local database rows.
-    .filter(row => row.source !== 'system_calendar')
+    // The context schema binds native calendar evidence separately from local
+    // database rows; Conversation images, meals and app notices stay as saved.
+    .filter(
+      row =>
+        row.source !== 'system_calendar' &&
+        !dailyReportSupplementSources.has(row.source),
+    )
     .map(row => stableJson([row.source, row.recordId, row.revision]))
     .sort();
   const actual = lineage

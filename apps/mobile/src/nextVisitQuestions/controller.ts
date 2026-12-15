@@ -40,6 +40,8 @@ export function useNextVisitQuestionsController<
   const [savedOverride, setSavedOverride] =
     useState<SavedQuestionsSnapshot<TReference> | null>(null);
   const [caveats, setCaveats] = useState<readonly EvidenceCaveat[]>([]);
+  // App-written photo and meal lines travel with the caveats they sit beside.
+  const [localNotices, setLocalNotices] = useState<readonly string[]>([]);
   // Generated candidates are unpersisted; saved-list reviews stay clean until an actual edit.
   const [hasUnpersistedReview, setHasUnpersistedReview] = useState(false);
   const [sourceReference, setSourceReference] = useState<TReference | null>(
@@ -73,6 +75,7 @@ export function useNextVisitQuestionsController<
     contextKeys: currentContextKeys,
     draftQuestions,
     caveats,
+    localNotices,
     savedBaseline,
     onSaveReviewedQuestions,
     setPhase,
@@ -97,6 +100,7 @@ export function useNextVisitQuestionsController<
     setDraftQuestions,
     setHasUnpersistedReview,
     setCaveats,
+    setLocalNotices,
     clearSaveMessage,
   });
 
@@ -105,6 +109,7 @@ export function useNextVisitQuestionsController<
     setDraftQuestions([]);
     setSavedOverride(null);
     setCaveats([]);
+    setLocalNotices([]);
     setHasUnpersistedReview(false);
     resetGeneration();
     clearSaveMessage();
@@ -136,6 +141,7 @@ export function useNextVisitQuestionsController<
     (
       questions: readonly NextVisitQuestion<TReference>[],
       reviewCaveats: readonly EvidenceCaveat[] = [],
+      reviewNotices: readonly string[] = [],
     ) => {
       // Opening a saved list supersedes pending generation and save replies.
       resetGeneration();
@@ -151,6 +157,7 @@ export function useNextVisitQuestionsController<
       setDraftQuestions(copyQuestions(questions));
       setHasUnpersistedReview(false);
       setCaveats([...reviewCaveats]);
+      setLocalNotices([...reviewNotices]);
       setPhase('reviewing');
       clearSaveMessage();
     },
@@ -162,6 +169,7 @@ export function useNextVisitQuestionsController<
     setDraftQuestions([]);
     setHasUnpersistedReview(false);
     setCaveats([]);
+    setLocalNotices([]);
     setPhase('idle');
     clearSaveMessage();
   }, [clearSaveMessage, invalidateSave]);
@@ -181,6 +189,7 @@ export function useNextVisitQuestionsController<
     draftQuestions,
     savedOverride,
     caveats,
+    localNotices,
     generationMessage,
     generationActivity,
     generationPreview,

@@ -7,6 +7,7 @@ import type { HealthContextTrace } from '../healthEvidence/healthContext/trace';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,
+  type HealthContextWindow,
 } from '../healthEvidence/healthContext/types';
 import type { HealthContextDetail } from '../healthEvidence/healthContext/projection';
 import { recentHealthContextWindow } from '../healthEvidence/healthContext/window';
@@ -16,6 +17,7 @@ import { providerDiagnostic } from '../providers/diagnostics';
 import { registerHealthContextEvidence } from '../aiFeatures/integration/healthContextEvidence';
 import { refreshHealthContextRead } from '../aiFeatures/integration/refreshHealthContextRead';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
 import {
   healthContextHeartRatePeriod,
@@ -33,7 +35,7 @@ export function parseHealthContextToolInput(
   const v = value as Record<string, unknown>;
   if (
     Object.keys(v).some(
-      key => !['days', 'topics', 'detail', 'window'].includes(key),
+      key => !['days', 'topics', 'detail', 'window', 'numeric'].includes(key),
     ) ||
     (v.days !== undefined &&
       (typeof v.days !== 'number' ||
@@ -56,6 +58,8 @@ export function parseHealthContextToolInput(
     v.window && typeof v.window === 'object' && !Array.isArray(v.window)
       ? (v.window as Record<string, unknown>)
       : { heartRate: undefined };
+  const numeric = parseHealthNumericRequests(v.numeric);
+  if (v.numeric !== undefined && !numeric) return undefined;
   const scope =
     v.window === undefined
       ? undefined
@@ -96,6 +100,7 @@ export function parseHealthContextToolInput(
           ? ['measurements']
           : [...HEALTH_CONTEXT_TOPICS]),
     detail: v.detail ?? 'summary',
+    ...(numeric ? { numeric } : {}),
     ...(v.window ? { window: v.window as JsonObject } : {}),
   };
 }
@@ -168,6 +173,7 @@ export function createHealthContextTool(
           'An explicit health context period is required when availability cannot be resolved.',
         );
       if (window === null) return batch();
+      let actualWindow: HealthContextWindow = window;
       const topics = [...new Set(input.topics as HealthContextTopic[])];
       // Custom readers retain the original per-topic read and refresh order.
       const topicRead = healthContextTopicReader(read);
@@ -184,17 +190,25 @@ export function createHealthContextTool(
         const capacity = request.resultLimit - items.length;
         const size = topicRead && Number.isSafeInteger(capacity) ? capacity : 1;
         const chunk = topics.slice(next, next + size);
+        // Resolve a moving period only once. Any later chunks, the durable
+        // locator and same-turn freshness reads must use the actual period.
+        const moving =
+          next === 0 && !input.window
+            ? ((input.days as number | undefined) ?? 'available')
+            : undefined;
         next += chunk.length;
         const reports = topicRead
-          ? await topicRead(window, chunk, request.signal, trace)
+          ? await topicRead(actualWindow, chunk, request.signal, trace, moving)
           : [await read(window, chunk, request.signal, trace)];
+        if (moving !== undefined && topicRead)
+          actualWindow = reports[0]!.window;
         for (const [index, topic] of chunk.entries()) {
           const report = reports[index]!;
           const scope = {
             kind: 'health_context_period',
             version: 1,
             topic,
-            window,
+            window: actualWindow,
           } as const;
           const item = registerHealthContextEvidence({
             registry,
@@ -213,6 +227,7 @@ export function createHealthContextTool(
             // Compact only the requested report projection. Its full snapshot
             // still owns the revision, source and same-turn freshness checks.
             compactReport,
+            numeric: parseHealthNumericRequests(input.numeric),
           });
           items.push(item);
           // Legacy bounded callers keep their envelope allowance; interactive work

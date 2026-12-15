@@ -1,3 +1,5 @@
+import { SavedHealthPatternMessage } from '../ragConversation/SavedHealthPatternMessage';
+import { t } from '../i18n';
 import { SavedDailyReportBody } from './SavedDailyReportBody';
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { View } from 'react-native';
@@ -13,6 +15,7 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
+import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import { ConversationSources } from '../ragConversation/ConversationSources';
 import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNarrative';
@@ -29,6 +32,7 @@ export function GeneratedReportContent({
   controlsDisabled,
   retainedPresentationCurrent,
   savedReader = false,
+  showPossibilityDocumentNotice = true,
 }: {
   readonly detail: GeneratedReportDetail;
   readonly controlsDisabled?: boolean;
@@ -37,6 +41,7 @@ export function GeneratedReportContent({
   readonly retainedPresentationCurrent?: () => boolean;
   /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
+  readonly showPossibilityDocumentNotice?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
@@ -107,6 +112,8 @@ export function GeneratedReportContent({
         }
         selectable
       />
+    ) : detail.healthPattern ? (
+      <SavedHealthPatternMessage result={detail.healthPattern} />
     ) : detail.visitQuestions ? (
       <GeneratedVisitQuestions questions={detail.visitQuestions} />
     ) : (
@@ -124,6 +131,7 @@ export function GeneratedReportContent({
         );
       })
     );
+  const newDocumentNotice = t('medicalDocument.examDate.newReportDocument');
   return (
     <View testID="generated-report-detail" style={reportReadingLayout.sections}>
       {detail.warning ? <AppText>{detail.warning}</AppText> : null}
@@ -131,11 +139,18 @@ export function GeneratedReportContent({
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
+      {showPossibilityDocumentNotice &&
+      detail.documentNotices?.includes(newDocumentNotice) ? (
+        <AppText testID="saved-possibility-new-document">
+          {newDocumentNotice}
+        </AppText>
+      ) : null}
       {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body
       )}
+      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}

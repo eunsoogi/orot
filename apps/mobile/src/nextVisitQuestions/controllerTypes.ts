@@ -17,6 +17,8 @@ export interface NextVisitQuestionsController<
   readonly draftQuestions: readonly NextVisitQuestion<TReference>[];
   readonly savedOverride: SavedQuestionsSnapshot<TReference> | null;
   readonly caveats: readonly EvidenceCaveat[];
+  /** App-written Conversation photo and meal lines, shown beside caveats. */
+  readonly localNotices: readonly string[];
   readonly generationMessage: string | null;
   readonly generationActivity: string | null;
   readonly generationPreview: string;
@@ -29,6 +31,7 @@ export interface NextVisitQuestionsController<
   startReview(
     questions: readonly NextVisitQuestion<TReference>[],
     caveats?: readonly EvidenceCaveat[],
+    localNotices?: readonly string[],
   ): void;
   cancelReview(): void;
   updateQuestion(
