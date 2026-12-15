@@ -12,6 +12,8 @@ import {
   queueExclusiveAttachmentPhotoCleanup,
   readRemovableAttachmentInput,
 } from '../storage/removedAttachmentArtifact';
+import { beginCatalogDeletionReceipt } from './catalogDeletionReceipt';
+import type { SourceDeletionDetails } from '../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
 import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
@@ -57,6 +59,7 @@ export async function prepareConversationCatalogRemoval(
   database: SqlDatabase,
   row: GeneratedReportRow,
   authority: RemovalAuthority,
+  captureCommitted?: (details: SourceDeletionDetails) => void,
 ): Promise<(() => Promise<boolean>) | undefined> {
   if (
     row.origin !== 'conversation' ||
@@ -112,11 +115,17 @@ export async function prepareConversationCatalogRemoval(
     consumed = true;
     if (!authority.current()) return false;
     let deleted = false;
+    let details: SourceDeletionDetails | undefined;
     const revoked = new Error('Generated materials removal lost its owner.');
     try {
       await database.transaction(async tx => {
         if (!(await authority.confirmProtected()) || !authority.current())
           return;
+        const capture = await beginCatalogDeletionReceipt(
+          tx,
+          captureCommitted,
+          id,
+        );
         deleted = await preserveAuthoredVisitAnswers(tx, async () => {
           if (!authority.current()) return false;
           if (plain) {
@@ -155,12 +164,14 @@ export async function prepareConversationCatalogRemoval(
             throw revoked;
           return true;
         });
+        if (deleted) details = await capture?.();
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
       if (error !== revoked) throw error;
       return false;
     }
+    if (deleted && details) captureCommitted?.(details);
     return deleted;
   };
 }

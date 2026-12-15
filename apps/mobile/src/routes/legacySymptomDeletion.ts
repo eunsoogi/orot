@@ -40,7 +40,8 @@ export async function removeLegacySymptom(
 ): Promise<boolean> {
   const exists = await records.transaction(async (writer, sql) => {
     if (!sql) throw new Error('A deletion transaction is required.');
-    if (!(await writer.get('symptom_entry', id))) return false;
+    const symptom = await writer.get('symptom_entry', id);
+    if (!symptom) return;
     await ensurePendingTable(sql);
     await sql.execute(`INSERT OR IGNORE INTO ${pendingTable} (id) VALUES (?)`, [
       id,
@@ -48,12 +49,12 @@ export async function removeLegacySymptom(
     await sql.execute(`INSERT OR IGNORE INTO ${deletedTable} (id) VALUES (?)`, [
       id,
     ]);
-    return true;
+    return { id: symptom.id, effectiveAt: symptom.effectiveAt };
   });
   if (!exists) return false;
   // The quarantine fence is committed now; invalidate visible evidence before fallible cleanup.
   // Do not send an untyped raw ID that could identify an unrelated record family.
-  notifyLocalSourceDeleted();
+  notifyLocalSourceDeleted('local', undefined, { legacySymptomFence: exists });
   return records.transaction(async (writer, sql) => {
     if (!sql) throw new Error('A deletion transaction is required.');
     const record = await writer.get('symptom_entry', id);
