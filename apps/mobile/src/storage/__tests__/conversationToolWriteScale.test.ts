@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -31,7 +31,7 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
     const prepare = lineageIndex.prepareToolLineageIndex;
     const preparation = jest.spyOn(lineageIndex, 'prepareToolLineageIndex');
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const records: {
         kind: 'health_observation';
         id: string;

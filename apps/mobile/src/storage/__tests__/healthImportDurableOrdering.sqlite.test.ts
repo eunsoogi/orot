@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { requestAndRefreshHealthKitAutoSync } from '../../healthkit/autoSyncSettings';
 import { runHealthKitAutoSync } from '../../healthkit/autoSync';
@@ -63,7 +64,7 @@ test.each([
       },
     );
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       const repository = bindProtectedLocalRepositories(
         createRecordRepository(owner),
         owner,

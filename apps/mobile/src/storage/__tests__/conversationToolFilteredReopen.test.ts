@@ -1,15 +1,9 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   importedDoseEvent,
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { captureConversationToolSources } from '../../aiFeatures/integration/captureConversationToolSources';
@@ -29,11 +23,7 @@ test.each([
 ] as const)(
   'reopens filtered tool sources without persisting input %s, page %i',
   async (filter, page, doseId) => {
-    const directory = mkdtempSync(join(tmpdir(), 'orot-filtered-tool-'));
-    const path = join(directory, 'records.sqlite');
-    let connection = openSqliteTestDatabase(path);
-    try {
-      await runMigrations(connection.database);
+    await withReopenableDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       await repository.put('medication_definition', {
         ...medicationDefinition('medication-1', '2026-09-01T00:00:00Z'),
@@ -120,8 +110,7 @@ test.each([
       expect(JSON.stringify(rows)).not.toContain(filter);
       expect(JSON.stringify(rows)).not.toContain('Synthetic A');
       expect(JSON.stringify(rows)).not.toMatch(/SECRET_/);
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       storage = createConversationArtifactStorage(connection.database);
       const fresh = new LocalEvidenceReferenceRegistry();
       const data = {
@@ -180,9 +169,6 @@ test.each([
         (await fresh.readSource(alias, new AbortController().signal)).status,
       ).toBe('unavailable');
       expect(await storage.readToolTurns('session')).toEqual([]);
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );

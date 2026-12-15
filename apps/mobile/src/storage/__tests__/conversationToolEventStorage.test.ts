@@ -1,5 +1,8 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -33,7 +36,7 @@ test('real SQLite close/reopen retains ordered parallel calls, retries and inter
   const directory = mkdtempSync(join(tmpdir(), 'orot-conversation-events-'));
   let connection = openSqliteTestDatabase(join(directory, 'database.sqlite'));
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('conversation', generation);
@@ -92,9 +95,7 @@ test('real SQLite close/reopen retains ordered parallel calls, retries and inter
 });
 
 test('separate conversation and message identities are fenced, projected and removed with the session lease', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('conversation', generation);
@@ -145,15 +146,11 @@ test('separate conversation and message identities are fenced, projected and rem
       ).rows,
     ).toEqual([]);
     expect(await storage.readToolTurns('other')).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a late tool callback cannot recreate events for a deleted conversation turn', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
       'conversation',
@@ -183,9 +180,7 @@ test('a late tool callback cannot recreate events for a deleted conversation tur
       }),
     ).rejects.toThrow();
     expect(await storage.readToolTurns(input.sessionId)).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 // A rejected entry must not reach schema setup or expose the offending value.

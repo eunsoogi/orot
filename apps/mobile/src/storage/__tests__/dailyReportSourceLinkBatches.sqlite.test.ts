@@ -1,10 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -12,9 +8,7 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { createDailyReportStorage } from '../dailyReportStorage';
 
 test('batches Daily source links without losing duplicate handling, rollback or deletion', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
       timeZone: 'UTC',
@@ -143,7 +137,5 @@ test('batches Daily source links without losing duplicate handling, rollback or 
     expect(
       (await database.execute('SELECT * FROM symptom_summary_sources')).rows,
     ).toHaveLength(0);
-  } finally {
-    close();
-  }
+  });
 });

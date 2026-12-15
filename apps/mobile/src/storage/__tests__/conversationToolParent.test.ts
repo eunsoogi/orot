@@ -1,13 +1,10 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
 test('removing a generated conversation parent deletes an unfinished tool result and fences a late callback', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('parent', generation);
@@ -85,15 +82,11 @@ test('removing a generated conversation parent deletes an unfinished tool result
     await storage.deleteSession('parent');
     expect(await storage.readToolTurns('child')).toEqual([]);
     await expect(storage.appendToolEvent(input)).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('removing a generated research parent removes tool-only descendants', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const research = createResearchArtifactStorage(connection.database);
@@ -159,7 +152,5 @@ test('removing a generated research parent removes tool-only descendants', async
     await research.remove(1);
     expect(await storage.readToolTurns('session')).toEqual([]);
     await expect(storage.appendToolEvent(input)).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

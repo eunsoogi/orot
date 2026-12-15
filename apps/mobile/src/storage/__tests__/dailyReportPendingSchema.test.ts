@@ -1,5 +1,5 @@
-import { runMigrations, STORAGE_TABLES } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { STORAGE_TABLES } from '@orot/storage';
 import { setupDailyReportPending } from '../dailyReportPendingSchema';
 
 const kinds = [
@@ -14,9 +14,7 @@ const kinds = [
 test.each(kinds)(
   'exact %s dependency purges on correction and deletion, preserving other identities',
   async kind => {
-    const c = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(c.database);
+    await withMigratedDatabase(async c => {
       await c.database.transaction(setupDailyReportPending);
       const table = STORAGE_TABLES[kind].table;
       for (const operation of ['UPDATE', 'DELETE']) {
@@ -78,8 +76,6 @@ test.each(kinds)(
           )
         ).rows,
       ).toHaveLength(2);
-    } finally {
-      c.close();
-    }
+    });
   },
 );
