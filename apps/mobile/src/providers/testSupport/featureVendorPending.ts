@@ -76,6 +76,10 @@ export const featureVendorPending: Readonly<
     conversationPhoto,
     'providers/directPhotoPort#directPhotoPort',
   ],
+  'aiFeatures/integration/healthPatternPresentationLoss.ts': [
+    selection,
+    'providers/selection/chatGPTServices#subscribeChatGPTAccountChanges',
+  ],
   'aiFeatures/integration/healthSummaryDiagnostic.ts': [
     openingDiagnostic,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2 providers/selection/privateCloudCompute#APPLE_PCC_MODEL_ID',
