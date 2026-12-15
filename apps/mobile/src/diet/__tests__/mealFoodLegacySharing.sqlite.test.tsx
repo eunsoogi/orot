@@ -59,11 +59,11 @@ test.each([
     expect(
       screen.getByTestId('diet-food-portion-macro-energyKcal'),
     ).toHaveTextContent(`열량${calories} kcal`);
-    expect(await editor.saveAndRefresh()).toMatchObject({
-      portion,
-      shareTotal,
-      sharePeople: 2,
-    });
+    const saved = await editor.saveAndRefresh();
+    expect(saved).toMatchObject({ portion, shareTotal, sharePeople: 2 });
+    expect(saved?.enteredQuantity).toEqual(
+      switchUnit ? { unit: 'ml', value: shareTotal * 100 } : undefined,
+    );
   },
 );
 

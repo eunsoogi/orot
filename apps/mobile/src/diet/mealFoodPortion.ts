@@ -163,6 +163,19 @@ export function calculateMealFoodAmount(
     : directMealPortion(Math.round(quantity * 100) / 100);
 }
 
+/** A historical personal amount can differ from the amount the group shared. */
+export function hasLegacyMealShareMismatch(item: MealMenuItem): boolean {
+  return (
+    item.sharePeople !== null &&
+    item.sharePeople > 1 &&
+    item.shareTotal !== null &&
+    Math.abs(
+      Math.round((item.shareTotal / item.sharePeople) * 100) / 100 -
+        item.portion,
+    ) >= 1e-6
+  );
+}
+
 /** Preserve untouched storage; only a real amount edit or unit choice adds metadata. */
 export function selectMealFoodAmount(
   item: MealMenuItem,
@@ -176,6 +189,7 @@ export function selectMealFoodAmount(
   // the current same-dimension serving basis. Merely reopening preserves the old tuple.
   const rebaseMeasured =
     selected &&
+    !hasLegacyMealShareMismatch(item) &&
     item.enteredQuantity !== undefined &&
     item.enteredQuantity.unit !== 'servings' &&
     item.enteredQuantity.unit === item.servingUnit;

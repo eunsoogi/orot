@@ -33,7 +33,9 @@ export async function seedMealFoodPortionEditor(
       onSave={jest.fn()}
     />
   );
-  const view = await render(editor(meal));
+  const persisted = await readMeal(database, mealId);
+  if (!persisted) throw new Error('Missing seeded meal');
+  const view = await render(editor(persisted.meal));
   return {
     async saveAndRefresh() {
       await fireEvent.press(screen.getByRole('button', { name: '저장' }));

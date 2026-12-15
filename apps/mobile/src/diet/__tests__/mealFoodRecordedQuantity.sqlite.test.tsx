@@ -1,9 +1,15 @@
 import { emptyMealNutrients, mealNutritionTotals } from '@orot/domain';
-import { readMeal, runMigrations, writeCustomFood } from '@orot/storage';
+import {
+  readCustomFood,
+  readMeal,
+  runMigrations,
+  writeCustomFood,
+} from '@orot/storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { editMealFoodSnapshot } from '../mealFoodSnapshot';
 import { manualMenuItem } from '../mealEdits';
+import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import {
   MealCardMenuPills,
@@ -21,6 +27,9 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('../../nutritionReference/openBundledNutritionReference', () => ({
+  openBundledNutritionReference: jest.fn(),
+}));
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
@@ -36,6 +45,12 @@ test.each([
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
     try {
       await runMigrations(f.database);
+      jest.mocked(openBundledNutritionReference).mockResolvedValue({
+        dataVersion: 'synthetic',
+        indexMode: 'none',
+        readOrigin: async () => null,
+        search: async () => [],
+      });
       const food = {
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         name: '합성 음식',
@@ -52,6 +67,7 @@ test.each([
       await f.database.transaction(transaction =>
         writeCustomFood(transaction, food, 'create'),
       );
+      expect(await readCustomFood(f.database, food.id)).toEqual(food);
       const editor = await seedMealFoodPortionEditor(f.database, 'meal', []);
       await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
       await fireEvent.changeText(

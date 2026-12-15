@@ -4,6 +4,7 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { t } from '../i18n';
+import { hasLegacyMealShareMismatch } from './mealFoodPortion';
 
 export function mealFoodUnitLabel(unit: 'g' | 'ml'): 'g' | 'mL' {
   return unit === 'ml' ? 'mL' : 'g';
@@ -43,8 +44,15 @@ export function mealFoodPortionLabel(
   spoken = false,
 ): string {
   const quantity = item.enteredQuantity;
-  const value =
-    quantity && item.sharePeople && item.sharePeople > 1
+  const physical = quantity?.unit === 'ml' || quantity?.unit === 'g';
+  const legacy = hasLegacyMealShareMismatch(item);
+  const value = legacy
+    ? physical
+      ? item.servingUnit === quantity.unit && item.servingAmount !== null
+        ? Number((item.portion * item.servingAmount).toPrecision(8))
+        : undefined
+      : item.portion
+    : quantity && item.sharePeople && item.sharePeople > 1
       ? Number((quantity.value / item.sharePeople).toPrecision(8))
       : quantity?.value;
   if (!quantity || value === undefined)
