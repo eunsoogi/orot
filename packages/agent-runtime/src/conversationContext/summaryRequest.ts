@@ -50,6 +50,9 @@ export function createConversationSummarizer(options: {
     signal: AbortSignal,
   ): Promise<ConversationSummaryOutcome> => {
     if (signal.aborted) return { status: 'cancelled' };
+    // An authorization covers only the provider it names. A mismatched
+    // adapter is never asked for consent or sent anything.
+    if (options.provider.id !== options.execution.providerId) return { status: 'failed' };
     let outcome;
     try {
       outcome = await callModel(
