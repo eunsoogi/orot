@@ -187,6 +187,8 @@ export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
+  estimatedMessagesTokens,
+  estimatedTextTokens,
   fitsAnalysisContext,
 } from './multiAgent/analysisContextBudget';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
@@ -201,3 +203,27 @@ export {
   runImageAnalysisWorkflow,
   type ImageAnalysisWorkflowSteps,
 } from './imageInput/imageAnalysisWorkflow';
+export type {
+  ConversationCheckpointPublication,
+  ConversationCheckpointRead,
+  ConversationContextFallbackReason,
+  ConversationContextPorts,
+  ConversationContextResult,
+  ConversationContextTurn,
+  ConversationPrefixWitness,
+  ConversationPromptContext,
+  ConversationSummaryInput,
+  ConversationSummaryOutcome,
+} from './conversationContext/contracts';
+export {
+  MAX_CONVERSATION_SUMMARY_BYTES,
+  MIN_VERBATIM_TAIL_TURNS,
+  MIN_CONVERSATION_SUMMARY_ROOM_TOKENS,
+} from './conversationContext/compactionPlan';
+export {
+  conversationSummaryFits,
+  conversationSummaryRequest,
+  createConversationSummarizer,
+  type ConversationSummaryBound,
+} from './conversationContext/summaryRequest';
+export { prepareConversationContext } from './conversationContext/contextWorkflow';
