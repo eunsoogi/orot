@@ -14,11 +14,12 @@ import {
   prepareReportDatabase,
   reportObservation,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { prepareOverviewHealthPatternQuestions } from '../../../routes/overview/healthPatternQuestionLabels';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
-
 for (const failure of [
   'none',
+  'starter-data-empty',
   'source-removed',
   'native-generation',
   'database-replaced',
@@ -60,7 +61,7 @@ for (const failure of [
               ingestedAt: at,
             });
         }
-        // Keep normal first-boot schema writes before opening the selected evidence epoch.
+        // Finish schema writes before opening the selected evidence epoch.
         const storage = createConversationArtifactStorage(f.database);
         const sessionId = 'pattern-owned';
         await storage.createSession(
@@ -148,6 +149,10 @@ for (const failure of [
           plan,
           question: 'Synthetic selected measurement comparison',
         };
+        const selected =
+          failure === 'starter-data-empty'
+            ? prepareOverviewHealthPatternQuestions([])[0]!
+            : choice;
         const window = {
           fromInclusive: '2035-01-01T00:00:00Z',
           toExclusive: createdAt,
@@ -166,14 +171,20 @@ for (const failure of [
           isCurrent: () => !controller.signal.aborted,
           retire,
         });
-        if (!owned) throw Error('route could not acquire a protected owner');
+        if (!owned) throw Error('Missing protected Pattern owner');
         expect(evidenceReads).toBe(0);
         expect(generate).not.toHaveBeenCalled();
-        const result = await owned.launch(choice, window, {
+        const result = await owned.launch(selected, window, {
           weeks: 4,
           signal: controller.signal,
           isCurrent: () => !controller.signal.aborted,
         });
+        if (failure === 'starter-data-empty') {
+          expect(result).toEqual({ status: 'non-comparable' });
+          expect(generate).not.toHaveBeenCalled();
+          expect(await storage.listCompletionIdentities()).toEqual([]);
+          return;
+        }
         if (
           failure === 'selection-witness-missing' ||
           failure === 'selection-witness-expired'

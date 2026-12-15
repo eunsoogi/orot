@@ -215,7 +215,9 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
         '진료에서 수면 중 깨는 횟수를 확인하고 싶어요.',
       );
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-      expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByTestId('inline-visit-review')).toBeVisible(),
+      );
       expect(screen.getByDisplayValue(question)).toBeTruthy();
       expect(searchEvidence).toHaveBeenCalledTimes(2);
       expect(sendRagMessage).not.toHaveBeenCalled();

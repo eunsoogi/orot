@@ -75,6 +75,7 @@ export function legacySummaryDependencies(
 export async function expectPatternFinderAndSavedSummary(
   { createdAt, modelName }: { createdAt: string; modelName: string },
   body: string,
+  openSavedArchive: () => Promise<void>,
 ) {
   expect(await screen.findByTestId('overview-health-pattern')).toBeVisible();
   expect(
@@ -88,9 +89,8 @@ export async function expectPatternFinderAndSavedSummary(
   const transcript = within(
     await screen.findByTestId('conversation-read-only-transcript'),
   );
-  await fireEvent.press(
-    await transcript.findByTestId('conversation-saved-analysis'),
-  );
+  expect(transcript.queryByTestId('conversation-saved-analysis')).toBeNull();
+  await openSavedArchive();
   const archive = within(await screen.findByTestId('summary-history-screen'));
   await fireEvent.press(
     await archive.findByRole('button', {

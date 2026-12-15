@@ -9,6 +9,7 @@ import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 import { healthPatternQuestion, labels } from './healthPatternQuestionLabels';
 import { t } from '../../i18n';
+import { healthPatternWeekpartRule } from './healthPatternWeekpartRule';
 import type {
   ComparableHealthPattern,
   HealthPatternWindowWeeks,
@@ -194,13 +195,7 @@ function presentHealthPattern(
       },
     ),
     rule: weekpart
-      ? t(
-          outcome === 'asleep-duration' ||
-            outcome === 'bedtime-clock' ||
-            outcome === 'wake-clock'
-            ? 'healthPatterns.comparison.weekpartSleepRule'
-            : 'healthPatterns.comparison.weekpartRule',
-        )
+      ? healthPatternWeekpartRule(outcome)
       : timing
         ? t(
             alignment === 'same_civil_day' &&

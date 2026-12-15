@@ -173,6 +173,23 @@ test('observed local weekdays and weekends use exactly the owned mass/paired pre
     for (const day of weekendDays.slice(3))
       await repository.delete('health_observation', 'low-' + day);
     expect(await old.reproveScope(signal)).toBe(false);
+    const remaining = await read(pressure, scope, {
+      signal,
+      isCurrent: current,
+    });
+    if (remaining.status !== 'ready') throw Error(remaining.status);
+    const reduced = compareHealthPattern(
+      pressure,
+      remaining.exposure,
+      remaining.outcome,
+    );
+    if (reduced.status !== 'difference') throw Error(reduced.status);
+    expect(reduced.lower.mean).toBeCloseTo(110, 10);
+    expect(reduced.upper.mean).toBeCloseTo(120, 10);
+    expect(reduced.lower.pairs).toHaveLength(20 - weekendDays.length);
+    expect(reduced.upper.pairs).toHaveLength(3);
+    for (const day of weekendDays.slice(0, 3))
+      await repository.delete('health_observation', 'low-' + day);
     await expect(
       read(pressure, scope, { signal, isCurrent: current }),
     ).resolves.toEqual({ status: 'non-comparable' });
