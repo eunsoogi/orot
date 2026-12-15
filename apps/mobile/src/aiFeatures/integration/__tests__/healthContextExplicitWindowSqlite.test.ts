@@ -4,7 +4,7 @@ import {
 } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';

@@ -1,18 +1,22 @@
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
+import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { openMigratedMemoryDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, consent, selectionStore } from '../featureServiceFixtures';
+import {
+  localData,
+  consent,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import {
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
 test.each([
   'disease',

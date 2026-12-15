@@ -10,13 +10,13 @@ import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, consent } from '../featureServiceFixtures';
+import { localData, consent } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import * as contextLoader from '../visitQuestionsContextLoader';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
-import { selectedOption } from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 test.each(generatedVisitModes)(
   'visit production preserves generated lineage (%s, window %s, guided %s, consent %s, health %s)',
   async (privacy, contextWindowTokens, guided, consentAllowed, sixth) => {

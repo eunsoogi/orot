@@ -8,7 +8,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('forwards disease progress and projected-text observers into the workflow', async () => {
   const source = localData([memoryRecord(1)]);

@@ -7,7 +7,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 const toolRequest = {
   operationRunId: 'lazy-test',

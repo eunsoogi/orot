@@ -10,7 +10,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test.each([true, false])(
   'the %s summary action stores a generated conversation parent',

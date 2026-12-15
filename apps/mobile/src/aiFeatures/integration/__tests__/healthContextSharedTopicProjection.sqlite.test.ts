@@ -7,7 +7,7 @@ import { createHealthContextReader } from '../../../healthEvidence/healthContext
 import { fillHealthQuantityDayTotals } from '../../../healthEvidence/healthContext/quantityDayFill';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { jsonByteLength } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { summaryPeriodTools } from '../summaryWindowTool';
 import {
   call,

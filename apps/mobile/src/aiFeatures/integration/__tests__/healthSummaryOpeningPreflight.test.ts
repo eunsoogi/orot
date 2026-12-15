@@ -3,7 +3,7 @@ import { createHealthSummaryDiagnostic } from '../healthSummaryDiagnostic';
 import { providerSuccess } from '@orot/model-runtime';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { createHealthSummaryService } from '../healthSummaryService';
 
 function gate() {

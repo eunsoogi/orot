@@ -14,7 +14,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 
