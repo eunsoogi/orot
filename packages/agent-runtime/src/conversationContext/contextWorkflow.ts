@@ -1,4 +1,5 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';
+import { PrivateGraphCallbacks } from '../langchain/privateCallbacks';
 import {
   planConversationContext,
   verbatimTailFallback,
@@ -18,8 +19,9 @@ type Loaded = Extract<ConversationCheckpointRead, { turns: unknown } | { status:
  * read the ordered session or its checkpoint, plan against the route budget,
  * summarize at most once, then publish the checked prefix.
  *
- * The graph has no checkpointer and no callbacks, so turn text and summaries
- * never reach a LangGraph checkpoint or tracer. The original transcript is
+ * The graph has no checkpointer and runs with private callbacks that drop
+ * inherited and configure-hook handlers, so turn text and summaries never
+ * reach a LangGraph checkpoint, callback or tracer. The original transcript is
  * never written; only the app store's derived checkpoint is published.
  */
 export async function prepareConversationContext(
@@ -43,6 +45,21 @@ export async function prepareConversationContext(
     summaryRequests,
     ...verbatimTailFallback(read, ports.fits),
   });
+  const unavailable = (read: ConversationCheckpointRead) =>
+    signal.aborted || read.status === 'cancelled'
+      ? cancelled
+      : read.status === 'owner_changed'
+        ? ({ status: 'unavailable', reason: 'owner_changed' } as const)
+        : null;
+  /** After a summary attempt the first read may be out of date: a turn could
+   * have been deleted, withdrawn or invalidated meanwhile. Every result after
+   * that point is built from a fresh read so removed text never returns. */
+  const settle = async (
+    reason: ConversationContextFallbackReason,
+  ): Promise<ConversationContextResult> => {
+    const fresh = await ports.read(signal);
+    return unavailable(fresh) ?? fallback(fresh as Loaded, reason, 1);
+  };
   const graph = new StateGraph(State)
     .addNode('read_session', async () => {
       if (signal.aborted) return { result: cancelled };
@@ -71,10 +88,10 @@ export async function prepareConversationContext(
       const plan = state.plan as Extract<ConversationContextPlan, { kind: 'summarize' }>;
       const outcome = await ports.summarize(plan.input, signal);
       if (signal.aborted) return { result: cancelled };
-      if (outcome.status !== 'summary') return { result: fallback(state.read!, outcome.status, 1) };
+      if (outcome.status !== 'summary') return { result: await settle(outcome.status) };
       // A summary that cannot carry the exact tail within budget is not used.
       if (!ports.fits({ summary: outcome.text, turns: plan.tail }))
-        return { result: fallback(state.read!, 'over_budget', 1) };
+        return { result: await settle('over_budget') };
       return { summary: outcome.text };
     })
     .addNode('publish_checkpoint', async (state) => {
@@ -85,14 +102,18 @@ export async function prepareConversationContext(
         return { result: { status: 'unavailable', reason: 'owner_changed' } as const };
       // The covered turns changed while summarizing: the summary may hold
       // removed text, so it is discarded rather than sent.
-      if (published !== 'published') return { result: fallback(state.read!, 'prefix_changed', 1) };
+      if (published !== 'published') return { result: await settle('prefix_changed') };
+      // Send the tail from a fresh read of the published checkpoint, so a
+      // tail turn removed while summarizing is not sent either.
+      const fresh = await ports.read(signal);
+      const stop = unavailable(fresh);
+      if (stop) return { result: stop };
+      if (fresh.status !== 'current' || fresh.payload !== state.summary)
+        return { result: fallback(fresh as Loaded, 'prefix_changed', 1) };
+      const context = { summary: state.summary!, turns: fresh.tail };
+      if (!ports.fits(context)) return { result: fallback(fresh, 'over_budget', 1) };
       return {
-        result: {
-          status: 'ready',
-          mode: 'compacted',
-          context: { summary: state.summary!, turns: plan.tail },
-          summaryRequests: 1,
-        } as const,
+        result: { status: 'ready', mode: 'compacted', context, summaryRequests: 1 } as const,
       };
     })
     .addEdge(START, 'read_session')
@@ -112,7 +133,8 @@ export async function prepareConversationContext(
     .compile();
   const final = await graph.invoke(
     { read: null, plan: null, summary: null, result: null },
-    { callbacks: [] },
+    // Inherited and configure-hook handlers would see turn text and summaries.
+    { callbacks: new PrivateGraphCallbacks() },
   );
   return final.result ?? cancelled;
 }
