@@ -18,7 +18,7 @@ import {
 } from '../../generatedReports/catalog';
 import { generatedReportCopy } from '../../generatedReports/text';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';

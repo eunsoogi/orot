@@ -10,7 +10,7 @@ import {
 } from '../GeneratedReportDetailPresentation';
 import { generatedReportCopy } from '../text';
 import type { GeneratedReportRow } from '../types';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 const item: GeneratedReportRow = {
   key: 'summary:fixture',
