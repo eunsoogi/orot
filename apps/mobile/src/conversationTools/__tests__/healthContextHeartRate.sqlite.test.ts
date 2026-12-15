@@ -215,6 +215,7 @@ test('names heart rate only on a Conversation period read', () => {
   for (const input of [
     { window, topics: ['sleep'] },
     { window, days: 3 },
+    { window: { ...window, dataAvailableThrough: toExclusive } },
     { window: { ...window, heartRate: 'heart_rate' } },
     {
       window: {

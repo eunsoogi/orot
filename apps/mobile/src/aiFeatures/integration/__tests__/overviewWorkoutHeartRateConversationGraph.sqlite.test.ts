@@ -16,6 +16,7 @@ import {
 } from '@orot/model-runtime';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { assertSavedHeartRateSource } from '../testSupport/assertSavedHeartRateSource';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -217,6 +218,12 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
         });
         expect(retain).toHaveBeenCalledTimes(1);
         expect(retentionFailed).not.toHaveBeenCalled();
+        const queries = lane.queryWorkoutPeriodHeartRate.mock.calls.length;
+        await assertSavedHeartRateSource(f, data, groundedAnswer, [
+          lane.first.id,
+          lane.second.id,
+        ]);
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(queries);
       } else {
         expect(result).toMatchObject({
           status: 'failure',

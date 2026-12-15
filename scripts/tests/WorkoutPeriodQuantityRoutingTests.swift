@@ -30,6 +30,56 @@ final class WorkoutPeriodQuantityRoutingTests: XCTestCase {
         XCTAssertEqual(aggregate.finish(completed: true), .available(.init(sampleCount: 3, minimum: 90, mean: 100, maximum: 120)))
     }
 
+    func testOverlappingAssociationsKeepTheSampleWeightedPartialPeriodAfterChanges() throws {
+        let formatter = ISO8601DateFormatter()
+        let from = try XCTUnwrap(formatter.date(from: "2035-01-02T10:00:15Z"))
+        let end = try XCTUnwrap(formatter.date(from: "2035-01-04T11:00:40Z"))
+        let first = Accumulator.Window(start: from, end: from.addingTimeInterval(45))
+        let last = Accumulator.Window(start: end.addingTimeInterval(-40), end: end)
+        let overlapping = Accumulator.Window(start: end.addingTimeInterval(-25), end: end)
+        let early = UUID()
+        let series = UUID()
+
+        // One admitted quantity on the first day, none on the middle day and
+        // three on the last. Neither the clipped edges nor a second link add weight.
+        func period(_ earlyValue: Double?) -> Accumulator.Outcome {
+            var links = Accumulator.Associations()
+            if earlyValue != nil {
+                XCTAssertEqual(links.link(early, count: 2, source: "watch", window: first), .series)
+            }
+            for window in [last, overlapping, last] {
+                XCTAssertEqual(links.link(series, count: 4, source: "watch", window: window), .series)
+            }
+            XCTAssertEqual(links.counts.values.reduce(0, +), earlyValue == nil ? 4 : 6)
+            XCTAssertEqual(links.windows[series], [last, overlapping])
+            var aggregate = links.accumulator()
+            if let earlyValue {
+                let outside = from.addingTimeInterval(-1)
+                aggregate.accept(parentID: early, start: outside, end: outside, bpm: 200)
+                aggregate.accept(parentID: early, start: from, end: from, bpm: earlyValue)
+            }
+            for (seconds, bpm) in [(-30.0, 90.0), (-20, 90), (-10, 93), (0, 200)] {
+                let at = end.addingTimeInterval(seconds)
+                aggregate.accept(parentID: series, start: at, end: at, bpm: bpm)
+            }
+            return aggregate.finish(completed: true)
+        }
+        XCTAssertEqual(period(150), .available(.init(sampleCount: 4, minimum: 90, mean: 105.75, maximum: 150)))
+        XCTAssertEqual(period(160), .available(.init(sampleCount: 4, minimum: 90, mean: 108.25, maximum: 160)))
+        XCTAssertEqual(period(nil), .available(.init(sampleCount: 3, minimum: 90, mean: 91, maximum: 93)))
+        XCTAssertEqual(Accumulator.Associations().accumulator().finish(completed: true), .emptyVisible)
+    }
+
+    func testConflictingLinksCannotAuthorizeTheSameHeartRateParent() {
+        let start = Date(timeIntervalSince1970: 100)
+        let window = Accumulator.Window(start: start, end: start.addingTimeInterval(60))
+        let id = UUID()
+        var links = Accumulator.Associations()
+        XCTAssertEqual(links.link(id, count: 1, source: "watch", window: window), .singleton)
+        XCTAssertNil(links.link(id, count: 1, source: "other", window: window))
+        XCTAssertNil(links.link(id, count: 2, source: "watch", window: window))
+    }
+
     func testWrongOrIncompleteMembershipAndCancellationNeverBecomeAnAverage() {
         let parent = UUID()
         let start = Date(timeIntervalSince1970: 100)

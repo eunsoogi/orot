@@ -2,6 +2,8 @@ import type { EvidenceBatch, EvidenceSearchRequest } from '@orot/agent-runtime';
 import { TimestampSchema } from '@orot/domain';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
+import { stableJson } from '../aiFeatures/integration/evidenceUtils';
+import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { registerHealthContextEvidence } from '../aiFeatures/integration/healthContextEvidence';
 import type { HealthContextReader } from '../healthEvidence/healthContext/reader';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
@@ -40,6 +42,7 @@ export function healthContextHeartRatePeriod(
     unknown
   >;
   if (
+    'dataAvailableThrough' in window ||
     !HEALTH_CONTEXT_HEART_RATE_CATEGORIES.includes(
       heartRate as HealthContextHeartRateCategory,
     ) ||
@@ -95,22 +98,49 @@ async function readHealthContextHeartRate(
   read: HealthContextReader,
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
-  signal: AbortSignal,
+  request: Pick<EvidenceSearchRequest, 'input' | 'signal' | 'resultLimit'>,
 ): Promise<{ item: EvidenceBatch['items'][number] } | { gap: string }> {
+  const { signal } = request;
+  if (
+    !Number.isSafeInteger(request.resultLimit) ||
+    request.resultLimit < 1 ||
+    signal.aborted
+  )
+    return { gap: healthContextHeartRateGaps.notAdmitted };
+  const numeric = parseHealthNumericRequests(request.input.numeric);
   if (period.category === 'workout_heart_rate')
     return { gap: healthContextHeartRateGaps.workout };
   if (!supportedTypedHeartRatePeriod(period.fromInclusive, period.toExclusive))
     return { gap: healthContextHeartRateGaps.tooLarge };
   const scope = healthContextHeartRateScope(period);
   if (!scope) return { gap: healthContextHeartRateGaps.notAdmitted };
-  const report = await read(scope.window, [scope.topic], signal);
+  // Bind this turn to its own period. A restored reader can still hold a
+  // valid answer for a different window, even for the same category.
+  const report = await read({ ...scope.window }, [scope.topic], signal);
+  if (signal.aborted) return { gap: healthContextHeartRateGaps.notAdmitted };
   if (report.limitations.includes('typed_heart_rate_scope_too_large'))
     return { gap: healthContextHeartRateGaps.tooLarge };
-  // Another category or an empty period is never reported in its place.
-  if (report.typedHeartRate?.category !== period.category)
+  const typed = report.typedHeartRate;
+  if (
+    report.limitations.includes('typed_heart_rate_unavailable') ||
+    stableJson(report.window) !== stableJson(scope.window) ||
+    typed?.category !== period.category ||
+    !typed.membershipRevision?.trim() ||
+    !Number.isSafeInteger(typed.sampleCount) ||
+    typed.sampleCount < 1 ||
+    typed.unit !== 'BPM' ||
+    !Number.isFinite(typed.meanBpm) ||
+    typed.meanBpm <= 0
+  )
     return { gap: healthContextHeartRateGaps.unavailable };
   return {
-    item: registerHealthContextEvidence({ read, scope, report, registry }),
+    item: registerHealthContextEvidence({
+      read,
+      scope,
+      report,
+      registry,
+      numeric,
+    }),
   };
 }
 
@@ -120,13 +150,13 @@ export async function searchHealthContextHeartRate(
   read: HealthContextReader,
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
-  request: Pick<EvidenceSearchRequest, 'signal' | 'resultLimit'>,
+  request: Pick<EvidenceSearchRequest, 'input' | 'signal' | 'resultLimit'>,
 ): Promise<EvidenceBatch> {
   const result = await readHealthContextHeartRate(
     read,
     registry,
     period,
-    request.signal,
+    request,
   );
   const items = 'item' in result ? [result.item] : [];
   return {

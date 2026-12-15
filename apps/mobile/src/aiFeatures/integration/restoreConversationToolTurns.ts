@@ -56,6 +56,9 @@ export async function restoreConversationToolTurns(
             ),
             registry,
             data,
+            'omit',
+            undefined,
+            { signal, scope: 'heart-rate' },
           );
           if (signal.aborted)
             throw new Error('Tool restoration was cancelled.');

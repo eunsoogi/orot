@@ -1,16 +1,9 @@
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { HealthObservationSchema } from '@orot/domain';
-import {
-  providerFailure,
-  providerSuccess,
-  type LanguageModelRequest,
-} from '@orot/model-runtime';
-import { createRagConversationService } from '../ragConversationService';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { heartRateTransport } from '../testSupport/heartRateTransport';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
-import { runRagConversationTurn } from '../../../ragConversation/service';
 import { confirmDialog } from '../../../ui/confirmDialog';
 
 jest.mock('../../../ui/confirmDialog', () => ({
@@ -67,55 +60,11 @@ test.each(['authorized', 'consent-absent', 'consent-revoked'] as const)(
           ? 'renewal_required'
           : 'authorized',
       );
-      const generate = jest.fn(async (request: LanguageModelRequest) => {
-        if (generate.mock.calls.length === 1) {
-          expect(JSON.stringify(request)).not.toContain('meanBpm');
-          return providerSuccess({
-            text: '',
-            finishReason: 'tool_calls' as const,
-            toolCalls: [
-              {
-                id: 'heart-rate-read',
-                name: 'local-health-context',
-                arguments: { window },
-              },
-            ],
-          });
-        }
-        // The fake transport records the request; it never calls a provider.
-        return providerFailure({
-          code: 'provider_unavailable',
-          message: 'Synthetic transport stop.',
-          retryable: false,
-        });
-      });
-      const provider = {
-        ...fake.selected.provider,
-        searchPublicWeb: undefined,
-        generate,
-        capabilities: {
-          ...fake.selected.provider.capabilities,
-          toolCalling: true,
-          streaming: false,
-          structuredOutput: false,
-        },
-      };
-      const external = jest.fn(async () => {
-        throw new Error('Unexpected public query.');
-      });
-      const send = createRagConversationService({
-        consent: fake.consent,
-        queryConsent: { authorize: async () => 'denied' },
-        externalEvidence: { search: external },
-        loadLocalData: async () => data,
-        selectedAi: async () => ({
-          ...fake.selected,
-          provider,
-          option: { ...fake.selected.option, provider },
-        }),
-        registry: new LocalEvidenceReferenceRegistry(),
-        ragRunner: runRagConversationTurn,
-      });
+      const { send, generate, external } = heartRateTransport(
+        data,
+        fake,
+        window,
+      );
       await send(
         '10월 1일에서 2일까지 걷기 평균 심박수를 알려 주세요.',
         [],

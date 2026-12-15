@@ -1,20 +1,12 @@
-import type { EvidenceBatch } from '@orot/agent-runtime';
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { parseHealthContextScope } from '../../../healthEvidence/healthContext/scope';
-import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
+import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {
-  assertHeartRateRetention,
-  fixtureBpm,
+  answer,
+  reopenHeartRateAnswer,
   healthWindow,
   record,
   scope,
 } from '../testSupport/heartRateRetentionFixture';
-import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
-import { createRagConversationService } from '../ragConversationService';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { registerHealthContextEvidence } from '../healthContextEvidence';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
-import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 
 jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: () => ({
@@ -22,124 +14,181 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
     protectedDataAvailable: async () => true,
   }),
 }));
-const operationRunId = 'synthetic-heart-rate-turn';
-const answer = 'Synthetic resting heart-rate answer';
-
-/** `earlier` saves the evidence exactly as the removed typed tool registered
- * it: the same UTC scope through the same health-context builder. `current`
- * reads the same category through local-health-context. */
 test.each(['earlier', 'current'] as const)(
   'a saved %s heart-rate answer keeps its answer and opens its source',
   async mode => {
-    const { f, data } = await actualSendRetentionFixture('one');
-    data.readHealthContext = createLocalEvidenceData(
-      guardedNativeDatabase(f.database),
-    ).readHealthContext!;
-    const { consent, selected } = publicEvidenceFixture();
-    const controller = new AbortController();
-    const registry = new LocalEvidenceReferenceRegistry();
+    const { f } = await reopenHeartRateAnswer(mode);
     try {
-      await f.repository.put('health_observation', record);
-      let acceptedSnapshot:
-        ReturnType<LocalEvidenceReferenceRegistry['snapshot']> | undefined;
-      const send = createRagConversationService({
-        consent,
-        queryConsent: { authorize: async () => 'denied' },
-        externalEvidence: {
-          search: async () => {
-            throw new Error('Unexpected external search.');
-          },
-        },
-        loadLocalData: async () => data,
-        selectedAi: async () => selected,
-        registry,
-        createOperationRunId: () => operationRunId,
-        ragRunner: async options => {
-          let batch: EvidenceBatch;
-          if (mode === 'earlier') {
-            const typed = parseHealthContextScope({
-              kind: 'health_context_period',
-              version: 1,
-              topic: 'measurements',
-              window: {
-                fromInclusive: scope.fromInclusive,
-                toExclusive: scope.toExclusive,
-                timeZone: 'UTC',
-                typedHeartRateCategory: scope.category,
-              },
-            })!;
-            const read = data.readHealthContext!;
-            const report = await read(
-              typed.window,
-              [typed.topic],
-              controller.signal,
-            );
-            batch = {
-              items: [
-                registerHealthContextEvidence({
-                  read,
-                  scope: typed,
-                  report,
-                  registry,
-                }),
-              ],
-              coverage: [],
-              conflicts: [],
-            };
-          } else {
-            const tool = options.workflow.tools.find(
-              item => item.id === 'local-health-context',
-            )!;
-            const result = await tool.search({
-              operationRunId,
-              operationKey: 'heart-rate-read',
-              input: tool.parseInput({ window: healthWindow })!,
-              signal: controller.signal,
-              allowedScope: { sourceKinds: ['personal_record'] },
-              resultLimit: 6,
-              maxPayloadBytes: 20480,
-            });
-            if ('status' in result) throw new Error('Expected a batch.');
-            batch = result;
-          }
-          expect(batch.items).toHaveLength(1);
-          expect(batch.items[0]!.content).toContain('"meanBpm":' + fixtureBpm);
-          acceptedSnapshot = registry.snapshot();
-          options.onValidatedEvidence?.(batch.items);
-          return { status: 'answer', answer, citations: batch.items };
-        },
-      });
-      const save: RagConversationObserver['onRetentionCandidate'] =
-        async candidate => {
-          await f.storage.append({
-            ...candidate,
-            id: 'typed-answer',
-            sessionId: 'session',
-            createdAt: '2026-11-02T00:00:00.000Z',
-            status: 'complete',
-          });
-        };
-      await send(
-        '휴식기 심박수의 이틀 평균을 알려주세요',
-        [],
-        controller.signal,
+      await f.repository.delete('health_observation', record.id);
+      await expect(f.storage.read('typed-answer')).resolves.toBeNull();
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test.each([
+  'revoked',
+  'revoked-before-dispatch',
+  'corrected',
+  'deleted',
+  'different-period',
+  'over-limit',
+  'replayed-period',
+  'missing-membership',
+] as const)(
+  'a reopened typed answer cannot authorize another heart-rate request (%s)',
+  async scenario => {
+    const { f, data, saved, restored, reference } =
+      await reopenHeartRateAnswer('earlier');
+    try {
+      const signal = new AbortController().signal;
+      const fresh = data.readHealthContext!;
+      const prior = await fresh(
         {
-          retentionSession: {
-            id: 'session',
-            version: (await f.storage.activeSessionVersion('session'))!,
-          },
-          retentionRequestId: 'typed-request',
-          inputOrigin: 'composer',
-          onRetentionCandidate: save,
+          fromInclusive: scope.fromInclusive,
+          toExclusive: scope.toExclusive,
+          timeZone: 'UTC',
+          typedHeartRateCategory: 'resting_heart_rate',
+        },
+        ['measurements'],
+        signal,
+      );
+      const next =
+        scenario === 'different-period' || scenario === 'replayed-period';
+      const window = next
+        ? {
+            ...healthWindow,
+            fromInclusive: scope.toExclusive,
+            toExclusive: '2026-10-04T00:00:00Z',
+          }
+        : scenario === 'over-limit'
+          ? {
+              ...healthWindow,
+              toExclusive: '2026-11-02T00:00:00Z',
+            }
+          : healthWindow;
+      if (scenario === 'corrected' || scenario === 'different-period') {
+        await f.repository.put('health_observation', {
+          ...record,
+          ...(next
+            ? {
+                id: 'healthkit:restingHeartRate:new-sample',
+                effectiveAt: window.fromInclusive,
+                recordedAt: window.fromInclusive,
+                ingestedAt: window.fromInclusive,
+                provenance: {
+                  ...record.provenance,
+                  sourceRecordIds: ['new-sample'],
+                },
+              }
+            : {}),
+          value: { kind: 'quantity', amount: 81, unit: 'count/min' },
+        });
+      }
+      if (scenario === 'deleted')
+        await f.repository.delete('health_observation', record.id);
+      if (scenario === 'corrected' || scenario === 'deleted')
+        await expect(
+          restored.revalidateEvidence([reference], signal),
+        ).resolves.toBe(false);
+      const read = jest.fn<ReturnType<typeof fresh>, Parameters<typeof fresh>>(
+        async (...args) => {
+          if (
+            args[0].fromInclusive === window.fromInclusive &&
+            scenario === 'replayed-period'
+          )
+            return prior;
+          if (scenario === 'missing-membership')
+            return {
+              ...prior,
+              typedHeartRate: {
+                ...prior.typedHeartRate!,
+                membershipRevision: '',
+              },
+            };
+          return fresh(...args);
         },
       );
-      await assertHeartRateRetention(
-        f,
-        data,
-        acceptedSnapshot!,
-        controller.signal,
-        answer,
+      data.readHealthContext = read;
+      const current = publicEvidenceFixture();
+      current.authorize.mockImplementation(async request =>
+        scenario === 'revoked' ||
+        (scenario === 'revoked-before-dispatch' &&
+          JSON.stringify(request).includes('meanBpm'))
+          ? 'renewal_required'
+          : 'authorized',
       );
+      const { send, generate, external } = heartRateTransport(
+        data,
+        current,
+        window,
+      );
+      const session = {
+        id: 'session',
+        version: (await f.storage.activeSessionVersion('session'))!,
+      };
+      await send(
+        '이 기간의 휴식기 심박수를 다시 확인해 주세요.',
+        [{ role: 'user', content: saved.question }],
+        signal,
+        {
+          inputOrigin: 'composer',
+          suppressContextualOpening: true,
+          retentionSession: session,
+          retainedHistory: [{ id: saved.id, question: saved.question }],
+        },
+      );
+      expect(current.authorize).toHaveBeenCalled();
+      const calls = generate.mock.calls.map(([request]) =>
+        JSON.stringify(request.messages),
+      );
+      expect(calls.join()).not.toContain(answer);
+      expect(calls.join()).not.toContain('private-source');
+      expect(calls.join()).not.toContain('new-sample');
+      expect(external).not.toHaveBeenCalled();
+      const reads = read.mock.calls.filter(([w]) => w.typedHeartRateCategory);
+      const payloads = calls
+        .filter(call => call.includes('meanBpm'))
+        .map(call => {
+          const fact = call
+            .replaceAll('\\', '')
+            .match(/typed_heart_rate: (\{[^}]+\})/u);
+          if (!fact) throw new Error('Missing typed heart-rate evidence.');
+          return JSON.parse(fact[1]!);
+        });
+      if (scenario === 'revoked' || scenario === 'over-limit') {
+        expect(reads).toHaveLength(0);
+        if (scenario === 'revoked') expect(generate).not.toHaveBeenCalled();
+        else expect(calls.join()).toContain('typed_heart_rate_scope_too_large');
+      } else {
+        expect(reads.map(([w]) => w)).toContainEqual({
+          fromInclusive: window.fromInclusive,
+          toExclusive: window.toExclusive,
+          timeZone: 'UTC',
+          typedHeartRateCategory: window.heartRate,
+        });
+      }
+      if (scenario === 'corrected' || scenario === 'different-period') {
+        expect(payloads).toEqual([
+          {
+            category: window.heartRate,
+            fromInclusive: window.fromInclusive,
+            toExclusive: window.toExclusive,
+            meanBpm: 81,
+            sampleCount: 1,
+            unit: 'BPM',
+          },
+        ]);
+      } else {
+        expect(payloads).toHaveLength(0);
+        if (scenario === 'revoked-before-dispatch')
+          expect(JSON.stringify(current.authorize.mock.calls)).toContain(
+            'meanBpm',
+          );
+        else if (scenario !== 'revoked' && scenario !== 'over-limit')
+          expect(calls.join()).toContain('typed_heart_rate_proof_unavailable');
+      }
     } finally {
       f.close();
     }

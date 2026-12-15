@@ -13,6 +13,7 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { admitOverviewHeartRateComparison } from '../aiFeatures/integration/overviewHeartRateComparisonRead';
 import { prepareOverviewHeartRateRegistration } from '../aiFeatures/integration/overviewHeartRateEvidence';
 import { overviewHeartRateComparisonView } from '../aiFeatures/integration/overviewStepChangeFact';
+import { provedWorkoutPeriod } from '../aiFeatures/integration/overviewWorkoutHeartRateRead';
 import { prepareWorkoutHeartRateEvidence } from '../aiFeatures/integration/overviewWorkoutHeartRateEvidence';
 import { supportedTypedHeartRatePeriod } from '../healthEvidence/typedHeartRateWindow';
 
@@ -36,13 +37,22 @@ async function prepareView(
   owner: { signal: AbortSignal; current: () => boolean },
 ): Promise<Register | undefined> {
   if (period.category === 'workout_heart_rate') {
-    if (view !== dailyMean) return;
+    const requested = provedWorkoutPeriod(period);
+    if (view !== dailyMean || !requested) return;
     const proof = await data.readOverviewWorkoutHeartRateSource?.(
-      { fromInclusive: period.fromInclusive, toExclusive: period.toExclusive },
+      { ...requested },
       owner.signal,
       owner.current,
     );
-    const register = proof && (await prepareWorkoutHeartRateEvidence(proof));
+    // A still-readable previous result is not evidence for this request.
+    if (
+      !proof ||
+      proof.fact.category !== period.category ||
+      proof.fact.fromInclusive !== requested.fromInclusive ||
+      proof.fact.toExclusive !== requested.toExclusive
+    )
+      return;
+    const register = await prepareWorkoutHeartRateEvidence(proof);
     return register && (await proof.confirmProtection()) ? register : undefined;
   }
   if (view === dailyMean)
