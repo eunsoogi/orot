@@ -1,5 +1,4 @@
 import type { Appointment } from '@orot/domain';
-import type { EvidenceReference } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import type {
   LanguageModelProvider,
@@ -109,10 +108,8 @@ export function createPreparedContext(): ReadyContext {
   };
 }
 
-function citationReferences(
-  request: LanguageModelRequest,
-): EvidenceReference[] {
-  // This non-guided fixture reads the current runtime's full reference objects; production validation still restores their opaque aliases.
+function citationReferences(request: LanguageModelRequest): string[] {
+  // Use exactly the opaque citation IDs offered by the runtime.
   const marker =
     'Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n';
   for (let index = request.messages.length - 1; index >= 0; index -= 1) {
@@ -122,9 +119,7 @@ function citationReferences(
       typeof message?.content === 'string' &&
       message.content.startsWith(marker)
     ) {
-      return JSON.parse(
-        message.content.slice(marker.length),
-      ) as EvidenceReference[];
+      return JSON.parse(message.content.slice(marker.length)) as string[];
     }
   }
   throw new Error('The synthetic request did not include citation references.');
@@ -176,7 +171,7 @@ export function createSyntheticProvider(
         rationale:
           '현재 근거에 합성 검사 기록이 있어 진료에서 확인할 수 있어요.',
         priority: index === 0 ? 'important' : 'routine',
-        evidenceIds: [citation.evidenceId],
+        evidenceIds: [citation],
       }));
       return providerSuccess({
         text: JSON.stringify({

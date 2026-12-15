@@ -20,11 +20,11 @@ export function healthContextToolDescription(
   feature: 'disease' | 'rag' | 'visit',
   periodShape: 'top-level' | 'tagged' = 'top-level',
 ): string {
+  if (periodShape === 'tagged')
+    return 'Read imported health. Omit period for all history. For a narrower scope use period {mode:"relative",days:7} or {mode:"explicit",window:{fromInclusive,toExclusive,timeZone}}. Never send days or window at the top level. Use [fromInclusive,toExclusive) ISO bounds in the requested IANA zone. Choose topics and summary/weekly/daily detail. Keep step sensors separate. Workout overlap indicates timing only, not exercise, rest or cause. No new HealthKit reads.';
   return (
     'Read longitudinal health context across all available imported history by default. ' +
-    (periodShape === 'tagged'
-      ? 'Omit period for all available imported history. For a requested narrower period use period {mode:"relative",days:7} or period {mode:"explicit",window:{fromInclusive,toExclusive,timeZone}}. Never send days or window at the top level. '
-      : 'Specify positive calendar days or an explicit window only when the requested clinical period is narrower. ') +
+    'Specify positive calendar days or an explicit window only when the requested clinical period is narrower. ' +
     'For broad summaries choose topics and summary, weekly, or daily detail. Step sensor sums are separate, not merged totals. Measurements include heart-rate sample ranges grouped by time overlap with already imported workout intervals, not proof of exercise, rest or causation. No new HealthKit reads are performed.' +
     ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
     (feature === 'rag'
