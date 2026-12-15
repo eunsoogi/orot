@@ -8,6 +8,7 @@
  * All events and model answers are synthetic. The native transport is a stub;
  * no network request or real calendar is involved.
  */
+import '../../../test-support/mocks/classificationCredentials';
 import { NativeModules } from 'react-native';
 import {
   createAppointmentRepository,
@@ -30,15 +31,6 @@ import {
   syntheticEvent,
   type Post,
 } from '../testSupport/calendarSourceWindowFixtures';
-
-jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    classificationCredentials: jest.fn(async () => 'synthetic-key'),
-    accountStatus: jest.fn(async () => ({ connected: true, revision: 7 })),
-    accountRevisionMatches: jest.fn(() => true),
-    subscribe: jest.fn(() => jest.fn()),
-  },
-}));
 
 const post = jest.fn<Promise<string>, Parameters<Post>>();
 let lane: ReturnType<typeof openSqliteTestDatabase>;

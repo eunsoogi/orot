@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/liveVoiceRuntime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -12,7 +13,6 @@ import { writeSettingsVoicePairSelection } from '../../storage/settingsVoicePair
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
-
 import {
   installSyntheticKeychain,
   key,
@@ -55,10 +55,6 @@ jest.mock('../../storage/settingsConsentAuthority', () => ({
 }));
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
 }));
 
 async function openVoiceModelSettings() {

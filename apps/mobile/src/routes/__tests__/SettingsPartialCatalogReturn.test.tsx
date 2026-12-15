@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/liveVoiceRuntime';
 import {
   fireEvent,
   render,
@@ -16,10 +17,7 @@ jest.mock('../../providers/chatGPTConsentIdentity', () => ({
   chatGPTCredentialMutation: { subscribe: jest.fn(), capture: jest.fn() },
   readChatGPTConsentCredential: jest.fn(),
 }));
-jest.mock('../../voiceSettings/voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
-}));
+
 jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: jest.fn(),
 }));
