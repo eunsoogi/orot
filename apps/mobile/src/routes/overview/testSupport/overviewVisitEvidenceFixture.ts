@@ -1,13 +1,13 @@
-import type { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import type { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { prepareUpcomingVisitQuestionContext } from '../../../agent/visitQuestions/localContext';
 import { defaultVisitQuestionRouteOperations } from '../../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { saveVisitQuestionRoute } from '../../../aiFeatures/integration/visitQuestionsRouteSave';
 import { appDataReads } from '../../../conversationTools/appDataReads';
-import { suggestionOutput } from '../../../agent/visitQuestions/testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
 const clarification = JSON.stringify({
   type: 'result',

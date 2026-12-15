@@ -5,7 +5,7 @@ import {
   privateCloudOption,
   remoteSummaryOption,
 } from '../../../providers/testSupport/summaryOptions';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { localOnlyHealthSummaryTask } from '../localOnlyHealthSummaryTask';
 import type { JsonObject } from '@orot/model-runtime';
 import { t } from '../../../i18n';

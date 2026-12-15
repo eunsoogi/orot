@@ -3,7 +3,7 @@ import { classifyCalendarEvents } from '../../../medicalAppointments/classificat
 import {
   input,
   event,
-} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import { NativeModules } from 'react-native';
 import { createCalendarDecisionsOption } from '../calendarDecisionsAdapter';
 import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';

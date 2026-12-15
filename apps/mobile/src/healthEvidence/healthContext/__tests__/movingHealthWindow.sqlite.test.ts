@@ -1,6 +1,6 @@
 import { captureConversationSources } from '../../../aiFeatures/integration/captureConversationSources';
 import { restoreColdConversationRegistry } from '../../../aiFeatures/integration/restoreColdConversationRegistry';
-import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { notifyLocalDataCleared } from '../../../storage/localDataClearEvents';
 import { createLocalEvidenceData } from '../../localEvidenceData';
 import { beginHealthContextReadOperation } from '../healthContextReadOperation';

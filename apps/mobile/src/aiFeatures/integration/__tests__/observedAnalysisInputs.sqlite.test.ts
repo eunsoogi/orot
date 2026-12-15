@@ -7,7 +7,7 @@ import {
 import type { RagConversationRunOptions } from '../../../ragConversation/service';
 import { conversationReceiptSelection } from '../conversationReceiptSelection';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { resolveSelectedAiProvider } from '../provider';
 import { setupPhotoSend } from '../testSupport/directPhotoSendFixture';
 import {

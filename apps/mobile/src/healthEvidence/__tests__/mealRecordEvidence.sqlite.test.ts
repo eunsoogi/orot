@@ -22,7 +22,7 @@ import {
   resolveSettingsConsentOwner,
   resolveSettingsConsentTarget,
 } from '../../agent/execution/settingsConsentOwner';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   requireSelectedAi,
   resolveSelectedAiProvider,
