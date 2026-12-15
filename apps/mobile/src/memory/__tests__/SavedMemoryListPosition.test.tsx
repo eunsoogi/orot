@@ -5,7 +5,9 @@ import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 const mockPosition = {
   preserve: jest.fn(),
   restore: jest.fn(),
-  capture: jest.fn(),
+  capture: jest.fn(() => (current: () => boolean) => {
+    if (current()) mockPosition.restore();
+  }),
 };
 const mockProtected = {
   bridgeAvailable: true,
@@ -39,7 +41,7 @@ test('preserves before push and restores the same retained list on Back', async 
         }),
     );
   const open = jest.fn(() =>
-    expect(mockPosition.preserve).toHaveBeenCalledTimes(1),
+    expect(mockPosition.capture).toHaveBeenCalledWith(true),
   );
   const view = await render(
     <SavedMemoryBrowser load={load} onOpenMemory={open} />,
