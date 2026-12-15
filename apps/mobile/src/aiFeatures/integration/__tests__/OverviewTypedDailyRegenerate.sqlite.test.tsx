@@ -1,33 +1,26 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
+import {
+  reportRoundTripData,
+  seedReportObservation,
+} from '../testSupport/dailyReportRoundTripData';
 import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
-
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import {
-  createManualHistoryRepository,
-  createRecordRepository,
-} from '@orot/storage';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../testSupport/featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import {
   openDailyReportDatabase,
   openDailyReportPresentationOwner,
 } from '../openDailyReportDatabase';
-import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
-import type { AiFeatureLocalData } from '../localData';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
 // The Daily widget and generator open the protected report store lazily.
@@ -96,37 +89,13 @@ test.each(
   const sent = jest.fn();
   const feature = await createMountedShortcutRoundTrip(
     async database => {
-      const repository = createRecordRepository(database);
-      const now = new Date(Date.now() - 1000).toISOString();
-      if (!(await repository.get('health_observation', reportObservation.id)))
-        await repository.put('health_observation', {
-          ...reportObservation,
-          effectiveAt: now,
-          recordedAt: now,
-          ingestedAt: now,
-        });
+      const repository = await seedReportObservation(database);
       // Generation and the widget's saved read use this same SQLite file.
       jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
       jest
         .mocked(openDailyReportPresentationOwner)
         .mockResolvedValue({ database, current: () => true });
-      const data: AiFeatureLocalData = {
-        ...localData([]).data,
-        repository: {
-          ...localData([]).data.repository,
-          readRecord: repository.get.bind(repository),
-        },
-        manualHistory: createManualHistoryRepository(database),
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-        summaryArtifactDiscovery: async registry =>
-          createSummaryArtifactDiscovery({
-            database,
-            storage: createSymptomSummaryStorage(database),
-            registry,
-            data,
-          }),
-      };
+      const data = reportRoundTripData(database, repository);
       const dependencies = {
         ragRunner,
         externalQueryConsent: { authorize: async () => 'denied' as const },
