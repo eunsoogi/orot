@@ -13,15 +13,12 @@ import { restoreConversationTask } from '../conversationTaskVersions';
 import { ragConversationTask } from '../task';
 
 let mockFontScale = 1;
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({
-    width: 520,
-    height: 844,
-    scale: 3,
-    fontScale: mockFontScale,
-  }),
-}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () =>
+  require('../testSupport/a2uiWindowDimensions').a2uiWindowDimensions(
+    520,
+    () => mockFontScale,
+  ),
+);
 
 const parts = [
   '요약 내용을 읽어요.',

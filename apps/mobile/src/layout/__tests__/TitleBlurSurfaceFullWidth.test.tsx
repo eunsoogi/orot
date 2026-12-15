@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenAssistantHeader';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Dimensions, StyleSheet, View } from 'react-native';
@@ -21,10 +22,6 @@ jest.mock('../../navigation/NavigationGeometryProvider', () => ({
 }));
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ ready: true }),
-}));
-jest.mock('../../assistantAppearance/AssistantHeader', () => ({
-  AssistantHeader: () => null,
-  activityLabel: () => '',
 }));
 
 const hidden = { includeHiddenElements: true };

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenAssistantHeader';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
@@ -14,10 +15,7 @@ import { followConversationLatest } from '../followConversationLatest';
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ ready: true }),
 }));
-jest.mock('../../assistantAppearance/AssistantHeader', () => ({
-  AssistantHeader: () => null,
-  activityLabel: () => '',
-}));
+
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   useNavigationGeometry: () => ({
     hasHinge: true,

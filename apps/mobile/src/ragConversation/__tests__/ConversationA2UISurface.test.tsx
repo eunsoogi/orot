@@ -16,15 +16,12 @@ import { possibilityReportTemplate } from '../conversationReportTemplate';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 let mockFontScale = 1;
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({
-    width: 390,
-    height: 844,
-    scale: 3,
-    fontScale: mockFontScale,
-  }),
-}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () =>
+  require('../testSupport/a2uiWindowDimensions').a2uiWindowDimensions(
+    390,
+    () => mockFontScale,
+  ),
+);
 
 const surfaceId = makeConversationA2UISurfaceId('synthetic', 'bubble');
 const plainLink = 'https://example.invalid/not-opened';

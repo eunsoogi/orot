@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenAssistantHeader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { MedicalDocumentLibraryHeader } from '../../medicalDocuments/MedicalDocumentLibraryHeader';
@@ -8,10 +9,6 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ ready: true }),
-}));
-jest.mock('../../assistantAppearance/AssistantHeader', () => ({
-  AssistantHeader: () => null,
-  activityLabel: () => '',
 }));
 
 const hidden = { includeHiddenElements: true };
