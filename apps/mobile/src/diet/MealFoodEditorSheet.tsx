@@ -1,4 +1,4 @@
-import type { CustomFood, MealMenuItem } from '@orot/domain';
+import type { CustomFood, MealEntry, MealMenuItem } from '@orot/domain';
 import { View } from 'react-native';
 import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppText as Text } from '../layout/AppText';
@@ -23,6 +23,34 @@ export type MealFoodEditorPanel =
       destination: MealFoodDestination;
       custom?: CustomFood;
     };
+
+/** Begin editing the saved nutrition snapshot, not the reusable catalog food. */
+export function mealFoodNutritionPanel(
+  item: MealMenuItem,
+  destination: NonNullable<MealFoodDestination>,
+  meal: MealEntry,
+): MealFoodEditorPanel {
+  const id = 'snapshot';
+  return {
+    kind: 'direct',
+    name: item.name,
+    id,
+    destination,
+    original: {
+      id,
+      name: item.name,
+      servingAmount: item.servingAmount,
+      servingUnit: item.servingUnit,
+      servingLabel: item.servingLabel,
+      nutrients: item.nutrientsPerServing,
+      source: 'user_custom',
+      estimatedBy: null,
+      createdAt: meal.createdAt,
+      updatedAt: meal.updatedAt,
+      lastUsedAt: null,
+    },
+  };
+}
 
 type Writer = ReturnType<typeof useMealFoodSave>;
 

@@ -17,7 +17,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01", seed: "unified")
         defer { app.terminate() }
-        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic unified original", label: "기준일을 모름 · 직접 입력 · 미확인")
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic unified original", label: "기준일을 모름 직접 입력 미확인")
         try openManualHistory(app, title: "Synthetic unified original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
 
@@ -39,7 +39,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
 
         visible(app, "Synthetic history before correction")
         visible(app, "기준일: 2024-02-09")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
         guard replace(app, "manual-history-title-input", with: "Synthetic corrected history") else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic corrected details.", multiline: true) else { return }
@@ -50,11 +50,11 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         visible(app, "Synthetic corrected history")
         visible(app, "기준일: 2024-02-09")
         visible(app, "기준일: 2024-02-10")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
 
         app.terminate()
         ManualHistoryUITestSupport.launch(app, seed: "unified")
-        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic corrected history", label: "기준일: 2024-02-10 · 직접 입력 · 미확인")
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic corrected history", label: "기준일: 2024-02-10 직접 입력 미확인")
         try openManualHistory(app, title: "Synthetic corrected history")
         visible(app, "Synthetic corrected history")
         visible(app, "기준일: 2024-02-10")
@@ -75,7 +75,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         guard replace(app, "manual-history-details-input", with: "Synthetic details without a known date.", multiline: true) else { return }
         tap(app, "manual-history-save", in: "navigation-route-scroll")
         visible(app, "기준일을 모름")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
 
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
         guard replace(app, "manual-history-title-input", with: "Synthetic corrected unknown history", useNativeSelectAllMenu: true) else { return }

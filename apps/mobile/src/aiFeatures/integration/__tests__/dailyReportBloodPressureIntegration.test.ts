@@ -63,7 +63,7 @@ test.each([
     const result = dailyReportGuidance(values, sources);
     expect(result).toHaveLength(1);
     expect(result[0]?.text).toContain('119');
-    expect(result[0]?.text).toContain('등 통증·저림·힘 빠짐');
+    expect(result[0]?.text).toContain('등 통증, 저림, 힘 빠짐');
     expect(result[0]?.text).toContain('나열한 증상이 전부는 아니');
     expect(result[0]?.text).not.toContain('움직임부터');
     expect(result[0]?.sourceReferences).toEqual([

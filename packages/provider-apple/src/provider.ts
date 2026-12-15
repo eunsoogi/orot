@@ -51,7 +51,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     this.capabilities =
       route === 'on-device' ? APPLE_PROVIDER_CAPABILITIES : APPLE_PCC_PROVIDER_CAPABILITIES;
     this.displayName =
-      route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence · PCC';
+      route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence (PCC)';
     this.toolLifetime = new AppleToolLifetime((id) => native.cancel(id));
   }
   getAvailability(): Promise<AppleModelAvailability> {

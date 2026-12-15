@@ -35,7 +35,7 @@ export function MealFoodSourceDetail({ item }: { item: MealMenuItem }) {
 
   return reference ? (
     <Text style={styles.secondary}>
-      {[origin, reference.dataVersion].filter(Boolean).join(' · ')}
+      {[origin, reference.dataVersion].filter(Boolean).join(' ')}
     </Text>
   ) : null;
 }

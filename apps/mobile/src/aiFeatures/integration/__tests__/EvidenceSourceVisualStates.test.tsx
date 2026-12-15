@@ -54,7 +54,7 @@ describe('source detail visual-state content', () => {
           : kind === 'sleep'
             ? '측정 시작 시각'
             : '측정 시각';
-      expect(screen.getByText(`${timeLabel} · ${eventTime}`)).toBeTruthy();
+      expect(screen.getByText(`${timeLabel} ${eventTime}`)).toBeTruthy();
       if (kind === 'sleep') {
         const endTime = new Intl.DateTimeFormat('ko-KR', {
           year: 'numeric',
@@ -84,10 +84,10 @@ describe('source detail visual-state content', () => {
     expect(await screen.findByText('2026-10-01 ~ 2026-10-03')).toBeTruthy();
     expect(screen.getByText('Asia/Seoul')).toBeTruthy();
     await fireEvent.press(
-      screen.getByRole('tab', { name: '체중 · 측정 출처 2 3' }),
+      screen.getByRole('tab', { name: '체중 측정 출처 2 3' }),
     );
     expect(
-      screen.getByRole('tab', { name: '체중 · 측정 출처 2 3', selected: true }),
+      screen.getByRole('tab', { name: '체중 측정 출처 2 3', selected: true }),
     ).toBeTruthy();
     expect(screen.getByText('70.5 kg')).toBeTruthy();
     expect(screen.getByText(/2026\. 10\. 2\./u)).toBeTruthy();

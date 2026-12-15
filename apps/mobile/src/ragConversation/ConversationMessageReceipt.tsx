@@ -68,14 +68,14 @@ export function ConversationMessageReceipt({
       testID={testID}
       style={styles.receipt}
       accessibilityLiveRegion="polite"
-      accessibilityLabel={`${t('conversationDelivery.submitted')} ${submission}${label ? ` · ${label}${observedDisplay ? ` ${observedDisplay}` : ''}` : ''}`}
+      accessibilityLabel={`${t('conversationDelivery.submitted')} ${submission}${label ? ` ${label}${observedDisplay ? ` ${observedDisplay}` : ''}` : ''}`}
       accessibilityHint={
         value.readAt ? t('conversationDelivery.readMeaning') : undefined
       }
     >
       {submission +
         (label
-          ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
+          ? ` ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
           : '')}
     </AppText>
   );
@@ -92,7 +92,6 @@ export function ConversationDailyReportIdentity({
         date: report.identity.localDate,
         zone: report.identity.timeZone,
       })}{' '}
-      ·{' '}
       {t('dailyReport.savedRevision', {
         revision: report.revision,
       })}

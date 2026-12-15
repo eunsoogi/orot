@@ -14,8 +14,8 @@ import { source } from '../testSupport/fixtures';
 const CONFIRMED = '2035-02-20T00:00:00+09:00';
 
 test.each([
-  [CONFIRMED, 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽'],
-  [undefined, 'synthetic-checkup.pdf · 검사일 미확인 · 1쪽'],
+  [CONFIRMED, 'synthetic-checkup.pdf 검사일 2035-02-20 1쪽'],
+  [undefined, 'synthetic-checkup.pdf 검사일 미확인 1쪽'],
 ])(
   'names a fresh document citation with exam date %s',
   async (effectiveAt, label) => {
@@ -69,16 +69,16 @@ test('two citations that would read the same are told apart by position', async 
   const item = await syntheticDocumentVisitEvidence();
   const citations = [item, source, { ...item, evidenceId: 'other-span' }];
   expect(citationButtonLabel(citations, 0)).toBe(
-    'synthetic-checkup.pdf · 검사일 미확인 · 1쪽 · 근거 1',
+    'synthetic-checkup.pdf 검사일 미확인 1쪽 근거 1',
   );
   expect(citationButtonLabel(citations, 2)).toBe(
-    'synthetic-checkup.pdf · 검사일 미확인 · 1쪽 · 근거 3',
+    'synthetic-checkup.pdf 검사일 미확인 1쪽 근거 3',
   );
   expect(citationAccessibilityLabel(citations, 2)).toBe(
     '근거 열기, synthetic-checkup.pdf, 검사일 미확인, 1쪽, 근거 3',
   );
   expect(citationButtonLabel([item, source], 0)).toBe(
-    'synthetic-checkup.pdf · 검사일 미확인 · 1쪽',
+    'synthetic-checkup.pdf 검사일 미확인 1쪽',
   );
 });
 

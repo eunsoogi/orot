@@ -1,5 +1,8 @@
 import { healthContextCalendarParameter } from './calendarSql';
-import { quantityDayCatalogParameter } from './quantityDaySchema';
+import {
+  isIncompleteQuantityDayCatalog,
+  quantityDayCatalogParameter,
+} from './quantityDaySchema';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import {
@@ -97,16 +100,9 @@ export async function readHealthQuantityContext(
   try {
     result = await executor.execute(sql, parameters);
   } catch (error) {
-    // A warm connection can outlive a partial restore. SQLite resolves table
-    // names before the catalog predicate runs, so retry only this specific
-    // prepare failure using the original raw query in the same snapshot.
-    if (
-      !stored ||
-      !/\bno such table: (?:main\.)?health_quantity_day(?:s|_totals)\b/iu.test(
-        String(error),
-      )
-    )
-      throw error;
+    // A partial restore can remove any derived table or column. Retry only
+    // that prepare failure using the original raw query in the same snapshot.
+    if (!stored || !isIncompleteQuantityDayCatalog(error)) throw error;
     return readHealthQuantityContext(
       executor,
       days,

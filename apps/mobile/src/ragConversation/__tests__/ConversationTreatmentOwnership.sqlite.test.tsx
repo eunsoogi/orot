@@ -187,7 +187,7 @@ test('saves selected record provenance, reopens and follows up locally, then wit
       );
     });
     await fireEvent.press(
-      await screen.findByRole('button', { name: /^저장한 치료 설명 ·/ }),
+      await screen.findByRole('button', { name: /^저장한 치료 설명:/ }),
     );
     await enterSafety();
     await press(t('treatmentSafety.confirm'));

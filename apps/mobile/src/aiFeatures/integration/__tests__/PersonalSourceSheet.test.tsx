@@ -88,7 +88,7 @@ afterEach(() => {
 });
 const chip = () =>
   screen.getByRole('button', {
-    name: `${t('ragConversation.tool.openSource')} · ${t('ragConversation.tool.sourceKind.personalRecord')}`,
+    name: `${t('ragConversation.tool.openSource')} ${t('ragConversation.tool.sourceKind.personalRecord')}`,
   });
 const sheetId = 'conversation-personal-source-sheet';
 

@@ -133,9 +133,9 @@ export function medicalDocumentLabelParts(entry: CitedDocument): string[] {
   ];
 }
 
-/** One cited excerpt as title · exam date (or unconfirmed) · page. */
+/** One cited excerpt as title exam date (or unconfirmed) page. */
 export function medicalDocumentLabel(entry: CitedDocument): string {
-  return medicalDocumentLabelParts(entry).join(' · ');
+  return medicalDocumentLabelParts(entry).join(' ');
 }
 
 /** The source label of a saved cited excerpt, from the saved copy only. */

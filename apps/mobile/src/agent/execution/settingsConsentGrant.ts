@@ -9,6 +9,13 @@ import {
   isDirectPhotoConsentScope,
   isExactDirectPhotoPermission,
 } from './directPhotoConsentScope';
+import {
+  isExactSelectedFilePermission,
+  isSelectedFileConsentScope,
+  isSelectedFilePair,
+  selectedFilePermission,
+  selectedFileScopePayload,
+} from './selectedFileConsentScope';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { isLiveVoiceAudioScope } from './liveVoiceSettingsIdentity';
 import { isLiveResponsesContextScope } from '../../voiceSettings/liveResponsesSettingsIdentity';
@@ -55,6 +62,7 @@ const allowedSourceKinds = (
 ): value is readonly string[] =>
   isLiveVoiceAudioScope(purpose, policy) ||
   isDirectPhotoConsentScope(purpose, policy) ||
+  isSelectedFileConsentScope(purpose, policy) ||
   isLiveResponsesContextScope(purpose, policy)
     ? emptyArray(value)
     : strings(value);
@@ -148,6 +156,7 @@ export function settingsGrantCoversRequest(
     ) ||
     ((isLiveVoiceAudioScope(scope.purpose, scope.policyVersion) ||
       isDirectPhotoConsentScope(scope.purpose, scope.policyVersion) ||
+      isSelectedFileConsentScope(scope.purpose, scope.policyVersion) ||
       isLiveResponsesContextScope(scope.purpose, scope.policyVersion)) &&
       request.allowedScope.sourceIds !== undefined &&
       !emptyArray(request.allowedScope.sourceIds))
@@ -184,6 +193,20 @@ export function settingsGrantCoversRequest(
         permission =>
           permission.policyVersion === scope.policyVersion &&
           isExactDirectPhotoPermission(permission),
+      )
+    );
+  if (scope.purpose === selectedFilePermission.purpose)
+    return (
+      request.payload === selectedFileScopePayload &&
+      isSelectedFilePair(identity.providerId, identity.modelId) &&
+      isExactSelectedFilePermission({
+        ...scope,
+        sourceKinds: request.allowedScope.sourceKinds,
+      }) &&
+      parsed.permissions.some(
+        permission =>
+          permission.policyVersion === scope.policyVersion &&
+          isExactSelectedFilePermission(permission),
       )
     );
   if (

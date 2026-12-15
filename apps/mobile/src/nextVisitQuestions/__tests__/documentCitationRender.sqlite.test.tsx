@@ -7,7 +7,7 @@ import { QuestionCard } from '../QuestionCard';
 import { SourceEvidenceSheet } from '../SourceEvidenceSheet';
 import { questions, source, theme } from '../testSupport/fixtures';
 
-const LABEL = 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽';
+const LABEL = 'synthetic-checkup.pdf 검사일 2035-02-20 1쪽';
 
 test('the card names a fresh document and keys repeated spans uniquely', async () => {
   const item = await syntheticDocumentVisitEvidence(
@@ -58,7 +58,7 @@ test('the excerpt sheet shows document lines, never the raw envelope', async () 
   expect(content.props.children).not.toContain('medical_document:');
   expect(content.props.children).not.toContain('{');
   expect(
-    screen.getAllByText('synthetic-checkup.pdf · 검사일 미확인 · 1쪽'),
+    screen.getAllByText('synthetic-checkup.pdf 검사일 미확인 1쪽'),
   ).toHaveLength(1);
   expect(
     screen.queryByText(new RegExp(copy.evidence.personalRecord)),
@@ -88,7 +88,7 @@ test('the non-document sheet still shows the generic source and local date and t
     <SourceEvidenceSheet reference={source} theme={theme} onClose={() => {}} />,
   );
   expect(
-    screen.getByText(`${copy.evidence.personalRecord} · ${formatted}`),
+    screen.getByText(`${copy.evidence.personalRecord} ${formatted}`),
   ).toBeTruthy();
   expect(screen.getByTestId('next-visit-source-content').props.children).toBe(
     source.content,

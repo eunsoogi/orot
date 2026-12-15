@@ -45,7 +45,7 @@ test('credits all three providing agencies with versions, the use condition, and
     /전국통합식품영양성분정보\(가공식품\)표준데이터/,
   );
   expect(cards[2]).toHaveTextContent(
-    /제공기관 농촌진흥청 국립식량과학원 · 해양수산부 국립수산과학원/,
+    /제공기관 농촌진흥청 국립식량과학원, 해양수산부 국립수산과학원/,
   );
   for (const card of cards) {
     expect(within(card).getByRole('header')).toBeTruthy();

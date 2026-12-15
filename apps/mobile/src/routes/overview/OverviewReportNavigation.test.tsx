@@ -242,7 +242,7 @@ test.each([
     );
     const date = `기록 시각: ${formatDateTime(new Date('2026-10-10T00:00:00Z'))}`;
     expect(
-      screen.getByText(recent ? `지난 7일 기록 · ${date}` : date),
+      screen.getByText(recent ? `지난 7일 기록 ${date}` : date),
     ).toBeVisible();
   },
 );

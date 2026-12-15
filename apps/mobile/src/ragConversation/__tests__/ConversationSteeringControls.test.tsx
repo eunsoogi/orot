@@ -71,5 +71,5 @@ test('renders one user bubble with accepted then applied receipts, never an ordi
   );
   expect(view.queryByText('읽음')).toBeNull();
   expect(view.queryByText('보냄')).toBeNull();
-  expect(view.getByText('전송 실패 · 다시 보내주세요')).toBeTruthy();
+  expect(view.getByText('전송에 실패했어요. 다시 보내 주세요.')).toBeTruthy();
 });

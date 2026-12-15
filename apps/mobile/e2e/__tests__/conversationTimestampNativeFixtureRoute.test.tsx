@@ -98,7 +98,7 @@ test('the native timestamp fixture opens History and renders its four iOS observ
         const kind = question
           ? 'conversation-message-receipt'
           : 'conversation-answer-timestamp';
-        const visible = question ? timestamp + ' · 보냄' : timestamp;
+        const visible = question ? timestamp + ' 보냄' : timestamp;
         const label = question
           ? '질문 제출 시각 ' + visible + ' ' + timestamp
           : visible;

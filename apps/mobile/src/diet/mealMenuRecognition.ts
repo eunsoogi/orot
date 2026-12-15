@@ -12,8 +12,9 @@ import {
   planMealMenuRecognitionPhotos,
   type MealMenuRecognitionPhotoSource,
 } from './mealMenuRecognitionPhotos';
+import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
 import { analyzeMealPhotos } from './mealMenuRecognitionSend';
-import { parseMealMenuRecognitionReply } from './mealMenuRecognitionResponse';
+import { completeMealMenuReply } from './mealMenuRecognitionResult';
 import type {
   MealMenuRecognitionFailure,
   MealMenuRecognitionStore,
@@ -57,6 +58,7 @@ export interface MealMenuRecognitionInput {
   readonly photoInput: SupportedPhotoInput;
   readonly consent: MealMenuRecognitionConsent;
   readonly store: MealMenuRecognitionStore;
+  readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
   /** Aborted by "건너뛰기", back, app lock or background. */
   readonly signal: AbortSignal;
@@ -142,23 +144,29 @@ async function recognizeMeal(
   if (timedOut) {
     outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
   } else if (reply.status === 'text') {
-    const parsed = parseMealMenuRecognitionReply(reply.text);
-    if (parsed.status === 'names') {
-      const fill = await input.store.complete(mealId, parsed.names, now());
-      outcome = fill
-        ? {
-            mealId,
-            status: 'found',
-            added: fill.added.length,
-            overflow: fill.overflow,
-            ...sent,
-          }
+    const current = () => run.live() && run.consentValid();
+    const parsed = await completeMealMenuReply(
+      input,
+      stored,
+      reply.text,
+      current,
+      now,
+    );
+    if (!parsed.fill && !current()) {
+      await input.store.clear(mealId);
+      return run.consentValid() ? 'skipped' : 'not_consented';
+    }
+    outcome = parsed.fill
+      ? {
+          mealId,
+          status: 'found',
+          added: parsed.fill.added.length,
+          overflow: parsed.fill.overflow,
+          ...sent,
+        }
+      : parsed.status === 'invalid_response'
+        ? { mealId, status: 'failed', reason: 'invalid_response', ...sent }
         : { mealId, status: 'not_found', ...sent };
-    } else
-      outcome =
-        parsed.status === 'not_found'
-          ? { mealId, status: 'not_found', ...sent }
-          : { mealId, status: 'failed', reason: 'invalid_response', ...sent };
   } else {
     const reason = reply.status === 'failed' ? reply.reason : 'unavailable';
     outcome =

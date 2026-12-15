@@ -71,5 +71,5 @@ export const savedMemoryKo = {
   'savedMemory.close': '닫기',
   'savedMemory.count': '저장된 기억 {count}개',
   'savedMemory.savedAt': '저장: {date}',
-  'savedMemory.sources': '· 출처 {count}개',
+  'savedMemory.sources': '출처 {count}개',
 } as const;

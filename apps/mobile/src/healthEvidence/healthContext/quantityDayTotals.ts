@@ -7,6 +7,7 @@ import {
   healthContextCalendarParameter,
   healthContextCalendarSql,
 } from './calendarSql';
+import { storeHeartActivityDays } from './heartActivityDays';
 import { healthQuantityDailySql } from './quantityDailySql';
 import {
   dayBucket,
@@ -86,6 +87,14 @@ export async function storeHealthQuantityDays(
       localQueryTimestampKey(batch[batch.length - 1]!.toExclusive),
     ],
   );
+  await storeHeartActivityDays(
+    tx,
+    calendar,
+    localQueryTimestampKey(batch[0]!.fromInclusive),
+    localQueryTimestampKey(batch[batch.length - 1]!.toExclusive),
+  );
+  // Publishing the totals key makes the date, its totals and its heart
+  // overlap groups visible to readers together.
   const result = await tx.execute(
     `UPDATE health_quantity_days SET newest_ingested_key = coalesce((
        SELECT max(t.newest_ingested_key) FROM health_quantity_day_totals t

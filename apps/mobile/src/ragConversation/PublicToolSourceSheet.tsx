@@ -50,7 +50,7 @@ export function PublicToolSourceSheet({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const sourceLabel = t('ragConversation.tool.sources');
-  const suffix = showSourceSuffix ? ` · ${sourceLabel}` : '';
+  const suffix = showSourceSuffix ? ` ${sourceLabel}` : '';
   const { fullWindow, modalProps } = useMeasuredModalPresentation();
   return (
     <NavigationModal

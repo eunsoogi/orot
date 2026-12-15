@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
@@ -67,10 +68,10 @@ export function conversationHealthSummaryBookmarkAction(
     observer.expectedConversationModel?.isCurrent?.() !== false;
   const terminal = Boolean(expectedRunId);
   const toolId = daily
-    ? 'remember-daily-report'
+    ? conversationToolIds.dailyReport
     : possibility
-      ? 'remember-possibilities-report'
-      : 'remember-health-summary';
+      ? conversationToolIds.possibilities
+      : conversationToolIds.healthSummary;
   const version = terminal ? '2' : '1';
   let pending:
     | {

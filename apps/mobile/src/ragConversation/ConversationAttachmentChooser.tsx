@@ -19,7 +19,7 @@ import type { ConversationSessions } from './conversationSessionTypes';
 // Ordinary Conversation opts in with its own protected source owner.
 export const AttachmentChooserEnabled = createContext(false);
 
-type ReferenceSource = 'recordings' | 'materials';
+type ReferenceSource = 'files' | 'recordings' | 'materials';
 type Choice = {
   editor: ComposerInputInstance | null;
 };
@@ -103,14 +103,15 @@ export function ConversationAttachmentChooser({
     let openedReference = false;
     try {
       if (current() && photoAvailable && outcome === 'photos') await pick();
-      const liveReferences = referencesRef.current;
-      if (
-        current() &&
-        liveReferences &&
-        (outcome === 'recordings' || outcome === 'materials')
-      ) {
+      // Resolve after dismissal. A retired source should restore focus, but
+      // a newly presented picker must not compete with the editor keyboard.
+      const openReference =
+        outcome === 'cancel' || outcome === 'photos'
+          ? undefined
+          : referencesRef.current?.[outcome];
+      if (openReference && current()) {
         openedReference = true;
-        liveReferences[outcome]();
+        openReference();
       }
     } finally {
       if (active.current?.choice === sheet) {
@@ -163,8 +164,7 @@ export function ConversationAttachmentChooser({
                 key={source}
                 variant="list"
                 title={t(`ragConversation.attachment.${source}`)}
-                {...(references &&
-                (source === 'recordings' || source === 'materials')
+                {...(source !== 'health' && references?.[source]
                   ? { onPress: () => close(source) }
                   : {
                       disabled: true,

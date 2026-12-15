@@ -3,6 +3,10 @@ import { capturedHealthContextReadOwner } from '../../healthEvidence/healthConte
 import type { CommittedReportScope } from '../../healthEvidence/healthContext/committedReportScope';
 import { beginHealthContextReadOperation } from '../../healthEvidence/healthContext/healthContextReadOperation';
 import type { AiFeatureLocalData } from './localData';
+import {
+  readHealthContextTopics,
+  registerHealthContextTopicReader,
+} from '../../healthEvidence/healthContext/topicReader';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 type SummaryFactory = (
@@ -98,6 +102,13 @@ export async function withConversationReadOperation<T>(
           active && owned()
             ? operation.read(...args)
             : target.readHealthContext!(...args);
+        // Several topics of one tool call follow the same choice per call.
+        registerHealthContextTopicReader(proxy, (...args) =>
+          readHealthContextTopics(
+            active && owned() ? operation.read : target.readHealthContext!,
+            ...args,
+          ),
+        );
         const issuance = capturedHealthContextReadOwner(owner!.read!);
         registerConversationPeriodReadLease(
           proxy,

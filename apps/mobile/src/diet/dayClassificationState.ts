@@ -3,7 +3,6 @@ import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import { filterDay, scanDay } from './dayPhotoLibrary';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { mealPhotoNative } from './mealPhotoNative';
-
 export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
 export type DayClassificationPhase =
   'idle' | 'loading' | 'consent' | 'sending' | 'result' | 'saving';
@@ -25,8 +24,9 @@ export type DayErrorReason =
   | 'auth'
   | 'quota'
   | 'accessChanged'
-  | 'scanError';
-
+  | 'scanError'
+  | 'invalidResponse'
+  | 'refused';
 export type DayScanInfo = Awaited<ReturnType<typeof scanDay>>;
 export type DayInlineOutcome = {
   readonly kind: DayInlineKind;
@@ -55,9 +55,9 @@ export const unavailableInline: DayInlineOutcome = {
   message: t('diet.day.unavailable'),
   reason: 'unavailable',
 };
-
 export const dayProblems: Record<string, string> = {
   accessChanged: t('diet.day.accessChanged'),
+  scanError: t('diet.day.scanError'),
   unselected: t('diet.day.unselected'),
   unsupported: t('diet.day.unsupported'),
   unavailable: t('diet.day.unavailable'),
@@ -65,10 +65,10 @@ export const dayProblems: Record<string, string> = {
   auth: t('diet.day.auth'),
   quota: t('diet.day.quota'),
   cancelled: t('diet.day.cancelled'),
+  invalidResponse: t('diet.day.invalidResponse'),
+  refused: t('diet.day.refused'),
   complete: '',
 };
-
-/** Maps a completed day scan to an inline stop outcome, or null when fresh photos are ready. */
 export function inlineOutcomeForScan(
   info: DayScanInfo,
   isToday: boolean,
@@ -82,24 +82,20 @@ export function inlineOutcomeForScan(
     };
   }
   if (info.fresh.length) return null;
-  if (info.skipped > 0)
-    return { kind: 'noFresh', message: t('diet.day.noFresh') };
-  if (info.registered > 0) {
-    return {
-      kind: 'allRegistered',
-      message: isToday
-        ? t('diet.day.allRegisteredToday')
-        : t('diet.day.allRegistered'),
-    };
-  }
-  return {
-    kind: 'error',
-    message: t('diet.day.scanError'),
-    reason: 'scanError',
-  };
+  if (info.failed === 0 && (info.skipped > 0 || info.registered > 0))
+    return noFreshOutcome(info.skipped, isToday);
+  return inlineOutcomeWithoutFood('scanError');
 }
 
-/** Maps a classification outcome with zero food candidates to its Diet home inline outcome. */
+function noFreshOutcome(skipped: number, isToday: boolean): DayInlineOutcome {
+  if (skipped > 0) return { kind: 'noFresh', message: t('diet.day.noFresh') };
+  return {
+    kind: 'allRegistered',
+    message: t(
+      isToday ? 'diet.day.allRegisteredToday' : 'diet.day.allRegistered',
+    ),
+  };
+}
 export function inlineOutcomeWithoutFood(reason: string): DayInlineOutcome {
   if (reason === 'cancelled')
     return { kind: 'cancelled', message: t('diet.day.cancelled') };
@@ -122,7 +118,6 @@ export function partialClassificationNotice(
   return notice && resultCount > 0 ? t('diet.day.partial', { notice }) : notice;
 }
 
-/** Filters freshly scanned photos and runs batched classification with live access re-checks. */
 export async function runDayPhotoBatches(input: {
   readonly day: string;
   readonly model: SupportedPhotoInput;
@@ -133,10 +128,15 @@ export async function runDayPhotoBatches(input: {
   readonly onTotal: (total: number) => void;
   readonly onCount: (count: number) => void;
 }) {
-  const { fresh } = await filterDay(input.info.fresh, input.again);
+  const { fresh, skipped } = await filterDay(input.info.fresh, input.again);
   if (input.signal.aborted || !input.active())
     return { status: 'aborted' as const };
-  if (!fresh.length) return { status: 'allRegistered' as const };
+  if (!fresh.length)
+    return {
+      status: 'emptyAfterFilter' as const,
+      skipped: input.info.skipped + skipped,
+      failed: input.info.failed,
+    };
   input.onTotal(fresh.length);
   // Coalesce concurrent per-wave Photos access checks while re-checking each wave.
   let pending: Promise<{ access: string; ids?: string[] }> | null = null;
@@ -161,7 +161,11 @@ export async function runDayPhotoBatches(input: {
       );
     },
   );
-  return { status: 'done' as const, outcome };
+  const reason =
+    outcome.reason === 'complete' && input.info.failed > 0
+      ? 'scanError'
+      : outcome.reason;
+  return { status: 'done' as const, outcome: { ...outcome, reason } };
 }
 
 /**
@@ -198,24 +202,20 @@ export async function prepareDayClassification(input: {
   return { status: 'ready' as const, model, info, hasConsent };
 }
 
-/** Converts a finished batch run into either candidate sheet data or an inline outcome. */
 export function resolveDayBatchOutcome(
   batch: Awaited<ReturnType<typeof runDayPhotoBatches>>,
   isToday: boolean,
 ) {
   if (batch.status === 'aborted')
     return { kind: 'inline' as const, outcome: cancelledInline };
-  if (batch.status === 'allRegistered') {
+  if (batch.status === 'emptyAfterFilter')
     return {
       kind: 'inline' as const,
-      outcome: {
-        kind: 'allRegistered' as const,
-        message: isToday
-          ? t('diet.day.allRegisteredToday')
-          : t('diet.day.allRegistered'),
-      },
+      outcome:
+        batch.failed > 0
+          ? inlineOutcomeWithoutFood('scanError')
+          : noFreshOutcome(batch.skipped, isToday),
     };
-  }
   const { outcome } = batch;
   if (outcome.reason === 'accessChanged') {
     return {

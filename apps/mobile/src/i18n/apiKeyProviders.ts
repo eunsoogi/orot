@@ -52,7 +52,7 @@ export const apiKeyProvidersKo = {
     '모델을 고르면 그 기능에 필요한 내용이 {recipient}로 전송돼요. 보내기 전에 동의를 받아요.',
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
   'apiKeyCard.paidRegion':
-    '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
+    '유럽경제지역, 스위스, 영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   // Keep both free-tier keys side by side: the confirmation copy holds every fact of
   // the card copy, so one must never change without the other.
   'apiKeyCard.freeTier':

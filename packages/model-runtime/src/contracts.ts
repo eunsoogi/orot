@@ -6,7 +6,9 @@ import type { ProviderProcessingLocation } from './processing';
 
 export type ProviderId = string;
 
-export type ProviderInputType = 'audio' | 'image' | 'text';
+// Binary parts carry their original bytes. Transfer still requires recipient-specific consent.
+type BinaryInputType = 'audio' | 'document' | 'image';
+export type ProviderInputType = BinaryInputType | 'text';
 
 export type JsonValue =
   boolean | null | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -76,7 +78,7 @@ export type EmbeddingCapabilities = ProviderCapabilities;
 
 export type LanguageModelInputPart =
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'image' | 'audio'; readonly data: Uint8Array; readonly mediaType: string };
+  | { readonly type: BinaryInputType; readonly data: Uint8Array; readonly mediaType: string };
 
 export interface ToolDefinition {
   readonly name: string;

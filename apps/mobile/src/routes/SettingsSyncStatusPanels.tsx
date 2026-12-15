@@ -58,7 +58,7 @@ export function SettingsSyncStatusHealthPanel({
           >
             {selected
               .map(feature => t(`healthkit.unifiedImport.feature.${feature}`))
-              .join(' · ')}
+              .join(', ')}
           </Text>
         ) : null}
         <Text
@@ -83,7 +83,7 @@ export function SettingsSyncStatusHealthPanel({
                     `settings.syncStatus.featureState.${item.state}`,
                   )}`,
               )
-              .join(' · ')}
+              .join(', ')}
           </Text>
         ) : null}
         {attemptedFeatures.length > 0 ? (
@@ -94,7 +94,7 @@ export function SettingsSyncStatusHealthPanel({
             {t('settings.syncStatus.attemptedFeatures', {
               features: attemptedFeatures
                 .map(feature => t(`healthkit.unifiedImport.feature.${feature}`))
-                .join(' · '),
+                .join(', '),
             })}
           </Text>
         ) : null}

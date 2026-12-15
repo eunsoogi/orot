@@ -10,7 +10,7 @@ test('standalone evidence retains its excerpt, timestamp, review state, and clos
   await screen.findByTestId('next-visit-review-list');
   await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
   await fireEvent.press(screen.getByTestId('next-visit-source-0-0'));
-  expect(screen.getByText(/내 건강 기록 · 2035/u)).toBeTruthy();
+  expect(screen.getByText(/내 건강 기록 2035/u)).toBeTruthy();
   expect(screen.getByText('아직 검토되지 않은 자료')).toBeTruthy();
   expect(screen.getByTestId('next-visit-source-content').props.children).toBe(
     source.content,

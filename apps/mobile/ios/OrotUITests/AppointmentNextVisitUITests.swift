@@ -69,7 +69,7 @@ extension AppointmentsUITests {
         app.terminate()
         try launch(app)
         visible(app, initialClinic)
-        visible(app, "2027년 6월 2일 09:45 · 현지 시간")
+        visible(app, "2027년 6월 2일 09:45 현지 시간")
         visible(app, "Bring the test results.")
         XCTAssertTrue(appointmentRow.exists && appointmentRow.isHittable, app.debugDescription)
         XCTAssertTrue(appointmentRow.label.contains(initialClinic), app.debugDescription)
@@ -103,7 +103,7 @@ extension AppointmentsUITests {
         edit.tap()
         fill(app, clinic: updatedClinic, date: "2027-06-03", time: "10:15", note: "")
         visible(app, updatedClinic)
-        visible(app, "2027년 6월 3일 10:15 · 현지 시간")
+        visible(app, "2027년 6월 3일 10:15 현지 시간")
         visible(app, "일정 변경")
         let cancel = app.buttons["\(updatedClinic) 예약 취소"]
         FormUITestConditions.reveal(cancel, in: app, scrollID: "appointments-scroll")
@@ -133,7 +133,7 @@ extension AppointmentsUITests {
         app.terminate()
         try launch(app)
         visible(app, updatedClinic)
-        visible(app, "2027년 6월 3일 10:15 · 현지 시간")
+        visible(app, "2027년 6월 3일 10:15 현지 시간")
         visible(app, "취소됨")
         XCTAssertTrue(appointmentRow.exists && appointmentRow.isHittable, app.debugDescription)
         let restartedRowLabel = appointmentRow.label

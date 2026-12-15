@@ -69,7 +69,7 @@ test('a saved summary reads title, prose, notes, whole evidence counts, then sou
   expect(at('합성 불확실성')).toBeLessThan(at('합성 빠진 기록'));
   expect(at('합성 빠진 기록')).toBeLessThan(at('뒷받침 근거 2개'));
   expect(at('뒷받침 근거 2개')).toBeLessThan(at('반대 근거 1개'));
-  expect(at('반대 근거 1개')).toBeLessThan(at('건강 기록 · 2026-10-01'));
+  expect(at('반대 근거 1개')).toBeLessThan(at('건강 기록 2026-10-01'));
 
   // Each count is its own text in a wrapping row, never split mid-count.
   const row = within(sections[0]!).getByTestId('report-evidence-labels');
@@ -88,7 +88,7 @@ test('a saved summary reads title, prose, notes, whole evidence counts, then sou
   );
   expect(flat(pill)).toMatchObject({ minHeight: 44, maxWidth: '100%' });
   expect(
-    within(pill).getByText('건강 기록 · 2026-10-01').props.numberOfLines,
+    within(pill).getByText('건강 기록 2026-10-01').props.numberOfLines,
   ).toBeUndefined();
   // The pill keeps its role, full name and press target.
   expect(pill.props.accessibilityRole).toBe('button');

@@ -216,7 +216,7 @@ export function ClassificationResultsStage({
                   {row.title}
                 </AppText>
                 <AppText numberOfLines={1} style={styles.time}>
-                  {row.when} · {row.category}
+                  {row.when} {row.category}
                 </AppText>
               </Pressable>
             ))}

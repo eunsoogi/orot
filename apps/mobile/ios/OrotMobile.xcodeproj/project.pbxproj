@@ -305,6 +305,8 @@
 		AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */; };
 		AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */; };
 		AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */; };
+		AC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */; };
+		AC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */; };
 		A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000002 /* MedicalDocumentFileStore.swift */; };
 		4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001001 /* MealPhotoFileStore.swift */; };
 		4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */; };
@@ -324,6 +326,7 @@
 		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */; };
+		4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
 		6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD20A460001000000000002 /* DietPartyWheelManager.m */; };
@@ -953,6 +956,8 @@
 		BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFilePicker.swift; path = OrotMobile/ConversationFilePicker.swift; sourceTree = "<group>"; };
 		BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFileValidation.swift; path = OrotMobile/ConversationFileValidation.swift; sourceTree = "<group>"; };
 		BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationLocalFile.swift; path = OrotMobile/ConversationLocalFile.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFilePickerModule.swift; path = OrotMobile/ConversationFilePickerModule.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationFilePickerModule.m; path = OrotMobile/ConversationFilePickerModule.m; sourceTree = "<group>"; };
 		B37000000000000000000002 /* MedicalDocumentFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStore.swift; path = OrotMobile/MedicalDocumentFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001001 /* MealPhotoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStore.swift; path = OrotMobile/MealPhotoFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStoreFailure.swift; path = OrotMobile/MealPhotoFileStoreFailure.swift; sourceTree = "<group>"; };
@@ -972,6 +977,7 @@
 		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoDayPreview.swift; path = OrotMobile/MealPhotoDayPreview.swift; sourceTree = "<group>"; };
+		4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoVisualSimilarity.swift; path = OrotMobile/MealPhotoVisualSimilarity.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
 		6FD20A460001000000000002 /* DietPartyWheelManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DietPartyWheelManager.m; path = OrotMobile/DietPartyWheelManager.m; sourceTree = "<group>"; };
@@ -1451,6 +1457,8 @@
 				BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */,
 				BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */,
 				BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */,
+				BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */,
+				BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */,
 				B37000000000000000000002 /* MedicalDocumentFileStore.swift */,
 				4D3A1F000000000000001001 /* MealPhotoFileStore.swift */,
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
@@ -1466,6 +1474,7 @@
 				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */,
+				4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
 				6FD20A460001000000000002 /* DietPartyWheelManager.m */,
@@ -2144,6 +2153,7 @@
 				"$(SRCROOT)/../../../scripts/ci/verify-live-stock-health-attestation.sh",
 				"$(SRCROOT)/../src/conversationTools/healthContextToolDefinition.ts",
 				"$(SRCROOT)/../src/conversationTools/appDataReads.ts",
+				"$(SRCROOT)/../src/conversationTools/conversationToolDeclarations.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
@@ -2482,6 +2492,8 @@
 				AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */,
 				AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */,
 				AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */,
+				AC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift in Sources */,
+				AC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m in Sources */,
 				A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */,
 				4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */,
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
@@ -2497,6 +2509,7 @@
 				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */,
+				4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
 				6FD20A460001000000000001 /* DietPartyWheelManager.m in Sources */,

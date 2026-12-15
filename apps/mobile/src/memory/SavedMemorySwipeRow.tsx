@@ -41,7 +41,7 @@ export function SavedMemorySwipeRow({
       summary={
         history
           ? manualHistoryEffectiveDateLabel(row.record.effectiveDate) +
-            ' · ' +
+            ' ' +
             manualHistoryReviewLabel(row.record)
           : t('savedMemory.savedAt', {
               date: formatDateTime(new Date(row.createdAt)),

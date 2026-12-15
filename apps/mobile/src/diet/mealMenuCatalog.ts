@@ -1,0 +1,159 @@
+import {
+  MEAL_NUTRIENT_KEYS,
+  MealMenuItemSchema,
+  type MealMenuItem,
+} from '@orot/domain';
+import { foodSearchName } from '../nutritionReference/foodSearchName';
+import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
+import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
+import type {
+  NutritionReferenceFood,
+  NutritionReferenceSearch,
+} from '../nutritionReference/nutritionReferenceSearch';
+import { mealFoodSnapshot } from './mealFoodSnapshot';
+import {
+  sameExampleReference,
+  type MenuExampleReference,
+} from './mealMenuExamples';
+import { menuNameKey } from './mealMenuRecognitionResponse';
+
+export type ResolveMealMenuCatalog = (
+  names: readonly string[],
+  current: () => boolean,
+  hints?: Readonly<Record<string, string>>,
+  prefer?: MenuExampleReference,
+) => Promise<ReadonlyMap<string, MealMenuItem>>;
+
+function catalogServing(
+  food: NutritionReferenceFood,
+): MealMenuItem | undefined {
+  const parsed = MealMenuItemSchema.safeParse(
+    mealFoodSnapshot({ kind: 'public', food }),
+  );
+  return parsed.success &&
+    MEAL_NUTRIENT_KEYS.some(
+      key => parsed.data.nutrientsPerServing[key] !== null,
+    )
+    ? parsed.data
+    : undefined;
+}
+
+function genericLiquidCoffee(foods: readonly NutritionReferenceFood[]) {
+  // The bundled generic liquid drink is a fallback reference for composition,
+  // not an identification of cold preparation, recipe, brand or amount eaten.
+  for (const food of foods) {
+    if (
+      food.kind !== 'processed' ||
+      food.manufacturer !== null ||
+      foodSearchName(food.name) !== '커피' ||
+      food.representativeName === null ||
+      foodSearchName(food.representativeName) !== '액상커피' ||
+      food.category === null ||
+      foodSearchName(food.category) !== '음료류'
+    )
+      continue;
+    const item = catalogServing(food);
+    if (item?.servingUnit === 'ml') return item;
+  }
+}
+
+const coldCoffee =
+  /^(?:아이스커피|커피아이스|냉커피|icedcoffee|coffeeiced|icecoffee)$/u;
+
+function rank(
+  name: string,
+  foods: readonly NutritionReferenceFood[],
+  generic?: MealMenuItem,
+  prefer?: MenuExampleReference,
+) {
+  let best: { score: number; item: MealMenuItem } | undefined = generic
+    ? { score: 89, item: generic }
+    : undefined;
+  let learned: typeof best;
+  const rolls = foodSearchName(name).endsWith('김밥');
+  const seen = new Set<string>();
+  for (const food of foods) {
+    if (seen.has(food.code)) continue;
+    seen.add(food.code);
+    const match = catalogSimilarity(name, food);
+    if (!match) continue;
+    const item = catalogServing(food);
+    if (!item) continue;
+    const score = match + (rolls && item.servingUnit === 'g' ? 2 : 0);
+    // Do not replace a tie: keep the ordering from the existing catalog.
+    if (!best || score > best.score) best = { score, item };
+    if (prefer && sameExampleReference(item.foodRef, prefer))
+      learned = { score, item };
+  }
+  // The historical identity must pass this same text ranker and cannot
+  // displace a high-confidence result for another food.
+  return learned && (!best || best.score < 110) ? learned : best;
+}
+
+/** Match locally after the photo responder, storing the catalog's reference
+ * serving rather than inferring the name, brand, recipe or quantity eaten. */
+export function createMealMenuCatalogResolver(
+  openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
+): ResolveMealMenuCatalog {
+  return async (names, current, hintByName, prefer) => {
+    const matches = new Map<string, MealMenuItem>();
+    if (!names.length || !current()) return matches;
+    const reference = await openReference().catch(() => undefined);
+    if (!reference) return matches;
+    const search = (query: string, shortHint = false) =>
+      reference
+        .search(query, {
+          ...(shortHint && /^[가-힣]$/u.test(foodSearchName(query))
+            ? { kind: 'dish' as const }
+            : {}),
+          limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+        })
+        .catch(() => []);
+    for (const name of names) {
+      if (!current()) break;
+      const key = menuNameKey(name);
+      if (matches.has(key)) continue;
+      const request =
+        hintByName && Object.hasOwn(hintByName, name)
+          ? (hintByName[name] ?? name)
+          : name;
+      const [query, ...hints] = catalogQueries(request);
+      const alternativesToSearch =
+        request === name ? hints : [name, ...hints.slice(0, 3)];
+      const primary = await search(query ?? request);
+      if (!current()) break;
+      let winner = rank(request, primary, undefined, prefer);
+      // Typed search's high-confidence source already wins. Otherwise query
+      // at most four narrower terms and re-rank the same bounded references.
+      if (!winner || winner.score < 110) {
+        const distinct = new Map(
+          alternativesToSearch.map(term => [foodSearchName(term), term]),
+        );
+        const alternatives = await Promise.all(
+          [...distinct.values()].map(term => search(term, true)),
+        );
+        if (!current()) break;
+        const generic = coldCoffee.test(foodSearchName(name))
+          ? genericLiquidCoffee(
+              await reference
+                .search('커피', {
+                  kind: 'processed',
+                  exactUnbranded: true,
+                  limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+                })
+                .catch(() => []),
+            )
+          : undefined;
+        if (!current()) break;
+        winner = rank(
+          request,
+          [...primary, ...alternatives.flat()],
+          generic,
+          prefer,
+        );
+      }
+      if (winner) matches.set(key, winner.item);
+    }
+    return matches;
+  };
+}

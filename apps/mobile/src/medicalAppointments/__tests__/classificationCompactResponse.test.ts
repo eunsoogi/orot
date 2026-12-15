@@ -40,7 +40,7 @@ test('expands compact decisions into the same user-facing classifications withou
           candidateId: 'one',
           classification: 'medical',
           uncertainty: 'low',
-          reason: '의료 방문·검사 일정',
+          reason: '의료 방문, 검사 일정',
         },
         {
           candidateId: 'two',
@@ -87,7 +87,7 @@ test('still rejects repeated identities even when decisions are individually val
 });
 
 test.each([
-  ['medical', '의료 방문·검사 일정'],
+  ['medical', '의료 방문, 검사 일정'],
   ['non_medical', '일반 생활 일정'],
   ['uncertain', '제목만으로 판단 어려움'],
 ])('preserves all uncertainty levels for %s', (classification, reason) => {

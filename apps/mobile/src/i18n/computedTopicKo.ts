@@ -9,7 +9,7 @@ export const computedTopicKo = {
   'computedTopic.overviewRow': '{label}: {amount} {unit}{time}.',
   'computedTopic.sensorSubset':
     '{label}: 조회한 표본 {count}개 평균 {mean} {unit}, 최소 {minimum}, 최대 {maximum}. 표본 기간 {from} ~ {to}. 전체 이력 합계가 아닌 조회 부분집합이에요.',
-  'computedTopic.recordTime': ' · 기록 시각 {time}',
+  'computedTopic.recordTime': ' 기록 시각 {time}',
   'computedTopic.queriedOnly': '조회한 기록에 한정돼요.',
   'computedTopic.conflictingMeasurements':
     '같은 시각에 서로 다른 측정값이 기록되어 있어요.',
@@ -23,16 +23,16 @@ export const computedTopicKo = {
   'computedTopic.prescription': '처방 기록',
   'computedTopic.registeredMedication': '건강 앱에 등록된 약',
   'computedTopic.catalogNamesInEvidence':
-    '{label} {count}개 · 이름은 근거에서 확인할 수 있어요.',
+    '{label} {count}개 이름은 근거에서 확인할 수 있어요.',
   'computedTopic.noDoseRecords': '개별 복약 기록 미제공',
   'computedTopic.noTime': '시각 미제공',
   'computedTopic.taken': '복용 완료 {count}건',
   'computedTopic.skipped': '건너뜀 {count}건',
   'computedTopic.otherDoses': '기타 복약 기록 {count}건',
   'computedTopic.doseDays': '복약 기록 {days}일',
-  'computedTopic.instruction': ' · 기록된 복용 지시: {instruction}',
+  'computedTopic.instruction': ' 기록된 복용 지시: {instruction}',
   'computedTopic.calendarDays': ' / {days}일',
-  'computedTopic.coverage': ' · 기록 {days}일{calendar}',
+  'computedTopic.coverage': ' 기록 {days}일{calendar}',
   'computedTopic.sleepMean':
     '기록된 날짜의 수면 시간 평균 {minutes}분{coverage}.',
   'computedTopic.sleepObservedTotal':
@@ -41,12 +41,12 @@ export const computedTopicKo = {
   'computedTopic.sleepSeconds': '{seconds}초',
   'computedTopic.stageMinutes': '{stage} {minutes}분',
   'computedTopic.meanStages': '{mean} 전체 기간의 단계별 누적 시간: {stages}.',
-  'computedTopic.symptomDays': ' · {days}일',
+  'computedTopic.symptomDays': ' {days}일',
   'computedTopic.additionalSymptomsInEvidence':
     '요약에 담지 못한 기록은 근거에서 확인할 수 있어요.',
   'computedTopic.symptomEntries': '증상 기록 {count}건{coverage}.{entries}',
   'computedTopic.sourcePeriod': '집계 기간 {first} ~ {last} ({zone}){partial}.',
-  'computedTopic.partialDaySuffix': ' · 일부 날짜는 하루 중 일부만 포함',
+  'computedTopic.partialDaySuffix': ', 일부 날짜는 하루 중 일부만 포함',
   'computedTopic.title.document': '가져온 의료 문서',
   'computedTopic.title.namedDocument': '가져온 의료 문서: {title}',
   'computedTopic.documentExamDate': '검사일 {date}',

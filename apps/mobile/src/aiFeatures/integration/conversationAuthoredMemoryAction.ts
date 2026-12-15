@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { mixedAuthoredNote } from '../../memory/authoredNoteMemory';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import {
@@ -18,7 +19,7 @@ import { t } from '../../i18n';
 type ConfirmTerminal = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
 >;
-const actionId = 'remember-current-user-statement';
+const actionId = conversationToolIds.currentStatement;
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { AiFeatureLocalData } from './localData';
 

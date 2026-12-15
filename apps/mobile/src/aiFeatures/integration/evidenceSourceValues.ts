@@ -189,7 +189,7 @@ export function visibleValue(value: unknown, key?: string): string | undefined {
         : undefined;
     })
     .filter((item): item is string => item !== undefined);
-  return rows.length ? rows.join(' · ') : undefined;
+  return rows.length ? rows.join(' ') : undefined;
 }
 
 export function isPrivateIdentifier(key: string): boolean {

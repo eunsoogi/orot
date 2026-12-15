@@ -75,7 +75,7 @@ test.each([320, 920, 272])(
       await fireEvent(list, 'layout', { nativeEvent: { layout: { width } } });
       const day = within(screen.getByTestId('diet-nutrition-day'));
       const card = within(screen.getByTestId(`diet-meal-card-${mealId}`));
-      const pill = card.getByText(`${menu} · 1.5인분`);
+      const pill = card.getByText(`${menu} 1.5인분`);
       expect(pill.parent?.parent).toHaveStyle({
         flexWrap: 'wrap',
         minWidth: 0,

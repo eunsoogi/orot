@@ -10,11 +10,8 @@ import { dietMealCardMaximumWidth as maximumCardWidth } from './mealCardStyles';
 
 const minimumCardWidth = 280;
 
-/** Both Diet grids fit cards to one usable navigation region, not the whole display. */
-export function useDietMealGridPlan(
-  count: number,
-  gap: number = appSpacing.lg,
-) {
+/** Both Diet grids reserve equally sized slots in the usable navigation region. */
+export function useDietMealGridPlan(gap: number = appSpacing.lg) {
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const geometry = useNavigationGeometry();
@@ -50,7 +47,6 @@ export function useDietMealGridPlan(
       : null;
   const width = region?.primaryWidth ?? 0;
   const columns =
-    count > 1 &&
     fontScale < 2 &&
     width >= 2 * minimumCardWidth * Math.max(1, fontScale) + gap
       ? 2

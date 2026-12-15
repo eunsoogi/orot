@@ -38,6 +38,25 @@ async function commit(database: SqlDatabase, where: string, parameters: string[]
       parameters,
     );
     photoIds = photos.rows.map((row) => String(row.id));
+    // An older classification exclusion can survive a later manual registration.
+    // Release it only with the final deletion, never while Undo can still restore a meal.
+    await transaction.execute(
+      `WITH removing AS (
+        SELECT p.id, p.asset_local_id, p.content_hash, m.ingested_at
+        FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id
+        WHERE m.deleted_at IS NOT NULL AND ${where}
+      )
+      DELETE FROM meal_photo_exclusions AS excluded
+      WHERE EXISTS (
+        SELECT 1 FROM removing p WHERE (p.asset_local_id = excluded.asset_local_id OR p.content_hash = excluded.content_hash)
+          AND julianday(excluded.excluded_at) < julianday(p.ingested_at)
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM meal_photos p WHERE (p.asset_local_id = excluded.asset_local_id OR p.content_hash = excluded.content_hash)
+          AND p.id NOT IN (SELECT id FROM removing)
+      )`,
+      parameters,
+    );
     // The delete trigger removes the meal's photo rows in this same transaction.
     await transaction.execute(
       `DELETE FROM meal_entries WHERE deleted_at IS NOT NULL AND ${where.replaceAll('m.', '')}`,
