@@ -100,8 +100,13 @@ bool AttachContext(LiteRtLmConversationConfig *config, const char *json,
 }
 } // namespace
 
-bool LocalEngineLease::OwnsOrdinaryToolConfigSetter() noexcept {
-    return OwnsContextSetter(litert_lm_conversation_config_set_tools);
+bool LocalEngineLease::OwnsOrdinaryToolContinuationSetters() noexcept {
+    // The first graph tool call is not a complete capability. Its protected
+    // result needs the exact assistant-call transcript and trusted system
+    // preface on the same admitted image before the model can continue.
+    return OwnsContextSetter(litert_lm_conversation_config_set_tools) &&
+           OwnsContextSetter(litert_lm_conversation_config_set_messages) &&
+           OwnsContextSetter(litert_lm_conversation_config_set_system_message);
 }
 
 std::unique_ptr<LocalEngineLease>

@@ -24,7 +24,7 @@ struct CurrentOwner {
 BOOL OrotHasVerifiedLocalMedGemmaToolFrames(void) {
 #if (defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) && defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||     \
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
-    return orot::litert::LocalEngineLease::OwnsOrdinaryToolConfigSetter();
+    return orot::litert::LocalEngineLease::OwnsOrdinaryToolContinuationSetters();
 #else
     return NO;
 #endif

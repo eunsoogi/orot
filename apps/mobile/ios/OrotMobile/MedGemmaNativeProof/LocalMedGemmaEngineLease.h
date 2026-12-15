@@ -14,7 +14,7 @@ class LocalEngineLease final {
     Open(std::unique_ptr<model_install::HeldRuntimeAsset> installed, int max_output_tokens,
          model_install::RuntimeHashOwner entry, const char *system = nullptr,
          const char *history = nullptr, const char *tools = nullptr) noexcept;
-    static bool OwnsOrdinaryToolConfigSetter() noexcept;
+    static bool OwnsOrdinaryToolContinuationSetters() noexcept;
     ~LocalEngineLease();
     LocalEngineLease(const LocalEngineLease &) = delete;
     LocalEngineLease &operator=(const LocalEngineLease &) = delete;

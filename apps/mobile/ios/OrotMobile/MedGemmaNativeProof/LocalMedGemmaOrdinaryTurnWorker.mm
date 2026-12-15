@@ -62,7 +62,7 @@ OrdinaryTurnResult RunOrdinaryLocalModelTurn(model_install::RuntimeHashOwner wit
 
         Lifetime lifetime{witness, now + workerBudget};
         const model_install::RuntimeHashOwner owner{&lifetime, Lifetime::Current};
-        if (!request.tools.empty() && !LocalEngineLease::OwnsOrdinaryToolConfigSetter())
+        if (!request.tools.empty() && !LocalEngineLease::OwnsOrdinaryToolContinuationSetters())
             return out;
         auto installed = model_install::HoldOfficialMedGemmaForNativeTurn(owner);
         auto engine =
