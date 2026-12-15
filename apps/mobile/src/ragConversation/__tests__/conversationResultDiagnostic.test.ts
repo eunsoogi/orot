@@ -1,8 +1,10 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import { ragConversationTask } from '../task';
 import { observeConversationResultValidation } from '../conversationResultDiagnostic';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const input = {
   request: 'Synthetic',
@@ -12,9 +14,6 @@ const input = {
     conflicts: [],
   },
 } as unknown as TaskResponderInput;
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
-});
 
 test.each([
   [null, 'task_value_object'],
@@ -31,7 +30,7 @@ test.each([
   'rejected shape emits one closed code without changing the decision',
   (value, code) => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    setDiagnostics({ report });
     expect(
       ragConversationTask.validateResult(value as JsonValue, input),
     ).toEqual({
@@ -44,7 +43,7 @@ test.each([
 
 test('a real clinical rejection is distinct from format and does not publish the answer', () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const result = ragConversationTask.validateResult(
     { answer: '당뇨 가능성은 90%입니다.' },
     input,
@@ -60,7 +59,7 @@ test('a real clinical rejection is distinct from format and does not publish the
 
 test('accepted and clarification decisions stay silent, beyond the former answer length ceiling', () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   expect(
     ragConversationTask.validateResult(
       {
@@ -84,7 +83,7 @@ test('accepted and clarification decisions stay silent, beyond the former answer
 
 test('unknown reasons and thrown validators never disclose private text or change error identity', () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const failure = {
     status: 'invalid' as const,
     reason: 'private unknown detail',
@@ -112,11 +111,11 @@ test('unavailable or failing observation cannot change validation', () => {
   expect(observeConversationResultValidation(null, () => original)).toBe(
     original,
   );
-  NativeModules.OrotProviderDiagnostics = {
+  setDiagnostics({
     report: () => {
       throw new Error('sink');
     },
-  };
+  });
   expect(observeConversationResultValidation(null, () => original)).toBe(
     original,
   );

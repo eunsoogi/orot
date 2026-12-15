@@ -1,7 +1,9 @@
+import { gate } from '../../../test-support/deferred';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -9,14 +11,6 @@ import { NavigationMotionContext } from '../../navigation/NavigationMotionContex
 import { ConversationHistory } from '../ConversationHistory';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test('a mounted source-free tool start does not block another local read with an empty lineage write', async () => {
   const sqlite = openOpSqliteFileQueue();
@@ -71,7 +65,7 @@ test('a mounted source-free tool start does not block another local read with an
   let send: Promise<unknown> | undefined;
   let read: Promise<unknown> | undefined;
   try {
-    await runMigrations(sqlite.database);
+    await prepareBorrowedDatabase(sqlite.database);
     await records.put('health_observation', observation);
     await storage.currentGeneration();
     let lineageWrites = 0;

@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { fingerprint } from '../evidenceUtils';
@@ -7,9 +6,7 @@ import { fingerprint } from '../evidenceUtils';
 test.each([0, 1])(
   'research input ancestry deletes descendants with recursive triggers %i',
   async recursive => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       await db.database.execute(`PRAGMA recursive_triggers = ${recursive}`);
       const storage = createResearchArtifactStorage(db.database);
       const generation = await storage.currentGeneration();
@@ -100,8 +97,6 @@ test.each([0, 1])(
         (await db.database.execute('SELECT id FROM conversation_artifacts'))
           .rows,
       ).toHaveLength(0);
-    } finally {
-      db.close();
-    }
+    });
   },
 );

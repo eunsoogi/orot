@@ -1,7 +1,6 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
-import { runMigrations } from '@orot/storage';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
@@ -33,9 +32,7 @@ test.each([
   'owner',
   'completion',
 ])('cold endpoint preserves one original request (%s)', async mode => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const f = await coldRagFactoryFixture(
       mode === 'eager'
         ? { version: 1, status: 'consent_required', charged: true }
@@ -237,7 +234,5 @@ test.each([
         )
       ).rows,
     ).toEqual([{ id: 'request' }]);
-  } finally {
-    connection.close();
-  }
+  });
 });

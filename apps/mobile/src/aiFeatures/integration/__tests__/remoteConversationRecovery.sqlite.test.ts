@@ -9,7 +9,7 @@ import {
   withPromptSessionConnections,
 } from '../../../storage/testSupport/promptCheckpointSessions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   chooseApiModel,
   connectTextVendor,

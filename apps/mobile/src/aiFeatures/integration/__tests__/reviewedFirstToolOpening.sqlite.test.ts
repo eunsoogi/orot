@@ -1,4 +1,4 @@
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { standardSearchFixture } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-standard-search-fixtures';
 import {
   publication,
@@ -6,11 +6,7 @@ import {
 } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-external-evidence-fixtures';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { createConversationTurnActivity } from '../../../ragConversation/conversationTurnActivity';
@@ -36,9 +32,7 @@ test.each([
 ] as const)(
   'first tool review only persists its exact positively reviewed live text: %s',
   async verdict => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const records = createRecordRepository(db.database);
       await records.put('health_observation', reportObservation);
       const owner = new AbortController();
@@ -174,8 +168,6 @@ test.each([
         ).toBe(true);
         expect(await restore()).toMatchObject([{ status: 'interrupted' }]);
       }
-    } finally {
-      db.close();
-    }
+    });
   },
 );

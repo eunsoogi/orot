@@ -6,7 +6,7 @@ import {
   prepared,
   setup,
   snapshotKey,
-} from '../iCloudBackupRestoreTestSupport';
+} from '../testSupport/iCloudBackupRestoreTestSupport';
 import { t } from '../../i18n';
 import { restoreFailureMessage } from '../iCloudBackupRestoreCopy';
 

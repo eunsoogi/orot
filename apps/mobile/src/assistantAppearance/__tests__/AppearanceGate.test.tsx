@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import { AppButton } from '../../layout/AppButton';
 jest.mock('../appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () =>

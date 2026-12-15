@@ -3,7 +3,7 @@ import {
   openPhotoAnalysis,
 } from '../testSupport/conversationPhotoAnalysisFixture';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import {
   appleFoundationModelsProvider,
   applePrivateCloudComputeProvider,

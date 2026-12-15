@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { healthPeriodDependencyId } from '../healthPeriodDependencies';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';

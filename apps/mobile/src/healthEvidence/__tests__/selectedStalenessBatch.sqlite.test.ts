@@ -1,7 +1,7 @@
 import { runMigrations } from '@orot/storage';
 import { readSelectedStaleArtifacts } from '../currentEvidenceChunks';
 import type { EvidenceRecordIdentity } from '../currentEvidenceChunks';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 
 const observation = (id: string): EvidenceRecordIdentity => ({
   kind: 'health_observation',

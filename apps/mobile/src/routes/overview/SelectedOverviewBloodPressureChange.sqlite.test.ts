@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { overviewBloodPressureMovement } from './overviewBloodPressureChange';
@@ -22,9 +22,7 @@ type Reading = {
 };
 
 async function compare(readings: readonly Reading[]) {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  return withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const records = createRecordRepository(database);
     await saveOverviewMetricSelection(records, ['sleep', 'bloodPressure']);
@@ -78,9 +76,7 @@ async function compare(readings: readonly Reading[]) {
       fact: fact as Record<string, Record<string, unknown>> | undefined,
       screen,
     };
-  } finally {
-    close();
-  }
+  });
 }
 
 test('AC-C2: one previous day compares; no previous day makes no fact', async () => {

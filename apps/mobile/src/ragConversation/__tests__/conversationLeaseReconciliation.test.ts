@@ -1,16 +1,9 @@
+import { deferred } from '../../../test-support/deferred';
 import {
   beginConversationExecutionLease,
   type ConversationExecutionAdapter,
   type ConversationExecutionEvent,
 } from '../conversationExecutionLease';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 async function fixture() {
   let emit!: (event: ConversationExecutionEvent) => void;

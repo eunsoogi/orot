@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import * as healthContextReader from '../../../healthEvidence/healthContext/reader';
 import { attachReadableRecordList } from '../../../storage/readableRecordList';

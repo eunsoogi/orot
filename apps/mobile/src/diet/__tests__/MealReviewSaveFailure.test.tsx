@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import {
   fireEvent,
   render,
@@ -18,9 +19,6 @@ import { preparedPhoto } from '../testSupport/dietTestSupport';
  * A failed save on the review screen keeps the person's meals for a retry, and leaving
  * afterwards discards only the photo files that no stored meal owns.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let alertSpy: jest.SpyInstance;

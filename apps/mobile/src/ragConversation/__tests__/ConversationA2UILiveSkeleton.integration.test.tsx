@@ -13,15 +13,12 @@ import {
 } from '../testSupport/conversationA2UIStreamFixtures';
 
 let mockFontScale = 1;
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({
-    width: 390,
-    height: 844,
-    scale: 3,
-    fontScale: mockFontScale,
-  }),
-}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () =>
+  require('../testSupport/a2uiWindowDimensions').a2uiWindowDimensions(
+    390,
+    () => mockFontScale,
+  ),
+);
 
 const requestId = 'synthetic-native-stream';
 

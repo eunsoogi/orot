@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -24,10 +25,6 @@ import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransp
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { subscribe: () => () => {} },
 }));

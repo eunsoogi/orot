@@ -1,5 +1,9 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 const supported = hypothesis({
   title: '기록된 증상',

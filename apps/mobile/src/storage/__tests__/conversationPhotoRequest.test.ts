@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import type { ConversationSubmittedInput } from '../../ragConversation/conversationSubmittedInput';
 
@@ -51,9 +50,7 @@ const answer = {
 };
 
 test('photo-only input remains distinct from its answer and a source invalidation fences later results', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
@@ -115,15 +112,11 @@ test('photo-only input remains distinct from its answer and a source invalidatio
     expect(await store.retainedRequestSourceIds()).toEqual([]);
     expect(await store.listCompletionIdentities()).toEqual([]);
     await expect(store.append(answer)).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('invalidating a pending source erases its input and rejects a late completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
@@ -144,15 +137,11 @@ test('invalidating a pending source erases its input and rejects a late completi
         submittedInput: nextInput,
       }),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('checkpoint snapshots the submitted input before asynchronous storage work', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const mutable = JSON.parse(JSON.stringify(input));
@@ -162,15 +151,11 @@ test('checkpoint snapshots the submitted input before asynchronous storage work'
     expect(await store.readRequestInput('request', 'session', 0)).toEqual(
       input,
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a malformed session lease cannot create a protected photo request', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await expect(
@@ -180,15 +165,11 @@ test('a malformed session lease cannot create a protected photo request', async 
       }),
     ).rejects.toThrow('Invalid conversation request');
     expect(await store.retainedRequestSourceIds()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('delete undo retains a photo source while rejecting the old request lease', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
@@ -205,15 +186,11 @@ test('delete undo retains a photo source while rejecting the old request lease',
     ]);
     await expect(store.append(answer, undefined, 0)).rejects.toThrow();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('delete undo keeps a committed photo answer and its stable completion identity', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest(request);
@@ -235,7 +212,5 @@ test('delete undo keeps a committed photo answer and its stable completion ident
       },
     ]);
     await expect(store.append(answer, undefined, 0)).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,16 +1,14 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test.each(['summary', 'source', 'revision', 'correction'] as const)(
   'changing the %s removes the conversation that depends on the summary',
   async removed => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const storage = createConversationArtifactStorage(connection.database);
       await storage.createSession('session', await storage.currentGeneration());
       const history = createManualHistoryRepository(connection.database);
@@ -160,8 +158,6 @@ test.each(['summary', 'source', 'revision', 'correction'] as const)(
         await expect(summaries.append(parent)).rejects.toThrow();
       await expect(storage.append(turn)).rejects.toThrow();
       await expect(storage.append(followup)).rejects.toThrow();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

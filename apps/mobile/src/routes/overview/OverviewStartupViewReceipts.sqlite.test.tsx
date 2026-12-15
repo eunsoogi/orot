@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { OverviewNextVisitCard } from '../OverviewNextVisitCard';
@@ -12,15 +12,15 @@ import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(() => false),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    jest.fn(() => false),
+    true,
+  ),
+);
 
 test('committed stock presenters report only exact sampled selection and visible outcomes', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const now = new Date('2035-01-13T12:00:00.000Z');
     const repository = createRecordRepository(database);
@@ -117,7 +117,5 @@ test('committed stock presenters report only exact sampled selection and visible
     expect(screen.getByTestId('overview-disease-widget-slot')).toBeVisible();
     expect(created).not.toHaveBeenCalled();
     expect(retired).toHaveBeenCalled();
-  } finally {
-    close();
-  }
+  });
 });

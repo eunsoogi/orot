@@ -7,7 +7,7 @@ import { conversationMutationExecution } from '../../aiFeatures/integration/conv
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { executionOptions } from '../../aiFeatures/integration/featureServiceExecution';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';

@@ -1,10 +1,8 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createAppearanceStore } from '../appearanceStore';
 
 jest.unmock('../appearanceStore');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('stores a coherent pair, preserves it on failed replacement, and supports clear', async () => {
   const connection = openSqliteTestDatabase(':memory:');

@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ComponentProps } from 'react';
 import { eventKitCalendarBridge } from '../../calendar/calendarBridge';
 import type { CalendarAutoSyncController } from '../../calendar/calendarAutoSync';
-import { event } from '../../calendar/calendarLinkingTestFixtures';
+import { event } from '../../calendar/testSupport/calendarLinkingTestFixtures';
 import { calendarEventDayRange } from '../../calendar/calendarMonth';
 import type { createScheduleTimelineReactHost } from '../../calendar/createScheduleTimelineReactHost';
 import * as executionNative from '../../ragConversation/conversationExecutionNative';

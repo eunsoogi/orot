@@ -1,21 +1,18 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { HealthObservationSchema } from '@orot/domain';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { decodeSavedSymptomSummary } from '../symptomSummaryStorageCodec';
 import {
   applySummaryCoverageNotes,
   SUMMARY_SYMPTOM_COVERAGE_NOTE,
 } from '../../diseaseHypotheses/summaryCoverageNotes';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  mkdtempSync,
-  rmSync,
-  join,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 const observation = HealthObservationSchema.parse({
   id: 'synthetic-summary-measurement',
@@ -83,9 +80,7 @@ test('restores up to eight summary sections and rejects an unbounded saved resul
 });
 
 test('persists the verified supplied-record coverage note in existing uncertainty', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -112,17 +107,11 @@ test('persists the verified supplied-record coverage note in existing uncertaint
     expect(restored?.analysis.hypotheses[0]?.supportingEvidence).toEqual([
       reference,
     ]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('persists distinct results across database reopen and pages metadata without overwriting earlier runs', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-saved-summary-'));
-  const path = join(directory, 'summaries.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = ON');
     await createRecordRepository(connection.database).put(
       'health_observation',
@@ -132,8 +121,7 @@ test('persists distinct results across database reopen and pages metadata withou
     for (let i = 0; i < 12; i++)
       await store.append(saved(`2035-01-01-${String(i).padStart(2, '0')}`));
     await store.append(saved('2035-01-01-00'));
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     const restored = createSymptomSummaryStorage(connection.database);
     const first = await restored.list();
     const second = await restored.list(first[9]!.id);
@@ -152,16 +140,11 @@ test('persists distinct results across database reopen and pages metadata withou
     expect((await restored.read('2035-01-01-00'))?.modelName).toBe(
       'Synthetic model',
     );
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test('deletes generated health text with its cited row and rejects a deletion racing the save', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = ON');
     const records = createRecordRepository(connection.database);
     await records.put('health_observation', observation);
@@ -171,15 +154,11 @@ test('deletes generated health text with its cited row and rejects a deletion ra
     expect(await store.list()).toEqual([]);
     await expect(store.append(saved('new-after-delete'))).rejects.toThrow();
     expect(await store.list()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('rolls back a failed citation write and clears external-only results with all local data', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = ON');
     const records = createRecordRepository(connection.database);
     await records.put('health_observation', observation);
@@ -207,9 +186,7 @@ test('rolls back a failed citation write and clears external-only results with a
     expect(await store.list()).toHaveLength(1);
     await records.deleteAllLocalData();
     expect(await store.list()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('restores hypothesis presentation with its original stricter shape limits', () => {

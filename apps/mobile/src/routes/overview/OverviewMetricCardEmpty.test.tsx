@@ -6,7 +6,7 @@ import {
   OverviewMetricCard,
   OverviewMetricStatusCard,
 } from './OverviewMetricCard';
-import { metricCardProjection } from './overviewMetricCardFixture';
+import { metricCardProjection } from './testSupport/overviewMetricCardFixture';
 
 jest.mock('../../ui/charts', () => ({
   ChartPlot: jest.fn(() => null),

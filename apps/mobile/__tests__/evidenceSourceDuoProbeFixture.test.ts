@@ -1,6 +1,6 @@
 import { chunkEvidenceSpan } from '@orot/rag';
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../src/healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../src/healthEvidence/testSupport/localEvidenceTestSupport';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import { createLocalEvidenceSearchTool } from '../src/aiFeatures/integration/evidenceSearchTool';
 import { createLocalEvidenceSnapshot } from '../src/aiFeatures/integration/evidenceSnapshot';

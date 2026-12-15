@@ -1,8 +1,8 @@
 import { createConversationArtifactDiscovery } from '../src/aiFeatures/integration/conversationArtifactDiscovery';
 import type { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../src/aiFeatures/integration/evidenceUtils';
-import { localData } from '../src/aiFeatures/integration/featureServiceFixtures';
-import type { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
+import { localData } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
+import type { visitHealthFixture } from '../src/agent/visitQuestions/testSupport/healthContextFixture';
 import { createRecursiveArtifactChain } from '../src/storage/testSupport/generatedArtifactChain';
 
 type Hide = (session?: string) => Promise<() => Promise<unknown>>;

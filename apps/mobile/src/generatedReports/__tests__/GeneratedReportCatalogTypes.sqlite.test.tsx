@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { captureCatalogDeletionFixture } from '../testSupport/captureCatalogDeletionFixture';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
@@ -17,8 +18,6 @@ import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage
 import { createGeneratedReportReader } from '../readers';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('the generated list confirms and deletes the exact persistent item for every kind', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));

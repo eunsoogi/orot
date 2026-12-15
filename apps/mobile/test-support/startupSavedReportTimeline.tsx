@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from './appointmentStore';
 import * as AppAi from '../src/routes/AppConversationScene';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { observeColdOverviewForTest } from '../src/appEntry/coldOverviewTrace';

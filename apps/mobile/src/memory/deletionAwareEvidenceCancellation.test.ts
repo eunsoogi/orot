@@ -1,4 +1,5 @@
-import type { EvidenceReference } from '@orot/agent-runtime';
+import '../../test-support/mocks/localAndMemoryStorage';
+import { deletionEvidenceReference } from './testSupport/deletionEvidenceReference';
 import { openEncryptedStorage } from '@orot/storage';
 import {
   audioSourceRecord,
@@ -8,11 +9,6 @@ import {
 } from '../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 describe('deletion-aware evidence cancellation', () => {
   it('stops protected record reads when cancellation happens during storage open', async () => {
@@ -29,16 +25,7 @@ describe('deletion-aware evidence cancellation', () => {
           endMs: 1800,
         }),
       );
-      const reference: EvidenceReference = {
-        sourceKind: 'personal_record',
-        sourceId: source.id,
-        sourceRevision: source.ingestedAt,
-        evidenceId: span.id,
-        evidenceRevision: span.ingestedAt,
-        locator: { kind: 'structured_record', recordId: span.id },
-        effectiveTime: span.effectiveAt ?? null,
-        reviewState: 'unreviewed',
-      };
+      const reference = deletionEvidenceReference(source, span);
       let finishOpen!: (
         value: Awaited<ReturnType<typeof openLocalStorage>>,
       ) => void;

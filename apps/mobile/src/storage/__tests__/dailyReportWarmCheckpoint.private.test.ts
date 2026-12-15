@@ -1,6 +1,5 @@
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportWarmCheckpoint } from '../dailyReportPreDispatchCheckpoint';
 const current = () => true;
@@ -12,8 +11,8 @@ const identity = {
   fingerprint: 'exact-internal',
 };
 async function fixture() {
-  const db = openSqliteTestDatabase(':memory:');
-  await runMigrations(db.database);
+  const db = await openMigratedMemoryDatabase();
+
   const storage = createConversationArtifactStorage(db.database);
   await storage.createSession('session', 0);
   await storage.startRequest({

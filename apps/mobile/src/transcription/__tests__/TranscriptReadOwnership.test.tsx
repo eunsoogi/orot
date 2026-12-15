@@ -1,11 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { SourceRecord } from '@orot/domain';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { TranscriptRecordingView } from '../transcriptEvidenceService';
 import { useTranscriptRead } from '../useTranscriptRead';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test.each(['lock', 'deletion', 'replacement'] as const)(
   '%s: only a real deletion or owner replacement retires a rendered transcript',

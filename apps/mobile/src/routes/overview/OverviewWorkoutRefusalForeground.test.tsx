@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
@@ -6,19 +9,6 @@ import { saveOverviewMetricSelection } from './metricSelection';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const refused = '운동 기록에 접근할 수 없어요.';
 // A busy or failing bridge is temporary: a failed row with the section retry.

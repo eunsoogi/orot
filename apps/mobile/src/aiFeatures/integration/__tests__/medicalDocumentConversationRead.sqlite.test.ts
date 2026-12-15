@@ -3,10 +3,10 @@
 // imported photo documents whose generic titles and OCR words it does not
 // contain, keeping each excerpt's confirmed exam date or date-unknown state.
 // All titles and values are synthetic.
-import { runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { SqlCipherRagFullTextSearchStore } from '../../../storage/ragFullTextSearch';
@@ -56,49 +56,50 @@ async function withPhotos(
     >,
   ) => Promise<void>,
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    // No exam date was confirmed for the HEIC photo; the JPG photo has one.
-    await saveSyntheticDocument(database, HEIC);
-    await saveSyntheticDocument(database, JPG, '2035-02-20T00:00:00+09:00');
-    const fullText = new SqlCipherRagFullTextSearchStore(database);
-    const data: AiFeatureLocalData = {
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      memoryStorage: { listRecords: async () => [] },
-      loadMemoryRecords: async () => [],
-      rag: {
-        index: async () => {},
-        search: async (
-          query: string,
-          chunks: readonly EvidenceChunk[],
-          limit = 8,
-        ) =>
-          (await fullText.search(query, chunks, limit)).map((match, index) => ({
-            chunk: chunks.find(chunk => chunk.id === match.chunkId)!,
-            score: 1 / (index + 1),
-            lexicalRank: index + 1,
-            vectorRank: null,
-          })),
-      },
-    };
-    await run(async (id, query) => {
-      const registry = new LocalEvidenceReferenceRegistry();
-      const tool = toolsFor(undefined, data, registry, 6, true, 'rag').find(
-        candidate => candidate.id === id,
-      );
-      if (!tool) throw new Error(`The conversation has no ${id} tool.`);
-      const batch = await tool.search(request(query));
-      if ('status' in batch) throw new Error('Synthetic search failed.');
-      return batch.items.map(item => ({
-        content: item.content,
-        effectiveTime: item.effectiveTime,
-      }));
-    });
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      // No exam date was confirmed for the HEIC photo; the JPG photo has one.
+      await saveSyntheticDocument(database, HEIC);
+      await saveSyntheticDocument(database, JPG, '2035-02-20T00:00:00+09:00');
+      const fullText = new SqlCipherRagFullTextSearchStore(database);
+      const data: AiFeatureLocalData = {
+        ...createLocalEvidenceData(database),
+        repository: createLocalHealthEvidenceRepository(database),
+        memoryStorage: { listRecords: async () => [] },
+        loadMemoryRecords: async () => [],
+        rag: {
+          index: async () => {},
+          search: async (
+            query: string,
+            chunks: readonly EvidenceChunk[],
+            limit = 8,
+          ) =>
+            (await fullText.search(query, chunks, limit)).map(
+              (match, index) => ({
+                chunk: chunks.find(chunk => chunk.id === match.chunkId)!,
+                score: 1 / (index + 1),
+                lexicalRank: index + 1,
+                vectorRank: null,
+              }),
+            ),
+        },
+      };
+      await run(async (id, query) => {
+        const registry = new LocalEvidenceReferenceRegistry();
+        const tool = toolsFor(undefined, data, registry, 6, true, 'rag').find(
+          candidate => candidate.id === id,
+        );
+        if (!tool) throw new Error(`The conversation has no ${id} tool.`);
+        const batch = await tool.search(request(query));
+        if ('status' in batch) throw new Error('Synthetic search failed.');
+        return batch.items.map(item => ({
+          content: item.content,
+          effectiveTime: item.effectiveTime,
+        }));
+      });
+    },
+  );
 }
 
 const excerpt = (content: string) =>

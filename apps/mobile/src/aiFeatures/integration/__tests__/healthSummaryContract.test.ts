@@ -7,7 +7,7 @@ import {
   healthContextFixture,
   window,
 } from '../testSupport/healthContextPersistenceFixture';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
 

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { VisitQuestionRecord } from '@orot/domain';
@@ -8,7 +9,6 @@ import { OverviewPreparedVisits } from '../OverviewPreparedVisits';
 const mockSession = { id: 0, messages: [], restoring: false };
 const mockStore = { toolSourceSessionId: () => null };
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
   useConversationSessions: () => mockStore,
 }));

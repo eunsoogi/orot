@@ -3,11 +3,11 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
 import { healthOverviewTestFixture } from '../testSupport/healthOverviewTestSupport';
 import { repository } from '../testSupport/personalEvidenceTestSupport';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   hypothesis,
   reference,
-} from '../../../diseaseHypotheses/taskTestSupport';
+} from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test.each([
   ['private-med-0', '예시약0은 처방되지 않음.', 'prescription'],

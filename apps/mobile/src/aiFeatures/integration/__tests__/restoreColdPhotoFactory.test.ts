@@ -1,3 +1,5 @@
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { coldPhotoGenerate } from '../testSupport/coldPhotoGenerate';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
@@ -9,8 +11,6 @@ import {
   continuationManifest,
 } from '../../../storage/conversationWorkflowContinuationIdentity';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
-import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -22,11 +22,8 @@ test.each([true, false])(
   'cold photo reconstruction rechecks settings authorization: %s',
   async allow => {
     const db = openSqliteTestDatabase(':memory:');
-    const previous = NativeModules.MedicalDocumentImportModule;
-    const ensure = jest.fn().mockResolvedValue(undefined);
-    NativeModules.MedicalDocumentImportModule = {
-      ensureMedicalDocumentOriginal: ensure,
-    };
+
+    const { restore: restoreDocumentImport } = installPhotoOriginalBridge();
     const f = await coldRagFactoryFixture({
       version: 1,
       status: 'consent_required',
@@ -61,7 +58,7 @@ test.each([true, false])(
       },
     };
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.startRequest({
@@ -243,7 +240,7 @@ test.each([true, false])(
       ).rejects.toThrow();
       expect(generate).toHaveBeenCalledTimes(allow ? 1 : 0);
     } finally {
-      NativeModules.MedicalDocumentImportModule = previous;
+      restoreDocumentImport();
       db.close();
     }
   },

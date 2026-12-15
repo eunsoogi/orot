@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   acquireWorkoutReadEpoch,
@@ -17,7 +18,7 @@ test('derived inspection stamp binds the exact current request and prior checkpo
   const fixture = openOpSqliteFileQueue();
   const database = guardedNativeDatabase(fixture.database);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(database),
       database,

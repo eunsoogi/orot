@@ -1,3 +1,8 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
+
 import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
@@ -10,7 +15,7 @@ import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   routesRegeneration,
@@ -31,17 +36,7 @@ import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwne
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 // The widget reads saved Summaries through the protected archive owner.
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 
@@ -54,14 +49,6 @@ const card = 'health-summary-card';
 
 function GlanceTemplates() {
   return <>{useOverviewOwnedTemplates().summary}</>;
-}
-
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
 test.each(

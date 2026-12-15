@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render, screen } from '@testing-library/react-native';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
@@ -12,7 +13,6 @@ import {
   originals,
   expectRecovered,
 } from './testSupport/coldSummaryArchive';
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
 const phase = AppState.currentState;

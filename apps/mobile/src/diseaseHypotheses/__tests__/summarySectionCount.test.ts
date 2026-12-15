@@ -1,6 +1,10 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import { validateDiseaseHypothesisResult } from '../resultValidation';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 const input = { request: '기록 요약', evidence };
 const sections = (count: number) =>

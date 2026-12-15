@@ -1,6 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { AppState } from 'react-native';
+import { createRecordRepository } from '@orot/storage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createNavigationController } from '../../navigation/navigationController';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -14,35 +18,32 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../generatedReports/recentMaterialReader');
 jest.mock('../recentSourceReader');
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 test.each([true, false])(
   'Records without a UIKit receipt (protected access %s)',
   async allowed => {
     const phase = AppState.currentState;
-    const diagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
     const f = openInterleavableRecentSourceDatabase();
     let view: Awaited<ReturnType<typeof renderRecords>> | undefined;
     const title = 'Synthetic diagnostic fallback document';
     try {
       AppState.currentState = 'active';
-      NativeModules.OrotProviderDiagnostics = {
+      setDiagnostics({
         enabled: true,
         reportRecentAttempt: report,
-      };
+      });
       jest.mocked(conversationExecutionNative).mockReturnValue({
         ...recentTestExecution,
         protectedDataAvailable: async () => allowed,
       });
       jest.mocked(loadRecentMaterial).mockResolvedValue([]);
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       await createRecordRepository(f.database).put('source_record', {
         id: 'diagnostic-fallback-document',
         sourceKind: 'medical_document',
@@ -83,7 +84,7 @@ test.each([true, false])(
     } finally {
       await view?.unmount();
       f.close();
-      NativeModules.OrotProviderDiagnostics = diagnostics;
+      setDiagnostics.restore();
       AppState.currentState = phase;
     }
   },

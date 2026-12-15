@@ -1,4 +1,12 @@
 import {
+  window,
+  fromInclusive,
+  toExclusive,
+  kind,
+  observation,
+} from '../testSupport/typedHeartRateObservation';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import {
   supportedTypedHeartRatePeriod,
   typedHeartRateMaxRows,
 } from '../typedHeartRateWindow';
@@ -12,47 +20,14 @@ import {
 } from '../../aiFeatures/integration/healthContextEvidence';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { assertSummaryPeriodCurrent } from '../../storage/symptomSummaryPeriods';
-import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { readTypedHeartRateContext } from '../healthContext/typedHeartRateContext';
 import { ensureHealthContextGeneration } from '../healthContext/generation';
 import { createLocalEvidenceData } from '../localEvidenceData';
 
-const fromInclusive = '2035-01-01T09:00:00Z';
-const toExclusive = '2035-01-01T10:00:00Z';
-const window = { fromInclusive, toExclusive };
-const kind = 'health_observation' as const;
-
-/** Parent IDs are synthetic. Ordinary/manual and Apple namespaces must remain distinct. */
-function observation(
-  id: string,
-  concept: string,
-  amount: number,
-  at = fromInclusive,
-  imported = true,
-) {
-  return HealthObservationSchema.parse({
-    id,
-    effectiveAt: at,
-    recordedAt: at,
-    ingestedAt: toExclusive,
-    provenance: {
-      origin: imported ? 'imported' : 'user_reported',
-      sourceRecordIds: [id.split(':').at(-1)],
-      ...(imported ? { source: { system: 'healthkit' } } : {}),
-    },
-    reviewState: { status: 'unreviewed' },
-    observationKind: 'measurement',
-    concept,
-    value: { kind: 'quantity', amount, unit: 'count/min' },
-  });
-}
-
 test('reproves exact typed period in an existing transaction even when the mean and count stay equal', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
+  const connection = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(connection.database);
     const repo = createRecordRepository(connection.database);
     const local = createLocalEvidenceData(connection.database);
     const parse = (category: unknown) =>
@@ -145,9 +120,8 @@ test('rejects precise periods over 31 days and whole-result coverage over 10,000
       '2035-02-01T09:00:00.1235Z',
     ),
   ).toBe(false);
-  const connection = openSqliteTestDatabase(':memory:');
+  const connection = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(connection.database);
     const record = observation(
       'healthkit:restingHeartRate:prototype',
       'resting_heart_rate',
@@ -185,9 +159,8 @@ test('rejects precise periods over 31 days and whole-result coverage over 10,000
 });
 
 test('uses only the enclosing generation pair and still rejects a real mutation', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
+  const { database, close } = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(database);
     await database.transaction(ensureHealthContextGeneration);
     const repo = createRecordRepository(database);
     const id = 'healthkit:restingHeartRate:synthetic';

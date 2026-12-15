@@ -3,8 +3,8 @@ import type { EvidenceSearchRuntime } from '@orot/agent-runtime';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 import { mapMemoryHitToVisitQuestionEvidence } from '../evidence';
-import { ports, now, chunk } from '../testing/evidenceServiceFixtures';
-import { makeProvider, selectedOption } from '../testing/workflowFixtures';
+import { ports, now, chunk } from '../testSupport/evidenceServiceFixtures';
+import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 test('keeps valid dated memory and drops malformed provenance from the graph Store', async () => {

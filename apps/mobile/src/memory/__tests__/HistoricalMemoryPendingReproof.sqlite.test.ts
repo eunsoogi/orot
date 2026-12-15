@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/memoryDatabase';
 import type { SqlDatabase } from '@orot/storage';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -10,10 +12,6 @@ import {
   resetHistoricalProtectionMock,
 } from '../testSupport/historicalMemoryFixture';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('@orot/agent-memory', () => ({
   ...jest.requireActual('@orot/agent-memory'),
   createAgentMemory: jest.fn(() => {

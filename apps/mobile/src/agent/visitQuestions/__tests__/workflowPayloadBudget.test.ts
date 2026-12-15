@@ -9,7 +9,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 test.each([
   [true, true, 'budget_exceeded'],

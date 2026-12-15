@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { NavigationLeaveState } from '../../../navigation/navigationLeaveGuard';
 import {
@@ -37,14 +38,6 @@ const copy: CommonObservationsImportCopy = {
   },
   changeSummary: () => '',
 };
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test('registers selected input and an import that continues after leaving', async () => {
   let registered: { readState: () => NavigationLeaveState } | undefined;

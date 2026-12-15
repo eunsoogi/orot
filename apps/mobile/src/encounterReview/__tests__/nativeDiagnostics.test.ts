@@ -2,7 +2,7 @@ import {
   sqliteReviewFixture,
   sourceId,
   consent,
-} from '../__fixtures__/sqliteReview';
+} from '../testSupport/sqliteReview';
 import { runEncounterReviewFixture } from '../nativeFixture';
 import {
   createNativeReviewDiagnostics,

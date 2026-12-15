@@ -6,7 +6,7 @@ import {
   runMigrations,
 } from '@orot/storage';
 import { createLocalQueryProbeFixtures } from '../../../e2e/localRecordQueryProbeFixtures';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { readRankedEvidencePage } from '../rankedEvidencePages';
 import type { RankedEvidenceCursor } from '../rankedEvidencePages';
 

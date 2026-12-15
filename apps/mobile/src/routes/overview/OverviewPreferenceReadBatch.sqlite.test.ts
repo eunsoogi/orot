@@ -1,9 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlExecutor,
-} from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import {
   loadOverviewMetricSelectionProof,
@@ -23,9 +19,7 @@ test.each([
   'invalid widget JSON',
   'invalid metric JSON',
 ] as const)('one exact snapshot preference read preserves %s', async mode => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     if (mode !== 'defaults')
@@ -89,7 +83,5 @@ test.each([
     expect(prefs).toEqual([
       ['home:metric-selection:v1', 'home:widget-selection:v1'],
     ]);
-  } finally {
-    close();
-  }
+  });
 });

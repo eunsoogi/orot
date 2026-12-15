@@ -1,8 +1,9 @@
+import '../../test-support/mocks/localAndMemoryStorage';
+import { deletionEvidenceReference } from './testSupport/deletionEvidenceReference';
 import { providerSuccess } from '@orot/model-runtime';
 import {
   runMultiAgentWorkflow,
   SqliteCheckpointSaver,
-  type EvidenceReference,
 } from '@orot/agent-runtime';
 import {
   createLangGraphCheckpointStorage,
@@ -20,17 +21,12 @@ import {
 } from '../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openLocalStorage } from '../storage/secureDatabase';
-import { createPersistentDeletionWorkflow } from './__fixtures__/deletionAwareEvidenceTestSupport';
+import { createPersistentDeletionWorkflow } from './testSupport/deletionAwareEvidenceTestSupport';
 import {
   evidenceFor,
   persistGraphResumeBoundary,
   providerFor,
-} from './__fixtures__/persistentGraphResumeTestSupport';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
+} from './testSupport/persistentGraphResumeTestSupport';
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -78,16 +74,7 @@ describe('deletion-aware concurrent graph resume', () => {
           endMs: 1800,
         }),
       );
-      const reference: EvidenceReference = {
-        sourceKind: 'personal_record',
-        sourceId: source.id,
-        sourceRevision: source.ingestedAt,
-        evidenceId: span.id,
-        evidenceRevision: span.ingestedAt,
-        locator: { kind: 'structured_record', recordId: span.id },
-        effectiveTime: span.effectiveAt ?? null,
-        reviewState: 'unreviewed',
-      };
+      const reference = deletionEvidenceReference(source, span);
       const threadId = '42';
       jest.mocked(openLocalStorage).mockResolvedValue(repository);
       await persistGraphResumeBoundary(database, reference, threadId);

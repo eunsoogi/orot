@@ -7,7 +7,7 @@ import {
 } from '../mapper';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample, MemoryObservationRepository } from '../testSupport';
-import { healthKit, observedAt, page } from '../testSyncSupport';
+import { healthKit, observedAt, page } from '../testSupport/sync';
 import { runHealthKitAutoSync } from '../../autoSync';
 import { classifyHealthObservation } from '../../healthRecordsLibraryModel';
 import { displayRecordValue } from '../../healthRecordsDetailPresentation';

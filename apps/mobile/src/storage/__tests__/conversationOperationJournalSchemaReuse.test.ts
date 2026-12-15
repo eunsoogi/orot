@@ -1,49 +1,12 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { recording, triggerNames } from '../testSupport/schemaReuseTrace';
+
 import { conversationWorkflowContinuationFixture } from '../testSupport/conversationWorkflowContinuationFixture';
 import { setupConversationOperationJournal } from '../conversationOperationJournalSchema';
-
-/** Records statements and transactions on one stable facade, as the app's
- * shared connection is reused across journal operations. */
-function recording(database: SqlDatabase) {
-  const statements: string[] = [];
-  let transactions = 0;
-  const wrap = (executor: SqlExecutor): SqlExecutor => ({
-    ...executor,
-    execute: (sql, parameters) => {
-      statements.push(sql);
-      return executor.execute(sql, parameters);
-    },
-  });
-  const facade: SqlDatabase = {
-    ...database,
-    ...wrap(database),
-    transaction: operation => {
-      transactions++;
-      return database.transaction(tx => operation({ ...tx, ...wrap(tx) }));
-    },
-  };
-  return {
-    facade,
-    take() {
-      const taken = { statements: statements.splice(0), transactions };
-      transactions = 0;
-      return taken;
-    },
-  };
-}
 
 const catalogProbes = (statements: string[]) =>
   statements.filter(
     sql => sql.includes('sqlite_master') || sql.startsWith('PRAGMA table_info'),
   ).length;
-
-async function triggerNames(database: SqlDatabase) {
-  return (
-    await database.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
-    )
-  ).rows.map(row => String(row.name));
-}
 
 test('an unchanged schema reuses the committed setup without a catalog probe or transaction', async () => {
   const f = await conversationWorkflowContinuationFixture();

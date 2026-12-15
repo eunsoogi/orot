@@ -1,6 +1,4 @@
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
+import '../test-support/mocks/localStorage';
 jest.mock('../src/recording/nativeRecordingBridge', () => ({
   nativeRecordingBridge: { playRange: jest.fn() },
   installSyntheticTranscriptionRecording: jest.fn(),

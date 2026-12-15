@@ -1,15 +1,16 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { appColorPalettes, appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../../navigation/__fixtures__/navigationSplitGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import {
   BOTTOM_NAVIGATION_CONTENT_INSET,
   NAVIGATION_CONTENT_GAP,
 } from '../../navigation/navigationLayout';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
-import { createComparedMetric } from './overviewMetricLayoutFixtures';
+import { createComparedMetric } from './testSupport/overviewMetricLayoutFixtures';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import {
   mountRecentChanges,
@@ -17,10 +18,6 @@ import {
   weeklySleep,
 } from './testSupport/recentChangesFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 registerRecentChangesScene();
 
 const compact: NavigationGeometryPayload = {

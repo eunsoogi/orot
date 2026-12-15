@@ -1,3 +1,4 @@
+import '../test-support/mocks/localAndMemoryStorage';
 jest.mock('../src/rag/localE5RagService', () => ({
   openLocalE5RagService: jest.fn(),
 }));
@@ -10,10 +11,6 @@ jest.mock('../e2e/localE5CancellationProbe', () => ({
 }));
 jest.mock('../src/storage/ragEmbeddingStorage', () => ({
   SqlCipherRagEmbeddingStorage: jest.fn(),
-}));
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 import { runLocalE5EmbeddingProbe } from '../e2e/localE5EmbeddingProbe';

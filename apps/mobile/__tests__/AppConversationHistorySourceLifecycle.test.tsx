@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,14 +22,6 @@ import type { ConversationHistoryPage } from '../src/ragConversation/conversatio
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
 import { notifyLocalDataCleared } from '../src/storage/localDataClearEvents';
 import { useHistorySourceRetention } from '../src/aiFeatures/integration/useHistorySourceRetention';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',

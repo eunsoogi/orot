@@ -51,19 +51,16 @@ jest.mock('../selectedRecordingTimestampProof', () =>
 
 let mockDatabase: SqlDatabase | undefined;
 let mockNativeCurrent = true;
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: async () => mockDatabase,
-  openLocalStorage: async () =>
-    jest.requireActual('@orot/storage').createRecordRepository(mockDatabase),
-  isCurrentLocalAgentMemoryDatabase: (value: SqlDatabase) =>
-    !!mockDatabase && value === mockDatabase,
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => mockNativeCurrent,
-  }),
-}));
+jest.mock('../../../storage/secureDatabase', () =>
+  require('../../../../test-support/secureDatabaseMock').ownedRecordDatabaseMock(
+    () => mockDatabase,
+  ),
+);
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => mockNativeCurrent,
+  ),
+);
 
 const timestamp = '2090-01-01T00:10:00.000Z';
 const original = 'What did the saved recording say?';

@@ -2,7 +2,7 @@ import { captureConversationSources } from '../../../aiFeatures/integration/capt
 import { createConversationArtifactDiscovery } from '../../../aiFeatures/integration/conversationArtifactDiscovery';
 import { conversationGeneratedTools } from '../../../aiFeatures/integration/conversationGeneratedTools';
 import { loadConversationHistory } from '../../../aiFeatures/integration/conversationHistorySources';
-import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createResearchArtifactDiscovery } from '../../../aiFeatures/integration/researchArtifactDiscovery';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';

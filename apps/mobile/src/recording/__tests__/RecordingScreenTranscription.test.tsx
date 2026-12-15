@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import {
   act,
   fireEvent,
@@ -12,13 +13,6 @@ import {
   createService,
   savedSource,
 } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 function transcriptService(
   transcribe: TranscriptEvidenceService['transcribe'] = async () => [],

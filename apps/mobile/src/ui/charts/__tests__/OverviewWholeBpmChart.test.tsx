@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, Dimensions, View } from 'react-native';
+import { AppState, Dimensions } from 'react-native';
 import { formatOverviewMetricValue } from '../../../routes/overview/metricFormatting';
 import { overviewMetricChartData } from '../../../routes/overview/overviewMetricChart';
 import type { OverviewMetricProjection } from '../../../routes/overview/metricProjection';
@@ -73,23 +74,15 @@ test.each(['heartRate', 'restingHeartRate', 'walkingHeartRate'] as const)(
 test('range-style single values use a centered flat mark; tooltip and accessibility use the same whole value', async () => {
   const state = AppState.currentState;
   AppState.currentState = 'active';
-  const native = View as unknown as {
-    prototype: {
-      measureInWindow: (
-        callback: (x: number, y: number, width: number, height: number) => void,
-      ) => void;
-    };
-  };
-  const measure = jest
-    .spyOn(native.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { props: { testID?: string } },
-      callback,
-    ) {
-      if (this.props.testID === 'health-host') callback(0, 0, 390, 1000);
-      if (this.props.testID === 'walking-plot-anchor')
-        callback(20, 220, 240, 112);
-    });
+
+  const measure = mockMeasureInWindow(function (
+    this: { props: { testID?: string } },
+    callback,
+  ) {
+    if (this.props.testID === 'health-host') callback(0, 0, 390, 1000);
+    if (this.props.testID === 'walking-plot-anchor')
+      callback(20, 220, 240, 112);
+  });
   const previous = {
     window: Dimensions.get('window'),
     screen: Dimensions.get('screen'),

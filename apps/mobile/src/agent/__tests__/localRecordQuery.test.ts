@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { SqlDatabase } from '@orot/storage';
@@ -7,10 +8,6 @@ import {
   openLocalRecordQueryService,
   openLocalRecordQueryTools,
 } from '../localRecordQuery';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 describe('mobile local record query adapter', () => {
   let database: ReturnType<typeof openSqliteTestDatabase>;

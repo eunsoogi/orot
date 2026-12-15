@@ -4,12 +4,15 @@
 // after the widget remounts, and on the startup (splash) preview. Its source
 // date and body date stay visible, and the saved look-up range itself is
 // unchanged. Deterministic synthetic model responses; synthetic data only.
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
@@ -21,7 +24,7 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 import {
   StartupOverviewReportInputs,
@@ -38,13 +41,6 @@ import {
   now,
   openFixture,
 } from './testSupport/overviewPossibilityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -119,10 +115,13 @@ test.each(['live widget', 're-read', 'startup preview'] as const)(
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
-    const native = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-    };
+
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     installProtection(true);
     const f = await overviewHealthSummaryDocumentFixture({
@@ -225,7 +224,7 @@ test.each(['live widget', 're-read', 'startup preview'] as const)(
       controller.abort();
       store.dispose();
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       f.close();

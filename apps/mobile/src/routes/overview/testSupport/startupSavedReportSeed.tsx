@@ -6,12 +6,12 @@ import {
 } from '@testing-library/react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
-import { overviewHealthSummaryFixture } from '../overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from '../useOverviewHealthSummaryArtifact';
 import {
   installProtection,

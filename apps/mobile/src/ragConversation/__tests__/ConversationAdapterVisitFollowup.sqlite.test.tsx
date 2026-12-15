@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -10,26 +11,24 @@ import {
   ConversationSessionsProvider,
   useConversationSessions,
 } from '../ConversationSessionsContext';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { conversationChoiceActions } from '../selectConversationChoice';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   countVisitFixtureCompletions,
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { syntheticTemplateTransport } from '../../aiFeatures/integration/testSupport/conversationTemplateTransportFixture';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 const followup = '이 검사는 어떻게 진행하는지 궁금해. 질문으로 만들어줘.';
 test.each(
@@ -69,15 +68,7 @@ test.each(
       remoteProcessing: remote,
       recipient: 'synthetic-selected-recipient',
     };
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const options = {
       ...f.options,
       ...continuousSessionOption(

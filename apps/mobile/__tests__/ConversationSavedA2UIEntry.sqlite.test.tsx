@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { runMigrations } from '@orot/storage';
 import {
   fireEvent,
@@ -7,17 +8,13 @@ import {
 } from '@testing-library/react-native';
 import { AppRegistry, AppState, NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
-import { localData } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData';
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 jest.mock('react-native-get-random-values', () => ({}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/aiFeatures/integration/localData', () => ({
   openAiFeatureLocalData: jest.fn(),
 }));

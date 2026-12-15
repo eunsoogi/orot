@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -5,12 +6,7 @@ import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import type { NavigationGeometryPayload } from '../navigationGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 const mounted = jest.fn();
 const unmounted = jest.fn();

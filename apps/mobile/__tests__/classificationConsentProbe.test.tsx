@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ClassificationProbeScreen } from '../e2e/ClassificationProbeScreen';
 import { ModelSettingsServicesContext } from '../src/agent/execution/ModelSettingsServices';
@@ -7,11 +8,6 @@ import { calendarModelStore } from '../src/calendarModelSettings/calendarModelSt
 import { voiceSettingsStore } from '../src/voiceSettings/voiceSettingsStore';
 import * as productionOwner from '../src/agent/execution/settingsConsentOwner';
 import * as productionGrants from '../src/storage/settingsConsentRepository';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 async function mount(staged = false) {
   const f = classificationConsentFixture();

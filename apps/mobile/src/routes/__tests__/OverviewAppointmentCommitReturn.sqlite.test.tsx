@@ -1,8 +1,8 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import { AppState, type AppStateStatus } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -37,7 +37,7 @@ test('settled next visit does not query SQLite on return and honors a signalled 
   };
   AppState.currentState = 'active';
   try {
-    await runMigrations(reader.database);
+    await prepareBorrowedDatabase(reader.database);
     const writer = openSqliteTestDatabase(reader.filename);
     try {
       const source = withAppointmentChangeEvents(

@@ -1,4 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
 import { readCurrentEvidenceChunks } from '../../../healthEvidence/currentEvidenceChunks';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
@@ -10,9 +14,7 @@ import type { AiFeatureLocalData } from '../localData';
 import { healthObservation } from '../testSupport/personalEvidenceTestSupport';
 
 test('ordinary personal-record tool reports the exact chunk lookup cost before ranking', async () => {
-  const f = openOpSqliteFileQueue();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async f => {
     const repository = createRecordRepository(f.database);
     for (let index = 0; index < 16; index++) {
       const row = healthObservation(
@@ -81,15 +83,11 @@ test('ordinary personal-record tool reports the exact chunk lookup cost before r
         expect.objectContaining({ sourceKind: 'personal_record' }),
       ]),
     });
-  } finally {
-    await f.close();
-  }
+  });
 });
 
 test('keeps mixed typed identity order, tombstones, and oversized-row fallback', async () => {
-  const f = openOpSqliteFileQueue();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async f => {
     const writer = createRecordRepository(f.database);
     for (const id of ['later', 'shared', 'stale', 'large', 'small']) {
       const row = healthObservation(id, []);
@@ -157,9 +155,7 @@ test('keeps mixed typed identity order, tombstones, and oversized-row fallback',
       'scalar',
       'scalar',
     ]);
-  } finally {
-    await f.close();
-  }
+  });
 });
 
 test('cancellation during a submitted exact batch discards its results before another lookup', async () => {
@@ -171,7 +167,7 @@ test('cancellation during a submitted exact batch discards its results before an
   const held = new Promise<void>(done => (release = done));
   let pending: ReturnType<typeof readCurrentEvidenceChunks> | undefined;
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const writer = createRecordRepository(f.database);
     const ids = Array.from({ length: 9 }, (_, index) => 'synthetic-' + index);
     for (const id of ids) {

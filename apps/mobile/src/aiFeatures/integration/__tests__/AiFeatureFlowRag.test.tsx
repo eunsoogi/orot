@@ -1,4 +1,5 @@
 // These route/consent fixtures omit native protected storage; continuity is exercised with real SQLite separately.
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
@@ -13,12 +14,7 @@ import {
   localData,
   selectionStore,
   searchFixtureEvidence,
-} from '../featureServiceFixtures';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+} from '../testSupport/featureServiceFixtures';
 
 /** Partial coverage returned by a requested tool is surfaced without an unsupported answer. */
 test('shows the insufficient-evidence response from the integrated RAG route', async () => {

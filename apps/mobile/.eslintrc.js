@@ -11,15 +11,13 @@ module.exports = {
   overrides: [
     {
       // Root lint also checks packages/* with this config, so design rules stay app-scoped.
-      // Every app source file is covered; tests, fixtures and test support stay outside.
+      // App-wide fixtures are outside src. Feature fixtures live in testSupport.
       files: ['src/**/*.{ts,tsx}', 'App.tsx'],
       excludedFiles: [
         'src/**/__tests__/**',
-        'src/**/__fixtures__/**',
         'src/**/testSupport/**',
         'src/**/*.test.{ts,tsx}',
         'src/**/*.spec.{ts,tsx}',
-        'src/**/*TestSupport.{ts,tsx}',
       ],
       rules: {
         'eslint-comments/require-description': [

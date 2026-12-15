@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -71,7 +72,7 @@ test.each(['short', 'held', 'retired'] as const)(
     let writer: FixtureWriter | undefined;
     let written: Promise<unknown> | undefined;
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const repo = await completeCanonicalLocalStorageSetup(
         database,
         createRecordRepository(database),

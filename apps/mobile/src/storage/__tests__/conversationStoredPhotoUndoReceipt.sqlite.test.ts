@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
@@ -53,7 +53,7 @@ test('keeps a photo published before Hide while the save receipt is in flight', 
     reconcileStoredPhotos: photo.reconcile,
   });
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     await storage.createSession('owned', await storage.currentGeneration());
     await storage.writeDirectPhotoReply(
       'owned',

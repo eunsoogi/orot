@@ -1,6 +1,7 @@
+import { measuredHost } from '../../../test-support/measureInWindow';
 import { useLayoutEffect } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
-import { AppState, type AppStateStatus, type HostInstance } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useConversationWorkspaceBounds } from '../useConversationWorkspaceBounds';
 
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
@@ -27,10 +28,9 @@ test('foreground remeasures the existing host and rejects pre-background callbac
     const { result, unmount } = await renderHook(() =>
       useConversationWorkspaceBounds(),
     );
-    result.current.ref.current = {
-      measureInWindow: (callback: (typeof callbacks)[number]) =>
-        callbacks.push(callback),
-    } as unknown as HostInstance;
+    result.current.ref.current = measuredHost(
+      (callback: (typeof callbacks)[number]) => callbacks.push(callback),
+    );
     await act(() => result.current.measure());
     await act(() => callbacks[0]!(0, 0, 390, 600));
     await act(() => result.current.measure());
@@ -71,7 +71,7 @@ test.each([
         callback: (x: number, y: number, width: number, height: number) => void,
       ) => callback(0, 0, width, 600),
     );
-    const host = { measureInWindow } as unknown as HostInstance;
+    const host = measuredHost(measureInWindow);
     try {
       AppState.currentState = renderState;
       const { result } = await renderHook(() => {

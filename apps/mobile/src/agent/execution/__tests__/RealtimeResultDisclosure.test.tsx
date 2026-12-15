@@ -1,10 +1,7 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const exactAnswer = 'Exact synthetic answer.\nNo silent rewriting.';
 const request: OutboundProcessingRequest = {
   operationRunId: 'synthetic-result',

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -16,10 +17,6 @@ import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { createAppleSelectionOption } from '../options';
 import { createCredentialMutationOwner } from '../../../agent/execution/credentialMutation';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly' },
   getGenericPassword: jest.fn(),

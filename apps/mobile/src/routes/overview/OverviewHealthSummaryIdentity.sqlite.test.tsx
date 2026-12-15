@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -11,7 +12,6 @@ import { listRecentMaterial } from '../../generatedReports/catalog';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { Mounted, setup } from './testSupport/summaryRecovery';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 const phase = AppState.currentState;
 beforeEach(() => {

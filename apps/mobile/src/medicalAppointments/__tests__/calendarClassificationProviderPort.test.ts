@@ -10,7 +10,7 @@ import {
   event,
   input,
   stringContent,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 afterEach(() => jest.restoreAllMocks());
 

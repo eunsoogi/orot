@@ -15,7 +15,7 @@ import { createOrdinaryConversationMemoryOwner } from '../../../storage/ordinary
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from './featureServiceFixtures';
 import { prepareConversationMutation } from '../prepareConversationMutation';
 
 export const visitLinkToolId = 'remember-visit-questions';

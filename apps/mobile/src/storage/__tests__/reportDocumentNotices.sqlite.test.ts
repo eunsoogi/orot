@@ -1,9 +1,5 @@
-import {
-  createRecordRepository,
-  localQueryTimestampKey,
-  runMigrations,
-} from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository, localQueryTimestampKey } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { makeMedicalDocumentEvidenceSpans } from '../../medicalDocuments/medicalDocumentImportRecords';
 import { createMedicalDocumentExamDateService } from '../../medicalDocuments/medicalDocumentExamDateService';
 import {
@@ -15,10 +11,7 @@ import { setupConversationArtifactSchema } from '../conversationArtifactSchema';
 import { savedReportDocumentNoticeSql } from '../reportDocumentNotices';
 
 test('only typed exact Possibility periods get a PDF notice; individual date, deletion and Undo leave all bodies immutable', async () => {
-  const opened = openSqliteTestDatabase(':memory:');
-  const db = opened.database;
-  try {
-    await runMigrations(db);
+  await withMigratedDatabase(async ({ database: db }) => {
     await db.transaction(setupConversationArtifactSchema);
     const openedAt = '2035-02-20T02:00:00.000Z';
     const from = localQueryTimestampKey('2035-02-20T00:00:00+09:00');
@@ -191,7 +184,5 @@ test('only typed exact Possibility periods get a PDF notice; individual date, de
     await records.put('evidence_span', { ...first, effectiveAt });
     expect(await targets()).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect((await saved()).rows).toEqual(before);
-  } finally {
-    opened.close();
-  }
+  });
 });

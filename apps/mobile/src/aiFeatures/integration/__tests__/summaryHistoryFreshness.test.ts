@@ -1,7 +1,7 @@
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 const savedRows = async (f: Awaited<ReturnType<typeof healthContextFixture>>) =>
   Number(

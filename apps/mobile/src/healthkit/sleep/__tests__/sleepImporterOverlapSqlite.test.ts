@@ -1,7 +1,11 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { syncHealthKitSleep, type SleepHealthKitClient } from '../importer';
-import { page, sample, sleepRecordId } from '../sleepImporterFixtures';
+import {
+  page,
+  sample,
+  sleepRecordId,
+} from '../testSupport/sleepImporterFixtures';
 
 describe('HealthKit sleep importer overlapping samples in SQLite', () => {
   it('stores distinct overlapping HealthKit IDs as separate raw observations', async () => {

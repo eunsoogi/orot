@@ -4,7 +4,7 @@ import { partitionedSymptomSummaryTask as task } from '../partitionedSymptomSumm
 import { statisticSourcePeriod } from '../computedStatisticChoice';
 import { computedSummaryLimitations } from '../computedSummaryLimitations';
 import * as calendar from '../../healthEvidence/healthContext/window';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 test.each([
   [

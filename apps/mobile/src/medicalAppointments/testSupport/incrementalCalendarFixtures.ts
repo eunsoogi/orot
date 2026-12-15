@@ -4,7 +4,7 @@ import {
   event,
   makeBridge,
   workflowResponse,
-} from '../classificationWorkflowTestFixtures';
+} from './classificationWorkflowTestFixtures';
 export function key(index: number) {
   return 'v1:' + index.toString(16).padStart(64, '0');
 }

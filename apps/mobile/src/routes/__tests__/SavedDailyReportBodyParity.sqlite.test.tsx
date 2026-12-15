@@ -1,3 +1,7 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockEmptyRecordings';
 import {
   cleanup,
   fireEvent,
@@ -21,7 +25,7 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   dailyArtifactFixture,
   identity,
-} from '../overview/overviewDailyArtifactTestFixture';
+} from '../overview/testSupport/overviewDailyArtifactTestFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
@@ -29,28 +33,9 @@ import {
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;

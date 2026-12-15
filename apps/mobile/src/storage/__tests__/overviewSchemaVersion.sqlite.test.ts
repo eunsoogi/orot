@@ -1,10 +1,13 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 
 /** A host SQLite handle with the native connection's receipt API. */
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 function canonical(database: SqlDatabase) {
   return {
     ...database,
@@ -28,10 +31,7 @@ function canonical(database: SqlDatabase) {
 const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {
   sink.report.mockReset();
-  NativeModules.OrotProviderDiagnostics = sink;
-});
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics(sink);
 });
 
 /** Fresh modules per test: the version record is process state. */

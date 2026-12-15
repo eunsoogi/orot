@@ -1,11 +1,8 @@
+import '../../../../test-support/mocks/localStorage';
 import { healthOverviewTestFixture } from '../testSupport/healthOverviewTestSupport';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import type { EvidenceReference } from '@orot/agent-runtime';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test('revalidates an overview through every actual row identity and rejects any deleted member', async () => {
   const fixture = await healthOverviewTestFixture();

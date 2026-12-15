@@ -14,12 +14,11 @@ import {
   withRecordings,
 } from '../testSupport/selectedRecordingSqliteFixture';
 
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+  ),
+);
 
 it('retires live aliases without poisoning the next cold capture and only exposes durable selected citations', () =>
   withRecordings(async (data, correct, storage) => {

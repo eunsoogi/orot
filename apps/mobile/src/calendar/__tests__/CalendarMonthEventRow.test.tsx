@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { CalendarMonthView } from '../CalendarMonthView';
-import { appointmentFor, event } from '../calendarTestUtils';
+import { appointmentFor, event } from '../testSupport/calendarTestUtils';
 import { formatCalendarEventRange } from '../dateTime';
 // Event-card assertions use ordinary text; large-text rows have separate coverage.
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({

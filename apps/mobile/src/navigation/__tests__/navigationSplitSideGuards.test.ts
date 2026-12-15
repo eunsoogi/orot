@@ -4,7 +4,7 @@ import {
   type NavigationReservedRegion,
 } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 const seam = leftSplitGeometry.reservedRegions[0] as NavigationReservedRegion;
 const resolve = (payload: NavigationGeometryPayload) =>

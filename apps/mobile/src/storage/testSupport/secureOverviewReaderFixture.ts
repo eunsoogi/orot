@@ -1,8 +1,11 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { AppState, NativeEventEmitter } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
 import { createSecureOverviewReader } from '../secureOverviewReader';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
+
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const preferenceKey = 'home:metric-selection:v1';
 export const preferenceValue = JSON.stringify([
@@ -59,7 +62,7 @@ export function fixture(physicalClose = true) {
   const unsubscribe = jest.fn();
   const unsubscribePhase = jest.fn();
   const protectedDataAvailable = jest.fn(async () => true);
-  NativeModules.ConversationExecutionModule = { protectedDataAvailable };
+  setExecution({ protectedDataAvailable });
   jest.mocked(AppState.addEventListener).mockReturnValue({
     remove: unsubscribePhase,
   });

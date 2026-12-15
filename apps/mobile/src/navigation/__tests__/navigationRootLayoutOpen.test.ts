@@ -7,7 +7,7 @@ import { resolveNavigationRootLayout } from '../navigationRootLayout';
 import {
   openGeometry,
   rotatedGeometry,
-} from '../__fixtures__/navigationOpenGeometry';
+} from '../testSupport/navigationOpenGeometry';
 
 function layout(payload: NavigationGeometryPayload) {
   const geometry = createNavigationGeometrySnapshot(payload);

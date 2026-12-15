@@ -8,11 +8,11 @@ import {
   preferenceUpdatedAt,
 } from '../testSupport/secureOverviewReaderFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock(
+    'synthetic-library',
+  ),
+);
 jest.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: jest.fn() },
   NativeEventEmitter: jest.fn(),

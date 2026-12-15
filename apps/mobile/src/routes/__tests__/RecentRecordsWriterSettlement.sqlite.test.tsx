@@ -1,8 +1,13 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockRecentSourceReader';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { AppState, NativeModules, type AppStateStatus } from 'react-native';
+import { createRecordRepository } from '@orot/storage';
+import { AppState, type AppStateStatus } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -22,17 +27,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));
@@ -47,9 +41,9 @@ test.each([
   'Records settles actual paired SQLite reads after foreground: %s',
   async journey => {
     const original = AppState.currentState;
-    const previousSink = NativeModules.OrotProviderDiagnostics;
+
     const stage = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report: stage };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(stage);
     AppState.currentState = 'active';
     const state = new Set<(value: AppStateStatus) => void>();
     const execution = new Set<(event: ConversationExecutionEvent) => void>();
@@ -121,7 +115,7 @@ test.each([
         return rows.map(row => ({ ...row, key: row.id }));
       });
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await database.execute(
         'CREATE TABLE synthetic_foreground_contention(value INTEGER)',
       );
@@ -205,7 +199,7 @@ test.each([
       }
     } finally {
       appState.mockRestore();
-      NativeModules.OrotProviderDiagnostics = previousSink;
+      restoreDiagnostics();
       AppState.currentState = original;
       fixtureDb.close();
     }

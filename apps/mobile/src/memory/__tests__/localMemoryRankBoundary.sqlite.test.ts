@@ -6,7 +6,7 @@ import {
   RememoriLangGraphStore,
 } from '@orot/agent-memory';
 import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import {

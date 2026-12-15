@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { formatDateTime } from '../../i18n';
 import { useContext } from 'react';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
@@ -20,15 +21,13 @@ import {
 } from './OverviewOwnedArtifacts';
 import { createAppointmentRepository } from '@orot/storage';
 import { notifyReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 test.each([
   'tab round trip',

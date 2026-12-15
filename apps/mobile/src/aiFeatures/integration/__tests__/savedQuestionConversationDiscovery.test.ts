@@ -1,6 +1,6 @@
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -14,7 +14,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';

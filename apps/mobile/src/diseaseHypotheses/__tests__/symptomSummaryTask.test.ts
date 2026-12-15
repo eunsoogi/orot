@@ -1,6 +1,10 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 import { validateDiseaseHypothesisResult } from '../resultValidation';
 
 const input = { request: '저장된 증상 기록 요약', evidence };

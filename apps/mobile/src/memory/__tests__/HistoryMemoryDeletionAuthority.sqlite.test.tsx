@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/ownedRepositories';
+import '../testSupport/mockEvidenceDeletion';
 import { createRecordRepository } from '@orot/storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -6,21 +9,6 @@ import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreen
 import { SqlCipherRagEmbeddingStorage } from '../../storage/ragEmbeddingStorage';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { unifySavedMemories } from '../unifiedSavedMemories';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
-jest.mock('../../storage/ragEmbeddingStorage', () => ({
-  SqlCipherRagEmbeddingStorage: {
-    forCallerTransaction: jest
-      .fn()
-      .mockResolvedValue({ deleteEvidence: jest.fn() }),
-  },
-}));
 
 test.each(['stale', 'current'] as const)(
   'Settings confirms only the exact selected history tip: %s',

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import type { ConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
 import { immediateConversationChoices } from '../../../ragConversation/immediateConversationChoices';
@@ -10,20 +10,19 @@ import type { SelectedAiResolverOptions } from '../provider';
 
 export function installReceiptFixturePlatform(mark: (name: string) => void) {
   const crypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
-  const diagnostics = NativeModules.OrotProviderDiagnostics;
+
   // This fixture needs distinct local IDs, not randomness from an actual device.
   let seed = 0;
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
     value: { getRandomValues: (bytes: Uint8Array) => bytes.fill(++seed) },
   });
-  NativeModules.OrotProviderDiagnostics = {
-    enabled: true,
-    report: (_feature: string, stage: string, outcome: string) =>
+  const restoreDiagnostics = installProviderDiagnosticsBridge(
+    (_feature: string, stage: string, outcome: string) =>
       mark(`${stage}:${outcome}`),
-  };
+  );
   return () => {
-    NativeModules.OrotProviderDiagnostics = diagnostics;
+    restoreDiagnostics();
     if (crypto) Object.defineProperty(globalThis, 'crypto', crypto);
     else Reflect.deleteProperty(globalThis, 'crypto');
     jest.restoreAllMocks();

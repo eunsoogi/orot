@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { NativeModules } from 'react-native';
 import { markConversationInput } from '../../providers/conversationInputDiagnostic';
 import { conversationDispatch } from '../conversationDispatch';
@@ -6,21 +7,7 @@ import type { ConversationSessions } from '../conversationSessions';
 import type { ConversationSession } from '../conversationSessionTypes';
 
 const sink = () => NativeModules.OrotProviderDiagnostics;
-const prior = Object.getOwnPropertyDescriptor(
-  NativeModules,
-  'OrotProviderDiagnostics',
-);
-function setSink(value: unknown) {
-  Object.defineProperty(NativeModules, 'OrotProviderDiagnostics', {
-    configurable: true,
-    value,
-  });
-}
-afterEach(() => {
-  if (prior)
-    Object.defineProperty(NativeModules, 'OrotProviderDiagnostics', prior);
-  else delete NativeModules.OrotProviderDiagnostics;
-});
+const setSink = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 test('input probe independently fails closed for missing, disabled, and throwing native sinks', () => {
   const report = jest.fn();

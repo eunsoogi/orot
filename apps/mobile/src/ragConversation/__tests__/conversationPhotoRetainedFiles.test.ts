@@ -1,11 +1,10 @@
-import { runMigrations, createRecordRepository } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createMedicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import type { ConversationSubmittedInput } from '../conversationSubmittedInput';
 
 test('reconciliation preserves request originals including undo, and fails closed if ownership cannot be read', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const sourceId = '12345678-1234-4234-8234-123456789abc';
   const input: ConversationSubmittedInput = {
     schemaVersion: 1,
@@ -30,8 +29,7 @@ test('reconciliation preserves request originals including undo, and fails close
       ],
     },
   };
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.startRequest({
@@ -72,7 +70,5 @@ test('reconciliation preserves request originals including undo, and fails close
     await expect(service.selectDocument('photos')).rejects.toThrow();
     expect(reconcile).toHaveBeenCalledTimes(2);
     expect(pick).toHaveBeenCalledTimes(2);
-  } finally {
-    connection.close();
-  }
+  });
 });

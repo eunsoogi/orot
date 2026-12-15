@@ -1,8 +1,7 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 import { MealFoodUnitDial } from '../MealFoodUnitDial';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const options = [
   { label: '인분', value: 'portion' },

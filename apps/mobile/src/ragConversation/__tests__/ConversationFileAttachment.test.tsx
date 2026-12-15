@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
@@ -21,15 +22,6 @@ jest.mock('../conversationFileNativeModule', () => ({
       ? code
       : 'UNAVAILABLE';
   }),
-}));
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
 }));
 
 test('stages a selected file from the attachment chooser, preserves draft text, blocks text-only send, and removes cleanly', async () => {

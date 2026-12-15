@@ -1,3 +1,4 @@
+import { gate } from '../../../test-support/deferred';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
@@ -7,14 +8,6 @@ import {
   createConversationSessions,
   type ConversationSender,
 } from '../conversationSessions';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['daily-shortcut', 'typed', 'typed-provider-receipt'] as const)(
   'settles only the finished outgoing receipt in the visible terminal snapshot: %s',

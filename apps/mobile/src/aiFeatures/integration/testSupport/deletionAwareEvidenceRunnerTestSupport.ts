@@ -2,7 +2,7 @@ import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ReviewState } from '@orot/domain';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
-import { completeInventory } from '../../../diseaseHypotheses/taskTestSupport';
+import { completeInventory } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { referenceOnly } from '../testSupport/personalEvidenceTestSupport';

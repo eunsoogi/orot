@@ -1,3 +1,4 @@
+import { completedConversationTurn } from '../testSupport/conversationArtifactInputs';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { decodeConversationArtifact } from '../conversationArtifactCodec';
@@ -8,17 +9,7 @@ test('logical removal of a period contributor fences retained and late results',
   try {
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     await storage.append(value);
     await f.repository.put(
       'health_observation',
@@ -57,17 +48,7 @@ test('an existing logical removal fences a period even when its source row remai
     );
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     await expect(storage.append(value)).rejects.toThrow(
       'period source was removed',
     );
@@ -81,17 +62,7 @@ test('a transcript correction of a period contributor keeps the saved result', a
   try {
     const storage = createConversationArtifactStorage(f.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const value = {
-      id: 'turn',
-      sessionId: 'session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'provider',
-      modelId: 'model',
-      status: 'complete' as const,
-      question: 'question',
-      answer: 'answer',
-      sources: f.saved.sources,
-    };
+    const value = completedConversationTurn(f.saved.sources);
     await storage.append(value);
     await f.database.execute(
       'INSERT INTO transcript_artifact_staleness (transcript_id, artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at) VALUES (?, ?, ?, ?, ?, ?)',

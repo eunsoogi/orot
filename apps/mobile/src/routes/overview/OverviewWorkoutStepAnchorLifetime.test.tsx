@@ -1,5 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { gate } from '../../../test-support/deferred';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { OverviewMetrics } from './OverviewMetrics';
@@ -7,7 +12,7 @@ import { syncCommonObservationChanges } from '../../healthkit/commonObservations
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import {
@@ -17,24 +22,6 @@ import {
   two,
 } from './testSupport/overviewWorkoutCardHarness';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 test.each([
   'unrelated',
   'certified',
@@ -57,7 +44,7 @@ test.each([
       await owner.execute(`CREATE TEMP TRIGGER untrusted_checkpoint_side_effect AFTER INSERT ON main.healthkit_sync_checkpoints
         WHEN NEW.checkpoint_key = 'healthkit:steps:steps' BEGIN DELETE FROM health_observations; END`);
     const priorPhase = AppState.currentState;
-    const priorDiag = NativeModules.OrotProviderDiagnostics;
+
     AppState.currentState = 'active';
     const nativeGate = gate();
     const requested = gate();
@@ -67,7 +54,7 @@ test.each([
     const report = (feature: string, stage: string, outcome: string) => {
       if (feature === 'workout_period') record.push(stage + ':' + outcome);
     };
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     let cursorSequence = 0;
     const putCursor = async () => {
       const result = await syncCommonObservationChanges({
@@ -165,7 +152,7 @@ test.each([
       await pending;
       await lane.close();
       AppState.currentState = priorPhase;
-      NativeModules.OrotProviderDiagnostics = priorDiag;
+      restoreDiagnostics();
     }
   },
 );

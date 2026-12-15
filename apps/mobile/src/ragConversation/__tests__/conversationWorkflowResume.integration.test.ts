@@ -1,7 +1,6 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { wrapEvidenceSearch } from '../../aiFeatures/integration/wrapEvidenceSearch';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type {
   MultiAgentWorkflowOptions,
   EvidenceSearchTool,
@@ -30,9 +29,7 @@ import { runContinuableConversationWorkflow } from '../conversationWorkflowConti
 
 /** Actual protected-schema adapter and LangGraph checkpoints; all model/tool data is synthetic. */
 test('explicit continue uses the same persisted graph and invokes a completed tool once', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const requests = createConversationArtifactStorage(connection.database);
     await requests.createSession('session', await requests.currentGeneration());
     let pause = () => {};
@@ -100,7 +97,5 @@ test('explicit continue uses the same persisted graph and invokes a completed to
       "SELECT status FROM conversation_requests WHERE id = 'request'",
     );
     expect(row.rows[0]?.status).toBe('active');
-  } finally {
-    connection.close();
-  }
+  });
 });

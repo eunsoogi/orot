@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
@@ -20,8 +20,8 @@ const packet = (callId: string) => ({
 });
 
 async function fixture() {
-  const sql = openSqliteTestDatabase(':memory:');
-  await runMigrations(sql.database);
+  const sql = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   let id = 0;
   const storage = createConversationArtifactStorage(sql.database);
   const open = () => {

@@ -1,9 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from '../../healthkit/commonObservations/mapper';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
@@ -27,7 +28,7 @@ test.each([false, true])(
     let orphan: Promise<unknown> | undefined;
     let finished: Promise<unknown> | undefined;
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       const repository = bindProtectedLocalRepositories(
         createRecordRepository(owner),
         owner,

@@ -1,8 +1,9 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { configureHealthKitAutoSync } from '../../healthkit/autoSyncSettings';
 import { loadHealthKitAutoSyncStatus } from '../../healthkit/autoSyncCheckpoint';
-import { page } from '../../healthkit/commonObservations/testSyncSupport';
+import { page } from '../../healthkit/commonObservations/testSupport/sync';
 import { observeHealthImportDiagnostics } from '../../healthkit/healthImportDiagnostic';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
@@ -78,7 +79,7 @@ test.each(['complete', 'owner', 'statement', 'settlement'] as const)(
       },
     );
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       const repository = bindProtectedLocalRepositories(
         createRecordRepository(owner),
         owner,

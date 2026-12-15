@@ -5,7 +5,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';

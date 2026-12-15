@@ -1,10 +1,9 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { assertConversationSummaryParent } from '../../../storage/conversationSummaryParent';
@@ -19,9 +18,7 @@ import { fingerprint } from '../evidenceUtils';
 import type { AiFeatureLocalData } from '../localData';
 
 test('discovers only the active daily revision and fences corrected or deleted inputs', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -244,7 +241,5 @@ test('discovers only the active daily revision and fences corrected or deleted i
     expect(
       (await discovery.search({ query: 'Synthetic daily', limit: 10 })).items,
     ).toHaveLength(0);
-  } finally {
-    connection.close();
-  }
+  });
 });

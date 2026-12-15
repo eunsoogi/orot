@@ -1,6 +1,10 @@
 import { createSymptomSummarySchema } from '../symptomSummarySchema';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 test('requires personal facts and public medical lookup for the explicitly web-assisted summary', () => {
   expect(symptomSummaryTask.requiredToolEvidenceKinds).toEqual([

@@ -6,7 +6,7 @@ import { recoverConversationHealthHistoryResult } from '../../../storage/recover
 import { loadFreshConversationDialogue } from '../freshConversationDialogue';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { conversationPriorAuthoredMemoryAction } from '../conversationPriorAuthoredMemoryAction';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 const statement = '라일락 프로젝트의 데모는 금요일인 것 같아요.';

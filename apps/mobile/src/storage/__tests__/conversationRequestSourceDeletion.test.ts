@@ -1,3 +1,4 @@
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
 import { createManualHistoryRepository } from '@orot/storage';
 import { setupConversationToolGuards } from '../conversationToolGuards';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -10,13 +11,7 @@ test('deleting a row inside a cited period keeps the saved answer and request', 
   try {
     const store = createConversationArtifactStorage(f.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.append({
       id: request.id,

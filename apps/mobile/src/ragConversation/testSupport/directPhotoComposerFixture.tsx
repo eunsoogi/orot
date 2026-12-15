@@ -1,10 +1,10 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
 } from '@orot/provider-openai';
 import { type ReactNode, useSyncExternalStore } from 'react';
-import { runMigrations } from '@orot/storage';
 import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { t } from '../../i18n';
@@ -52,8 +52,8 @@ export async function directPhotoComposerFixture({
   entryChoices?: ReactNode;
   photoAnswer?: string;
 } = {}) {
-  const f = openSqliteTestDatabase(':memory:');
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   const storage = createConversationArtifactStorage(f.database);
   await storage.createSession('selected', await storage.currentGeneration());
   await seed?.(storage);

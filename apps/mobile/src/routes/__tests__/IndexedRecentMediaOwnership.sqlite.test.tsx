@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedRepositories';
+import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -6,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { AppText } from '../../layout/AppText';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -21,24 +25,11 @@ import {
   recentTestExecution,
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../recentSourceStorage', () => ({
   loadRecentSourceStorage: async () => require('../../storage/secureDatabase'),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../medicalDocuments/medicalDocumentImportService', () => {
   const actual = jest.requireActual(
@@ -78,8 +69,8 @@ test('cold and returned indexed audio and documents open their exact routes; sta
   const selectedOwner = expect.any(Function);
   const line = 'records-recent-source-' + audioID;
   try {
-    await runMigrations(original.database);
-    await runMigrations(replacement.database);
+    await prepareBorrowedDatabase(original.database);
+    await prepareBorrowedDatabase(replacement.database);
     const repo = createRecordRepository(original.database);
     const newRepo = createRecordRepository(replacement.database);
     const document = {

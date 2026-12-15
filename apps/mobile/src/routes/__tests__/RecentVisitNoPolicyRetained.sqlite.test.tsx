@@ -1,3 +1,6 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   cleanup,
@@ -10,7 +13,7 @@ import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEnc
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { generatedReportCopy } from '../../generatedReports/text';
@@ -35,20 +38,13 @@ import {
 } from '../testSupport/recentRecordsRouteTestSupport';
 
 jest.mock('../../storage/canonicalEvidenceOwner');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalRecordRepository: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../generatedReports/recentMaterialReader');
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'isCurrentLocalRecordRepository',
+  ),
 );
+jest.mock('../../generatedReports/recentMaterialReader');
+jest.mock('../../encounterReview/localEncounterProtection');
 
 test.each([
   'retained',

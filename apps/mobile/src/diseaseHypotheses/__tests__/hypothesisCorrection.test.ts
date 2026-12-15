@@ -9,7 +9,7 @@ import {
   hypothesis,
   reference,
   workflowOptionsFor,
-} from '../taskTestSupport';
+} from '../testSupport/taskTestSupport';
 
 test.each([true, false])(
   'makes one bounded correction, corrected=%s',

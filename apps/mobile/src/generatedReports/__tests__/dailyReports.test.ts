@@ -1,4 +1,4 @@
-import { HealthObservationSchema } from '@orot/domain';
+import { dailyHeartRateObservation } from '../../../test-support/dailyHeartRateObservation';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { parseDailyConversationReport } from '../../ragConversation/dailyConversationReportTemplate';
@@ -11,17 +11,7 @@ import { readHealthContextGeneration } from '../../healthEvidence/healthContext/
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { createGeneratedReportReader } from '../readers';
 import { withoutSavedReportChecks } from '../../storage/testSupport/withoutSavedReportChecks';
-const observation = HealthObservationSchema.parse({
-  id: 'synthetic-observation',
-  effectiveAt: '2035-01-01T01:00:00Z',
-  recordedAt: '2035-01-01T01:00:00Z',
-  ingestedAt: '2035-01-01T01:00:00Z',
-  provenance: { origin: 'user_reported', sourceRecordIds: [] },
-  reviewState: { status: 'unreviewed' },
-  observationKind: 'measurement',
-  concept: 'heart_rate',
-  value: { kind: 'quantity', amount: 72, unit: 'count/min' },
-});
+const observation = dailyHeartRateObservation();
 test('production daily save and revise preserves exact historical metadata, never substitutes active prose', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {

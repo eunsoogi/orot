@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { conversationDailyReportText } from '../conversationDailyReportText';
 import {
@@ -12,11 +12,9 @@ import {
 test.each(['denied', 'read_error', 'scoped'] as const)(
   'calendar %s never widens authorization or means no plans',
   async mode => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     const read = jest.fn(native.read);
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       await createRecordRepository(connection.database).put(
         'health_observation',
         calendarTestObservation,
@@ -57,8 +55,6 @@ test.each(['denied', 'read_error', 'scoped'] as const)(
       expect(conversationDailyReportText(saved)).not.toContain(warning);
       expect(saved.report.coverage).toEqual(result.report.coverage);
       expect(native.listeners.size).toBe(0);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

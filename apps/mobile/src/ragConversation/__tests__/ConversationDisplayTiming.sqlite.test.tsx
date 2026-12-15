@@ -1,5 +1,5 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, render } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { createConversationSessions } from '../conversationSessions';
 import {
   at,
@@ -12,9 +12,12 @@ test.each([false, true])(
   'emits only opted-in protected display milestones before mounted history (%s)',
   async enabled => {
     const f = await fixture(1);
-    const previous = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled, report };
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      enabled,
+      report,
+    });
     const store = createConversationSessions({
       retention: f.retention,
       restoreSession: f.strict,
@@ -52,7 +55,7 @@ test.each([false, true])(
       await ui.unmount();
       store.dispose();
       f.f.close();
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
     }
   },
 );

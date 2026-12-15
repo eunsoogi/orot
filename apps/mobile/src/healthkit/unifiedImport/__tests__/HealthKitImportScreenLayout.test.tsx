@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -6,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { NavigationGeometryProvider } from '../../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometryPayload } from '../../../navigation/navigationGeometry';
 import { createUnifiedImportCoordinator } from '../coordinator';
@@ -14,13 +15,6 @@ import { HealthKitImportScreen } from '../HealthKitImportScreen';
 import { unifiedHealthImportCopy } from '../copy';
 import { createTestServices, deferred } from '../testSupport';
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const windowBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
@@ -43,15 +37,13 @@ const duoGeometry: NavigationGeometryPayload = {
 
 beforeEach(() => windowBounds.clear());
 
-const measureSpy = jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = windowBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
+const measureSpy = mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = windowBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
+});
 
 afterAll(() => measureSpy.mockRestore());
 

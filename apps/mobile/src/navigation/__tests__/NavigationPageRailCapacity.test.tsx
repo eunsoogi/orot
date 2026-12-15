@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { NavigationPageActionDock } from '../NavigationPageActionDock';
@@ -19,7 +20,6 @@ import type { NavigationRouteAction } from '../useNavigationPrimaryAction';
 jest.mock('../useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'contextual'),
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const layout = (railSide: 'left' | 'right') =>
   ({

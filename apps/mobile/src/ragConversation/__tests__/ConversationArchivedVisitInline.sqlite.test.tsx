@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -12,8 +13,7 @@ import { installReportAppState } from '../../routes/testSupport/generatedReportP
 import { t } from '../../i18n';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../conversationExecutionNative');
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';

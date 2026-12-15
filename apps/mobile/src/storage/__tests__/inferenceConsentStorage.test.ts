@@ -1,4 +1,4 @@
-import { createHash } from '../../agent/execution/consentHashTestSupport';
+import { createHash } from '../../agent/execution/testSupport/consentHashTestSupport';
 import { createInferenceConsentStorage } from '../inferenceConsentStorage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {

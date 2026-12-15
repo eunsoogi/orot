@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localStorage';
 import { NativeModules } from 'react-native';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import * as storage from '../../storage/secureDatabase';
@@ -7,10 +8,6 @@ import {
   seedSelectedEncounterDetails,
   seedSelectedEncounterDispatch,
 } from '../../../e2e/selectedEncounterRecordings';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 const fixtureID = 'synthetic-selected-encounter-test';
 

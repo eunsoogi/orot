@@ -1,11 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { OverviewPreparedVisits } from '../OverviewPreparedVisits';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { ManualVisitTargetPanels } from '../../ragConversation/ManualVisitTargetPanels';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 let mockFocused = true;
 const mockRead = jest.fn();
@@ -19,9 +18,11 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = initialAppState;
 });
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
 jest.mock('../../ragConversation/ManualVisitRecords', () => ({
   ManualVisitRecords: ({
     appointmentId,

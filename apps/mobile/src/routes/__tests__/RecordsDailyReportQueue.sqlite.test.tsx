@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockRecentSourceReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
@@ -27,20 +30,9 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 // Avoid Jest's unsupported dynamic import; use the same real media reader on
 // the exact protected connection used by the Daily Report and material route.
 jest.mock('../../generatedReports/recentMaterialReader');
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
-}));
 
 const record = 'records-recent-source-synthetic-0';
 const turn = () => new Promise<void>(resolve => setImmediate(resolve));

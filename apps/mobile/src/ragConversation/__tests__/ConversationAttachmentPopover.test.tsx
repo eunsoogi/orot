@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   AccessibilityInfo,
   AppState,
@@ -27,9 +28,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     authorization: jest.fn(),
     grant: jest.fn(),
   },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 afterEach(() => {

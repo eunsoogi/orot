@@ -46,13 +46,13 @@ jest.mock('../../routes/recentSourceReader', () => ({
 jest.mock('../recordingTranscriptPin', () =>
   require('../testSupport/recordingPinFixture'),
 );
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => mockAvailable,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => mockAvailable,
+    undefined,
+    true,
+  ),
+);
 
 import { act } from '@testing-library/react-native';
 jest.mock('../useConversationDirectPhoto', () => ({

@@ -6,7 +6,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('starts disease and conversation workflows without selecting or indexing records', async () => {
   const source = localData([memoryRecord(1)]);

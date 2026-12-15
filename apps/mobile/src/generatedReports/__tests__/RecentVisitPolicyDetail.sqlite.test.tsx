@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import {
   cleanup,
   render,
@@ -6,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
@@ -24,13 +25,11 @@ import type { GeneratedReportRow } from '../types';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 
 jest.mock('../../storage/canonicalEvidenceOwner');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalRecordRepository: jest.fn(),
-}));
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'isCurrentLocalRecordRepository',
+  ),
+);
 
 test.each(['settled', 'legacy', 'quarantined'] as const)(
   'mounted Recent Visit detail does not rewrite the selected period policy: %s',

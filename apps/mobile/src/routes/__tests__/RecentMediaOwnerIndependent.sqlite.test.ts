@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { requestRecentSavedMaterialPage } from '../requestRecentSavedMaterialPage';
 import { loadRecentSourceStorage } from '../recentSourceStorage';
@@ -88,7 +85,7 @@ test.each([
     let current = owner;
     try {
       for (const { database } of [old, next]) {
-        await runMigrations(database);
+        await prepareBorrowedDatabase(database);
         const repo = createRecordRepository(database);
         await repo.put('source_record', {
           ...source,

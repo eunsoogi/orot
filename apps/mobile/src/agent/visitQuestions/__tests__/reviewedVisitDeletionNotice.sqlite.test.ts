@@ -18,7 +18,7 @@ import {
   input,
   repository,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 test.each(['whole', 'partial'] as const)(
   'committed Visit omission reports exact rows and %s archive cascades, while failed omission is silent',

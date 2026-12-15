@@ -8,7 +8,7 @@ import {
   installed,
   prepared,
   setup,
-} from '../iCloudBackupRestoreTestSupport';
+} from '../testSupport/iCloudBackupRestoreTestSupport';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
 

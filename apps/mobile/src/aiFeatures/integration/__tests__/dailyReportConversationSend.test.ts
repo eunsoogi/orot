@@ -2,7 +2,11 @@ import { createDailyReportIdentity } from '@orot/domain';
 import { createRagConversationService } from '../ragConversationService';
 import type { RagConversationServiceDependencies } from '../ragConversationServiceDependencies';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, consent, localData } from '../featureServiceFixtures';
+import {
+  apple,
+  consent,
+  localData,
+} from '../testSupport/featureServiceFixtures';
 import { prepareDailyReportConversationEvidence } from '../dailyReportConversationEvidence';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';

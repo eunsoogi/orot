@@ -3,10 +3,10 @@
 // request ties every excerpt's score, and a real import gives each page a
 // random UUID, so pages must be taken in page-number order (1, 2, …, 10), not
 // in ID order. All titles and values are synthetic.
-import { runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { StagedMedicalDocument } from '../../../medicalDocuments/medicalDocumentNativeBridge';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import {
@@ -58,71 +58,70 @@ async function readReportPages(
   documents: readonly StagedMedicalDocument[],
   reportContext = false,
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    // No exam date is confirmed for any document.
-    for (const document of documents)
-      await saveSyntheticDocument(database, document);
-    const data: AiFeatureLocalData = {
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      memoryStorage: { listRecords: async () => [] },
-      loadMemoryRecords: async () => [],
-      rag: passThroughRag,
-    };
-    const registry = new LocalEvidenceReferenceRegistry();
-    const tool = toolsFor(undefined, data, registry, 6, true, 'rag').find(
-      candidate => candidate.id === 'local-medical-documents',
-    )!;
-    const request: EvidenceSearchRequest = {
-      operationRunId: 'synthetic-page-order-run',
-      operationKey: 'tool-page-order',
-      input: { query: BROAD },
-      allowedScope: { sourceKinds: ['personal_record'] },
-      resultLimit: 8,
-      maxPayloadBytes: 64 * 1024,
-      signal: new AbortController().signal,
-    };
-    const batch = await tool.search(request);
-    if ('status' in batch) throw new Error('Synthetic search failed.');
-    const excerpts = batch.items.map(
-      item =>
-        JSON.parse(item.content.slice('medical_document: '.length)) as {
-          title: string;
-          lines: string[];
-        },
-    );
-    const contextReads = jest.fn(database.execute.bind(database));
-    const context = reportContext
-      ? await readMedicalDocumentReportContext(
-          { ...database, execute: contextReads },
-          {
-            sources: (
-              await captureConversationSources(
-                batch.items,
-                registry,
-                request.signal,
-              )
-            ).sources,
+  return withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      // No exam date is confirmed for any document.
+      for (const document of documents)
+        await saveSyntheticDocument(database, document);
+      const data: AiFeatureLocalData = {
+        ...createLocalEvidenceData(database),
+        repository: createLocalHealthEvidenceRepository(database),
+        memoryStorage: { listRecords: async () => [] },
+        loadMemoryRecords: async () => [],
+        rag: passThroughRag,
+      };
+      const registry = new LocalEvidenceReferenceRegistry();
+      const tool = toolsFor(undefined, data, registry, 6, true, 'rag').find(
+        candidate => candidate.id === 'local-medical-documents',
+      )!;
+      const request: EvidenceSearchRequest = {
+        operationRunId: 'synthetic-page-order-run',
+        operationKey: 'tool-page-order',
+        input: { query: BROAD },
+        allowedScope: { sourceKinds: ['personal_record'] },
+        resultLimit: 8,
+        maxPayloadBytes: 64 * 1024,
+        signal: new AbortController().signal,
+      };
+      const batch = await tool.search(request);
+      if ('status' in batch) throw new Error('Synthetic search failed.');
+      const excerpts = batch.items.map(
+        item =>
+          JSON.parse(item.content.slice('medical_document: '.length)) as {
+            title: string;
+            lines: string[];
           },
-        )
-      : undefined;
-    return {
-      context,
-      contextReads: contextReads.mock.calls.length,
-      titles: excerpts.map(excerpt => excerpt.title),
-      pages: excerpts
-        .filter(excerpt => excerpt.title === '종합검진.pdf')
-        .flatMap(excerpt => {
-          const page = /(\d+)쪽 항목/.exec(excerpt.lines[1] ?? '')?.[1];
-          return page === undefined ? [] : [Number(page)];
-        })
-        .sort((left, right) => left - right),
-    };
-  } finally {
-    close();
-  }
+      );
+      const contextReads = jest.fn(database.execute.bind(database));
+      const context = reportContext
+        ? await readMedicalDocumentReportContext(
+            { ...database, execute: contextReads },
+            {
+              sources: (
+                await captureConversationSources(
+                  batch.items,
+                  registry,
+                  request.signal,
+                )
+              ).sources,
+            },
+          )
+        : undefined;
+      return {
+        context,
+        contextReads: contextReads.mock.calls.length,
+        titles: excerpts.map(excerpt => excerpt.title),
+        pages: excerpts
+          .filter(excerpt => excerpt.title === '종합검진.pdf')
+          .flatMap(excerpt => {
+            const page = /(\d+)쪽 항목/.exec(excerpt.lines[1] ?? '')?.[1];
+            return page === undefined ? [] : [Number(page)];
+          })
+          .sort((left, right) => left - right),
+      };
+    },
+  );
 }
 
 test('a long report with random page IDs is read from its first page when each document gets one page', async () => {

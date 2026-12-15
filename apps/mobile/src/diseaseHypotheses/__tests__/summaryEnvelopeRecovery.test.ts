@@ -1,7 +1,11 @@
 import { providerSuccess } from '@orot/model-runtime';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { hypothesis, reference, workflowOptionsFor } from '../taskTestSupport';
+import {
+  hypothesis,
+  reference,
+  workflowOptionsFor,
+} from '../testSupport/taskTestSupport';
 
 const section = hypothesis({
   title: '기록된 증상',

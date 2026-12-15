@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/deviceKeychain';
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockSettingsCatalog';
 import {
   act,
   fireEvent,
@@ -10,42 +14,6 @@ import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: () => undefined,
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-jest.mock('../../providers/chatGPTConsentIdentity', () => ({
-  chatGPTCredentialMutation: { subscribe: jest.fn(), capture: jest.fn() },
-  readChatGPTConsentCredential: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
-}));
-jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
-  loadLiveResponsesSettings: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    accountRevisionMatches: jest.fn(),
-    discoverModels: jest.fn(),
-    consentAccountEpoch: jest.fn(),
-    subscribe: jest.fn(),
-    loadDisplayModelCatalog: jest.fn(),
-  },
-}));
-jest.mock('../../calendarModelSettings/calendarModelStore', () => ({
-  calendarModelStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
-}));
 
 beforeEach(() => jest.clearAllMocks());
 

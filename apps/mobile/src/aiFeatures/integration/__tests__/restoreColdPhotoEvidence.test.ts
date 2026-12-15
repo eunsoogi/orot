@@ -1,6 +1,7 @@
+import { submittedPhoto } from '../../../../test-support/submittedPhoto';
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
-import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -8,7 +9,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { registerConversationPhotoEvidence } from '../conversationPhotoEvidence';
 import { restoreColdPhotoEvidence } from '../restoreColdPhotoEvidence';
 import type { AiFeatureLocalData } from '../localData';
-import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 
 // Actual SQLite ownership; original-file bridge is synthetic, never a user's attachment.
 test.each([
@@ -21,39 +21,12 @@ test.each([
   'cold photo readers preserve exact protected ownership: %s',
   async mode => {
     const db = openSqliteTestDatabase(':memory:');
-    const previous = NativeModules.MedicalDocumentImportModule;
-    const ensure = jest.fn().mockResolvedValue(undefined);
-    NativeModules.MedicalDocumentImportModule = {
-      ensureMedicalDocumentOriginal: ensure,
-    };
-    const submitted: ConversationSubmittedInput = {
-      schemaVersion: 1,
-      inputRevision: 1,
-      sessionId: 'session',
-      requestId: 'request',
-      question: '',
-      ocr: {
-        providerId: 'provider',
-        modelId: 'model',
-        recipient: 'recipient',
-        remoteProcessing: false,
-        consentScope: {
-          purpose: 'conversation',
-          policyVersion: 'v1',
-          dataCategories: ['ocr'],
-        },
-        source: {
-          id: '12345678-1234-4234-8234-123456789abc',
-          contentHash: `sha256:${'a'.repeat(64)}`,
-        },
-        deletionGeneration: 0,
-        sections: [
-          { id: 'section', text: 'synthetic', startOffset: 0, endOffset: 9 },
-        ],
-      },
-    };
+
+    const { ensure, restore: restoreDocumentImport } =
+      installPhotoOriginalBridge();
+    const submitted = submittedPhoto();
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.startRequest({
@@ -134,7 +107,7 @@ test.each([
         );
       }
     } finally {
-      NativeModules.MedicalDocumentImportModule = previous;
+      restoreDocumentImport();
       db.close();
     }
   },

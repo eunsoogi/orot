@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -5,7 +9,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { recoverMealMenuRecognitionOnce } from '../mealMenuRecognitionStore';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -21,28 +24,9 @@ jest.mock('../mealMenuRecognitionStore', () => ({
   ...jest.requireActual('../mealMenuRecognitionStore'),
   recoverMealMenuRecognitionOnce: jest.fn(async () => {}),
 }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
 }));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
-
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow(
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ): void;
-  };
-};
 
 test('saved stamped photos do not wait for unrelated recognition recovery', async () => {
   const fixture = await dietScreenFixture('2026-12-07');
@@ -55,9 +39,7 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
   const stored = (await fixture.repository.readMeal(id))!;
   const photo = stored.photos[0]!;
   const stamped = `file:///s/${photo.id}.capture-v2.jpg`;
-  const measure = jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(20, 100, 300, 225));
+  const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
   jest.mocked(fixture.native.ensureStampedPhotos).mockResolvedValueOnce({
     [photo.id]: { status: 'ready', stamped },
   });

@@ -1,11 +1,8 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('a source mutation deletes an interrupted preview and fences a late fragment', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest({
@@ -46,15 +43,11 @@ test('a source mutation deletes an interrupted preview and fences a late fragmen
       false,
     );
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('an interrupted request retains an eligible preview but cancellation deletes it', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     await store.startRequest({
@@ -98,7 +91,5 @@ test('an interrupted request retains an eligible preview but cancellation delete
         )
       ).rows,
     ).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,5 +1,5 @@
+import { measuredHost } from '../../../test-support/measureInWindow';
 import { act, renderHook } from '@testing-library/react-native';
-import type { HostInstance } from 'react-native';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
@@ -49,9 +49,9 @@ test('the routed workspace fills its host while the composer retains home cleara
   );
   expect(result.current.plan.height).toBe(800);
   expect(result.current.workspaceOcclusion.scrollContentInsets.bottom).toBe(24);
-  result.current.ref.current = {
-    measureInWindow: callback => callback(0, 0, 390, 500),
-  } as HostInstance;
+  result.current.ref.current = measuredHost(callback =>
+    callback(0, 0, 390, 500),
+  );
   await act(() => result.current.measure());
   expect(result.current.plan.height).toBe(500);
   // Keyboard clearance belongs to the changing shell; this hook never invents a second deduction.

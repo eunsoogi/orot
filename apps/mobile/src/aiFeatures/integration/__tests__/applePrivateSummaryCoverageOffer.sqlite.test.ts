@@ -1,25 +1,17 @@
+import '../testSupport/mockHealthSummaryStorage';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import {
   localSummaryOption,
   privateCloudOption,
   remoteSummaryOption,
 } from '../../../providers/testSupport/summaryOptions';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { localOnlyHealthSummaryTask } from '../localOnlyHealthSummaryTask';
 import type { JsonObject } from '@orot/model-runtime';
 import { t } from '../../../i18n';
 import { SUMMARY_SYMPTOM_COVERAGE_NOTE as note } from '../../../diseaseHypotheses/summaryCoverageNotes';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 const noteOffered = (schema: JsonObject) =>
   Object.hasOwn(

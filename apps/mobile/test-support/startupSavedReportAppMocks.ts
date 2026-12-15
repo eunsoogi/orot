@@ -4,7 +4,9 @@
  * inboxes are empty, so the ordinary At a Glance entry wins. No device,
  * Simulator, model call or real health data takes part. */
 
-jest.mock('../src/ragConversation/conversationExecutionNative');
+import './mocks/conversationExecution';
+import './mocks/ownedMemoryDatabase';
+import './mocks/safeArea';
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
@@ -13,15 +15,7 @@ jest.mock('react-native-keychain', () => ({
   resetGenericPassword: jest.fn(async () => true),
 }));
 // The seeded in-memory archive stands in for the encrypted primary database.
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../src/routes/overview/useOverviewMetrics');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({
     status: 'skipped',

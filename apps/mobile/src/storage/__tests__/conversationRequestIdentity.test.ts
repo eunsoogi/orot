@@ -1,11 +1,8 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('a request cannot reuse an existing or deleted answer identity', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const request = {
@@ -75,7 +72,5 @@ test('a request cannot reuse an existing or deleted answer identity', async () =
       }),
     ).rejects.toThrow();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

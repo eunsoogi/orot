@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import {
   metricSelectionKey,
@@ -11,8 +11,7 @@ jest.mock('../../ui/charts', () => ({ ChartPlot: () => null }));
 
 // Synthetic records only; no real health data.
 async function setup() {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  await runMigrations(database);
+  const { database, close } = await openMigratedMemoryDatabase();
   await ensureHealthContextGeneration(database);
   const repository = createRecordRepository(database);
   const put = (

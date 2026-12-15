@@ -11,7 +11,7 @@ import {
 } from '../../providers/apple/nativeBridge';
 import { serializeAppleRecapRequest } from '../../providers/apple/serializeRequest';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-import { selectedOption } from '../../agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { createRecapCompletion } from '../recapCompletion';
 
 afterEach(() => jest.restoreAllMocks());

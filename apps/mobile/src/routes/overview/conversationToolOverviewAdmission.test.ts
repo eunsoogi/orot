@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
@@ -64,7 +61,7 @@ test('an active Overview snapshot waits for the local tool transaction, not a pe
     },
   };
   try {
-    await runMigrations(fixture.database);
+    await prepareBorrowedDatabase(fixture.database);
     const records = createRecordRepository(fixture.database);
     await records.put(
       'health_observation',

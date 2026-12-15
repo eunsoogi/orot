@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { createManualHistoryRepository } from '@orot/storage';
 import {
   act,
@@ -30,8 +31,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 
 import { saveReport } from '../testSupport/savedDailyReportSheetFixture';
-
-jest.mock('../conversationExecutionNative');
 
 const loading = 'ai-feature-source-loading';
 const sheet = 'conversation-daily-report-source-sheet';

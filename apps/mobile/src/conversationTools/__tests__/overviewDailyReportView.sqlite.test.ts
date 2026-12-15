@@ -10,7 +10,7 @@ import {
   reportRequest,
   reportService,
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import { dailyArtifactFixture } from '../../routes/overview/overviewDailyArtifactTestFixture';
+import { dailyArtifactFixture } from '../../routes/overview/testSupport/overviewDailyArtifactTestFixture';
 import { createConversationToolBundle } from '../conversationToolBundle';
 
 test('the current report tool returns the visible saved report within the existing artifact scope', async () => {

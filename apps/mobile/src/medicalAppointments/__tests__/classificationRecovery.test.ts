@@ -7,7 +7,7 @@ import {
   input,
   makeProvider,
   workflowResponse,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 test('constrains generation to the exact batch size and candidate identities', () => {
   const ids = ['calendar-candidate-17', 'calendar-candidate-18'];

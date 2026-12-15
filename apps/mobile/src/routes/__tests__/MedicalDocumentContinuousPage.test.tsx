@@ -1,11 +1,13 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import '../../../test-support/mocks/hiddenSymbols';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -18,31 +20,11 @@ import { hubSpacing } from '../../layout/hubSpacing';
 import { navigationText } from '../../i18n/navigation';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const insets = { top: 0, left: 0, right: 0, bottom: 34 };
-  const Wrapper = ({ children }: { children?: ReactNode }) =>
-    React.createElement(React.Fragment, null, children);
-  return {
-    SafeAreaInsetsContext: React.createContext(insets),
-    useSafeAreaInsets: () => insets,
-    SafeAreaProvider: Wrapper,
-    SafeAreaView: Wrapper,
-  };
-});
-
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
-const measurement = View as unknown as {
-  prototype: {
-    measureInWindow: (callback: (...bounds: number[]) => void) => void;
-  };
-};
+
 beforeEach(() => {
-  jest
-    .spyOn(measurement.prototype, 'measureInWindow')
-    .mockImplementation(() => {});
+  mockMeasureInWindow();
 });
 afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });

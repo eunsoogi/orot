@@ -5,7 +5,7 @@ import {
   holdConditions,
   NOW,
   setup,
-} from '../iCloudBackupControllerTestSupport';
+} from '../testSupport/iCloudBackupControllerTestSupport';
 
 test('the same controller backs up a new daily task after finishing the previous day', async () => {
   let now = NOW;

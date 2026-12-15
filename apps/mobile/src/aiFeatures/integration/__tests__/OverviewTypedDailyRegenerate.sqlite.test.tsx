@@ -1,36 +1,28 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
+import {
+  reportRoundTripData,
+  seedReportObservation,
+} from '../testSupport/dailyReportRoundTripData';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import {
-  createManualHistoryRepository,
-  createRecordRepository,
-} from '@orot/storage';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import {
   openDailyReportDatabase,
   openDailyReportPresentationOwner,
 } from '../openDailyReportDatabase';
-import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
-import type { AiFeatureLocalData } from '../localData';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 // The Daily widget and generator open the protected report store lazily.
 jest.mock('../openDailyReportDatabase');
 jest.setTimeout(60_000);
@@ -67,14 +59,6 @@ function dailyWorkflow(request: {
   };
 }
 
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
-}
-
 /** The At a Glance composer and its Daily Report widget button must reach
  * the same report executor once, render one report, and save one revision
  * that reopens from storage. A model-chosen ordinary request stays ordinary. */
@@ -105,37 +89,13 @@ test.each(
   const sent = jest.fn();
   const feature = await createMountedShortcutRoundTrip(
     async database => {
-      const repository = createRecordRepository(database);
-      const now = new Date(Date.now() - 1000).toISOString();
-      if (!(await repository.get('health_observation', reportObservation.id)))
-        await repository.put('health_observation', {
-          ...reportObservation,
-          effectiveAt: now,
-          recordedAt: now,
-          ingestedAt: now,
-        });
+      const repository = await seedReportObservation(database);
       // Generation and the widget's saved read use this same SQLite file.
       jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
       jest
         .mocked(openDailyReportPresentationOwner)
         .mockResolvedValue({ database, current: () => true });
-      const data: AiFeatureLocalData = {
-        ...localData([]).data,
-        repository: {
-          ...localData([]).data.repository,
-          readRecord: repository.get.bind(repository),
-        },
-        manualHistory: createManualHistoryRepository(database),
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-        summaryArtifactDiscovery: async registry =>
-          createSummaryArtifactDiscovery({
-            database,
-            storage: createSymptomSummaryStorage(database),
-            registry,
-            data,
-          }),
-      };
+      const data = reportRoundTripData(database, repository);
       const dependencies = {
         ragRunner,
         externalQueryConsent: { authorize: async () => 'denied' as const },

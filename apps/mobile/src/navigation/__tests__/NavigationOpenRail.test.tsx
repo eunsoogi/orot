@@ -12,8 +12,8 @@ import {
 import {
   openGeometry,
   rotatedGeometry,
-} from '../__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+} from '../testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 /** Exposes only the native presentation contract; this is not native UI proof. */
 function Surface({

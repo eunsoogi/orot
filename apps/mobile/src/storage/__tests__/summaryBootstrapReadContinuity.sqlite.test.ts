@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
 import { agentMemoryDatabaseFacade } from '../agentMemoryDatabaseFacade';
@@ -12,7 +13,7 @@ test('a new Summary adapter on the prepared primary does not retire an enrolled 
   const source = openSqliteTestDatabase(':memory:');
   const owner = guardedNativeDatabase(source.database);
   const facade = agentMemoryDatabaseFacade(owner);
-  await runMigrations(owner);
+  await prepareBorrowedDatabase(owner);
   await completeCanonicalLocalStorageSetup(
     owner,
     createRecordRepository(owner),
@@ -43,7 +44,7 @@ test('owner cache reinstalls a dropped guard before proceeding and normal deleti
   const facade = agentMemoryDatabaseFacade(owner);
   const trigger = 'summary_source_deleted_health_observation';
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     await createSymptomSummaryStorage(owner).prepareRetentionGuards();
     await owner.execute('DROP TRIGGER ' + trigger);
     const hasGuard = async () =>
@@ -94,8 +95,8 @@ test('failed setup is not reused and a different connection needs independent se
   const owner = guardedNativeDatabase(first.database);
   const replacement = guardedNativeDatabase(second.database);
   try {
-    await runMigrations(owner);
-    await runMigrations(replacement);
+    await prepareBorrowedDatabase(owner);
+    await prepareBorrowedDatabase(replacement);
     jest
       .spyOn(first.database, 'transaction')
       .mockRejectedValueOnce(new Error('Synthetic setup submission rejected.'));

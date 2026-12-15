@@ -1,15 +1,14 @@
-import { runMigrations } from '@orot/storage';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import type {
   MultiAgentCheckpointState,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationWorkflowContinuationStore } from '../conversationWorkflowContinuationStore';
 
 export async function conversationWorkflowContinuationFixture() {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedMemoryDatabase();
+
   const requests = createConversationArtifactStorage(connection.database);
   await requests.createSession('session', await requests.currentGeneration());
   await requests.startRequest({

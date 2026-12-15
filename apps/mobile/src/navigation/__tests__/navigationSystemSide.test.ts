@@ -3,8 +3,8 @@ import {
   type NavigationGeometryPayload,
 } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import { resolveNavigationContentFrame } from '../navigationContentFrame';
 
 // Public UIKit observations from beef451 on iOS 27.1, 2026-10-28.

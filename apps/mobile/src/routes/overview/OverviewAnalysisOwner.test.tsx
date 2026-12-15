@@ -1,10 +1,9 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, renderHook } from '@testing-library/react-native';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 import { useOverviewHealthSummaryGeneration } from './useOverviewHealthSummaryGeneration';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('a pending summary admission cannot block or settle a replacement owner', async () => {
   const store = createConversationSessions();
