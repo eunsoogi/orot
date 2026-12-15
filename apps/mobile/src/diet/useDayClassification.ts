@@ -115,6 +115,8 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     if (signal.aborted && controller.current.signal === signal)
       controller.current = new AbortController();
     if (!active()) return;
+    // A provider can resolve after the button requested cancellation; never open review then.
+    if (signal.aborted) return finishInline(cancelledInline);
     const resolved = resolveDayBatchOutcome(batch, isToday);
     if (resolved.kind === 'accessChanged') {
       setData(prev => ({ ...prev, scan: undefined, checked: new Set() }));
@@ -138,7 +140,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     }
     finishInline(resolved.outcome);
   }
-
   const run = (again = false, extend = false) =>
     withJob(
       async job => {
@@ -214,15 +215,17 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     pendingSend.current = null;
     setUi(idleUi);
   };
-
   return {
     run,
     acceptConsent,
     declineConsent,
     openAllResults: () => data.results?.size && setUi(phaseUi('result', true)),
     closeSheet,
-    cancel: () =>
-      ui.phase === 'consent' ? declineConsent() : controller.current.abort(),
+    cancel: () => {
+      if (ui.phase === 'consent') return declineConsent();
+      if (locked.current && !controller.current.signal.aborted)
+        controller.current.abort();
+    },
     imports,
     review: () =>
       data.results &&

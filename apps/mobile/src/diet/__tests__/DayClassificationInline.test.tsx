@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import {
   cloudPreview,
@@ -59,7 +59,11 @@ test('starts inline immediately when already consented and updates percentage in
   await screen.findByText(/^(오늘|이날) 사진 분류 0%$/);
   expect(screen.queryByText('사진 확인하기')).toBeNull();
   const busyButton = screen.getByTestId('diet-day-classification-button');
-  expect(busyButton.props.accessibilityState).toMatchObject({ busy: true });
+  expect(busyButton.props.accessibilityState).toMatchObject({
+    busy: true,
+    disabled: false,
+  });
+  expect(busyButton.props.accessibilityLabel).toBe('사진 분류 취소');
   expect(busyButton.props.accessibilityValue).toEqual({
     min: 0,
     max: 100,
@@ -111,7 +115,7 @@ test('unsupported model reports inline without scanning or opening a modal', asy
   expect(f.actions.push).toHaveBeenCalledWith('settings-provider');
 });
 
-test('inline cancel stops remaining batches and restores the default button', async () => {
+test('the running percentage button cancels queued work and suppresses late review', async () => {
   const f = await present({ granted: true });
   // 15 photos -> 5 batches; bounded concurrency dispatches 4, leaving 1 queued.
   const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);
@@ -123,10 +127,22 @@ test('inline cancel stops remaining batches and restores the default button', as
   f.model.send.mockImplementation(() => pending.promise);
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await screen.findByTestId('diet-day-classification-cancel');
-  await fireEvent.press(screen.getByTestId('diet-day-classification-cancel'));
+  await screen.findByLabelText('사진 분류 취소');
+  await waitFor(() => expect(f.model.send).toHaveBeenCalledTimes(4));
+  const signal = f.model.send.mock.calls[0]?.[0].signal;
+  if (!signal) throw new Error('Expected a cancellable photo batch');
+  const aborted = jest.fn();
+  signal.addEventListener('abort', aborted);
+  expect(screen.queryByTestId('diet-day-classification-cancel')).toBeNull();
+  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('분류를 취소했어요.');
+  expect(aborted).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/^(오늘|이날) 사진 분류$/)).toBeVisible();
+  expect(f.model.send).toHaveBeenCalledTimes(4);
+  await act(async () => {
+    pending.resolve({ status: 'text', text: '["food","food","food"]' });
+  });
+  expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
 });
 

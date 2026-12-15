@@ -7,6 +7,7 @@ export const dietPhotoKo = {
   'diet.day.announcement':
     '사진 분류 중, {percent}% 완료 ({total}장 중 {done}장)',
   'diet.day.auth': '분류 모델 계정을 확인해 주세요.',
+  'diet.day.cancelActive': '사진 분류 취소',
   'diet.day.cancelled': '분류를 취소했어요.',
   'diet.day.candidate': '식사 후보 {number} · {slot}',
   'diet.day.candidates': '후보만 보기',
