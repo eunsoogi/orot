@@ -30,6 +30,7 @@ export async function syncDoseEventChanges(
   replay = false,
   retainedConcepts: readonly string[] = [],
   measureCommit?: MeasureHealthSyncOperation,
+  markUpsertsCommitted?: (pending: boolean) => void,
 ): Promise<MedicationSyncResult['doseEvents']> {
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
@@ -68,6 +69,7 @@ export async function syncDoseEventChanges(
       replay,
       !replay || checkpoint === null,
       measureCommit,
+      markUpsertsCommitted,
     );
     upserted += changes.upserted;
     deleted += changes.deleted;
@@ -91,6 +93,7 @@ async function applyDoseEventPage(
   replay: boolean,
   allowBatchInsert: boolean,
   measureCommit?: MeasureHealthSyncOperation,
+  markUpsertsCommitted?: (pending: boolean) => void,
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
   const candidates = result.addedSamples.map(sample =>
@@ -136,6 +139,7 @@ async function applyDoseEventPage(
     if (advance && (await measureHealthSyncOperation(measureCommit, advance)))
       return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
+  let covered = false;
   await measureHealthSyncOperation(measureCommit, () =>
     commitHealthKitChanges(
       repository,
@@ -171,7 +175,12 @@ async function applyDoseEventPage(
         }
         return deleted;
       },
+      () => {
+        covered = true;
+      },
     ),
   );
+  if (covered) markUpsertsCommitted?.(false);
+  else if (upserted > 0) markUpsertsCommitted?.(true);
   return { upserted, deleted, cursorAdvanced };
 }

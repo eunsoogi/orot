@@ -31,6 +31,7 @@ export async function readSecureOverviewProjection<T>(input: {
   signal: AbortSignal;
   publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
+  retryInitialContention?: boolean;
   onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
   /** Kept for existing callers; a snapshot read never needs a reborrow. */
   reborrow?: OpenOverviewReborrow | undefined;
@@ -46,9 +47,9 @@ export async function readSecureOverviewProjection<T>(input: {
   // The reader opens its own read-only connection and reads inside one read
   // transaction: one committed snapshot. Writers on the shared connection,
   // such as Conversation tool events, neither refuse, delay nor discard it.
-  // Only a replaced owner or cancellation discards; a real open or SQL
-  // failure stays unavailable. Real writes reach the screen through its
-  // committed-change invalidators, not through a display-time recheck.
+  // Only owner changes, cancellation or scoped initial lock contention discard
+  // a read. Other open or SQL failures remain unavailable. Real writes reach
+  // the screen through committed-change invalidators, not a display-time recheck.
   const current = () => !admission.signal.aborted && input.ownerIsCurrent();
   try {
     if (!current()) return 'discarded';
@@ -65,6 +66,8 @@ export async function readSecureOverviewProjection<T>(input: {
               )
           : input.project,
         value => publication.publish(value, traceAttempt),
+        undefined,
+        input.retryInitialContention,
       );
     const outcome = await (input.protectedChart
       ? observeColdOverview('ordinary', 'read', snapshot, result =>

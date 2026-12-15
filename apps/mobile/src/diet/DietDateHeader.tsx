@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   DateSelectionSheet,
@@ -34,18 +34,22 @@ export function DietDateHeader({
   const heading = formatDayHeading(date);
   const marked = new Set(datesWithMeals);
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const viewport = useRef(0);
-  // When the strip scrolls, keep the chosen day in view.
-  const revealSelected = (contentWidth: number) => {
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+  // Native may report either size first. Use both current sizes and the current date.
+  useEffect(() => {
+    if (viewportWidth <= 0 || contentWidth <= 0) return;
     const days = weekOf(date);
-    const cell = contentWidth / days.length;
-    const offset = days.indexOf(date) * cell - (viewport.current - cell) / 2;
-    const end = Math.max(0, contentWidth - viewport.current);
+    const index = days.indexOf(date);
+    if (index < 0) return;
+    const stride = (contentWidth + appSpacing.xs) / days.length;
+    const center = (index + 0.5) * stride - appSpacing.xs / 2;
+    const end = Math.max(0, contentWidth - viewportWidth);
     strip.current?.scrollTo({
-      x: Math.max(0, Math.min(end, offset)),
+      x: Math.max(0, Math.min(end, center - viewportWidth / 2)),
       animated: false,
     });
-  };
+  }, [date, viewportWidth, contentWidth]);
   return (
     <View style={styles.container} testID="diet-date-header">
       <View style={styles.row}>
@@ -101,10 +105,8 @@ export function DietDateHeader({
       <ScrollView
         contentContainerStyle={styles.week}
         horizontal
-        onContentSizeChange={revealSelected}
-        onLayout={event => {
-          viewport.current = event.nativeEvent.layout.width;
-        }}
+        onContentSizeChange={setContentWidth}
+        onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}
         ref={strip}
         showsHorizontalScrollIndicator={false}
         testID="diet-week-strip"

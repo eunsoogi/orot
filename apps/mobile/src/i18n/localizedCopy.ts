@@ -26,6 +26,7 @@ import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
 import { dietPhotoKo } from './dietPhotoKo';
 import { dietKo } from './dietKo';
+import { dietOnDeviceKo } from './dietOnDeviceKo';
 import { dietNutritionKo } from './dietNutritionKo';
 
 /** Incremental UI-copy migrations share one catalog entry point. */
@@ -66,5 +67,6 @@ export const localizedCopyKo = {
   'settings.processWitness.bridgeMissing': 'JS 연결 확인 안 됨',
   ...dietPhotoKo,
   ...dietKo,
+  ...dietOnDeviceKo,
   ...overviewWidgetStatesKo,
 } as const;

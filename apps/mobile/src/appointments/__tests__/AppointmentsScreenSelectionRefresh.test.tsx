@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import AppointmentsScreen from '../AppointmentsScreen';
+import { withAppointmentChangeEvents } from '../appointmentChangeEvents';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 
@@ -37,31 +38,36 @@ beforeEach(() => {
 
 afterEach(() => jest.useRealTimers());
 
-test('keeps the selected list row during refresh and offers retry on failure', async () => {
+test('keeps a settled row on ordinary Back; a real commit can surface read failure and retry', async () => {
   const visit = appointment('retained', now + 60_000);
   const store = createAppointmentStore([visit]);
+  const repository = withAppointmentChangeEvents(store.repository);
   let fail!: (error: Error) => void;
   const pending = new Promise<Appointment[]>((_, reject) => {
     fail = reject;
   });
   store.list.mockResolvedValueOnce([visit]).mockReturnValueOnce(pending);
   const rendered = await render(
-    <AppointmentsScreen active repository={store.repository} />,
+    <AppointmentsScreen active repository={repository} />,
   );
   await screen.findByTestId('appointment-select-retained');
   await rendered.rerender(
-    <AppointmentsScreen active={false} repository={store.repository} />,
+    <AppointmentsScreen active={false} repository={repository} />,
   );
   await rendered.rerender(
-    <AppointmentsScreen active repository={store.repository} />,
+    <AppointmentsScreen active repository={repository} />,
   );
-  expect(screen.getByTestId('appointments-loading')).toBeTruthy();
+  expect(store.list).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('appointments-loading')).toBeNull();
   expect(
     screen.getByTestId('appointment-select-retained').props.accessibilityState
       .selected,
   ).toBe(true);
+  await act(async () => {
+    await repository.update(visit.id, { clinicLabel: 'Updated' });
+  });
+  expect(screen.getByTestId('appointments-loading')).toBeTruthy();
   await act(async () => fail(new Error('temporary read failure')));
-  expect(screen.getByTestId('appointment-select-retained')).toBeTruthy();
   expect(screen.queryByTestId('appointments-empty')).toBeNull();
   await fireEvent.press(screen.getByTestId('appointments-retry'));
   expect(store.list).toHaveBeenCalledTimes(3);
@@ -70,6 +76,7 @@ test('keeps the selected list row during refresh and offers retry on failure', a
 test('ignores a pending list after a local data clear', async () => {
   const visit = appointment('deleted', now + 60_000);
   const store = createAppointmentStore([visit]);
+  const repository = withAppointmentChangeEvents(store.repository);
   let resolveOld!: (rows: Appointment[]) => void;
   const pending = new Promise<Appointment[]>(resolve => {
     resolveOld = resolve;
@@ -78,16 +85,11 @@ test('ignores a pending list after a local data clear', async () => {
     .mockResolvedValueOnce([visit])
     .mockReturnValueOnce(pending)
     .mockResolvedValueOnce([]);
-  const route = await render(
-    <AppointmentsScreen active repository={store.repository} />,
-  );
+  await render(<AppointmentsScreen active repository={repository} />);
   await screen.findByTestId('appointment-select-deleted');
-  await route.rerender(
-    <AppointmentsScreen active={false} repository={store.repository} />,
-  );
-  await route.rerender(
-    <AppointmentsScreen active repository={store.repository} />,
-  );
+  await act(async () => {
+    await repository.update(visit.id, { clinicLabel: 'Pending' });
+  });
   expect(screen.getByTestId('appointments-loading')).toBeTruthy();
   await act(async () => notifyLocalDataCleared());
   await screen.findByTestId('appointments-empty');
@@ -96,47 +98,54 @@ test('ignores a pending list after a local data clear', async () => {
   expect(screen.getByTestId('appointments-empty')).toBeTruthy();
 });
 
-test('keeps a manual history choice on re-entry and defaults after its removal', async () => {
+test('keeps the manual history choice on re-entry; only a true hidden commit changes the list', async () => {
   let appointments = [
     appointment('history', now - 60_000, 'cancelled'),
     appointment('next', now + 60_000),
     appointment('later', now + 2 * 60_000),
   ];
   const store = createAppointmentStore(appointments);
+  const repository = withAppointmentChangeEvents(store.repository);
   store.list.mockImplementation(async () => [...appointments]);
   const rendered = await render(
-    <AppointmentsScreen active={false} repository={store.repository} />,
+    <AppointmentsScreen active={false} repository={repository} />,
   );
   expect(store.repository.list).not.toHaveBeenCalled();
-
   await rendered.rerender(
-    <AppointmentsScreen active repository={store.repository} />,
+    <AppointmentsScreen active repository={repository} />,
   );
   const history = await screen.findByTestId('appointment-select-history');
   await fireEvent.press(history);
   expect(history.props.accessibilityState.selected).toBe(true);
-  expect(screen.getByTestId('appointment-next-visit-next')).toBeTruthy();
-
   await rendered.rerender(
-    <AppointmentsScreen active={false} repository={store.repository} />,
+    <AppointmentsScreen active={false} repository={repository} />,
   );
   await rendered.rerender(
-    <AppointmentsScreen active repository={store.repository} />,
+    <AppointmentsScreen active repository={repository} />,
   );
-  await waitFor(() => expect(store.repository.list).toHaveBeenCalledTimes(2));
+  expect(store.repository.list).toHaveBeenCalledTimes(1);
   expect(
     screen.getByTestId('appointment-select-history').props.accessibilityState
       .selected,
   ).toBe(true);
-
+  await rendered.rerender(
+    <AppointmentsScreen active={false} repository={repository} />,
+  );
   appointments = appointments.filter(item => item.id !== 'history');
-  await rendered.rerender(
-    <AppointmentsScreen active={false} repository={store.repository} />,
+  await act(async () => {
+    await repository.update('next', { clinicLabel: 'Changed' });
+  });
+  const foreign = withAppointmentChangeEvents(
+    createAppointmentStore(appointments).repository,
   );
+  await act(async () => {
+    await foreign.update('next', { clinicLabel: 'Foreign owner' });
+  });
+  expect(store.repository.list).toHaveBeenCalledTimes(1);
   await rendered.rerender(
-    <AppointmentsScreen active repository={store.repository} />,
+    <AppointmentsScreen active repository={repository} />,
   );
-  await waitFor(() => expect(store.repository.list).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(store.repository.list).toHaveBeenCalledTimes(2));
   expect(screen.queryByTestId('appointment-select-history')).toBeNull();
   expect(
     screen.getByTestId('appointment-select-next').props.accessibilityState

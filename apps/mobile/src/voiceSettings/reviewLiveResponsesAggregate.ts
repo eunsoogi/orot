@@ -20,7 +20,7 @@ const receipts = new WeakMap<
   { signal: AbortSignal; current: () => boolean; commonTools: boolean }
 >();
 
-/** Both Settings entry points must show exactly this v2 operation and result
+/** The paired Settings save must show exactly this operation and result
  * boundary. No prior model approval can manufacture this one-use receipt. */
 export async function reviewLiveResponsesAggregate(input: {
   backend: LiveResponsesBackend;

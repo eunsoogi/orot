@@ -49,7 +49,12 @@ export function DietMenuAnalysisProgress({
   );
   const several = total > 1;
   const current = Math.min(finished + 1, total);
-  const sending = t('diet.analysis.sending', { provider: input.providerName });
+  // Photos of an on-device route never leave this iPhone, so nothing reads as a send.
+  const onDevice = input.destination === 'on-device';
+  const sending = t(
+    onDevice ? 'diet.analysis.analyzingOnDevice' : 'diet.analysis.sending',
+    { provider: input.providerName },
+  );
   useAnnouncement(
     several ? t('diet.analysis.counter', { total, current }) : sending,
   );
@@ -57,8 +62,8 @@ export function DietMenuAnalysisProgress({
     <View style={styles.content} testID="diet-analysis-progress">
       <ScrollView contentContainerStyle={styles.scroll}>
         <SelectedModelControl
-          label={`${t('diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
-          local={false}
+          label={`${t(onDevice ? 'diet.analysis.recipientLabelOnDevice' : 'diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
+          local={onDevice}
           name={t('diet.analysis.recipient', {
             provider: input.providerName,
             model: input.modelName,
@@ -103,8 +108,18 @@ export function DietMenuAnalysisProgress({
           {photoCount ? (
             <Text style={styles.photos} testID="diet-analysis-photos">
               {photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
-                ? t('diet.analysis.photosFirstThree', { count: photoCount })
-                : t('diet.analysis.photosSending', { count: photoCount })}
+                ? t(
+                    onDevice
+                      ? 'diet.analysis.photosFirstThreeOnDevice'
+                      : 'diet.analysis.photosFirstThree',
+                    { count: photoCount },
+                  )
+                : t(
+                    onDevice
+                      ? 'diet.analysis.photosAnalyzingOnDevice'
+                      : 'diet.analysis.photosSending',
+                    { count: photoCount },
+                  )}
             </Text>
           ) : null}
         </View>

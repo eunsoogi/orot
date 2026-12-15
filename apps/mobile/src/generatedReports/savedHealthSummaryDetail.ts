@@ -1,42 +1,12 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
-import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
+import { projectSavedSymptomSummaryAnalysis } from '../diseaseHypotheses/savedSummaries';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { readStandaloneSavedHealthSummary } from '../storage/standaloneSavedHealthSummary';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
 import { standaloneSummarySourceLinks } from './standaloneSummarySources';
 import type { GeneratedReportRow } from './types';
-
-/** The saved analysis as committed, with its sources offered as saved links. */
-function savedAnalysis(saved: SavedSymptomSummary): DiseaseHypothesisAnalysis {
-  const { analysis } = saved;
-  return {
-    presentation: 'symptom_summary',
-    ...(analysis.omittedUnsupportedContent === true
-      ? { omittedUnsupportedContent: true }
-      : {}),
-    ...(analysis.incompleteEvidence === true
-      ? { incompleteEvidence: true }
-      : {}),
-    hypotheses: analysis.hypotheses.map(section => ({
-      title: section.title,
-      summary: section.summary,
-      missingData: section.missingData,
-      uncertainty: section.uncertainty,
-      // Stored references as saved: counted, never restored or re-read.
-      supportingEvidence: section.supportingEvidence,
-      contraryEvidence: section.contraryEvidence,
-    })),
-    savedSummary: {
-      status: 'saved',
-      id: saved.id,
-      createdAt: saved.createdAt,
-      modelName: saved.modelName,
-    },
-  };
-}
 
 /** A saved report is shown exactly as it was saved: its sources were checked
  * then, and deletions remove it on write. No source is read or rechecked
@@ -67,7 +37,11 @@ export async function readSavedHealthSummaryDetail(
   if (original.sourceRevision && !(await confirm())) return null;
   if (signal.aborted) return null;
   const { analysis } = original.saved;
-  const detail = projectGeneratedSummaryDetail(savedAnalysis(original.saved));
+  const detail = projectGeneratedSummaryDetail(
+    projectSavedSymptomSummaryAnalysis(original.saved, {
+      includeEvidence: true,
+    }),
+  );
   const warning = [
     detail.warning,
     analysis.omittedUnsupportedContent

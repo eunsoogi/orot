@@ -12,11 +12,8 @@ import {
   planMealMenuRecognitionPhotos,
   type MealMenuRecognitionPhotoSource,
 } from './mealMenuRecognitionPhotos';
-import { sendUntilAborted } from './mealMenuRecognitionSend';
-import {
-  MEAL_MENU_RECOGNITION_PROMPT,
-  parseMealMenuRecognitionReply,
-} from './mealMenuRecognitionResponse';
+import { analyzeMealPhotos } from './mealMenuRecognitionSend';
+import { parseMealMenuRecognitionReply } from './mealMenuRecognitionResponse';
 import type {
   MealMenuRecognitionFailure,
   MealMenuRecognitionStore,
@@ -112,34 +109,19 @@ async function recognizeMeal(
     timedOut = true;
     attempt.abort();
   }, run.timeoutMs);
-  let jpegs: readonly string[] | null = null;
+  // Assigned by the prepare step; widened so TypeScript keeps the closure write.
+  let jpegs = null as readonly string[] | null;
   let reply: ConversationPhotoReply | 'not_consented';
   try {
-    jpegs = boundRecognitionPhotos(
-      await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
+    reply = await analyzeMealPhotos(
+      input,
+      run,
+      attempt.signal,
+      async () =>
+        (jpegs = boundRecognitionPhotos(
+          await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
+        )),
     );
-    if (attempt.signal.aborted || !run.live()) reply = { status: 'cancelled' };
-    else if (!jpegs) reply = { status: 'failed', reason: 'unavailable' };
-    // Recheck consent after preparing photos and before starting the send.
-    else if (
-      !run.consentValid() ||
-      !(await input.consent.has(recognitionTarget(input.photoInput))) ||
-      !run.consentValid()
-    )
-      reply = 'not_consented';
-    else if (!run.live()) reply = { status: 'cancelled' };
-    else
-      reply = await sendUntilAborted(
-        () =>
-          input.photoInput.send({
-            jpegBase64s: jpegs!,
-            prompt: MEAL_MENU_RECOGNITION_PROMPT,
-            signal: attempt.signal,
-            // The provider samples this again immediately before the native bridge.
-            isCurrent: () => input.isCurrent() && run.consentValid(),
-          }),
-        attempt.signal,
-      );
   } finally {
     clearTimeout(timer);
     input.signal.removeEventListener('abort', follow);

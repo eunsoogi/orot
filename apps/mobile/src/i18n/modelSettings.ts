@@ -56,6 +56,8 @@ export const modelSettingsKo = {
   'modelSettings.liveToolsSearchConsent':
     '음성 대화는 지금처럼 쓸 수 있어요. 통화 중 검색 결과도 쓰려면 보내는 정보를 확인하고 동의해 주세요.',
   'modelSettings.liveToolsReviewAction': '보내는 정보 확인',
+  'modelSettings.liveToolsReviewRefreshRequired':
+    '모델을 새로고침한 뒤 보내는 정보를 확인할 수 있어요.',
   'modelSettings.liveToolsReviewHint':
     '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
   'modelSettings.liveResponsesDisableHint':
@@ -111,7 +113,7 @@ export const modelSettingsKo = {
   'modelSettings.liveVoiceLanguageHindi': '힌디어',
   'modelSettings.liveVoiceLanguageJapanese': '일본어',
   'modelSettings.consentContinuing':
-    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅마다 다시 묻지 않습니다. 모델 설정에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
+    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅이나 통화마다 다시 묻지 않습니다. 모델 설정에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
 
   'modelSettings.decisionsUnavailable':
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',

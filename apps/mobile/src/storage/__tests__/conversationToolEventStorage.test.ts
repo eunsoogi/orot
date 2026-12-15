@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -184,5 +185,66 @@ test('a late tool callback cannot recreate events for a deleted conversation tur
     expect(await storage.readToolTurns(input.sessionId)).toEqual([]);
   } finally {
     connection.close();
+  }
+});
+
+// A rejected entry must not reach schema setup or expose the offending value.
+test('reports only the first rejected tool write field before setup', async () => {
+  const { database, close } = openSqliteTestDatabase(':memory:');
+  const prior = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
+  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  try {
+    const storage = createConversationArtifactStorage(database);
+    const invalid = 'x'.repeat(201);
+    const source = {
+      sourceKind: 'external_medical' as const,
+      sourceId: 'source',
+      evidenceId: 'evidence',
+      sourceRevision: '1',
+      evidenceRevision: '2',
+    };
+    const cases = [
+      ['projection', { event: { ...event, callId: invalid } }],
+      ['message_id', { messageId: invalid }],
+      ['created_at', { createdAt: '2026-11-06T00:00:00Z' }],
+      ...Object.entries({
+        sourceKind: 'source_kind',
+        sourceId: 'source_id',
+        sourceRevision: 'source_revision',
+        evidenceId: 'evidence_id',
+        evidenceRevision: 'evidence_revision',
+      }).map(
+        ([key, phase]) =>
+          [
+            phase,
+            { event: { ...event, sources: [{ ...source, [key]: invalid }] } },
+          ] as const,
+      ),
+    ] as const;
+    for (const [phase, patch] of cases) {
+      report.mockClear();
+      await expect(
+        storage.appendToolEvent({ ...input, event, ...patch }),
+      ).rejects.toThrow('Invalid conversation tool identity.');
+      expect(report.mock.calls).toEqual([
+        ['storage', 'tool_event_write_' + phase, 'failed'],
+      ]);
+    }
+    report.mockImplementationOnce(() => {
+      throw new Error('Diagnostic sink unavailable');
+    });
+    await expect(
+      storage.appendToolEvent({ ...input, event, messageId: invalid }),
+    ).rejects.toThrow('Invalid conversation tool identity.');
+    NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+    report.mockClear();
+    await expect(
+      storage.appendToolEvent({ ...input, event, messageId: invalid }),
+    ).rejects.toThrow('Invalid conversation tool identity.');
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    NativeModules.OrotProviderDiagnostics = prior;
+    close();
   }
 });

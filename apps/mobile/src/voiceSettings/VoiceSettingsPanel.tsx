@@ -12,8 +12,7 @@ import {
 import { liveModel } from './liveVoicePreferences';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from './voiceSettingsStore';
-import { voiceModels } from './voiceModels';
-import { VoiceModelOption } from './VoiceModelOption';
+import { VoiceModelChoices } from './VoiceModelChoices';
 import { VoiceModelGroups } from './VoiceModelGroups';
 import { OpenAiVoiceToolOptions } from './OpenAiVoiceToolOptions';
 import { OpenAiVoicePairForm } from './OpenAiVoicePairForm';
@@ -58,6 +57,10 @@ export function VoiceSettingsPanel({
     draft: LiveVoicePreferencesDraft | null;
   }>();
   const [speechRevision, setSpeechRevision] = useState<number>();
+  const [completedReview, setCompletedReview] = useState<{
+    revision: number;
+    backend: LiveResponsesBackend;
+  }>();
   const revision = catalog.revision;
   const knownPair =
     catalog.ids.includes(liveModel) && catalog.toolIds.length > 0;
@@ -71,6 +74,7 @@ export function VoiceSettingsPanel({
     mode === savedMode && tool?.revision === revision
       ? tool?.restored
       : undefined,
+    revision,
   );
   // A partial cache can omit either saved model. Add the proven pair to the
   // read-only view while fresh selection and Save still use the catalog alone.
@@ -119,7 +123,14 @@ export function VoiceSettingsPanel({
       preferences?.revision === revision
         ? preferences.draft?.preferences
         : undefined,
-    onSaved: value => selection.markPairSaved(value.speechModel),
+    onStarted: selection.clearSaveMessage,
+    onSaved: value => {
+      selection.markPairSaved(value.speechModel);
+      setCompletedReview({
+        revision: value.accountRevision,
+        backend: value.backendModel,
+      });
+    },
     onUnavailable: selection.markPairUnavailable,
   });
   const saveDisabled =
@@ -138,40 +149,26 @@ export function VoiceSettingsPanel({
     busy: busy || pairedSave.busy,
     onPress: requestSave,
   });
-  const choices = (connection: 'local' | 'openai-api') =>
-    voiceModels
-      .filter(
-        item =>
-          item.mode === connection &&
-          (item.mode === 'local' ||
-            catalog.ids.includes(item.id) ||
-            (preview && item.id === liveModel)),
-      )
-      .map(item => (
-        <VoiceModelOption
-          key={item.id}
-          item={item}
-          selected={
-            model === item.id &&
-            (item.mode === 'local' || speechRevision === revision)
-          }
-          disabled={
-            busy ||
-            pairedSave.busy ||
-            failedLoad ||
-            (item.mode === 'openai-api' && !apiSelectable)
-          }
-          onPress={() => {
-            if (item.mode === 'openai-api' && revision !== null)
-              setSpeechRevision(revision);
-            else if (item.mode === 'local') {
-              setSpeechRevision(undefined);
-              setTool(undefined);
-            }
-            selection.choose(item.mode, item.id);
-          }}
-        />
-      ));
+  const choices = (connection: 'local' | 'openai-api') => (
+    <VoiceModelChoices
+      mode={connection}
+      catalogIds={catalog.ids}
+      showSavedLive={preview !== undefined}
+      model={model}
+      speechSelected={speechRevision === revision}
+      busy={busy || pairedSave.busy || failedLoad}
+      apiSelectable={apiSelectable}
+      onChoose={(nextMode, id) => {
+        if (nextMode === 'openai-api' && revision !== null)
+          setSpeechRevision(revision);
+        else if (nextMode === 'local') {
+          setSpeechRevision(undefined);
+          setTool(undefined);
+        }
+        selection.choose(nextMode, id);
+      }}
+    />
+  );
   const apiOptions = (
     <OpenAiVoicePairForm
       visible={
@@ -193,6 +190,8 @@ export function VoiceSettingsPanel({
             status={
               <LiveToolsConsentStatus
                 revision={revision}
+                completedReview={completedReview}
+                unavailableOffline={!catalog.fresh}
                 reviewDisabled={saveDisabled}
                 onReview={requestSave}
               />

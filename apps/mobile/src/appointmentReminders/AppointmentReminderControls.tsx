@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { ReactNode } from 'react';
 import type { Appointment } from '@orot/storage';
@@ -13,6 +13,7 @@ import { beginReminderAction } from './reminderActionObservation';
 import {
   AppointmentReminderActionCell as ActionCell,
   AppointmentReminderActionRow as ActionRow,
+  useMeasuredReminderWidth,
 } from './AppointmentReminderActionRow';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -67,7 +68,7 @@ function Controls({
 }) {
   const coordinator = runtime.coordinator;
   const { fontScale } = useWindowDimensions();
-  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const { measuredWidth, onLayout } = useMeasuredReminderWidth();
   const state = useSyncExternalStore(
     coordinator.subscribe,
     coordinator.getSnapshot,
@@ -94,15 +95,7 @@ function Controls({
   return (
     <View
       // The detail panel can be narrower than the window; size this control from its own parent.
-      onLayout={({ nativeEvent: { layout } }) => {
-        const nextWidth = layout.width;
-        if (!Number.isFinite(nextWidth) || nextWidth <= 0) return;
-        setMeasuredWidth(previous =>
-          previous !== null && Math.abs(previous - nextWidth) < 0.5
-            ? previous
-            : nextWidth,
-        );
-      }}
+      onLayout={onLayout}
       style={[styles.container, horizontal && styles.horizontal]}
       testID="appointment-reminder-controls"
     >

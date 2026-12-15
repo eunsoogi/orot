@@ -110,4 +110,5 @@ export type LongEncounterOwner = {
   readonly lease: EncounterOperation;
   readonly reviewIsCurrent?: () => boolean;
   appleCurrent?: () => boolean;
+  appleProtectionCurrent?: () => boolean;
 };

@@ -1,4 +1,6 @@
 // Legacy-only harness preserves safety/storage regression coverage after UI retirement.
+// Intentional duplicate: Preserves the retired treatment task panel harness for storage and safety regression tests.
+/* jscpd:ignore-start */
 import { Fragment } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationEntryContext } from '../../aiFeatures/integration/conversationIntent';
@@ -218,3 +220,4 @@ export function ConversationStoredTaskCards({
     </>
   );
 }
+/* jscpd:ignore-end */

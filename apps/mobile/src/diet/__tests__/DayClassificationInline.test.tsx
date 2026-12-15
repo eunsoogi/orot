@@ -113,21 +113,21 @@ test('unsupported model reports inline without scanning or opening a modal', asy
 
 test('inline cancel stops remaining batches and restores the default button', async () => {
   const f = await present({ granted: true });
-  jest
-    .mocked(f.native.dayPhotos)
-    .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c', 'd'] });
+  // 15 photos -> 5 batches; bounded concurrency dispatches 4, leaving 1 queued.
+  const ids = Array.from({ length: 15 }, (_, index) => `p${index}`);
+  jest.mocked(f.native.dayPhotos).mockResolvedValue({ access: 'full', ids });
   f.native.dayPhoto = jest.fn(async (id: string) =>
     cloudPreview(id),
   ) as unknown as typeof f.native.dayPhoto;
-  const first = deferred<{ status: 'text'; text: string }>();
-  f.model.send.mockImplementationOnce(() => first.promise);
+  const pending = deferred<{ status: 'text'; text: string }>();
+  f.model.send.mockImplementation(() => pending.promise);
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByTestId('diet-day-classification-cancel');
   await fireEvent.press(screen.getByTestId('diet-day-classification-cancel'));
   await screen.findByText('분류를 취소했어요.');
   expect(screen.getByText(/^(오늘|이날) 사진 분류$/)).toBeVisible();
-  expect(f.model.send).toHaveBeenCalledTimes(1);
+  expect(f.model.send).toHaveBeenCalledTimes(4);
 });
 
 test('zero food candidates stay inline with manual pick and optional view all', async () => {

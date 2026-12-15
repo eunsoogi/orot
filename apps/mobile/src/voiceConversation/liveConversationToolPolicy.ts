@@ -2,11 +2,16 @@ import { appDataReads } from '../conversationTools/appDataReads';
 /** Why a canonical Conversation tool is not yet registered on a Live call.
  * Each reason names the missing owner, not a weaker Voice variant. */
 export type LiveToolExclusion =
-  /** The tool exists only after a typed-composer prerequisite (the recording
-   * selector or typed heart-rate confirmation) that a Live call lacks. */
+  /** The tool requires a typed-composer prerequisite (recording selector,
+   * typed heart-rate confirmation, or current-turn sidecar sentence index)
+   * that a Live call lacks. */
   | 'composer-prerequisite'
-  /** A terminal local write needs a finalized Live request receipt and the
-   * existing terminal confirmation. */
+  /** The tool requires an Apple on-device or ChatGPT plan owner plus
+   * typed-composer prerequisites that remote Live Responses calls lack. */
+  | 'provider-or-composer-prerequisite'
+  /** A terminal local write needs an app-finalized Live user request receipt
+   * and an active Conversation request owner; native registration stays off
+   * until a verified finalized input source exists. */
   | 'write-action-pending';
 
 /** Registered on a common-tools-v5 call only while the Conversation tab's
@@ -42,14 +47,16 @@ export const liveConversationToolPolicy = Object.freeze({
   'local-typed-heart-rate': read('composer-prerequisite'),
   'public-web-search': read('registered-with-search-consent'),
   'europe-pmc-publication-search': read('registered-with-search-consent'),
-  'save-ordinary-conversation-memory': action('write-action-pending'),
+  'save-ordinary-conversation-memory': action('composer-prerequisite'),
   'save-past-health-history': action('write-action-pending'),
-  'remember-prior-user-statement': action('write-action-pending'),
-  'remember-current-user-statement': action('write-action-pending'),
-  'remember-conversation-answer': action('write-action-pending'),
-  'remember-daily-report': action('write-action-pending'),
-  'remember-possibilities-report': action('write-action-pending'),
-  'remember-health-summary': action('write-action-pending'),
+  'remember-prior-user-statement': action('provider-or-composer-prerequisite'),
+  'remember-current-user-statement': action(
+    'provider-or-composer-prerequisite',
+  ),
+  'remember-conversation-answer': action('provider-or-composer-prerequisite'),
+  'remember-daily-report': action('provider-or-composer-prerequisite'),
+  'remember-possibilities-report': action('provider-or-composer-prerequisite'),
+  'remember-health-summary': action('provider-or-composer-prerequisite'),
 } satisfies Record<string, Policy>);
 
 export type LiveConversationToolId = keyof typeof liveConversationToolPolicy;

@@ -42,11 +42,11 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
-for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtection MealPhotoStampStore MealPhotoStamper \
+for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
   MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -166,5 +166,6 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
   "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
   "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
+  "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"

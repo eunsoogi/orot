@@ -32,6 +32,8 @@ enum MealPhotoProcessor {
     static let maxSourceBytes = 20 * 1024 * 1024
     static let displayLongestEdge = 2048
     static let thumbnailLongestEdge = 512
+    /// Bounded worker cap for day-photo classification preview preparation.
+    static let dayPreviewConcurrency = 4
     private static let maxSourcePixels = 80_000_000
     private static let acceptedTypes: Set<String> = [
         UTType.jpeg.identifier, UTType.png.identifier, UTType.heic.identifier, UTType.heif.identifier,
@@ -60,6 +62,42 @@ enum MealPhotoProcessor {
     static func classificationThumbnail(_ original: Data) throws -> Data {
         let (source, _) = try checkedSource(original)
         return try render(source, longestEdge: thumbnailLongestEdge, quality: 0.8).data
+    }
+
+    /// Runs preview transforms with bounded concurrency, preserving input order and
+    /// stopping before taking new items once `isCancelled()` returns true.
+    static func prepareBounded<Input, Output>(
+        _ items: [Input],
+        maxConcurrency: Int = dayPreviewConcurrency,
+        isCancelled: @escaping () -> Bool = { false },
+        transform: @escaping (Input) -> Output?,
+    ) -> [Output] {
+        guard !items.isEmpty, !isCancelled() else { return [] }
+        let workerCount = max(1, min(maxConcurrency, items.count))
+        let lock = NSLock()
+        var nextIndex = 0
+        var outputs = [Output?](repeating: nil, count: items.count)
+        DispatchQueue.concurrentPerform(iterations: workerCount) { _ in
+            while true {
+                if isCancelled() {
+                    return
+                }
+                lock.lock()
+                let index = nextIndex
+                if index >= items.count {
+                    lock.unlock()
+                    return
+                }
+                nextIndex += 1
+                lock.unlock()
+                if let result = transform(items[index]) {
+                    lock.lock()
+                    outputs[index] = result
+                    lock.unlock()
+                }
+            }
+        }
+        return isCancelled() ? [] : outputs.compactMap(\.self)
     }
 
     static func process(_ original: Data) throws -> MealPhotoProcessingResult {
