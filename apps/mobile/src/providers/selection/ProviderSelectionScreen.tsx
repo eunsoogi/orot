@@ -202,7 +202,7 @@ export default function ProviderSelectionScreen({
             <ProviderSelectionFooter
               showSummary={presentation !== 'settings-provider'}
               inlineConsent={!unifiedReview}
-              searchChoices={unifiedReview ? undefined : search.choices}
+              searchChoices={search.choices}
               searchReviewStatus={search.status}
               onSearchChoices={search.change}
               message={selectionMessage}

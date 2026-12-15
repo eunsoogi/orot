@@ -35,6 +35,7 @@ export async function saveModelSettingsConsent(input: {
   slot: SettingsConsentSlot;
   search?: SettingsSearchChoices;
   reviewedPhotoOption?: DirectPhotoOption;
+  reviewedMealRecords?: true;
   selection: ProviderSelection;
   recipient: string;
   remote: boolean;
@@ -125,6 +126,10 @@ export async function saveModelSettingsConsent(input: {
         slot,
         input.selection.providerId,
         photoApproved,
+        input.reviewedMealRecords === true &&
+          input.remote &&
+          input.recipient ===
+            settingsConsentRecipient(input.selection.providerId),
       ),
     }),
     additionalGrants: generation =>

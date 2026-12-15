@@ -1,4 +1,9 @@
 import { alreadyApprovedModelSettings } from '../alreadyApprovedModelSettings';
+import { readMealRecordGrant } from '../mealRecordGrant';
+import {
+  mealRecordPermissionFor,
+  mealRecordPermissions,
+} from '../conversationSettingsPermissions';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import {
   settingsPermissionsForFeature,
@@ -110,4 +115,81 @@ test('search domains selected and deselected both compare exact independent rows
   await expect(
     alreadyApprovedModelSettings({ ...f.input, search }),
   ).resolves.toBe(false);
+});
+
+test('only the exact optional meal rows on the current model owner are reusable', async () => {
+  const f = fixture('conversation');
+  const read = () =>
+    readMealRecordGrant(f.input.services, identity, f.input.signal);
+  const meals = { ...f.input, mealRecords: true };
+  expect((await read())?.permissions).toEqual([]);
+  expect(await alreadyApprovedModelSettings(f.input)).toBe(true);
+  expect(await alreadyApprovedModelSettings(meals)).toBe(false);
+  const approved = {
+    ...f.grant,
+    permissions: settingsPermissionsForFeature(
+      'conversation',
+      identity.providerId,
+      false,
+      true,
+    ),
+  };
+  f.byDomain.set('model', approved);
+  const live = await read();
+  expect(live?.permissions).toEqual(mealRecordPermissions);
+  expect(live?.isCurrent()).toBe(true);
+  expect(await alreadyApprovedModelSettings(meals)).toBe(true);
+  expect(await alreadyApprovedModelSettings(f.input)).toBe(false);
+  const first = mealRecordPermissions[0]!;
+  f.byDomain.set('model', { ...approved, permissions: [first] });
+  expect((await read())?.permissions).toEqual([first]);
+  expect(await alreadyApprovedModelSettings(meals)).toBe(false);
+  for (const dataCategories of [
+    ['meal_records'],
+    [...first.dataCategories, 'photo_ocr'],
+  ]) {
+    f.byDomain.set('model', {
+      ...approved,
+      permissions: [{ ...first, dataCategories }],
+    });
+    expect(await read()).toBeNull();
+  }
+  f.byDomain.set('model', approved);
+  f.swap();
+  expect(await read()).toBeNull();
+  f.revoke();
+  expect(live?.isCurrent()).toBe(false);
+});
+
+test('only the two Daily and two Visit base policies can add meal text', () => {
+  const original = settingsPermissionsForFeature(
+    'conversation',
+    identity.providerId,
+  );
+  const planned = original.flatMap(row => {
+    const option = mealRecordPermissionFor(row);
+    if (!['daily_report', 'visit_questions'].includes(row.purpose)) {
+      expect(option).toBeUndefined();
+      return [];
+    }
+    expect(option?.dataCategories).toEqual([
+      ...row.dataCategories,
+      'meal_records',
+    ]);
+    expect(option?.sourceKinds).toEqual(row.sourceKinds);
+    expect(option?.dataCategories).not.toContain('photo_ocr');
+    expect(
+      mealRecordPermissionFor({ ...row, dataCategories: ['photo_ocr'] }),
+    ).toBeUndefined();
+    expect(
+      mealRecordPermissionFor({ ...row, policyVersion: 'future' }),
+    ).toBeUndefined();
+    return [option?.purpose];
+  });
+  expect(planned.sort()).toEqual([
+    'daily_report',
+    'daily_report',
+    'visit_questions',
+    'visit_questions',
+  ]);
 });

@@ -203,6 +203,7 @@ export async function performDirectPhotoSend(input: {
             admitted,
             grant.retainAuthoredCaption === true &&
               !images.some(image => prompt.includes(image)),
+            images.length,
           )
           .catch(() => false));
       if (!admitted()) return controller.abort();

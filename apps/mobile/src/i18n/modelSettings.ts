@@ -28,6 +28,8 @@ export const modelSettingsKo = {
     '대화 모델 및 외부 검색 동의',
   'modelSettings.consentMedicalTitle': '의학 문헌 검색 동의',
   'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
+  'modelSettings.consentMealRecords':
+    '일일 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요. 식단 사진과 대화에 첨부한 사진은 이 용도로 보내지 않아요.',
   'modelSettings.consentConversationData':
     '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 원본 사진은 전송하지 않습니다.',
   'modelSettings.consentCalendarData':

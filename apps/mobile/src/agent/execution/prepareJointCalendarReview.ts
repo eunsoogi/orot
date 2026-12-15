@@ -30,7 +30,10 @@ export interface JointCalendarReview {
   readonly calendarModel: string;
   readonly isCurrent: () => boolean;
   readonly alreadyApproved: () => Promise<boolean>;
-  readonly commit: (reviewedPhoto?: true) => Promise<void>;
+  readonly commit: (
+    reviewedPhoto?: true,
+    reviewedMealRecords?: true,
+  ) => Promise<void>;
 }
 
 /** Add Calendar only to a review for a known already selected remote calendar owner.
@@ -108,7 +111,7 @@ export async function prepareJointCalendarReview(
         signal,
         isCurrent: initial,
       }),
-    async commit(reviewedPhoto) {
+    async commit(reviewedPhoto, reviewedMealRecords) {
       if (!initial()) throw new Error('Joint permission owner changed');
       // First-time legacy epochs may be created only after the explicit joint review.
       const calendarCredential = await settingsConsentCredential(
@@ -149,6 +152,7 @@ export async function prepareJointCalendarReview(
                       'conversation',
                       choice.providerId,
                       reviewedPhoto === true && canDiscloseDirectPhoto(option),
+                      reviewedMealRecords === true,
                     ),
                   },
                 },

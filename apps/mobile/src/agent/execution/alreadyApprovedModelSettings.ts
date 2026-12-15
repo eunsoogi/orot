@@ -14,6 +14,8 @@ import {
 } from './settingsConsentCatalog';
 import {
   parseSettingsConsentGrant,
+  sameSettingsIdentity,
+  settingsPermissionKey,
   type SettingsConsentIdentity,
   type SettingsConsentPermission,
 } from './settingsConsentGrant';
@@ -22,28 +24,12 @@ import type { SettingsConsentReadServices } from './SettingsConsentReadServices'
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 
 type Slot = 'calendar' | 'conversation';
-const equalIdentity = (
-  a: SettingsConsentIdentity,
-  b: SettingsConsentIdentity,
-) =>
-  a.providerId === b.providerId &&
-  a.modelId === b.modelId &&
-  a.recipient === b.recipient &&
-  a.authorityGeneration === b.authorityGeneration &&
-  a.credentialEpoch === b.credentialEpoch;
-const permissionID = (permission: SettingsConsentPermission) =>
-  JSON.stringify([
-    permission.purpose,
-    permission.policyVersion,
-    [...permission.dataCategories].sort(),
-    [...permission.sourceKinds].sort(),
-  ]);
 const exactSet = (
   actual: readonly SettingsConsentPermission[],
   expected: readonly SettingsConsentPermission[],
 ) =>
-  JSON.stringify(actual.map(permissionID).sort()) ===
-  JSON.stringify(expected.map(permissionID).sort());
+  JSON.stringify(actual.map(settingsPermissionKey).sort()) ===
+  JSON.stringify(expected.map(settingsPermissionKey).sort());
 
 /** Positive identity and exact whole-scope match only; no fallback grant or fabricated runtime request. */
 export async function alreadyApprovedModelSettings(input: {
@@ -52,6 +38,7 @@ export async function alreadyApprovedModelSettings(input: {
   option: ProviderSelectionOption;
   search?: SettingsSearchChoices;
   photoDisclosed?: boolean;
+  mealRecords?: boolean;
   signal: AbortSignal;
   isCurrent: () => boolean;
 }): Promise<boolean> {
@@ -100,6 +87,7 @@ export async function alreadyApprovedModelSettings(input: {
               slot,
               selected.providerId,
               requiresPhoto,
+              input.mealRecords === true,
             ),
           ] as const,
         ]
@@ -166,7 +154,8 @@ export async function alreadyApprovedModelSettings(input: {
         await services.readGrant(slot, domain),
       );
       if (!current() || !owner.isCurrent()) return false;
-      const matching = row && equalIdentity(row.identity, owner.identity);
+      const matching =
+        row && sameSettingsIdentity(row.identity, owner.identity);
       if (!included) {
         if (matching) return false;
       } else {

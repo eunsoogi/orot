@@ -4,7 +4,7 @@ import {
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
-import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
+import type { SettingsModelChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type {
@@ -41,7 +41,7 @@ export function useConversationModelConfirmation({
   pendingResolution: ProviderSelectionResolution | null;
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
-  searchChoices: SettingsSearchChoices;
+  searchChoices: SettingsModelChoices;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -104,8 +104,15 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewedPhoto) =>
-          saveConsent(currentPendingOption, search, isCurrent, reviewedPhoto),
+        (isCurrent, reviewedPhoto, reviewedMeals) =>
+          saveConsent(
+            currentPendingOption,
+            search,
+            isCurrent,
+            reviewedPhoto,
+            reviewedMeals,
+          ),
+        unifiedReview && remote && searchChoices.mealRecords === true,
       );
       if (!saved) return;
       // Capture the selected row only after explicit confirmation, under the

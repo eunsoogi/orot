@@ -1,5 +1,23 @@
 /** Source display copy preserves review status and generated-content limitations. */
 export const evidenceSourceKo = {
+  'evidenceSource.meal': '식단 기록 · {time} · {slot}',
+  'evidenceSource.mealPermission':
+    '식단 기록 {count}건은 전송 동의가 없어 반영하지 않았어요. 설정의 모델 설정에서 대화 모델을 선택하고 식단 기록 전송을 허용할 수 있어요.',
+  'evidenceSource.excludedMeals':
+    '식단 기록 {count}건을 반영하지 못했어요. {items}',
+  'evidenceSource.mealReason': '{time} {slot}({reason})',
+  'evidenceSource.meal.empty': '기록된 메뉴 없음',
+  'evidenceSource.meal.running': '메뉴 확인 중',
+  'evidenceSource.meal.offline': '인터넷 연결 안 됨',
+  'evidenceSource.meal.auth': 'AI 계정 인증 실패',
+  'evidenceSource.meal.quota': 'AI 사용 한도 초과',
+  'evidenceSource.meal.not_found': '메뉴를 찾지 못함',
+  'evidenceSource.meal.invalid_response': '메뉴 응답을 읽을 수 없음',
+  'evidenceSource.meal.timeout': '메뉴 확인 시간 초과',
+  'evidenceSource.conversationPhotos':
+    '사진 {count}장(첨부 날짜 {dates})은 대화에서만 사용해요.',
+  'evidenceSource.conversationAttachments':
+    '사진 첨부 {count}건(첨부 날짜 {dates})은 대화에서만 사용해요.',
   'evidenceSource.doseStatus': '복용 상태',
   'evidenceSource.source': '출처',
   'evidenceSource.appointment': '예약 기록',

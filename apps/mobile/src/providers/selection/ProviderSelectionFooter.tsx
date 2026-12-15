@@ -1,5 +1,5 @@
 import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
-import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
+import type { SettingsModelChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
@@ -39,11 +39,11 @@ export function ProviderSelectionFooter({
   readonly message: string;
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
-  readonly searchChoices?: SettingsSearchChoices;
+  readonly searchChoices?: SettingsModelChoices;
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
-  readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
+  readonly onSearchChoices?: (value: SettingsModelChoices) => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -102,8 +102,12 @@ export function ProviderSelectionFooter({
           inlineConsent={inlineConsent}
           summaryAbove={!showSummary}
           consentChoices={
-            searchChoices && onSearchChoices ? (
+            searchChoices &&
+            onSearchChoices &&
+            (inlineConsent ||
+              option.privacyBoundary === 'selected-context-remote') ? (
               <SettingsSearchConsentChoices
+                mealRecordsOnly={!inlineConsent}
                 value={searchChoices}
                 onChange={onSearchChoices}
                 disabled={saving || searchReviewStatus !== 'ready'}

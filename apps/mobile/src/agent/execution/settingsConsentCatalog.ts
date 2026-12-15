@@ -17,8 +17,15 @@ import {
   liveResponsesSearchResultPermission,
   liveResponsesProviderId,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
-import type { SettingsConsentPermission } from './settingsConsentGrant';
-import { conversationSettingsPermissions } from './conversationSettingsPermissions';
+import {
+  settingsPermissionKey,
+  type SettingsConsentPermission,
+} from './settingsConsentGrant';
+import {
+  baseConversationPermissions,
+  conversationSettingsPermissions,
+  mealRecordPermissions,
+} from './conversationSettingsPermissions';
 import {
   apiKeyProviderDescriptor,
   providerSupportsApiKeyFeature,
@@ -96,15 +103,19 @@ export function settingsPermissionsForFeature(
   feature: SettingsConsentFeature,
   providerId?: string,
   reviewedDirectPhoto = false,
+  reviewedMealRecords = false,
 ): readonly SettingsConsentPermission[] {
+  const conversation = reviewedMealRecords
+    ? conversationSettingsPermissions
+    : baseConversationPermissions;
   const values =
     feature === 'conversation'
       ? reviewedDirectPhoto &&
         providerId &&
         (providerId.startsWith('chatgpt-plan:') ||
           apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
-        ? [...conversationSettingsPermissions, directPhotoPermission]
-        : conversationSettingsPermissions
+        ? [...conversation, directPhotoPermission]
+        : conversation
       : feature === 'calendar'
         ? // No calendar grant exists for a provider that cannot classify events.
           providerSupportsApiKeyFeature(providerId, 'calendarClassification')
@@ -132,8 +143,14 @@ export function settingsPermissionsForFeature(
 export function isCatalogPermission(value: SettingsConsentPermission): boolean {
   if (isDirectPhotoConsentScope(value.purpose, value.policyVersion))
     return isExactDirectPhotoPermission(value);
+  const meal = mealRecordPermissions.find(
+    row =>
+      row.purpose === value.purpose &&
+      row.policyVersion === value.policyVersion,
+  );
+  if (meal) return settingsPermissionKey(meal) === settingsPermissionKey(value);
   return [
-    ...conversationSettingsPermissions,
+    ...baseConversationPermissions,
     ...calendar,
     ...voice,
     ...liveVoice,
@@ -172,7 +189,7 @@ export function isCatalogDomainPermission(
             ...liveResponsesCommonToolsPermissions,
             liveResponsesSearchResultPermission,
           ]
-        : settingsPermissionsForFeature(feature, providerId, true)
+        : settingsPermissionsForFeature(feature, providerId, true, true)
       : feature !== 'conversation'
         ? []
         : domain === 'public-web'

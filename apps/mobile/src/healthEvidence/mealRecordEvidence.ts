@@ -1,0 +1,133 @@
+import type { OutboundProcessingRequest } from '@orot/agent-runtime';
+import {
+  countMealsInPeriod,
+  readMealPeriod,
+  type LocalQueryWindow,
+  type SqlExecutor,
+} from '@orot/storage';
+import { isOnDeviceMealRecordSelection } from '../agent/execution/appDataModelAllowlist';
+import { mealRecordPermissionFor } from '../agent/execution/conversationSettingsPermissions';
+import { readMealRecordGrant } from '../agent/execution/mealRecordGrant';
+import type { SettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
+import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
+import { formatMealTimestamp, slotLabel } from '../diet/dietFormat';
+import { t } from '../i18n';
+import { excludedMealNotice } from './analysisExclusions';
+
+type MealFact = {
+  readonly time: string;
+  readonly slot: string;
+  readonly menuNames: readonly string[];
+};
+type MealScope = NonNullable<OutboundProcessingRequest['consentScope']>;
+type MealEvidence = {
+  readonly modelFacts: readonly MealFact[];
+  readonly sources: readonly { readonly id: string; readonly label: string }[];
+  readonly omittedCount: number;
+  readonly exclusion?: string;
+  readonly consentScope?: MealScope;
+  readonly isCurrent?: () => boolean;
+};
+
+/**
+ * Resolve the optional permission before entering a caller-owned SQLite
+ * snapshot. Only modelFacts are generation input. Source ids and explanations
+ * stay in the app, and the caller must authorize its final payload under the
+ * returned scope at dispatch. No Conversation photo data enters this reader.
+ */
+export async function prepareMealRecordReader(input: {
+  readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+  readonly scope: MealScope;
+  readonly services: SettingsConsentReadServices;
+  readonly signal: AbortSignal;
+}) {
+  const { selected, scope, services, signal } = input;
+  const permission = mealRecordPermissionFor(scope);
+  if (!permission || signal.aborted) return undefined;
+  const {
+    provider,
+    modelId,
+    recipient,
+    remoteProcessing,
+    option,
+    onDeviceSelectionWitness: local,
+  } = selected;
+  const providerId = provider.id;
+  const matches = () =>
+    !signal.aborted &&
+    selected.provider === provider &&
+    provider.id === providerId &&
+    selected.modelId === modelId &&
+    selected.recipient === recipient &&
+    selected.remoteProcessing === remoteProcessing &&
+    selected.selection.providerId === providerId &&
+    selected.selection.modelId === modelId &&
+    selected.onDeviceSelectionWitness === local &&
+    option.availability.status === 'available' &&
+    selected.option === option &&
+    option.provider === provider &&
+    option.modelId === modelId &&
+    mealRecordPermissionFor(scope) === permission &&
+    option.privacyBoundary ===
+      (remoteProcessing ? 'selected-context-remote' : 'on-device');
+  if (!matches()) return undefined;
+  const grant = remoteProcessing
+    ? await readMealRecordGrant(services, selected.selection, signal)
+    : null;
+  const isCurrent = () =>
+    matches() &&
+    (remoteProcessing
+      ? grant?.recipient === recipient && grant.isCurrent()
+      : isOnDeviceMealRecordSelection(selected) && local?.isCurrent() === true);
+  if (!matches() || (!remoteProcessing && !isCurrent())) return undefined;
+  const permitted =
+    !remoteProcessing || grant?.permissions.includes(permission) === true;
+  return async (
+    tx: SqlExecutor,
+    period: LocalQueryWindow,
+  ): Promise<MealEvidence | undefined> => {
+    if (!matches()) return undefined;
+    if (!permitted) {
+      const count = await countMealsInPeriod(tx, period);
+      if (!matches()) return undefined;
+      return {
+        modelFacts: [],
+        sources: [],
+        omittedCount: 0,
+        exclusion: count
+          ? t('evidenceSource.mealPermission', { count })
+          : undefined,
+      };
+    }
+    if (!isCurrent()) return undefined;
+    const { records, omittedCount } = await readMealPeriod(tx, period);
+    if (!isCurrent()) return undefined;
+    const modelFacts: MealFact[] = [];
+    const sources: { id: string; label: string }[] = [];
+    for (const meal of records) {
+      // A manual correction survives a failed or interrupted recognition retry.
+      if (!meal.menuNames.length) continue;
+      const time = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
+      const slot = slotLabel(meal.slot);
+      modelFacts.push({ time, slot, menuNames: meal.menuNames });
+      sources.push({
+        id: meal.id,
+        label: t('evidenceSource.meal', { time, slot }),
+      });
+    }
+    return {
+      modelFacts,
+      sources,
+      omittedCount,
+      exclusion: excludedMealNotice(
+        records.filter(meal => !meal.menuNames.length),
+      ),
+      consentScope: {
+        purpose: permission.purpose,
+        policyVersion: permission.policyVersion,
+        dataCategories: [...permission.dataCategories],
+      },
+      isCurrent,
+    };
+  };
+}

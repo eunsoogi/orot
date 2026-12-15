@@ -1,25 +1,27 @@
 import { View, Switch } from 'react-native';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
-import type { SettingsSearchChoices } from './settingsSearchGrants';
+import type { SettingsModelChoices } from './settingsSearchGrants';
 
 /** Search opt-ins start off and identify destinations separately from the text model. */
 export function SettingsSearchConsentChoices({
   value,
   onChange,
   webRecipient,
+  mealRecordsOnly = false,
   disabled,
 }: {
-  value: SettingsSearchChoices;
-  onChange: (value: SettingsSearchChoices) => void;
+  value: SettingsModelChoices;
+  onChange: (value: SettingsModelChoices) => void;
   webRecipient?: string;
+  mealRecordsOnly?: boolean;
   disabled: boolean;
 }) {
-  const row = (key: keyof SettingsSearchChoices, copy: string) => (
+  const row = (key: keyof SettingsModelChoices, copy: string) => (
     <View key={key}>
       <AppText>{copy}</AppText>
       <Switch
-        value={value[key]}
+        value={value[key] === true}
         onValueChange={checked => {
           if (!disabled) onChange({ ...value, [key]: checked });
         }}
@@ -29,6 +31,10 @@ export function SettingsSearchConsentChoices({
       />
     </View>
   );
+  // The unified Settings sheet owns search. Only the optional model row is
+  // editable here, and changing the switch alone grants nothing.
+  if (mealRecordsOnly)
+    return row('mealRecords', t('modelSettings.consentMealRecords'));
   return (
     <View testID="settings-search-consent-choices">
       {webRecipient

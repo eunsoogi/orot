@@ -27,7 +27,7 @@ const evidenceKinds = [
   'reviewed_memory',
   'external_medical',
 ];
-export const conversationSettingsPermissions: readonly SettingsConsentPermission[] =
+export const baseConversationPermissions: readonly SettingsConsentPermission[] =
   [
     ...['record_conversation', 'symptom_summary', 'disease_hypotheses'].flatMap(
       purpose => [
@@ -87,6 +87,67 @@ export const conversationSettingsPermissions: readonly SettingsConsentPermission
       ['personal_record'],
     ),
   ];
+
+// Only these four scopes may opt into menu text. In particular, a future
+// Conversation purpose must not inherit meals, and an older grant keeps every
+// original policy version and category exactly as saved.
+const mealPolicies = [
+  [
+    'daily_report',
+    'daily-report-analysis-v2',
+    'daily-report-meals-analysis-v2',
+  ],
+  [
+    'daily_report',
+    'daily-report-calendar-analysis-v2',
+    'daily-report-calendar-meals-analysis-v2',
+  ],
+  ['visit_questions', 'local-records-v1', 'local-records-meals-v1'],
+  ['visit_questions', 'local-artifacts-v1', 'local-artifacts-meals-v1'],
+] as const;
+
+export const mealRecordPermissions = mealPolicies.map(
+  ([purpose, baseVersion, version]) => {
+    const base = baseConversationPermissions.find(
+      row => row.purpose === purpose && row.policyVersion === baseVersion,
+    )!;
+    return permission(
+      purpose,
+      version,
+      [...base.dataCategories, 'meal_records'],
+      base.sourceKinds,
+    );
+  },
+);
+
+/** Add only the meal category to the exact original feature scope. */
+export function mealRecordPermissionFor(
+  scope: Omit<SettingsConsentPermission, 'sourceKinds'>,
+) {
+  const index = mealPolicies.findIndex(
+    ([purpose, base]) =>
+      purpose === scope.purpose && base === scope.policyVersion,
+  );
+  const row = mealRecordPermissions[index];
+  if (
+    !row ||
+    scope.dataCategories.length !== row.dataCategories.length - 1 ||
+    !row.dataCategories.every(
+      category =>
+        category === 'meal_records' || scope.dataCategories.includes(category),
+    )
+  )
+    return undefined;
+  return row;
+}
+
+/** All known rows bound local tool eligibility. Saving a grant separately
+ * requires the explicit model-settings choices for the current recipient. */
+export const conversationSettingsPermissions = [
+  ...baseConversationPermissions,
+  ...mealRecordPermissions,
+];
+
 // An allowlist keeps future text categories from silently widening Live.
 export const liveConversationSettingsPermissions =
   conversationSettingsPermissions

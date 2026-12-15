@@ -1,12 +1,13 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { appleFoundationModelsProvider } from '../../providers/apple';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 
 /**
  * The single place that names which providers may take part in app-data writes
  * and protected local reads: saving memory from a conversation, bookmarking Visit
  * Questions, remembering a Health Summary section, generating a recording title on
- * the device, the local Daily document and protected local conversation input.
+ * the device, the local Daily document, meal records and protected local conversation input.
  *
  * These lists are planning decisions, not capabilities. A provider that declares
  * `processing: 'on-device'` still gets none of these permissions until it is added
@@ -50,6 +51,21 @@ export function isOnDeviceAppDataInstance(
   provider: LanguageModelProvider,
 ): boolean {
   return provider === appleFoundationModelsProvider;
+}
+
+/** Only the selected local instance can read meal_records without a remote
+ * disclosure. The category does not admit a new provider or any photo bytes. */
+export function isOnDeviceMealRecordSelection(selected: {
+  readonly provider: LanguageModelProvider;
+  readonly modelId: string;
+  readonly remoteProcessing: boolean;
+}): boolean {
+  return (
+    selected.remoteProcessing === false &&
+    selected.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
+    isOnDeviceAppDataSelection(selected) &&
+    isOnDeviceAppDataInstance(selected.provider)
+  );
 }
 
 /** Whether a remote provider's native owner may prove an answer-memory write. */
