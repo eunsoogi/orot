@@ -1,3 +1,4 @@
+import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { detail } from './testSupport/overviewRemovalHost';
@@ -37,10 +38,6 @@ import {
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
 const phase = AppState.currentState;

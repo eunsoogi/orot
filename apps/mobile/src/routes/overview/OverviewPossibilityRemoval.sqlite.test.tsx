@@ -1,3 +1,4 @@
+import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, cleanup, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -9,10 +10,6 @@ import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { detail } from './testSupport/overviewRemovalHost';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
 

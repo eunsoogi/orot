@@ -1,3 +1,4 @@
+import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import {
   act,
@@ -14,11 +15,6 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 import type { OverviewMetricProjection } from './metricProjection';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 
 const dates = (first: number) =>

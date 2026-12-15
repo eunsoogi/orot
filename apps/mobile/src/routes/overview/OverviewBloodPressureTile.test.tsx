@@ -1,3 +1,4 @@
+import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen, within } from '@testing-library/react-native';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
@@ -11,11 +12,6 @@ import {
 import { readOverviewBloodPressure } from './readOverviewBloodPressure';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 
 const everyDay = Array.from({ length: 7 }, (_, index) =>

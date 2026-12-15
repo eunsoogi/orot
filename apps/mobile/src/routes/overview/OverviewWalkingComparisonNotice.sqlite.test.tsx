@@ -2,6 +2,7 @@
 // records exist but cannot be compared, and stay silent when there are no
 // step records. Synthetic HealthKit samples go through the product mapper into
 // a file-backed SQLite database, then through the real display state.
+import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/unfocusedNavigator';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { useEffect, useRef } from 'react';
@@ -34,11 +35,6 @@ jest.mock('./useOverviewMetrics', () => ({ useOverviewMetrics: jest.fn() }));
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').overviewStepsMock(),
 );
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 jest.setTimeout(120_000);
 
 const notice = '걸음수는 비교할 수 있는 기록이 충분하지 않아요.';
