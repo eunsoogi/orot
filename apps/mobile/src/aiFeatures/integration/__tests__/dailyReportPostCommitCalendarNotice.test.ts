@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   calendarFixture,
@@ -10,7 +7,6 @@ import {
   calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 
 type Native = ReturnType<typeof calendarFixture>;
@@ -79,7 +75,7 @@ test.each(Object.keys(notices) as (keyof typeof notices)[])(
       },
     };
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await createRecordRepository(database).put(
         'health_observation',
         calendarTestObservation,
@@ -165,7 +161,7 @@ test.each(['stop', 'model rotation', 'read unavailable'] as const)(
       },
     };
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await createRecordRepository(database).put(
         'health_observation',
         calendarTestObservation,

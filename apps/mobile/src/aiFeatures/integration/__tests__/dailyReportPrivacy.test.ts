@@ -1,15 +1,13 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
 
 test('keeps durable identifiers out of the exact consented provider payload', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const record = HealthObservationSchema.parse({
       id: 'private-record-id',
       effectiveAt: '2035-01-01T01:00:00Z',
@@ -104,15 +102,11 @@ test('keeps durable identifiers out of the exact consented provider payload', as
       'private-record-id',
     );
     expect(result.report.observations[1]?.text).toContain('other-local-id');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('fails closed if local identifier discovery fails', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       HealthObservationSchema.parse({
@@ -170,7 +164,5 @@ test('fails closed if local identifier discovery fails', async () => {
       }),
     ).toEqual({ status: 'failed', code: 'source_read_failed' });
     expect(generate).not.toHaveBeenCalled();
-  } finally {
-    connection.close();
-  }
+  });
 });

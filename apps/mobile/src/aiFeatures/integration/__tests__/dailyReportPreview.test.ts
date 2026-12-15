@@ -1,16 +1,14 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   createDailyReportIdentity,
   HealthObservationSchema,
 } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { previewDailyReport } from '../dailyReportPreview';
 
 test('preparation reads only the selected current day through its cutoff', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const identity = createDailyReportIdentity('2035-01-01', 'UTC');
     await createDailyReportStorage(connection.database).lookup(identity);
     const repo = createRecordRepository(connection.database);
@@ -72,7 +70,5 @@ test('preparation reads only the selected current day through its cutoff', async
       }),
     ).toEqual({ status: 'not_today' });
     expect(openDatabase).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });

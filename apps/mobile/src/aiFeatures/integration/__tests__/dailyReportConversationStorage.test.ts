@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   createDailyReportIdentity,
   HealthObservationSchema,
@@ -5,9 +6,7 @@ import {
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
@@ -24,9 +23,7 @@ import type { createDailyReportFeature } from '../dailyReportFeature';
 test.each(['corrected', 'deleted', 'replaced', 'report deleted'] as const)(
   'saved revision resolves cited records and rejects a %s source or revision',
   async change => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const store = createDailyReportStorage(connection.database);
       const calendar = createDailyReportCalendarWindow({
         localDate: '2035-01-01',
@@ -189,8 +186,6 @@ test.each(['corrected', 'deleted', 'replaced', 'report deleted'] as const)(
           signal,
         }),
       ).toBeNull();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

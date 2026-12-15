@@ -2,10 +2,10 @@
 // report day reach the model, with their name and exam date, and which are left
 // out with the reason. Deterministic fake model; real model wording is not
 // verified. Synthetic data only.
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema, type SourceRecord } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -73,9 +73,7 @@ type Case = {
 };
 
 async function run(options: Case) {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  return withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     if (options.heartRate !== false)
       await repository.put('health_observation', heartRate);
@@ -143,9 +141,7 @@ async function run(options: Case) {
           )
         : undefined;
     return { result, input, calls: requests.length, coverage };
-  } finally {
-    connection.close();
-  }
+  });
 }
 
 test('a checkup with today’s exam date reaches the model with its name and exam date', async () => {

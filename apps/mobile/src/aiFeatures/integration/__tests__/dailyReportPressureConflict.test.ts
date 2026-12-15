@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import {
   calendarFixture,
@@ -10,11 +10,9 @@ import {
 
 /** Real SQLite, synthetic records/provider: verifies exact consent and durable source lineage. */
 test('conflict guidance remains cited, consented and deletion-aware independently of model selection', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     for (const [id, amount] of [
       ['pressure-one', 145],
@@ -69,7 +67,5 @@ test('conflict guidance remains cited, consented and deletion-aware independentl
     expect((await storage.lookup(result.context.identity)).status).toBe(
       'deleted',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });

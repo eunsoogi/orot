@@ -1,21 +1,19 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
   calendarReportService,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { dailyReportMainClaims } from '../dailyReportFocus';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 
 test('old explicit active status is context, resolved history is not current, and consent/deletion retain original lineage', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     const symptom = {
       effectiveAt: '2034-10-01T10:00:00Z',
@@ -149,17 +147,13 @@ test('old explicit active status is context, resolved history is not current, an
     expect((await storage.lookup(result.context.identity)).status).toBe(
       'deleted',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a resolved-only observed day saves and reopens without inventing a current symptom or action', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     await repo.put('symptom_entry', {
       id: 'resolved-only',
@@ -191,7 +185,5 @@ test('a resolved-only observed day saves and reopens without inventing a current
     expect(
       dailyReportMainClaims(reopened.report.supportedContext, true),
     ).toEqual(focus);
-  } finally {
-    connection.close();
-  }
+  });
 });

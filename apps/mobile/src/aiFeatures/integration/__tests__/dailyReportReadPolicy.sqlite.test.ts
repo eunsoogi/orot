@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
@@ -47,7 +47,7 @@ test.each([
   if (calendar.status !== 'ready') throw new Error('Missing calendar.');
   const db = openSqliteTestDatabase(':memory:');
   try {
-    if (mode === 'empty') await runMigrations(db.database);
+    if (mode === 'empty') await prepareBorrowedDatabase(db.database);
     else await prepareReportDatabase(db.database);
     const day = calendar.context;
     const snapshot = await readDailyReportSnapshot(db.database, day, {});
