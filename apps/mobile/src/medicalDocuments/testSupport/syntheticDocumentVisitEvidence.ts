@@ -2,7 +2,7 @@
 // real Visit Questions search path, with a pass-through ranker.
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { EvidenceItem } from '@orot/agent-runtime';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createBoundedVisitQuestionChunkBuilder } from '../../agent/visitQuestions/boundedEvidenceChunks';
 import { searchVisitQuestionEvidence } from '../../agent/visitQuestions/evidenceSearch';

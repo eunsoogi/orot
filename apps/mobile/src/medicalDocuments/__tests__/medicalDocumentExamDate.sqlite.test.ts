@@ -1,6 +1,6 @@
 // The exam date is user-confirmed, never inferred; values are synthetic.
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { readCurrentEvidenceChunks } from '../../healthEvidence/currentEvidenceChunks';
 import { createMedicalDocumentExamDateService } from '../medicalDocumentExamDateService';
 import {
