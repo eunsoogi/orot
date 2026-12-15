@@ -3,42 +3,7 @@
 // hook is compiled with dynamic-import support so the reader mock applies.
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
-function mockCompileHistoricalMemoryModule(path: string) {
-  const { readFileSync } = require('node:fs');
-  const { dirname, resolve } = require('node:path');
-  const { runInNewContext } = require('node:vm');
-  const { transformSync } = require('@babel/core');
-  const resolveModule = (
-    require as NodeRequire & {
-      resolve(name: string, options?: { paths: string[] }): string;
-    }
-  ).resolve;
-  const filename = resolveModule(path);
-  const transformed = transformSync(readFileSync(filename, 'utf8'), {
-    filename,
-    babelrc: false,
-    configFile: false,
-    presets: [resolveModule('@react-native/babel-preset')],
-    plugins: [
-      resolveModule('@babel/plugin-transform-dynamic-import', {
-        paths: [resolveModule('@babel/preset-env')],
-      }),
-    ],
-  });
-  const module = { exports: {} };
-  runInNewContext(transformed!.code!, {
-    module,
-    exports: module.exports,
-    setTimeout,
-    clearTimeout,
-    require: (name: string) =>
-      require(name.startsWith('.') ? resolve(dirname(filename), name) : name),
-  });
-  return module.exports;
-}
-jest.mock('../../memory/useSavedMemories', () =>
-  mockCompileHistoricalMemoryModule('../../memory/useSavedMemories'),
-);
+import '../../memory/testSupport/mockSavedMemoryHook';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
