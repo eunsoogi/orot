@@ -1,38 +1,13 @@
+import { submittedPhoto } from '../../../../test-support/submittedPhoto';
 import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
-import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 
 test('requires the real retained request and checks its exact protected original', async () => {
   const { ensure: ensureMedicalDocumentOriginal, restore } =
     installPhotoOriginalBridge();
-  const input: ConversationSubmittedInput = {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'session',
-    requestId: 'request',
-    question: '',
-    ocr: {
-      providerId: 'provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: 'v1',
-        dataCategories: ['ocr'],
-      },
-      source: {
-        id: '12345678-1234-4234-8234-123456789abc',
-        contentHash: `sha256:${'a'.repeat(64)}`,
-      },
-      deletionGeneration: 0,
-      sections: [
-        { id: 'section', text: 'synthetic', startOffset: 0, endOffset: 9 },
-      ],
-    },
-  };
+  const input = submittedPhoto();
   try {
     await withMigratedDatabase(async connection => {
       const storage = createConversationArtifactStorage(connection.database);

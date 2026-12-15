@@ -1,6 +1,6 @@
+import { submittedPhoto } from '../../../../test-support/submittedPhoto';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
@@ -8,45 +8,17 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { createConversationSessionRestoreState } from '../../../ragConversation/conversationSessionRestoreState';
 
-function photoRestoreInput(): ConversationSubmittedInput {
-  return {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'session',
-    requestId: 'request',
-    question: '',
-    ocr: {
-      providerId: 'provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: true,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: 'v1',
-        dataCategories: ['ocr'],
-      },
-      source: {
-        id: '12345678-1234-4234-8234-123456789abc',
-        contentHash: `sha256:${'a'.repeat(64)}`,
-      },
-      deletionGeneration: 1,
-      sections: [
-        {
-          id: 'section',
-          text: 'Synthetic OCR',
-          startOffset: 0,
-          endOffset: 13,
-        },
-      ],
-    },
-  };
-}
-
 test('photo-only answer restoration requires a separate current original check', async () => {
   await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const submittedInput = photoRestoreInput();
+    const submittedInput = submittedPhoto({
+      remoteProcessing: true,
+      deletionGeneration: 1,
+      sections: [
+        { id: 'section', text: 'Synthetic OCR', startOffset: 0, endOffset: 13 },
+      ],
+    });
     const createdAt = '2026-11-13T00:00:00.000Z';
     await storage.startRequest({
       id: 'request',
@@ -116,7 +88,13 @@ test('an interrupted photo-only input restores only after native source validati
   await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
-    const submittedInput = photoRestoreInput();
+    const submittedInput = submittedPhoto({
+      remoteProcessing: true,
+      deletionGeneration: 1,
+      sections: [
+        { id: 'section', text: 'Synthetic OCR', startOffset: 0, endOffset: 13 },
+      ],
+    });
     await storage.startRequest({
       id: 'request',
       sessionId: 'session',

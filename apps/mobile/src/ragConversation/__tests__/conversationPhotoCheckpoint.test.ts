@@ -1,9 +1,9 @@
+import { submittedPhoto } from '../../../test-support/submittedPhoto';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationPhotoImport } from '../conversationPhotoImport';
 import { commitConversationPhotoCheckpoint } from '../conversationPhotoCheckpoint';
 import { createConversationPhotoRetirement } from '../conversationPhotoRetirement';
-import type { ConversationSubmittedInput } from '../conversationSubmittedInput';
 
 test('removal during protected handoff fences the request before native cleanup', async () => {
   const doc = {
@@ -14,27 +14,10 @@ test('removal during protected handoff fences the request before native cleanup'
       { id: 'section', text: 'synthetic', startOffset: 0, endOffset: 9 },
     ],
   };
-  const submitted: ConversationSubmittedInput = {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'session',
-    requestId: 'request',
-    question: '',
-    ocr: {
-      providerId: 'provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: 'v1',
-        dataCategories: ['ocr'],
-      },
-      source: { id: doc.id, contentHash: doc.contentHash },
-      deletionGeneration: 0,
-      sections: doc.sections,
-    },
-  };
+  const submitted = submittedPhoto({
+    source: { id: doc.id, contentHash: doc.contentHash },
+    sections: doc.sections,
+  });
   const drafts = createConversationPhotoImport({
     selectDocument: async () => doc,
     discardDocument: async () => {},
@@ -116,27 +99,10 @@ test('an unconfirmed failed write fences cleanup even when rejection has no valu
     requestId: 'request',
     inputRevision: 1,
   })!;
-  const submitted: ConversationSubmittedInput = {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'session',
-    requestId: 'request',
-    question: '',
-    ocr: {
-      providerId: 'provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: 'v1',
-        dataCategories: ['ocr'],
-      },
-      source: { id: doc.id, contentHash: doc.contentHash },
-      deletionGeneration: 0,
-      sections: doc.sections,
-    },
-  };
+  const submitted = submittedPhoto({
+    source: { id: doc.id, contentHash: doc.contentHash },
+    sections: doc.sections,
+  });
   const fence = jest
     .fn()
     .mockRejectedValueOnce(new Error('unavailable'))
