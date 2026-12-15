@@ -1,9 +1,10 @@
-import { readStoredConversationPhoto } from '../ragConversation/conversationStoredPhotos';
-import { ensureConversationArtifactSchema } from './conversationArtifactSchemaAdmission';
+import { createConversationStoredPhotos } from '../ragConversation/conversationStoredPhotos';
+import { openLocalConversationArchiveDatabase } from './secureConversationArchiveDatabase';
 import { captureIndependentReadRevision } from './protectedReadRevision';
 import {
   type PhotoPeriod,
   type ConversationPhotoSubmission,
+  createConversationStoredPhotoLinks,
   readConversationPhotoSubmissions,
 } from './conversationStoredPhotoLinks';
 import { subscribeConversationVisibility } from './conversationVisibilityEvents';
@@ -21,16 +22,25 @@ export async function openConversationPhotoReview(
 ) {
   const period = { ...window };
   const generation = currentMedicalDocumentGeneration();
-  const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
-    await import('./secureDatabase');
   if (!current()) return;
-  const database = await openLocalAgentMemoryDatabase();
+  const { isCurrentLocalAgentMemoryDatabase } =
+    require('./secureDatabase') as typeof import('./secureDatabase');
+  const database = await openLocalConversationArchiveDatabase().catch(
+    () => undefined,
+  );
+  if (!database) return;
   const owned = () =>
     current() &&
     isCurrentLocalAgentMemoryDatabase(database) &&
     canUseMedicalDocumentGeneration(generation);
   if (!owned()) return;
-  await ensureConversationArtifactSchema(database);
+  // Keep inventory and file ownership on this same admitted connection.
+  // Reopening after account or database replacement could bind a new owner.
+  const links = createConversationStoredPhotoLinks(database, async () => {
+    if (!owned())
+      throw new Error('Conversation archive database owner retired.');
+  });
+  const photos = createConversationStoredPhotos(async () => links);
   const revision = captureIndependentReadRevision(database);
   if (!revision || !owned()) return;
   const groups = await readConversationPhotoSubmissions(database, period);
@@ -50,11 +60,9 @@ export async function openConversationPhotoReview(
       direct: NonNullable<ConversationPhotoSubmission['direct']>,
       active: () => boolean,
     ) {
-      return readStoredConversationPhoto(
-        direct.lease,
-        direct.reply,
-        () => owned() && active(),
-      ).catch(() => undefined);
+      return photos
+        .read(direct.lease, direct.reply, () => owned() && active())
+        .catch(() => undefined);
     },
     /** The asynchronous proof also covers submission time, deletion and
      * visibility. The synchronous revision closes the gap through native

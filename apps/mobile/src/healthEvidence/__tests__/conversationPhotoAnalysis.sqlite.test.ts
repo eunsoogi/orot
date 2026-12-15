@@ -99,6 +99,52 @@ test('only the missing, invalid and unverified portion counts, never a used, unr
   }
 });
 
+test('revocation during an active image request cancels the adapter, the next bundle and the result', async () => {
+  const f = await openPhotoAnalysis({ holdNative: true });
+  try {
+    await f.approve();
+    await f.add('1', [firstJPEG]);
+    await f.add('2', [secondJPEG]);
+    const sent = new Promise<void>(resolve => {
+      f.photo.startPhotoResponse.mockImplementationOnce(async () => resolve());
+    });
+    const run = f.run();
+    await Promise.race([sent, run]);
+    await f.settings.authority.revoke();
+    expect(await run).toBe(false);
+    expect(f.photo.cancelResponse).toHaveBeenCalledWith(
+      'one-synthetic-request',
+    );
+    expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
+    expect(f.read).toHaveBeenCalledTimes(1);
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.publish).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+});
+
+test('an unavailable bundle leaves other evidence available without retrying or copying an adapter error', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    await f.add('1', [firstJPEG]);
+    f.photo.startPhotoResponse.mockRejectedValueOnce(
+      new Error('synthetic transport refusal'),
+    );
+    expect(await f.run()).toBe(true);
+    expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
+    expect(f.photo.ordinaryStart).not.toHaveBeenCalled();
+    expect(f.generate.mock.calls[0]![0]).toEqual([]);
+    expect(f.publish).toHaveBeenCalledWith('나머지 자료', {
+      sources: [],
+      omission: expect.stringMatching(/^사진 1장.*사진을 처리할 수 없음$/),
+    });
+  } finally {
+    f.close();
+  }
+});
+
 test('unknown sizes affect only the omitted subset and never justify reconstructing an image', async () => {
   const f = await openPhotoAnalysis();
   try {

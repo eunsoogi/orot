@@ -118,9 +118,8 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           /선택한 사진 최대 세 장과 입력한 질문만[\s\S]+다른 대화나 건강 기록을 자동으로 첨부하지 않습니다/,
         );
         expect(details).toHaveTextContent(/Europe PMC/);
-        expect(details).toHaveTextContent('하루 요약, 진료 질문, 질환 가능성');
         expect(details).toHaveTextContent(
-          recipient + '의 Synthetic ChatGPT model로 자동 전송',
+          /하루 요약, 진료 질문, 질환 가능성을 새로 만들 때 해당 기간에 대화로 보낸 사진 중 필요한 사진을 선택한 ChatGPT 계정의 Synthetic ChatGPT model로 자동 전송합니다/,
         );
         expect(details).toHaveTextContent(/사진 원본은 저장하지 않습니다/);
         expect(details).toHaveTextContent(

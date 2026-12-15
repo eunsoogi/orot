@@ -10,6 +10,7 @@ import {
 } from '../../providers/apple';
 import { bindAppleImageInput } from '../../providers/apple/imageInput';
 import { imageInputPort } from '../../providers/imageInputPort';
+import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 
 test.each(['text', 'direct', 'meal'] as const)(
@@ -71,6 +72,7 @@ const retirements = [
   'abort',
   'delete',
   'hide then undo',
+  'archive replacement',
 ] as const;
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 async function retire(f: Fixture, why: (typeof retirements)[number]) {
@@ -92,6 +94,9 @@ async function retire(f: Fixture, why: (typeof retirements)[number]) {
       return f.photo.controller.abort();
     case 'delete':
       return f.remove('1');
+    case 'archive replacement':
+      jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(false);
+      return;
     case 'hide then undo':
       await f.store.hideSession('owned', 0);
       return f.store.undoHiddenSession('owned', 1);
