@@ -15,6 +15,8 @@ export {
   restoreApprovedPlainTextIdentity,
 } from './approvedPlainTextIdentity';
 export { beginAsyncIterable } from './asyncIterable';
+export { captureDirectPhotoGroup } from './directPhotoGroup';
+export { isBoundedInlineJPEG } from './directPhotoJpeg';
 export { bindImageInputPort, boundImageInputPort } from './imageInput';
 export type {
   ImageInputDestination,

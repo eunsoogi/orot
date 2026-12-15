@@ -31,7 +31,7 @@ import type { RagConversationOutcome } from './outcome';
 import type { ConversationIntent } from '../aiFeatures/integration/conversationIntent';
 import { bufferPossibilityStream } from './possibilityStreamBoundary';
 import { validConversationPhotoRun } from './conversationPhotoRunValidation';
-import { conversationA2UIPlanEnvelopeProbe } from './conversationA2UIFinalDiagnostic';
+import { conversationA2UIEnvelopeProbe } from './conversationA2UIFinalDiagnostic';
 
 export type {
   RagConversationFailureKind,
@@ -129,7 +129,7 @@ export async function runRagConversationTurn(
           }
           providerDiagnostic('rag', 'validation', code);
         },
-        decodedPropertyProbe: conversationA2UIPlanEnvelopeProbe(
+        decodedPropertyProbe: conversationA2UIEnvelopeProbe(
           options.workflow,
           context,
         ),

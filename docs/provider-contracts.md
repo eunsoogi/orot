@@ -129,12 +129,72 @@ suspended and no grant storage opened, a direct remote save stops before any
 selection or grant, the photo permission and the credential owner are absent,
 and a joint calendar review with an unregistered party is refused.
 
-`pending` entries are dispatch, selection, diagnostic or presentation paths that
-later migration steps move: small context window branches wait for the shared
-context window capability, selection and account resolution moves to the
-provider layer, and the conversation photo, local Daily handoff, recording
-recap, Calendar Decisions, encounter page and recording selection paths each
-have their own step.
+Stage 2 of [#3669](https://github.com/eunsoogi/orot/issues/3669) removes the
+eight migrated photo paths and the Conversation envelope diagnostic from the
+43 pending entries. All eight policy files remain. The 34 pending entries include
+selection and account resolution, summary presentation and diagnostics, the
+local Daily handoff, recording recap and selection, Calendar Decisions and
+encounter pages. Small-context handling, including `context_limit` recovery,
+waits for the one context window declaration in #3804.
+
+## Conversation and image input
+
+The text contract above and the dedicated image port describe different
+operations. A model can expose a separate photo transport while its ordinary
+`generate` and `stream` requests still accept only text.
+
+| Selected adapter                  | Conversation text and reviewed OCR            | Original photos in Conversation                          | Other image use                                                       |
+| --------------------------------- | --------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
+| ChatGPT plan                      | Selected account and model                    | Dedicated Plan photo transport, disclosed pair and grant | Same port with separate meal consent                                  |
+| Claude and Gemini API keys        | Selected catalog model and credential         | Catalog image support, matching recipient and grant      | Same port with separate meal consent                                  |
+| Apple on-device                   | Local model when available                    | No account photo permission                              | Local meal port after OS and model checks                             |
+| Apple Private Cloud Compute       | Remote model when available                   | No account photo permission                              | Separate remote meal port after OS and model checks                   |
+| OpenAI API for Calendar Decisions | Outside the Conversation selection            | No route                                                 | No route                                                              |
+| Synthetic adapter                 | Requires text, tools and its own test consent | No permission from a binding or a meal receipt           | A separately authorized test port can serve the existing meal feature |
+
+`createRagConversationService` and `runRagConversationTurn` keep text and OCR
+on the existing multi-agent LangGraph workflow. The responder goes through
+`invokeProductionRequest` and the LangChain chat model. OCR requires its own
+verified sections and consent. The feature validates citations and owns
+retention. The optional A2UI property-presence probe lives in
+`providers/conversationEnvelopeDiagnostic.ts`. The feature checks that
+diagnostics and the current conversation permit it.
+
+For original photos, `performDirectPhotoSend` checks the selection and Settings
+grant. `createConversationPhotoImageSend` runs the existing transient
+`runImageAnalysisWorkflow` nodes in order. `prepare_photos` uses the frozen
+selection, `admit` checks the live owner and grant, and `analyze` invokes
+`ImageInputChatModel` with one human message containing text and JPEG blocks.
+`captureDirectPhotoGroup` and `isBoundedInlineJPEG` in `@orot/model-runtime`
+preserve order and duplicates. Reject the entire group unless it has one to
+three normalized JPEGs, at most 2 MiB each and 4 MiB combined.
+
+`providers/imageInputPort.ts` checks the exact instance and port bound by the
+adapter. The catalog account separately owns the disclosed recipient. A copied
+ID, a replacement binding or a claimed recipient cannot inherit it. The Plan
+adapter and `apiKeyMedia.ts` own wire encoding and the last synchronous handoff
+after any credential lookup. The handoff callback stays outside messages and
+graph state. There is no substitution of OCR, text, account or destination.
+Only a current, validated reply can commit. The current grant can retain the
+authored caption. Older grants keep it out of history. The composer publishes
+protected photo files only after the reply write succeeds.
+
+### Synthetic checks
+
+- `conversationProviderRoute.sqlite.test.ts` and `conversationPhotoWorkflow.test.ts`
+  observe the existing responder nodes and real chat model. A new test provider
+  can answer and save a valid turn. Missing capabilities, unavailable selection,
+  denied consent, cancellation, refusal and invalid citations leave no answer.
+- `conversationPhotoRoute.sqlite.test.ts` previously observed a direct sender
+  with no graph. It now observes each image node, the real LangChain invocation,
+  one transport call, the SQLite reply and then the file callback. Injected
+  unavailable and rebound selections now stop before dispatch. Cancellation,
+  refusal, a revoked owner or an echoed image cannot produce a saved reply.
+- `sendConversationPhotoImage.test.ts` and `apiKeyMedia.test.ts` check wire
+  shape, owner changes and cancellation. `providerImageCapability.sqlite.test.ts`
+  distinguishes an absent or unsupported port from an unavailable route, checks
+  separate consent and proves that a meal grant gives no Conversation access.
+  These checks use synthetic transports and in-memory data only.
 
 ## Visit-question workflow boundaries
 

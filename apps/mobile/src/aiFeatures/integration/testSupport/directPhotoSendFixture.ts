@@ -17,6 +17,7 @@ export function setupPhotoSend(
     hasTransport?: boolean;
     approve?: boolean;
     holdNative?: boolean;
+    safetyRefusal?: boolean;
     onSubscribe?: () => void;
   } = {},
 ) {
@@ -29,6 +30,14 @@ export function setupPhotoSend(
   const startPhotoResponse = jest.fn<ReturnType<Start>, Parameters<Start>>(
     async id => {
       if (options.holdNative) return;
+      if (options.safetyRefusal) {
+        listener?.({
+          requestId: id,
+          type: 'failed',
+          error: { code: 'safety_refusal' },
+        });
+        return;
+      }
       listener?.({
         requestId: id,
         type: 'response_started',

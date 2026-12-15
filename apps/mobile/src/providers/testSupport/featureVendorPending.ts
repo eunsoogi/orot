@@ -20,12 +20,8 @@ const periodCoverage =
   'Health Summary period coverage reads local evidence only for the on-device model.';
 const openingDiagnostic =
   'Opening diagnostics attribute Health Summary only to the platform model routes.';
-const a2uiDiagnostic =
-  'A2UI envelope diagnostic applies only to the ChatGPT plan transport.';
 const selection =
   'Selection or account resolution; moves to the provider layer before the last step.';
-const conversationPhoto =
-  'Conversation photo path uses photo helpers from the OpenAI adapter package.';
 const dailyHandoff =
   'Local Daily document binds the Apple native handoff fence inside the feature.';
 const recap =
@@ -52,10 +48,6 @@ export const featureVendorPending: Readonly<
     selection,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
   ],
-  'aiFeatures/integration/conversationModelPhotoInput.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#isBoundedInlineJPEG providers/directPhotoPort#directPhotoPort',
-  ],
   'aiFeatures/integration/conversationNativeSelectionWitness.ts': [
     selection,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2 id:chatgpt-plan:=1',
@@ -72,10 +64,6 @@ export const featureVendorPending: Readonly<
     dailyHandoff,
     '@orot/provider-apple#AppleGenerationOptions providers/apple/dailyRequestBinding#bindDailyAppleRequest providers/apple/nativeBridge#dailyAppleProtection',
   ],
-  'aiFeatures/integration/featurePhotoInput.ts': [
-    conversationPhoto,
-    'providers/directPhotoPort#directPhotoPort',
-  ],
   'aiFeatures/integration/healthSummaryDiagnostic.ts': [
     openingDiagnostic,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2 providers/selection/privateCloudCompute#APPLE_PCC_MODEL_ID',
@@ -91,10 +79,6 @@ export const featureVendorPending: Readonly<
   'aiFeatures/integration/localOnlyHealthSummaryTask.ts': [
     contextWindow,
     '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3',
-  ],
-  'aiFeatures/integration/photoModelSend.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#captureDirectPhotoGroup',
   ],
   'aiFeatures/integration/provider.ts': [
     selection,
@@ -115,10 +99,6 @@ export const featureVendorPending: Readonly<
   'aiFeatures/integration/selectedRecordingProvider.ts': [
     recording,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID @orot/provider-apple#AppleFoundationModelsProvider id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
-  ],
-  'aiFeatures/integration/sendConversationPhotoImage.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#captureDirectPhotoGroup providers/directPhotoPort#directPhotoPort',
   ],
   'aiFeatures/integration/summaryHealthPromptWitness.ts': [
     contextWindow,
@@ -172,29 +152,9 @@ export const featureVendorPending: Readonly<
     encounterPages,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2',
   ],
-  'ragConversation/conversationA2UIFinalDiagnostic.ts': [
-    a2uiDiagnostic,
-    'id:chatgpt-plan:=1',
-  ],
-  'ragConversation/conversationDirectPhotoPorts.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#captureDirectPhotoGroup',
-  ],
-  'ragConversation/conversationStoredPhotos.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#captureDirectPhotoGroup',
-  ],
   'ragConversation/conversationWorkflowOutcome.ts': [
     contextWindow,
     '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
-  'ragConversation/performDirectPhotoSend.ts': [
-    conversationPhoto,
-    'providers/directPhotoPort#directPhotoPort',
-  ],
-  'ragConversation/pickDirectPhotoGroup.ts': [
-    conversationPhoto,
-    '@orot/provider-openai#captureDirectPhotoGroup',
   ],
   'routes/SettingsProviderRoute.tsx': [
     selection,
