@@ -14,8 +14,10 @@ protocol ProtectedFileFailure: Error {
 /// One protected compartment in `Application Support/<name>` (or a test root). Every file
 /// and the directory itself require `FileProtectionType.complete`, verified by reading the
 /// attribute back, and carry the store's device-backup flag, also read back. The flag is a
-/// parameter because stores differ on purpose: meal photos and recordings stay in device
-/// backup, medical documents do not. Paths and file names are never logged.
+/// parameter because stores differ on purpose: meal photos stay in device backup, medical
+/// documents (and the conversation photos kept through their store) do not. Recordings do
+/// not use this type; `RecordingFileSecurity` explains why. Paths and file names are never
+/// logged.
 struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
     let fileManager: FileManager
     /// Directory name under Application Support; on-disk names never change.
