@@ -1,3 +1,4 @@
+import type { LanguageModelGuidance } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
 export type { LanguageModelExecutionOptions } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
@@ -51,7 +52,7 @@ export interface ProviderCapabilities {
   readonly inputTypes: readonly ProviderInputType[];
 }
 
-export interface LanguageModelCapabilities extends ProviderCapabilities {
+export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelGuidance {
   /** Processing boundary only; omitted means remote. It grants no data access. */
   readonly processing?: ProviderProcessingLocation;
   /** Optional trusted capacity of this exact selected model, including input and output. */
@@ -61,8 +62,6 @@ export interface LanguageModelCapabilities extends ProviderCapabilities {
   readonly streaming: boolean;
   readonly structuredOutput: boolean;
   readonly toolCalling: boolean;
-  /** This adapter can carry integer minimum guidance on native tool inputs. */
-  readonly nativeToolIntegerMinimum?: true;
   /** Omitted controls are not requested; provider defaults remain authoritative. */
   readonly requestControls?: readonly ('maxOutputTokens' | 'temperature')[];
   /** False means guided/tool requests must use generate even when text can stream. */

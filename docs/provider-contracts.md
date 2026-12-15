@@ -129,13 +129,13 @@ suspended and no grant storage opened, a direct remote save stops before any
 selection or grant, the photo permission and the credential owner are absent,
 and a joint calendar review with an unregistered party is refused.
 
-Stage 2 of [#3669](https://github.com/eunsoogi/orot/issues/3669) removes the
-eight migrated photo paths and the Conversation envelope diagnostic from the
-43 pending entries. All eight policy files remain. The 34 pending entries include
-selection and account resolution, summary presentation and diagnostics, the
-local Daily handoff, recording recap and selection, Calendar Decisions and
-encounter pages. Small-context handling, including `context_limit` recovery,
-waits for the one context window declaration in #3804.
+Stage 2 of [#3669](https://github.com/eunsoogi/orot/issues/3669) removed
+eight migrated photo paths and one Conversation diagnostic from 43 pending
+entries. Stage 3 removes 12 more after migrating their dependencies, including
+the small-context branches that waited for #3804. The eight policy entries
+are unchanged. The 22 remaining feature files cover selection and accounts
+(9), Calendar Decisions (6), encounter review (4) and recording and voice (3).
+The later stages remain open.
 
 ## Conversation and image input
 
@@ -195,6 +195,98 @@ protected photo files only after the reply write succeeds.
   distinguishes an absent or unsupported port from an unavailable route, checks
   separate consent and proves that a meal grant gives no Conversation access.
   These checks use synthetic transports and in-memory data only.
+
+## Daily Summary, recap and section memory
+
+The Daily service uses `runDailyReportWorkflow` from `@orot/agent-runtime`.
+The graph carries only a phase. Each invocation keeps its selected model,
+snapshots, consent, witnesses and result in its own closures. The existing
+service starts Calendar preparation and any overlapping work before the graph.
+There is no checkpoint, second history, retry or provider search.
+
+| LangGraph node  | Existing feature work                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `prepare_daily` | Consume the selected model and initial snapshot once, project the facts, then honor the existing warm pause and resumption.       |
+| `analyze_daily` | Open the selected request, check consent, reprove the evidence and run the model. Reject ungrounded indexes and malformed output. |
+| `publish_daily` | Recheck the exact dispatched snapshot, owner and revision, validate the candidate, save it once and check publication ownership.  |
+
+A failed preparation or analysis ends the graph. The selected provider must
+still be available, match the selection and accept text. A mismatch confined
+to a local document option leaves the original ordinary text operation intact
+and excludes the supplemental tool. For remote operations the option must
+match the selected provider and model too. No path substitutes a provider.
+The existing Daily UI groups provider failures under `provider_unavailable`.
+Closed diagnostics keep `unsupported_capability`, `provider_unavailable` and
+`safety_refusal` separate. Cancellation and the context budget keep their own
+outcomes.
+
+| Feature entry                                                           | Adapter boundary                                                                                                                                                                                                                    | Controls retained by the feature                                                                                                                                       |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDailyReportService`                                              | Selected text model through `invokeProductionRequest`, including a synthetic remote provider with no tools.                                                                                                                         | Snapshot, recipient, consent, deadline, output checks and atomic publication.                                                                                          |
+| Local Daily document                                                    | `providers/dailyDocumentHandoff.ts` binds the original on-device instance before observers wrap it. `providers/apple/dailyHandoff.ts` attaches the one-use run and protection proof to the exact LangChain wire after availability. | Existing allowlist, selected option, foreground and database ownership, source reproof and cancellation. An ID copy cannot open the native owner.                      |
+| `createRecapCompletion`                                                 | `providers/transcriptRecap.ts` binds the selected adapter. The original local instance uses a request-scoped, text-only transformation with opaque references. Other models retain their own selected request and consent.          | The existing `extractTranscriptRecap` calls the LangChain bridge. Visit association, current transcript, chunk validation and the downstream save owner stay in place. |
+| `createConversationSummaryIntegration` and `createHealthSummaryService` | The selected summary workflow keeps the existing analysis budget and chat model. `rememberHealthSummarySection` sends its authorized tool request through `invokeProductionRequest`.                                                | The section operation requires the existing on-device permission, current selection and source, one approved section and readback of the saved text.                   |
+
+### Context and transport guidance
+
+`LanguageModelCapabilities.contextWindowTokens` remains the sole adapter
+capacity declaration from #3804. `analysisContextWindow` and
+`fitsAnalysisContext` use the smaller valid adapter and selected limits,
+bounded by the existing 8,192-token analysis budget. They preserve the reply
+reserve, full continuation cost, the legacy device window and SDK admission
+only for a verified local selection. A missing capacity alone never selects
+a compact prompt. Visit Questions, Health Summary and Disease Possibility
+use the existing budget or the bounded prompt for that selection. A typed
+`context_limit` surfaces the on-device recovery only for the active local
+Disease Possibility request.
+
+`nativeVisitToolGuidance` describes tagged period and query fields.
+`canonicalHealthPrompt` describes serialization of evidence with an issued
+health witness. These settings grant no tools or access. The provider layer
+keeps the existing platform diagnostic filters. Opening diagnostics still
+require the feature's opt-in and a current selection.
+
+### Stored citations and fresh evidence
+
+The saved report, its Visit Question citation and the original source viewer
+use stored values without waiting for a Calendar permission result or reading
+a native range. `saved-source` is explicit at the presentation boundary.
+It retains the local report identity, revision, ownership, deletion and
+lineage checks. Archived links recheck the selected protected row. Normal
+artifact discovery, model use, capture and evidence revalidation do not
+inherit this display mode. New synchronization still requires access.
+
+### Synthetic comparison
+
+`dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts`
+count actual feature snapshot reads, selected generation calls (native sends
+for the local fixture) and candidate saves. The controls ran against the
+stage 2 branch after integrating #3804. The final tests also observe installed
+LangGraph nodes and `BaseChatModel.invoke`. Each case enters the graph once.
+No fixture uses a real provider, native model or personal record.
+
+| Case                                                                | Before (reads / sends / saves) | After (reads / sends / saves) |
+| ------------------------------------------------------------------- | ------------------------------ | ----------------------------- |
+| Remote approved                                                     | 3 / 1 / 1                      | 3 / 1 / 1                     |
+| Consent declined, cancelled at consent, or over budget              | 1 / 0 / 0                      | 1 / 0 / 0                     |
+| Malformed result or refusal                                         | 2 / 1 / 0                      | 2 / 1 / 0                     |
+| Source changed during generation                                    | 3 / 1 / 0                      | 3 / 1 / 0                     |
+| Injected ready selection with unavailable option                    | 3 / 1 / 1                      | 0 / 0 / 0                     |
+| Injected ready selection without text                               | 2 / 1 / 0                      | 0 / 0 / 0                     |
+| Local tool and continuation                                         | 7 / 2 / 1                      | 7 / 2 / 1                     |
+| Owner changed, protection changed, or cancelled during availability | 2 / 0 / 0                      | 2 / 0 / 0                     |
+| Native context refusal                                              | 3 / 1 / 0                      | 3 / 1 / 0                     |
+
+A replaced selected model also stops before the first read. The local success
+now traverses the chat model twice for its two existing offers.
+`recapProviderRoute.test.ts` covers the original local and synthetic remote
+models, reference mismatch, copied ID, denial, stale transcript, cancellation,
+unavailable selection, unsupported input, wrong model and refusal.
+`SemanticHealthSummarySection.sqlite.test.tsx` verifies the selected slot
+and the persisted section through the real chat model. The saved Calendar
+access tests hold both permission and native readers pending and assert zero
+calls while opening stored sources. Fresh use and changed revisions have
+separate negative checks.
 
 ## Visit-question workflow boundaries
 

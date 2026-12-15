@@ -10,22 +10,8 @@ export type FeatureVendorEntry = readonly [
   dependencies: string,
 ];
 
-const contextWindow =
-  'Small context window branch; moves to the shared context window capability.';
-const visitPeriodTool =
-  'Visit Questions period tool reuses the Apple schema instant pattern.';
-const templateOpening =
-  'Only the on-device native template proposal can own a contextual opening.';
-const periodCoverage =
-  'Health Summary period coverage reads local evidence only for the on-device model.';
-const openingDiagnostic =
-  'Opening diagnostics attribute Health Summary only to the platform model routes.';
 const selection =
   'Selection or account resolution; moves to the provider layer before the last step.';
-const dailyHandoff =
-  'Local Daily document binds the Apple native handoff fence inside the feature.';
-const recap =
-  'Recording recap swaps in a text-only Apple provider for the on-device route.';
 const calendarDecisions =
   'Calendar Decisions builds its OpenAI provider inside the feature folder.';
 const encounterPages =
@@ -36,14 +22,6 @@ const recording =
 export const featureVendorPending: Readonly<
   Record<string, FeatureVendorEntry>
 > = {
-  'agent/visitQuestions/appleVisitPeriodTool.ts': [
-    visitPeriodTool,
-    'providers/apple/schema-helpers#visitInstantPattern',
-  ],
-  'agent/visitQuestions/workflow.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
-  ],
   'aiFeatures/integration/conversationModelControlCopy.ts': [
     selection,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
@@ -55,30 +33,6 @@ export const featureVendorPending: Readonly<
   'aiFeatures/integration/conversationSelectionWitness.ts': [
     selection,
     'id:chatgpt-plan:=1',
-  ],
-  'aiFeatures/integration/conversationSummaryIntegration.ts': [
-    templateOpening,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3',
-  ],
-  'aiFeatures/integration/dailyDocumentOwner.ts': [
-    dailyHandoff,
-    '@orot/provider-apple#AppleGenerationOptions providers/apple/dailyRequestBinding#bindDailyAppleRequest providers/apple/nativeBridge#dailyAppleProtection',
-  ],
-  'aiFeatures/integration/healthSummaryDiagnostic.ts': [
-    openingDiagnostic,
-    '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2 providers/selection/privateCloudCompute#APPLE_PCC_MODEL_ID',
-  ],
-  'aiFeatures/integration/healthSummaryOpeningPreflight.ts': [
-    openingDiagnostic,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
-  'aiFeatures/integration/healthSummaryWithinPeriodCoverage.ts': [
-    periodCoverage,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
-  'aiFeatures/integration/localOnlyHealthSummaryTask.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3',
   ],
   'aiFeatures/integration/provider.ts': [
     selection,
@@ -99,10 +53,6 @@ export const featureVendorPending: Readonly<
   'aiFeatures/integration/selectedRecordingProvider.ts': [
     recording,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID @orot/provider-apple#AppleFoundationModelsProvider id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
-  ],
-  'aiFeatures/integration/summaryHealthPromptWitness.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
   ],
   'aiFeatures/integration/warmNativeChatGPTSelection.ts': [
     selection,
@@ -132,10 +82,6 @@ export const featureVendorPending: Readonly<
     calendarDecisions,
     'id:openai-api-decisions=1',
   ],
-  'diseaseHypotheses/partitionedSymptomSummaryTask.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
   'encounterReview/chatGPTPlanPageDispatch.ts': [
     encounterPages,
     '@orot/provider-openai#ProtectedEncounterPageWire @orot/provider-openai#protectedEncounterPageWire',
@@ -152,10 +98,6 @@ export const featureVendorPending: Readonly<
     encounterPages,
     '@orot/provider-apple#APPLE_PCC_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2',
   ],
-  'ragConversation/conversationWorkflowOutcome.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
   'routes/SettingsProviderRoute.tsx': [
     selection,
     'providers/selection/chatGPTServices#subscribeChatGPTAccountChanges',
@@ -163,10 +105,6 @@ export const featureVendorPending: Readonly<
   'routes/SettingsRouteAccountSummaries.ts': [
     selection,
     'providers/openai#OpenAIAccountSummary providers/selection/chatGPTServices#nativeChatGPTSelectionServices',
-  ],
-  'transcription/recapCompletion.ts': [
-    recap,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3 providers/apple#appleRecapProvider',
   ],
   'voiceSettings/VoiceSettingsUnavailablePccOption.tsx': [
     recording,

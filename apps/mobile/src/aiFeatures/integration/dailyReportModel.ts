@@ -26,10 +26,8 @@ import type {
 import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
 import { stableJson } from './evidenceUtils';
-import {
-  providerDiagnostic,
-  reportProviderException,
-} from '../../providers/diagnostics';
+import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyProviderFailure } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
   DailyReportModelFailureCode as Failure,
@@ -192,7 +190,7 @@ export async function selectDailyReportFacts(input: {
       if (isDailyContextFailure(error))
         return { status: 'failed', code: 'budget_exceeded' };
       providerDiagnostic('daily_report', 'provider_error', 'failed');
-      reportProviderException('daily_report', error);
+      reportDailyProviderFailure(error);
       return {
         status: 'failed',
         code: partial() ? 'partial_stream' : 'provider_unavailable',
@@ -235,7 +233,7 @@ export async function selectDailyReportFacts(input: {
   } catch (error) {
     if (!controller.signal.aborted) {
       providerDiagnostic('daily_report', 'provider_error', 'failed');
-      reportProviderException('daily_report', error);
+      reportDailyProviderFailure(error);
     }
     return controller.signal.aborted
       ? cancelled()

@@ -1,0 +1,9 @@
+/** Optional wire guidance. None of these change a feature's access to data or tools. */
+export interface LanguageModelGuidance {
+  /** This adapter can carry integer minimum guidance on native tool inputs. */
+  readonly nativeToolIntegerMinimum?: true;
+  /** Tool serializer understands tagged Visit periods and query-field guidance. */
+  readonly nativeVisitToolGuidance?: true;
+  /** Serializer can compact app-proven health rows while retaining source identity. */
+  readonly canonicalHealthPrompt?: true;
+}

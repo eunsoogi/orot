@@ -163,7 +163,7 @@ export function createAiFeatureServices(
       registry.resolve(reference);
     const budget = workflow.execution.budget;
     const task = summary
-      ? publicSummaryTaskForProvider(selected.provider.id, registry, {
+      ? publicSummaryTaskForProvider(selected.option, registry, {
           budget,
           providerWindowTokens:
             selected.provider.capabilities.contextWindowTokens,
@@ -244,6 +244,7 @@ export function createAiFeatureServices(
     summarizeSymptoms: (signal, observer) => analyze(true, signal, observer),
     resolveSource: reference => registry.resolve(reference),
     ...createBoundToolSourceRoutes(registry),
-    readSource: (reference, signal) => registry.readSource(reference, signal),
+    readSource: (reference, signal) =>
+      registry.readSource(reference, signal, 'saved-source'),
   };
 }

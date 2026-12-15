@@ -1,3 +1,5 @@
+import { bindDailyDocumentHandoff } from '../../providers/dailyDocumentHandoff';
+import { selectedTextModelError } from '../../providers/selection/providerSelection';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { isOnDeviceAppDataInstance } from '../../agent/execution/appDataModelAllowlist';
 import { providerDiagnostic } from '../../providers/diagnostics';
@@ -12,12 +14,20 @@ import type {
 
 // Observer wrappers preserve request options but replace the provider object.
 // Attest only the exact wrapped selection produced from the trusted local adapter.
-const localSelections = new WeakMap<object, object>();
-export function ownsDailyAppleSelection(selected: SelectedAiResolution) {
-  return (
-    selected.status === 'ready' &&
-    localSelections.get(selected) === selected.provider
-  );
+const localSelections = new WeakMap<
+  object,
+  {
+    provider: object;
+    open: NonNullable<ReturnType<typeof bindDailyDocumentHandoff>>;
+  }
+>();
+export function openDailyDocumentHandoff(
+  selected: SelectedAiResolution,
+  runId: string,
+) {
+  const binding = localSelections.get(selected);
+  if (selected.status === 'ready' && binding?.provider === selected.provider)
+    return binding.open(runId);
 }
 
 /** Look up only the selected provider. No consent or model work starts here. */
@@ -44,15 +54,36 @@ export async function selectDailyReportProvider(
         !resolved.remoteProcessing &&
         isOnDeviceAppDataInstance(resolved.provider) &&
         resolved.option.provider === resolved.provider
-      )
-        localSelections.set(selected, selected.provider);
+      ) {
+        const open = bindDailyDocumentHandoff(
+          resolved.provider,
+          selected.provider,
+        );
+        if (open)
+          localSelections.set(selected, { provider: selected.provider, open });
+      }
     } catch {
       if (!current()) return { status: 'cancelled' as const };
       providerDiagnostic('daily_report', 'selection', 'unavailable');
       return { status: 'unavailable' as const };
     }
     if (!current()) return { status: 'cancelled' as const };
-    if (selected.status !== 'ready') {
+    // A ready resolver must still offer text through this available option.
+    // Do not read a protected snapshot for an unusable selection.
+    const reason =
+      selected.status === 'ready'
+        ? selectedTextModelError(selected, {
+            // The original local text route binds the resolved provider and model.
+            // A different option disqualifies only the supplemental document tool.
+            requireMatchingOption: selected.remoteProcessing,
+          })
+        : 'provider_unavailable';
+    if (selected.status !== 'ready' || reason) {
+      providerDiagnostic(
+        'daily_report',
+        'provider_error',
+        reason ?? 'provider_unavailable',
+      );
       providerDiagnostic('daily_report', 'selection', 'unavailable');
       return { status: 'unavailable' as const };
     }

@@ -188,7 +188,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       await fireEvent.press(citation('기록 출처 1 열기'));
       expect(opened).toHaveBeenCalledWith(refreshed);
       const modes = resolve.mock.calls.map(args => args[4]);
-      expect(modes).toEqual(['presentation', undefined]);
+      expect(modes).toEqual(['presentation', 'saved-source']);
       expect(modelCalls).toBe(2);
       expect(unsettledReads).toBe(fault === 'clean' ? 0 : 1);
       const items = await get();

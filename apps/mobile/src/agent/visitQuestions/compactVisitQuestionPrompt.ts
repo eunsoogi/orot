@@ -3,10 +3,11 @@ import {
   EVIDENCE_WORKFLOW_BUDGET,
 } from '../evidenceWorkflowBudget';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
-import type {
-  MultiAgentBudget,
-  TaskResponderContract,
-  TaskResponderInput,
+import {
+  analysisContextWindow,
+  type MultiAgentBudget,
+  type TaskResponderContract,
+  type TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { VisitQuestionTaskResult } from './taskContract';
 import { boundedVisitQuestionTask } from './boundedVisitQuestionTask';
@@ -101,15 +102,11 @@ export function withCompactVisitQuestionPrompt(
     item: TaskResponderInput['evidence']['items'][number],
   ) => boolean = () => false,
 ): TaskResponderContract<VisitQuestionTaskResult> {
-  const window = Math.min(
-    budget.contextWindowTokens ?? Infinity,
-    providerWindow ?? Infinity,
+  const window = analysisContextWindow(
+    providerWindow,
+    budget.contextWindowTokens,
   );
-  if (
-    budget.contextProfile !== 'analysis_8k' ||
-    !Number.isSafeInteger(window) ||
-    window <= 0
-  )
+  if (budget.contextProfile !== 'analysis_8k' || window === undefined)
     return task;
   const bounded = boundedVisitQuestionTask(task);
   if (window > 4096) return bounded;

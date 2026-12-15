@@ -4,7 +4,6 @@ import {
 } from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { visitConsentScope } from '../execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import type {
@@ -36,7 +35,7 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
-import { appleVisitPeriodTool } from './appleVisitPeriodTool';
+import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 /** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
@@ -112,9 +111,8 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
-  const selectedApple =
-    selectedOption.provider.id === APPLE_PROVIDER_ID ||
-    selectedOption.provider.id === APPLE_PCC_PROVIDER_ID;
+  const guidedTools =
+    resolution.provider.capabilities.nativeVisitToolGuidance === true;
   const tools = createVisitQuestionEvidenceSearchTools({
     aliases,
     searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
@@ -126,12 +124,11 @@ export async function runVisitQuestionWorkflow(input: {
         runtime,
       ),
     initialEvidenceCount: aliases.batch.items.length,
-    appleNativeQueryGuidance:
-      selectedApple &&
-      selectedOption.provider.capabilities.toolCalling === true,
+    nativeQueryGuidance:
+      guidedTools && selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
-    healthContextTool: selectedApple
-      ? appleVisitPeriodTool(input.prepared.healthContextTool)
+    healthContextTool: guidedTools
+      ? taggedVisitPeriodTool(input.prepared.healthContextTool)
       : input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
     notePeriodEvidence: item =>
@@ -176,7 +173,7 @@ export async function runVisitQuestionWorkflow(input: {
     },
     provider: resolution.provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
-    onNativeToolDenial: selectedApple
+    onNativeToolDenial: guidedTools
       ? visitNativeToolDenialObserver()
       : undefined,
     request:

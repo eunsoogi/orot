@@ -29,7 +29,7 @@ export const shownSavedCalendarReport = [
  * Calendar bridge must already be mocked by the calling test. */
 export async function seedCalendarDailyReport(
   database: SqlDatabase,
-  { bookmarked = true } = {},
+  { bookmarked = true, citeCalendar = false } = {},
 ) {
   const repository = createRecordRepository(database);
   const reports = createDailyReportStorage(database);
@@ -94,7 +94,17 @@ export async function seedCalendarDailyReport(
         observations: [
           {
             text: 'Original report',
-            sourceReferences: [{ source: 'manual', recordId: cited.id }],
+            sourceReferences: [
+              { source: 'manual', recordId: cited.id },
+              ...(citeCalendar
+                ? [
+                    {
+                      source: 'system_calendar' as const,
+                      recordId: prepared.binding.recordId,
+                    },
+                  ]
+                : []),
+            ],
           },
         ],
         supportedContext: [],

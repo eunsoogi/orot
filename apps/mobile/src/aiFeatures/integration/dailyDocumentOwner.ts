@@ -1,9 +1,6 @@
-import { AnalysisContextBudgetError } from '@orot/agent-runtime';
+import { invokeProductionRequest } from '@orot/agent-runtime';
 import { dailyNativeContextWindow } from './dailyReportContextBudget';
-import type { AppleGenerationOptions } from '@orot/provider-apple';
-import { ownsDailyAppleSelection } from './dailyReportProviderSelection';
-import { bindDailyAppleRequest } from '../../providers/apple/dailyRequestBinding';
-import { dailyAppleProtection } from '../../providers/apple/nativeBridge';
+import { openDailyDocumentHandoff } from './dailyReportProviderSelection';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 
 /** Only the stock on-device bridge can carry the native protection generation.
@@ -14,21 +11,12 @@ export function dailyDocumentOwner(
   ) => boolean,
 ): DailyReportOpenNativeDocumentOwner {
   return ({ selected, runId, day }) => {
-    const provider = selected.provider;
     const witness = selected.onDeviceSelectionWitness;
-    if (
-      !runId ||
-      selected.remoteProcessing ||
-      !ownsDailyAppleSelection(selected) ||
-      !witness
-    )
-      return;
-    const epoch = dailyAppleProtection();
-    if (!epoch) return;
+    if (!runId || selected.remoteProcessing || !witness) return;
+    const handoff = openDailyDocumentHandoff(selected, runId);
+    if (!handoff) return;
     const sourceCurrent = () =>
-      witness.isCurrent() &&
-      databaseCurrent(day) &&
-      dailyAppleProtection() === epoch;
+      witness.isCurrent() && databaseCurrent(day) && handoff.current();
     if (!sourceCurrent()) return;
     const controller = new AbortController();
     const retire = () => controller.abort();
@@ -46,26 +34,22 @@ export function dailyDocumentOwner(
           throw new Error('Daily operation retired.');
         signal.addEventListener('abort', retire, { once: true });
         try {
-          const options = {
-            signal: controller.signal,
-            analysisContextWindow: dailyNativeContextWindow(selected),
-            nativeHandoffFence: async () => {
-              if (!current() || !(await reprove()) || !current()) return;
-              bindDailyAppleRequest(request, runId, epoch);
-              return { current, dispose: () => {} };
-            },
-          } satisfies AppleGenerationOptions;
-          const result = await provider.generate(request, options);
-          if (
-            !signal.aborted &&
-            current() &&
-            !result.ok &&
-            result.error.code === 'context_limit'
-          )
-            throw new AnalysisContextBudgetError();
-          if (!result.ok || signal.aborted || !current())
+          const result = await invokeProductionRequest(
+            handoff.forRequest(
+              current,
+              reprove,
+              dailyNativeContextWindow(selected),
+            ),
+            request,
+            controller.signal,
+          );
+          if (signal.aborted || !current())
             throw new Error('Daily handoff unavailable.');
-          return result.value;
+          return result;
+        } catch (error) {
+          if (signal.aborted || !current())
+            throw new Error('Daily handoff unavailable.');
+          throw error;
         } finally {
           signal.removeEventListener('abort', retire);
         }
