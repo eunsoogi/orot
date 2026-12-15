@@ -7,13 +7,13 @@ import {
   citation,
   evidenceSpan,
   sourceRecord,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -22,7 +22,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('regenerate button retains a distinct second tool turn with the same live registry', async () => {
   await withReopenableDatabase(async connection => {

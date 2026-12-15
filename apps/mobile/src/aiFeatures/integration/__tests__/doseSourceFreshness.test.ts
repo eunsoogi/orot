@@ -1,6 +1,6 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { loadFeatureEvidenceSnapshot } from '../featureEvidenceSnapshot';

@@ -4,13 +4,13 @@ import {
   citation,
   evidenceSpan,
   sourceRecord,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -19,7 +19,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('real visit runtime events retain SQLite source lineage and reopen in the same call', async () => {
   await withReopenableDatabase(async connection => {

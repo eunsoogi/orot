@@ -10,7 +10,7 @@ import { HealthObservationSchema } from '@orot/domain';
 import { createDailyReportIdentity } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
-import { createAppointmentStore } from '../../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../../test-support/appointmentStore';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,

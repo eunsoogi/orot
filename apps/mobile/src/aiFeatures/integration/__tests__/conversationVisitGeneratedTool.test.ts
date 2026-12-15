@@ -6,7 +6,7 @@ import { createConversationVisitToolSource } from '../conversationVisitToolSourc
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 // Synthetic generated parent, real registration/capture and SQLite retention contracts.
 test('an unregistered generated visit source keeps its durable parent identity behind opaque aliases', async () => {

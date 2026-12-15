@@ -8,7 +8,7 @@ import type {
   HealthObservation,
   TranscriptEvidenceSegment,
 } from '@orot/domain';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { SqlCipherRagEmbeddingStorage } from '../../../storage/ragEmbeddingStorage';
 import { createPrivateEvidenceRag } from '../privateEvidenceRag';

@@ -23,11 +23,11 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreConversationVisitQuestions } from '../restoreConversationVisitQuestions';
 import { prepareConversationVisitRetention } from '../prepareConversationVisitRetention';

@@ -1,7 +1,7 @@
 import {
   appointment,
   candidate,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import type { SelectedAiResolution } from '../provider';

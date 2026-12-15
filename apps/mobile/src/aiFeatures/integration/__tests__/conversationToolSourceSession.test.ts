@@ -4,12 +4,12 @@ import {
 } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData, memoryRecord } from '../featureServiceFixtures';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 
 test('a tool-only conversation captures source lineage through the real session and restores a fresh alias', async () => {
   await withReopenableDatabase(async connection => {

@@ -11,7 +11,7 @@ import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { AiFeatureFlow } from '../AiFeatureFlow';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';

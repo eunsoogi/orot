@@ -8,7 +8,7 @@ import {
 import {
   appointment,
   candidate,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import { AiFeatureFlowScreen } from '../AiFeatureFlowScreen';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';

@@ -8,7 +8,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 
 test('passes the intended current visit as revalidated evidence and never substitutes another', async () => {

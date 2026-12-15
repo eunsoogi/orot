@@ -11,7 +11,7 @@ import {
 } from '../../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
 
 test('the real workflow admits only the current selected visit after consent', async () => {
