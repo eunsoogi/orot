@@ -4,6 +4,11 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
+import {
+  ambiguousProductBrand,
+  matchesMealProductLabel,
+  productLabelHintSeparator,
+} from './mealMenuCatalogLabel';
 import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type {
@@ -66,6 +71,7 @@ function rank(
   foods: readonly NutritionReferenceFood[],
   generic?: MealMenuItem,
   prefer?: MenuExampleReference,
+  brand?: string,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: generic }
@@ -76,7 +82,11 @@ function rank(
   for (const food of foods) {
     if (seen.has(food.code)) continue;
     seen.add(food.code);
-    const match = catalogSimilarity(name, food);
+    if (brand && !matchesMealProductLabel(name, brand, food)) continue;
+    const match = catalogSimilarity(
+      name,
+      brand ? { ...food, manufacturer: null } : food,
+    );
     if (!match) continue;
     const item = catalogServing(food);
     if (!item) continue;
@@ -125,16 +135,19 @@ export function createMealMenuCatalogResolver(
         if (exact) matches.set(key, exact);
         continue;
       }
-      const request =
+      const hint =
         hintByName && Object.hasOwn(hintByName, name)
           ? (hintByName[name] ?? name)
           : name;
+      const [request = name, brand] = hint.split(productLabelHintSeparator);
+      if (brand === ambiguousProductBrand) continue;
       const [query, ...hints] = catalogQueries(request);
       const alternativesToSearch =
         request === name ? hints : [name, ...hints.slice(0, 3)];
+      if (brand) alternativesToSearch.splice(3, 1, brand);
       const primary = await search(query ?? request);
       if (!current()) break;
-      let winner = rank(request, primary, undefined, prefer);
+      let winner = rank(request, primary, undefined, prefer, brand);
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
@@ -145,23 +158,25 @@ export function createMealMenuCatalogResolver(
           [...distinct.values()].map(term => search(term, true)),
         );
         if (!current()) break;
-        const generic = coldCoffee.test(foodSearchName(name))
-          ? genericLiquidCoffee(
-              await reference
-                .search('커피', {
-                  kind: 'processed',
-                  exactUnbranded: true,
-                  limit: NUTRITION_REFERENCE_RESULT_LIMIT,
-                })
-                .catch(() => []),
-            )
-          : undefined;
+        const generic =
+          !brand && coldCoffee.test(foodSearchName(name))
+            ? genericLiquidCoffee(
+                await reference
+                  .search('커피', {
+                    kind: 'processed',
+                    exactUnbranded: true,
+                    limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+                  })
+                  .catch(() => []),
+              )
+            : undefined;
         if (!current()) break;
         winner = rank(
           request,
           [...primary, ...alternatives.flat()],
           generic,
           prefer,
+          brand,
         );
       }
       if (winner) matches.set(key, winner.item);

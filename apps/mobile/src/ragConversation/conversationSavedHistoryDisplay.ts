@@ -26,6 +26,7 @@ export type SavedHistoryDisplayRow = {
       readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
       readonly interruptionReason?: ConversationRecoveryReason;
       readonly partial?: true;
+      readonly healthPattern?: DisplayMessage['healthPattern'];
       readonly healthSummary?: NonNullable<DisplayMessage['healthSummary']>;
       readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
       readonly dailyReportSections?: DisplayMessage['dailyReportSections'];
@@ -164,6 +165,12 @@ export function savedHistoryTranscript(
           ? { initialResponse: row.initialResponse }
           : {}),
         ...(activity ? { activity } : {}),
+        ...(row.kind === 'answer' &&
+        !incomplete &&
+        !directPhoto &&
+        row.healthPattern
+          ? { healthPattern: row.healthPattern }
+          : {}),
         ...(row.kind === 'answer' && row.healthSummary
           ? { healthSummary: row.healthSummary }
           : {}),

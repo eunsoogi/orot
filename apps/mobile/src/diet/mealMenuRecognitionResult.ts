@@ -3,6 +3,7 @@ import {
   menuNameKey,
   parseMealMenuRecognitionReply,
 } from './mealMenuRecognitionResponse';
+import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { sameExampleReference, type MealMenuExample } from './mealMenuExamples';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 
@@ -41,12 +42,16 @@ export async function completeMealMenuReply(
   const catalog = names.length
     ? await resolveCatalog?.(names, current, hints).catch(() => undefined)
     : undefined;
+  const hint = names.length === 1 ? hints?.[names[0]!] : undefined;
+  const visibleProduct =
+    typeof hint === 'string' && hint.includes(productLabelHintSeparator);
   const complete = input.store.complete.bind(input.store, meal.meal.id);
   const fallback = names.length ? { names, catalog } : undefined;
   if (
     current() &&
     resolveCatalog &&
     input.store.example &&
+    !visibleProduct &&
     (names.length === 1 ||
       (parsed.status === 'not_found' && text.trim() === '없음'))
   ) {

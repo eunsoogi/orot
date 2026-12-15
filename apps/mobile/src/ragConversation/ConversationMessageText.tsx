@@ -1,3 +1,4 @@
+import { SavedHealthPatternMessage } from './SavedHealthPatternMessage';
 import { ArchivedRichTextSurface } from './ArchivedRichTextSurface';
 import { isProtectedArchivedA2UILayout } from './archivedRichTextDisplayBinding';
 import { ArchivedPairedDetailsSurface } from './ArchivedPairedDetailsSurface';
@@ -83,6 +84,7 @@ export const ConversationMessageText = memo(
       | 'savedCitations'
       | 'savedCitationSourceCount'
       | 'dailyReportSections'
+      | 'healthPattern'
     >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
@@ -117,6 +119,13 @@ export const ConversationMessageText = memo(
       sources?.size && passageEvidence
         ? { sources, open: passageEvidence.open }
         : undefined;
+    if (allowReport && staticText && evidenceOf?.healthPattern)
+      return (
+        <SavedHealthPatternMessage
+          result={evidenceOf.healthPattern}
+          testID={testID}
+        />
+      );
     if (report)
       return (
         <ConversationReportText

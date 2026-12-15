@@ -111,15 +111,15 @@ test.each([
       expect(mealCardMenuAccessibilityLabel(changed)).toBe(
         `${food.name}, ${spoken(revisedLabel)}`,
       );
-      const list = await render(<MealCardMenuPills items={[changed]} />);
-      expect(screen.getByText(`${food.name} ${revisedLabel}`)).toBeVisible();
-      await list.unmount();
       const editedEnergy = Math.round(changed.portion * 90);
       await openAmount(
         `${food.name}, ${spoken(revisedLabel)}, ${editedEnergy}킬로칼로리`,
       );
       expect(amount()).toHaveDisplayValue(edited);
       expect(await editor.saveAndRefresh()).toEqual(changed);
+      const list = await render(<MealCardMenuPills items={[changed]} />);
+      expect(list.getByText(`${food.name} ${revisedLabel}`)).toBeVisible();
+      await list.unmount();
     } finally {
       f.close();
     }

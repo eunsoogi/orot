@@ -30,7 +30,7 @@ import {
   readHealthContextReport as calculateHealthContextReport,
   readHealthContextTopicReports,
 } from './healthContextReport';
-// Preserve the original exported callable boundary for adapters and diagnostics.
+import { registerHealthPatternMeasurementAggregates } from './healthPatternMeasurementReader';
 export const readHealthContextReport = calculateHealthContextReport;
 
 export type HealthContextReader = (
@@ -79,8 +79,7 @@ export function createHealthContextReader(
     const read: HealthContextReader = async (window, topics, signal, trace) => {
       await prepare(trace);
       if (signal?.aborted) throw new Error('Health context was cancelled.');
-      // The binding and the later generation-fenced SQL must use the same values,
-      // even if the caller changes its request while the transaction is queued.
+      // Snapshot mutable inputs before the shared transaction is queued.
       const prepareMeasurements =
         window.typedHeartRateCategory === undefined &&
         topics.length === 1 &&
@@ -105,8 +104,7 @@ export function createHealthContextReader(
         hit ? 'committed_hit' : cached ? 'generation_miss' : 'new_key',
       );
       if (hit) return cached;
-      // Calendar instants and their bound text do not depend on records or generation.
-      // Keep that pure work out of the shared transaction and reuse the key binding.
+      // Precompute pure calendar bindings outside the shared transaction.
       const preparedCalendar = prepareMeasurements
         ? (() => {
             trace?.('calendar', 'started');
@@ -199,8 +197,7 @@ export function createHealthContextReader(
         trace,
       );
       if (signal?.aborted) throw new Error('Health context was cancelled.');
-      // Retain all requested keys together. Otherwise adding a missing topic
-      // can evict an earlier hit before the same turn's freshness checks.
+      // Retain requested keys together to avoid evicting hits in this turn.
       return topics.map((topic, index) =>
         publish(
           healthContextReportCacheKey(window, [topic]),
@@ -212,6 +209,12 @@ export function createHealthContextReader(
   };
   const baseCache = new Map<string, HealthContextReport>();
   const reader = createRead(baseCache, HEALTH_CONTEXT_TOPICS.length);
+  registerHealthPatternMeasurementAggregates(
+    reader,
+    database,
+    prepare,
+    baseCache,
+  );
   committedReaders.set(
     reader,
     createRead(baseCache, HEALTH_CONTEXT_TOPICS.length, undefined, true),
@@ -233,13 +236,11 @@ function copyWindow(window: HealthContextWindow): HealthContextWindow {
   };
 }
 
-// Only the real reader factory can provide the already committed immutable
-// object. No generation check, transaction or cancellation is bypassed.
+// Only the real reader factory supplies a generation-checked immutable snapshot.
 const committedReaders = new WeakMap<
   HealthContextReader,
   HealthContextReader
 >();
-
 /** Alias-only consumers can reuse digest/projection work without changing the
  * ordinary reader's fresh mutable return contract or trusting custom readers. */
 export function committedHealthContextSnapshotReader(
