@@ -14,7 +14,7 @@ import type { AlertButton } from 'react-native';
 import App from '../App';
 import type { CalendarBridge, CalendarEvent } from '../src/calendar/types';
 import { navigationText } from '../src/i18n/navigation';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 function createCalendarBridge(event: CalendarEvent): CalendarBridge {
   return {

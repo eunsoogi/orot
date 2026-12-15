@@ -18,7 +18,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
 import { expectCoveredRecordsInvalidation } from '../test-support/appRecordsCoveredInvalidation';
@@ -26,7 +26,7 @@ import { conversationExecutionNative } from '../src/ragConversation/conversation
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
 import { notifyWorkoutObservationSelectionCommitted } from '../src/healthkit/foregroundWorkoutObservation';
 import { healthKit as nativeHealthKit } from '../src/healthkit/nativeBridge';
-import { page } from '../src/healthkit/commonObservations/testSyncSupport';
+import { page } from '../src/healthkit/commonObservations/testSupport/sync';
 import {
   healthKitAutoSyncCheckpointKey,
   healthKitAutoSyncStatusCheckpointKey,

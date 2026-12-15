@@ -12,7 +12,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 test('shows concrete permission guidance and opens the iOS app settings page', async () => {
   const openSettings = jest

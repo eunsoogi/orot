@@ -9,7 +9,7 @@ import { observeForegroundWorkoutChanges } from '../src/healthkit/foregroundWork
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
 import { createConversationSessions } from '../src/ragConversation/conversationSessions';
 import { subscribeRecapRetry } from '../src/transcription/recapUpdates';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({

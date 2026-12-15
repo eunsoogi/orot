@@ -3,7 +3,7 @@ import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import { act, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
+import { now } from '../src/agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   mountVisitDeletionScope,
   unrelatedObservationId,

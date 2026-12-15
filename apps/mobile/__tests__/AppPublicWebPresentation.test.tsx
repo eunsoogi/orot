@@ -16,11 +16,11 @@ import App from '../App';
 import {
   apple,
   localData,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { settingsConsentRepository } from '../src/storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../src/storage/settingsConsentStorage';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import {
   account,
   finished,
@@ -30,7 +30,7 @@ import {
   sourceUrl,
   syntheticBridge,
   title,
-} from '../test-helpers/syntheticPublicWebBridge';
+} from '../test-support/syntheticPublicWebBridge';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',

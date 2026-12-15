@@ -33,10 +33,10 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),

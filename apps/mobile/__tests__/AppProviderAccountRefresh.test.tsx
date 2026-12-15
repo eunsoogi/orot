@@ -17,11 +17,11 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { OpenAIAccountSummary } from '../src/providers/openai';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/providers/selection/options', () => {
   const actual = jest.requireActual('../src/providers/selection/options');

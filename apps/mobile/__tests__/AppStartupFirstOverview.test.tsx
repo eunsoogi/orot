@@ -20,7 +20,7 @@ import App from '../App';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../src/healthEvidence/healthContext/generation';
 import { readSelectedOverviewProjection } from '../src/routes/overview/selectedOverviewSnapshot';
