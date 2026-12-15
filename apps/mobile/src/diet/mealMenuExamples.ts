@@ -56,14 +56,13 @@ export async function readMealMenuExamples(
   queryHash: string,
 ): Promise<readonly Example[]> {
   const result = await db.execute(
-    `WITH recent AS (
+    `SELECT p.id, p.content_hash, json_extract(m.payload_json, '$.menuItems[0]') AS menu
+    FROM (
       SELECT id, payload_json, local_date, effective_at
       FROM meal_entries
       WHERE deleted_at IS NULL AND id <> ?
       ORDER BY local_date DESC, effective_at DESC, id DESC LIMIT ?
-    )
-    SELECT p.id, p.content_hash, json_extract(m.payload_json, '$.menuItems[0]') AS menu
-    FROM recent m
+    ) m
     JOIN meal_photos p ON p.meal_id = m.id AND p.ordinal = 0
     WHERE p.content_hash <> ?
       AND json_array_length(m.payload_json, '$.menuItems') = 1

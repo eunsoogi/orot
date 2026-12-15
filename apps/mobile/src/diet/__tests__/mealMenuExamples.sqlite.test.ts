@@ -115,6 +115,7 @@ test('a correction or deletion while matching removes stale history at the write
       return f.ids.map(id => ({ id, distance: 0.1 }));
     });
     await f.run({ status: 'text', text: '김밥류' });
+    expect(f.match).toHaveBeenCalledTimes(1);
     expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
       expect.objectContaining({
         name: '김밥류',
