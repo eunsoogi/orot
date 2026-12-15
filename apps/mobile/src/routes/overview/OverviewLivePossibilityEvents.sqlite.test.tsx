@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import '../../../test-support/mocks/safeArea';
+import { installPossibilityServices } from './testSupport/overviewPossibilityServices';
 import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import {
   act,
@@ -15,20 +16,11 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import App from '../../../App';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import * as AppAi from '../AppConversationScene';
 import * as possibilityCard from './OverviewPossibilityArtifact';
-import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import * as possibility from '../../generatedReports/readLatestOwnedPossibility';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../../storage/secureDatabase';
 import {
   startedToolEvent,
   syntheticTurn,
@@ -74,28 +66,7 @@ test.each([
   const protection = installProtection(true);
   const data = await openFixture(fixture);
   const { send } = stockSender(fixture);
-  const actual = AppAi.useAppAiServices;
-  const services = {
-    ...createAiFeatureServices(consent, {}),
-    sendRagMessage: send,
-    conversationSessionOptions: () => ({
-      ...data.sessionOptions(true),
-      readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
-        async () => data.storage,
-      ),
-    }),
-  };
-  const supplied = jest
-    .spyOn(AppAi, 'useAppAiServices')
-    .mockImplementation(dependencies => ({
-      ...actual(dependencies),
-      services,
-    }));
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(data.database);
-  jest
-    .mocked(isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(candidate => candidate === data.database);
-  const read = jest.spyOn(possibility, 'readLatestOwnedPossibility');
+  const { supplied, read } = installPossibilityServices(data, send);
   const Original = possibilityCard.OverviewPossibilityArtifact;
   const states: string[] = [];
   const card = jest
