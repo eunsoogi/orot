@@ -1,3 +1,4 @@
+import { mockKeychain } from '../testSupport/mockApiKeychain';
 import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -18,27 +19,8 @@ import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import type { ProviderSelectionOption } from '../../selection/types';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { loadApiKeyCatalogOptions } from '../apiKeySelectionOptions';
-import {
-  syntheticApiHttp,
-  syntheticKeychain,
-} from '../testSupport/syntheticApiHttp';
+import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
 
-const mockKeychain = syntheticKeychain();
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.getGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  setGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.setGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  resetGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.resetGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-}));
 jest.mock('../../../voiceSettings/VoiceSettingsPanel', () => ({
   VoiceSettingsPanel: () => null,
 }));

@@ -1,3 +1,4 @@
+import { mockKeychain } from '../testSupport/mockApiKeychain';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { t } from '../../../i18n';
@@ -5,27 +6,7 @@ import { RegistryApiKeyAccountCard } from '../RegistryApiKeyAccountCard';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import type { ApiHttpTransport } from '../apiKeyProviderTypes';
-import {
-  syntheticApiHttp,
-  syntheticKeychain,
-} from '../testSupport/syntheticApiHttp';
-
-const mockKeychain = syntheticKeychain();
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.getGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  setGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.setGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  resetGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.resetGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-}));
+import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const claudeCatalog = {

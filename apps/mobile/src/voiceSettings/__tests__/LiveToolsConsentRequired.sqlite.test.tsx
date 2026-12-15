@@ -59,12 +59,12 @@ jest.mock('../voiceSettingsStore', () => ({
     captureVoicePairPublication: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').resettableKeychainMock(
+    'device',
+    false,
+  ),
+);
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,

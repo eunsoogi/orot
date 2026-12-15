@@ -48,9 +48,12 @@ export function emptyWritableKeychainMock() {
   return mock;
 }
 
-export function resettableKeychainMock() {
+export function resettableKeychainMock(
+  accessible = 'WhenUnlockedThisDeviceOnly',
+  withStorageType = true,
+) {
   return {
-    ...writableKeychainMock('WhenUnlockedThisDeviceOnly', true),
+    ...writableKeychainMock(accessible, withStorageType),
     resetGenericPassword: jest.fn(),
   };
 }
@@ -97,4 +100,9 @@ export function syntheticKeychain() {
       ),
     },
   };
+}
+
+// Simulate older clients without a device-only accessibility constant.
+export function missingAccessibilityKeychainMock() {
+  return { ...writableKeychainMock(), ACCESSIBLE: {} };
 }

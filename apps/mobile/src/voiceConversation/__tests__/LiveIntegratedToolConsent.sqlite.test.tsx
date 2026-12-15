@@ -54,12 +54,12 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
     captureVoicePairPublication: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').resettableKeychainMock(
+    'device',
+    false,
+  ),
+);
 jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
   loadLiveCallSettings: async () => {
     const { voiceSettingsStore: store } = jest.requireMock(

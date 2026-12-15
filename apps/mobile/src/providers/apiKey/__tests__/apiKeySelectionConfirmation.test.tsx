@@ -1,30 +1,12 @@
+import { mockKeychain } from '../testSupport/mockApiKeychain';
 import { render } from '@testing-library/react-native';
 import ProviderSelectionConfirmation from '../../selection/ProviderSelectionConfirmation';
 import type { ProviderSelectionOption } from '../../selection/types';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { loadApiKeyCatalogOptions } from '../apiKeySelectionOptions';
-import {
-  syntheticApiHttp,
-  syntheticKeychain,
-} from '../testSupport/syntheticApiHttp';
+import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
 
-const mockKeychain = syntheticKeychain();
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.getGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  setGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.setGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  resetGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.resetGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-}));
 const [anthropic, gemini] = apiKeyProviders;
 const catalogs = {
   'anthropic-api': {

@@ -7,6 +7,8 @@ import {
 import { appSymbolMock } from '../../../test-support/appSymbolMock';
 import {
   keychainMock,
+  missingAccessibilityKeychainMock,
+  resettableKeychainMock,
   readyDatabaseKeychainMock,
   writableKeychainMock,
 } from '../../../test-support/keychainMock';
@@ -153,4 +155,16 @@ test('the two keychain services and checkpoint storage keep distinct contracts',
   expect(write).toHaveBeenCalledWith({ value: 'saved' });
   await expect(first.readIsolatedOverview()).resolves.toBe('unavailable');
   expect(unavailableOverviewMock().readIsolatedOverview).not.toHaveBeenCalled();
+});
+
+test('keychain variants preserve missing policy fields and isolate resets', () => {
+  const first = resettableKeychainMock('device', false);
+  expect(first).not.toHaveProperty('STORAGE_TYPE');
+  first.resetGenericPassword('first');
+  const second = resettableKeychainMock();
+  expect(second.resetGenericPassword).not.toHaveBeenCalled();
+  expect(second.STORAGE_TYPE?.AES_GCM_NO_AUTH).toBe('KeystoreAESGCM_NoAuth');
+  const legacy = missingAccessibilityKeychainMock();
+  expect(legacy.ACCESSIBLE).toEqual({});
+  expect(legacy).not.toHaveProperty('resetGenericPassword');
 });
