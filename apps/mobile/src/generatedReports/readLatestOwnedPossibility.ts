@@ -61,7 +61,7 @@ export async function readLatestOwnedPossibility(
     stamp: OverviewPossibilityOriginalStamp,
   ) => void,
   presentation: 'strict' | 'overview' = 'strict',
-  newestUnstamped?: {
+  newestOverview?: {
     readonly observeShown?: (
       owner: Lease,
       stamp: OverviewPossibilityOriginalStamp,
@@ -72,9 +72,8 @@ export async function readLatestOwnedPossibility(
   // At a Glance reads one committed transaction under its display owner.
   // Strict callers keep the epoch proof and the two-pass comparison.
   const display = presentation === 'overview' && continuity !== undefined;
-  // A global candidate is only eligible for an unstamped display with its
-  // own retained owner. Exact stamp and strict/tool calls stay unchanged.
-  const shouldFindNewest = newestUnstamped && display && !live;
+  // The global Overview winner needs its own retained display owner.
+  const shouldFindNewest = newestOverview && display;
   const proof = display
     ? holdOverviewPossibilityDisplayOwner(database, signal, {
         ...admission,
@@ -90,7 +89,7 @@ export async function readLatestOwnedPossibility(
     } = { value: null, located: false, owner: lease };
     await database.transaction(async tx => {
       if (!proof.current()) return;
-      if (!live && presentation === 'overview') {
+      if (presentation === 'overview' && (!live || shouldFindNewest)) {
         // The newest report the display read accepts, else none.
         const candidates = await selectPossibilityCandidates(
           tx,
@@ -113,9 +112,19 @@ export async function readLatestOwnedPossibility(
             found.lease.version !== lease.version
           )
             throw new Error('Report session version changed.');
-          result.owner = found?.lease ?? lease;
-          result.value = found?.value ?? null;
-          return;
+          // A predecessor may win globally. For the active conversation,
+          // never replace a stamped original with a different same-session row.
+          if (
+            !found ||
+            !live ||
+            found.lease.id !== lease.id ||
+            (found.value.original.id === live.artifactId &&
+              found.value.original.createdAt === live.createdAt)
+          ) {
+            result.owner = found?.lease ?? lease;
+            result.value = found?.value ?? null;
+            return;
+          }
         }
       }
       const row = live
@@ -176,7 +185,7 @@ export async function readLatestOwnedPossibility(
     };
     const sameSession = last.owner.id === lease.id;
     if (sameSession) observeExactOriginal?.(last.value.raw, stamp);
-    if (shouldFindNewest) newestUnstamped?.observeShown?.(last.owner, stamp);
+    if (shouldFindNewest) newestOverview?.observeShown?.(last.owner, stamp);
     if (
       admission.overviewContinuity &&
       (!(await proof.retain()) || !proof.renderCurrent())
