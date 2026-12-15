@@ -1,9 +1,6 @@
-import { calendarDecisionsModel } from '@orot/provider-openai';
 import type { ModelSettingsServices } from '../agent/execution/ModelSettingsServices';
-import {
-  calendarApiProvider,
-  readCalendarCatalog,
-} from './calendarCatalogCache';
+import { readCalendarCatalog } from './calendarCatalogCache';
+import { isCalendarDecisionsSelection } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 
 /** A previously approved saved choice can show its check on upgrade before
  * the first catalog is cached. It still never enters the fresh options. */
@@ -22,12 +19,7 @@ export async function readCalendarCatalogDisplay(
   if (!reuseApproval) return [];
   try {
     const saved = await calendar.load();
-    if (
-      !owned() ||
-      saved?.providerId !== calendarApiProvider ||
-      saved.modelId !== calendarDecisionsModel
-    )
-      return [];
+    if (!owned() || !saved || !isCalendarDecisionsSelection(saved)) return [];
     const option = services.calendarOption(saved.modelId, revision);
     if (
       !(await reuseApproval(

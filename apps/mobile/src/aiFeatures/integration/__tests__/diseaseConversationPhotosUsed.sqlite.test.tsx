@@ -98,7 +98,7 @@ test('a possibility result lists each used Conversation photo label with its cou
       screen.getByTestId('disease-conversation-photo-1'),
     ).toHaveTextContent(`• 대화 사진 · 첨부일 ${attached} 2장`);
     expect(screen.getByText(/진단 근거로 쓰지 않았어요/)).toBeTruthy();
-    screen.unmount();
+    await screen.unmount();
     await render(
       <GeneratedReportContent detail={projectGeneratedSummaryDetail(saved)} />,
     );

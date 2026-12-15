@@ -1,8 +1,10 @@
+import type { LanguageModelCapabilities } from './contracts';
+
 /** Where a provider processes request content: on this device or at a remote recipient. */
 export type ProviderProcessingLocation = 'on-device' | 'remote';
 
 /** Processing boundary only; omitted means remote. It grants no data access. */
-export interface ProviderProcessingBoundary {
+export interface ProcessingDeclaration {
   readonly processing?: ProviderProcessingLocation;
 }
 
@@ -13,7 +15,7 @@ export interface ProviderProcessingBoundary {
  * stay with each feature's own policy.
  */
 export function providerProcessingLocation(
-  capabilities: ProviderProcessingBoundary,
+  capabilities: Pick<LanguageModelCapabilities, 'processing'>,
 ): ProviderProcessingLocation {
   return capabilities.processing === 'on-device' ? 'on-device' : 'remote';
 }

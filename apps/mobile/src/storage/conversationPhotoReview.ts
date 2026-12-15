@@ -23,12 +23,14 @@ export async function openConversationPhotoReview(
   const period = { ...window };
   const generation = currentMedicalDocumentGeneration();
   if (!current()) return;
-  const { isCurrentLocalAgentMemoryDatabase } =
-    require('./secureDatabase') as typeof import('./secureDatabase');
   const database = await openLocalConversationArchiveDatabase().catch(
     () => undefined,
   );
   if (!database) return;
+  // Opening the optional archive also loads its native database adapter.
+  // A missing adapter must not prevent a report from using its other facts.
+  const { isCurrentLocalAgentMemoryDatabase } =
+    require('./secureDatabase') as typeof import('./secureDatabase');
   const owned = () =>
     current() &&
     isCurrentLocalAgentMemoryDatabase(database) &&

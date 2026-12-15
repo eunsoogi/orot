@@ -1,12 +1,12 @@
+import { localSummaryOption } from '../../providers/testSupport/summaryOptions';
 // Synthetic values only. An imported medical document excerpt in the private
 // on-device Health Record Summary keeps the source-bound selection contract.
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { healthSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 import { reference } from '../taskTestSupport';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 
-const task = healthSummaryTaskForProvider(APPLE_PROVIDER_ID);
+const task = healthSummaryTaskForProvider(localSummaryOption);
 
 const measurements = {
   ...reference,

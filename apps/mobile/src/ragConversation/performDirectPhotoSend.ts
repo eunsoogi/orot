@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { directPhotoPort } from '../providers/directPhotoPort';
+import { conversationPhotoDelivery } from '../aiFeatures/integration/conversationModelPhotoInput';
 import { t } from '../i18n';
 import { captureDirectPhotoPrompt } from './captureDirectPhotoPrompt';
 import {
@@ -33,18 +33,9 @@ export async function performDirectPhotoSend(input: {
   setState: (state: DirectPhotoComposerState) => void;
   retired: (controller: AbortController) => void;
 }) {
-  const {
-    action: { controller, owns },
-    images,
-    publish,
-    sessionId,
-    ports,
-    store,
-    current,
-    visible,
-    setState,
-    retired,
-  } = input;
+  const { controller, owns } = input.action;
+  const { images, publish, sessionId, ports, store } = input;
+  const { current, visible, setState, retired } = input;
   const submission = captureDirectPhotoPrompt(store, sessionId);
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
@@ -95,10 +86,15 @@ export async function performDirectPhotoSend(input: {
   try {
     const authorization = await ports.authorization();
     if (!ownsPrompt()) return;
-    if (!authorization || !directPhotoPort(authorization.selected.provider)) {
+    const delivery =
+      authorization && conversationPhotoDelivery(authorization.selected);
+    if (!authorization || delivery?.status !== 'supported') {
       setState({
         images,
-        message: t('ragConversation.photo.imageUnsupported'),
+        message:
+          delivery?.status === 'unavailable'
+            ? unavailable
+            : t('ragConversation.photo.imageUnsupported'),
       });
       return;
     }
@@ -107,7 +103,7 @@ export async function performDirectPhotoSend(input: {
       controller.signal,
       images.length,
     );
-    if (!ownsPrompt() || !authorization.current()) {
+    if (!ownsPrompt() || !authorization.current() || !delivery.current()) {
       controller.abort();
       return;
     }
@@ -119,7 +115,10 @@ export async function performDirectPhotoSend(input: {
       return;
     }
     const requestOwner = () =>
-      retain.current() && authorization.current() && grant.current();
+      retain.current() &&
+      authorization.current() &&
+      grant.current() &&
+      delivery.current();
     const admitted = () =>
       requestOwner() &&
       (transfer
@@ -221,7 +220,9 @@ export async function performDirectPhotoSend(input: {
     } else {
       setState({
         images,
-        ...(result.status === 'unsupported' || result.status === 'unavailable'
+        ...(result.status === 'unsupported' ||
+        result.status === 'unavailable' ||
+        (result.status === 'refused' && result.reason === 'provider')
           ? { message: unavailable }
           : {}),
       });

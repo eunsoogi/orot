@@ -7,7 +7,8 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
  * The single place that names which providers may take part in app-data writes
  * and protected local reads: saving memory from a conversation, bookmarking Visit
  * Questions, remembering a Health Summary section, generating a recording title on
- * the device, the local Daily document, meal records, sent JPEGs and protected local conversation input.
+ * the device, the local Daily document, meal records, previously sent JPEGs
+ * and protected local conversation input.
  *
  * These lists are planning decisions, not capabilities. A provider that declares
  * `processing: 'on-device'` still gets none of these permissions until it is added

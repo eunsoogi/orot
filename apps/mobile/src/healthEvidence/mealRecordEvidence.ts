@@ -11,6 +11,7 @@ import { mealRecordPermissionFor } from '../agent/execution/conversationSettings
 import { readMealRecordGrant } from '../agent/execution/mealRecordGrant';
 import type { SettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
+import { analysisInputOwner } from '../aiFeatures/integration/analysisInputOwner';
 import { formatMealTimestamp, slotLabel } from '../diet/dietFormat';
 import { t } from '../i18n';
 import { excludedMealNotice } from './analysisExclusions';
@@ -46,9 +47,16 @@ export async function prepareMealRecordReader(input: {
   readonly services: SettingsConsentReadServices;
   readonly signal: AbortSignal;
 }) {
-  const { selected, scope, services, signal } = input;
+  const { scope, services, signal } = input;
+  const owner = analysisInputOwner(input.selected);
+  const selected = owner.selected;
   const permission = mealRecordPermissionFor(scope);
-  if (!permission || signal.aborted) return undefined;
+  if (
+    !permission ||
+    signal.aborted ||
+    !(await owner.confirm().catch(() => false))
+  )
+    return undefined;
   const {
     provider,
     modelId,
@@ -60,6 +68,7 @@ export async function prepareMealRecordReader(input: {
   const providerId = provider.id;
   const matches = () =>
     !signal.aborted &&
+    owner.current() &&
     selected.provider === provider &&
     provider.id === providerId &&
     selected.modelId === modelId &&
@@ -137,7 +146,7 @@ export async function prepareMealRecordReader(input: {
   };
   // A caller that must choose its dispatch scope before reading may ask
   // whether meal text can be sent; the reader still rechecks on each read.
-  return Object.assign(read, { permitted });
+  return Object.assign(read, { permitted, isCurrent });
 }
 
 /** Time, slot and recorded menu names of one meal, in its own offset. */

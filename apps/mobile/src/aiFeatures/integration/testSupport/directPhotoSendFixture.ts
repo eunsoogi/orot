@@ -17,8 +17,10 @@ export function setupPhotoSend(
     hasTransport?: boolean;
     approve?: boolean;
     holdNative?: boolean;
+    safetyRefusal?: boolean;
     onSubscribe?: () => void;
     reply?: (images: readonly string[]) => string;
+    textReply?: string;
   } = {},
 ) {
   const modelId = options.modelId ?? 'synthetic-declared-model';
@@ -30,6 +32,14 @@ export function setupPhotoSend(
   const startPhotoResponse = jest.fn<ReturnType<Start>, Parameters<Start>>(
     async (id, _account, { directPhoto }) => {
       if (options.holdNative) return;
+      if (options.safetyRefusal) {
+        listener?.({
+          requestId: id,
+          type: 'failed',
+          error: { code: 'safety_refusal' },
+        });
+        return;
+      }
       const images =
         'jpegBase64' in directPhoto
           ? [directPhoto.jpegBase64]
@@ -44,7 +54,20 @@ export function setupPhotoSend(
       listener?.({ requestId: id, type: 'completed', text });
     },
   );
-  const ordinaryStart = jest.fn(async () => {});
+  type TextStart = ChatGPTPlanNativeBridge['startResponse'];
+  const ordinaryStart = jest.fn<ReturnType<TextStart>, Parameters<TextStart>>(
+    async id => {
+      const text = options.textReply;
+      if (text === undefined) return;
+      listener?.({
+        requestId: id,
+        type: 'response_started',
+        responseId: 'synthetic-text',
+      });
+      listener?.({ requestId: id, type: 'text_delta', text });
+      listener?.({ requestId: id, type: 'completed', text });
+    },
+  );
   const cancelResponse = jest.fn();
   const bridge: ChatGPTPlanNativeBridge = {
     startResponse: ordinaryStart,

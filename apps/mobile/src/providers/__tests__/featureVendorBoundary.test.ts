@@ -89,18 +89,14 @@ function featureDependencies() {
 describe('feature code vendor boundary', () => {
   it('records the exact vendor dependencies of every feature file', () => {
     const recorded: Record<string, string> = {};
-    for (const [file, [, dependencies]] of Object.entries({
-      ...featureVendorPending,
-      ...featureVendorPolicy,
-    }))
+    for (const [file, [, dependencies]] of Object.entries(featureVendorPolicy))
       recorded[file] = dependencies;
     expect(featureDependencies()).toEqual(recorded);
   });
 
   it('keeps policy to the named consent and app-data files', () => {
     expect(Object.keys(featureVendorPolicy).sort()).toEqual(policyFiles);
-    for (const file of Object.keys(featureVendorPending))
-      expect(policyFiles).not.toContain(file);
+    expect(policyFiles).toHaveLength(8);
   });
 
   it('uses the remote answer-memory list only for the answer-memory owner', () => {
@@ -112,6 +108,10 @@ describe('feature code vendor boundary', () => {
       'agent/execution/appDataModelAllowlist.ts',
       'aiFeatures/integration/conversationAnswerMemoryProviderOwner.ts',
     ]);
+  });
+
+  it('allows no deferred vendor dependencies in feature code', () => {
+    expect(Object.keys(featureVendorPending)).toEqual([]);
   });
 
   it('explains every remaining entry', () => {

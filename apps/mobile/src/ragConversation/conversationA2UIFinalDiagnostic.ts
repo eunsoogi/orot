@@ -7,6 +7,7 @@ import {
   readProviderDiagnosticsBridge,
   providerDiagnostic,
 } from '../providers/diagnostics';
+import { conversationEnvelopeDiagnostic } from '../providers/conversationEnvelopeDiagnostic';
 import { allowsOrdinaryA2UI } from './conversationA2UIPresentation';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
@@ -89,7 +90,7 @@ export function reportConversationA2UIReactCommit() {
 }
 
 /** The per-run hint is diagnostic only, not a provider authorization check. */
-export function conversationA2UIPlanEnvelopeProbe(
+export function conversationA2UIEnvelopeProbe(
   {
     execution,
     provider,
@@ -99,15 +100,8 @@ export function conversationA2UIPlanEnvelopeProbe(
   if (
     !diagnosticEnabled() ||
     !allowsOrdinaryA2UI({ context }) ||
-    execution.providerId !== provider.id ||
-    !provider.id.startsWith('chatgpt-plan:') ||
-    provider.capabilities.structuredOutput
+    execution.providerId !== provider.id
   )
     return undefined;
-  return {
-    property: 'a2uiFrames',
-    report(outcome) {
-      providerDiagnostic('rag', 'conversation_a2ui_plan_envelope', outcome);
-    },
-  };
+  return conversationEnvelopeDiagnostic(provider);
 }

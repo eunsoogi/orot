@@ -1,5 +1,6 @@
 import {
   authorizeModelCall,
+  invokeProductionRequest,
   DEFAULT_MULTI_AGENT_BUDGET,
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
@@ -178,17 +179,20 @@ export async function rememberHealthSummarySection(input: {
       expectedConversationModel: { ...expected, isCurrent: admitted },
     });
     dispatched = true;
-    const result = await provider.generate(payload, {
-      signal: controller.signal,
-    });
+    // Forward the exact approved slots through the same checked bridge as
+    // the classifier. The feature still proves the saved section by reading it back.
+    const result = await invokeProductionRequest(
+      provider,
+      payload,
+      controller.signal,
+    );
     if (
       !admitted() ||
-      !result.ok ||
-      result.value.finishReason !== 'tool_calls' ||
-      result.value.toolCalls.length !== 1
+      result.finishReason !== 'tool_calls' ||
+      result.toolCalls.length !== 1
     )
       return denied();
-    const section = candidates[offer.selectedOrdinal(result.value)];
+    const section = candidates[offer.selectedOrdinal(result)];
     if (!section) return denied();
     const authorizedSource = { ...source, current: admitted };
     const saved = await storage.bookmarkHealthSummarySection(

@@ -113,7 +113,7 @@ export function DailyReportSourceLinks({
         runId,
         revision,
         controller.signal,
-        selected === undefined ? 'presentation' : undefined,
+        selected === undefined ? 'presentation' : 'saved-source',
       );
       // A late deletion may retire only the report that requested it.
       if (ownsReply()) {

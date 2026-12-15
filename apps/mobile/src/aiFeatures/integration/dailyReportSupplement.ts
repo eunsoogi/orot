@@ -32,7 +32,7 @@ export type DailyReportSupplement = Readonly<{
   notices: readonly { text: string; sourceReferences: Reference[] }[];
   includesMeals: boolean;
   current: () => boolean;
-  /** Recheck used photos and meal access right before the report is saved.
+  /** Recheck used photos and meal access before text dispatch and storage.
    * A failure retires `current`, so the report is not kept. */
   reprove: () => Promise<boolean>;
 }>;

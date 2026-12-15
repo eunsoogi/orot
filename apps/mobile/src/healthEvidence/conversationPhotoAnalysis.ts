@@ -27,6 +27,7 @@ type PhotoAnalysis<T> = {
   readonly period: PhotoPeriod;
   readonly budget: PhotoBudget;
   readonly selected: PhotoSelection;
+  readonly resolveImages?: () => Promise<PhotoSelection>;
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
   /** A reviewed feature may narrow the period by owned attachment identity.
@@ -86,7 +87,12 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     );
     const route =
       collected.remaining() && groups.some(group => group.direct)
-        ? await authorizeAnalysisPhotos(selected, kind, controller.signal)
+        ? await authorizeAnalysisPhotos(
+            selected,
+            kind,
+            controller.signal,
+            input.resolveImages,
+          )
         : undefined;
     const ready = route?.status === 'ready' ? route : undefined;
     if (ready) stops.push(ready.subscribe(stop));

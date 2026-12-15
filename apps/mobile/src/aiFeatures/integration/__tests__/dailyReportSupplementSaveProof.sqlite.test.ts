@@ -7,18 +7,21 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
 import { generateDailyReportWithCalendar } from '../dailyReportGenerationRun';
+import { dailyReportSupplement } from '../dailyReportSupplement';
 import {
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-// A Conversation photo removed while the model runs must stop the save.
+// Consent for a text request cannot outlive the evidence it contains.
 test.each([
-  [true, 'completed'],
-  [false, 'failed'],
+  ['unchanged', 'completed'],
+  ['removed during generation', 'failed'],
+  ['removed during consent', 'failed'],
+  ['revoked during consent', 'failed'],
 ] as const)(
-  'daily save proof with a still-current photo set %s → %s',
-  async (stillCurrent, status) => {
+  'daily text dispatch and save with supplemental evidence %s → %s',
+  async (state, status) => {
     const connection = openSqliteTestDatabase(':memory:');
     const database = connection.database;
     const now = () => '2035-01-01T12:00:00Z';
@@ -35,38 +38,66 @@ test.each([
         calendarTestObservation,
       );
       const storage = createDailyReportStorage(database);
-      const reprove = jest.fn(async () => stillCurrent);
+      const provider = reportProvider();
+      const generate = jest.spyOn(provider, 'generate');
+      const duringConsent = state.endsWith('during consent');
+      let authorized = false;
+      const reprove = jest.fn(async () =>
+        state === 'removed during generation'
+          ? generate.mock.calls.length === 0
+          : !(authorized && state === 'removed during consent'),
+      );
       const result = await generateDailyReportWithCalendar(
         {
           data: createLocalEvidenceData(database),
           storage,
-          consent: { authorize: async () => 'authorized' },
+          consent: {
+            authorize: async () => {
+              authorized = true;
+              return 'authorized';
+            },
+          },
           now,
           createRunId: () => 'photo-proof-run',
-          resolveSelected: async () => selectedReportProvider(reportProvider()),
+          resolveSelected: async () =>
+            selectedReportProvider(provider, duringConsent),
           deadlineContext: createDailyReportDeadlineContext(),
-          conversationSupplement: {
-            records: [],
-            facts: [],
-            notices: [],
-            includesMeals: false,
-            current: () => true,
+          conversationSupplement: dailyReportSupplement({
+            day: calendar.context,
+            observations: [
+              { id: 'image-1', visualObservation: '손등의 붉은 반점' },
+            ],
+            presentation: {
+              sources: [
+                {
+                  id: 'image-1',
+                  replyId: 'photo-reply:' + '1'.repeat(32),
+                  position: 1,
+                  label: '대화 사진 · 첨부일 2035-01-01',
+                  submittedAt: '2035-01-01T03:00:00.000Z',
+                },
+              ],
+            },
+            current: () => !(authorized && state === 'revoked during consent'),
             reprove,
-          },
+          }),
         },
         calendarTestRequest(),
         calendar,
       );
+      expect(authorized).toBe(duringConsent);
+      expect(generate).toHaveBeenCalledTimes(duringConsent ? 0 : 1);
       expect(result.status).toBe(status);
-      if (!stillCurrent)
+      if (state === 'removed during generation')
         expect(result).toEqual({
           status: 'failed',
           code: 'source_unconfirmed_after_dispatch',
         });
-      expect(reprove).toHaveBeenCalled();
+      if (state !== 'revoked during consent')
+        expect(reprove).toHaveBeenCalled();
       expect(
         (await storage.lookup(calendar.context.identity)).status === 'saved',
-      ).toBe(stillCurrent);
+      ).toBe(status === 'completed');
     } finally {
       connection.close();
     }

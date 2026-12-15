@@ -29,6 +29,32 @@ describe('feature vendor dependency scan', () => {
     ]);
   });
 
+  it('keeps the Live factory and credential reader behind the same binding', () => {
+    expect(
+      scan(
+        [
+          "import { nativeLiveVoice as create, type RealtimeTranscript } from '../../voiceConversation/nativeRealtimeVoice';",
+          "import { loadLiveCallSettings as credentials } from '../../voiceSettings/liveVoicePreferencesKeychain';",
+          "import { bindLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';",
+        ].join('\n'),
+      ),
+    ).toEqual([
+      'voiceConversation/nativeRealtimeVoice#nativeLiveVoice',
+      'voiceSettings/liveVoicePreferencesKeychain#loadLiveCallSettings',
+    ]);
+    expect(
+      scan(
+        "const shortcut = require('../../voiceConversation/nativeRealtimeVoice');",
+      ),
+    ).toEqual(['voiceConversation/nativeRealtimeVoice#*']);
+    expect([
+      ...vendorReexports(
+        'providers/selection/shortcut.ts',
+        "export { nativeLiveVoice as start } from '../../voiceConversation/nativeRealtimeVoice';",
+      ),
+    ]).toEqual(['start']);
+  });
+
   it('resolves hyphenated and nested adapter modules', () => {
     expect(
       scan("import { visit } from '../../providers/apple/schema-helpers';"),

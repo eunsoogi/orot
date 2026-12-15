@@ -1,14 +1,15 @@
-import { classifyCalendarEvents } from '../../medicalAppointments/classificationWorkflow';
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';
 import {
   input,
   event,
-} from '../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
 import { NativeModules } from 'react-native';
-import { createCalendarDecisionsOption } from '../decisionsProvider';
-import { createAppointmentClassificationTask } from '../../medicalAppointments/classificationTask';
-import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import { createCalendarDecisionsOption } from '../calendarDecisionsAdapter';
+import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';
+import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
+jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: {
     classificationCredentials: jest.fn(async () => 'synthetic-key'),
     accountStatus: jest.fn(async () => ({ connected: true, revision: 7 })),
@@ -166,6 +167,26 @@ it('preserves the real runtime consent and freshness gate before calendar API tr
   );
   expect(denied.status).toBe('unavailable');
   expect(post).not.toHaveBeenCalled();
+});
+it('sends the Decisions request through the shared LangChain bridge once', async () => {
+  const model = jest.spyOn(BaseChatModel.prototype, 'invoke');
+  try {
+    const option = createCalendarDecisionsOption('gpt-6-luna', 7);
+    const result = await classifyCalendarEvents(
+      input([event(0)], {
+        provider: option.provider,
+        modelId: option.modelId,
+      }),
+    );
+    expect(result.status).toBe('complete');
+    expect(model).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(model.mock.invocationCallOrder[0]).toBeLessThan(
+      post.mock.invocationCallOrder[0]!,
+    );
+  } finally {
+    model.mockRestore();
+  }
 });
 it('aborts native transport immediately when the credential revision changes', async () => {
   post.mockImplementationOnce(async () => {

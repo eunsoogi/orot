@@ -132,12 +132,12 @@ export function GeneratedReportContent({
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
       {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body
       )}
+      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}

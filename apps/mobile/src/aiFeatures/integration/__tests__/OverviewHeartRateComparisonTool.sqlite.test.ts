@@ -1,7 +1,5 @@
-import {
-  providerSuccess,
-  type LanguageModelRequest,
-} from '@orot/model-runtime';
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { providerSuccess } from '@orot/model-runtime';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
@@ -216,7 +214,7 @@ test.each([
       ]);
       await expect(
         data.restoreOverviewStepChangeSource?.(
-          captured.reference.locator,
+          comparisonReceipt(captured.reference.locator),
           signal,
         ),
       ).resolves.toBeUndefined();
@@ -234,9 +232,9 @@ test.each([
         });
       }
       const request = {
-        messages: [{ role: 'user', content }],
+        messages: [{ role: 'user' as const, content }],
         modelId: apple.modelId,
-      } as LanguageModelRequest;
+      };
       await expect(
         execution.provider.generate(request, { signal }),
       ).resolves.toMatchObject({

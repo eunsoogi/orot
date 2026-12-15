@@ -1,15 +1,17 @@
+import type { LanguageModelDeclarations } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
 export type { LanguageModelExecutionOptions } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
-import type { ProviderProcessingBoundary } from './processing';
 
 export type ProviderId = string;
+
 // Binary parts carry their original bytes. Transfer still requires recipient-specific consent.
 type BinaryInputType = 'audio' | 'document' | 'image';
 export type ProviderInputType = BinaryInputType | 'text';
 
 export type JsonValue =
   boolean | null | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+
 export type JsonObject = Readonly<Record<string, JsonValue>>;
 
 export type ProviderErrorCode =
@@ -51,8 +53,7 @@ export interface ProviderCapabilities {
   readonly inputTypes: readonly ProviderInputType[];
 }
 
-export interface LanguageModelCapabilities
-  extends ProviderCapabilities, ProviderProcessingBoundary {
+export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelDeclarations {
   /** Optional trusted capacity of this exact selected model, including input and output. */
   readonly contextWindowTokens?: number;
   /** True only when this selected transport/model can receive input during an active response. */
@@ -60,8 +61,6 @@ export interface LanguageModelCapabilities
   readonly streaming: boolean;
   readonly structuredOutput: boolean;
   readonly toolCalling: boolean;
-  /** This adapter can carry integer minimum guidance on native tool inputs. */
-  readonly nativeToolIntegerMinimum?: true;
   /** Omitted controls are not requested; provider defaults remain authoritative. */
   readonly requestControls?: readonly ('maxOutputTokens' | 'temperature')[];
   /** False means guided/tool requests must use generate even when text can stream. */

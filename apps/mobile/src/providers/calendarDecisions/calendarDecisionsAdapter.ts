@@ -1,17 +1,18 @@
-import { optionalNativeModule } from '../native/requireNativeModule';
+import { optionalNativeModule } from '../../native/requireNativeModule';
 import {
   calendarDecisionsModelLabel,
   calendarDecisionsProviderLabel,
-} from './calendarDecisionsPresentation';
-import { t } from '../i18n';
+} from '../../calendarModelSettings/calendarDecisionsPresentation';
+import { t } from '../../i18n';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import {
   calendarDecisionsModel,
   classifyCalendarDecisions,
 } from '@orot/provider-openai';
-import type { ProviderSelectionOption } from '../providers/selection/types';
-import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
-import { calendarCandidatesFromRequest } from './decisionsRequest';
+import type { ProviderSelectionOption } from '../selection/types';
+import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import { calendarCandidatesFromRequest } from './calendarDecisionsRequest';
+import { CALENDAR_DECISIONS_PROVIDER_ID } from './calendarDecisionsIdentity';
 
 interface NativeDecisionsTransport {
   post(body: string, apiKey: string, requestId: string): Promise<string>;
@@ -45,7 +46,7 @@ export function createCalendarDecisionsOption(
         },
     provider: {
       kind: 'language-model',
-      id: 'openai-api-decisions',
+      id: CALENDAR_DECISIONS_PROVIDER_ID,
       displayName: calendarDecisionsProviderLabel,
       capabilities: {
         inputTypes: ['text'],

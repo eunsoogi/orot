@@ -1,6 +1,9 @@
 import { ImageInputChatModel, imageAnalysisMessage } from '@orot/agent-runtime';
-import type { ImageInputPort, ProviderError } from '@orot/model-runtime';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import {
+  captureDirectPhotoGroup,
+  type ImageInputPort,
+  type ProviderError,
+} from '@orot/model-runtime';
 import type {
   ConversationPhotoFailure,
   ConversationPhotoReply,
@@ -36,6 +39,7 @@ export function conversationPhotoFailure(
 export async function sendPhotosThroughModel(
   port: ImageInputPort,
   input: ConversationPhotoSendInput,
+  beforeNativeStart?: () => boolean,
 ): Promise<ConversationPhotoReply> {
   const { signal, isCurrent } = input;
   const current = () => {
@@ -53,6 +57,7 @@ export async function sendPhotosThroughModel(
   try {
     const model = new ImageInputChatModel(port, {
       isCurrent: current,
+      beforeNativeStart,
       onFailure: error => {
         failure = error;
       },

@@ -104,6 +104,7 @@ export function withDiseaseNotices(
  */
 export async function runWithDiseaseConversationPhotos<T>(input: {
   readonly selected: PhotoSelection;
+  readonly resolveImages?: () => Promise<PhotoSelection>;
   readonly signal: AbortSignal;
   readonly now?: () => string;
   readonly run: (
@@ -134,6 +135,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     },
     budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
     selected,
+    resolveImages: input.resolveImages,
     signal,
     isCurrent: () => !signal.aborted,
     includes: () => true,

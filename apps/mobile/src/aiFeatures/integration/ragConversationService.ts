@@ -184,8 +184,13 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
       });
-      const observed = run.observeConversationMain(deps.ragRunner);
-      const main = routedPhotos(observed, selected, signal);
+      const main = routedPhotos(
+        run.observeConversationMain(deps.ragRunner),
+        selected,
+        signal,
+        undefined,
+        deps.selectedAiForImages,
+      );
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,

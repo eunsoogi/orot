@@ -45,6 +45,8 @@ test('mounted photo submission and answer retain their original instants', async
       screen.getByTestId('conversation-answer-timestamp').props
         .accessibilityLabel,
     ).toBe(conversationMessageTimestamp(answer.answerCreatedAt!));
+    // Stop the response animation before inspecting the retained row.
+    await screen.unmount();
     const timeline = await fixture.storage.listTimeline(
       'selected',
       0,

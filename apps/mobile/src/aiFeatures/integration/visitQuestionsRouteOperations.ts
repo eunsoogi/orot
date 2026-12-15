@@ -50,7 +50,6 @@ export type VisitQuestionRouteGeneration =
         reference: VisitQuestionEvidenceItem,
         signal: AbortSignal,
       ) => Promise<boolean>;
-      /** Unreadable local sources, shown as the app-owned notice beside the card. */
       readonly unreadCoverage?: readonly EvidenceCoverage[];
       /** Photo and meal omission lines, shown locally above the card. */
       readonly localNotices?: readonly string[];
@@ -60,10 +59,10 @@ export type VisitQuestionRouteGeneration =
 export interface VisitQuestionRouteGenerationInput {
   readonly generatedArtifactTools?: AiFeatureServices['generatedArtifactTools'];
   readonly appointment: Appointment;
-  /** Gate external research after optional local-only preparation overlap. */
   readonly beforeResearch?: () => Promise<boolean>;
   readonly isCurrentOwner?: () => boolean;
   readonly request?: string;
+  readonly directOverview?: boolean;
   readonly selectedAi: ReadySelection;
   readonly consent?: ExecutionConsentPort;
   readonly confirmConsent: (
@@ -199,7 +198,8 @@ async function generate(
       conversation = value;
       return runVisitQuestionWorkflow({
         prepared: workflowContext,
-        ...(input.request !== undefined ? { request: input.request } : {}),
+        request: input.request,
+        directOverview: input.directOverview,
         generatedTools: [
           ...(generated?.tools ?? []),
           ...(value.tool ? [value.tool] : []),

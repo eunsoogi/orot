@@ -1,4 +1,6 @@
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
+import { boundImageInputPort } from '@orot/model-runtime';
+import { analysisInputOwner } from '../../aiFeatures/integration/analysisInputOwner';
 import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { operationRunId } from '../../aiFeatures/integration/featureRunIdentity';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
@@ -19,10 +21,24 @@ export type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
  * fallback. A missing image permission is an omission, not a renewal action.
  * After admission the original witness stays live across every fresh check. */
 export async function authorizeAnalysisPhotos(
-  selected: PhotoSelection,
+  observed: PhotoSelection,
   kind: AnalysisPhotoKind,
   signal: AbortSignal,
+  resolveImages?: () => Promise<PhotoSelection>,
 ) {
+  const owner = analysisInputOwner(observed);
+  const original = owner.selected;
+  if (signal.aborted || !(await owner.confirm().catch(() => false)))
+    return { status: 'unavailable' } as const;
+  // A fast text selection may lack catalog image metadata. Only a routed
+  // report with eligible attachments asks for the same pair's full selection.
+  const selected =
+    resolveImages &&
+    original.remoteProcessing &&
+    !canDiscloseAnalysisPhoto(original.option)
+      ? await resolveImages().catch(() => null)
+      : original;
+  if (!selected) return { status: 'unavailable' } as const;
   const {
     provider,
     modelId,
@@ -35,6 +51,18 @@ export async function authorizeAnalysisPhotos(
   const providerId = provider.id;
   const matches = () =>
     !signal.aborted &&
+    owner.current() &&
+    original.provider.id === providerId &&
+    original.selection.providerId === providerId &&
+    original.selection.modelId === modelId &&
+    original.modelId === modelId &&
+    original.recipient === recipient &&
+    original.remoteProcessing === remoteProcessing &&
+    original.option.provider === original.provider &&
+    original.option.modelId === modelId &&
+    (!original.option.recipient || original.option.recipient === recipient) &&
+    original.option.availability.status === 'available' &&
+    original.option.privacyBoundary === option.privacyBoundary &&
     selected.provider === provider &&
     provider.id === providerId &&
     selected.modelId === modelId &&
@@ -52,6 +80,8 @@ export async function authorizeAnalysisPhotos(
     option.privacyBoundary ===
       (remoteProcessing ? 'selected-context-remote' : 'on-device');
   if (!matches()) return { status: 'unavailable' } as const;
+  const binding = boundImageInputPort(provider);
+  const bound = () => !!binding && boundImageInputPort(provider) === binding;
   const port = await resolveFeaturePhotoInput(selected).catch(() => null);
   if (port?.status !== 'supported')
     return {
@@ -59,6 +89,7 @@ export async function authorizeAnalysisPhotos(
     } as const;
   if (
     !matches() ||
+    !bound() ||
     port.providerId !== providerId ||
     port.modelId !== modelId ||
     port.recipient !== recipient ||
@@ -69,6 +100,7 @@ export async function authorizeAnalysisPhotos(
   if (!remoteProcessing) {
     const current = () =>
       matches() &&
+      bound() &&
       isOnDeviceAnalysisSelection(selected) &&
       selected.onDeviceSelectionWitness === local &&
       local?.isCurrent() === true;
@@ -77,7 +109,8 @@ export async function authorizeAnalysisPhotos(
       status: 'ready' as const,
       port,
       current,
-      recheck: async () => current(),
+      recheck: async () =>
+        current() && (await owner.confirm().catch(() => false)) && current(),
       subscribe: (stop: () => void) => local.subscribe(stop),
     };
   }
@@ -110,6 +143,7 @@ export async function authorizeAnalysisPhotos(
   let latest = initial;
   const current = () =>
     matches() &&
+    bound() &&
     canDiscloseAnalysisPhoto(option) &&
     consent.isAuthorizationCurrent?.(initial) === true &&
     consent.isAuthorizationCurrent?.(latest) === true;
@@ -119,7 +153,13 @@ export async function authorizeAnalysisPhotos(
     current,
     async recheck() {
       const next = request();
-      if (!current() || !(await approved(next)) || !current()) return false;
+      if (
+        !current() ||
+        !(await owner.confirm().catch(() => false)) ||
+        !(await approved(next)) ||
+        !current()
+      )
+        return false;
       latest = next;
       return current();
     },

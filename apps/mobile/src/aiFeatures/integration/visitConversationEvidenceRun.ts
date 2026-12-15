@@ -69,6 +69,8 @@ async function prepareVisitMeals(
     }
     if (!(await countMealsInPeriod(database, lookback))) return {};
     return {
+      // Retain the same grant through publication, even after the tool returns.
+      mealCurrent: reader.isCurrent,
       readMeals: async (
         window: Window & { limit: number },
         readSignal: AbortSignal,
@@ -140,7 +142,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
           : undefined,
       includesMeals: readMeals !== undefined,
       notices: () => [...notices],
-      current: live,
+      current: () => live() && (meals.mealCurrent?.() ?? true),
     };
   };
   let outcome: { value: T } | undefined;

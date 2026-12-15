@@ -43,6 +43,8 @@ export function visitRouteGenerationResult(
   if (result.status === 'provider_unavailable') {
     return { status: 'provider_unavailable', message: result.message, caveats };
   }
+  // Only the Overview recovery can prove an empty read. Preserve that result.
+  if (result.status === 'no_evidence') return result;
   if (result.status === 'needs_clarification') {
     return {
       status: 'needs_clarification',

@@ -2,8 +2,10 @@ import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
-import type { OpenAIAccountSummary } from '../providers/openai';
-import { nativeChatGPTSelectionServices } from '../providers/selection/chatGPTServices';
+import {
+  checkingAccountSummary,
+  readSettingsAccountSummary,
+} from '../providers/selection/settingsAccountSummary';
 import { providerSelectionText } from '../providers/selection/text';
 import { t } from '../i18n';
 
@@ -13,13 +15,11 @@ export function useSettingsRouteSummaries(
   selectedProvider = '',
 ) {
   const isFocused = useIsFocused();
-  const chatGPTServices =
-    resolverOptions?.chatGPTServices ?? nativeChatGPTSelectionServices;
   const [selectedAiSummary, setSelectedAiSummary] = useState(
     t('provider.selection.rowLoading'),
   );
   const [accountsSummary, setAccountsSummary] = useState(
-    providerSelectionText.chatGPTChecking,
+    checkingAccountSummary,
   );
 
   useEffect(() => {
@@ -27,19 +27,10 @@ export function useSettingsRouteSummaries(
     if (!isFocused) return;
     let current = true;
     setSelectedAiSummary(t('provider.selection.rowLoading'));
-    setAccountsSummary(providerSelectionText.chatGPTChecking);
+    setAccountsSummary(checkingAccountSummary);
 
-    // Selected-model validation and the accounts row share the same native account snapshot.
-    const accountsRequest = Promise.resolve().then(() =>
-      chatGPTServices.listAccounts(),
-    );
-    resolveSelectedAiProvider({
-      ...resolverOptions,
-      chatGPTServices: {
-        ...chatGPTServices,
-        listAccounts: () => accountsRequest,
-      },
-    })
+    const snapshot = readSettingsAccountSummary(resolverOptions);
+    resolveSelectedAiProvider(snapshot.options)
       .then(selection => {
         if (!current) return;
         if (selection.status === 'ready') {
@@ -57,55 +48,14 @@ export function useSettingsRouteSummaries(
           setSelectedAiSummary(t('provider.selection.rowUnavailable'));
       });
 
-    // This read reports saved account validity only and never opens a sign-in flow.
-    accountsRequest
-      .then(accounts => {
-        if (current) setAccountsSummary(summarizeAccounts(accounts));
-      })
-      .catch(() => {
-        if (current) {
-          setAccountsSummary(providerSelectionText.chatGPTAccountReadError);
-        }
-      });
+    snapshot.summary.then(summary => {
+      if (current) setAccountsSummary(summary);
+    });
 
     return () => {
       current = false;
     };
-  }, [chatGPTServices, isFocused, resolverOptions, selectedProvider]);
+  }, [isFocused, resolverOptions, selectedProvider]);
 
   return { selectedAiSummary, accountsSummary };
-}
-
-function summarizeAccounts(accounts: readonly OpenAIAccountSummary[]): string {
-  if (accounts.length === 0) {
-    return t('provider.selection.chatGPTNoLinkedAccounts');
-  }
-
-  const signInRequired = accounts.filter(account => account.requiresSignIn);
-  const missingScope = accounts.filter(
-    account => !account.requiresSignIn && !account.hasDirectPlanAccess,
-  );
-  // Connection is shown only when both login and the required plan access are confirmed.
-  const connected =
-    accounts.length - signInRequired.length - missingScope.length;
-
-  if (accounts.length === 1) {
-    const account = accounts[0];
-    if (account?.requiresSignIn) {
-      return providerSelectionText.chatGPTAccountSignedOut;
-    }
-    if (account && !account.hasDirectPlanAccess) {
-      return providerSelectionText.chatGPTAccountMissingScope;
-    }
-  }
-  if (connected === accounts.length) {
-    return t('provider.selection.chatGPTAccountsConnected', {
-      count: connected,
-    });
-  }
-  return t('provider.selection.chatGPTAccountsOverview', {
-    connected,
-    signInRequired: signInRequired.length,
-    missingScope: missingScope.length,
-  });
 }

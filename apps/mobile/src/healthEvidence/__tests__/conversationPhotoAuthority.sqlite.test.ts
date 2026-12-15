@@ -10,6 +10,7 @@ import {
 } from '../../providers/apple';
 import { bindAppleImageInput } from '../../providers/apple/imageInput';
 import { imageInputPort } from '../../providers/imageInputPort';
+import { conversationReceiptSelection } from '../../aiFeatures/integration/conversationReceiptSelection';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 
@@ -180,7 +181,7 @@ test.each(['on-device', 'private-cloud-compute'] as const)(
     const provider = local
       ? appleFoundationModelsProvider
       : applePrivateCloudComputeProvider;
-    imageInputPort(provider);
+    imageInputPort(provider, original.recipient);
     bindAppleImageInput(() => apple.native);
     let current = true;
     const selected = {
@@ -216,6 +217,12 @@ test.each(['on-device', 'private-cloud-compute'] as const)(
       expect(apple.requests).toEqual([
         { route, jpegBase64s: [firstJPEG], prompt: expect.any(String) },
       ]);
+      const observed = conversationReceiptSelection(selected, {
+        onProviderReceipt: jest.fn(),
+      });
+      expect(await f.run({ selected: observed })).toBe(true);
+      expect(apple.requests).toHaveLength(2);
+      expect(apple.requests[1]).toEqual(apple.requests[0]);
       expect(f.publish).toHaveBeenLastCalledWith('손등의 붉은 부위', {
         sources: [
           expect.objectContaining({ label: '대화 사진 · 첨부일 2026-12-07' }),
@@ -228,8 +235,8 @@ test.each(['on-device', 'private-cloud-compute'] as const)(
           current = false;
           return [firstJPEG];
         });
-        expect(await f.run()).toBe(false);
-        expect(apple.requests).toHaveLength(1);
+        expect(await f.run({ selected: observed })).toBe(false);
+        expect(apple.requests).toHaveLength(2);
       }
     } finally {
       f.close();

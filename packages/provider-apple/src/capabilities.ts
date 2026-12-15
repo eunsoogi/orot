@@ -8,6 +8,8 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   structuredOutput: true,
   toolCalling: true,
   nativeToolIntegerMinimum: true,
+  nativeVisitToolGuidance: true,
+  canonicalHealthPrompt: true,
   requestControls: ['maxOutputTokens', 'temperature'],
   structuredOutputStreaming: true,
   processing: 'on-device',

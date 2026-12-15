@@ -24,6 +24,7 @@ export function routedDiseaseConversationPhotos(
   selected: PhotoSelection,
   signal: AbortSignal,
   now?: () => string,
+  resolveImages?: () => Promise<PhotoSelection>,
 ): Runner {
   return (options, invocation) => {
     if (
@@ -37,7 +38,8 @@ export function routedDiseaseConversationPhotos(
     return runWithDiseaseConversationPhotos<RagConversationOutcome>({
       selected,
       signal,
-      ...(now ? { now } : {}),
+      now,
+      resolveImages,
       run: async (photos, notices, usedPhotos) => {
         const outcome = await main(
           photos.length
