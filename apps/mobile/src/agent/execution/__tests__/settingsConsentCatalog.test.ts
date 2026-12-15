@@ -104,8 +104,8 @@ test('reviewed model inputs are named, so meal, file and image choices never sta
   const positionalFile = settingsPermissionsForFeature(
     'conversation',
     fileProvider,
-    // @ts-expect-error The former photo/file positional pair is not accepted.
     true,
+    // @ts-expect-error The former photo/file positional pair is not accepted.
     true,
   );
   expect(positionalFile).toEqual(fileBase);

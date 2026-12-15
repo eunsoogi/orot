@@ -88,13 +88,13 @@ export const featureVendorPending: Readonly<
     periodCoverage,
     '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
   ],
-  'aiFeatures/integration/localOnlyHealthSummaryTask.ts': [
-    contextWindow,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3',
-  ],
   'aiFeatures/integration/photoModelSend.ts': [
     conversationPhoto,
     '@orot/provider-openai#captureDirectPhotoGroup',
+  ],
+  'aiFeatures/integration/privateHealthSummaryTools.ts': [
+    contextWindow,
+    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
   ],
   'aiFeatures/integration/provider.ts': [
     selection,
