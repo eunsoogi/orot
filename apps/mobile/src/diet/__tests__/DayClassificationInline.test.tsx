@@ -164,7 +164,7 @@ test('the running percentage button cancels queued work and suppresses late revi
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('분류를 취소했어요.');
   expect(aborted).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/^(오늘|이날) 사진 분류$/)).toBeVisible();
+  expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
   await act(async () => {
     pending.resolve({ status: 'text', text: '["food","food","food"]' });
@@ -186,6 +186,7 @@ test('zero food candidates are reported inside the existing trigger without a re
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('음식 사진을 찾지 못했어요.');
+  expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
   expect(
     within(screen.getByTestId('diet-day-classification-button')).getByText(
       '음식 사진을 찾지 못했어요.',
@@ -211,9 +212,9 @@ test('empty day reports inline without opening a modal', async () => {
 test.each([
   [
     { status: 'text', text: '["food","bad","other"]' },
-    '모델의 분류 응답을 읽지 못했어요.',
+    '사진 분류에 실패했어요. 다시 시도',
   ],
-  [{ status: 'text', text: '["food"]' }, '모델의 분류 응답을 읽지 못했어요.'],
+  [{ status: 'text', text: '["food"]' }, '사진 분류에 실패했어요. 다시 시도'],
   [
     { status: 'failed', reason: 'refused' },
     '모델이 사진 분류에 응답하지 않았어요.',
@@ -233,6 +234,8 @@ test.each([
 
     await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
     await screen.findByText(notice);
+    expect(screen.getByRole('button', { name: notice })).toBeVisible();
+    expect(screen.queryByText(/^(오늘|이날) 사진 분류$/)).toBeNull();
     expect(
       within(screen.getByTestId('diet-day-classification-button')).getByText(
         notice,

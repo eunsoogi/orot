@@ -25,7 +25,7 @@ export const dietPhotoKo = {
   'diet.day.food': '음식',
   'diet.day.grant': '이 모델에 사진 전송 동의',
   'diet.day.grantOnDevice': '이 iPhone에서 사진 분류 동의',
-  'diet.day.invalidResponse': '모델의 분류 응답을 읽지 못했어요.',
+  'diet.day.invalidResponse': '사진 분류에 실패했어요. 다시 시도',
   'diet.day.limit': '사진이 많아 최신 300장만 확인했어요.',
   'diet.day.limited': '허용한 사진 {count}장만 확인했어요.',
   'diet.day.manual': '직접 고르기',
