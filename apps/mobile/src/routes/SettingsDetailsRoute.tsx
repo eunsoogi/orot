@@ -5,6 +5,7 @@ import type {
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { SettingsAccountsRoute } from './SettingsAccountsRoute';
+import { SettingsAiToolsRoute } from './SettingsAiToolsRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
 import { SettingsMemoryRoute } from './SettingsMemoryRoute';
@@ -70,6 +71,8 @@ export function SettingsDetailsRoute({
       );
     case 'settings-data-sources':
       return <SettingsDataSourcesRoute />;
+    case 'settings-ai-tools':
+      return <SettingsAiToolsRoute />;
     case 'settings-display-mode':
       return <SettingsDisplayModeRoute />;
     case 'settings-notifications':

@@ -9,8 +9,9 @@ import { createLinkedAbortController } from './linkedAbortController';
 import type { requireSelectedAi } from './provider';
 import { warmConversationProviderGuard } from './warmConversationProviderGuard';
 
-/** Supply coverage only inside the already authorized lookup. In particular, bare
- * no-period selection retains the existing policy; its default is not changed here. */
+/** Supply coverage only inside the already authorized lookup. A bare no-period
+ * first call is covered too: the bound tool still resolves the same default
+ * period, so only the topic selection is widened, never the dates or consent. */
 export function createHealthSummaryWithinPeriodCoverage(
   selected: ReturnType<typeof requireSelectedAi>,
   parent: AbortSignal,
@@ -70,13 +71,9 @@ export function createHealthSummaryWithinPeriodCoverage(
           const parsed = guarded.parseInput(request.input);
           // Validate the existing accepted scope, not provider-generated selectors.
           // The second parse disallows medication-only dose history in a broad run.
-          // After the first search the bound tool may inject its already admitted
-          // range into bare parameters; that is not a fresh explicit period.
-          if (
-            !first ||
-            !parsed?.window ||
-            !parseHealthContextToolInput(parsed, false)
-          )
+          // Only the first search is widened. A bare first call keeps its omitted
+          // period so the bound tool resolves the unchanged default window.
+          if (!first || !parsed || !parseHealthContextToolInput(parsed, false))
             return guarded.search(request, runtime);
           expanded = incomplete = true;
           const batch = await guarded.search(
@@ -91,6 +88,18 @@ export function createHealthSummaryWithinPeriodCoverage(
             runtime,
           );
           if (!current()) throw new Error('The summary request was retired.');
+          // No available default period is a true no-data result, not a partial scan.
+          if (
+            !parsed.window &&
+            'items' in batch &&
+            !batch.items.length &&
+            batch.coverage.every(
+              item => !item.truncated && !item.unavailable && !item.gaps.length,
+            )
+          ) {
+            incomplete = false;
+            return batch;
+          }
           if (
             !('items' in batch) ||
             batch.items.length !== HEALTH_CONTEXT_TOPICS.length ||
