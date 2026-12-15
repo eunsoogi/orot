@@ -4,6 +4,7 @@ import type {
 } from './healthPatternScreenTypes';
 import { useEffect } from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -38,18 +39,16 @@ import { healthPatternQuestionCategory } from '../../healthEvidence/healthContex
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import { eligibleHealthPatternPlans } from '../../healthEvidence/healthContext/healthPatternEligibility';
-
 const live = () => true;
 const owner = { isCurrent: live, subscribe: () => () => {} };
 const foreground = (listener: (visible: boolean) => void) => {
   listener(true);
   return () => {};
 };
-function RootModel() {
+type ModelBinding = (store: ReturnType<typeof useConversationSessions>) => void;
+function RootModel({ bind }: { bind: ModelBinding }) {
   const store = useConversationSessions();
-  useEffect(() => {
-    void store.synchronizeModel();
-  }, [store]);
+  useEffect(() => bind(store), [bind, store]);
   return null;
 }
 const rows = () => screen.queryAllByTestId(/^health-pattern-question-/u);
@@ -147,7 +146,8 @@ test.each([1, 2])(
       };
       bindCanonicalEvidenceOwner(() => f.database);
       let next = 0;
-      const { unmount } = await render(
+      const binding = Promise.withResolvers<Parameters<ModelBinding>[0]>();
+      ({ unmount: dispose } = await render(
         <ConversationSessionsProvider
           subscribeRootConversationVisibility={foreground}
           options={{
@@ -165,7 +165,7 @@ test.each([1, 2])(
             restoreSession: async () => [],
           }}
         >
-          <RootModel />
+          <RootModel bind={binding.resolve} />
           <OverviewOwnedAnalysisRoute
             kind="health-summary"
             ownership={owner}
@@ -174,8 +174,9 @@ test.each([1, 2])(
             onOpenSource={() => {}}
           />
         </ConversationSessionsProvider>,
-      );
-      dispose = unmount;
+      ));
+      const store = await binding.promise;
+      await act(() => store.synchronizeModel());
       await waitFor(() => expect(rows().length).toBeGreaterThanOrEqual(3));
       await fireEvent.press(
         screen.getByRole('tab', {
@@ -229,8 +230,7 @@ test.each([1, 2])(
       expect(JSON.stringify(generate.mock.calls)).not.toMatch(
         /sleep-\d+|synthetic\.watch/,
       );
-      if (!sleepResult || !activeOwner)
-        throw Error('Missing mounted sleep result owner');
+      if (!sleepResult || !activeOwner) throw Error('Missing sleep owner');
       expect(sleepResult.references).toHaveLength(episodes.length);
       await expectDensePatternSourceProof(
         activeOwner,
