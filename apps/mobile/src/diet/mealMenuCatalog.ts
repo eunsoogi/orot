@@ -22,6 +22,7 @@ export type ResolveMealMenuCatalog = (
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
   prefer?: MenuExampleReference,
+  mode?: 'canonical-only',
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -95,7 +96,7 @@ function rank(
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName, prefer) => {
+  return async (names, current, hintByName, prefer, mode) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
@@ -113,6 +114,17 @@ export function createMealMenuCatalogResolver(
       if (!current()) break;
       const key = menuNameKey(name);
       if (matches.has(key)) continue;
+      if (mode === 'canonical-only') {
+        // Existing examples are already named. One search is enough to
+        // verify a retrievable exact result; never fan out to fuzzy variants.
+        const rows = await search(name);
+        if (!current()) break;
+        const exact = rows
+          .map(catalogServing)
+          .find(item => item?.name === name);
+        if (exact) matches.set(key, exact);
+        continue;
+      }
       const request =
         hintByName && Object.hasOwn(hintByName, name)
           ? (hintByName[name] ?? name)

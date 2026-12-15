@@ -4,39 +4,43 @@ import { savedReportIdentity } from '../../storage/savedReportIdentity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
-
 const older = '2026-10-05T00:00:00.000Z';
 const newer = '2026-10-06T00:00:00.000Z';
 const activeLease = { id: 'active', version: 0 };
-
 async function fixture() {
   const connection = openSqliteTestDatabase(':memory:');
   const raw = connection.database;
   let listening = false;
   let admitted = true;
   let retireOnBody = false;
+  let transactions = 0;
   const sql: string[] = [];
-  const track = (query: string) => {
+  const bodyIds: unknown[] = [];
+  const track = (query: string, args?: readonly unknown[]) => {
     if (!listening) return;
     sql.push(query);
-    if (retireOnBody && query.includes('AS checkpoint_question'))
-      admitted = false;
+    if (query.includes('AS checkpoint_question')) {
+      bodyIds.push(args?.[0]);
+      if (retireOnBody) admitted = false;
+    }
   };
   const database = guardedNativeDatabase({
     execute: (query, args) => {
-      track(query);
+      track(query, args);
       return raw.execute(query, args);
     },
-    transaction: work =>
-      raw.transaction(tx =>
+    transaction: work => {
+      if (listening) transactions++;
+      return raw.transaction(tx =>
         work({
           ...tx,
           execute(query, args) {
-            track(query);
+            track(query, args);
             return tx.execute(query, args);
           },
         }),
-      ),
+      );
+    },
   });
   try {
     await runMigrations(database);
@@ -76,6 +80,10 @@ async function fixture() {
       generation,
       seed,
       sql,
+      bodyIds,
+      get transactions() {
+        return transactions;
+      },
       read(
         stamp?: { artifactId: string; createdAt: string },
         inputLease = activeLease,
@@ -119,38 +127,80 @@ test('exact earlier report display does not rerank or decode the same saved orig
     expect(f.sql).toHaveLength(5);
     expect(read.exact).not.toHaveBeenCalled();
     expect(read.shown).toHaveBeenCalledWith('previous', 'newer');
-    expect(
-      f.sql.filter(query => query.includes('AS checkpoint_question')),
-    ).toHaveLength(1);
-    expect(
-      f.sql.filter(
-        query => query.includes('UNION ALL') && query.includes('a.result_json'),
-      ),
-    ).toHaveLength(1);
   } finally {
     f.close();
   }
 });
-
-test('active exact stamped proposal does not switch to a newer same-session body', async () => {
-  const f = await fixture();
-  try {
-    await f.seed('active', 'older', older);
-    await f.seed('active', 'newer', newer);
-    const read = f.read({ artifactId: 'older', createdAt: older });
-    expect((await read.promise)?.paragraphs).toEqual([
-      'Synthetic saved body for older',
-    ]);
-    expect(read.shown).toHaveBeenCalledWith('active', 'older');
-    expect(read.exact).toHaveBeenCalledWith(expect.any(String), {
-      artifactId: 'older',
-      createdAt: older,
-    });
-  } finally {
-    f.close();
-  }
-});
-
+test.each(['valid', 'checkpoint mismatch', 'archive replaced'] as const)(
+  'active older exact stamp remains selected, newer %s',
+  async newerState => {
+    const f = await fixture();
+    try {
+      await f.seed('active', 'older', older);
+      await f.seed('active', 'newer', newer);
+      const corrupt = {
+        valid: null,
+        // The exact body proof compares the persisted question with the checkpoint.
+        'checkpoint mismatch': `UPDATE conversation_requests SET question='Wrong checkpoint' WHERE id='newer'`,
+        // Archive replacement retires the row before the exact body proof.
+        'archive replaced': `UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.id','wrong') WHERE id='newer'`,
+      }[newerState];
+      if (corrupt) await f.database.execute(corrupt, []);
+      const stamp = { artifactId: 'older', createdAt: older };
+      const read = f.read(stamp);
+      expect((await read.promise)?.paragraphs).toEqual([
+        'Synthetic saved body for older',
+      ]);
+      expect(read.shown).toHaveBeenCalledWith('active', 'older');
+      expect(read.exact).toHaveBeenCalledWith(expect.any(String), stamp);
+      expect(f.transactions).toBe(1);
+      expect(f.bodyIds).toEqual(
+        newerState === 'archive replaced' ? ['older'] : ['newer', 'older'],
+      );
+    } finally {
+      f.close();
+    }
+  },
+);
+test.each(['active', 'previous'] as const)(
+  'stamped Overview decodes the global winner once (%s)',
+  async winningSession => {
+    const f = await fixture();
+    try {
+      const isActive = winningSession === 'active';
+      const artifactId = isActive ? 'newer' : 'older';
+      const createdAt = isActive ? newer : older;
+      await f.seed('active', artifactId, createdAt);
+      if (!isActive) await f.seed('previous', 'newer', newer);
+      const read = f.read({ artifactId, createdAt });
+      const detail = await read.promise;
+      expect(detail?.paragraphs).toEqual(['Synthetic saved body for newer']);
+      expect(read.shown).toHaveBeenCalledTimes(1);
+      expect(read.shown).toHaveBeenCalledWith(winningSession, 'newer');
+      if (isActive) {
+        expect(read.exact).toHaveBeenCalledWith(expect.any(String), {
+          artifactId,
+          createdAt,
+        });
+        expect(savedReportIdentity(detail!)).toMatchObject({ id: artifactId });
+      } else {
+        expect(read.exact).not.toHaveBeenCalled();
+        expect(savedReportIdentity(detail!)).toBeUndefined();
+        expect(detail?.conversationSources).toBeUndefined();
+      }
+      expect(f.transactions).toBe(1);
+      expect(f.bodyIds).toEqual(['newer']);
+      expect(
+        f.sql.filter(
+          query =>
+            query.includes('UNION ALL') && query.includes('a.result_json'),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      f.close();
+    }
+  },
+);
 test('hidden earlier winner stays hidden and wrong current version cannot adopt or claim absence', async () => {
   const f = await fixture();
   try {
@@ -179,7 +229,6 @@ test('hidden earlier winner stays hidden and wrong current version cannot adopt 
     f.close();
   }
 });
-
 test('true absence needs the exact session and route retirement while reading publishes nothing', async () => {
   const f = await fixture();
   try {
