@@ -2,6 +2,8 @@ import Foundation
 import React
 import Security
 
+/// Backup eligibility of the recording compartment. It stays separate from the shared
+/// `ProtectedFileDirectory` on purpose; see `RecordingFileSecurity` for the reasons.
 enum RecordingBackupEligibility {
     /// Only stable UUID-named files in the permanent recording directory belong in device backup.
     static func prepareDirectoryAndFiles(_ directory: URL) throws {

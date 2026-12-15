@@ -1,6 +1,22 @@
 import AVFoundation
 import Foundation
 
+/// Owns the protected recording compartment in `Application Support/Recordings`.
+///
+/// It does not use the shared `ProtectedFileDirectory` or `StagedProtectedFiles` on
+/// purpose, because its contract is stricter than the shared one and moving it would
+/// change behavior:
+/// 1. Protection passes only when the FileManager attribute reads `.complete`; there is no
+///    fallback to the URL value when that attribute is absent.
+/// 2. The isolated Simulator transcription build may report `"unverified"` protection,
+///    a result the shared type does not have.
+/// 3. Attribute and backup flag failures stay raw errors, which the recording bridges map
+///    to their own codes (for example `INVALID_AUDIO` in transcription).
+/// 4. Every `directory()` call protects every file again and rejects any entry that is not
+///    a UUID-named `.m4a` or `.caf` file (`RecordingBackupEligibility`).
+/// 5. `RecordingFileSecurityError` has no case that matches `cleanupFailed`.
+/// A fix in the shared types therefore does not reach this store; joining them is a
+/// behavior change for a separate issue.
 enum RecordingFileSecurity {
     private static let directoryName = "Recordings"
 
