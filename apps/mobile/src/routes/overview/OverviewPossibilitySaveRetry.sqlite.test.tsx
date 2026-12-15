@@ -1,4 +1,5 @@
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -17,7 +18,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test.each(['strict', 'display-only', 'legacy'] as const)(
