@@ -12,8 +12,6 @@ export type FeatureVendorEntry = readonly [
 
 const selection =
   'Selection or account resolution; moves to the provider layer before the last step.';
-const calendarDecisions =
-  'Calendar Decisions builds its OpenAI provider inside the feature folder.';
 const encounterPages =
   'Encounter review dispatches vendor page wires and native page bindings directly.';
 const recording =
@@ -57,30 +55,6 @@ export const featureVendorPending: Readonly<
   'aiFeatures/integration/warmNativeChatGPTSelection.ts': [
     selection,
     'providers/selection/chatGPTServices#nativeChatGPTSelectionServices',
-  ],
-  'calendarModelSettings/calendarCatalogCache.ts': [
-    calendarDecisions,
-    '@orot/provider-openai#calendarDecisionsModel id:openai-api-decisions=1',
-  ],
-  'calendarModelSettings/decisionsProvider.ts': [
-    calendarDecisions,
-    '@orot/provider-openai#calendarDecisionsModel @orot/provider-openai#classifyCalendarDecisions id:openai-api-decisions=1',
-  ],
-  'calendarModelSettings/decisionsRequest.ts': [
-    calendarDecisions,
-    '@orot/provider-openai#CalendarDecisionCandidate @orot/provider-openai#calendarDecisionValues @orot/provider-openai#validateCalendarDecisionCandidates',
-  ],
-  'calendarModelSettings/readCalendarCatalogDisplay.ts': [
-    calendarDecisions,
-    '@orot/provider-openai#calendarDecisionsModel',
-  ],
-  'calendarModelSettings/resolveCalendarModel.ts': [
-    calendarDecisions,
-    'id:openai-api-decisions=1',
-  ],
-  'calendarModelSettings/useCalendarModelConfirmation.ts': [
-    calendarDecisions,
-    'id:openai-api-decisions=1',
   ],
   'encounterReview/chatGPTPlanPageDispatch.ts': [
     encounterPages,

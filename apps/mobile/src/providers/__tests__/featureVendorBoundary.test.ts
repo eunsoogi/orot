@@ -114,6 +114,16 @@ describe('feature code vendor boundary', () => {
     ]);
   });
 
+  it('keeps the migrated steps out of the pending list', () => {
+    // Stage 4 moved Calendar Decisions into src/providers/calendarDecisions.
+    // A later step only lowers this count; it never adds a feature folder back.
+    const pending = Object.keys(featureVendorPending);
+    expect(pending).toHaveLength(16);
+    expect(
+      pending.filter(file => file.startsWith('calendarModelSettings/')),
+    ).toEqual([]);
+  });
+
   it('explains every remaining entry', () => {
     for (const [reason, dependencies] of [
       ...Object.values(featureVendorPending),

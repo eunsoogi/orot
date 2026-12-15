@@ -2,7 +2,7 @@ import { providerProcessingLocation } from '@orot/model-runtime';
 import type { AppleAvailabilityStatus } from '@orot/provider-apple';
 import { calendarDecisionsModel } from '@orot/provider-openai';
 import { readySelection } from '../../aiFeatures/integration/selectedAiProviderResolution';
-import { createCalendarDecisionsOption } from '../../calendarModelSettings/decisionsProvider';
+import { createCalendarDecisionsOption } from '../calendarDecisions/calendarDecisionsAdapter';
 import { VoiceSettingsUnavailablePccOption } from '../../voiceSettings/VoiceSettingsUnavailablePccOption';
 import {
   appleFoundationModelsProvider,
@@ -47,7 +47,7 @@ const enumeratedSites: Readonly<Record<string, number>> = {
   'providers/selection/options.ts': 3,
   'providers/selection/privateCloudCompute.ts': 1,
   'providers/apiKey/apiKeySelectionOptions.ts': 2,
-  'calendarModelSettings/decisionsProvider.ts': 1,
+  'providers/calendarDecisions/calendarDecisionsAdapter.ts': 1,
   'voiceSettings/VoiceSettingsUnavailablePccOption.tsx': 1,
 };
 /** Sites that copy an existing option's value or describe no model adapter. */

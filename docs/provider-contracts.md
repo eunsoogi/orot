@@ -133,8 +133,16 @@ Stage 2 of [#3669](https://github.com/eunsoogi/orot/issues/3669) removed
 eight migrated photo paths and one Conversation diagnostic from 43 pending
 entries. Stage 3 removes 12 more after migrating their dependencies, including
 the small-context branches that waited for #3804. The eight policy entries
-are unchanged. The 22 remaining feature files cover selection and accounts
-(9), Calendar Decisions (6), encounter review (4) and recording and voice (3).
+are unchanged. Stage 4 moves Calendar Decisions into
+`src/providers/calendarDecisions`: the OpenAI adapter and its native transport,
+the request check, the stored provider and model identity and the Decisions
+branch of calendar model resolution. Feature code keeps the settings, catalog
+and confirmation flow and asks that folder for the identity. Calendar
+classification still runs through the shared workflow and the LangChain bridge,
+and a test-only structured-output provider classifies without any calendar
+feature change. Stored ids, settings, consent and saved choices do not change.
+The 16 remaining feature files cover selection and accounts (9), encounter
+review (4) and recording and voice (3), and the boundary test pins that count.
 The later stages remain open.
 
 ## Conversation and image input
