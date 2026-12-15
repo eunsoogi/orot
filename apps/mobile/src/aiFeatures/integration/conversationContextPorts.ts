@@ -10,17 +10,17 @@ type PromptCheckpointStore = Pick<
   | 'readEligiblePromptSession'
   | 'readPromptCheckpoint'
   | 'publishPromptCheckpoint'
-  | 'discardPromptCheckpoints'
+  | 'selectPromptRoute'
+  | 'promptRouteIsCurrent'
 >;
 
 /**
  * Binds the agent-runtime context workflow to one session, version and route.
  *
- * A session keeps checkpoints for at most one route. When the current route
- * has no reusable checkpoint (absent or stale), every other route's checkpoint
- * for the session is discarded before anything else happens. A provider,
- * model or key change therefore drops the old summary explicitly, and
- * switching back later starts again from the transcript instead of reusing it.
+ * Create fresh ports for each new selection, even on a switch back. Only
+ * the first read may select a route. A delayed settlement read or publication
+ * is tied to that generation and cannot reclaim it from a newer selection.
+ * The generation stays local to this binding, outside the model and graph.
  */
 export function createConversationContextPorts(input: {
   readonly storage: PromptCheckpointStore;
@@ -36,44 +36,66 @@ export function createConversationContextPorts(input: {
   readonly now?: () => Date;
 }): ConversationContextPorts {
   const { storage, session, routeKey } = input;
+  const route = { sessionId: session.id, version: session.version, routeKey };
+  let selection: Promise<string | null> | undefined;
+  const stillSelected = async (signal: AbortSignal) => {
+    const generation = await selection;
+    return (
+      !!generation &&
+      !signal.aborted &&
+      (await storage.promptRouteIsCurrent(route, generation)) &&
+      !signal.aborted
+    );
+  };
+  const unavailable = (signal: AbortSignal) =>
+    signal.aborted
+      ? { status: 'cancelled' as const }
+      : { status: 'owner_changed' as const };
   return {
     async read(signal) {
+      if (signal.aborted) return unavailable(signal);
+      selection ??= storage.selectPromptRoute(route, signal);
+      if (!(await selection) || signal.aborted) return unavailable(signal);
       const read = await storage.readPromptCheckpoint(
-        session.id,
-        session.version,
-        routeKey,
+        route.sessionId,
+        route.version,
+        route.routeKey,
         signal,
       );
-      if (read.status === 'absent' || read.status === 'stale')
-        await storage.discardPromptCheckpoints(session.id);
-      return read;
+      return (await stillSelected(signal)) ? read : unavailable(signal);
     },
     // The whole session without a checkpoint, used when a tail deletion left
     // the checkpoint without the latest four turns. A null read means the
     // request was cancelled or the archive owner retired.
     async readSession(signal) {
       const turns = await storage.readEligiblePromptSession(
-        session.id,
-        session.version,
+        route.sessionId,
+        route.version,
         signal,
       );
-      if (turns) return { status: 'absent', turns };
-      return { status: signal.aborted ? 'cancelled' : 'owner_changed' };
+      if (turns && (await stillSelected(signal)))
+        return { status: 'absent', turns };
+      return unavailable(signal);
     },
     fits: input.fits,
-    summarize: input.summarize,
-    publish: (prefix, summary, signal) =>
-      storage.publishPromptCheckpoint(
+    async summarize(context, signal) {
+      if (!(await stillSelected(signal))) return { status: 'cancelled' };
+      return input.summarize(context, signal);
+    },
+    async publish(prefix, summary, signal) {
+      const generation = await selection;
+      if (!generation) return unavailable(signal).status;
+      return storage.publishPromptCheckpoint(
         {
-          sessionId: session.id,
-          version: session.version,
-          routeKey,
+          ...route,
           prefix,
           payloadKind: 'local_summary',
           payload: summary,
           createdAt: (input.now?.() ?? new Date()).toISOString(),
         },
         signal,
-      ),
+        generation,
+      );
+    },
   };
 }

@@ -1,6 +1,10 @@
 import type { SqlDatabase } from '@orot/storage';
 import { PROMPT_CHECKPOINT_TABLE as table } from './conversationPromptCheckpointSchema';
 import {
+  createPromptRouteStorage,
+  promptPublicationGuard,
+} from './conversationPromptRoute';
+import {
   MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES,
   MAX_PROMPT_CHECKPOINT_ROUTE_KEY_LENGTH,
   parsePromptPrefixEntries,
@@ -48,7 +52,8 @@ const columns = [
   'payload',
   'created_at',
 ] as const;
-const insert = `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
+const insert = `INSERT OR REPLACE INTO ${table} (${columns.join(', ')})
+  SELECT ${columns.map(() => '?').join(', ')}`;
 
 /** Thrown only to roll back an interrupted checkpoint write. */
 const interrupted = new Error('Prompt checkpoint write interrupted.');
@@ -62,7 +67,22 @@ export function createConversationPromptCheckpoints(
    * restore or account reset). Nothing read or written then is returned. */
   isCurrent: () => boolean = () => true,
 ) {
+  // The archive's schema gate also rejects an owner retired while it awaited
+  // initialization. Map that interruption to the same result as retirement
+  // in the transaction, without masking a failure on a current database.
+  async function ready() {
+    if (!isCurrent()) return false;
+    try {
+      await ensure();
+    } catch (error) {
+      if (isCurrent()) throw error;
+      return false;
+    }
+    return isCurrent();
+  }
+
   return {
+    ...createPromptRouteStorage(database, ready, isCurrent),
     /** Every eligible turn of the active session, oldest first, with no page
      * limit. Null when cancelled or when the owner is not current. */
     async readEligiblePromptSession(
@@ -70,8 +90,7 @@ export function createConversationPromptCheckpoints(
       version: number,
       signal: AbortSignal,
     ) {
-      if (signal.aborted) return null;
-      await ensure();
+      if (signal.aborted || !(await ready())) return null;
       if (signal.aborted) return null;
       const turns = await readEligiblePromptTurns(database, sessionId, version);
       return signal.aborted || !isCurrent() ? null : turns;
@@ -82,10 +101,11 @@ export function createConversationPromptCheckpoints(
     async publishPromptCheckpoint(
       input: PromptCheckpointInput,
       signal: AbortSignal,
+      routeGeneration?: string,
     ): Promise<PromptCheckpointPublication> {
       if (!validInput(input)) return 'invalid';
       if (signal.aborted) return 'cancelled';
-      await ensure();
+      if (!(await ready())) return 'owner_changed';
       // Assigned inside the transaction callback; keep the declared unions.
       let result = 'cancelled' as PromptCheckpointPublication;
       await database
@@ -106,7 +126,10 @@ export function createConversationPromptCheckpoints(
           }
           if (signal.aborted) return;
           const cutoff = input.prefix.entries[input.prefix.count - 1]!;
-          await tx.execute(insert, [
+          // A superseded request never deletes or replaces the new route's
+          // row, even when the same route key has since been selected again.
+          const guard = promptPublicationGuard(input, routeGeneration);
+          const written = await tx.execute(`${insert} WHERE ${guard.sql}`, [
             input.sessionId,
             input.version,
             input.routeKey,
@@ -117,11 +140,12 @@ export function createConversationPromptCheckpoints(
             input.payloadKind,
             input.payload,
             input.createdAt,
+            ...guard.args,
           ]);
           // The final cancellation and ownership check and the commit run in
           // one synchronous step: no other task can interleave, so a write is
           // either committed while both still hold or rolled back unseen.
-          if (signal.aborted || !isCurrent()) {
+          if (signal.aborted || !isCurrent() || written.rowsAffected !== 1) {
             result = signal.aborted ? 'cancelled' : 'owner_changed';
             throw interrupted;
           }
@@ -143,7 +167,7 @@ export function createConversationPromptCheckpoints(
       signal: AbortSignal,
     ): Promise<PromptCheckpointRead> {
       if (signal.aborted) return { status: 'cancelled' };
-      await ensure();
+      if (!(await ready())) return { status: 'owner_changed' };
       let result: PromptCheckpointRead = { status: 'cancelled' };
       await database.transaction(async tx => {
         if (signal.aborted) return;
@@ -188,18 +212,6 @@ export function createConversationPromptCheckpoints(
       });
       if (signal.aborted) return { status: 'cancelled' };
       return isCurrent() ? result : { status: 'owner_changed' };
-    },
-
-    /** Drop derived checkpoints for one session, or every session when the
-     * selected model or account changes. Original turns are untouched. */
-    async discardPromptCheckpoints(sessionId?: string) {
-      await ensure();
-      if (sessionId === undefined)
-        await database.execute(`DELETE FROM ${table}`);
-      else
-        await database.execute(`DELETE FROM ${table} WHERE session_id=?`, [
-          sessionId,
-        ]);
     },
   };
 }

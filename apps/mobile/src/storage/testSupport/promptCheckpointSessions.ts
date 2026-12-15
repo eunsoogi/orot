@@ -1,3 +1,11 @@
+import type { SqlDatabase } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { promptPrefixWitness } from '../conversationPromptSession';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
@@ -7,6 +15,18 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 export const signal = new AbortController().signal;
 export const route = 'synthetic-route:model-a:account-a';
 const createdAt = '2026-12-15T00:00:00.000Z';
+
+/** Each test can close every connection and reopen the same SQLite file. */
+export async function withPromptCheckpointFile(
+  run: (path: string) => Promise<void>,
+) {
+  const dir = mkdtempSync(join(tmpdir(), 'orot-prompt-checkpoint-'));
+  try {
+    await run(join(dir, 'synthetic.db'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 export async function sessionFixture(databasePath?: string) {
   const fixture = await healthContextFixture(undefined, databasePath);
@@ -41,11 +61,49 @@ export async function sessionFixture(databasePath?: string) {
   return { fixture, storage, session, append };
 }
 
+export type PromptSession = Pick<
+  Awaited<ReturnType<typeof sessionFixture>>,
+  'storage' | 'session'
+>;
+/** Two connections share one synthetic session. Tests can nest a second
+ * request inside a pending summary, then verify the result after a full close. */
+export async function withPromptSessionConnections(
+  exercise: (
+    first: PromptSession,
+    second: PromptSession,
+    db: SqlDatabase,
+  ) => Promise<void>,
+  reopen?: (target: PromptSession, db: SqlDatabase) => Promise<void>,
+) {
+  await withPromptCheckpointFile(async path => {
+    const first = await sessionFixture(path);
+    const second = createHealthEvidenceTestDatabase(path);
+    const { session } = first;
+    try {
+      for (let n = 1; n <= 20; n++) await first.append(`turn-${n}`, n);
+      const storage = createConversationArtifactStorage(second.database);
+      await exercise(first, { storage, session }, second.database);
+    } finally {
+      second.close();
+      first.fixture.close();
+    }
+    if (!reopen) return;
+    const opened = createHealthEvidenceTestDatabase(path);
+    try {
+      const storage = createConversationArtifactStorage(opened.database);
+      await reopen({ storage, session }, opened.database);
+    } finally {
+      opened.close();
+    }
+  });
+}
+
 export async function publishPrefix(
   storage: ReturnType<typeof createConversationArtifactStorage>,
   session: { id: string; version: number },
   count: number,
   routeKey = route,
+  generation?: string,
 ) {
   const turns = await storage.readEligiblePromptSession(
     session.id,
@@ -63,6 +121,7 @@ export async function publishPrefix(
       createdAt,
     },
     signal,
+    generation,
   );
 }
 

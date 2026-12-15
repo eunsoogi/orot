@@ -4,6 +4,7 @@ import { replaceTriggerDefinition } from './triggerDefinition';
 /** Derived, session-scoped prompt context. A row never replaces or rewrites the
  * original transcript; dropping it only makes the next request recompute. */
 export const PROMPT_CHECKPOINT_TABLE = 'conversation_prompt_checkpoints';
+export const PROMPT_ROUTE_TABLE = 'conversation_prompt_routes';
 
 /** Checkpoints of the session that cover the artifact `id`. */
 const covering = (session: string, id: string) =>
@@ -44,19 +45,33 @@ const triggers = [
     ${covering('NEW.session_id', 'NEW.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_changed AFTER UPDATE ON conversation_artifact_sessions
     WHEN OLD.id IS NOT NEW.id OR OLD.version IS NOT NEW.version OR OLD.generation IS NOT NEW.generation OR OLD.hidden IS NOT NEW.hidden BEGIN
+    DELETE FROM ${PROMPT_ROUTE_TABLE} WHERE session_id IN (OLD.id, NEW.id);
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id IN (OLD.id, NEW.id); END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN
+    DELETE FROM ${PROMPT_ROUTE_TABLE} WHERE session_id=OLD.id;
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=OLD.id; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_retired AFTER INSERT ON conversation_artifact_removed_sessions BEGIN
+    DELETE FROM ${PROMPT_ROUTE_TABLE} WHERE session_id=NEW.id;
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=NEW.id; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_generation_changed AFTER UPDATE ON conversation_artifact_generation
     WHEN OLD.generation IS NOT NEW.generation BEGIN
+    DELETE FROM ${PROMPT_ROUTE_TABLE};
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE}; END`,
 ];
 
-/** Additive only: creates one derived table and its invalidation triggers.
+/** Additive only: creates derived tables and their invalidation triggers.
  * Existing transcript, request, and source rows are never read or changed here. */
 export async function setupConversationPromptCheckpoints(tx: SqlExecutor) {
+  // A selection exists even when the full session fits and no summary is
+  // saved. Recreating it after a discard must never reuse an earlier token.
+  await tx.execute(
+    `CREATE TABLE IF NOT EXISTS ${PROMPT_ROUTE_TABLE} (
+      session_id TEXT PRIMARY KEY NOT NULL,
+      session_version INTEGER NOT NULL,
+      route_key TEXT NOT NULL,
+      generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
+    ) WITHOUT ROWID`,
+  );
   await tx.execute(
     `CREATE TABLE IF NOT EXISTS ${PROMPT_CHECKPOINT_TABLE} (
       session_id TEXT NOT NULL,

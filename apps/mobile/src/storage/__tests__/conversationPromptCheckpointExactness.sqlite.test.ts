@@ -8,10 +8,11 @@ import {
   publishPrefix,
   route,
   sessionFixture,
+  withPromptSessionConnections,
   signal,
 } from '../testSupport/promptCheckpointSessions';
 
-/** Runs `afterInsert` after the checkpoint INSERT and before commit. */
+/** Runs `afterInsert` after the checkpoint or route INSERT and before commit. */
 function interruptAfterInsert(database: SqlDatabase, afterInsert: () => void) {
   const wrap = (tx: SqlTransaction): SqlTransaction => ({
     ...tx,
@@ -19,7 +20,7 @@ function interruptAfterInsert(database: SqlDatabase, afterInsert: () => void) {
     rollback: () => tx.rollback(),
     async execute(query, parameters) {
       const result = await tx.execute(query, parameters);
-      if (query.includes('INTO conversation_prompt_checkpoints')) afterInsert();
+      if (query.includes('INTO conversation_prompt_')) afterInsert();
       return result;
     },
   });
@@ -201,4 +202,37 @@ test.each([
       fixture.close();
     }
   },
+);
+
+test.each(['owner retirement', 'cancellation'] as const)(
+  'rolls back the selection and discard together on %s',
+  interruption =>
+    withPromptSessionConnections(async ({ storage, session }, _second, db) => {
+      const key = { sessionId: session.id, version: 0, routeKey: route };
+      const original = await storage.selectPromptRoute(key, signal);
+      expect(original).toBeTruthy();
+      expect(await publishPrefix(storage, session, 16, route, original!)).toBe(
+        'published',
+      );
+      let current = true;
+      const controller = new AbortController();
+      const interrupted = createConversationPromptCheckpoints(
+        interruptAfterInsert(db, () => {
+          if (interruption === 'cancellation') controller.abort();
+          else current = false;
+        }),
+        async () => {},
+        () => current,
+      );
+      expect(
+        await interrupted.selectPromptRoute(
+          { ...key, routeKey: 'other-route' },
+          controller.signal,
+        ),
+      ).toBeNull();
+      expect(await storage.promptRouteIsCurrent(key, original!)).toBe(true);
+      expect(await storedPayload(db)).toEqual([
+        'Synthetic summary of the covered prefix.',
+      ]);
+    }),
 );
