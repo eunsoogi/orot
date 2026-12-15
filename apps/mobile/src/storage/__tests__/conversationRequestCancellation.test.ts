@@ -1,3 +1,4 @@
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -5,13 +6,7 @@ test('cancellation erases the stored prompt and fences a late answer', async () 
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.interruptRequest(request.id, request.sessionId, 0, 'cancelled');
     expect(

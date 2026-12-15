@@ -1,3 +1,4 @@
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -5,13 +6,7 @@ test('an outbox write failure rolls back the answer and permits a safe save retr
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     const answer = {
       id: request.id,

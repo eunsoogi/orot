@@ -1,3 +1,4 @@
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -5,13 +6,7 @@ test('completion is created atomically with a retained answer and removed with i
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     expect(await store.listCompletionIdentities()).toEqual([]);
     const answer = {
@@ -58,13 +53,7 @@ test('recovery interrupts active requests and rejects a late answer without emit
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.interruptRecoveredRequests();
     expect((await store.listSessions()).items).toMatchObject([
@@ -113,13 +102,7 @@ test('partial output does not produce a completion', async () => {
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.append({
       id: request.id,
@@ -156,13 +139,7 @@ test('reopening an adapter on the same connection does not interrupt live reques
     const first = createConversationArtifactStorage(connection.database);
     await first.createSession('session', await first.currentGeneration());
     await first.interruptRecoveredRequests();
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await first.startRequest(request);
     const second = createConversationArtifactStorage(connection.database);
     await second.interruptRecoveredRequests();
@@ -186,13 +163,7 @@ test('a failed answer write leaves no completion row', async () => {
   await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await connection.database.execute(
       "CREATE TRIGGER fail_answer BEFORE INSERT ON conversation_artifacts BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END",
