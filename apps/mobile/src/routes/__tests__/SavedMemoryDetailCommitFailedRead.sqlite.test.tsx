@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
@@ -17,16 +19,9 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
   deleteMedicalDocument: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {

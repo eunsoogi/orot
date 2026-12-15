@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
@@ -21,7 +22,6 @@ jest.mock('../../layout/AdaptiveColumns', () => {
     }) => ReactRuntime.createElement(View, { testID }, primary, secondary),
   };
 });
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

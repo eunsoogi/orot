@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
   act,
@@ -42,13 +44,6 @@ jest.mock('../../encounterReview/localEncounterProtection', () => ({
   ...jest.requireActual('../../encounterReview/localEncounterProtection'),
   bindLocalProtectedDataGeneration: jest.fn(() => null),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each([
   ['catalog', false],

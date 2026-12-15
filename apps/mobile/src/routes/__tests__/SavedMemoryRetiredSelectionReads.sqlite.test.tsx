@@ -1,6 +1,8 @@
 // A saved-memory detail whose selected database was replaced reads nothing
 // from the replacement: neither a memory commit nor the retired screen
 // starts another list or original read.
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 function mockCompileHistoricalMemoryModule(path: string) {
   const { readFileSync } = require('node:fs');
   const { dirname, resolve } = require('node:path');
@@ -56,16 +58,9 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
   deleteMedicalDocument: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {
@@ -89,11 +84,9 @@ jest.mock('@orot/agent-memory', () => ({
   ...jest.requireActual('@orot/agent-memory'),
   createAgentMemory: jest.fn(),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(() => true),
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').currentOwnerDatabaseMock(),
+);
 
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';

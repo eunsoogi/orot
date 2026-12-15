@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
   render,
@@ -8,7 +9,6 @@ import type { RecordingSourceRecord } from '../../recording/recordingTypes';
 import type { RecordsRouteProps } from '../RecordsRoute';
 import { RecordsRoute } from '../RecordsRoute';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

@@ -1,6 +1,8 @@
 // A historical body restore opened from the memory list or the recent feed
 // reads only while the selected row's database still owns the detail. The
 // hook is compiled with dynamic-import support so the reader mock applies.
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 function mockCompileHistoricalMemoryModule(path: string) {
   const { readFileSync } = require('node:fs');
   const { dirname, resolve } = require('node:path');
@@ -56,16 +58,9 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
   deleteMedicalDocument: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 beforeEach(() => {

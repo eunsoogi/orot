@@ -15,11 +15,11 @@ const mockNavigation = {
   isFocused: jest.fn(() => true),
   addListener: jest.fn(() => () => undefined),
 };
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => mockNavigation,
-  useIsFocused: () => mockNavigation.isFocused(),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').controlledNavigationMock(
+    () => mockNavigation,
+  ),
+);
 jest.mock('../../calendar/calendarBridge', () => {
   const { createCalendarBridge } = jest.requireActual(
     '../../calendar/calendarBridge',

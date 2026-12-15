@@ -11,7 +11,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, ScrollView, View } from 'react-native';
-import type { ReactNode } from 'react';
 import type { NavigationSurfaceProps } from '../../navigation/NavigationActionBar';
 import { createNavigationController } from '../../navigation/navigationController';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -19,30 +18,9 @@ import { RecordsHubSection } from '../RecordsHubSection';
 import { RecordsRoute } from '../RecordsRoute';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
-
-  return {
-    SafeAreaInsetsContext: React.createContext(insets),
-    useSafeAreaInsets: () => insets,
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
-      children,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      style?: import('react-native').StyleProp<
-        import('react-native').ViewStyle
-      >;
-      testID?: string;
-    }) => React.createElement(NativeView, { style, testID }, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
+);
 
 function FallbackSurface({ children, style, testID }: NavigationSurfaceProps) {
   return (

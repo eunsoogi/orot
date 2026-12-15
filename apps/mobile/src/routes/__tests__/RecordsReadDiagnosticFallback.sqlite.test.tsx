@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -14,11 +16,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../generatedReports/recentMaterialReader');
 jest.mock('../recentSourceReader');
 
