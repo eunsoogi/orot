@@ -1,7 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
 import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
-
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -28,13 +27,11 @@ import {
 } from '../testSupport/typedVisitReviewedSave';
 
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
-jest.mock('../visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-    save: jest.fn(),
-  },
-}));
+jest.mock('../visitQuestionsRouteOperations', () =>
+  require('../../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: true },
+  ),
+);
 
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>

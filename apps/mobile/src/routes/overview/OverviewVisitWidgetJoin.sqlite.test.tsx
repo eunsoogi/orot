@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import './testSupport/mockContextualOpening';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -22,18 +23,12 @@ import {
 import { openVisitWidgetJoinFixture } from './testSupport/overviewVisitWidgetJoinFixture';
 
 registerOverviewNativeSceneFixture();
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
-}));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 test('same protected Overview selection restores settled siblings while Visit fails', async () => {
   const prior = AppState.currentState;

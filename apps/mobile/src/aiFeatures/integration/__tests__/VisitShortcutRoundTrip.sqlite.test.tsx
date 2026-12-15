@@ -20,13 +20,11 @@ import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGen
 import { t } from '../../../i18n';
 
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
-jest.mock('../visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-    save: jest.fn(),
-  },
-}));
+jest.mock('../visitQuestionsRouteOperations', () =>
+  require('../../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: true },
+  ),
+);
 
 test('real Visit shortcut commits the same inline questions after reopening SQLite without regeneration', async () => {
   const questionText = '합성 확인 질문을 남길까요?';

@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import './testSupport/mockContextualOpening';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
@@ -30,18 +31,11 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
-}));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 test.each([
   'saved success',

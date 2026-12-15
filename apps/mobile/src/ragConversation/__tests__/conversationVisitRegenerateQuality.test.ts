@@ -24,12 +24,11 @@ jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
     dispose: jest.fn(),
   }),
 }));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 /** Keep storage preparation synthetic while running real regenerate dispatch, turn ownership and task validation. */
 test('regeneration uses the same decision prompt and bounded quality correction as an initial turn', async () => {

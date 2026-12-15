@@ -1,7 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
 import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
-
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { screen, waitFor } from '@testing-library/react-native';
@@ -43,13 +42,11 @@ import {
   urgentKindVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
-jest.mock('../visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-    save: jest.fn(),
-  },
-}));
+jest.mock('../visitQuestionsRouteOperations', () =>
+  require('../../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: true },
+  ),
+);
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };

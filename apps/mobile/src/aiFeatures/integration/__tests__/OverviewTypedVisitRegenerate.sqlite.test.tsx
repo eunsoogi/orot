@@ -31,13 +31,11 @@ import {
 } from '../testSupport/typedVisitReviewedSave';
 
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
-jest.mock('../visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-    save: jest.fn(),
-  },
-}));
+jest.mock('../visitQuestionsRouteOperations', () =>
+  require('../../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: true },
+  ),
+);
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 

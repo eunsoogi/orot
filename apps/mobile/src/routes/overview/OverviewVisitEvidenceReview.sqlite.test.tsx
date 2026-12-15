@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import './testSupport/mockContextualOpening';
 import {
   fireEvent,
   render,
@@ -42,12 +43,6 @@ jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
 }));
 jest.mock('../../agent/visitQuestions/localContext', () => ({
   prepareUpcomingVisitQuestionContext: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
 }));
 
 beforeAll(installFingerprint);
