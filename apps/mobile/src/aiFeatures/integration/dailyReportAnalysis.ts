@@ -13,6 +13,7 @@ import {
   applyDailyReportFocus,
   composeDailyReportFocus,
 } from './dailyReportFocus';
+import { dailyReportSymptomClaim } from './dailyReportSymptomClaim';
 import { dailyReportSynthesis } from './dailyReportSynthesis';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
@@ -119,8 +120,6 @@ export function dailyReportAnalysis(
         prior => prior.source === ref.source && prior.recordId === ref.recordId,
       ),
     );
-  // Today's comparable point readings that no personal-baseline fact covers
-  // cannot be placed against the person's pattern; they become named gaps.
   const routineMeasurements = () =>
     dailyReportSynthesis(values, sources, [], 'routine').filter(
       observation => !history.some(item => sameSource(item, observation)),
@@ -138,9 +137,7 @@ export function dailyReportAnalysis(
           ]
         : [],
     );
-  // Only metrics the personal baseline supports can lack comparable history.
-  // Other point readings (for example heart rate) are never compared, so a
-  // same-source history must not be reported as missing.
+  // Point readings outside the baseline catalogue are observed without comparison.
   const supported = (item: Claim) =>
     item.sourceReferences.every(ref =>
       values.some(
@@ -158,8 +155,6 @@ export function dailyReportAnalysis(
     );
   const gaps = metrics(true);
   const uncompared = metrics(false);
-  // Without a comparable metric, a measured sleep duration may still lead.
-  // The primary card uses the sleep fact's plain wording, with its follow-up.
   const sleepFocus = (kind: 'routineObservation' | 'materialConflict') =>
     sleep
       .filter(item => item[kind])
@@ -221,6 +216,7 @@ export function dailyReportAnalysis(
       gaps,
       uncompared,
       routineObservations,
+      resolvedSymptom: dailyReportSymptomClaim(values, sources, 'resolved'),
       recordedWorkout: recorded[0],
       measuredSteps:
         calendar && measuredDailyStepInterval(values, sources, calendar),
