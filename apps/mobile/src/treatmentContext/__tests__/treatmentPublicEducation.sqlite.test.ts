@@ -3,7 +3,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { treatmentSafetyKo } from '../../i18n/treatmentSafety';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
