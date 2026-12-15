@@ -2,6 +2,7 @@ import ts from 'typescript';
 import {
   callName,
   field,
+  locallyAssembled,
   localValue,
   withoutOfferedTools,
 } from './modelRequestSyntax';
@@ -19,18 +20,40 @@ function ownsWorkflowInput(request: Request) {
     field(request, 'tools') ||
     field(request, 'request') ||
     field(request, 'initialEvidence') ||
-    !request.properties.some(ts.isSpreadAssignment)
+    locallyAssembled(request)
   );
 }
 
-function sendsMedia(request: Request) {
+function sendsMedia(file: string, request: Request) {
   if (field(request, 'prompt')) return true;
-  return (
-    !!field(request, 'text') &&
-    /\b(?:jpegBase64s?|document|photos?|images?|file)\b/u.test(
-      request.getText(),
+  const text = field(request, 'text');
+  if (!text) return false;
+  // The LangChain transport decodes an existing human message. Exclude
+  // only the pair of fields from its decoder, never a new prompt or text.
+  const images = field(request, 'jpegBase64s');
+  if (
+    file === 'packages/agent-runtime/src/imageInput/imageInputChatModel.ts' &&
+    images &&
+    ts.findAncestor(text, ts.isObjectLiteralExpression) ===
+      ts.findAncestor(images, ts.isObjectLiteralExpression) &&
+    ts.findAncestor(
+      text,
+      node =>
+        ts.isFunctionDeclaration(node) &&
+        node.name?.text === 'readImageRequest',
     )
-  );
+  )
+    return false;
+  return [
+    'jpegBase64',
+    'jpegBase64s',
+    'document',
+    'photo',
+    'photos',
+    'image',
+    'images',
+    'file',
+  ].some(key => field(request, key));
 }
 
 function translatesMessages(request: Request) {
@@ -88,17 +111,11 @@ export function toolFreeStepSites(
       if (workflow) {
         if (ownsWorkflowInput(request)) inspect(request, call);
       } else if (photo || kind === 'send') {
-        // The transport forwards an existing prompt, converting only the JPEG list.
-        if (
-          sendsMedia(request) &&
-          !(
-            file.endsWith('/providers/imageInputPort.ts') &&
-            field(request, 'text')?.getText() === 'text'
-          )
-        )
-          inspect(request, call);
+        if (sendsMedia(file, request)) inspect(request, call);
       } else if (
-        (adapter || field(request, 'messages')) &&
+        (field(request, 'messages') ||
+          field(request, 'tools') ||
+          (adapter && locallyAssembled(request))) &&
         !translatesMessages(request)
       )
         inspect(request, call);

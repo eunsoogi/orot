@@ -137,6 +137,69 @@ test.each([
   expect(toolFreeStepSites('feature.ts', code)).toHaveLength(1);
 });
 
+test.each([
+  'const input = {messages}; provider.generate({...input, tools: []})',
+  'const input = {messages}; provider.generate({...input})',
+  'const input = {prompt, jpegBase64s}; photo.send({...input})',
+  'const input = {text, document}; files.send({...input})',
+  'const input = {task, request}; runMultiAgentWorkflow({...input})',
+  'const input = {task}; runMultiAgentWorkflow({...input})',
+  'const make = () => ({messages}); provider.generate(make())',
+  'const tools = []; provider.generate({messages, tools: [...tools]})',
+  'function reset(input) { return provider.generate({...input, tools: []}) }',
+  'function reset(input) { return callModel(provider, {...input, tools: []}) }',
+  'const doc = {document}; files.send({text, ...doc})',
+  'const img = {prompt}; sendPhotosThroughModel(port, {...img, jpegBase64s})',
+  'const build = () => { return {messages} }; provider.stream({...build()})',
+  'const make = () => ({task, request}); runMultiAgentWorkflow(make())',
+  'const base = {messages, tools: [read]}; const off = {tools: []}; provider.generate({...base, ...off})',
+  'const none = [] as const; const copy = [...none]; provider.generate({messages, tools: [...copy, ...none]})',
+  'const options = {tools: []}; const make = () => ({messages, ...options}); provider.generate(make())',
+  'const tools = enabled ? reads : []; provider.generate({messages, tools: [...tools]})',
+  'const selector = [{name: "classify-memory-request"}]; provider.generate({messages, tools: [...selector]})',
+  'function make() { return {messages} }; provider.generate({...make()})',
+  'const make = () => ({payload: {messages}}); const {payload} = make(); provider.generate(payload)',
+])('finds locally assembled requests without tools in %s', code => {
+  expect(toolFreeStepSites('feature.ts', code)).toEqual([1]);
+});
+
+test.each([
+  'function pass(input) { return provider.generate({...input}) }',
+  'function pass(input) { return runMultiAgentWorkflow({...input}) }',
+  'function pass(options) { return runMultiAgentWorkflow({...options, task}) }',
+  'function pass(options) { const copy = {...options, task}; return runMultiAgentWorkflow({...copy}) }',
+  'function pass(input) { return callModel(provider, {...input, signal}) }',
+  'const input = {messages}; function pass(input) { return provider.generate({...input}) }',
+  'const input = {messages, tools: []}; provider.generate({...input, tools: [read]})',
+  'const on = {tools: [read]}; provider.generate({messages, tools: [], ...on})',
+  'const input = {task, request, tools: [read]}; runMultiAgentWorkflow({...input})',
+  'const input = {prompt, tools: [read]}; photo.send({...input})',
+  'const make = () => ({messages, tools: [read]}); provider.generate(make())',
+  'const empty = []; provider.generate({messages, tools: [...empty, read]})',
+  'const tools = [read]; provider.generate({messages, tools: [...tools]})',
+  'const input = {text}; files.send({...input})',
+  'const one = [{name: "classify-memory-request"}]; provider.generate({messages, tools: [...one, read]})',
+  'const build = () => build(); provider.generate(build())',
+  'const input = {...input}; provider.generate({...input})',
+  'const tools = [...tools]; provider.generate({messages, tools})',
+])('ignores forwarded input and requests with tools in %s', code => {
+  expect(toolFreeStepSites('feature.ts', code)).toEqual([]);
+});
+
+test('a transport can forward the decoded image but a new prompt counts', () => {
+  const code = [
+    'function readImageRequest(messages) { return {text, jpegBase64s} }',
+    'const input = readImageRequest(messages)',
+    'port.send({...input, signal})',
+    'port.send({...input, text: prompt})',
+    'port.send({...input, prompt})',
+  ].join('\n');
+  expect(
+    toolFreeStepSites(runtime + 'imageInput/imageInputChatModel.ts', code),
+  ).toEqual([4, 5]);
+  expect(toolFreeStepSites('feature.ts', code)).toEqual([3, 4, 5]);
+});
+
 test('preserves multiple steps in one module, ignores wrappers and real tools', () => {
   const code = [
     'function pass(request) { return provider.generate(request); }',
@@ -163,4 +226,11 @@ test('a separate request producer stops counting when it starts offering tools',
   expect(
     toolFreeStepSites('feature.ts', code, () => build('tools: [read]')),
   ).toHaveLength(0);
+  expect(
+    toolFreeStepSites(
+      'feature.ts',
+      code,
+      () => 'const input = {messages}; export const build = () => ({...input})',
+    ),
+  ).toEqual([1]);
 });
