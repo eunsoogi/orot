@@ -1,5 +1,6 @@
 import {
   routedPortableResearchVersion,
+  routedStagedNativeVersion,
   withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
@@ -122,6 +123,21 @@ export async function runRagConversationTurn(
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
         : undefined;
+    const { execution, provider, actions } = options.workflow;
+    const knownProviderWindow = provider.capabilities.contextWindowTokens;
+    // Use staged reads only on the already negotiated local 8K route. Unknown
+    // or smaller admitted windows and receipts keep their established profiles.
+    const freshStagedNative =
+      !validPhoto &&
+      options.entryIntent === 'possibilities' &&
+      !!options.proveCanonicalHealthPromptEvidence &&
+      execution.budget.contextProfile === 'analysis_8k' &&
+      execution.budget.nativeContextAdmission === true &&
+      execution.budget.contextWindowTokens === 8192 &&
+      !execution.remoteProcessing &&
+      provider.capabilities.toolCalling &&
+      (knownProviderWindow === undefined || knownProviderWindow >= 8192) &&
+      !actions?.length;
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
@@ -147,7 +163,12 @@ export async function runRagConversationTurn(
             ),
             { context },
             options.workflow.execution.budget,
-            routedPortableResearchVersion,
+            freshStagedNative
+              ? routedStagedNativeVersion
+              : routedPortableResearchVersion,
+            freshStagedNative
+              ? options.proveCanonicalHealthPromptEvidence
+              : undefined,
           ),
           options.proveCanonicalHealthPromptEvidence,
         ),

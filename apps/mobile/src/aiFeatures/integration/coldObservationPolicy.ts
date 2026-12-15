@@ -1,4 +1,5 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceSourceDocument } from './evidenceRegistry';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   isBulkSensorObservation,
@@ -10,6 +11,14 @@ import {
 } from './providerObservationEvidence';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 
+export type RecoveredPeriodObserver = (
+  item: EvidenceItem,
+  document: Extract<
+    EvidenceSourceDocument,
+    { sourceKind: 'health_context_period' }
+  >,
+) => void;
+
 /** Protected checkpoints preserve exact bytes, not permanent permission to replay
  * raw sensor samples. Recompute current allowed projections without rewriting a
  * signed request; incompatible old requests must restart under current policy. */
@@ -17,6 +26,7 @@ export async function validateColdObservationPolicy(
   items: readonly EvidenceItem[],
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
+  recoveredPeriod?: RecoveredPeriodObserver,
 ): Promise<void> {
   for (const item of items) {
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
@@ -25,6 +35,8 @@ export async function validateColdObservationPolicy(
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
     if (source.status !== 'available')
       throw new Error('Cold source is unavailable.');
+    if (source.document.sourceKind === 'health_context_period')
+      recoveredPeriod?.(item, source.document);
     if (source.document.sourceKind !== 'personal_record') continue;
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.

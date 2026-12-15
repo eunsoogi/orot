@@ -52,16 +52,20 @@ describe('comparison provider boundary', () => {
       'completed',
       'completed',
     ]);
-    expect(requests).toHaveLength(6);
-    expect(requests[4].messages).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          role: 'system',
-          content: expect.stringContaining('{"decision":"ready_to_finalize"}'),
-        }),
-      ]),
-    );
-    expect(requests[5].tools).toBeUndefined();
+    // An unadvertised model window preserves the original graph contract.
+    // Two baselines run once; the graph reads each source and then answers.
+    expect(requests).toHaveLength(5);
+    expect(graphCalls).toHaveLength(3);
+    expect(
+      requests[4].messages
+        .filter((item: any) => item.role === 'tool')
+        .map((item: any) => item.tool_call_id),
+    ).toEqual(['synthetic-tool-call-1', 'synthetic-tool-call-2']);
+    expect(
+      requests[4].messages.some((item: any) =>
+        item.content?.includes('{"decision":"ready_to_finalize"}'),
+      ),
+    ).toBe(false);
     expect(
       requests.every((request) => request.model === environment.OROT_VISIT_QUESTION_MODEL),
     ).toBe(true);
@@ -72,7 +76,7 @@ describe('comparison provider boundary', () => {
       ),
     ).toBe(true);
     expect(result.paths.map((row: any) => row.metrics.token_usage.totalTokens)).toEqual([
-      18, 18, 72,
+      18, 18, 54,
     ]);
     expect(result.paths.every((row: any) => row.metrics.citation_support === 1)).toBe(true);
     expect(JSON.stringify(result)).not.toContain(environment.OPENAI_API_KEY);

@@ -15,6 +15,7 @@ import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinali
 import { planScopedFollowupRead } from './scopedFollowupRead';
 import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
+import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
@@ -27,6 +28,22 @@ export async function consumeTaskModelResponse<TResult>(
   revised: boolean,
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
+  if (context.options.task.stagedNativeAnalysis) {
+    const result = await runStagedNativeAnalysis(context, state, request, input);
+    if ('state' in result) return result.state;
+    const consumed = await consumeInitialOutcome(
+      context,
+      result.finalState,
+      result.outcome,
+      result.finalInput,
+      revised,
+      false,
+    );
+    return steeringFinalBoundary(context, result.finalState, {
+      ...consumed,
+      modelCalls: Math.max(result.finalState.modelCalls, consumed.modelCalls ?? 0),
+    });
+  }
   const groups = finalResultInputs(context, input);
   if (groups) {
     const result = await callPartitionedTaskResponse(context, state, input, groups);

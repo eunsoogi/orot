@@ -1,4 +1,6 @@
+import { compactRoutedHealthEvidence } from './compactRoutedHealthEvidence';
 import type {
+  EvidenceItem,
   MultiAgentBudget,
   TaskResponderContract,
   TaskResponderInput,
@@ -8,16 +10,21 @@ import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
 export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
+export const routedStagedNativeVersion = '82';
+
+/** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
 type RoutedPossibilityTaskVersion =
   | typeof routedPossibilityAnalysisVersion
-  | typeof routedPortableResearchVersion;
+  | typeof routedPortableResearchVersion
+  | typeof routedStagedNativeVersion;
 
 /** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
 export function routedPossibilityTaskVersion(
   version: string,
 ): RoutedPossibilityTaskVersion | undefined {
   return version === routedPossibilityAnalysisVersion ||
-    version === routedPortableResearchVersion
+    version === routedPortableResearchVersion ||
+    version === routedStagedNativeVersion
     ? version
     : undefined;
 }
@@ -45,12 +52,34 @@ const compactRoutedPossibilityToolDescriptions = Object.freeze({
     'Read imported PDF/checkup, scan or photo excerpts for Disease Possibility once alongside health records, or on document requests. A broad query works: best excerpt per source first, up to 8, ranked by query then confirmed exam date. Use medical_document title, date and exact excerpt values/units; no estimates or diagnosis. Unknown exam date: name the title, say unconfirmed, separate from periods/trends/figures. Printed dates, import and capture time are not confirmed exam dates. Report coverage gaps that matter.',
 } as const);
 
+/** Native-only prose compaction; every declaration retains its exact schema and order. */
+const compactNativeCatalogDescriptions = Object.freeze({
+  'local-health-context':
+    'Read all imported health by default; narrow with positive local days or ISO [start,end) in IANA zone. Choose topics/detail. Separate step sensors; workout pulse overlap is timing, not exercise/rest/cause. No new HealthKit. Dose history: exact optional medicationName, page >=0, pageSize 1–20; follow hasMore. Schedule/registration ≠ intake; missing events unknown.',
+  'local-personal-records':
+    'Search local doses/registrations, measurements, activity, sleep, symptoms, visits, transcripts, user notes. No transcript/photo required. Imported docs: query by topic/test/title; returns title, confirmed exam date or unknown, import time, excerpt. Use health_overview for bounded recent cross-topic facts; otherwise query record types. Partial ≠ absent.',
+  'local-reviewed-memory': 'Find relevant current reviewed local memory.',
+  'local-medical-documents':
+    'Imported PDF/checkup, scan/photo: read once with health or when requested. Broad query: best excerpt per source, up to 8 ranked by query then confirmed exam date. Name title/date; unconfirmed dates stay separate from periods/figures/comparisons. Printed/import/capture dates ≠ confirmed exam date. Exact values/units; no estimates or diagnosis. Report material gaps.',
+  'local-generated-artifacts':
+    'Saved AI summaries, daily reports and possibilities: historical, not clinical facts. Page with continuation token.',
+  'local-conversation-artifacts':
+    'Saved AI conversations: historical, not clinical facts. Page with continuation token.',
+  'local-research-artifacts':
+    'Retained public research: publication metadata only; generated web explanations are not original passages or facts. Page with continuation token.',
+  'artifact-personal-source':
+    'Open disclosed saved evidenceId; original personal source is revalidated.',
+  'artifact-reviewed-memory-source':
+    'Open disclosed saved evidenceId; original reviewed memory is revalidated.',
+} as const);
+
 /** Apply only after the existing clinical relevance binder has attached the owner resolver. */
 export function withRoutedPossibilityAnalysisTask<T>(
   task: TaskResponderContract<T>,
   input: Pick<TaskResponderInput, 'context'>,
   budget: MultiAgentBudget,
   version: RoutedPossibilityTaskVersion = routedPossibilityAnalysisVersion,
+  ownsHealth?: (item: EvidenceItem) => boolean,
 ) {
   if (
     !supportedClinicalVersions.has(task.taskVersion) ||
@@ -61,12 +90,18 @@ export function withRoutedPossibilityAnalysisTask<T>(
   return {
     ...task,
     taskVersion: version,
-    ...(version === routedPortableResearchVersion
+    ...(version !== routedPossibilityAnalysisVersion
       ? { portableResearchPlanner: true as const }
+      : {}),
+    ...(version === routedStagedNativeVersion
+      ? { stagedNativeAnalysis: true as const }
       : {}),
     analysisClinicalVersion: task.taskVersion,
     systemPrompt: compactRoutedPossibilityPrompt,
-    nativeToolDescriptions: compactRoutedPossibilityToolDescriptions,
+    nativeToolDescriptions:
+      version === routedStagedNativeVersion
+        ? compactNativeCatalogDescriptions
+        : compactRoutedPossibilityToolDescriptions,
     createMessages(request: TaskResponderInput) {
       return task.createMessages(request).map(message => {
         if (
@@ -87,6 +122,22 @@ export function withRoutedPossibilityAnalysisTask<T>(
         delete retained.answerRequirements;
         delete retained.temporalRequirements;
         delete retained.reportRelevance;
+        if (
+          version === routedStagedNativeVersion &&
+          ownsHealth &&
+          Array.isArray(retained.evidence)
+        ) {
+          const evidence = compactRoutedHealthEvidence(
+            retained.evidence,
+            request.evidence.items,
+            ownsHealth,
+          );
+          if (evidence !== retained.evidence) {
+            retained.evidence = evidence;
+            retained.dayTableLayout =
+              'Shared fields apply to every row; columns name values in order.';
+          }
+        }
         for (const key of [
           'previousConversation',
           'priorDialogue',

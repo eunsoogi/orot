@@ -1,7 +1,4 @@
-import { routedPossibilityBudget } from './routedPossibilityBudget';
-import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
-import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealthPromptWitness';
-import { withRoutedPossibilityAnalysisTask } from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
@@ -170,35 +167,24 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         deps.deletionRevalidationStorage,
       ),
   };
-  if (routedAnalysis) {
-    options = routedPossibilityBudget(
-      options,
-      original.context,
-      selected.option,
-    );
-    const analysisTask = withRoutedPossibilityAnalysisTask(
-      options.task,
-      { context: original.context },
-      options.execution.budget,
-      routedAnalysis,
-    );
-    if (analysisTask.taskVersion !== routedAnalysis)
-      throw new Error('Unsupported cold analysis budget.');
-    options = {
-      ...options,
-      task: withCanonicalHealthPromptWitness(analysisTask, item =>
-        ownsCanonicalHealthPromptEvidence(registry, item),
-      ),
-    };
-  } else {
-    options = restoreBudget(options, d.exactInput, selected.option);
-  }
+  const routed = routedAnalysis
+    ? restoreColdRoutedPossibilityTask(
+        options,
+        original.context,
+        selected.option,
+        routedAnalysis,
+        registry,
+      )
+    : undefined;
+  options =
+    routed?.options ?? restoreBudget(options, d.exactInput, selected.option);
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as EvidenceBatch[],
     options,
     external,
     signal,
     registry,
+    routed?.recover,
   );
   const expectedSelection = modelIdentity(selected, options.execution.budget);
   if (
