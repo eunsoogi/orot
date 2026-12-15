@@ -59,17 +59,29 @@ export function SettingsMemoryControl({
               if (!disabled && next !== value) onValueChange(next);
             }}
           />
-        ) : onRecover ? (
+        ) : (
+          // The switch position stays occupied while the value is unknown. It is only
+          // interactive when the owner offers a scoped recovery; otherwise it is a
+          // disabled neutral placeholder that announces the true status, never OFF.
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}, ${t('settings.memoryRecovery.check')}`}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
+            accessibilityLabel={
+              onRecover
+                ? `${title}, ${t('settings.memoryRecovery.check')}`
+                : [title, status].filter(Boolean).join(', ')
+            }
+            accessibilityState={{ disabled: disabled || !onRecover }}
+            disabled={disabled || !onRecover}
             onPress={onRecover}
             style={styles.recoveryTarget}
             testID={`${testID}-recover`}
           >
-            <View style={styles.recoveryTrack}>
+            <View
+              style={[
+                styles.recoveryTrack,
+                (disabled || !onRecover) && styles.recoveryTrackDisabled,
+              ]}
+            >
               <AppSymbol
                 name="questionmark"
                 color={appColors.secondary}
@@ -77,7 +89,7 @@ export function SettingsMemoryControl({
               />
             </View>
           </Pressable>
-        ) : null}
+        )}
       </View>
       {status ? (
         <AppText
@@ -116,6 +128,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  recoveryTrackDisabled: { opacity: 0.5 },
   status: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,
