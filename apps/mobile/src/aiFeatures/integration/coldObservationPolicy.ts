@@ -10,6 +10,10 @@ import {
   providerJsonContent,
 } from './providerObservationEvidence';
 import { registerCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import {
+  registerCanonicalMedicationPromptEvidence,
+  registerCanonicalSensorPromptEvidence,
+} from './canonicalMedicationSensorPromptEvidence';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 
 export type RecoveredPeriodObserver = (
@@ -44,6 +48,9 @@ export async function validateColdObservationPolicy(
       item,
       source.document.records,
     );
+    for (const row of source.document.records)
+      if (row.kind === 'medication_definition')
+        registerCanonicalMedicationPromptEvidence(registry, item, row);
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.
     if (!source.document.records.some(isBulkSensorObservation)) continue;
@@ -93,11 +100,12 @@ export async function validateColdObservationPolicy(
         /* Invalid protected content remains ineligible below. */
       }
     }
-    const safe = new Set<string>(
-      summaries.map(summary =>
-        providerJsonContent(registry, summary, 'sensor_period_summary: '),
-      ),
+    const projectedSensors = summaries.map(summary =>
+      providerJsonContent(registry, summary, 'sensor_period_summary: '),
     );
+    for (const projected of projectedSensors)
+      registerCanonicalSensorPromptEvidence(registry, item, projected);
+    const safe = new Set<string>(projectedSensors);
     const facts = providerRecordFacts(records);
     let overview: Record<string, unknown> | undefined;
     try {

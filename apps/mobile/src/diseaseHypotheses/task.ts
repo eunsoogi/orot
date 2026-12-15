@@ -1,5 +1,6 @@
 import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
-import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
+import type { JsonObject } from '@orot/model-runtime';
+import { diseaseHypothesisMessages } from './diseaseHypothesisMessages';
 import {
   providerDiagnostic,
   reportWorkflowOutcome,
@@ -9,7 +10,6 @@ import type {
   MultiAgentInvocation,
   MultiAgentWorkflowOptions,
   TaskResponderContract,
-  TaskResponderInput,
 } from '@orot/agent-runtime';
 import { extractPartialJsonStringAtPath } from '@orot/agent-runtime';
 import { assessHealthEvidenceCoverage } from '../healthEvidence/coverage';
@@ -81,27 +81,7 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
         ? summary
         : undefined;
     },
-    createMessages(input: TaskResponderInput): readonly LanguageModelMessage[] {
-      return [
-        {
-          role: 'user',
-          content: JSON.stringify({
-            request: input.request,
-            evidence: input.evidence.items.map(item => ({
-              content: item.content,
-              evidenceId: item.evidenceId,
-              sourceKind: item.sourceKind,
-              effectiveTime: item.effectiveTime,
-              reviewState: item.reviewState,
-            })),
-            coverage: input.evidence.coverage,
-            conflicts: input.evidence.conflicts,
-            outputInstructions:
-              'Return supportingEvidence and contraryEvidence as arrays of exact evidenceId strings. Top-level citations must contain the same cited IDs, without duplicates or extra IDs.',
-          }),
-        },
-      ];
-    },
+    createMessages: diseaseHypothesisMessages,
     validateResult(value, input) {
       let claimIssue: ClinicalClaimIssue | undefined;
       const validation = validateDiseaseHypothesisResult(value, input, {

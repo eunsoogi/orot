@@ -123,8 +123,13 @@ test('regeneration uses the same decision prompt and bounded quality correction 
       await new Promise<void>(resolve => setImmediate(resolve));
     expect(store.getSnapshot().sessions[0]!.busy).toBe(false);
     expect(requests).toHaveLength(2);
-    expect(JSON.stringify(requests[0]!.messages)).toContain(
-      'ordinary variation, mismatched times, partial coverage or missing sources establish no trend',
+    // This mock advertises no window, so both turns use the original task.
+    const initialMessages = JSON.stringify(requests[0]!.messages);
+    expect(initialMessages).toContain(
+      'A single measurement or partial search does not establish abnormality, increase, decrease or trend.',
+    );
+    expect(initialMessages).toContain(
+      'Describe a change only with comparable times and conditions;',
     );
     expect(JSON.stringify(requests[1]!.messages)).toContain(
       'Never invent a concern or pad a count',

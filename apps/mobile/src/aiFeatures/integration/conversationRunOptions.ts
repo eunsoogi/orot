@@ -3,6 +3,7 @@ import {
   type AnalysisBudgetOption,
 } from './routedPossibilityBudget';
 import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 export { conversationRetentionHistoryOptions } from './freshConversationDialogue';
 import {
@@ -144,6 +145,8 @@ export function conversationRunRequest(input: {
         ownsCanonicalHealthPromptEvidence(input.registry, item),
       proveCanonicalDocumentPromptEvidence: item =>
         ownsCanonicalDocumentPromptEvidence(input.registry, item),
+      proveCanonicalMedicationSensorPromptEvidence: item =>
+        ownsCanonicalMedicationSensorPromptEvidence(input.registry, item),
       resolveLocalEvidenceIdentity: reference =>
         input.registry.resolve(reference),
       readHistoricalArtifact: (reference, signal) =>

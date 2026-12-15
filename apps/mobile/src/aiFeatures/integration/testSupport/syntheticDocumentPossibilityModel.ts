@@ -15,6 +15,10 @@ function documentEvidence(messages: LanguageModelRequest['messages']) {
     if (!message.content.startsWith('{')) continue;
     const payload = JSON.parse(message.content) as {
       evidence?: { evidenceId?: string; content?: string }[];
+      medicalDocumentExcerpts?: {
+        columns: string[];
+        rows: unknown[][];
+      };
     };
     const row = payload.evidence?.find(
       item =>
@@ -22,6 +26,11 @@ function documentEvidence(messages: LanguageModelRequest['messages']) {
         item.content.startsWith('medical_document: '),
     );
     if (row?.evidenceId) return row.evidenceId;
+    const excerpts = payload.medicalDocumentExcerpts;
+    if (excerpts) {
+      const id = excerpts.rows[0]?.[excerpts.columns.indexOf('evidenceId')];
+      if (typeof id === 'string') return id;
+    }
   }
 }
 

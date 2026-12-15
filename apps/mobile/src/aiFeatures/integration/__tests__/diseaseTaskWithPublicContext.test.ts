@@ -52,8 +52,22 @@ test('compacts only the bounded Disease instruction without replacing its eviden
     original.systemPrompt.length,
   );
   const input = { request: '가능성을 살펴봐 주세요', evidence };
-  expect(compact).toEqual({ ...original, systemPrompt: compact.systemPrompt });
-  expect(compact.createMessages(input)).toEqual(original.createMessages(input));
+  expect(compact).toEqual({
+    ...original,
+    systemPrompt: compact.systemPrompt,
+    createMessages: compact.createMessages,
+    stageNativeRevisionOnBudgetOverflow: true,
+    compactPortableResultInstructions:
+      expect.stringContaining('their unique union'),
+    nativeToolDescriptions: expect.any(Object),
+  });
+  const [originalMessage] = original.createMessages(input);
+  const [compactMessage] = compact.createMessages(input);
+  const { outputInstructions, ...sourcePayload } = JSON.parse(
+    originalMessage?.content as string,
+  );
+  expect(outputInstructions).toContain('exact evidenceId');
+  expect(JSON.parse(compactMessage?.content as string)).toEqual(sourcePayload);
   expect(compact.validateResult({ hypotheses: [hypothesis()] }, input)).toEqual(
     original.validateResult({ hypotheses: [hypothesis()] }, input),
   );

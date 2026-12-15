@@ -2,6 +2,10 @@ import {
   compactRoutedHealthEvidence,
   shareCanonicalHealthRows,
 } from './compactRoutedHealthEvidence';
+import {
+  compactDocumentSourcesAreData,
+  compactRoutedDocumentEvidence,
+} from './compactRoutedDocumentEvidence';
 import type {
   EvidenceItem,
   MultiAgentBudget,
@@ -57,13 +61,9 @@ export function routedPossibilityAnalysisBaseVersion(identity: {
 const compactRoutedPossibilityPrompt =
   'Korean. Cite exact support or contradictions. Distinguish observed/reported/possible. No diagnosis, odds or medication changes. History is context; retained AI uses prior_output. Ask rather than infer. Follow data tools; keep periods, units and event status. Unknown is not zero. No required document, photo or recording. Public queries never include private facts. Cite public findings separately; exact abstract spans, citations and localClaims, else qualitative. No inferred paper metadata or content. Optional web failure permits local answers; no repeats.';
 
-// Preserve the complete report envelope without repeating its machine schema
-// beside the exact source rows. Final decoding and evidence binding are unchanged.
 const narrowFinalResult =
   'JSON only: {"type":"result","value":{"answerKind":"grounded","answer":{"observations":"...","explanations":"...","evidence":"...","unknowns":"...","nextSteps":"..."}},"citations":["used evidenceId strings"]}. Include all five nonempty Korean body sections, no headings. Clarification or safety refusal: answerKind="conversation", answer is a string, citations=[]. Earlier output: answerKind="prior_output", answer is a string, citations link to its artifacts.';
 
-// Documentary limits remain present even when native schema guidance is
-// redundant. The local decoder and original-source receipt are unchanged.
 const narrowDocumentPolicy =
   ' For imported documents name title and confirmed exam date, otherwise say unconfirmed and keep separate from dated trends. Never substitute print, capture or import date. Copy supplied values and units exactly. Do not infer missing text, estimates or diagnoses.';
 
@@ -104,6 +104,7 @@ export function withRoutedPossibilityAnalysisTask<T>(
   version: RoutedPossibilityTaskVersion = routedPossibilityAnalysisVersion,
   ownsHealth?: (item: EvidenceItem) => boolean,
   ownsDocument?: (item: EvidenceItem) => boolean,
+  ownsMedicationSensor?: (item: EvidenceItem) => boolean,
 ) {
   if (
     !supportedClinicalVersions.has(task.taskVersion) ||
@@ -113,9 +114,10 @@ export function withRoutedPossibilityAnalysisTask<T>(
     return task;
   const staged = usesStagedRoutedPossibility(version);
   const narrow = version === routedStagedNarrowVersion;
+  const witnesses = [ownsHealth, ownsDocument, ownsMedicationSensor];
   const ownsNarrowFacts = (items: readonly EvidenceItem[]) =>
     items.length > 0 &&
-    items.every(item => ownsHealth?.(item) || ownsDocument?.(item));
+    items.every(item => witnesses.some(witness => witness?.(item)));
   return {
     ...task,
     taskVersion: version,
@@ -126,7 +128,7 @@ export function withRoutedPossibilityAnalysisTask<T>(
     ...(version === routedPortableResearchVersion
       ? { stageNativeRevisionOnBudgetOverflow: true as const }
       : {}),
-    ...(narrow && (ownsHealth || ownsDocument)
+    ...(narrow && witnesses.some(Boolean)
       ? {
           closedPortableResultInstructions(request: TaskResponderInput) {
             const items = request.evidence.items;
@@ -151,7 +153,8 @@ export function withRoutedPossibilityAnalysisTask<T>(
         narrow &&
         request.research?.canRequestEvidence === false &&
         ownsNarrowFacts(request.evidence.items);
-      return task.createMessages(request).map(message => {
+      let packedDocuments = false;
+      const messages = task.createMessages(request).map(message => {
         if (
           message.role !== 'user' ||
           typeof message.content !== 'string' ||
@@ -173,6 +176,20 @@ export function withRoutedPossibilityAnalysisTask<T>(
         // The existing portable final contract already names all sections,
         // answer variants and heading policy. Keep it on any guided request.
         if (narrowClosed) delete retained.answerTemplate;
+        if (narrow && ownsDocument) {
+          const excerpts = compactRoutedDocumentEvidence(
+            retained.evidence,
+            request.evidence.items,
+            ownsDocument,
+          );
+          if (excerpts) {
+            packedDocuments = true;
+            delete retained.evidence;
+            retained.medicalDocumentExcerpts = excerpts;
+            retained.medicalDocumentLayout =
+              'Shared fields apply to every excerpt; columns name values in order.';
+          }
+        }
         if (staged && ownsHealth && Array.isArray(retained.evidence)) {
           const evidence = compactRoutedHealthEvidence(
             retained.evidence,
@@ -224,6 +241,9 @@ export function withRoutedPossibilityAnalysisTask<T>(
           }),
         };
       });
+      return packedDocuments
+        ? [compactDocumentSourcesAreData, ...messages]
+        : messages;
     },
   };
 }

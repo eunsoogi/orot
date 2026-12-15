@@ -81,6 +81,9 @@ export interface RagConversationRunOptions {
   readonly proveCanonicalDocumentPromptEvidence?: (
     item: EvidenceItem,
   ) => boolean;
+  readonly proveCanonicalMedicationSensorPromptEvidence?: (
+    item: EvidenceItem,
+  ) => boolean;
   readonly readHistoricalArtifact?: (
     reference: EvidenceReference,
     signal: AbortSignal,
@@ -183,6 +186,7 @@ export async function runRagConversationTurn(
                   ? options.proveCanonicalHealthPromptEvidence
                   : undefined,
                 options.proveCanonicalDocumentPromptEvidence,
+                options.proveCanonicalMedicationSensorPromptEvidence,
               )
             : conversationTask,
           options.proveCanonicalHealthPromptEvidence,

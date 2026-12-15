@@ -1,11 +1,11 @@
 import { computedSummaryLimitations } from '../../diseaseHypotheses/computedSummaryLimitations';
 import type { TaskResponderInput } from '@orot/agent-runtime';
+import { compactSummaryMedicationPromptRows } from './healthSummaryMedicationPresentation';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
 
 const prefix = 'health_context: ';
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
-
 const OBSERVED_TOPICS = new Set([
   'measurements',
   'activity',
@@ -13,7 +13,6 @@ const OBSERVED_TOPICS = new Set([
   'symptoms',
   'medications',
 ]);
-
 function pick(
   item: Record<string, unknown>,
   keys: string,
@@ -45,7 +44,10 @@ function columnValues(
 /** Retain all numeric choices, dates, and source-role fields actually used by
  * the app-owned Summary selectors. Full records remain on their original
  * evidence references and continue through the existing source validator. */
-function compactProjectedFacts(source: Record<string, unknown>) {
+function compactProjectedFacts(
+  source: Record<string, unknown>,
+  deferNames: boolean,
+) {
   const facts = pick(
     source,
     'topic calendarDays partialDates omittedSensorSeriesByConcept omittedCatalogOnlyProfiles omittedRecentSymptomEntries',
@@ -67,7 +69,11 @@ function compactProjectedFacts(source: Record<string, unknown>) {
     if (Object.hasOwn(source, 'comparisonDates'))
       facts.comparisonDates = source.comparisonDates;
   }
-  if (Array.isArray(source.medications)) facts.medications = source.medications;
+  if (Array.isArray(source.medications))
+    Object.assign(
+      facts,
+      compactSummaryMedicationPromptRows(source.medications, deferNames),
+    );
   if (object(source.sleep))
     facts.sleep = pick(
       source.sleep,
@@ -76,7 +82,6 @@ function compactProjectedFacts(source: Record<string, unknown>) {
   if (object(source.symptoms)) facts.symptoms = source.symptoms;
   return facts;
 }
-
 function promptBody(message: LanguageModelMessage) {
   if (message.role !== 'user' || typeof message.content !== 'string') return;
   try {
@@ -86,14 +91,12 @@ function promptBody(message: LanguageModelMessage) {
     return;
   }
 }
-
 function isSelectionPlan(body: Record<string, unknown> | undefined) {
   return (
     object(body?.outputPlan) &&
     body.outputPlan.format === 'source_bound_statistic_selections'
   );
 }
-
 /** The private Summary's typed final contract already renders exact source
  * facts; remove repeated source framing only from provider prompt rows. */
 export function compactOwnedSummaryFacts(
@@ -101,6 +104,8 @@ export function compactOwnedSummaryFacts(
   input: TaskResponderInput,
   schema: JsonObject,
   owns: (item: TaskResponderInput['evidence']['items'][number]) => boolean,
+  deferMedicationNames = false,
+  hasWitnessedSiblingDocumentPage = false,
 ): readonly LanguageModelMessage[] {
   if (
     !object(schema.properties) ||
@@ -118,14 +123,14 @@ export function compactOwnedSummaryFacts(
     isSelectionPlan(plan) &&
     !!plan &&
     !Object.hasOwn(plan, 'records');
-  // Per-topic writers select existing values only; the merged run still owns
-  // the full coverage and source limitations used by final validation.
+  // The merged run retains full coverage and source limitations.
   const scopedTopic =
     input.resultPartition?.sourceKind === 'personal_record' &&
     input.evidence.items.length === 1 &&
-    input.evidence.coverage.every(
-      row => !row.unavailable && !row.truncated && !row.gaps.length,
-    ) &&
+    (hasWitnessedSiblingDocumentPage ||
+      input.evidence.coverage.every(
+        row => !row.unavailable && !row.truncated && !row.gaps.length,
+      )) &&
     !input.evidence.conflicts.length &&
     !Object.hasOwn(schema.properties, 'documentSummaries');
   let compactRecordOnlyPlan = false;
@@ -154,7 +159,7 @@ export function compactOwnedSummaryFacts(
         const i = values.findIndex(entry => JSON.stringify(entry) === key);
         return i === -1 ? values.push(value) - 1 : i;
       };
-      let scopedMeasurement = false;
+      let scopedProjection = false;
       const records = body.records.map(record => {
         if (
           !object(record) ||
@@ -187,7 +192,7 @@ export function compactOwnedSummaryFacts(
         )
           return record;
         const perTopic = scopedTopic && source.topic === 'measurements';
-        if (perTopic) scopedMeasurement = true;
+        if (scopedTopic) scopedProjection = true;
         projectedIds.add(record.evidenceId);
         const { effectiveTime, ...row } = record;
         delete row.sourceKind;
@@ -195,7 +200,10 @@ export function compactOwnedSummaryFacts(
           ...row,
           ...(effectiveTime == null ? {} : { effectiveTime }),
           content: {
-            ...compactProjectedFacts(source),
+            ...compactProjectedFacts(
+              source,
+              scopedTopic && deferMedicationNames,
+            ),
             periodIndex: index(periods, source.period),
             limitationIndexes: (perTopic
               ? computedSummaryLimitations(source)
@@ -205,8 +213,7 @@ export function compactOwnedSummaryFacts(
         };
       });
       if (!periods.length) return [message];
-      // The final system prompt and schema already specify exact selectors and
-      // citations. Keep the note rule with the facts, not in a second message.
+      // The schema and system prompt already carry the selector instructions.
       compactRecordOnlyPlan =
         oneFactsAndPlan &&
         message === users[0] &&
@@ -220,7 +227,7 @@ export function compactOwnedSummaryFacts(
         {
           ...message,
           content: JSON.stringify({
-            ...(scopedMeasurement &&
+            ...(scopedProjection &&
             compactRecordOnlyPlan &&
             coverage !== undefined
               ? factsBody
@@ -228,13 +235,10 @@ export function compactOwnedSummaryFacts(
             records,
             periods,
             limitations,
-            ...(compactRecordOnlyPlan
-              ? { notes: 'Supported coverage notes only.' }
-              : {}),
             quantityFields,
             comparisonFields,
             recordIndexes:
-              'Compact rows are personal records. Listed columns; null is unknown. Period/limit indexes are zero-based.',
+              'Compact rows are personal records. Use listed columns (medications: medicationFields) and original row order. Null is unknown. Period/limit indexes are zero-based.',
           }),
         },
       ];

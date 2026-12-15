@@ -3,6 +3,7 @@ import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import type { HealthSummaryReference } from '../../ragConversation/healthSummary';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { stableJson } from './evidenceUtils';
+import { isObject } from '../../ragConversation/taskHistory';
 
 type Window = HealthSummaryReference['window'];
 
@@ -61,4 +62,25 @@ export function withoutRoutineMedicationSections(
   return hypotheses.length === analysis.hypotheses.length
     ? analysis
     : { ...analysis, hypotheses };
+}
+
+/** A schema key m0/m1 refers to its original row index. Encode shared field
+ * names once; the exact medication evidence and source IDs stay unchanged. */
+export function compactSummaryMedicationPromptRows(
+  medications: readonly unknown[],
+  deferNames = false,
+) {
+  if ((!deferNames && medications.length < 2) || !medications.every(isObject))
+    return { medications };
+  // Generic Summary renders no routine medication section. The scoped
+  // selector only needs slots and recorded status; exact names stay in source.
+  const medicationFields = [
+    ...new Set(medications.flatMap(row => Object.keys(row))),
+  ].filter(field => !deferNames || field !== 'name');
+  return {
+    medicationFields,
+    medications: medications.map(row =>
+      medicationFields.map(field => row[field] ?? null),
+    ),
+  };
 }

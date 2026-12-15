@@ -1,5 +1,6 @@
 import { sourceBoundDocument } from '../../diseaseHypotheses/sourceBoundDocumentSections';
 import type { EvidenceItem } from '@orot/agent-runtime';
+import { hasScopedSummaryCoverage } from './scopedSummaryPartition';
 export { compactOwnedSummaryFacts } from './healthSummaryCompactSelectionFacts';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
@@ -139,6 +140,7 @@ export function scopedSummarySources(
   input: TaskResponderInput,
   properties: unknown,
   owns: (item: EvidenceItem) => boolean,
+  ownsDocument?: (item: EvidenceItem) => boolean,
 ): readonly LanguageModelMessage[] | undefined {
   if (
     !object(properties) ||
@@ -147,9 +149,7 @@ export function scopedSummarySources(
     !input.evidence.items.length ||
     input.evidence.items.some(item => !owns(item)) ||
     input.evidence.conflicts.length ||
-    input.evidence.coverage.some(
-      item => item.unavailable || item.truncated || item.gaps.length,
-    )
+    !hasScopedSummaryCoverage(input, ownsDocument)
   )
     return;
   const completedSources = input.evidence.items.map(item => {
@@ -173,8 +173,47 @@ export function scopedSummarySources(
       content: JSON.stringify({
         request: input.request,
         completedSources,
+        ...(input.evidence.coverage.some(row => row.truncated)
+          ? {
+              documentRead: 'Result-limited. Unlisted documents were not read.',
+            }
+          : {}),
         decision:
           'Search any further requested topic or relevant document before selecting source-bound values. A source not listed here has not been read.',
+      }),
+    },
+  ];
+}
+
+/** The isolated document selector only needs its exact excerpt, title and
+ * date. The complete evidence and covered scope stay on the atomic final run. */
+export function scopedSummaryDocumentMessages(
+  input: TaskResponderInput,
+  properties: unknown,
+  ownsDocument?: (item: EvidenceItem) => boolean,
+): readonly LanguageModelMessage[] | undefined {
+  const [item] = input.evidence.items;
+  if (
+    input.research?.canRequestEvidence !== false ||
+    input.resultPartition?.sourceKind !== 'personal_record' ||
+    !item ||
+    input.evidence.items.length !== 1 ||
+    !ownsDocument?.(item) ||
+    !object(properties) ||
+    !properties.documentSummaries ||
+    properties.sections
+  )
+    return;
+  const document = sourceBoundDocument(item);
+  if (!document) return;
+  return [
+    {
+      role: 'user',
+      content: JSON.stringify({
+        request: input.request,
+        document,
+        selection:
+          'Choose include or omit for relevance. The app copies the original lines and confirmed exam date.',
       }),
     },
   ];

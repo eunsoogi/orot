@@ -6,12 +6,72 @@ import { sourceBoundDocument } from '../../diseaseHypotheses/sourceBoundDocument
 const isJsonObject = (value: JsonValue | undefined): value is JsonObject =>
   isObject(value);
 
+/** A result-limited document page is not a failed or incomplete health scan.
+ * Admit it only if every scoped source is an exact returned document owned by
+ * this run. Keep the original coverage for the final whole-summary validator. */
+export function hasScopedSummaryCoverage(
+  input: TaskResponderInput,
+  ownsDocument?: (item: EvidenceItem) => boolean,
+) {
+  return input.evidence.coverage.every(row => {
+    if (row.unavailable || row.gaps.length) return false;
+    if (!row.truncated) return true;
+    if (
+      !ownsDocument ||
+      row.sourceKind !== 'personal_record' ||
+      !row.searchedSourceIds.length ||
+      !row.returnedCount ||
+      !row.resultLimit ||
+      row.returnedCount > row.resultLimit
+    )
+      return false;
+    const ids = new Set(row.searchedSourceIds);
+    const returned = input.evidence.items.filter(
+      item => item.sourceKind === row.sourceKind && ids.has(item.sourceId),
+    );
+    return (
+      returned.length === row.returnedCount &&
+      new Set(returned.map(item => item.sourceId)).size === ids.size &&
+      returned.every(item => sourceBoundDocument(item) && ownsDocument(item))
+    );
+  });
+}
+
+/** An omitted document is a valid selector value for a private subgroup,
+ * not an independently publishable report. The merged response is still
+ * validated normally against all original inputs. */
+export function isScopedDocumentOmission(
+  value: JsonValue,
+  input: TaskResponderInput,
+  ownsDocument?: (item: EvidenceItem) => boolean,
+) {
+  const [item] = input.evidence.items;
+  return Boolean(
+    ownsDocument &&
+    item &&
+    input.evidence.items.length === 1 &&
+    input.research?.canRequestEvidence === false &&
+    input.resultPartition?.sourceKind === 'personal_record' &&
+    input.resultPartition.total > 1 &&
+    sourceBoundDocument(item) &&
+    ownsDocument(item) &&
+    isJsonObject(value) &&
+    Object.keys(value).length === 2 &&
+    isJsonObject(value.recordSummaries) &&
+    Object.keys(value.recordSummaries).length === 0 &&
+    isJsonObject(value.documentSummaries) &&
+    Object.keys(value.documentSummaries).length === 1 &&
+    value.documentSummaries[item.evidenceId] === 'omit',
+  );
+}
+
 /** Split only fully witnessed app-owned selectors. Each local writer owns one
  * source; checked-empty health topics stay on the merged validation input. */
 export function scopedSummaryPartition(
   input: TaskResponderInput,
   properties: JsonValue | undefined,
   owns: (item: EvidenceItem) => boolean,
+  ownsDocument?: (item: EvidenceItem) => boolean,
 ) {
   if (!isJsonObject(properties)) return;
   const summaries = properties.recordSummaries;
@@ -23,9 +83,7 @@ export function scopedSummaryPartition(
       (!isJsonObject(documents) || !isJsonObject(documents.properties))) ||
     properties.sections ||
     input.evidence.conflicts.length ||
-    input.evidence.coverage.some(
-      row => row.unavailable || row.truncated || row.gaps.length,
-    ) ||
+    !hasScopedSummaryCoverage(input, ownsDocument) ||
     !input.evidence.items.every(owns)
   )
     return;

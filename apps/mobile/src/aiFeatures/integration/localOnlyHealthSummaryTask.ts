@@ -1,11 +1,15 @@
 import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import { t } from '../../i18n';
 import { sourceBoundDocument } from '../../diseaseHypotheses/sourceBoundDocumentSections';
-import { scopedSummaryPartition } from './scopedSummaryPartition';
+import {
+  isScopedDocumentOmission,
+  scopedSummaryPartition,
+} from './scopedSummaryPartition';
 import {
   compactOwnedSummaryFacts,
   deferBoundSymptomDescriptions,
   legacyHealthSummaryLookupMessages,
+  scopedSummaryDocumentMessages,
   scopedSummarySources,
 } from './healthSummarySymptomSelectorPrompt';
 import type {
@@ -13,6 +17,7 @@ import type {
   EvidenceItem,
   TaskResponderInput,
 } from '@orot/agent-runtime';
+import { createScopedSummaryDocumentCoverageWitness } from './scopedSummaryDocumentCoverageWitness';
 import type { JsonObject } from '@orot/model-runtime';
 import { canProveSummarySymptomCoverage } from '../../diseaseHypotheses/summaryCoverageNotes';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -58,6 +63,7 @@ export function localOnlyHealthSummaryTask(
     limit <= 4096;
   const useScopedPhases =
     Boolean(registry) && context?.nativeContextAdmission !== true;
+  const documentCoverage = createScopedSummaryDocumentCoverageWitness();
   const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
   const owns = (item: EvidenceItem) =>
     Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
@@ -68,6 +74,15 @@ export function localOnlyHealthSummaryTask(
       createMessages(input: TaskResponderInput) {
         const messages = original.createMessages(input);
         const schema = original.createResultSchema(input);
+        const document =
+          useScopedPhases && legacy
+            ? scopedSummaryDocumentMessages(
+                input,
+                schema.properties,
+                context?.ownsDocument,
+              )
+            : undefined;
+        if (document) return document;
         const prepared =
           input.request === t('conversationIntent.healthSummary')
             ? deferBoundSymptomDescriptions(messages, input, schema)
@@ -75,7 +90,14 @@ export function localOnlyHealthSummaryTask(
         return useScopedPhases &&
           registry &&
           input.research?.canRequestEvidence === false
-          ? compactOwnedSummaryFacts(prepared, input, schema, owns)
+          ? compactOwnedSummaryFacts(
+              prepared,
+              input,
+              schema,
+              owns,
+              input.request === t('conversationIntent.healthSummary'),
+              documentCoverage.allows(input),
+            )
           : prepared;
       },
       createResultSchema(input: TaskResponderInput) {
@@ -86,6 +108,18 @@ export function localOnlyHealthSummaryTask(
         const properties = { ...(schema.properties as JsonObject) };
         delete properties.coverageNotes;
         return { ...schema, properties };
+      },
+      validateResult(value, input) {
+        if (
+          useScopedPhases &&
+          legacy &&
+          isScopedDocumentOmission(value, input, context?.ownsDocument)
+        )
+          return {
+            status: 'valid',
+            value: { hypotheses: [], presentation: 'symptom_summary' },
+          };
+        return original.validateResult(value, input);
       },
       systemPrompt: privateSummaryPrompt,
       requiredToolEvidenceKinds: ['personal_record' as const],
@@ -100,15 +134,29 @@ export function localOnlyHealthSummaryTask(
               : {}),
             scopedFinalizationMessages(input: TaskResponderInput) {
               const properties = original.createResultSchema(input).properties;
-              return scopedSummarySources(input, properties, owns);
+              return scopedSummarySources(
+                input,
+                properties,
+                owns,
+                legacy ? context?.ownsDocument : undefined,
+              );
             },
             scopedFinalPartition(input: TaskResponderInput) {
               if (!legacy || !registry) return;
-              return scopedSummaryPartition(
+              const partition = scopedSummaryPartition(
                 input,
                 original.createResultSchema(input).properties,
                 owns,
+                context?.ownsDocument,
               );
+              if (partition)
+                documentCoverage.remember(
+                  input,
+                  partition.ids,
+                  owns,
+                  context?.ownsDocument,
+                );
+              return partition;
             },
             scopedFinalSystemPrompt(input: TaskResponderInput) {
               if (
@@ -131,7 +179,9 @@ export function localOnlyHealthSummaryTask(
               return properties?.recordSummaries &&
                 !properties.sections &&
                 !properties.documentSummaries
-                ? 'Select schema values, cite exact IDs. No claims or advice.'
+                ? input.resultPartition
+                  ? 'Select schema values, cite exact IDs. Omit coverage notes. No claims or advice.'
+                  : 'Select schema values, cite exact IDs. No claims or advice.'
                 : undefined;
             },
           }

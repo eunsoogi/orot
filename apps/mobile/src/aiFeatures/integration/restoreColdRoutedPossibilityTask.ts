@@ -14,6 +14,7 @@ import {
 import { coldStagedHealthPromptWitness } from './coldStagedHealthPromptWitness';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 
 /** Reconstruct the same recorded task, with a fresh projection witness only for staged profiles. */
@@ -41,6 +42,7 @@ export function restoreColdRoutedPossibilityTask(
           ownsCanonicalHealthPromptEvidence(registry, item)
       : undefined,
     item => ownsCanonicalDocumentPromptEvidence(registry, item),
+    item => ownsCanonicalMedicationSensorPromptEvidence(registry, item),
   );
   if (task.taskVersion !== version)
     throw new Error('Unsupported cold analysis budget.');
