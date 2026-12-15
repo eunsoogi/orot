@@ -17,8 +17,9 @@ export const reviewedScreenObservers = {
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.
   'ios/OrotMobile/ConfirmedConversationPhotoCleanup.swift': 'lock scene',
   'ios/OrotMobile/ConversationStoredPhotoModule.swift': 'lock scene',
+  // Lock cancels only unpainted work. Unlock resumes reads and redraws retained pages.
   'ios/OrotMobile/MedicalDocumentThumbnailReadPort.swift':
-    'scene scene scene scene scene scene scene',
+    'lock lock lock scene scene scene scene scene scene scene',
   'ios/OrotMobile/SelectedEncounterPageModule.swift': 'lock scene',
   'src/ragConversation/conversationStoredPhotos.ts': 'lock',
   // Recheck ownership on return. Resume an unfinished photo only after unlock.
