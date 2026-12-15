@@ -4,6 +4,9 @@ import type { JsonValue, LanguageModelMessage } from '@orot/model-runtime';
 export interface InitialToolResponseContract {
   /** Opt-in bounded lookup-or-finalize in portable report continuations. */
   readonly allowPortableRevisionFinalization?: true;
+  /** A closed result discriminator can require a read before the answer is generated.
+   * The runtime still checks the scope and reserves the lookup and final response. */
+  requiresEvidenceFromStream?(raw: string): boolean;
   /** Optional content for a required first read-only tool choice with no checked evidence. */
   requiredEvidenceLookupMessages?(input: {
     readonly request: string;

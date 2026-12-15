@@ -168,7 +168,11 @@ export async function journaledModelCall<TResult>(
     }
     if (outcome.status === 'response') {
       const keepDecision = options.journalVerifiedModelDecisions;
-      const decision = keepDecision ? await decideVerifiedReplay?.(outcome.response) : undefined;
+      const decision = outcome.resumeWithRequiredEvidence
+        ? 'require_evidence'
+        : keepDecision
+          ? await decideVerifiedReplay?.(outcome.response)
+          : undefined;
       if (keepDecision && signal.aborted)
         return { status: 'cancelled', providerStop: 'underlying_call_unconfirmed' };
       if (keepDecision && !grant.isCurrent()) return { status: 'consent_required' };

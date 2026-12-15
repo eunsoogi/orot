@@ -1,4 +1,6 @@
 import {
+  compactEvidenceLookupTask,
+  ordinaryEvidenceLookupTask,
   compactOrdinaryConversationTask,
   freshCompactOrdinaryConversationTask,
 } from './compactOrdinaryConversation';
@@ -50,6 +52,10 @@ export function restoreConversationTask(
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
+    return ordinaryEvidenceLookupTask;
+  if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)
+    return compactEvidenceLookupTask;
   if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
     return freshPossibilityMeasuredEvidenceTask;
   if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)
