@@ -1,3 +1,5 @@
+import { fitsAnalysisContext } from '@orot/agent-runtime';
+import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
@@ -53,7 +55,7 @@ test.each([
   },
 );
 
-test.each(['initial', 'continuation', 'fits', 'smaller cap'] as const)(
+test.each(['initial', 'continuation', 'smaller cap'] as const)(
   'the stock ChatGPT plan Visit route has the 8k envelope (%s)',
   async stage => {
     const prepared = preparedContext();
@@ -107,28 +109,118 @@ test.each(['initial', 'continuation', 'fits', 'smaller cap'] as const)(
       request:
         stage === 'initial'
           ? '합성'.repeat(12000)
-          : stage === 'smaller cap'
-            ? '합성'.repeat(700)
-            : '합성 진료 질문을 준비해 주세요.',
+          : '합성 진료 질문을 준비해 주세요.',
       selection: { providerId: stock.provider.id, modelId: stock.modelId },
       providerOptions: [option],
       recipient: 'Synthetic recipient',
       confirmConsent,
     });
-    if (stage === 'fits') {
-      expect(result.status).toBe('ready');
-      if (result.status !== 'ready') throw new Error(result.status);
-      expect(result.questions).toHaveLength(3);
-      expect(result.questions[0]?.citations[0]?.sourceId).toBe(
-        prepared.supplementalEvidence.sourceId,
-      );
-      expect(substitute.requests).toHaveLength(2);
-    } else {
-      expect(result.status).toBe('budget_exceeded');
-      const expected = stage === 'continuation' ? 1 : 0;
-      expect(search).toHaveBeenCalledTimes(expected);
-      expect(confirmConsent).toHaveBeenCalledTimes(expected);
-      expect(substitute.requests).toHaveLength(expected);
+    expect(result.status).toBe('budget_exceeded');
+    const expected = stage === 'continuation' ? 1 : 0;
+    expect(search).toHaveBeenCalledTimes(expected);
+    expect(confirmConsent).toHaveBeenCalledTimes(expected);
+    expect(substitute.requests).toHaveLength(expected);
+  },
+);
+
+test.each([
+  [
+    '한국어 진료 준비',
+    '합성 관찰 메모에는 활동 시간과 불편이 있었던 때를 적었어요.',
+    '지난 진료 메모에 다음 단계와 관찰 방법을 묻기로 했어요.',
+  ],
+  [
+    'Prepare for the next visit',
+    'The synthetic activity note records the timing and duration of a recent concern.',
+    'The reviewed visit note asks to discuss practical monitoring steps.',
+  ],
+] as const)(
+  'ordinary Visit keeps one authorized continuation in the shared 8k envelope (%s)',
+  async (request, observation, note) => {
+    const prepared = preparedContext();
+    const ordinary = {
+      ...prepared.initialEvidence,
+      content: observation,
+      evidenceId: 'synthetic-other-span',
+    };
+    const saved = {
+      ...ordinary,
+      sourceKind: 'reviewed_memory' as const,
+      content: note,
+      sourceId: 'synthetic-note-source',
+      evidenceId: 'synthetic-note-span',
+    };
+    const batch = {
+      ...prepared.evidence.batch,
+      items: [prepared.initialEvidence, ordinary, saved],
+      coverage: [
+        ...prepared.evidence.batch.coverage.map(entry => ({
+          ...entry,
+          returnedCount: 2,
+        })),
+        {
+          sourceKind: 'reviewed_memory' as const,
+          searchedSourceIds: [saved.sourceId],
+          gaps: [],
+          truncated: false,
+          resultLimit: 5,
+          returnedCount: 1,
+        },
+      ],
+    };
+    const substitute = makeStreamingProvider(
+      successfulOutputs(
+        prepared.initialEvidence,
+        prepared.supplementalEvidence,
+        batch,
+      ),
+    );
+    const stock = createChatGPTSelectionOptions('synthetic-client', [
+      { slug: 'synthetic-model', displayName: 'Synthetic model' },
+    ])[0]!;
+    const confirmConsent = jest.fn(async () => true);
+    const result = await runVisitQuestionWorkflow({
+      prepared: {
+        ...prepared,
+        evidence: { ...prepared.evidence, batch },
+        healthContextTool: {
+          ...healthContextToolDefinition('visit'),
+          async search() {
+            throw new Error('Only the selected search may run.');
+          },
+        },
+      },
+      request,
+      selection: { providerId: stock.provider.id, modelId: stock.modelId },
+      providerOptions: [
+        {
+          ...stock,
+          provider: {
+            ...stock.provider,
+            generate: substitute.provider.generate,
+            stream: substitute.provider.stream,
+          },
+        },
+      ],
+      recipient: 'Synthetic recipient',
+      confirmConsent,
+    });
+    expect(result.status).toBe('ready');
+    if (result.status !== 'ready') throw new Error(result.status);
+    expect(result.questions).toHaveLength(3);
+    expect(result.questions[0]?.citations[0]?.sourceId).toBe(
+      prepared.supplementalEvidence.sourceId,
+    );
+    expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
+    expect(substitute.requests).toHaveLength(2);
+    expect(confirmConsent).toHaveBeenCalledTimes(2);
+    for (const wire of substitute.requests) {
+      expect(fitsAnalysisContext(wire, 8192)).toBe(true);
+      expect(fitsAnalysisContext(wire, 2048)).toBe(false);
+      const content = JSON.stringify(wire);
+      expect(content).toContain(observation);
+      expect(content).toContain(note);
+      expect(content).not.toContain(saved.sourceId);
     }
   },
 );

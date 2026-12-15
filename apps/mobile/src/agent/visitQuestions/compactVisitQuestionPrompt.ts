@@ -1,5 +1,6 @@
 import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
+import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import type {
   MultiAgentBudget,
   TaskResponderContract,
@@ -99,6 +100,7 @@ export function withCompactVisitQuestionPrompt(
   ) => boolean = () => false,
 ): TaskResponderContract<VisitQuestionTaskResult> {
   const window = Math.min(
+    ANALYSIS_CONTEXT_TOKENS,
     budget.contextWindowTokens ?? Infinity,
     providerWindow ?? Infinity,
   );

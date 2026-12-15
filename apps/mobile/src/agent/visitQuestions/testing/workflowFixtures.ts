@@ -208,8 +208,10 @@ function reference(item: VisitQuestionEvidenceItem) {
 export function successfulOutputs(
   initial: VisitQuestionEvidenceItem,
   supplemental: VisitQuestionEvidenceItem,
+  initialBatch: VisitQuestionEvidenceCollection['batch'] = collection(initial)
+    .batch,
 ): string[] {
-  const aliases = createVisitQuestionEvidenceAliases(collection(initial).batch);
+  const aliases = createVisitQuestionEvidenceAliases(initialBatch);
   const extraAlias = aliases.aliasBatch(collection(supplemental).batch)
     .items[0]!;
   const citation = reference(extraAlias);
