@@ -94,13 +94,22 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         return;
       return archive.recheck();
     };
-    for (const group of groups) {
+    // Choose first, then send. Daily Summary keeps attachment order within its
+    // day. A reviewed period spends the image budget on the most recently
+    // attached images, and the chosen ones still go out in attachment order.
+    const chosen = new Map<
+      (typeof groups)[number],
+      { images: readonly string[]; take: number }
+    >();
+    let left = collected.remaining();
+    const order = kind === 'daily_report' ? groups : [...groups].reverse();
+    for (const group of order) {
       if (!active()) return false;
       if (!group.direct) {
         collected.omit(group, 'missing');
         continue;
       }
-      if (!collected.remaining()) {
+      if (!left) {
         collected.omit(group, 'budget');
         continue;
       }
@@ -118,9 +127,24 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         collected.omit(group, 'missing');
         continue;
       }
+      const take = Math.min(images.length, left);
+      chosen.set(group, { images, take });
+      left -= take;
+    }
+    for (const group of groups) {
+      const plan = chosen.get(group);
+      if (!plan || !route || route.status !== 'ready') continue;
+      if (!active()) return false;
+      if (!collected.remaining()) {
+        collected.omit(group, 'budget');
+        continue;
+      }
       // Slice only references. The protected JPEG strings are never changed,
       // copied to files or attached to a text, memory or search request.
-      const jpegBase64s = Object.freeze(images.slice(0, collected.remaining()));
+      const { images, take } = plan;
+      const jpegBase64s = Object.freeze(
+        images.slice(0, Math.min(take, collected.remaining())),
+      );
       const proof = await verify();
       const release = proof?.watch(stop);
       if (!release || !proof) return false;

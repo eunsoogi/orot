@@ -45,12 +45,22 @@ export async function conversationPhotoExclusion(
       : 'evidenceSource.conversationAttachments',
     {
       count: presence.count,
-      dates: presence.attachmentDates.join(', '),
+      dates: omittedDates(presence.attachmentDates),
       reason: [...new Set(reasons)]
         .map(reason => t(`evidenceSource.photoOmitted.${reason}`))
         .join(', '),
     },
   );
+}
+
+/** Up to three distinct local attachment dates, else the first and last as a
+ * range, so a long reviewed period never puts dozens of dates on one line.
+ * Dates are `YYYY-MM-DD`, so text order is calendar order. */
+function omittedDates(dates: readonly string[]) {
+  const sorted = [...new Set(dates)].sort();
+  return sorted.length > 3
+    ? `${sorted[0]}~${sorted[sorted.length - 1]}`
+    : sorted.join(', ');
 }
 
 /** Only name individual meals that were in scope but lacked usable menu text. */

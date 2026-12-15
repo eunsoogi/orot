@@ -68,12 +68,6 @@ export function conversationWorkflowContext(
     !options.photoEvidence?.length
       ? { explicitPossibilityChoice: true }
       : {}),
-    // Earlier photos only support a report; a new photo turn never gets them.
-    ...(options.entryIntent === 'possibilities' &&
-    options.conversationPhotoContext?.length &&
-    !options.photoEvidence?.length
-      ? { conversationPhotoContext: [...options.conversationPhotoContext] }
-      : {}),
     ...(priorDialogue?.length ? { priorDialogue } : {}),
     ...(options.priorDialogueOmitted ? { priorDialogueOmitted: true } : {}),
     ...(options.targetVisitEvidence

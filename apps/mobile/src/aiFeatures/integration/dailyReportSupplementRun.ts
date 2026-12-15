@@ -7,9 +7,10 @@ import {
   dailyReportSupplement,
   type DailyReportSupplement,
 } from './dailyReportSupplement';
+import { DAILY_SUMMARY_PHOTO_BUDGET } from '../../healthEvidence/conversationReviewLimits';
 
 /** Images and characters for photo observations inside the #3804 budget. */
-export const dailyReportPhotoBudget = { images: 6, characters: 480 };
+export const dailyReportPhotoBudget = DAILY_SUMMARY_PHOTO_BUDGET;
 /** Recorded meals of one local day. Later ones use the omission line. */
 export const dailyReportMealLimit = 12;
 

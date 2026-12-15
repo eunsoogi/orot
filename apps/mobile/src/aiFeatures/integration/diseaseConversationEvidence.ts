@@ -9,8 +9,9 @@ import type {
 } from '../../healthEvidence/conversationImageObservations';
 import { t } from '../../i18n';
 import {
-  CONVERSATION_REVIEW_PHOTO_BUDGET,
-  conversationReviewPeriod,
+  DISEASE_POSSIBILITY_PHOTO_BUDGET,
+  DISEASE_POSSIBILITY_PHOTO_REVIEW_DAYS,
+  photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
 
 export const DISEASE_REQUEST =
@@ -38,6 +39,14 @@ async function mealsInPeriod(period: {
   }
 }
 
+/** App-written lines always stay. When the saved list is full they take the
+ * place of the last model-written lines, never the other way round. */
+function keepAppLines(model: readonly string[], notices: readonly string[]) {
+  const app = [...new Set(notices)].slice(0, MISSING_DATA_LIMIT);
+  const kept = [...new Set(model)].filter(line => !app.includes(line));
+  return [...kept.slice(0, MISSING_DATA_LIMIT - app.length), ...app];
+}
+
 /** Append app-written lines to the first possibility, within the saved limit. */
 export function withDiseaseNotices(
   outcome: DiseaseHypothesisRunOutcome,
@@ -59,9 +68,7 @@ export function withDiseaseNotices(
           index === 0
             ? {
                 ...item,
-                missingData: [
-                  ...new Set([...item.missingData, ...notices]),
-                ].slice(0, MISSING_DATA_LIMIT),
+                missingData: keepAppLines(item.missingData, notices),
               }
             : item,
         ),
@@ -71,8 +78,7 @@ export function withDiseaseNotices(
 }
 
 /**
- * Run a new disease possibility analysis, from the screen or a Conversation
- * request, with the reviewed period's Conversation photos as supporting
+ * Run a new disease possibility analysis with the reviewed period's Conversation photos as supporting
  * context only. Observations go to the model as dated, untrusted context,
  * never as evidence it can cite, so nothing is diagnosed from a photo and the
  * result's sources are unchanged until the shared source display lands. Meals
@@ -93,7 +99,8 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   readonly stale: (value: T) => T;
 }): Promise<T> {
   const { selected, signal } = input;
-  const period = conversationReviewPeriod(
+  const period = photoReviewPeriod(
+    DISEASE_POSSIBILITY_PHOTO_REVIEW_DAYS,
     (input.now ?? (() => new Date().toISOString()))(),
   );
   const meals = await mealsInPeriod(period);
@@ -110,7 +117,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
       ...period,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
-    budget: CONVERSATION_REVIEW_PHOTO_BUDGET,
+    budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
     selected,
     signal,
     isCurrent: () => !signal.aborted,

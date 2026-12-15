@@ -11,8 +11,9 @@ import { countMealsInPeriod } from '@orot/storage';
 import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
 
 import {
-  CONVERSATION_REVIEW_PHOTO_BUDGET,
-  conversationReviewPeriod,
+  VISIT_QUESTIONS_PHOTO_BUDGET,
+  VISIT_QUESTIONS_PHOTO_REVIEW_DAYS,
+  photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
 
 export type VisitConversationEvidence = {
@@ -97,7 +98,10 @@ export async function runVisitWithConversationEvidence<T>(input: {
   const { selected, signal, run } = input;
   const now = input.now ?? (() => new Date().toISOString());
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const period = { ...conversationReviewPeriod(now()), timeZone };
+  const period = {
+    ...photoReviewPeriod(VISIT_QUESTIONS_PHOTO_REVIEW_DAYS, now()),
+    timeZone,
+  };
   const meals = await prepareVisitMeals(
     selected,
     input.artifacts,
@@ -141,7 +145,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
   await runWithConversationPhotos<T>({
     target: { kind: 'visit_questions', mode: 'new' },
     period,
-    budget: CONVERSATION_REVIEW_PHOTO_BUDGET,
+    budget: VISIT_QUESTIONS_PHOTO_BUDGET,
     selected,
     signal,
     isCurrent: () => !signal.aborted,

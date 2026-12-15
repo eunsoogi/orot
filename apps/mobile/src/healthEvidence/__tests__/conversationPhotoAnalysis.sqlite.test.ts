@@ -85,9 +85,10 @@ test('only the missing, invalid and unverified portion counts, never a used, unr
         includes: id => id !== photoId('3'),
       }),
     ).toBe(true);
+    // A reviewed period chooses newest first; both share one attachment time.
     expect(f.read.mock.calls.map(([id]) => id)).toEqual([
-      photoId('1'),
       photoId('2'),
+      photoId('1'),
     ]);
     expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
     const [value, view] = f.publish.mock.calls[0]!;
@@ -122,8 +123,9 @@ test('revocation during an active image request cancels the adapter, the next bu
     expect(f.photo.cancelResponse).toHaveBeenCalledWith(
       'one-synthetic-request',
     );
+    // Both chosen files were read locally before sending; only one was sent.
     expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(1);
-    expect(f.read).toHaveBeenCalledTimes(1);
+    expect(f.read).toHaveBeenCalledTimes(2);
     expect(f.generate).not.toHaveBeenCalled();
     expect(f.publish).not.toHaveBeenCalled();
   } finally {
