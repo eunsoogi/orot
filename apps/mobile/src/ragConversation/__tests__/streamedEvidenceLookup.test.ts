@@ -167,6 +167,7 @@ test('scopes the health overview fallback to the actual read contract', () => {
   const health = 'local-health-context';
   const overview = 'view=health_overview';
   expect(hint(health)).toContain(health);
+  expect(hint(health)).toContain('Omit days and window by default');
   expect(hint(health)).not.toContain(overview);
   expect(hint(health, 'local-personal-records')).toContain(overview);
   expect(hint('search_records')).not.toContain(health);

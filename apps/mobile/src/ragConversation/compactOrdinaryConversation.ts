@@ -134,7 +134,7 @@ function withStreamedEvidenceLookup(
       const guidance = [
         'Choose one offered read-only tool for the question.',
         health &&
-          `Prefer ${appDataReads.health} for medication, measurement, activity, sleep and symptom summaries or trends. Select only relevant topics. For a requested period use days or window, never both.`,
+          `Prefer ${appDataReads.health} for medication, measurement, activity, sleep and symptom summaries or trends. Select only relevant topics. Omit days and window by default. For a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both. Do not invent dates.`,
         health &&
           toolNames.includes(appDataReads.personal) &&
           'Use raw record search for individual entries. Skip view=health_overview when the health tool is available.',
