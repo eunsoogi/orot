@@ -23,7 +23,7 @@ enum LocalMedGemmaReviewPresentation {
     }
 
     static var downloadExplanation: String {
-        String(localized: "Review Google’s HAI-DEF terms and prohibited use policy. Continue to sign in to Hugging Face. If your account does not have access to this model, request it from the publisher on Hugging Face. This screen does not grant model access or give permission to use your health records.")
+        String(localized: "Review Google’s HAI-DEF terms and prohibited use policy. If this is your first download, open the official model page, sign in with the Hugging Face account you’ll use here, and accept the publisher’s terms. Then return to Orot, tap Download model, and continue with the same account. Already have access? Continue without opening the page. This does not give permission to use your health records.")
     }
 
     static var downloadTerms: String {
@@ -32,6 +32,10 @@ enum LocalMedGemmaReviewPresentation {
 
     static var downloadProhibited: String {
         String(localized: "HAI-DEF prohibited use policy")
+    }
+
+    static var publisherModelPage: String {
+        String(localized: "Open the official model page")
     }
 
     static var downloadContinue: String {

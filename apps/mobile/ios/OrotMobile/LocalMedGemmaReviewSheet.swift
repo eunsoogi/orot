@@ -127,11 +127,11 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
         let body = adaptiveLabel(copy.downloadExplanation, style: .body)
         let terms = action(copy.downloadTerms, selector: #selector(openTerms))
         let prohibited = action(copy.downloadProhibited, selector: #selector(openProhibitedUse))
-        terms.accessibilityTraits.insert(.link)
-        prohibited.accessibilityTraits.insert(.link)
+        let publisher = action(copy.publisherModelPage, selector: #selector(openPublisherModelPage))
+        [terms, prohibited, publisher].forEach { $0.accessibilityTraits.insert(.link) }
         let next = action(copy.downloadContinue, selector: #selector(continueReview))
         let cancel = action(String(localized: "Cancel"), selector: #selector(cancelReview))
-        LocalMedGemmaReviewPresentation.installRows([title, body, terms, prohibited, next, cancel], in: view)
+        LocalMedGemmaReviewPresentation.installRows([title, body, terms, prohibited, publisher, next, cancel], in: view)
     }
 
     @objc private func openTerms() {
@@ -140,6 +140,15 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
 
     @objc private func openProhibitedUse() {
         openPolicy("prohibited-use-policy")
+    }
+
+    @objc private func openPublisherModelPage() {
+        guard intent == .download, decision != nil, presentedViewController == nil,
+              let url = URL(string: "https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm")
+        else { return }
+        // Publisher consent happens only on the website. Returning requires a fresh explicit review.
+        decide(nil, dismiss: true)
+        UIApplication.shared.open(url)
     }
 
     private func openPolicy(_ path: String) {

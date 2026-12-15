@@ -142,9 +142,9 @@
 	<key>Review the MedGemma 2 download</key>
 	<string>MedGemma 2 다운로드 약관</string>
 	<key
-    >Review Google’s HAI-DEF terms and prohibited use policy. Continue to sign in to Hugging Face. If your account does not have access to this model, request it from the publisher on Hugging Face. This screen does not grant model access or give permission to use your health records.</key>
+    >Review Google’s HAI-DEF terms and prohibited use policy. If this is your first download, open the official model page, sign in with the Hugging Face account you’ll use here, and accept the publisher’s terms. Then return to Orot, tap Download model, and continue with the same account. Already have access? Continue without opening the page. This does not give permission to use your health records.</key>
 	<string
-    >Google의 HAI-DEF 이용약관과 금지 사용 정책을 확인해 주세요. 계속하면 Hugging Face 로그인으로 이동해요. 계정에 모델 접근 권한이 없다면 Hugging Face에서 게시자에게 요청해야 해요. 이 화면에서 모델 접근이나 건강 기록 사용이 허용되는 것은 아니에요.</string>
+    >Google의 HAI-DEF 이용약관과 금지 사용 정책을 확인해 주세요. 처음 다운로드한다면 공식 모델 페이지를 열고, 여기서 사용할 Hugging Face 계정으로 로그인한 뒤 게시자 약관에 동의해 주세요. 오롯으로 돌아와 ‘모델 다운로드’를 누르고 같은 계정으로 계속하세요. 이미 접근 권한이 있다면 페이지를 열지 않고 바로 계속할 수 있어요. 이 절차는 건강 기록 사용 동의와 별개예요.</string>
 	<key>HAI-DEF terms of use</key>
 	<string>HAI-DEF 이용약관</string>
 	<key>HAI-DEF prohibited use policy</key>
@@ -159,8 +159,13 @@
 	<string>Hugging Face 로그인을 취소했어요.</string>
 	<key>Could not sign in to Hugging Face. Try again.</key>
 	<string>Hugging Face에 로그인하지 못했어요. 다시 시도해 주세요.</string>
-	<key>Allow access to MedGemma 2 on Hugging Face, then try again.</key>
+	<key
+    >This Hugging Face account does not have access to MedGemma 2. Review model access to open the official model page.</key>
 	<string
-    >Hugging Face에서 MedGemma 2 모델 접근을 허용한 뒤 다시 시도해 주세요.</string>
+    >이 Hugging Face 계정에는 MedGemma 2 접근 권한이 없어요. ‘모델 접근 권한 확인’을 눌러 공식 모델 페이지를 열어 주세요.</string>
+	<key>Review model access</key>
+	<string>모델 접근 권한 확인</string>
+	<key>Open the official model page</key>
+	<string>공식 모델 페이지 열기</string>
 </dict>
 </plist>
