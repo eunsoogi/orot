@@ -1,6 +1,7 @@
 import '../../../../test-support/mocks/safeArea';
 import '../testSupport/mockOpenAIAccounts';
 import '../testSupport/mockAppleOption';
+import { makeAppleOption } from '../testSupport/appleOption';
 import {
   fireEvent,
   render,
@@ -8,17 +9,12 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
 import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { loadAppleSelectionOption } from '../options';
 import { providerSelectionText } from '../text';
 import type { OpenAIAccountSummary, OpenAISignOutResult } from '../../openai';
-import type {
-  ProviderSelection,
-  ProviderSelectionOption,
-  ProviderSelectionStore,
-} from '../types';
+import type { ProviderSelection, ProviderSelectionStore } from '../types';
 
 describe('ProviderSelectionFlow sign-out', () => {
   beforeEach(() => {
@@ -177,28 +173,5 @@ function makeSelectionStore(
     load: jest.fn().mockResolvedValue(selection),
     save: jest.fn(),
     clear: jest.fn(),
-  };
-}
-
-function makeAppleOption(): ProviderSelectionOption {
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: 'apple-foundation-models',
-    displayName: 'Apple Intelligence',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: true,
-      structuredOutput: true,
-      toolCalling: true,
-    },
-    generate: async () =>
-      providerSuccess({ text: '', toolCalls: [], finishReason: 'complete' }),
-  };
-  return {
-    provider,
-    modelId: 'system-default',
-    displayName: 'Apple Intelligence',
-    privacyBoundary: 'on-device',
-    availability: { status: 'available' },
   };
 }
