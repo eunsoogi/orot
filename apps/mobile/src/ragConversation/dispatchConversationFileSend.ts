@@ -124,8 +124,9 @@ export async function dispatchConversationFileSend(input: {
   if (!prompt) store.setDraft(id, selectedLabel);
   await store.send(id, sender);
 
-  // Restore original whitespace only for this turn, never over newer typing.
-  if (!answered && current() && session()?.draft === question)
-    store.setDraft(id, rawDraft);
+  // The store puts back only the trimmed question. Restore the exact input for
+  // this turn, including after removal or cancel aborted the send, but never
+  // over newer typing or a replacement turn that already changed the draft.
+  if (!answered && session()?.draft === question) store.setDraft(id, rawDraft);
   return outcome;
 }
