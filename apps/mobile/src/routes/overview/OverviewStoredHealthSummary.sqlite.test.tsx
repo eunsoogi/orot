@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   useOverviewHealthSummaryArtifact,

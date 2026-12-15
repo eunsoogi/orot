@@ -6,7 +6,7 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
 import { createWorkoutCommitAuthority } from '../../healthkit/workoutAnchoredObservation';
 import { healthKitSampleChangesCheckpointKey } from '../../healthkit/sampleChangesCheckpoint';

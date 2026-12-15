@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 import { notifyOverviewHeartRateImportCommitted } from '../../healthkit/workoutImportEvents';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';

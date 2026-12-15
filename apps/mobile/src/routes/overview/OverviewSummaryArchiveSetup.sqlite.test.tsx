@@ -3,7 +3,7 @@ import '../../../test-support/mocks/ownedMemoryDatabase';
 import * as possibilityReader from '../../generatedReports/readLatestOwnedPossibility';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   createArchiveFixturePath,
   freshGuardedArchiveFixture,
@@ -27,7 +27,7 @@ import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   installProtection,
   now,

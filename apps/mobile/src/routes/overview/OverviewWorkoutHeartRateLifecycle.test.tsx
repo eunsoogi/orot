@@ -5,7 +5,7 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';

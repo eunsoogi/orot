@@ -9,8 +9,8 @@ import {
 } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { openLocalRecordQueryService } from '../../agent/localRecordQuery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';

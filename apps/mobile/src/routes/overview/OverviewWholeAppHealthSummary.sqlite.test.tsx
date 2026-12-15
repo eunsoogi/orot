@@ -15,8 +15,8 @@ import {
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
   openLocalAgentMemoryDatabase,
@@ -41,8 +41,9 @@ jest.mock('../../backup/backupSupport', () => ({
 }));
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
+    consent:
+      require('../../aiFeatures/integration/testSupport/featureServiceFixtures')
+        .consent,
     disclosureSheet: null,
   }),
 }));

@@ -2,8 +2,8 @@ import '../../../test-support/mocks/conversationExecution';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   overviewTraceDatabase,
   renderOverviewVisitCard,

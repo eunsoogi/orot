@@ -11,14 +11,14 @@ import {
   OverviewOwnedArtifacts,
   OverviewVisitArtifactBoundary,
 } from './OverviewOwnedArtifacts';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { t } from '../../i18n';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;

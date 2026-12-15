@@ -11,7 +11,7 @@ import type { Appointment } from '@orot/domain';
 import {
   appointment,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   StartupOverviewViewReceipts,
   StartupVisitPreviewReceipt,

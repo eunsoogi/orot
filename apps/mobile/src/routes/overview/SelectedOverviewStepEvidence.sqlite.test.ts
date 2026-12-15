@@ -4,7 +4,7 @@ import { captureConversationSources } from '../../aiFeatures/integration/capture
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../../aiFeatures/integration/overviewStepEvidence';
 import { restoreConversationArtifact } from '../../aiFeatures/integration/restoreConversationArtifact';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../storage/conversationArtifactCodec';
 import {

@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { AppointmentReminderProvider } from '../../appointmentReminders/AppointmentReminderContext';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -26,7 +26,7 @@ import {
   openLocalAgentMemoryDatabase,
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { openVisitWidgetJoinFixture } from './overviewVisitWidgetJoinFixture';
+import { openVisitWidgetJoinFixture } from './testSupport/overviewVisitWidgetJoinFixture';
 
 registerOverviewNativeSceneFixture();
 jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
