@@ -97,10 +97,13 @@ export async function runVisitWithConversationEvidence<T>(input: {
   readonly run: (conversation: VisitConversationEvidence) => Promise<T>;
 }): Promise<T> {
   const { selected, signal, run } = input;
-  const now = input.now ?? (() => new Date().toISOString());
+  // Generation start is read once. The photo period, the denied-meal count and
+  // every tool read end at this same instant, never at a later clock.
+  const started = (input.now ?? (() => new Date().toISOString()))();
+  const now = () => started;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const period = {
-    ...photoReviewPeriod(VISIT_QUESTIONS_PHOTO_REVIEW_DAYS, now()),
+    ...photoReviewPeriod(VISIT_QUESTIONS_PHOTO_REVIEW_DAYS, started),
     timeZone,
   };
   const meals = await prepareVisitMeals(

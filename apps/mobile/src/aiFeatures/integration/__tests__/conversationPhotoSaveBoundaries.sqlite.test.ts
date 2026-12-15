@@ -11,15 +11,21 @@ import { savedDaily } from '../testSupport/dailyPhotoSaveFixture';
 
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 
-test('a confirmed condition from an image is never kept in the saved Daily Summary', async () => {
-  const run = await savedDaily('백내장으로 확인');
-  try {
-    expect(run.status).toBe('saved');
-    expect(run.loaded).not.toContain('백내장');
-  } finally {
-    run.f.close();
-  }
-});
+test.each([
+  ['백내장으로 확인', '백내장'],
+  ['입술 헤르페스 확정', '헤르페스'],
+])(
+  'a confirmed condition from an image is never kept in the saved Daily Summary (%s)',
+  async (reply, name) => {
+    const run = await savedDaily(reply);
+    try {
+      expect(run.status).toBe('saved');
+      expect(run.loaded).not.toContain(name);
+    } finally {
+      run.f.close();
+    }
+  },
+);
 
 const late: readonly [
   string,
@@ -92,6 +98,44 @@ test('the period tool reads exactly the counted reach', async () => {
         const admitted = await read(first);
         expect('items' in admitted && admitted.items).toHaveLength(1);
         await expect(read(before)).rejects.toThrow();
+      },
+    });
+  } finally {
+    f.close();
+  }
+});
+
+/** QA 67a1a6cd: the clock moves on while the model works, but the period
+ * tool still stops at generation start, like the denied-meal count. */
+test('the period tool never reads a meal recorded after generation start', async () => {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const start = Date.parse(visitNow());
+  const dayOf = (at: number) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
+  // In Seoul the start is local midnight, so only the later meal shares it.
+  const day = dayOf(start);
+  const earlier = dayOf(start - 1000) === day ? 1 : 0;
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve('meal');
+    await addMeal(f, 'before', 'b', new Date(start - 1000).toISOString());
+    await addMeal(f, 'after', 'c', new Date(start + 1000).toISOString());
+    let clock = start;
+    const signal = f.photo.controller.signal;
+    await runVisitWithConversationEvidence({
+      selected: f.selected,
+      signal,
+      metadata: new Map(),
+      artifacts: false,
+      now: () => new Date(clock).toISOString(),
+      run: async conversation => {
+        clock += 5000;
+        const read = await conversation.tool!.search({
+          ...visitSearchRequest(signal),
+          input: { fromDate: day, toDate: day },
+        });
+        const items = 'items' in read ? read.items : [];
+        expect(items).toHaveLength(earlier);
       },
     });
   } finally {

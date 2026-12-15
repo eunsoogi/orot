@@ -15,6 +15,8 @@ import type { AiFeatureLocalData } from '../localData';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { savedDaily } from '../testSupport/dailyPhotoSaveFixture';
+import { dailyReportPresentation } from '../conversationDailyReportText';
+import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
 
 type Feature = ReturnType<typeof createDailyReportFeature>;
@@ -97,6 +99,51 @@ test('a saved Daily photo line stays as written and never makes the source butto
       />,
     );
     expect(view.toJSON()).toBeNull();
+  } finally {
+    run.f.close();
+  }
+});
+
+/** QA 67a1a6cd: a focused saved report kept only lines with a focus, so the
+ * photo, meal and omission lines vanished from the saved screen and the
+ * Overview. They stay visible as saved, with no source button of their own. */
+test('the saved screen and the Overview keep the photo, meal and omission lines', async () => {
+  const run = await savedDaily('손등의 붉은 반점', undefined, {
+    meal: true,
+    missingPhoto: true,
+  });
+  try {
+    const saved = await run.storage.lookup(run.identity);
+    expect(saved.status).toBe('saved');
+    if (saved.status !== 'saved') return;
+    expect(saved.report.focusedPresentation).toBe(true);
+    const lines = saved.report.supportedContext
+      .filter(claim =>
+        claim.sourceReferences.some(ref =>
+          dailyReportSupplementSources.has(ref.source),
+        ),
+      )
+      .map(claim => claim.text);
+    expect(lines).toEqual([
+      expect.stringMatching(/^대화 사진 · 첨부일 2035-01-01.*손등의 붉은 반점/),
+      expect.stringMatching(/김치찌개/),
+      expect.stringMatching(/^사진 1장/),
+    ]);
+    const view = await render(
+      <DailyReportSavedSection
+        saved={saved}
+        feature={{ lookup: run.storage.lookup } as never}
+        onChat={jest.fn()}
+        onStale={jest.fn()}
+      />,
+    );
+    const screen = JSON.stringify(view.toJSON());
+    const overview = JSON.stringify(dailyReportPresentation(saved));
+    for (const line of lines) {
+      expect(screen).toContain(JSON.stringify(line).slice(1, -1));
+      expect(overview).toContain(JSON.stringify(line).slice(1, -1));
+    }
+    await view.unmount();
   } finally {
     run.f.close();
   }

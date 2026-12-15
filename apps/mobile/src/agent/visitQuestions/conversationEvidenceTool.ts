@@ -103,7 +103,8 @@ export function createVisitConversationTool(input: {
       return undefined;
     const from = dayStart(fromDate, formatter);
     const to = Math.min(dayStart(shiftDate(toDate, 1), formatter), now);
-    if (!(from < to)) return undefined;
+    // A day that starts exactly at generation start has nothing to read yet.
+    if (!(from <= to)) return undefined;
     return {
       fromInclusive: new Date(from).toISOString(),
       toExclusive: new Date(to).toISOString(),
@@ -138,7 +139,7 @@ export function createVisitConversationTool(input: {
       const photos = inPeriod.slice(0, limit);
       const room = limit - photos.length;
       const meals =
-        input.readMeals && room > 0
+        input.readMeals && room > 0 && period.fromInclusive < period.toExclusive
           ? await input.readMeals({ ...period, limit: room }, request.signal)
           : undefined;
       if (request.signal.aborted)

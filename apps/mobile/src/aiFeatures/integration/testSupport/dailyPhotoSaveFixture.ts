@@ -17,6 +17,7 @@ import {
   reportProvider,
   selectedReportProvider,
 } from './dailyReportFailureStageFixtures';
+import { addMeal } from './visitConversationEvidenceFixture';
 
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 const reportNow = () => '2035-01-01T12:00:00.000Z';
@@ -26,6 +27,8 @@ const reportNow = () => '2035-01-01T12:00:00.000Z';
 export async function savedDaily(
   reply: string,
   late?: (f: Fixture) => Promise<unknown>,
+  /** Add a recorded lunch and a second photo whose file is missing. */
+  extra?: { meal?: boolean; missingPhoto?: boolean },
 ) {
   const f = await openPhotoAnalysis({ reply: () => JSON.stringify([reply]) });
   const calendar = createDailyReportCalendarWindow({
@@ -39,8 +42,12 @@ export async function savedDaily(
     calendarTestObservation,
   );
   const storage = createDailyReportStorage(f.archive);
-  await f.approve();
+  await f.approve('analysis', extra?.meal === true);
+  if (extra?.meal)
+    await addMeal(f, 'synthetic-lunch', 'a', '2035-01-01T02:15:00.000Z');
   await f.add('1', [firstJPEG], 1, '2035-01-01T02:00:00.000Z');
+  if (extra?.missingPhoto)
+    await f.add('2', undefined, 1, '2035-01-01T03:00:00.000Z');
   const result = await runDailyReportWithSupplement({
     selected: f.selected,
     day: calendar.context,

@@ -82,6 +82,12 @@ test.each([
   [['백내장으로 확인'], undefined],
   [['백내장'], undefined],
   [['피부암입니다.', '손등의 붉은 반점', '백내장'], '손등의 붉은 반점'],
+  // QA 67a1a6cd: a body location must not carry an unlisted condition name.
+  [
+    ['입술의 헤르페스', '손등의 붉은 반점', '백내장으로 확인'],
+    '손등의 붉은 반점',
+  ],
+  [['입술 헤르페스 확정'], undefined],
 ] as const)(
   'a diagnosis in an image reply never reaches any of the three results (%j)',
   async (reply, kept) => {
