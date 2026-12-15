@@ -132,7 +132,8 @@ export async function runSourceRemovalBatch({
   getEngine,
   observe,
   runBatch,
-}: SourceRemovalWork) {
+  captureDerivedWithdrawal,
+}: SourceRemovalWork & { captureDerivedWithdrawal?: boolean }) {
   const selection = await selectSourceRemoval(storage, sourceId, dependentReferenceIds, observe);
   if (storage.commitSourceCascade) {
     const committed = await timeRemoval(observe, 'commit', () =>
@@ -140,16 +141,23 @@ export async function runSourceRemovalBatch({
         references: selection.references,
         candidateIds: selection.ids,
         typedReferences,
+        ...(captureDerivedWithdrawal && { captureDerivedWithdrawal }),
         observe,
       }),
     );
+    const ids = 'deletedMemoryIds' in committed ? committed.deletedMemoryIds : committed;
     return {
-      deletionFences: new Set([...selection.references, ...committed]),
-      memoriesDeleted: committed.length,
+      deletionFences: new Set([...selection.references, ...ids]),
+      memoriesDeleted: ids.length,
+      derivedWithdrawal: 'derivedWithdrawal' in committed ? committed.derivedWithdrawal : undefined,
     };
   }
   const memoriesDeleted = await runBatch(() =>
     removeMemoryReferences(storage, getEngine, selection, typedReferences, observe),
   );
-  return { deletionFences: selection.deletionFences, memoriesDeleted };
+  return {
+    deletionFences: selection.deletionFences,
+    memoriesDeleted,
+    derivedWithdrawal: undefined,
+  };
 }
