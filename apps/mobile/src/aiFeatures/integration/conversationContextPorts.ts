@@ -5,10 +5,9 @@ import {
   type ConversationSummaryInput,
 } from '@orot/agent-runtime';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import {
-  promptPrefixWitness,
-  type EligiblePromptTurn,
-  type PromptCheckpointPlan,
+import type {
+  EligiblePromptTurn,
+  PromptCheckpointPlan,
 } from '../../storage/conversationPromptTurns';
 
 type PromptCheckpointStore = Pick<
@@ -20,12 +19,29 @@ type PromptCheckpointStore = Pick<
   | 'promptRouteIsCurrent'
 >;
 
-/** Keep only the identities of the verbatim turns, never another transcript. */
-function plannedTail(turns: readonly EligiblePromptTurn[]) {
-  const tail = turns.slice(-MIN_VERBATIM_TAIL_TURNS);
-  return tail.length < MIN_VERBATIM_TAIL_TURNS
+/** Keep only the identities of the turns read after the stored prefix (from
+ * `offset`), never another transcript. */
+function plannedTurns(turns: readonly EligiblePromptTurn[], offset = 0) {
+  // An empty or short session is valid here; it simply has no planned tail.
+  const entries = turns.map(({ id, createdAt, digest }) => ({
+    id,
+    createdAt,
+    digest,
+  }));
+  return { offset, entries };
+}
+
+/** The verbatim run planned to follow a new prefix: every turn read after
+ * it. For a full summary this is the latest four; for a bounded on-device
+ * step it also holds the turns that the next step covers. */
+function plannedTail(
+  planned: ReturnType<typeof plannedTurns>,
+  prefixCount: number,
+) {
+  const tail = planned.entries.slice(prefixCount - planned.offset);
+  return prefixCount < planned.offset || tail.length < MIN_VERBATIM_TAIL_TURNS
     ? []
-    : promptPrefixWitness(tail, tail.length).entries;
+    : tail;
 }
 
 /**
@@ -42,6 +58,8 @@ export function createConversationContextPorts(input: {
   readonly routeKey: string;
   /** The route's request budget check for the prior dialogue. */
   readonly fits: ConversationContextPorts['fits'];
+  /** Bound on one summary request for a small model window (on-device). */
+  readonly fitsSummary?: ConversationContextPorts['fitsSummary'];
   /** Same provider, model and account, with per-call authorization. */
   readonly summarize: (
     input: ConversationSummaryInput,
@@ -74,7 +92,10 @@ export function createConversationContextPorts(input: {
   // including its absence, before calling the asynchronous summarizer.
   const plans = new WeakMap<
     AbortSignal,
-    PromptCheckpointPlan & { summary?: string }
+    Omit<PromptCheckpointPlan, 'tail'> & {
+      planned: ReturnType<typeof plannedTurns>;
+      summary?: string;
+    }
   >();
   const stillSelected = async (signal: AbortSignal) => {
     const generation = await selection;
@@ -107,7 +128,7 @@ export function createConversationContextPorts(input: {
         plans.set(signal, {
           generation,
           previous: storedRow,
-          tail: plannedTail(context.tail),
+          planned: plannedTurns(context.tail, context.prefix.count),
         });
         input.observeRead?.(
           generation,
@@ -122,7 +143,7 @@ export function createConversationContextPorts(input: {
         plans.set(signal, {
           generation,
           previous: null,
-          tail: plannedTail(read.turns),
+          planned: plannedTurns(read.turns),
         });
         return { ...read, turns: project(read.turns) };
       }
@@ -145,13 +166,14 @@ export function createConversationContextPorts(input: {
       ) {
         // A short checkpoint still occupies the slot. Only the eligible
         // tail is recalculated when planning its shorter replacement.
-        if (plan) plans.set(signal, { ...plan, tail: plannedTail(turns) });
+        if (plan) plans.set(signal, { ...plan, planned: plannedTurns(turns) });
         if (plan) input.observeRead?.(plan.generation, turns);
         return { status: 'absent', turns: project(turns) };
       }
       return unavailable(signal);
     },
     fits: input.fits,
+    ...(input.fitsSummary ? { fitsSummary: input.fitsSummary } : {}),
     async summarize(context, signal) {
       const plan = plans.get(signal);
       if (!plan || !(await stillSelected(signal)))
@@ -164,6 +186,7 @@ export function createConversationContextPorts(input: {
       const plan = plans.get(signal);
       if (!plan || plan.summary !== summary) return 'prefix_changed';
       plans.delete(signal);
+      const { generation, previous, planned } = plan;
       return storage.publishPromptCheckpoint(
         {
           ...route,
@@ -173,7 +196,7 @@ export function createConversationContextPorts(input: {
           createdAt: (input.now?.() ?? new Date()).toISOString(),
         },
         signal,
-        plan,
+        { generation, previous, tail: plannedTail(planned, prefix.count) },
       );
     },
   };

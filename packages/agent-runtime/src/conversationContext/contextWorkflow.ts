@@ -80,7 +80,7 @@ export async function prepareConversationContext(
       return { read };
     })
     .addNode('plan_context', async (state) => {
-      const plan = planConversationContext(state.read!, ports.fits);
+      const plan = planConversationContext(state.read!, ports.fits, ports.fitsSummary);
       if (plan.kind === 'use')
         return {
           plan,
@@ -99,8 +99,9 @@ export async function prepareConversationContext(
       const outcome = await ports.summarize(plan.input, signal);
       if (signal.aborted) return { result: cancelled };
       if (outcome.status !== 'summary') return { result: await settle(outcome.status) };
-      // A summary that cannot carry the exact tail within budget is not used.
-      if (!ports.fits({ summary: outcome.text, turns: plan.tail }))
+      // A summary that cannot carry the exact tail within budget is not used,
+      // unless it is a bounded step that the next request extends.
+      if (!plan.partial && !ports.fits({ summary: outcome.text, turns: plan.tail }))
         return { result: await settle('over_budget') };
       return { summary: outcome.text };
     })
@@ -131,7 +132,10 @@ export async function prepareConversationContext(
         return { result: unavailable(latest) ?? fallback(latest as Loaded, 'prefix_changed', 1) };
       }
       const context = { summary: state.summary!, turns: fresh.tail };
-      if (!ports.fits(context)) return { result: fallback(fresh, 'over_budget', 1) };
+      // A bounded step is saved for the next request. Its uncovered turns are
+      // not yet represented, so this request reports them as omitted.
+      if (!ports.fits(context))
+        return { result: fallback(fresh, plan.partial ? 'catching_up' : 'over_budget', 1) };
       return {
         result: { status: 'ready', mode: 'compacted', context, summaryRequests: 1 } as const,
       };

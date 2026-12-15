@@ -75,6 +75,13 @@ export interface ConversationContextPorts {
   ): Promise<Exclude<ConversationCheckpointRead, { status: 'current' | 'stale' }>>;
   /** True when the context fits the request budget the route already applies. */
   fits(context: ConversationPromptContext): boolean;
+  /**
+   * Optional bound on one summary request, for a route whose model has a small
+   * window (on-device). When present, a summary covers only the oldest turns
+   * whose request fits; later requests extend that checkpoint. Absent means a
+   * single request may cover every turn before the latest four.
+   */
+  fitsSummary?(input: ConversationSummaryInput): boolean;
   summarize(
     input: ConversationSummaryInput,
     signal: AbortSignal,
@@ -87,7 +94,12 @@ export interface ConversationContextPorts {
 }
 
 export type ConversationContextFallbackReason =
-  Exclude<ConversationSummaryOutcome['status'], 'summary'> | 'prefix_changed' | 'too_short';
+  | Exclude<ConversationSummaryOutcome['status'], 'summary'>
+  | 'prefix_changed'
+  | 'too_short'
+  /** A checked summary covered only part of the older turns; the rest are
+   * left for the next request and reported as omitted now. */
+  | 'catching_up';
 
 export type ConversationContextResult =
   | {

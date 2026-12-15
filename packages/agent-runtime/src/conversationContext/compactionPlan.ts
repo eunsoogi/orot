@@ -25,8 +25,11 @@ export type ConversationContextPlan =
       /** Prefix the new summary covers; `tail` follows it verbatim. */
       readonly prefix: ConversationPrefixWitness;
       readonly tail: readonly ConversationContextTurn[];
+      /** True when a bounded summary request covers only the oldest part of
+       * the turns before the latest four. */
+      readonly partial: boolean;
     }
-  | { readonly kind: 'fallback'; readonly reason: 'too_short' };
+  | { readonly kind: 'fallback'; readonly reason: 'too_short' | 'over_budget' };
 
 type Loaded = Extract<ConversationCheckpointRead, { turns: unknown } | { status: 'current' }>;
 
@@ -50,17 +53,20 @@ export function prefixWitness(
 export function planConversationContext(
   read: Loaded,
   fits: ConversationContextPorts['fits'],
+  fitsSummary?: ConversationContextPorts['fitsSummary'],
 ): ConversationContextPlan {
   if (read.status !== 'current') {
     const turns = read.turns;
     if (fits({ turns })) return { kind: 'use', mode: 'full', context: { turns } };
     if (turns.length <= MIN_VERBATIM_TAIL_TURNS) return { kind: 'fallback', reason: 'too_short' };
-    const count = turns.length - MIN_VERBATIM_TAIL_TURNS;
+    const count = summaryBatch(undefined, turns, fitsSummary);
+    if (!count) return { kind: 'fallback', reason: 'over_budget' };
     return {
       kind: 'summarize',
       input: { turns: turns.slice(0, count) },
       prefix: prefixWitness(turns, count),
       tail: turns.slice(count),
+      partial: count < turns.length - MIN_VERBATIM_TAIL_TURNS,
     };
   }
   const reused = { summary: read.payload, turns: read.tail };
@@ -68,14 +74,34 @@ export function planConversationContext(
     return { kind: 'use', mode: 'checkpoint', context: reused };
   if (read.payloadKind !== 'local_summary' || read.tail.length <= MIN_VERBATIM_TAIL_TURNS)
     return { kind: 'fallback', reason: 'too_short' };
-  const added = read.tail.length - MIN_VERBATIM_TAIL_TURNS;
+  const added = summaryBatch(read.payload, read.tail, fitsSummary);
+  if (!added) return { kind: 'fallback', reason: 'over_budget' };
   const covered = [...read.prefix.entries, ...prefixWitness(read.tail, added).entries];
   return {
     kind: 'summarize',
     input: { previousSummary: read.payload, turns: read.tail.slice(0, added) },
     prefix: { count: covered.length, entries: covered },
     tail: read.tail.slice(added),
+    partial: added < read.tail.length - MIN_VERBATIM_TAIL_TURNS,
   };
+}
+
+/** The oldest turns before the latest four that one summary request may
+ * cover: all of them, or with a request bound the longest fitting run. */
+function summaryBatch(
+  previousSummary: string | undefined,
+  turns: readonly ConversationContextTurn[],
+  fitsSummary?: ConversationContextPorts['fitsSummary'],
+) {
+  const most = turns.length - MIN_VERBATIM_TAIL_TURNS;
+  if (!fitsSummary) return most;
+  const input = (count: number) => ({
+    ...(previousSummary === undefined ? {} : { previousSummary }),
+    turns: turns.slice(0, count),
+  });
+  let count = 0;
+  while (count < most && fitsSummary(input(count + 1))) count++;
+  return count;
 }
 
 /** All eligible turns visible to this read, oldest first. */

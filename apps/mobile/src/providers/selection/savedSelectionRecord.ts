@@ -1,3 +1,4 @@
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createConsentGeneration } from '../../agent/execution/consentGeneration';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { parseTitle } from './savedSelectionTitle';
@@ -12,6 +13,15 @@ export function remoteConversationModel(providerId: string) {
   return (
     providerId.startsWith('chatgpt-plan:') ||
     apiKeyProviderDescriptor(providerId) !== undefined
+  );
+}
+
+/** Choices whose conversation history can carry an app-owned summary: the
+ * remote text routes and the on-device Apple model. A switch away and back
+ * gives such a choice a new history generation. */
+export function conversationSummaryModel(providerId: string) {
+  return (
+    remoteConversationModel(providerId) || providerId === APPLE_PROVIDER_ID
   );
 }
 
@@ -57,7 +67,7 @@ export function encodeSelection(
   const same = previous && sameSelection(previous.selection, selection);
   const historyGeneration = same
     ? previous.historyGeneration
-    : previous && remoteConversationModel(selection.providerId)
+    : previous && conversationSummaryModel(selection.providerId)
       ? createConsentGeneration()
       : undefined;
   return JSON.stringify({

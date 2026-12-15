@@ -1,4 +1,5 @@
 import {
+  conversationSummaryFits,
   createConversationSummarizer,
   prepareConversationContext,
 } from '@orot/agent-runtime';
@@ -16,6 +17,7 @@ import {
 } from './freshConversationDialogue';
 import {
   fitsRemoteConversationHistory,
+  onDeviceConversationHistory,
   remoteConversationHistoryBudget,
 } from './remoteConversationBudget';
 import {
@@ -46,15 +48,23 @@ export async function remoteConversationDialogue(
   owner: NonNullable<Awaited<ReturnType<typeof remoteDialogueOwner>>>,
 ): Promise<FreshConversationHistory> {
   const { session, data, signal, registry } = input;
-  if (!session || !selected.remoteProcessing) return previous;
+  const window = owner.contextWindowTokens;
+  if (!session || (!selected.remoteProcessing && window === undefined))
+    return previous;
   const storage = await data.openConversationArtifactStorage?.();
   if (!storage?.readPromptCheckpoint) return previous;
   if (!owner.isCurrent())
     throw new ConversationHistoryFailure('history_session_changed');
-  const limit = remoteConversationHistoryBudget(selected.option);
+  // An on-device route summarizes with the selected local model inside its
+  // own window; a remote route uses its declared or default history budget.
+  const local =
+    window === undefined ? undefined : onDeviceConversationHistory(window);
+  const limit =
+    local?.budget ?? remoteConversationHistoryBudget(selected.option);
   let snapshot: Snapshot | undefined;
   const summarize = createConversationSummarizer({
     ...execution,
+    ...(local ? { bound: local.bound } : {}),
     provider: guardConversationHistoryProvider(execution.provider, async () => {
       if (!snapshot) return false;
       const { generation, prefix, turns, summary } = snapshot;
@@ -74,6 +84,9 @@ export async function remoteConversationDialogue(
       session,
       routeKey: owner.routeKey,
       fits: context => fitsRemoteConversationHistory(context, limit),
+      ...(local
+        ? { fitsSummary: batch => conversationSummaryFits(batch, local.bound) }
+        : {}),
       redactText: value => registry.redactText(value),
       observeRead(generation, turns, prefix = [], summary) {
         // Never reinstate a retained identity rejected by the question check,

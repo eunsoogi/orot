@@ -220,7 +220,9 @@ export {
   MIN_VERBATIM_TAIL_TURNS,
 } from './conversationContext/compactionPlan';
 export {
+  conversationSummaryFits,
   conversationSummaryRequest,
   createConversationSummarizer,
+  type ConversationSummaryBound,
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';

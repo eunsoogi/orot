@@ -6,6 +6,7 @@ import {
   savedHistoryReceipt,
 } from '../../providers/selection/savedSelectionRecord';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
+import { declaredContextWindow } from '../../providers/selection/contextWindow';
 
 type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 
@@ -33,5 +34,37 @@ export async function conversationContextRouteKey(
     ...(generation ? { selectionGeneration: generation } : {}),
     route: coldSelectedModelIdentity(selected),
     credentialEpoch: credential.epoch,
+  });
+}
+
+/**
+ * The selected on-device model's own window, when this choice summarizes
+ * history locally (#2627): an available on-device option that declares its
+ * window. Nothing leaves the device, so no recipient or credential applies.
+ * Reads only option properties, never a provider id.
+ */
+export function onDeviceSummaryWindow(selected: ReadySelection) {
+  const option = selected.option;
+  if (
+    selected.remoteProcessing ||
+    option?.privacyBoundary !== 'on-device' ||
+    option.availability.status !== 'available'
+  )
+    return undefined;
+  return declaredContextWindow(option.contextWindowTokens).contextWindowTokens;
+}
+
+/** Checkpoint identity of an on-device route: saved choice and its history
+ * generation, provider, model and the window it was summarized for. */
+export function onDeviceContextRouteKey(
+  selected: ReadySelection,
+  contextWindowTokens: number,
+) {
+  const generation = savedHistoryReceipt(selected.selection)?.generation;
+  return stableJson({
+    ...(generation ? { selectionGeneration: generation } : {}),
+    route: coldSelectedModelIdentity(selected),
+    contextWindowTokens,
+    nativeContextAdmission: selected.option?.nativeContextAdmission === true,
   });
 }

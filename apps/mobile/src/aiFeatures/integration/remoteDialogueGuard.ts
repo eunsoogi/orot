@@ -4,6 +4,8 @@ import type { PromptPrefixEntry } from '../../storage/conversationPromptTurns';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import {
   conversationContextRouteKey,
+  onDeviceContextRouteKey,
+  onDeviceSummaryWindow,
   usesAppOwnedConversationSummary,
 } from './conversationContextRoute';
 import type { createConversationContextPorts } from './conversationContextPorts';
@@ -17,7 +19,26 @@ export type RemoteDialogueProof = {
   digest: string;
 };
 
-export async function remoteDialogueOwner(selected: Selected) {
+export async function remoteDialogueOwner(selected: Selected): Promise<
+  | {
+      routeKey: string;
+      isCurrent: () => boolean;
+      /** Present only for an on-device route: its own model window. */
+      contextWindowTokens?: number;
+    }
+  | undefined
+> {
+  const window = onDeviceSummaryWindow(selected);
+  if (window !== undefined) {
+    // The saved choice alone owns an on-device checkpoint. A switch away and
+    // back renews its generation, so an older summary never returns.
+    const choice = savedHistoryReceipt(selected.selection);
+    return {
+      routeKey: onDeviceContextRouteKey(selected, window),
+      isCurrent: () => !choice || choice.isCurrent(),
+      contextWindowTokens: window,
+    };
+  }
   if (
     !selected.remoteProcessing ||
     !usesAppOwnedConversationSummary(selected.provider.id)
