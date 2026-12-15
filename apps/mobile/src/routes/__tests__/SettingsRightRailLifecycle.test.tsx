@@ -16,12 +16,12 @@ import {
 import {
   openGeometry,
   rotatedGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-import { selectionStore } from '../../aiFeatures/integration/featureServiceFixtures';
+import { selectionStore } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';

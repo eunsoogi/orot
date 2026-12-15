@@ -5,7 +5,7 @@ import {
   bridge,
   repository,
   syncedCalendar,
-} from '../../calendar/calendarLinkingTestFixtures';
+} from '../../calendar/testSupport/calendarLinkingTestFixtures';
 
 test('uses one vertical owner and one title across calendar recovery and loaded content', async () => {
   expect(

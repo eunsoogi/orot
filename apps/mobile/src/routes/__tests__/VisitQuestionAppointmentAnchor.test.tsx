@@ -15,13 +15,13 @@ import { AppointmentReminderProvider } from '../../appointmentReminders/Appointm
 import {
   appointment,
   candidate,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { generateConversationVisitQuestions } from '../../aiFeatures/integration/conversationVisitQuestions';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import {
   event,
   input,
-} from '../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import {
   isConfidentMedical,
   saveCalendarCandidate,

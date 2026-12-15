@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
+import { expectPageHeadingInside } from '../../layout/testSupport/pageHeadingTestSupport';
 import { Dimensions, Pressable, StyleSheet, Text } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';

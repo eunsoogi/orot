@@ -5,7 +5,7 @@ import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
 import { RecordSourceNavigationProvider } from '../RecordSourceNavigation';
 import { eventKitCalendarBridge } from '../../calendar/calendarBridge';
 import { CalendarAutoSyncController } from '../../calendar/calendarAutoSync';
-import { repository } from '../../calendar/calendarLinkingTestFixtures';
+import { repository } from '../../calendar/testSupport/calendarLinkingTestFixtures';
 import { proveOwnedScheduleTransition } from '../testSupport/proveOwnedScheduleTransition';
 import type { AppRouteContentProps } from '../AppProps';
 import type { createScheduleTimelineReactHost } from '../../calendar/createScheduleTimelineReactHost';

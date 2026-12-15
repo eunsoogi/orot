@@ -11,7 +11,7 @@ import { MemoryObservationRepository } from '../../healthkit/commonObservations/
 import {
   observedAt,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { deferred } from '../../healthkit/unifiedImport/testSupport';
 import type { HealthKitSampleChangesResult } from '../../healthkit/types';
 import { useNavigationLeaveStateRegistration } from '../../navigation';

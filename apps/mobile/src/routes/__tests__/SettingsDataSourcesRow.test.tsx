@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 test('Settings lists data sources as its last destination', async () => {
   const onOpenDataSources = jest.fn();

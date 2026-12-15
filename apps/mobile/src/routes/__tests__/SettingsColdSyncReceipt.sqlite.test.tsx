@@ -12,7 +12,7 @@ import {
   saveHealthKitAutoSyncSelection,
   saveHealthKitAutoSyncStatus,
 } from '../../healthkit/autoSyncCheckpoint';
-import { page } from '../../healthkit/commonObservations/testSyncSupport';
+import { page } from '../../healthkit/commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../../healthkit/sampleChangesCheckpoint';
 import type { HealthKitSampleChangesQuery } from '../../healthkit/types';
 import { formatDateTime, t } from '../../i18n';

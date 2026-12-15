@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import type { OpenAIAccountSummary } from '../../providers/openai';
 import { Text, View } from 'react-native';
 import { useSettingsRouteSummaries } from '../SettingsRouteAccountSummaries';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () =>

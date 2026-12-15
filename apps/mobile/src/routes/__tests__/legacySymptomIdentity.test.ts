@@ -8,7 +8,7 @@ import {
   createRecordRepository,
 } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import { removeLegacySymptom } from '../legacySymptomDeletion';

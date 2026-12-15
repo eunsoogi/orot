@@ -13,7 +13,7 @@ import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import { settingsListColors } from '../settingsListColors';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 test('shows the installed application version supplied by native metadata', async () => {
   const restoreMetadata = installNativeModule('OrotAppMetadata', {

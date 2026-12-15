@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 import { cleanup } from '@testing-library/react-native';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';

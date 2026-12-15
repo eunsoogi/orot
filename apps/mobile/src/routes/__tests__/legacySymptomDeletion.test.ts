@@ -11,7 +11,7 @@ import {
   audioSource,
   transcriptSegment,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import {
