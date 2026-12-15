@@ -25,6 +25,9 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
     /// Fixed log prefix such as `meal-photo-protection`.
     let logLabel: String
     let rootOverride: URL?
+    /// Reported when the compartment cannot be created. Medical documents report
+    /// `fileProtectionUnavailable` here, which their bridge has always sent.
+    var creationFailure: Failure = .directoryUnavailable
 
     /// Read-only location. It never creates or re-protects the compartment.
     func location() throws -> URL {
@@ -46,7 +49,7 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
                 attributes: [.protectionKey: FileProtectionType.complete],
             )
         } catch {
-            throw Failure.directoryUnavailable
+            throw creationFailure
         }
         try protect(url)
         return url
@@ -58,9 +61,11 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
     func protect(_ url: URL, excludedFromBackup override: Bool? = nil) throws {
         let excluded = override ?? excludedFromBackup
         let raw: Any?
+        let attributes: [FileAttributeKey: Any]
         do {
             try fileManager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
-            raw = try fileManager.attributesOfItem(atPath: url.path)[.protectionKey]
+            attributes = try fileManager.attributesOfItem(atPath: url.path)
+            raw = attributes[.protectionKey]
             if raw == nil {
                 try (url as NSURL).setResourceValue(URLFileProtection.complete.rawValue, forKey: .fileProtectionKey)
             }
@@ -75,6 +80,9 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
             && (observed?.fileProtection == nil || observed?.fileProtection == .complete)
         guard isProtected else {
             NSLog("%@: protected=0", logLabel)
+            #if OROT_TESTS
+                diagnose(raw: raw, observed: observed?.fileProtection, kind: attributes[.type] as? FileAttributeType)
+            #endif
             throw Failure.fileProtectionUnavailable
         }
         do {
@@ -91,6 +99,18 @@ struct ProtectedFileDirectory<Failure: ProtectedFileFailure> {
             throw Failure.backupEligibilityUnavailable
         }
     }
+
+    #if OROT_TESTS
+        /// Test builds only: fixed categories tell hosted metadata differences apart. Raw
+        /// values and paths are never logged, because both can be private.
+        private func diagnose(raw: Any?, observed: URLFileProtection?, kind: FileAttributeType?) {
+            let rawState = raw == nil ? "absent" : (raw as? FileProtectionType) == nil ? "unsupported-type"
+                : (raw as? FileProtectionType) == .complete ? "complete" : "non-complete"
+            let resourceState = observed == nil ? "absent" : observed == .complete ? "complete" : "non-complete"
+            let itemState = kind == .typeDirectory ? "directory" : kind == .typeRegular ? "file" : "other"
+            NSLog("%@-diagnostic: raw=%@ resource=%@ item=%@", logLabel, rawState, resourceState, itemState)
+        }
+    #endif
 
     /// Accepts any UUID spelling and returns its lowercase form, the on-disk spelling.
     func normalizedIdentifier(_ value: String) throws -> String {

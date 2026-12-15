@@ -1,6 +1,10 @@
 import { captureDirectPhotoGroup } from './direct-photo-group';
 export { isBoundedInlineJPEG } from './direct-photo-jpeg';
-import type { LanguageModelProvider, ProviderError } from '@orot/model-runtime';
+import {
+  bindImageInputPort,
+  type LanguageModelProvider,
+  type ProviderError,
+} from '@orot/model-runtime';
 import { CompletedContinuationCache } from './completed-continuation';
 import { cancellableStream } from './cancellable-stream';
 import type { ChatGPTPlanProviderOptions } from './provider';
@@ -40,7 +44,18 @@ export function registerChatGPTPlanDirectPhoto(
 ) {
   const bridge = options.bridge;
   const startPhotoResponse = bridge.startPhotoResponse;
-  if (options.model.supportsDirectPhoto !== true || !startPhotoResponse) return;
+  if (options.model.supportsDirectPhoto !== true) return;
+  if (!startPhotoResponse) {
+    // The model can see photos but this app bridge has no photo transport: report the
+    // route as unavailable, never as a model limitation, and send nothing.
+    bindImageInputPort(provider, {
+      model: options.model.slug,
+      destination: 'remote',
+      support: async () => 'unavailable',
+      send: async () => null,
+    });
+    return;
+  }
   const account = options.issuedClientID;
   const model = options.model.slug;
   // Reuse cancellation and stream validation, not the generic text/tools transport.

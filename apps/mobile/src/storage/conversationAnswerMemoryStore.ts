@@ -3,6 +3,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
+import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 import {
   type AnswerMemoryBookmarkDisposition,
   type AnswerMemoryTerminalOperation,
@@ -231,15 +232,9 @@ export function createConversationAnswerMemory(
           artifact.submittedInput
         )
           return;
-        await withWritePeriodCalculations(tx, validate =>
-          assertConversationArtifactCurrent(
-            tx,
-            database,
-            artifact,
-            false,
-            validate,
-          ),
-        );
+        // Display boundary (#3144): the answer was checked when it was saved
+        // and when it was pinned. Showing it again applies access only.
+        if (await savedReportAccessWithdrawn(tx, artifact.id)) return;
         if (current()) answer = artifact.answer;
       });
       return current() ? answer : null;

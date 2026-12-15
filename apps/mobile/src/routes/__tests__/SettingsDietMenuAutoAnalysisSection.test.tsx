@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { DietMenuAnalysisPorts } from '../../diet/dietMenuAnalysisPorts';
 import { DietMenuAnalysisContext } from '../../diet/dietMenuAnalysisPorts';
 import { createDietSession, DietSessionContext } from '../../diet/dietSession';
@@ -13,6 +14,9 @@ import {
   fakeDietMenuAnalysis,
   passedGate,
 } from '../../diet/testSupport/dietMenuAnalysisSupport';
+import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
+import { t } from '../../i18n';
+import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
 import { SettingsDietMenuAutoAnalysisSection } from '../SettingsDietMenuAutoAnalysisSection';
 
 const session = createDietSession('2026-12-07');
@@ -115,3 +119,34 @@ test('an old receipt does not label a new recipient as enabled and can be switch
   expect(ports.decline).toHaveBeenCalledTimes(1);
   expect(ports.agree).not.toHaveBeenCalled();
 });
+
+test.each([
+  ['supported', 'settings.dietMenuAuto.offOnDevice'],
+  ['unsupportedOS', 'settings.dietMenuAuto.unavailable'],
+  ['modelUnsupported', 'settings.dietMenuAuto.unsupported'],
+] as const)(
+  'Apple on-device %s shows its own reason without transfer wording',
+  async (support, copy) => {
+    const apple = appleImageInputFixture({ support: { 'on-device': support } });
+    const input = await resolveFeaturePhotoInput(apple.onDevice);
+    await renderSection(
+      input.status === 'supported'
+        ? { status: 'consent_required', input }
+        : (input as MealMenuRecognitionGate),
+      false,
+    );
+    expect(status()).toHaveTextContent(t(copy));
+    expect(status()).not.toHaveTextContent(/외부 전송/);
+    if (support === 'unsupportedOS')
+      expect(status()).not.toHaveTextContent(/모델로 바꿀/);
+    if (support === 'supported') {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+      expect(alert).toHaveBeenCalledWith(
+        t('settings.dietMenuAuto.title'),
+        t('settings.dietMenuAuto.infoOnDevice'),
+      );
+      alert.mockRestore();
+    }
+  },
+);
