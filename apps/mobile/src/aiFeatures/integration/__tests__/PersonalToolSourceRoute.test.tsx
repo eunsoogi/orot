@@ -234,7 +234,7 @@ test.each(['first', 'second'])(
     expect(firstSignal.aborted).toBe(true);
     if (secondSignal) expect(secondSignal.aborted).toBe(true);
     expect(listeners.size).toBe(0);
-    checkListeners();
+    checkListeners(firstSignal);
     await act(async () => {
       first.finish(reference);
       second.finish(sourceResult);

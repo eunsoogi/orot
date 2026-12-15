@@ -12,7 +12,7 @@ export function expectSourceListenerRelease() {
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((event, callback) => {
       const live = add?.(event, callback) ?? { remove() {} };
-      if (callback.name === 'revokeOnInactive') {
+      if (event === 'change') {
         const remove = jest.fn(() => live.remove());
         removers.push(remove);
         return { remove };
@@ -21,16 +21,17 @@ export function expectSourceListenerRelease() {
     });
   const abort = jest.spyOn(AbortSignal.prototype, 'addEventListener');
   const remove = jest.spyOn(AbortSignal.prototype, 'removeEventListener');
-  return () => {
-    // Match the exact modal lease's AppState cleanup registration, not a total count.
+  return (routeSignal: AbortSignal) => {
+    // The modal owns its source through the lease. Phase observers now
+    // belong to pending reads and other mounted children, never dismissal.
     const routeIndex = abort.mock.calls.findIndex(
-      ([event, callback]) =>
+      ([event, callback], index) =>
+        abort.mock.contexts[index] === routeSignal &&
         event === 'abort' &&
         typeof callback === 'function' &&
-        callback.name === 'removeAppObserver',
+        callback.name === 'revoke',
     );
     expect(routeIndex).toBeGreaterThanOrEqual(0);
-    const routeSignal = abort.mock.contexts[routeIndex];
     const routeCallback = abort.mock.calls[routeIndex]![1];
     expect(
       remove.mock.calls.some(
@@ -40,9 +41,7 @@ export function expectSourceListenerRelease() {
           callback === routeCallback,
       ),
     ).toBe(true);
-    expect(removers.some(removeApp => removeApp.mock.calls.length === 1)).toBe(
-      true,
-    );
+    for (const release of removers) expect(release).toHaveBeenCalledTimes(1);
   };
 }
 

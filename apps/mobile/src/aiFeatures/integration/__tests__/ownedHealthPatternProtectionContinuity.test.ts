@@ -12,10 +12,9 @@ import {
 test('the stock owner distinguishes native protection loss from an ordinary AppState edge', async () => {
   const original = AppState.currentState;
   AppState.currentState = 'active';
+  let generation = 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc';
   const nativeGeneration = jest.fn(async () =>
-    AppState.currentState === 'active'
-      ? 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc'
-      : null,
+    AppState.currentState === 'active' ? generation : null,
   );
   const native = installOverviewNativeSceneFixture({
     encounterProtectedDataGeneration: nativeGeneration,
@@ -64,6 +63,11 @@ test('the stock owner distinguishes native protection loss from an ordinary AppS
     expect(owner.isCurrent()).toBe(true);
     expect(await owner.confirm()).toBe(true);
     expect(nativeGeneration).toHaveBeenCalledTimes(2);
+    generation = 'bbbbbbbb-aaaa-aaaa-aaaa-bbbbbbbbbbbb';
+    expect(await owner.confirm()).toBe(false);
+    expect(owner.ownsPresentation?.()).toBe(true);
+    expect(retire).not.toHaveBeenCalled();
+    expect(await owner.confirm()).toBe(true);
     owner.dispose();
     expect(database.execute).not.toHaveBeenCalled();
     expect(database.transaction).not.toHaveBeenCalled();

@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { acknowledgeMealExport } from '../dietExportAcknowledgement';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -127,35 +127,39 @@ test('declining the first-export notice opens nothing', async () => {
 });
 
 test('slow preparing shows progress, and leaving the foreground cancels it', async () => {
-  let onChange: ((state: AppStateStatus) => void) | undefined;
-  jest.spyOn(AppState, 'addEventListener').mockImplementation((type, fn) => {
-    if (type === 'change') onChange = fn as typeof onChange;
-    return { remove: jest.fn() } as never;
-  });
-  let stamped: (value: Record<string, never>) => void = () => undefined;
-  jest.mocked(fixture.native.ensureStampedPhotos).mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        stamped = resolve;
-      }),
-  );
-  await renderDetail(1);
-  await waitFor(() => expect(button()).toBeEnabled());
-  await fireEvent.press(button());
-  expect(
-    await screen.findByTestId('diet-export-preparing', {}, { timeout: 2000 }),
-  ).toHaveTextContent('내보낼 사진을 준비하고 있어요.');
-  await act(async () => onChange?.('background'));
-  // The OS share request was never queued, so there is no native export to cancel.
-  expect(fixture.native.cancelStampedPhotoExport).not.toHaveBeenCalled();
-  // Stamping ends after the app left; the sheet never opens.
-  await act(async () => stamped({}));
-  await waitFor(() =>
-    expect(screen.queryByTestId('diet-export-preparing')).toBeNull(),
-  );
-  expect(screen.queryByTestId('diet-notice')).toBeNull();
-  expect(button()).toBeEnabled();
-  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  // The detail and its photo views have independent phase subscriptions.
+  // Deliver the transition to every live callback, in registration order.
+  const app = captureDisplayTransitions();
+  try {
+    let stamped: (value: Record<string, never>) => void = () => undefined;
+    jest.mocked(fixture.native.ensureStampedPhotos).mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          stamped = resolve;
+        }),
+    );
+    await renderDetail(1);
+    await waitFor(() => expect(button()).toBeEnabled());
+    await fireEvent.press(button());
+    expect(
+      await screen.findByTestId('diet-export-preparing', {}, { timeout: 2000 }),
+    ).toHaveTextContent('내보낼 사진을 준비하고 있어요.');
+    await act(async () => app.move('background'));
+    // The OS share request was never queued, so there is no native export to cancel.
+    expect(fixture.native.cancelStampedPhotoExport).not.toHaveBeenCalled();
+    // Stamping ends after the app left; the sheet never opens.
+    await act(async () => stamped({}));
+    await waitFor(() =>
+      expect(screen.queryByTestId('diet-export-preparing')).toBeNull(),
+    );
+    expect(screen.queryByTestId('diet-notice')).toBeNull();
+    expect(button()).toBeEnabled();
+    await act(async () => app.move('active'));
+    expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+    expect(screen.getByTestId('diet-meal-photos')).toBeVisible();
+  } finally {
+    app.restore();
+  }
 });
 
 test('shares stamped photos directly and retries preparation without hidden metadata', async () => {

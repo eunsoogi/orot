@@ -75,7 +75,9 @@ export function createOwnedHealthPatternRoute(
         confirmProtection ??= bindLocalProtectedDataGeneration();
         const allowed = await confirmProtection?.(valid);
         if (!valid()) return false;
-        if (!allowed) confirmProtection = null;
+        // A missed lock can surface first as a different generation during
+        // a protected operation. Cancel that operation, keeping its display.
+        if (!allowed) park();
         return allowed === true;
       };
       const park = () => {

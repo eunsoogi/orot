@@ -108,6 +108,12 @@ export async function expectUnifiedHeartLoading() {
 
 /** RN's Jest AppState emitter is not a UIKit event. Drive the registered API separately. */
 export function captureOverviewAppState() {
+  // The RN preset already installs a Jest function. Restoring a spy on
+  // that mock alone erases its subscription factory for the next test.
+  const installed = AppState.addEventListener;
+  const original = jest.isMockFunction(installed)
+    ? installed.getMockImplementation()
+    : undefined;
   const callbacks = new Set<(state: AppStateStatus) => void>();
   const spy = jest
     .spyOn(AppState, 'addEventListener')
@@ -124,7 +130,11 @@ export function captureOverviewAppState() {
       AppState.currentState = state;
       for (const callback of callbacks) callback(state);
     },
-    restore: () => spy.mockRestore(),
+    restore() {
+      spy.mockRestore();
+      if (original && jest.isMockFunction(installed))
+        installed.mockImplementation(original);
+    },
   };
 }
 

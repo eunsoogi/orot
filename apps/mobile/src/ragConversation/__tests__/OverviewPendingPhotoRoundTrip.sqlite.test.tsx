@@ -128,16 +128,24 @@ test.each([
       await act(async () => f.release());
       await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
       expectOverviewPhoto();
+      const overviewImages = screen.getAllByTestId(
+        'conversation-sent-photo-image',
+      );
       await act(() => appState.phase('inactive'));
-      expectNoOutgoingPhoto();
+      expectOverviewPhoto();
       await act(() => appState.phase('active'));
       expectOverviewPhoto();
+      overviewImages.forEach((image, i) =>
+        expect(screen.getAllByTestId('conversation-sent-photo-image')[i]).toBe(
+          image,
+        ),
+      );
       await view.rerender(<Tab surface="history" />);
       expectHistoryPhoto(true);
       await act(() => appState.phase('inactive'));
-      expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+      expectHistoryPhoto(true);
       await act(() => appState.phase('background'));
-      expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+      expectHistoryPhoto(true);
       await act(() => appState.phase('active'));
       expectHistoryPhoto(true);
       await view.rerender(<Tab surface="records" />);
@@ -145,7 +153,7 @@ test.each([
       expectNoOutgoingPhoto();
       await act(() => appState.phase('inactive'));
       await view.rerender(<Tab surface="overview" />);
-      expectNoOutgoingPhoto();
+      expectOverviewPhoto();
       await act(() => appState.phase('active'));
       await layoutComposer();
       expectOverviewPhoto();
