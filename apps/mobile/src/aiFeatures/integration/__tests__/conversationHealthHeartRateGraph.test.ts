@@ -10,12 +10,11 @@ jest.mock('../../../ui/confirmDialog', () => ({
   confirmDialog: jest.fn(async () => true),
 }));
 const mockProtectedData = jest.fn(async () => true);
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtectedData,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => mockProtectedData,
+  ),
+);
 
 const window = {
   fromInclusive: '2026-10-01T00:00:00Z',

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { SYNTHETIC_HEALTH_END_AT } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
 import { createAppleTurnNativeModule } from './appleTurnNativeModule';
 import { checkAppleTurnCounts } from './appleTurnCountCheck';
@@ -33,6 +33,8 @@ const { env } = require('node:process') as {
 const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? 3);
 const selected = env.OROT_APPLE_TURN_SCENARIOS?.split(',').filter(Boolean);
 
+const installApple = mockNativeModulePerTest('AppleFoundationModelsModule');
+const installDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 jest.setTimeout(6 * 60 * 60_000);
 
 test('reports requests, tokens and time of real Apple Conversation turns', async () => {
@@ -48,14 +50,14 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
   expect(scenarios.length).toBeGreaterThan(0);
   const transport = spawnAppleTurnHost(executable);
   const native = createAppleTurnNativeModule(transport);
-  NativeModules.AppleFoundationModelsModule = native.module;
+  installApple(native.module);
   // Closed app stage names and outcomes, never text, explain each turn's result.
   const diagnostics: string[] = [];
-  NativeModules.OrotProviderDiagnostics = {
+  installDiagnostics({
     enabled: true,
     report: (feature: string, stage: string, outcome: string) =>
       diagnostics.push(`${feature}:${stage}:${outcome}`),
-  };
+  });
   // The synthetic records end at a fixed instant; the app's clock starts there.
   const restoreClock =
     env.OROT_APPLE_TURN_REAL_CLOCK === '1'
