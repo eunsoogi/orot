@@ -55,8 +55,8 @@ export function createHealthContextReader(
         // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
         .execute('PRAGMA temp_store = MEMORY')
         .then(async () => {
-          // Reuse an already-installed generation catalog instead of running 44 DDL
-          // statements inside a write transaction on every cold conversation turn.
+          // Reuse an already-installed generation catalog instead of rerunning every DDL
+          // statement inside a write transaction on every cold conversation turn.
           if (await provePreinstalledHealthGeneration(database)) return;
           await database.transaction(ensureHealthContextGeneration);
         })
@@ -134,6 +134,8 @@ export function createHealthContextReader(
               calendar,
               undefined,
               preparedCalendar,
+              // Standalone restoration and chart readers keep their raw path.
+              'stored-days',
             );
             const after = await readHealthContextGeneration(tx);
             if (signal?.aborted)
