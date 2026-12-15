@@ -1,0 +1,99 @@
+/**
+ * Contracts for carrying the whole eligible Conversation session into a model
+ * request. The app supplies the ports. The workflow decides only whether the
+ * route's existing budget needs an app-owned summary of older turns.
+ *
+ * Privacy boundary: turn text and summaries live in memory and in the app's
+ * encrypted checkpoint store only. Nothing here logs, traces or reports them;
+ * results carry counts and closed reason codes.
+ */
+
+/** One committed, prompt-eligible turn, oldest first. */
+export interface ConversationContextTurn {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly question: string;
+  readonly answer: string;
+  /** Local change detector supplied by the store. Never sent or logged. */
+  readonly digest: string;
+}
+
+/** The exact ordered prefix that a summary covers. It holds no user text. */
+export interface ConversationPrefixWitness {
+  readonly count: number;
+  readonly entries: readonly Pick<ConversationContextTurn, 'id' | 'createdAt' | 'digest'>[];
+}
+
+/** What the store returns for one session, version and route identity. */
+export type ConversationCheckpointRead =
+  | { readonly status: 'cancelled' | 'owner_changed' }
+  | { readonly status: 'absent' | 'stale'; readonly turns: readonly ConversationContextTurn[] }
+  | {
+      readonly status: 'current';
+      readonly payloadKind: 'local_summary' | 'provider_compaction';
+      readonly payload: string;
+      readonly prefix: ConversationPrefixWitness;
+      /** Every eligible turn after the covered prefix, verbatim and in order. */
+      readonly tail: readonly ConversationContextTurn[];
+    };
+
+export type ConversationCheckpointPublication =
+  'published' | 'cancelled' | 'owner_changed' | 'prefix_changed' | 'invalid';
+
+/** Prompt context handed to the conversation request. */
+export interface ConversationPromptContext {
+  /** App-owned summary of every turn before `turns`, when one is used. */
+  readonly summary?: string;
+  /** Verbatim turns, oldest first. */
+  readonly turns: readonly ConversationContextTurn[];
+}
+
+/** Only eligible turns of this session, and the route's own earlier summary. */
+export interface ConversationSummaryInput {
+  readonly previousSummary?: string;
+  readonly turns: readonly ConversationContextTurn[];
+}
+
+export type ConversationSummaryOutcome =
+  | { readonly status: 'summary'; readonly text: string }
+  | { readonly status: 'declined' | 'cancelled' | 'failed' | 'unusable' | 'over_budget' };
+
+/**
+ * Ports bound by the caller to one session, version, provider, model and
+ * account. `summarize` must use that same route and its per-call authorization.
+ */
+export interface ConversationContextPorts {
+  read(signal: AbortSignal): Promise<ConversationCheckpointRead>;
+  /** True when the context fits the request budget the route already applies. */
+  fits(context: ConversationPromptContext): boolean;
+  summarize(
+    input: ConversationSummaryInput,
+    signal: AbortSignal,
+  ): Promise<ConversationSummaryOutcome>;
+  publish(
+    prefix: ConversationPrefixWitness,
+    summary: string,
+    signal: AbortSignal,
+  ): Promise<ConversationCheckpointPublication>;
+}
+
+export type ConversationContextFallbackReason =
+  Exclude<ConversationSummaryOutcome['status'], 'summary'> | 'prefix_changed' | 'too_short';
+
+export type ConversationContextResult =
+  | {
+      readonly status: 'ready';
+      /** `full`: whole session verbatim. `checkpoint`: reused summary. `compacted`: new summary. */
+      readonly mode: 'full' | 'checkpoint' | 'compacted';
+      readonly context: ConversationPromptContext;
+      readonly summaryRequests: 0 | 1;
+    }
+  | {
+      /** Verbatim tail only. Show the existing omission notice when `omittedOlderTurns`. */
+      readonly status: 'fallback';
+      readonly reason: ConversationContextFallbackReason;
+      readonly context: ConversationPromptContext;
+      readonly omittedOlderTurns: boolean;
+      readonly summaryRequests: 0 | 1;
+    }
+  | { readonly status: 'unavailable'; readonly reason: 'cancelled' | 'owner_changed' };

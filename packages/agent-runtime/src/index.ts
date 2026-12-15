@@ -195,3 +195,24 @@ export {
   runImageAnalysisWorkflow,
   type ImageAnalysisWorkflowSteps,
 } from './imageInput/imageAnalysisWorkflow';
+export type {
+  ConversationCheckpointPublication,
+  ConversationCheckpointRead,
+  ConversationContextFallbackReason,
+  ConversationContextPorts,
+  ConversationContextResult,
+  ConversationContextTurn,
+  ConversationPrefixWitness,
+  ConversationPromptContext,
+  ConversationSummaryInput,
+  ConversationSummaryOutcome,
+} from './conversationContext/contracts';
+export {
+  MAX_CONVERSATION_SUMMARY_BYTES,
+  MIN_VERBATIM_TAIL_TURNS,
+} from './conversationContext/compactionPlan';
+export {
+  conversationSummaryRequest,
+  createConversationSummarizer,
+} from './conversationContext/summaryRequest';
+export { prepareConversationContext } from './conversationContext/contextWorkflow';
