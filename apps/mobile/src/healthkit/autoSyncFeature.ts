@@ -26,14 +26,20 @@ export interface RunHealthKitAutoSyncOptions {
   readonly medicationImportOwner?: () => SqlDatabase | undefined;
   /** Set by explicit medication access/re-import actions, never ordinary app foreground refresh. */
   readonly refreshMedicationDoseHistory?: boolean;
-  /** Only an explicit completed workout authorization request can start a replay. */
+  /** Only an explicit completed workout authorization request can force a replay. */
   readonly replayWorkoutHistoryAfterReview?: boolean;
+  /** A manual "sync again" tap: replay workout history only when the manual
+   * replay window has elapsed, otherwise read workouts incrementally. */
+  readonly manualWorkoutHistoryReplay?: boolean;
 }
 
 /** Work a request adds beyond an ordinary incremental read. */
 export interface HealthKitAutoSyncDemand {
   replayWorkouts: boolean;
   refreshDoseHistory: boolean;
+  /** Resolved to `replayWorkouts` when the workout turn begins, from the
+   * stored time of the last completed replay. */
+  replayWorkoutsIfDue?: boolean;
 }
 
 /** Reads one requested category and reports whether it should be retried. */

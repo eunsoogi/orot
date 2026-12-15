@@ -51,6 +51,7 @@
 | 대화 미리보기 본문 검증·아티팩트 출처 검증                  | `apps/mobile/src/storage/conversationPreviewRead.ts`, `apps/mobile/src/storage/artifactSourceValidation.ts`                                                                           |
 | HealthKit 레코드 동기화 보조·권한 옵션                      | `apps/mobile/src/healthkit/syncRecordSupport.ts` (`healthKitDeviceMetadata`, `preserveIngestedAt`, `HealthKitSampleChangeAuthorizationOptions`)                                       |
 | 설정 동기화 카드 스타일·음성 이벤트 구독·리마인더 너비 측정 | `apps/mobile/src/routes/settingsSyncCardStyles.ts`, `apps/mobile/src/voiceConversation/voiceNativeEvents.ts`, `apps/mobile/src/appointmentReminders/AppointmentReminderActionRow.tsx` |
+| iOS 보호 파일 디렉터리·단계 삭제 수명주기                   | `apps/mobile/ios/OrotMobile/ProtectedFileDirectory.swift` (`ProtectedFileDirectory`), `apps/mobile/ios/OrotMobile/StagedProtectedFiles.swift` (`StagedProtectedFiles`)                |
 
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.

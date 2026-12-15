@@ -20,6 +20,10 @@ export interface AppleTranscriptRevisionPort<Page> {
   /** A synchronous native check of the original handle and current protection
    * and source revision. An eventual retirement event cannot implement this. */
   isCurrent(receipt: AppleTranscriptReceipt): boolean;
+  /** A synchronous native check of receipt ownership and sticky protection
+   * safe inside an active canonical SQLite transaction, where SQL already
+   * proves transcript revision and a nested read fence cannot start. */
+  isProtectionCurrent(receipt: AppleTranscriptReceipt): boolean;
   subscribeRetired(retire: (operation: string) => void): () => void;
   retire(operation: string): void;
 }
@@ -112,13 +116,9 @@ export async function openAppleTranscriptRevisionLease<Page>(input: {
       revision: raw.revision,
       protection: raw.protection,
     });
-    const confirm = () => {
+    const confirmWith = (check: (claim: AppleTranscriptReceipt) => boolean) => {
       try {
-        if (
-          routeCurrent() &&
-          native.isCurrent(receipt) === true &&
-          routeCurrent()
-        )
+        if (routeCurrent() && check(receipt) === true && routeCurrent())
           return true;
       } catch {
         // The bridge and operation must both positively attest the receipt.
@@ -126,12 +126,16 @@ export async function openAppleTranscriptRevisionLease<Page>(input: {
       retire();
       return false;
     };
+    const confirm = () => confirmWith(claim => native.isCurrent(claim));
+    const confirmProtection = () =>
+      confirmWith(claim => native.isProtectionCurrent(claim));
     if (!confirm()) return null;
 
     return {
       signal: lifetime.signal,
       dispose: retire,
       confirm,
+      confirmProtection,
       receiptForModel() {
         return confirm() ? receipt : undefined;
       },
