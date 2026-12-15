@@ -10,7 +10,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 test('projects only visit questions supported by available evidence and safe to ask', () => {
   const input: VisitQuestionResponderInput = {

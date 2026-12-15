@@ -6,7 +6,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 import { runVisitQuestionWorkflow } from '../workflow';
 import type { AiWorkflowObserver } from '../../workflowActivity';

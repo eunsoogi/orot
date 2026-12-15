@@ -5,7 +5,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 // Two bounded synthetic searches must not replay their full content beside the current evidence.
 test('keeps two-search visit evidence once in the final provider request', async () => {

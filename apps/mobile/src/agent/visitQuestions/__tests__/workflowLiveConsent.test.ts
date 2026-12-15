@@ -7,7 +7,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 test('the actual visit consent port can revoke an authorized request before any provider dispatch', async () => {
