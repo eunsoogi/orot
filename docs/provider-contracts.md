@@ -10,15 +10,15 @@ and uses only synthetic visit text and source IDs.
 
 ## Normalized behavior
 
-| Behavior | In-memory fake | Apple Foundation Models | ChatGPT plan |
-| --- | --- | --- | --- |
-| Input | Text by default | Text only; image and audio input return `unsupported_input` | Text only; unsupported input is rejected before the native request |
-| Completion | `ProviderResult<LanguageModelResponse>` | Same normalized result after checking model availability | Same normalized result collected from the completed stream |
-| Streaming | Text deltas and terminal response | Cumulative native snapshots become append-only text deltas; a rewrite is an error | Responses events become normalized deltas and a terminal response |
-| Structured output | Only when enabled in fake capabilities | Supported through guided generation and normalized JSON output | Not supported; returns `unsupported_capability` before starting a request |
-| Tool calls | Only when enabled in fake capabilities | Returns normalized calls; the provider does not execute them | Supports local function tools; hosted tools are explicitly rejected |
-| Availability and authorization | Configured deterministic result | Preserves explicit Apple availability states as `provider_unavailable`; `modelNotReady` is retryable | Preserves authorization, usage-limit, and service-availability errors as distinct provider errors |
-| Fallback | None | Does not switch to another provider | Does not switch to API-key billing or another endpoint |
+| Behavior                       | In-memory fake                          | Apple Foundation Models                                                                              | ChatGPT plan                                                                                      |
+| ------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Input                          | Text by default                         | Text only; image and audio input return `unsupported_input`                                          | Text only; unsupported input is rejected before the native request                                |
+| Completion                     | `ProviderResult<LanguageModelResponse>` | Same normalized result after checking model availability                                             | Same normalized result collected from the completed stream                                        |
+| Streaming                      | Text deltas and terminal response       | Cumulative native snapshots become append-only text deltas; a rewrite is an error                    | Responses events become normalized deltas and a terminal response                                 |
+| Structured output              | Only when enabled in fake capabilities  | Supported through guided generation and normalized JSON output                                       | Not supported; returns `unsupported_capability` before starting a request                         |
+| Tool calls                     | Only when enabled in fake capabilities  | Returns normalized calls; the provider does not execute them                                         | Supports local function tools; hosted tools are explicitly rejected                               |
+| Availability and authorization | Configured deterministic result         | Preserves explicit Apple availability states as `provider_unavailable`; `modelNotReady` is retryable | Preserves authorization, usage-limit, and service-availability errors as distinct provider errors |
+| Fallback                       | None                                    | Does not switch to another provider                                                                  | Does not switch to API-key billing or another endpoint                                            |
 
 `LanguageModelCapabilities` is the contract consumers use before selecting an
 operation. A `false` capability requires an explicit `unsupported_capability`
@@ -44,10 +44,20 @@ live service stopped processing a request.
 request content: `on-device` or `remote`. An adapter that declares nothing is
 remote (`providerProcessingLocation`). Apple Foundation Models on the device
 declares `on-device`; Private Cloud Compute, the ChatGPT plan, the Claude and
-Gemini API adapters and Calendar Decisions are remote. For every existing
-option the declared location equals the `remoteProcessing` value that provider
-selection already derives from `privacyBoundary`, and
-`agent/execution/__tests__/appDataModelAllowlist.test.ts` checks this.
+Gemini API adapters and Calendar Decisions are remote.
+
+Selection derives `remoteProcessing` from an option's `privacyBoundary`, and the
+on-device consent path trusts that value, so the two must agree for every option
+the selection layer can build.
+`apps/mobile/src/providers/__tests__/optionProcessingLocation.test.ts` builds
+every such option (Apple on-device and Private Cloud Compute for every
+availability status and for a failed availability read, ChatGPT plan models for
+two accounts, every registered API-key vendor from its catalog and as a saved
+row, Calendar Decisions available and unavailable, and the Private Cloud Compute
+voice row) and checks the declared location against `privacyBoundary` and the
+resolved `remoteProcessing`. It also lists every source site that writes a
+`privacyBoundary` property into an object, so a new option factory fails the
+test until it is enumerated or explained.
 
 The declaration describes a processing boundary only. It never grants a local
 write, an app-data read, a recipient, an account or consent. The paths that do
@@ -56,37 +66,75 @@ allowlist in `apps/mobile/src/agent/execution/appDataModelAllowlist.ts`, and
 each keeps the rest of its gate (model id, selection witness, lease, consent)
 unchanged:
 
-| Path | Allowlist today |
-| --- | --- |
-| Saving memory from a conversation, including the local note and archived answer memory | Apple on-device |
-| Remote answer memory proven by the native plan owner | ChatGPT plan |
-| Bookmarking Visit Questions | Apple on-device |
-| Remembering a Health Summary section and classifying that request | Apple on-device |
-| Generating a recording title on the device | Apple on-device |
-| Local Daily document and its report bookmark | Apple on-device, exact app instance for the document |
-| Protected local input when a conversation resolves its voice selection | Apple on-device |
+| Path                                                                                   | Allowlist today                                      |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Saving memory from a conversation, including the local note and archived answer memory | Apple on-device                                      |
+| Remote answer memory proven by the native plan owner                                   | ChatGPT plan                                         |
+| Bookmarking Visit Questions                                                            | Apple on-device                                      |
+| Remembering a Health Summary section and classifying that request                      | Apple on-device                                      |
+| Generating a recording title on the device                                             | Apple on-device                                      |
+| Local Daily document and its report bookmark                                           | Apple on-device, exact app instance for the document |
+| Protected local input when a conversation resolves its voice selection                 | Apple on-device                                      |
 
 A test-only adapter that declares `processing: 'on-device'` and every text
-capability is refused on these paths with no model dispatch, no confirmation
-and no storage write (`appDataModelAllowlistPaths.test.ts`, the
+capability is refused on the on-device paths with no model dispatch, no
+confirmation and no storage write (`appDataModelAllowlistPaths.test.ts`, the
 `unlisted-on-device-provider` authored memory case and the `declared on-device
-provider` recording title case). Adding a provider to a list is a planning
-decision.
+provider` recording title case).
+
+The remote answer-memory list is used by `conversationAnswerMemoryProviderOwner`
+only; it is not a general list of remote providers that may write app data, and
+the boundary check fails if another file calls it. That gate keeps its other
+conditions: remote processing, tool calling, no protected local input, no voice
+selection, an owner whose provider and model match the selection, and a current
+owner. A test-only remote adapter and every API-key vendor get no memory action
+and no saved answer (`conversationAnswerMemoryRemoteAllowlist.sqlite.test.ts`).
+
+Adding a provider to either list needs a planning decision.
 
 ## Feature vendor boundary check
 
-`apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts` scans
-feature source outside `src/providers` for imports of vendor adapters and for
-vendor provider id comparisons. Every match must appear in
-`providers/testSupport/featureVendorAllowlist.ts` with a reason, and every entry
-must still match, so the list can only shrink as paths move behind adapters.
-`policy` entries are documented exceptions that stay: the app-data allowlist
-module and the consent recipient and credential owners, whose wording, scope
-and stored grants do not change. `pending` entries are dispatch, selection,
-diagnostic or presentation paths that later migration steps move: small
-context window branches wait for the shared context window capability, and the
-conversation photo, local Daily handoff, recording recap, Calendar Decisions,
-encounter page and recording selection paths each have their own step.
+`apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts` scans every
+feature source file outside `src/providers` with
+`providers/testSupport/featureVendorScan.ts`. It records each name taken from a
+vendor adapter module, including hyphenated and nested adapter paths, type-only,
+side-effect, re-export, `import()` and `require()` references, and a vendor name
+that a neutral `src/providers` module re-exports. It also counts vendor provider
+id references. Each file's dependencies must equal its entry in
+`featureVendorPolicy.ts` or `featureVendorPending.ts` exactly, so a new vendor
+name or id comparison in an already listed file fails, and an entry that no
+longer matches fails until it is removed.
+`featureVendorScan.test.ts` covers each reference form with synthetic sources.
+
+`policy` entries are documented exceptions that stay. The check allows them only
+for these named files under `agent/execution/`:
+
+| Policy file                         | Decision it holds                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `appDataModelAllowlist.ts`          | Which providers may take part in app-data writes and protected local reads, including the answer-memory owner list. |
+| `settingsConsentRecipient.ts`       | The exact consent recipient named for each existing provider.                                                       |
+| `settingsConsentCredential.ts`      | The account credential that owns each existing provider's grants.                                                   |
+| `InferenceDisclosureModalPanel.tsx` | How the consent disclosure presents the provider for the account that owns it.                                      |
+| `directPhotoConsentScope.ts`        | Which provider and model pairs may receive photos under a photo grant.                                              |
+| `prepareJointCalendarReview.ts`     | The credential owner of each party before a joint calendar consent review.                                          |
+| `settingsConsentCatalog.ts`         | The permission scopes each provider would ask for; listing a scope grants nothing.                                  |
+| `useModelSettingsReview.ts`         | The reviewed disclosure and credential owner before a settings consent save.                                        |
+
+Wording, consent scope and stored grants do not change. Each consent file fails
+closed for a provider it does not know, and
+`agent/execution/__tests__/unregisteredProviderConsent.test.ts` pins this with
+test-only providers: an unregistered remote provider gets no disclosure and no
+commit, an unregistered on-device selection is saved with the external authority
+suspended and no grant storage opened, a direct remote save stops before any
+selection or grant, the photo permission and the credential owner are absent,
+and a joint calendar review with an unregistered party is refused.
+
+`pending` entries are dispatch, selection, diagnostic or presentation paths that
+later migration steps move: small context window branches wait for the shared
+context window capability, selection and account resolution moves to the
+provider layer, and the conversation photo, local Daily handoff, recording
+recap, Calendar Decisions, encounter page and recording selection paths each
+have their own step.
 
 ## Visit-question workflow boundaries
 
