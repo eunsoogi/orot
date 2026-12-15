@@ -8,13 +8,13 @@ import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
-import { repository } from '../MedicalAppointmentClassificationScreenTestFixtures';
+import { repository } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentRoute from '../MedicalAppointmentRoute';
 import { medicalAppointmentCopy } from '../copy.ko';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const dividedGeometry: NavigationGeometryPayload = {

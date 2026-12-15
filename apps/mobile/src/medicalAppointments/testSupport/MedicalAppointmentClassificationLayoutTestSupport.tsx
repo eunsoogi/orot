@@ -5,7 +5,7 @@ import {
   event,
   result,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from './MedicalAppointmentClassificationScreenTestFixtures';
 import { MedicalAppointmentReviewView } from '../MedicalAppointmentReviewView';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';

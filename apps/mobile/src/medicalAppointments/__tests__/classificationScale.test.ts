@@ -1,6 +1,9 @@
 import { classifyCalendarEvents } from '../classificationWorkflow';
 import { medicalAppointmentCopy } from '../copy.ko';
-import { event, input } from '../classificationWorkflowTestFixtures';
+import {
+  event,
+  input,
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 test('resolves the shared initial reason once and preserves earlier progress snapshots', async () => {
   const copy = jest.spyOn(medicalAppointmentCopy, 'manualReview', 'get');

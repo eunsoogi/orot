@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
-import { calendarSyncState } from '../MedicalAppointmentClassificationScreenTestFixtures';
+import { calendarSyncState } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import { medicalAppointmentCopy as copy } from '../copy.ko';
 import { calendarCheckFailure } from '../classificationFailure';
 import { useCalendarRunAvailability } from '../useCalendarRunAvailability';
