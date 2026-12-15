@@ -1,6 +1,7 @@
 // At a Glance Health Record Summary with an imported, not-yet-reviewed
 // checkup document: generate (deterministic synthetic response), save, first
 // display and reopen. Real model wording is not verified. Synthetic data only.
+import '../../../test-support/mocks/conversationExecution';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -25,8 +26,6 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;

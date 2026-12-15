@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -30,12 +32,6 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;

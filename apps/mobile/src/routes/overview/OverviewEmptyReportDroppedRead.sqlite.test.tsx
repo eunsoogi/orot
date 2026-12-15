@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -23,8 +24,6 @@ import {
   useOverviewHealthSummaryArtifactState,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const phase = AppState.currentState;
 beforeEach(() => {

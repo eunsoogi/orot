@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
@@ -19,8 +20,6 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   act,
@@ -21,8 +22,6 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const mockSummaryCreate = { press: undefined as (() => void) | undefined };
 jest.mock('../../layout/AppButton', () => {

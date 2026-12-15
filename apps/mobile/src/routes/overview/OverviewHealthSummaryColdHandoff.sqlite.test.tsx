@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
 import { captureOverviewSummary } from '../../conversationTools/overviewSummaryReceipt';
@@ -19,13 +21,7 @@ import {
 } from './testSupport/coldSummaryArchive';
 import { Mounted } from './testSupport/summaryRecovery';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 test('cold preview never adopts an older body as latest and live recovery survives restart', () =>
   withScene(async () => {

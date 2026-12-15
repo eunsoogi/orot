@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { expectSummarySelections } from './testSupport/expectSummarySelections';
 import {
   act,
@@ -31,7 +32,6 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
 

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -18,14 +20,6 @@ import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSuppor
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { one, resultFor } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const display = 'overview-workout-heart-rate-result';
 
