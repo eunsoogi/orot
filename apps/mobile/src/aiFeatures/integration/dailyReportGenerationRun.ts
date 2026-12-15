@@ -12,11 +12,12 @@ import type { DailyReportCalendarResult } from '../../healthEvidence/healthConte
 import { providerDiagnostic } from '../../providers/diagnostics';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import {
+  dailyReportPublicationContext,
   dailyReportResult,
   type DailyReportSelectedFacts,
 } from './dailyReportResult';
 import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
-import { afterSave, dailyReportRevision } from './dailyReportSupplement';
+import { afterSave } from './dailyReportSupplement';
 import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
@@ -139,7 +140,6 @@ export async function generateDailyReportWithCalendar(
     // A pre-dispatch reproof can have replaced the initial snapshot.
     // Only validate and save the evidence the model actually received.
     const { refresh, snapshot, prepared } = currentSelection;
-    const { sourceSnapshot } = prepared;
     let proven = currentSelection.proven;
     if (refresh) {
       // An unavailable optional freshness read is not a new authorization.
@@ -171,19 +171,13 @@ export async function generateDailyReportWithCalendar(
     )
       return fail('source_unconfirmed_after_dispatch');
     if (!currentSelection.currentOwner()) return fail('cancelled');
-    const context = createDailyReportContext(
-      calendar.context,
-      {
-        ...sourceSnapshot,
-        mutationGeneration: proven.sourceSnapshot.mutationGeneration,
-        revision: dailyReportRevision(
-          proven.sourceSnapshot.revision,
-          external,
-          input.conversationSupplement,
-        ),
-      },
+    const context = dailyReportPublicationContext(
+      prepared,
+      proven,
       original.provider,
-      external?.binding,
+      calendar.context,
+      external,
+      input.conversationSupplement,
     );
     const report = dailyReportResult(
       currentSelection,
