@@ -22,8 +22,10 @@ test('direct groups keep their identities and only eligible groups control the u
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const line = () =>
-      conversationPhotoExclusion(daily, () =>
-        store.conversationPhotoPresence(period),
+      conversationPhotoExclusion(
+        daily,
+        () => store.conversationPhotoPresence(period),
+        ['missing'],
       );
     const first = 'photo-reply:' + 'a'.repeat(32);
     const second = 'photo-reply:' + 'b'.repeat(32);
@@ -45,7 +47,7 @@ test('direct groups keep their identities and only eligible groups control the u
       );
     }
     expect(await line()).toBe(
-      '사진 5장(첨부 날짜 2026-03-03)은 대화에서만 사용해요.',
+      '사진 5장(첨부 날짜 2026-03-03)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
     );
     // Two different submissions may share both their time and group size.
     await database.execute(
@@ -58,7 +60,7 @@ test('direct groups keep their identities and only eligible groups control the u
       [second],
     );
     expect(await line()).toBe(
-      '사진 첨부 2건(첨부 날짜 2026-03-03)은 대화에서만 사용해요.',
+      '사진 첨부 2건(첨부 날짜 2026-03-03)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
     );
 
     // Simulate older rows the current writer would not accept. Even a valid
@@ -75,7 +77,7 @@ test('direct groups keep their identities and only eligible groups control the u
         [time, second],
       );
       expect(await line()).toBe(
-        '사진 2장(첨부 날짜 2026-03-03)은 대화에서만 사용해요.',
+        '사진 2장(첨부 날짜 2026-03-03)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
       );
     }
     await database.execute(
@@ -145,8 +147,8 @@ test('legacy receipts are filtered before the first valid time is chosen for eac
       },
       () => true,
     );
-    expect(await conversationPhotoExclusion(daily, read)).toBe(
-      '사진 첨부 3건(첨부 날짜 2026-03-03)은 대화에서만 사용해요.',
+    expect(await conversationPhotoExclusion(daily, read, ['missing'])).toBe(
+      '사진 첨부 3건(첨부 날짜 2026-03-03)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
     );
     await database.execute(
       'INSERT INTO conversation_request_removed_sources VALUES (?)',

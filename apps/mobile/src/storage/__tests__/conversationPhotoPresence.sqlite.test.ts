@@ -26,7 +26,9 @@ test('the app counts only live in-period attachments without selecting any part 
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const read = () => readConversationPhotoPresence(database, period);
-    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
+    expect(
+      await conversationPhotoExclusion(daily, read, ['missing']),
+    ).toBeUndefined();
     for (const [digit, submittedAt] of [
       ['1', period.fromInclusive],
       ['2', period.toExclusive],
@@ -113,20 +115,26 @@ test('the app counts only live in-period attachments without selecting any part 
     const excluded = ['health_summary', 'health_pattern_finder'] as const;
     for (const kind of [...eligible, ...excluded]) {
       expect(
-        await conversationPhotoExclusion({ kind, mode: 'saved' }, metadata),
+        await conversationPhotoExclusion({ kind, mode: 'saved' }, metadata, [
+          'missing',
+        ]),
       ).toBeUndefined();
     }
     for (const kind of excluded) {
       expect(
-        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata),
+        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata, [
+          'missing',
+        ]),
       ).toBeUndefined();
     }
     expect(metadata).not.toHaveBeenCalled();
     for (const kind of eligible) {
       expect(
-        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata),
+        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata, [
+          'missing',
+        ]),
       ).toBe(
-        '사진 5장(첨부 날짜 2026-12-07, 2026-12-08)은 대화에서만 사용해요.',
+        '사진 5장(첨부 날짜 2026-12-07, 2026-12-08)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
       );
       expect(metadata).toHaveBeenCalledTimes(1);
       metadata.mockClear();
@@ -134,18 +142,23 @@ test('the app counts only live in-period attachments without selecting any part 
     // The direct send is just before this interval and both legacy receipts
     // are at its exclusive end. The answer date must not move an attachment.
     expect(
-      await conversationPhotoExclusion(daily, () =>
-        store.conversationPhotoPresence({
-          ...period,
-          fromInclusive: '2026-12-06T15:00:00.001Z',
-          toExclusive: nextDay,
-        }),
+      await conversationPhotoExclusion(
+        daily,
+        () =>
+          store.conversationPhotoPresence({
+            ...period,
+            fromInclusive: '2026-12-06T15:00:00.001Z',
+            toExclusive: nextDay,
+          }),
+        ['missing'],
       ),
     ).toBeUndefined();
     await database.execute(
       'UPDATE conversation_artifact_sessions SET generation = generation + 1',
     );
-    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
+    expect(
+      await conversationPhotoExclusion(daily, read, ['missing']),
+    ).toBeUndefined();
     await database.execute(
       'UPDATE conversation_artifact_sessions SET generation = generation - 1',
     );
@@ -158,7 +171,9 @@ test('the app counts only live in-period attachments without selecting any part 
       'INSERT INTO conversation_request_removed_sources VALUES (?), (?)',
       [source(0), source(1)],
     );
-    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
+    expect(
+      await conversationPhotoExclusion(daily, read, ['missing']),
+    ).toBeUndefined();
   } finally {
     close();
   }
@@ -171,8 +186,10 @@ test('never estimates a legacy group size or treats a reply time as an attachmen
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const line = () =>
-      conversationPhotoExclusion(daily, () =>
-        store.conversationPhotoPresence(period),
+      conversationPhotoExclusion(
+        daily,
+        () => store.conversationPhotoPresence(period),
+        ['missing'],
       );
     await store.writeDirectPhotoReply(
       'owned',
@@ -201,7 +218,8 @@ test('never estimates a legacy group size or treats a reply time as an attachmen
       },
       () => true,
     );
-    const notice = '사진 첨부 2건(첨부 날짜 2026-12-07)은 대화에서만 사용해요.';
+    const notice =
+      '사진 첨부 2건(첨부 날짜 2026-12-07)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음';
     expect(await line()).toBe(notice);
     await expect(
       store.writeDirectPhotoReply(

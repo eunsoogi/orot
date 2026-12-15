@@ -48,3 +48,22 @@ export function imageInputPort(
   }
   return boundImageInputPort(provider);
 }
+
+/** The platform cloud model has an analysis port but no direct Conversation
+ * sender. A provider id alone can validate a catalog row, never a live route. */
+export function isRemotePlatformImageTarget(
+  providerId: string,
+  modelId?: string,
+  instance?: Pick<LanguageModelProvider, 'id'>,
+) {
+  const { APPLE_PCC_PROVIDER_ID, APPLE_PCC_MODEL_ID } =
+    require('./selection/privateCloudCompute') as typeof import('./selection/privateCloudCompute');
+  return (
+    providerId === APPLE_PCC_PROVIDER_ID &&
+    (modelId === undefined || modelId === APPLE_PCC_MODEL_ID) &&
+    (!instance ||
+      instance ===
+        (require('./apple') as typeof import('./apple'))
+          .applePrivateCloudComputeProvider)
+  );
+}

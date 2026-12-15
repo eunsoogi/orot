@@ -4,30 +4,52 @@ import type { GeneratedReportKind } from '../generatedReports/types';
 import { t } from '../i18n';
 import type { readConversationPhotoPresence } from '../storage/conversationStoredPhotoLinks';
 
-/** App presentation only. Check the result before reading the archive so a
- * saved result or a pattern comparison never gains a new line from live data.
- * Neither the notice nor its attachment metadata belongs in a model request. */
+export type PhotoAnalysisTarget = {
+  readonly kind: GeneratedReportKind | 'health_pattern_finder';
+  readonly mode: 'new' | 'saved';
+};
+
+export type PhotoOmissionReason =
+  | 'missing'
+  | 'permission'
+  | 'unsupported'
+  | 'unavailable'
+  | 'budget'
+  | 'unreadable';
+
+/** Gate access before any protected archive or Settings lookup. */
+export function newPhotoAnalysisKind({ kind, mode }: PhotoAnalysisTarget) {
+  return mode === 'new' &&
+    (kind === 'daily_report' ||
+      kind === 'visit_questions' ||
+      kind === 'possibilities')
+    ? kind
+    : undefined;
+}
+
+type Presence = ReturnType<typeof readConversationPhotoPresence>;
+
+/** Count only omissions. Source dates and reasons are for local display and
+ * stay out of the image instruction and the feature's text input. */
 export async function conversationPhotoExclusion(
-  target: {
-    readonly kind: GeneratedReportKind | 'health_pattern_finder';
-    readonly mode: 'new' | 'saved';
-  },
-  readPresence: () => ReturnType<typeof readConversationPhotoPresence>,
+  target: PhotoAnalysisTarget,
+  readOmitted: () => Presence | Awaited<Presence>,
+  reasons: readonly PhotoOmissionReason[],
 ) {
-  if (
-    target.mode !== 'new' ||
-    (target.kind !== 'daily_report' &&
-      target.kind !== 'visit_questions' &&
-      target.kind !== 'possibilities')
-  )
-    return undefined;
-  const presence = await readPresence();
+  if (!newPhotoAnalysisKind(target) || !reasons.length) return undefined;
+  const presence = await readOmitted();
   if (!presence.count || !presence.attachmentDates.length) return undefined;
   return t(
     presence.unit === 'photos'
       ? 'evidenceSource.conversationPhotos'
       : 'evidenceSource.conversationAttachments',
-    { count: presence.count, dates: presence.attachmentDates.join(', ') },
+    {
+      count: presence.count,
+      dates: presence.attachmentDates.join(', '),
+      reason: [...new Set(reasons)]
+        .map(reason => t(`evidenceSource.photoOmitted.${reason}`))
+        .join(', '),
+    },
   );
 }
 

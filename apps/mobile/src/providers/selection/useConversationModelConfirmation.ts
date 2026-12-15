@@ -107,14 +107,8 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewedPhoto, reviewedMeals) =>
-          saveConsent(
-            currentPendingOption,
-            search,
-            isCurrent,
-            reviewedPhoto,
-            reviewedMeals,
-          ),
+        (isCurrent, reviewed) =>
+          saveConsent(currentPendingOption, search, isCurrent, reviewed),
         unifiedReview && remote && mealRecords,
       );
       if (!saved) return;

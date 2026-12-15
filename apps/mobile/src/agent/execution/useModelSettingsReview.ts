@@ -1,3 +1,5 @@
+import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
+import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { useEffect, useRef } from 'react';
@@ -24,7 +26,7 @@ export function disclosureFor(
   search: SettingsSearchChoices | undefined,
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
-  mealRecords = false,
+  { mealRecords, analysisPhotos }: ReviewedModelInputs = {},
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -41,6 +43,13 @@ export function disclosureFor(
     : [];
   if (remote && slot === 'conversation' && mealRecords)
     copy.push(t('modelSettings.consentMealRecords'));
+  if (analysisPhotos && slot === 'conversation' && remote)
+    copy.push(
+      t('modelSettings.consentAnalysisPhotos', {
+        recipient,
+        model: option.displayName,
+      }),
+    );
   if (photoDisclosed)
     copy.push(
       t('ragConversation.photo.imageSettingsConsent', {
@@ -121,8 +130,7 @@ export function useModelSettingsReview(
     search: SettingsSearchChoices | undefined,
     commit: (
       isCurrent: () => boolean,
-      reviewedPhoto?: true,
-      reviewedMealRecords?: true,
+      reviewed: ReviewedModelInputs,
     ) => Promise<void>,
     includeMeals = false,
   ) => {
@@ -162,11 +170,11 @@ export function useModelSettingsReview(
             )
           : null;
       if (!current() || (calendar && !calendar.isCurrent())) return false;
-      const photoDisclosed =
-        enabled &&
-        settingsPhotoReview &&
-        slot === 'conversation' &&
-        canDiscloseDirectPhoto(option);
+      const settings =
+        enabled && settingsPhotoReview && slot === 'conversation';
+      const photoDisclosed = settings && canDiscloseDirectPhoto(option);
+      const analysisPhotos = settings && canDiscloseAnalysisPhoto(option);
+      const reviewed = { directPhoto: photoDisclosed, analysisPhotos };
       // A non-Settings picker and a local choice cannot grant meal transmission.
       const mealRecords =
         enabled &&
@@ -181,7 +189,7 @@ export function useModelSettingsReview(
           search,
           calendar ?? undefined,
           photoDisclosed,
-          mealRecords,
+          { ...reviewed, mealRecords },
         );
       if (
         disclosure &&
@@ -206,13 +214,10 @@ export function useModelSettingsReview(
       )
         return false;
       if (!current() || (calendar && !calendar.isCurrent())) return false;
-      const reviewedPhoto = Boolean(
-        disclosure && photoDisclosed && canDiscloseDirectPhoto(option),
-      );
-      const photo = reviewedPhoto ? true : undefined;
-      const meals = disclosure && mealRecords ? true : undefined;
-      if (calendar) await calendar.commit(photo, meals);
-      else await commit(current, photo, meals);
+      // A quick reopen returns above without writing any new permissions.
+      const inputs = disclosure ? { ...reviewed, mealRecords } : {};
+      if (calendar) await calendar.commit(inputs);
+      else await commit(current, inputs);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

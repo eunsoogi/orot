@@ -107,9 +107,10 @@ test.each(['local', 'remote'])(
       const notice = await conversationPhotoExclusion(
         { kind: 'daily_report', mode: 'new' },
         () => store.conversationPhotoPresence({ ...period, timeZone: 'UTC' }),
+        ['missing'],
       );
       expect(notice).toBe(
-        '사진 4장(첨부 날짜 2026-12-04, 2026-12-05)은 대화에서만 사용해요.',
+        '사진 4장(첨부 날짜 2026-12-04, 2026-12-05)을 반영하지 못했어요. 전송한 사진 파일을 찾을 수 없음',
       );
       const save = (meals: boolean) =>
         saveModelSettingsConsent({

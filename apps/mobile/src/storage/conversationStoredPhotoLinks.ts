@@ -15,20 +15,26 @@ import { conversationPhotoUndoRevision } from './conversationPhotoUndoProtection
 export const storedPhotoReplyID = /^photo-reply:[0-9a-f]{32}$/;
 const notDeleted = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = p.id)`;
-type PhotoPeriod = Omit<LocalQueryWindow, 'limit'> & {
+export type PhotoPeriod = Omit<LocalQueryWindow, 'limit'> & {
   readonly timeZone: string;
 };
 
-/**
- * App-only exclusion notice, on the caller's prepared archive snapshot. A legacy
- * request source is the ownership receipt for one photo. Direct sends store the
- * submission separately from the reply time, which can fall on a different day.
- * A direct group has one reply id. Several request ids can own the same legacy
- * source, so retain its earliest eligible request time only after validating
- * the clock and the owner. Equal times alone never identify an attachment.
- * The grouping keys stay in SQLite. No file, input or reply body is opened.
- */
-export async function readConversationPhotoPresence(
+/** A legacy receipt identifies a submission, but never authorizes file access.
+ * Only the direct owner's lease can address an existing protected bundle. */
+export type ConversationPhotoSubmission = Readonly<{
+  date: string;
+  submittedAt: string;
+  photoCount?: number;
+  direct?: {
+    readonly reply: string;
+    readonly lease: { readonly id: string; readonly version: number };
+  };
+}>;
+
+/** Check the clock and owner before grouping. Multiple requests can own one
+ * legacy source, so keep only its earliest eligible time. A direct submission
+ * has a unique reply id. Never project questions, captions, replies or OCR. */
+export async function readConversationPhotoSubmissions(
   tx: SqlExecutor,
   period: PhotoPeriod,
 ) {
@@ -36,14 +42,17 @@ export async function readConversationPhotoPresence(
   const formatter = dayFormatter(period.timeZone);
   const at = localQueryTimestampKeyExpression('p.attached_at');
   const { rows } = await tx.execute(
-    `SELECT MIN(p.attached_at) AS attached_at, p.photo_count FROM (
+    `SELECT MIN(p.attached_at) AS attached_at, p.photo_count,
+        CASE WHEN p.direct THEN p.id END AS reply,
+        CASE WHEN p.direct THEN s.id END AS owner, s.version
+     FROM (
        SELECT id, session_id, NULL AS version, submitted_at AS attached_at, photo_count,
-              id AS attachment_id
+              id AS attachment_id, 1 AS direct
        FROM conversation_direct_photo_replies
        WHERE submitted_at IS NOT NULL AND id GLOB 'photo-reply:*'
          AND length(id) = 44 AND substr(id, 13) NOT GLOB '*[^0-9a-f]*'
        UNION ALL
-       SELECT r.id, r.session_id, r.session_version, r.created_at, 1, x.source_id
+       SELECT r.id, r.session_id, r.session_version, r.created_at, 1, x.source_id, 0
        FROM conversation_request_sources x JOIN conversation_requests r ON r.id = x.request_id
        WHERE r.status IN ('active', 'interrupted', 'completed')
          AND x.source_id GLOB '????????-????-????-????-????????????'
@@ -53,20 +62,19 @@ export async function readConversationPhotoPresence(
          AND NOT EXISTS (SELECT 1 FROM conversation_session_photo_cleanup d WHERE d.source_id = x.source_id)
      ) p
      JOIN conversation_artifact_sessions s ON s.id = p.session_id AND s.hidden = 0
-       AND (p.version IS NULL OR s.version = p.version)
+       AND (p.direct OR s.version = p.version)
+       AND typeof(s.version) = 'integer' AND s.version BETWEEN 0 AND 9007199254740991
+       AND length(trim(s.id)) > 0 AND length(s.id) <= 200
      JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
      WHERE ${notDeleted}
        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id = s.id)
        AND p.attached_at = strftime('%Y-%m-%dT%H:%M:%fZ', julianday(p.attached_at))
        AND (${at}) >= ? AND (${at}) < ?
-     GROUP BY p.attachment_id, p.photo_count
-     ORDER BY MIN(p.attached_at)`,
+     GROUP BY p.attachment_id
+     ORDER BY MIN(p.attached_at), p.attachment_id`,
     [fromKey, toKey],
   );
-  const dates = new Set<string>();
-  let submissionCount = 0;
-  let photoCount = 0;
-  let unknownSize = false;
+  const groups: ConversationPhotoSubmission[] = [];
   for (const row of rows) {
     const submitted = String(row.attached_at);
     const instant = Date.parse(submitted);
@@ -75,21 +83,57 @@ export async function readConversationPhotoPresence(
       new Date(instant).toISOString() !== submitted
     )
       continue;
-    submissionCount++;
-    dates.add(dateKey(formatter, instant));
+    const date = dateKey(formatter, instant);
+    if (row.reply === null) {
+      groups.push({ date, submittedAt: submitted, photoCount: 1 });
+      continue;
+    }
     if (
-      typeof row.photo_count === 'number' &&
-      [1, 2, 3].includes(row.photo_count)
+      typeof row.reply !== 'string' ||
+      !storedPhotoReplyID.test(row.reply) ||
+      typeof row.owner !== 'string' ||
+      typeof row.version !== 'number'
     )
-      photoCount += row.photo_count;
-    else unknownSize = true;
+      continue;
+    groups.push({
+      date,
+      submittedAt: submitted,
+      photoCount:
+        typeof row.photo_count === 'number' &&
+        [1, 2, 3].includes(row.photo_count)
+          ? row.photo_count
+          : undefined,
+      direct: {
+        reply: row.reply,
+        lease: { id: row.owner, version: row.version },
+      },
+    });
   }
-  // A count of attachment events is exact even for older multi-photo groups.
+  return groups;
+}
+
+/** Count only the groups supplied by the caller. Unknown historical sizes
+ * change the unit for that entire subset, never for unrelated used images. */
+export function summarizeConversationPhotos(
+  groups: readonly ConversationPhotoSubmission[],
+) {
+  const unknownSize = groups.some(group => group.photoCount === undefined);
   return {
-    count: unknownSize ? submissionCount : photoCount,
+    count: unknownSize
+      ? groups.length
+      : groups.reduce((n, group) => n + group.photoCount!, 0),
     unit: unknownSize ? ('attachments' as const) : ('photos' as const),
-    attachmentDates: [...dates],
+    attachmentDates: [...new Set(groups.map(group => group.date))],
   };
+}
+
+export async function readConversationPhotoPresence(
+  tx: SqlExecutor,
+  period: PhotoPeriod,
+) {
+  return summarizeConversationPhotos(
+    await readConversationPhotoSubmissions(tx, period),
+  );
 }
 
 export function createConversationStoredPhotoLinks(

@@ -14,10 +14,21 @@ export const evidenceSourceKo = {
   'evidenceSource.meal.not_found': '메뉴를 찾지 못함',
   'evidenceSource.meal.invalid_response': '메뉴 응답을 읽을 수 없음',
   'evidenceSource.meal.timeout': '메뉴 확인 시간 초과',
+  'evidenceSource.conversationImage': '대화 사진 · 첨부일 {date}',
+  'evidenceSource.photoOmitted.missing': '전송한 사진 파일을 찾을 수 없음',
+  'evidenceSource.photoOmitted.permission':
+    '선택한 모델에 이 분석용 사진을 보낼 권한이 없음',
+  'evidenceSource.photoOmitted.unsupported':
+    '선택한 모델이 이미지 입력을 지원하지 않음',
+  'evidenceSource.photoOmitted.unavailable':
+    '선택한 모델에서 사진을 처리할 수 없음',
+  'evidenceSource.photoOmitted.budget': '분석할 수 있는 분량을 초과함',
+  'evidenceSource.photoOmitted.unreadable':
+    '사진에서 필요한 내용을 확인할 수 없음',
   'evidenceSource.conversationPhotos':
-    '사진 {count}장(첨부 날짜 {dates})은 대화에서만 사용해요.',
+    '사진 {count}장(첨부 날짜 {dates})을 반영하지 못했어요. {reason}',
   'evidenceSource.conversationAttachments':
-    '사진 첨부 {count}건(첨부 날짜 {dates})은 대화에서만 사용해요.',
+    '사진 첨부 {count}건(첨부 날짜 {dates})을 반영하지 못했어요. {reason}',
   'evidenceSource.doseStatus': '복용 상태',
   'evidenceSource.source': '출처',
   'evidenceSource.appointment': '예약 기록',

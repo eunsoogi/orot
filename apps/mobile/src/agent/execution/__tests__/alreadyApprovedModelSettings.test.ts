@@ -130,8 +130,7 @@ test('only the exact optional meal rows on the current model owner are reusable'
     permissions: settingsPermissionsForFeature(
       'conversation',
       identity.providerId,
-      false,
-      true,
+      { mealRecords: true },
     ),
   };
   f.byDomain.set('model', approved);

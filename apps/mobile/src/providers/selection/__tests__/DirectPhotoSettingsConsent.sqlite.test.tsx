@@ -1,3 +1,4 @@
+import { analysisPhotoPermissions } from '../../../agent/execution/analysisPhotoScope';
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
@@ -104,6 +105,10 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           expect(
             await reloaded.read('conversation', 'medical-search'),
           ).toBeNull();
+          for (const permission of analysisPhotoPermissions)
+            expect(
+              (await reloaded.read('conversation', 'model'))?.permissions,
+            ).not.toContainEqual(permission);
           await expect(authorize(current, signal)).resolves.toBeNull();
           expect(startPhotoResponse).not.toHaveBeenCalled();
           return;
@@ -113,6 +118,10 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
           /선택한 사진 최대 세 장과 입력한 질문만[\s\S]+다른 대화나 건강 기록을 자동으로 첨부하지 않습니다/,
         );
         expect(details).toHaveTextContent(/Europe PMC/);
+        expect(details).toHaveTextContent('하루 요약, 진료 질문, 질환 가능성');
+        expect(details).toHaveTextContent(
+          recipient + '의 Synthetic ChatGPT model로 자동 전송',
+        );
         expect(details).toHaveTextContent(/사진 원본은 저장하지 않습니다/);
         expect(details).toHaveTextContent(
           /크기를 줄인 사본만 이 기기에 보관하며, 사진 사본은 iOS 기기 백업에 포함되지 않습니다/,
@@ -132,6 +141,9 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         expect(
           (await reloaded.read('conversation', 'model'))?.permissions,
         ).toContainEqual(directPhotoPermission);
+        expect(
+          (await reloaded.read('conversation', 'model'))?.permissions,
+        ).toEqual(expect.arrayContaining([...analysisPhotoPermissions]));
         expect(
           (await reloaded.read('conversation', 'medical-search'))?.identity
             .recipient,

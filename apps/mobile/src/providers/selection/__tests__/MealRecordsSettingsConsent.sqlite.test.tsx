@@ -62,7 +62,7 @@ test.each([false, true])(
         expect(
           await view.findByTestId('inference-disclosure-scope'),
         ).toHaveTextContent(
-          /식단 기록.*식사 시각, 끼니, 메뉴 이름.*글로만.*식단 사진과 대화에 첨부한 사진은 이 용도로 보내지 않아요/,
+          /식단 기록.*식사 시각, 끼니, 메뉴 이름.*글로만.*이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요/,
         );
         await press('inference-disclosure-cancel');
         expect(await reloaded.read('conversation')).toEqual(old);

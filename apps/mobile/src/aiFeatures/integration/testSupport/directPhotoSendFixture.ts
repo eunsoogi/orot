@@ -18,6 +18,7 @@ export function setupPhotoSend(
     approve?: boolean;
     holdNative?: boolean;
     onSubscribe?: () => void;
+    reply?: (images: readonly string[]) => string;
   } = {},
 ) {
   const modelId = options.modelId ?? 'synthetic-declared-model';
@@ -27,15 +28,20 @@ export function setupPhotoSend(
   let current = true;
   type Start = NonNullable<ChatGPTPlanNativeBridge['startPhotoResponse']>;
   const startPhotoResponse = jest.fn<ReturnType<Start>, Parameters<Start>>(
-    async id => {
+    async (id, _account, { directPhoto }) => {
       if (options.holdNative) return;
+      const images =
+        'jpegBase64' in directPhoto
+          ? [directPhoto.jpegBase64]
+          : directPhoto.jpegBase64s;
+      const text = options.reply?.(images) ?? '합성 사진 설명';
       listener?.({
         requestId: id,
         type: 'response_started',
         responseId: 'synthetic',
       });
-      listener?.({ requestId: id, type: 'text_delta', text: '합성 사진 설명' });
-      listener?.({ requestId: id, type: 'completed', text: '합성 사진 설명' });
+      listener?.({ requestId: id, type: 'text_delta', text });
+      listener?.({ requestId: id, type: 'completed', text });
     },
   );
   const ordinaryStart = jest.fn(async () => {});

@@ -29,9 +29,11 @@ export const modelSettingsKo = {
   'modelSettings.consentMedicalTitle': '의학 문헌 검색 동의',
   'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
   'modelSettings.consentMealRecords':
-    '일일 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요. 식단 사진과 대화에 첨부한 사진은 이 용도로 보내지 않아요.',
+    '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요. 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.',
+  'modelSettings.consentAnalysisPhotos':
+    '하루 요약, 진료 질문, 질환 가능성을 새로 만들 때 해당 기간에 대화로 보낸 사진 중 필요한 사진을 {recipient}의 {model}로 자동 전송합니다. 이미지 입력을 지원할 때만 대화에 보냈던 사진을 그대로 사용하며, 당시 질문과 답변은 함께 보내지 않습니다. 사진에 보이는 건강 정보도 전송될 수 있습니다.',
   'modelSettings.consentConversationData':
-    '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 원본 사진은 전송하지 않습니다.',
+    '대화와 보고서 생성에 필요한 질문, 선택한 건강 기록, 검토한 기억, 이전 대화, 생성 결과, 진료 예약과 질문, 녹음 전사문, 사진에서 읽은 텍스트, 일정 계획 및 검색 결과를 전송합니다. 사진 보관함에서 원본을 다시 가져오지 않습니다.',
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
   'modelSettings.consentVoiceData':

@@ -5,7 +5,7 @@ import {
   type LocalQueryWindow,
   type SqlExecutor,
 } from '@orot/storage';
-import { isOnDeviceMealRecordSelection } from '../agent/execution/appDataModelAllowlist';
+import { isOnDeviceAnalysisSelection } from '../agent/execution/appDataModelAllowlist';
 import { mealRecordPermissionFor } from '../agent/execution/conversationSettingsPermissions';
 import { readMealRecordGrant } from '../agent/execution/mealRecordGrant';
 import type { SettingsConsentReadServices } from '../agent/execution/SettingsConsentReadServices';
@@ -78,7 +78,7 @@ export async function prepareMealRecordReader(input: {
     matches() &&
     (remoteProcessing
       ? grant?.recipient === recipient && grant.isCurrent()
-      : isOnDeviceMealRecordSelection(selected) && local?.isCurrent() === true);
+      : isOnDeviceAnalysisSelection(selected) && local?.isCurrent() === true);
   if (!matches() || (!remoteProcessing && !isCurrent())) return undefined;
   const permitted =
     !remoteProcessing || grant?.permissions.includes(permission) === true;

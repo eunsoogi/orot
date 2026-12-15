@@ -1,3 +1,9 @@
+import { isRemotePlatformImageTarget } from '../../providers/imageInputPort';
+import {
+  analysisPhotoPermissions,
+  analysisPhotoUse,
+  isExactAnalysisPhotoPermission,
+} from './analysisPhotoScope';
 import {
   directPhotoPermission,
   isDirectPhotoConsentScope,
@@ -99,23 +105,38 @@ export const publicSearchSettingsPermissions = {
   ),
 } as const;
 
+/** Named choices keep meal text distinct from each image use when forwarding
+ * the integrated disclosure through either Settings writer. */
+export type ReviewedModelInputs = {
+  readonly directPhoto?: boolean;
+  readonly mealRecords?: boolean;
+  readonly analysisPhotos?: boolean;
+};
+
 export function settingsPermissionsForFeature(
   feature: SettingsConsentFeature,
   providerId?: string,
-  reviewedDirectPhoto = false,
-  reviewedMealRecords = false,
+  reviewed: ReviewedModelInputs = {},
 ): readonly SettingsConsentPermission[] {
-  const conversation = reviewedMealRecords
-    ? conversationSettingsPermissions
-    : baseConversationPermissions;
+  const direct =
+    feature === 'conversation' &&
+    (reviewed.directPhoto || reviewed.analysisPhotos) &&
+    providerId &&
+    (providerId.startsWith('chatgpt-plan:') ||
+      apiKeyProviderDescriptor(providerId)?.wire.photoRequest);
   const values =
     feature === 'conversation'
-      ? reviewedDirectPhoto &&
-        providerId &&
-        (providerId.startsWith('chatgpt-plan:') ||
-          apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
-        ? [...conversation, directPhotoPermission]
-        : conversation
+      ? [
+          ...(reviewed.mealRecords
+            ? conversationSettingsPermissions
+            : baseConversationPermissions),
+          ...(reviewed.directPhoto && direct ? [directPhotoPermission] : []),
+          ...(reviewed.analysisPhotos &&
+          providerId &&
+          (direct || isRemotePlatformImageTarget(providerId))
+            ? analysisPhotoPermissions
+            : []),
+        ]
       : feature === 'calendar'
         ? // No calendar grant exists for a provider that cannot classify events.
           providerSupportsApiKeyFeature(providerId, 'calendarClassification')
@@ -141,6 +162,8 @@ export function settingsPermissionsForFeature(
 /** A durable row cannot introduce arbitrary purpose/category names under a known
  * catalog version. Exact recipient/account ownership is checked separately. */
 export function isCatalogPermission(value: SettingsConsentPermission): boolean {
+  if (analysisPhotoUse(value.purpose))
+    return isExactAnalysisPhotoPermission(value);
   if (isDirectPhotoConsentScope(value.purpose, value.policyVersion))
     return isExactDirectPhotoPermission(value);
   const meal = mealRecordPermissions.find(
@@ -189,7 +212,11 @@ export function isCatalogDomainPermission(
             ...liveResponsesCommonToolsPermissions,
             liveResponsesSearchResultPermission,
           ]
-        : settingsPermissionsForFeature(feature, providerId, true, true)
+        : settingsPermissionsForFeature(feature, providerId, {
+            directPhoto: true,
+            mealRecords: true,
+            analysisPhotos: true,
+          })
       : feature !== 'conversation'
         ? []
         : domain === 'public-web'

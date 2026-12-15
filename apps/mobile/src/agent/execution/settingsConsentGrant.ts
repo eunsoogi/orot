@@ -1,3 +1,4 @@
+import { analysisPhotoUse, coversAnalysisPhoto } from './analysisPhotoScope';
 import {
   directPhotoPermission,
   directPhotoScopePayload,
@@ -74,6 +75,7 @@ const allowedSourceKinds = (
 ): value is readonly string[] =>
   isLiveVoiceAudioScope(purpose, policy) ||
   isDirectPhotoConsentScope(purpose, policy) ||
+  !!analysisPhotoUse(purpose) ||
   isLiveResponsesContextScope(purpose, policy)
     ? emptyArray(value)
     : strings(value);
@@ -167,6 +169,7 @@ export function settingsGrantCoversRequest(
     ) ||
     ((isLiveVoiceAudioScope(scope.purpose, scope.policyVersion) ||
       isDirectPhotoConsentScope(scope.purpose, scope.policyVersion) ||
+      !!analysisPhotoUse(scope.purpose) ||
       isLiveResponsesContextScope(scope.purpose, scope.policyVersion)) &&
       request.allowedScope.sourceIds !== undefined &&
       !emptyArray(request.allowedScope.sourceIds))
@@ -185,6 +188,8 @@ export function settingsGrantCoversRequest(
     request.recipient !== identity.recipient
   )
     return false;
+  if (analysisPhotoUse(scope.purpose))
+    return coversAnalysisPhoto(request, parsed.permissions);
   if (scope.purpose === directPhotoPermission.purpose)
     return (
       request.payload ===

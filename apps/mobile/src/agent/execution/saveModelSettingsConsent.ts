@@ -1,3 +1,4 @@
+import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 import {
   canDiscloseDirectPhoto,
@@ -35,6 +36,7 @@ export async function saveModelSettingsConsent(input: {
   slot: SettingsConsentSlot;
   search?: SettingsSearchChoices;
   reviewedPhotoOption?: DirectPhotoOption;
+  reviewedAnalysisPhotoOption?: DirectPhotoOption;
   reviewedMealRecords?: true;
   selection: ProviderSelection;
   recipient: string;
@@ -59,15 +61,19 @@ export async function saveModelSettingsConsent(input: {
       input.recipient !== liveVoiceRecipient)
   )
     throw new Error('Invalid Live voice consent scope');
-  const photo = input.reviewedPhotoOption;
-  const photoApproved =
-    input.slot === 'conversation' &&
+  const recipientMatches =
+    slot === 'conversation' &&
     input.remote &&
+    input.recipient === settingsConsentRecipient(input.selection.providerId);
+  const approved = (
+    photo: DirectPhotoOption | undefined,
+    eligible: (option: DirectPhotoOption) => boolean,
+  ) =>
+    recipientMatches &&
     photo !== undefined &&
     photo.provider.id === input.selection.providerId &&
     photo.modelId === input.selection.modelId &&
-    input.recipient === settingsConsentRecipient(input.selection.providerId) &&
-    canDiscloseDirectPhoto(photo);
+    eligible(photo);
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
   if (input.signal.aborted || !input.isCurrent())
@@ -125,11 +131,17 @@ export async function saveModelSettingsConsent(input: {
       permissions: settingsPermissionsForFeature(
         slot,
         input.selection.providerId,
-        photoApproved,
-        input.reviewedMealRecords === true &&
-          input.remote &&
-          input.recipient ===
-            settingsConsentRecipient(input.selection.providerId),
+        {
+          directPhoto: approved(
+            input.reviewedPhotoOption,
+            canDiscloseDirectPhoto,
+          ),
+          analysisPhotos: approved(
+            input.reviewedAnalysisPhotoOption,
+            canDiscloseAnalysisPhoto,
+          ),
+          mealRecords: input.reviewedMealRecords === true && recipientMatches,
+        },
       ),
     }),
     additionalGrants: generation =>

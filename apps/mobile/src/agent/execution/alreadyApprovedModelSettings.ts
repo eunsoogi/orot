@@ -1,3 +1,4 @@
+import { analysisPhotoUse } from './analysisPhotoScope';
 import {
   canDiscloseDirectPhoto,
   directPhotoPermission,
@@ -83,12 +84,10 @@ export async function alreadyApprovedModelSettings(input: {
             selected.providerId,
             selected.modelId,
             recipient,
-            settingsPermissionsForFeature(
-              slot,
-              selected.providerId,
-              requiresPhoto,
-              input.mealRecords === true,
-            ),
+            settingsPermissionsForFeature(slot, selected.providerId, {
+              directPhoto: requiresPhoto,
+              mealRecords: input.mealRecords === true,
+            }),
           ] as const,
         ]
       : []),
@@ -159,20 +158,27 @@ export async function alreadyApprovedModelSettings(input: {
       if (!included) {
         if (matching) return false;
       } else {
+        // An older owner may lack some or all analysis uses. Reopening the
+        // same selection neither renews nor widens that grant. Dispatch checks
+        // the original durable rows individually, including the image purpose.
+        const comparable =
+          row?.permissions.filter(
+            p => domain !== 'model' || !analysisPhotoUse(p.purpose),
+          ) ?? [];
         if (
           !matching ||
           row.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
           !row.permissions.every(permission =>
             isCatalogDomainPermission(slot, domain, permission, providerId),
           ) ||
-          (!exactSet(row.permissions, expected) &&
+          (!exactSet(comparable, expected) &&
             // Same-owner quick reopen may reuse an existing photo grant from Settings.
             // It never creates or refreshes that permission.
             !(
               domain === 'model' &&
               photoCapable &&
               !requiresPhoto &&
-              exactSet(row.permissions, [...expected, directPhotoPermission])
+              exactSet(comparable, [...expected, directPhotoPermission])
             ))
         )
           return false;
