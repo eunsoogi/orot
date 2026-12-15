@@ -9,6 +9,35 @@ import {
   window,
 } from '../testSupport/quantityDayFixture';
 
+test('first import has no daily insert trigger and a lost guard forces raw reads until refill', async () => {
+  const f = await quantityFixture();
+  try {
+    const installed = () =>
+      f.count(
+        "sqlite_master WHERE type = 'trigger' AND name = 'health_quantity_days_observation_insert'",
+      );
+    expect(await installed()).toBe(0);
+    await f.fill();
+    expect(await installed()).toBe(1);
+    await f.database.execute(
+      'DROP TRIGGER health_quantity_days_observation_insert',
+    );
+    await f.records.put(
+      'health_observation',
+      observation('late-without-guard', '2026-03-03T16:00:00.005Z', 140.5),
+    );
+    // The late sample falls outside the newest batch. Reinstalling the
+    // trigger alone must not make that old total authoritative again.
+    expect(await f.count('health_quantity_days')).toBe(19);
+    await expectRawParity(f.database);
+    expect((await f.fill()).storedDays).toBe(19);
+    expect(await installed()).toBe(1);
+    await expectRawParity(f.database);
+  } finally {
+    f.close();
+  }
+});
+
 test('late imports, moves, corrections and restored records invalidate exactly the dates they touch', async () => {
   const f = await quantityFixture();
   try {

@@ -116,7 +116,7 @@ test('same-connection schema and generation singleton changes repair setup befor
       await database.execute(change);
       capture();
       await readDailyReportSnapshot(database, calendar, {});
-      expect(counts.setup).toBe(58);
+      expect(counts.setup).toBe(57);
       expect(counts.generation).toBe(1);
     }
     const controller = new AbortController();
@@ -154,7 +154,7 @@ test('a setup result from a rolled-back native scheduler transaction never warms
     reject = false;
     capture();
     await readDailyReportSnapshot(database, calendar, {});
-    expect(counts.setup).toBe(58);
+    expect(counts.setup).toBe(57);
     capture();
     await readDailyReportSnapshot(database, calendar, {});
     expect(counts).toEqual({ setup: 0, probe: 1, generation: 1 });
@@ -183,7 +183,7 @@ test('a same-owner mutation at native commit retires the staged preinstalled rea
     capture();
     const snapshot = await readDailyReportSnapshot(database, calendar, {});
     expect(snapshot.values).toEqual(baseline.values);
-    expect(counts.setup).toBe(58);
+    expect(counts.setup).toBe(57);
     capture();
     expect(await readDailyReportSnapshot(database, calendar, {})).toEqual(
       snapshot,

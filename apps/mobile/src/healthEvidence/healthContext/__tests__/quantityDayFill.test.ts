@@ -129,6 +129,11 @@ test('failed batch never publishes its markers or values and can be replayed', a
       .execute(`CREATE TRIGGER interrupt_fill BEFORE UPDATE ON health_quantity_days
       BEGIN SELECT RAISE(ABORT, 'interrupted'); END`);
     await expect(f.fill()).rejects.toThrow('interrupted');
+    expect(
+      await f.count(
+        "sqlite_master WHERE type = 'trigger' AND name = 'health_quantity_days_observation_insert'",
+      ),
+    ).toBe(0);
     expect(await f.count('health_quantity_days')).toBe(0);
     expect(await f.count('health_quantity_day_totals')).toBe(0);
     await expectRawParity(f.database);

@@ -1,6 +1,7 @@
 import {
   localQueryTimestampKeyExpression,
   type SqlExecutor,
+  type SqlTransaction,
 } from '@orot/storage';
 
 /** All samples in a stored local day fall in the first or last prefix of
@@ -24,6 +25,31 @@ function invalidate(row: 'NEW' | 'OLD', stale: boolean) {
       WHERE (d.bucket_from = ${dayBucket('x.at_key')} OR d.bucket_to = ${dayBucket('x.at_key')})
         AND d.from_key <= x.at_key AND d.to_key > x.at_key
     );`;
+}
+
+function observationTrigger(
+  event: 'INSERT' | 'UPDATE' | 'DELETE',
+  rows: readonly ('OLD' | 'NEW')[],
+) {
+  return `CREATE TRIGGER IF NOT EXISTS health_quantity_days_observation_${event.toLowerCase()} AFTER ${event} ON health_observations
+    WHEN EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
+      ${rows.map(row => invalidate(row, false)).join('\n')}
+    END`;
+}
+
+const insertGuard = `EXISTS (SELECT 1 FROM main.sqlite_master
+  WHERE type = 'trigger' AND tbl_name = 'health_observations'
+    AND name = 'health_quantity_days_observation_insert')`;
+
+/** A first import has no derived days to invalidate. Keep its INSERT program
+ * unchanged until the first fill, then install the guard in the very same
+ * transaction as the first marker. A restored catalog missing the guard
+ * cannot vouch for any existing markers, even outside this batch. */
+export async function ensureQuantityInsertGuard(tx: SqlTransaction) {
+  const { rows } = await tx.execute(`SELECT 1 WHERE ${insertGuard}`);
+  if (rows.length) return;
+  await tx.execute('DELETE FROM health_quantity_days');
+  await tx.execute(observationTrigger('INSERT', ['NEW']));
 }
 
 /** Derived schema in the existing SQLCipher catalog. One marker per local
@@ -76,13 +102,8 @@ export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
       .map(row => `${row}.artifact_kind = 'health_observation'`)
       .join(' OR ');
     const name = event.toLowerCase();
-    // Skip timestamp work during a new install's initial bulk import.
-    await executor.execute(
-      `CREATE TRIGGER IF NOT EXISTS health_quantity_days_observation_${name} AFTER ${event} ON health_observations
-       WHEN EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
-         ${rows.map(row => invalidate(row, false)).join('\n')}
-       END`,
-    );
+    if (event !== 'INSERT')
+      await executor.execute(observationTrigger(event, rows));
     await executor.execute(
       `CREATE TRIGGER IF NOT EXISTS health_quantity_days_staleness_${name} AFTER ${event} ON transcript_artifact_staleness
        WHEN (${guard}) AND EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
@@ -102,5 +123,5 @@ export function provenDayJoin(zone: string) {
   return `LEFT JOIN health_quantity_days m ON m.date = d.date
     AND m.time_zone = ${zone} AND m.from_key = d.from_key AND m.to_key = d.to_key
     AND m.algorithm = ${quantityAlgorithm} AND m.engine = sqlite_source_id()
-    AND m.newest_ingested_key IS NOT NULL`;
+    AND m.newest_ingested_key IS NOT NULL AND ${insertGuard}`;
 }

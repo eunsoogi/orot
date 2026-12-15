@@ -10,6 +10,7 @@ import {
 import { healthQuantityDailySql } from './quantityDailySql';
 import {
   dayBucket,
+  ensureQuantityInsertGuard,
   provenDayJoin,
   quantityAlgorithm,
 } from './quantityDaySchema';
@@ -47,6 +48,7 @@ export async function storeHealthQuantityDays(
 ) {
   const batch = await missingHealthQuantityDays(tx, days, timeZone);
   if (!batch.length) return 0;
+  await ensureQuantityInsertGuard(tx);
   const calendar = healthContextCalendarParameter(batch);
   const dates = "SELECT json_extract(value, '$[0]') FROM json_each(?)";
   // Explicit deletion runs the dependent cleanup even with recursive triggers off.
