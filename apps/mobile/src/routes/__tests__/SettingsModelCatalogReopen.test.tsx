@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/deviceKeychain';
+import '../../../test-support/mocks/focusedRoute';
 import {
   act,
   fireEvent,
@@ -11,14 +13,8 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
 }));
 jest.mock('../../providers/chatGPTConsentIdentity', () => ({
   chatGPTCredentialMutation: { subscribe: jest.fn(), capture: jest.fn() },

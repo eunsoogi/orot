@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/deviceKeychain';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { dailyReportDeviceAuthorityFixture } from '../../storage/testSupport/dailyReportDeviceAuthorityFixture';
 import { runMigrations } from '@orot/storage';
@@ -17,14 +18,11 @@ import { SettingsDailyReportMemorySection } from '../SettingsDailyReportMemorySe
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   bindLocalProtectedDataGeneration: jest.fn(() => async () => true),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(() => null),
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(
+    () => null,
+  ),
+);
 jest.mock('../../agent/execution/consentGeneration', () => {
   let sequence = 0;
   return {

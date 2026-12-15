@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import '../testSupport/activeSettingsSyncProtection';
 import {
   act,
@@ -26,10 +27,6 @@ import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(async () => {
     throw new Error('Synthetic settings fixture has no persistent consent');

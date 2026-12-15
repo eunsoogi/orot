@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/localAndMemoryStorage';
 import { render } from '@testing-library/react-native';
 import {
   createAppointmentRepository,
@@ -32,14 +34,6 @@ import {
 } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { renderVisitQuestionsRoute } from '../OverviewVisitQuestionsRoute';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 let mockOperations: VisitQuestionRouteOperations | undefined;
 jest.mock('../../aiFeatures/integration/NextVisitQuestionsRoute', () => ({
   NextVisitQuestionsRoute: ({

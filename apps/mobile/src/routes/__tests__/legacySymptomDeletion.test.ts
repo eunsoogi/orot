@@ -18,7 +18,9 @@ import {
 
 import { subscribeLocalSourceDeletion } from '../../storage/localDataClearEvents';
 
-jest.mock('../../storage/secureDatabase', () => ({}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 
 const symptom = {
   id: 'synthetic-symptom',

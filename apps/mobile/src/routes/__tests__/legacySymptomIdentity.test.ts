@@ -13,7 +13,9 @@ import { createHealthContextReader } from '../../healthEvidence/healthContext/re
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { readEvidenceCandidates } from '../../healthEvidence/evidenceCandidates';
 
-jest.mock('../../storage/secureDatabase', () => ({}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 
 test('interrupted cleanup hides the symptom from cached and direct AI reads until retry', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
@@ -11,7 +12,6 @@ import { SettingsRoute } from '../SettingsRoute';
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
 
 const originalDimensions = {
