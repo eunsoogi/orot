@@ -112,3 +112,37 @@ export const healthNumericToolSchema = () => ({
   },
   additionalProperties: false,
 });
+
+type NumericFacts = {
+  readonly thresholdDays?: { readonly matchingDays: number | null };
+  readonly requestedComparison?: { readonly difference: number | null } | null;
+};
+
+export function unavailableNumericFacts(
+  request: HealthNumericRequests | undefined,
+  facts: Readonly<Record<string, unknown>>,
+  typedHeart = false,
+) {
+  if (!request) return {};
+  const { quantities, sleep } = facts as {
+    readonly quantities?: readonly NumericFacts[];
+    readonly sleep?: NumericFacts;
+  };
+  const series = quantities ?? (sleep ? [sleep] : []);
+  const reason = typedHeart
+    ? 'not_supported_for_typed_heart_rate'
+    : 'not_available_in_selected_topic_and_period';
+  const comparison =
+    request.comparison &&
+    !series.some(x => typeof x.requestedComparison?.difference === 'number')
+      ? reason
+      : undefined;
+  const threshold =
+    request.threshold &&
+    !series.some(x => typeof x.thresholdDays?.matchingDays === 'number')
+      ? reason
+      : undefined;
+  return comparison || threshold
+    ? { numericUnavailable: { comparison, threshold } }
+    : {};
+}

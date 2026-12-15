@@ -15,6 +15,7 @@ import {
   LocalEvidenceReferenceRegistry,
   type EvidenceSourceReadResult,
 } from './evidenceRegistry';
+import { unavailableNumericFacts } from '../../healthEvidence/healthContext/numericRequest';
 import type { HealthNumericRequests } from '../../healthEvidence/healthContext/numericProjection';
 import { compactReportToolFacts } from '../../healthEvidence/healthContext/reportToolProjection';
 import { fingerprint } from './evidenceUtils';
@@ -56,6 +57,7 @@ export function healthContextContent(
         unit,
         meanBpm,
         sampleCount,
+        ...unavailableNumericFacts(numeric, {}, true),
       })
     );
   }
@@ -77,6 +79,7 @@ export function healthContextContent(
       calendarDays,
       partialDates,
       ...facts,
+      ...unavailableNumericFacts(numeric, facts),
       ...(projected.detailRowsOmitted
         ? { detailRowsOmitted: projected.detailRowsOmitted }
         : {}),

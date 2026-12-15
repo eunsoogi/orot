@@ -1,3 +1,4 @@
+import { compactAppleEvidenceMessage } from '../../../providers/apple/compactEvidenceMessage';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
@@ -188,6 +189,30 @@ test.each(['disease', 'rag', 'visit'] as const)(
       ],
     });
     expect(item.content).not.toContain('private-mock-device');
+    const mismatch = await tool.search({
+      ...request,
+      input: {
+        ...input,
+        numeric: { threshold: { ...input.numeric.threshold, unit: 'lb' } },
+      },
+    });
+    if ('status' in mismatch)
+      throw new Error('Expected explicit numeric unavailability');
+    expect(
+      JSON.parse(mismatch.items[0]!.content.replace(/^health_context: /u, '')),
+    ).toMatchObject({
+      numericUnavailable: {
+        threshold: 'not_available_in_selected_topic_and_period',
+      },
+      quantities: [{ unit: 'kg' }],
+    });
+    expect(mismatch.items[0]!.content).not.toContain('matchingDays');
+    expect(
+      compactAppleEvidenceMessage(
+        JSON.stringify({ records: mismatch.items }),
+        () => true,
+      ),
+    ).toContain('not_available_in_selected_topic_and_period');
     expect(f.registry.resolve(item)?.locator).toMatchObject({
       kind: 'health_context_period',
       topic: 'measurements',
