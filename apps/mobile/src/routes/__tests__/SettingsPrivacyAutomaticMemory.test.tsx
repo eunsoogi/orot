@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/activeMemorySettings';
@@ -29,9 +30,7 @@ import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
 jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
+
 const memoryToggle = 'settings-automatic-memory-toggle';
 const waitForMemoryValue = (value: boolean) =>
   waitFor(() =>

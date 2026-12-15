@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import '../../../test-support/mocks/hiddenSymbols';
 import '../testSupport/activeSettingsSyncProtection';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
@@ -13,10 +14,6 @@ import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter'
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
 mockMeasureInWindow();
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 jest.mock('../../healthkit/autoSyncLocal', () => ({
   saveLocalHealthKitAutoSyncSelection: jest.fn(async () => ({

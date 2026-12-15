@@ -1,13 +1,10 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { render, screen } from '@testing-library/react-native';
 import { Animated, Text } from 'react-native';
 import { createNavigationController } from '../navigationController';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationMotionContext } from '../NavigationMotionContext';
 import { createNavigationRootTabs } from '../rootTabs';
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 test('fades only on a real root-tab change', async () => {
   const controller = createNavigationController<'root'>('root');

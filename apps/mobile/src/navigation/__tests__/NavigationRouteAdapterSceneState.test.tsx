@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useLayoutEffect, useState } from 'react';
@@ -30,10 +31,6 @@ mockMeasureInWindow(function (
 function setWindowBounds(testID: string, x: number, width: number) {
   windowBounds.set(testID, { x, width });
 }
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 type TestRoute = 'root' | 'editor' | 'recording' | 'visit-questions';
 

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import '../../../test-support/mocks/hiddenSymbols';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
@@ -18,10 +19,6 @@ import type { AppNavigationRoute } from '../appNavigationRoute';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { navigationText } from '../../i18n/navigation';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

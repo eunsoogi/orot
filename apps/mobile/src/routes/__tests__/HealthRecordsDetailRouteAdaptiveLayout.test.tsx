@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
@@ -15,10 +16,6 @@ import type { HealthObservationPageLoader } from '@orot/storage';
 import { expectHealthRecordPageInsideNativeRegion } from '../testSupport/healthRecordsDuoLayoutAssertions';
 
 mockMeasureInWindow();
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

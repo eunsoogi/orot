@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import '../testSupport/activeSettingsSyncProtection';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
@@ -40,9 +41,7 @@ mockMeasureInWindow(function (
   const bounds = hostBounds.get(this.props.testID ?? '');
   if (bounds) callback(bounds.x, 0, bounds.width, 600);
 });
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
+
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({

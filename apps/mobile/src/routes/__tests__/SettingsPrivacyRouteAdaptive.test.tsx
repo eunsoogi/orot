@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
@@ -20,10 +21,6 @@ import { SettingsPrivacyRoute } from '../SettingsPrivacyRoute';
 jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

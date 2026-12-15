@@ -1,13 +1,10 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { act, screen } from '@testing-library/react-native';
 import {
   columnsAxis,
   renderMedicalRoute,
   setWindowSize,
 } from '../testSupport/MedicalAppointmentClassificationLayoutTestSupport';
-
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
-);
 
 test.each([
   { layout: 'compact', width: 390, fontScale: 1, direction: 'column' },
