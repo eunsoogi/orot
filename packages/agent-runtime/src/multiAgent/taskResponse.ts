@@ -16,6 +16,7 @@ import { planScopedFollowupRead } from './scopedFollowupRead';
 import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
+import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudget';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
@@ -28,7 +29,10 @@ export async function consumeTaskModelResponse<TResult>(
   revised: boolean,
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
-  if (context.options.task.stagedNativeAnalysis) {
+  if (
+    context.options.task.stagedNativeAnalysis ||
+    shouldStageOverflowingNativeRevision(context, state, request, input, revised)
+  ) {
     const result = await runStagedNativeAnalysis(context, state, request, input);
     if ('state' in result) return result.state ?? completeState();
     const consumed = await consumeInitialOutcome(

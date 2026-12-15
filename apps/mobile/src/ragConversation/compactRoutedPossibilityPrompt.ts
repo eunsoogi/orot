@@ -123,6 +123,9 @@ export function withRoutedPossibilityAnalysisTask<T>(
       ? { portableResearchPlanner: true as const }
       : {}),
     ...(staged ? { stagedNativeAnalysis: true as const } : {}),
+    ...(version === routedPortableResearchVersion
+      ? { stageNativeRevisionOnBudgetOverflow: true as const }
+      : {}),
     ...(narrow && (ownsHealth || ownsDocument)
       ? {
           closedPortableResultInstructions(request: TaskResponderInput) {
