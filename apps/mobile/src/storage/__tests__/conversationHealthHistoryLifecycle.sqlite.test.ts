@@ -6,7 +6,7 @@ const { mkdtempSync, rmSync } = require('node:fs') as {
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...paths: string[]): string };
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 
 const input = {

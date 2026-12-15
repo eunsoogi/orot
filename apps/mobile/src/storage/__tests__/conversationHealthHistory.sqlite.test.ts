@@ -5,7 +5,7 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { toolsFor } from '../../aiFeatures/integration/featureServiceExecution';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 import { conversationHistoryIntent } from '../../manualHistory/conversationHistoryIntent';
 

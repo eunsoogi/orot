@@ -3,7 +3,7 @@ import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test.each(['summary', 'source', 'revision', 'correction'] as const)(
   'changing the %s removes the conversation that depends on the summary',

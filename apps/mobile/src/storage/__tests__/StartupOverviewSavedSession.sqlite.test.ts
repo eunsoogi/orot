@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { readDuringStartupWriter } from '../__fixtures__/readDuringStartupWriter';
-import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
+import { readDuringStartupWriter } from '../testSupport/readDuringStartupWriter';
+import { seedInterruptedStartupConversation } from '../testSupport/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import {
   getGenericPassword,

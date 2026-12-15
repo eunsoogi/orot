@@ -1,6 +1,6 @@
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 declare const require: (name: string) => unknown;
 const { mkdtempSync, rmSync } = require('node:fs') as {

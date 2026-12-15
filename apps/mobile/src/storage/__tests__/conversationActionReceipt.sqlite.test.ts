@@ -1,6 +1,6 @@
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { recoverConversationHealthHistory } from '../recoverConversationHealthHistory';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 
 const input = {

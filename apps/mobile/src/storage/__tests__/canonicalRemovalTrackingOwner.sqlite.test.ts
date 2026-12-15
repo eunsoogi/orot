@@ -1,8 +1,8 @@
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
-import { freshSecureDatabaseOpenFixture } from '../__fixtures__/secureDatabaseOpenFixture';
-import { oldQuestion } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { freshSecureDatabaseOpenFixture } from '../testSupport/secureDatabaseOpenFixture';
+import { oldQuestion } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 // The fixture loads storage in a fresh module registry; keep that instance.
 let mockLog: typeof import('../visitQuestionRemovalLog');

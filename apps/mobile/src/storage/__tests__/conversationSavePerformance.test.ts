@@ -2,9 +2,9 @@ import { withMigratedConnection } from '../../../test-support/withMigratedDataba
 import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationTurnRetention } from '../../ragConversation/conversationTurnRetention';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
