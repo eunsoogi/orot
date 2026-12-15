@@ -167,4 +167,15 @@ test('the spoken detail title names the year only for another year', () => {
   expect(mealDetailTitleLabel(lastNight, '2026-01-01')).toMatch(
     /^식사, 2025년 12월 31일 \S+ 11:30$/,
   );
+  // 16:00 UTC on 31 Dec is already 1 January in Seoul: its year is the new one.
+  const newYear = {
+    occurredAt: '2025-12-31T16:00:00.000Z',
+    utcOffsetMinutes: 540,
+  };
+  expect(mealDetailTitleLabel(newYear, '2026-01-01')).toMatch(
+    /^식사, 1월 1일 \S+ 1:00$/,
+  );
+  expect(mealDetailTitleLabel(newYear, '2025-12-31')).toMatch(
+    /^식사, 2026년 1월 1일 \S+ 1:00$/,
+  );
 });
