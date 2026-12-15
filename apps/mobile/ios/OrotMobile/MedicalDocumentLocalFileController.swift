@@ -10,8 +10,8 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
     private var previousOffsets: [Int] = []
     private var offset = 0
     private var nextOffset: Int?
-    private var previous: UIBarButtonItem?
-    private var next: UIBarButtonItem?
+    private var previousButton: UIBarButtonItem?
+    private var nextButton: UIBarButtonItem?
 
     private var firstAppearance: ((MedicalDocumentLocalFileController) -> Void)?
     var closed: (() -> Void)?
@@ -56,9 +56,9 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         canvas.canPrepare = canPrepare
         canvas.admitPaint = admitPaint
         canvas.keepPaint = keepPaint
-        previous = pageButton("chevron.left", label: "이전 페이지", action: #selector(previousPage))
-        next = pageButton("chevron.right", label: "다음 페이지", action: #selector(nextPage))
-        navigationItem.leftBarButtonItems = [previous, next].compactMap(\.self)
+        previousButton = pageButton("chevron.left", label: "이전 페이지", action: #selector(previousPage))
+        nextButton = pageButton("chevron.right", label: "다음 페이지", action: #selector(nextPage))
+        navigationItem.leftBarButtonItems = [previousButton, nextButton].compactMap(\.self)
         scroll.minimumZoomScale = 1
         scroll.maximumZoomScale = pdf == nil ? 1 : 4
         scroll.delegate = self
@@ -132,17 +132,17 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         if let pdf {
             canvas.page = pdf.page(at: page)
             canvas.pageLabel = "페이지 \(page) / \(pdf.numberOfPages)"
-            previous?.isEnabled = page > 1
-            next?.isEnabled = page < pdf.numberOfPages
+            previousButton?.isEnabled = page > 1
+            nextButton?.isEnabled = page < pdf.numberOfPages
             navigationItem.title = "\(page) / \(pdf.numberOfPages)"
         } else if let text {
             nextOffset = nil
-            next?.isEnabled = false
-            previous?.isEnabled = !previousOffsets.isEmpty
+            nextButton?.isEnabled = false
+            previousButton?.isEnabled = !previousOffsets.isEmpty
             canvas.text = (text, offset, { [weak self] consumed in
                 guard let self, consumed > offset else { return }
                 nextOffset = consumed < text.length ? consumed : nil
-                next?.isEnabled = nextOffset != nil
+                nextButton?.isEnabled = nextOffset != nil
             })
         }
         canvas.invalidatePage()
