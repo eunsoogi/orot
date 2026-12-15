@@ -25,7 +25,8 @@ const compactPublicSummaryPrompt = [
 /** Guidance for plain bounded public sections lives in the task prompt; the
  * JSON Schema still carries every field, exact ID enum and source separation. */
 function concisePublicSectionSchema(schema: JsonObject): JsonObject {
-  const { description: _description, ...rest } = schema;
+  const rest = { ...schema };
+  delete rest.description;
   const children = (value: unknown): value is JsonObject => isObject(value);
   return {
     ...rest,

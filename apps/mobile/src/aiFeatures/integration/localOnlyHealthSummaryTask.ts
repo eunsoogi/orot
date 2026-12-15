@@ -19,6 +19,10 @@ import type {
 } from '@orot/agent-runtime';
 import { createScopedSummaryDocumentCoverageWitness } from './scopedSummaryDocumentCoverageWitness';
 import type { JsonObject } from '@orot/model-runtime';
+import {
+  compactScopedMedicationSchema,
+  scopedMedicationSelector,
+} from './healthSummaryScopedMedication';
 import { canProveSummarySymptomCoverage } from '../../diseaseHypotheses/summaryCoverageNotes';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -52,6 +56,7 @@ export function localOnlyHealthSummaryTask(
   context?: {
     readonly contextWindowTokens?: number;
     readonly nativeContextAdmission?: true;
+    readonly privacyBoundary?: 'on-device' | 'selected-context-remote';
     readonly ownsDocument?: (item: EvidenceItem) => boolean;
   },
 ) {
@@ -68,6 +73,10 @@ export function localOnlyHealthSummaryTask(
   const owns = (item: EvidenceItem) =>
     Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
     context?.ownsDocument?.(item) === true;
+  const medicationSelector = (input: TaskResponderInput) =>
+    legacy && useScopedPhases && context?.privacyBoundary === 'on-device'
+      ? scopedMedicationSelector(input, owns)
+      : undefined;
   return withSummaryHealthPromptWitness(
     {
       ...original,
@@ -97,11 +106,16 @@ export function localOnlyHealthSummaryTask(
               owns,
               input.request === t('conversationIntent.healthSummary'),
               documentCoverage.allows(input),
+              medicationSelector(input)?.evidenceId,
             )
           : prepared;
       },
       createResultSchema(input: TaskResponderInput) {
-        const schema = original.createResultSchema(input);
+        const originalSchema = original.createResultSchema(input);
+        const medication = medicationSelector(input);
+        const schema = medication
+          ? compactScopedMedicationSchema(originalSchema, medication.evidenceId)
+          : originalSchema;
         if (canProveSummarySymptomCoverage(input.evidence.items)) return schema;
         // The service only offers notes its evidence validator can prove,
         // regardless of which transport encodes the response schema.

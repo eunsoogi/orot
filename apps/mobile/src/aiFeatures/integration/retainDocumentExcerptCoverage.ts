@@ -4,6 +4,19 @@ import type { ConversationArtifactSource } from '../../conversationTools/convers
 import type { AdmittedDocumentExcerpt } from '../../generatedReports/documentExcerptCoverage';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import { RetainedSourceInvalidError } from './retainedSourceError';
+import type { EvidenceReference } from '@orot/agent-runtime';
+import type { RagConversationOutcome } from '../../ragConversation/service';
+
+export type ConversationRetentionBridge = {
+  readonly documentRangeRecovery?: ReturnType<
+    typeof createDocumentExcerptRun
+  >['recovery'];
+  onValidatedEvidence(value: readonly EvidenceReference[]): void;
+  finish(outcome: RagConversationOutcome): Promise<{
+    readonly outcome: RagConversationOutcome;
+    readonly retained: boolean;
+  }>;
+};
 
 /** Add only the receipt belonging to the exact original source captured by
  * the existing validated answer writer; don't turn a window into a new ID. */

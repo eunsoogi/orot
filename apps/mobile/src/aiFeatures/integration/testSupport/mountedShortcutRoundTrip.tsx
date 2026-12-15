@@ -99,9 +99,9 @@ export async function createMountedShortcutRoundTrip(
           ownership: route.ownership,
           services,
           store: owner,
-          onOpenSource: (reference, owner) => {
-            if (owner)
-              options.onOpenArchivedSource?.(services, reference, owner);
+          onOpenSource: (reference, sourceOwner) => {
+            if (sourceOwner)
+              options.onOpenArchivedSource?.(services, reference, sourceOwner);
           },
         }).possibility ?? null
       );

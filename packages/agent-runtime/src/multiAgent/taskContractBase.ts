@@ -9,6 +9,8 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly portableResearchPlanner?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
+  /** Let an overflowing local 4K first required read use the same staged plan. */
+  readonly stageNativeInitialReadOnBudgetOverflow?: true;
   /** Closed task wire already presents each exact citation ID beside its source.
    * Returning undefined retains the normal full schema and citation list. */
   closedPortableResultInstructions?(input: TaskResponderInput): string | undefined;

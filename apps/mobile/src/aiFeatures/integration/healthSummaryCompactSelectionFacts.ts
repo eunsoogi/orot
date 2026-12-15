@@ -1,8 +1,8 @@
+import { medicationSelectionGuide } from './healthSummaryScopedMedication';
 import { computedSummaryLimitations } from '../../diseaseHypotheses/computedSummaryLimitations';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { compactSummaryMedicationPromptRows } from './healthSummaryMedicationPresentation';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
-
 const prefix = 'health_context: ';
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -24,8 +24,6 @@ function pick(
       .map(key => [key, item[key]]),
   );
 }
-
-// Column order is app-owned. A null optional entry is unavailable, never zero.
 const quantityFields =
   'concept unit sensorSeries semantics recordedDays sampleCount missingCalendarDays activityContext meanOfRecordedDailyMeans meanRecordedDailySampleSum minimumSample maximumSample latest comparison'.split(
     ' ',
@@ -40,7 +38,6 @@ function columnValues(
 ) {
   return fields.map(key => source[key] ?? null);
 }
-
 /** Retain all numeric choices, dates, and source-role fields actually used by
  * the app-owned Summary selectors. Full records remain on their original
  * evidence references and continue through the existing source validator. */
@@ -106,6 +103,7 @@ export function compactOwnedSummaryFacts(
   owns: (item: TaskResponderInput['evidence']['items'][number]) => boolean,
   deferMedicationNames = false,
   hasWitnessedSiblingDocumentPage = false,
+  medicationSelectorId?: string,
 ): readonly LanguageModelMessage[] {
   if (
     !object(schema.properties) ||
@@ -159,7 +157,7 @@ export function compactOwnedSummaryFacts(
         const i = values.findIndex(entry => JSON.stringify(entry) === key);
         return i === -1 ? values.push(value) - 1 : i;
       };
-      let scopedProjection = false;
+      let medicationGuide: string | undefined;
       const records = body.records.map(record => {
         if (
           !object(record) ||
@@ -192,18 +190,23 @@ export function compactOwnedSummaryFacts(
         )
           return record;
         const perTopic = scopedTopic && source.topic === 'measurements';
-        if (scopedTopic) scopedProjection = true;
         projectedIds.add(record.evidenceId);
         const { effectiveTime, ...row } = record;
         delete row.sourceKind;
+        const projected = compactProjectedFacts(
+          source,
+          scopedTopic && deferMedicationNames,
+        );
+        medicationGuide = medicationSelectionGuide(
+          medicationSelectorId,
+          record.evidenceId,
+          projected,
+        );
         return {
           ...row,
           ...(effectiveTime == null ? {} : { effectiveTime }),
           content: {
-            ...compactProjectedFacts(
-              source,
-              scopedTopic && deferMedicationNames,
-            ),
+            ...projected,
             periodIndex: index(periods, source.period),
             limitationIndexes: (perTopic
               ? computedSummaryLimitations(source)
@@ -227,17 +230,15 @@ export function compactOwnedSummaryFacts(
         {
           ...message,
           content: JSON.stringify({
-            ...(scopedProjection &&
-            compactRecordOnlyPlan &&
-            coverage !== undefined
+            ...(scopedTopic && compactRecordOnlyPlan && coverage !== undefined
               ? factsBody
               : body),
             records,
             periods,
             limitations,
-            quantityFields,
-            comparisonFields,
+            ...(medicationGuide ? {} : { quantityFields, comparisonFields }),
             recordIndexes:
+              medicationGuide ??
               'Compact rows are personal records. Use listed columns (medications: medicationFields) and original row order. Null is unknown. Period/limit indexes are zero-based.',
           }),
         },

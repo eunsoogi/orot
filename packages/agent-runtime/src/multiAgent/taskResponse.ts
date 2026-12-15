@@ -16,6 +16,7 @@ import { planScopedFollowupRead } from './scopedFollowupRead';
 import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
+import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
 import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudget';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
@@ -31,6 +32,7 @@ export async function consumeTaskModelResponse<TResult>(
   context.responseCorrectionInstruction = undefined;
   if (
     context.options.task.stagedNativeAnalysis ||
+    shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
     shouldStageOverflowingNativeRevision(context, state, request, input, revised)
   ) {
     const result = await runStagedNativeAnalysis(context, state, request, input);

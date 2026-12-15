@@ -1,6 +1,5 @@
 import {
   fitsAnalysisContext,
-  type EvidenceItem,
   type EvidenceReference,
   type EvidenceSearchTool,
   type TaskResponderContract,

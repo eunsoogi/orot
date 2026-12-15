@@ -13,7 +13,10 @@ import type {
   RagConversationOutcome,
 } from '../../ragConversation/service';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { createDocumentExcerptRun } from './retainDocumentExcerptCoverage';
+import {
+  createDocumentExcerptRun,
+  type ConversationRetentionBridge,
+} from './retainDocumentExcerptCoverage';
 import { captureConversationSources } from './captureConversationSources';
 import { stableJson } from './evidenceUtils';
 import { RetainedSourceInvalidError } from './retainedSourceError';
@@ -32,7 +35,7 @@ export function createConversationRetentionBridge(input: {
   readonly priorUserReports?: readonly string[];
   readonly priorDialogueOmitted?: true;
   readonly signal: AbortSignal;
-}) {
+}): ConversationRetentionBridge {
   let references: readonly EvidenceReference[] | undefined;
   const documentExcerpt = createDocumentExcerptRun(input.registry);
   return {
@@ -40,10 +43,7 @@ export function createConversationRetentionBridge(input: {
     onValidatedEvidence(value: readonly EvidenceReference[]) {
       references = value;
     },
-    async finish(outcome: RagConversationOutcome): Promise<{
-      readonly outcome: RagConversationOutcome;
-      readonly retained: boolean;
-    }> {
+    async finish(outcome) {
       if (
         outcome.status === 'answer' &&
         (outcome.committedAnswerMemory || outcome.alreadySavedAnswerMemory)

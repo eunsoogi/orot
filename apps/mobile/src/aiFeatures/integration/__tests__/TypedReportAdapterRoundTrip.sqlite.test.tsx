@@ -14,6 +14,7 @@ import {
   requestEvidence,
   selectedSummaryFixtureReply,
 } from '../testSupport/healthSummarySelectionReply';
+import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
@@ -73,12 +74,14 @@ test.each(
   '%s %s %s renders and commits the same template',
   async (adapter, method, intent, prompt, title, shortcut) => {
     jest.clearAllMocks();
+    const possibility = syntheticPossibilityReportWorkflow();
     let final = 0;
     let opening = 0;
     const transport = stockConversationTemplateTransport(
       adapter,
       () => intent,
       request => {
+        if (intent === 'possibilities') return possibility.workflow(request);
         const { messages, tools } = request;
         if (
           adapter === 'apple' &&
@@ -210,7 +213,7 @@ test.each(
         expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       else expect(await screen.findByText(title)).toBeVisible();
       expect(transport.proposals).toEqual(method === 'typed' ? [prompt] : []);
-      expect(final).toBe(1);
+      expect(intent === 'possibilities' ? possibility.finals() : final).toBe(1);
       const storage = feature.storage();
       const completions = await storage.listCompletionIdentities();
       expect(completions).toHaveLength(1);

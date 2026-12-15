@@ -34,11 +34,33 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
   const model = syntheticPossibilityFollowUpModel();
   let replaceFinal = true;
   let returnedPlain = 0;
+  const wires: string[][] = [[], [], []];
+  let tap = 0;
   const transport = stockConversationTemplateTransport(
     'apple',
     () => 'ordinary',
     request => {
       const result = model.workflow(request);
+      const first = request.messages[0];
+      const stage =
+        first?.role === 'system' &&
+        typeof first.content === 'string' &&
+        first.content.startsWith('Pick one available read')
+          ? 'scout'
+          : result.structuredOutput
+            ? 'final'
+            : result.toolCalls.length
+              ? 'read'
+              : result.text === 'ALLOW'
+                ? 'opening-review'
+                : 'opening';
+      const historicalBody = request.messages.some(
+        message =>
+          message.role !== 'tool' &&
+          typeof message.content === 'string' &&
+          message.content.includes(answer.observations),
+      );
+      wires[tap - 1]?.push(stage + (historicalBody ? ':prior-body' : ''));
       if (!replaceFinal || !result.structuredOutput) return result;
       returnedPlain++;
       const response: JsonObject = {
@@ -53,13 +75,43 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
       };
     },
   );
-  const runner = jest.fn(runRagConversationTurn);
+  const attempts: string[][] = [];
+  const runner = jest.fn(
+    async (
+      ...[options, invocation]: Parameters<typeof runRagConversationTurn>
+    ) => {
+      const stages: string[] = [];
+      attempts.push(stages);
+      stages.push(
+        options.continuation ? 'fresh-continuation-enabled' : 'no-continuation',
+      );
+      stages.push(
+        'verified-prior-count:' + (options.validatedPriorTurns?.length ?? 0),
+      );
+      const result = await runRagConversationTurn(
+        {
+          ...options,
+          workflow: {
+            ...options.workflow,
+            onModelStage(stage, event) {
+              stages.push(stage + ':' + event);
+              return options.workflow.onModelStage?.(stage, event);
+            },
+          },
+        },
+        invocation,
+      );
+      stages.push(result.status === 'failure' ? result.kind : result.status);
+      return result;
+    },
+  );
   const feature = await mountPossibilityFollowUpFeature(runner);
   const create = 'overview-create-possibility';
   const widget = () =>
     within(screen.getByTestId('overview-possibility-artifact'));
   const press = async () => {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    tap++;
     await fireEvent.press(screen.getByTestId(create));
   };
   try {
@@ -94,7 +146,13 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
     expect(model.finals()).toBe(2);
     replaceFinal = true;
     await press();
-    await waitFor(() => expect(returnedPlain).toBe(2));
+    await waitFor(() =>
+      expect({ returnedPlain, attempts, wires }).toEqual({
+        returnedPlain: 2,
+        attempts: expect.any(Array),
+        wires: expect.any(Array),
+      }),
+    );
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     expect(await widget().findByText(answer.observations)).toBeVisible();
     expect(await feature.storage().listCompletionIdentities()).toEqual([

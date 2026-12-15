@@ -60,6 +60,9 @@ export async function runHealthSummaryGeneration(
   };
   const marks: Record<string, number> = {};
   const model: { start: number; end: number; final: boolean }[] = [];
+  const requestStages: (
+    'lookup' | 'readiness' | 'source-selector' | 'other'
+  )[] = [];
   try {
     await runMigrations(database);
     records = createRecordRepository(database);
@@ -108,19 +111,21 @@ export async function runHealthSummaryGeneration(
       const done = request.messages.filter(item => item.role === 'tool').length;
       let response: LanguageModelResponse;
       let finalAttempt = false;
-      if (request.tools?.length && done < script.length)
+      if (request.tools?.length && done < script.length) {
+        requestStages.push('lookup');
         response = {
           text: '',
           toolCalls: [{ id: `call-${done}`, ...script[done]! }],
           finishReason: 'tool_calls',
         };
-      else if (
+      } else if (
         request.messages[0]?.role === 'system' &&
         typeof request.messages[0].content === 'string' &&
         request.messages[0].content.startsWith(
           'Decide if the supplied evidence supports a bounded answer',
         )
       ) {
+        requestStages.push('readiness');
         response = {
           text: '{"decision":"ready_to_finalize"}',
           toolCalls: [],
@@ -137,6 +142,17 @@ export async function runHealthSummaryGeneration(
                 undefined,
             )!
           : schema;
+        const value = (result.properties as JsonObject | undefined)?.value as
+          JsonObject | undefined;
+        const selector = (value?.properties as JsonObject | undefined)
+          ?.recordSummaries as JsonObject | undefined;
+        requestStages.push(
+          !request.tools?.length &&
+            selector &&
+            Object.keys(selector.properties ?? {}).length === 1
+            ? 'source-selector'
+            : 'other',
+        );
         const reply = input.reply(result, allowedCitations(request));
         if (input.retireDocumentBeforeReply)
           if (!(await records!.delete('source_record', document.id)))
@@ -152,8 +168,10 @@ export async function runHealthSummaryGeneration(
           toolCalls: [],
           finishReason: 'complete',
         };
-      } else
+      } else {
+        requestStages.push('other');
         response = { text: 'ALLOW', toolCalls: [], finishReason: 'complete' };
+      }
       model.push({
         start,
         end: fixtureNow(),
@@ -220,6 +238,7 @@ export async function runHealthSummaryGeneration(
       deniedRestore,
       diagnostics,
       modelCalls: model.length,
+      requestStages,
       stages: healthSummaryGenerationStageTimes(marks, model),
     };
   } finally {

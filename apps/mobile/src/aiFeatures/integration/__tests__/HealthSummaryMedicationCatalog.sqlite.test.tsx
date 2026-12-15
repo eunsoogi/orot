@@ -60,7 +60,13 @@ test('new mounted Summary omits routine medication prose and preserves exact evi
   });
   if ('failure' in run.outcome)
     throw new Error(JSON.stringify([run.outcome.failure, run.diagnostics]));
-  expect(run.modelCalls).toBe(2);
+  expect(run.requestStages).toEqual([
+    'lookup',
+    'readiness',
+    'source-selector',
+    'source-selector',
+    'source-selector',
+  ]);
   const result = run.outcome.result;
   const body = result.analysis.hypotheses
     .map(section => section.summary)
@@ -182,7 +188,9 @@ test('a long catalog cannot block observed doses, other topics, or a saved sourc
     },
   });
   if ('failure' in run.outcome)
-    throw new Error(JSON.stringify(run.outcome.failure));
+    throw new Error(
+      JSON.stringify([run.outcome.failure, run.diagnostics, run.requestStages]),
+    );
   const { result } = run.outcome;
   const retained = run.reopened!;
   expect(

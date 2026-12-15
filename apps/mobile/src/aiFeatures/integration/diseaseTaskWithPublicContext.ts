@@ -40,6 +40,7 @@ export const diseaseTaskWithPublicContext = {
 /** Use the same task, tools and validators; only fresh bounded Disease copy is shorter. */
 const compactDiseaseTaskWithPublicContext = {
   ...diseaseTaskWithPublicContext,
+  stageNativeInitialReadOnBudgetOverflow: true as const,
   // Only a completed local tool receipt may switch an oversized revision to
   // the shared bounded read/response stages. The first tool is unchanged.
   stageNativeRevisionOnBudgetOverflow: true as const,

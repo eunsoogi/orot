@@ -1,7 +1,7 @@
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
-import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
+import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   providerSuccess,
@@ -32,6 +32,15 @@ test.each(['local', 'pcc-denied'] as const)(
       providerSuccess(fixture.workflow(request)),
     );
     const pcc = scenario === 'pcc-denied';
+    const remoteTransport = pcc
+      ? stockConversationTemplateTransport(
+          'pcc',
+          () => 'ordinary',
+          () => {
+            throw new Error('The denied PCC request reached the model.');
+          },
+        )
+      : undefined;
     const validRequests: ReturnType<typeof serializeAppleRequest>[] = [];
     const complete = async (request: LanguageModelRequest) => {
       validRequests.push(serializeAppleRequest(request));
@@ -48,7 +57,7 @@ test.each(['local', 'pcc-denied'] as const)(
         },
         cancel: jest.fn(),
       },
-      pcc ? 'private-cloud-compute' : 'on-device',
+      'on-device',
     );
     const consent = {
       authorize: jest.fn(async () => 'renewal_required' as const),
@@ -65,19 +74,17 @@ test.each(['local', 'pcc-denied'] as const)(
         });
       const selection = {
         providerId: provider.id,
-        modelId: pcc ? APPLE_PCC_MODEL_ID : apple.modelId,
+        modelId: apple.modelId,
       };
       const dependencies = {
-        selectedAi: {
-          selectionStore: selectionStore(selection),
-          loadAppleOption: async () => ({ ...apple, provider }),
-          loadPccOption: async () => ({
-            ...apple,
-            provider,
-            modelId: APPLE_PCC_MODEL_ID,
-            privacyBoundary: 'selected-context-remote' as const,
-          }),
-        },
+        ...(pcc
+          ? {}
+          : {
+              selectedAi: {
+                selectionStore: selectionStore(selection),
+                loadAppleOption: async () => ({ ...apple, provider }),
+              },
+            }),
         loadLocalData: async () => ({
           ...localData([]).data,
           readHealthContext: createHealthContextReader(database),
@@ -105,6 +112,7 @@ test.each(['local', 'pcc-denied'] as const)(
           ),
         ).toBeVisible();
         expect(consent.authorize).toHaveBeenCalled();
+        expect(remoteTransport?.calls()).toBe(0);
         expect(validRequests).toEqual([]);
         expect(await feature.storage().listCompletionIdentities()).toEqual([]);
         return;
@@ -133,6 +141,7 @@ test.each(['local', 'pcc-denied'] as const)(
       expect(generate).toHaveBeenCalledTimes(attempts);
     } finally {
       await feature.close();
+      jest.restoreAllMocks();
     }
   },
 );
