@@ -21,6 +21,8 @@ export const reviewedScreenObservers = {
     'scene scene scene scene scene scene scene',
   'ios/OrotMobile/SelectedEncounterPageModule.swift': 'lock scene',
   'src/ragConversation/conversationStoredPhotos.ts': 'lock',
+  // Cancel unfinished photo analysis on lost access. Keep previously displayed results.
+  'src/healthEvidence/conversationPhotoAnalysis.ts': 'lock',
   // Manage workout change delivery, never visibility of confirmed rates.
   'ios/OrotMobile/HealthKitWorkoutChangeObservation.swift': 'lock scene',
   'src/healthkit/foregroundWorkoutObservation.ts': 'lock phase',
@@ -132,8 +134,6 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useReplyScroll.ts': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
-  'src/ragConversation/useConversationFileAttachment.ts': 'execution',
-  'src/ragConversation/useConversationRecordingAttachment.ts': 'execution',
   // Authorize memory operations, protect settings, recover only pending reads or writes.
   'src/ragConversation/useWarmDailyReportMemory.ts': 'phase',
   'src/routes/SettingsDailyReportMemorySection.tsx': 'lock phase',
