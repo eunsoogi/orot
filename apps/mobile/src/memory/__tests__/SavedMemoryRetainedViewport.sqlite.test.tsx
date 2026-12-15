@@ -7,18 +7,18 @@ import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { bindSavedMemoryDatabase } from '../savedMemoryReturn';
 
 function captureFrames() {
-  const frames = new Map<number, FrameRequestCallback>();
+  const frames = new Map<number, Parameters<typeof requestAnimationFrame>[0]>();
   let next = 0;
   const raf = jest
-    .spyOn(global, 'requestAnimationFrame')
+    .spyOn(globalThis, 'requestAnimationFrame')
     .mockImplementation(callback => {
       frames.set(++next, callback);
       return next;
     });
   const cancel = jest
-    .spyOn(global, 'cancelAnimationFrame')
+    .spyOn(globalThis, 'cancelAnimationFrame')
     .mockImplementation(frame => {
-      frames.delete(frame);
+      if (typeof frame === 'number') frames.delete(frame);
     });
   const scroll = jest
     .spyOn(ScrollView.prototype, 'scrollTo')
