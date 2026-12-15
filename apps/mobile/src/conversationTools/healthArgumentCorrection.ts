@@ -1,5 +1,6 @@
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
+import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import {
@@ -18,6 +19,7 @@ type Rule =
   | 'days_invalid'
   | 'topics_invalid'
   | 'detail_invalid'
+  | 'numeric_invalid'
   | 'window_scope'
   | 'scope_changed';
 
@@ -44,7 +46,7 @@ function rule(raw: unknown, flat: unknown): Rule {
   if (!object(flat)) return 'period_shape';
   if (
     Object.keys(flat).some(
-      key => !['days', 'window', 'topics', 'detail'].includes(key),
+      key => !['days', 'window', 'topics', 'numeric', 'detail'].includes(key),
     )
   )
     return 'unknown_field';
@@ -71,6 +73,8 @@ function rule(raw: unknown, flat: unknown): Rule {
       !['summary', 'daily', 'weekly'].includes(flat.detail))
   )
     return 'detail_invalid';
+  if (flat.numeric !== undefined && !parseHealthNumericRequests(flat.numeric))
+    return 'numeric_invalid';
   return 'window_scope';
 }
 
@@ -78,10 +82,18 @@ function rule(raw: unknown, flat: unknown): Rule {
  * Keep every identifiable scope boundary. Conflicting or unrecognizable
  * periods cannot be repaired by guessing which part the user intended. */
 export function healthArgumentCorrection(raw: unknown, flat: unknown) {
-  reportReadRejection(rule(raw, flat));
+  const reason = rule(raw, flat);
+  reportReadRejection(reason);
+  const numeric = object(flat)
+    ? parseHealthNumericRequests(flat.numeric)
+    : undefined;
   return (parsed: JsonObject) => {
     const same =
       object(flat) &&
+      reason !== 'unknown_field' &&
+      (flat.numeric === undefined || numeric !== undefined) &&
+      stableJson(parsed.numeric) === stableJson(numeric) &&
+      (flat.topics === undefined || Array.isArray(flat.topics)) &&
       parsed.days === flat.days &&
       stableJson(parsed.window) === stableJson(flat.window) &&
       stableJson(parsed.topics) ===

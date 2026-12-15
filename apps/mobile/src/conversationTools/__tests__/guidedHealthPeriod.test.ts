@@ -49,6 +49,7 @@ test('a single guided period keeps the reader, canonical schema and exact scope'
   expect(Object.keys(guided.nativeToolInputSchema!.properties!)).toEqual([
     'period',
     'topics',
+    'numeric',
     'detail',
   ]);
   const flat = { days: 14, topics: ['sleep'], detail: 'daily' };
@@ -89,6 +90,36 @@ test.each([
   { ...relative, detail: 'other' },
 ])('rejects malformed or conflicting periods and record types %#', args => {
   expect(guided.parseInput(args)).toBeUndefined();
+});
+
+test('correcting a detail cannot add, discard or change a requested comparison or source', () => {
+  const numeric = 'diff:2026-01-01,2026-01-08,2026-01-08,2026-01-15';
+  const select = { ...relative, numeric };
+  const plain = guided.parseInput(relative)!;
+  const parsed = guided.parseInput(select)!;
+  expect(parsed.numeric).toHaveProperty('comparison');
+  const canRepair = (values: Record<string, string>) =>
+    guided.nativeArgumentCorrection!({
+      ...relative,
+      ...values,
+      detail: 'bad',
+    })!;
+  expect(canRepair({ numeric })(parsed)).toBe(true);
+  expect(canRepair({ numeric })(plain)).toBe(false);
+  expect(canRepair({})(parsed)).toBe(false);
+  expect(
+    canRepair({ numeric })(
+      guided.parseInput({
+        ...relative,
+        numeric: numeric.replace('01-15', '01-16'),
+      })!,
+    ),
+  ).toBe(false);
+  expect(canRepair({ numeric: 'invalid' })(plain)).toBe(false);
+  expect(canRepair({ source: 'unavailable' })(plain)).toBe(false);
+  expect(
+    guided.nativeArgumentCorrection!({ topics: null })!(guided.parseInput({})!),
+  ).toBe(false);
 });
 
 test('a repair can change invalid detail but never scope and only emits closed reasons', () => {
