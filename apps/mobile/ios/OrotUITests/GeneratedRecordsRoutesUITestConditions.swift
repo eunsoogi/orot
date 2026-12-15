@@ -59,21 +59,49 @@ enum GeneratedRecordsRoutesUITestConditions {
         for label in ["진료 준비하기", "최근 건강 기록 보기", "건강 질문하기"] {
             XCTAssertFalse(app.buttons[label].exists, app.debugDescription)
         }
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        // Overview is the single Conversation home (#2752); the standalone conversation tab no longer exists.
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
     }
 
+    /// Same contract as SavedHealthSummaryPresentation.sqlite.test.tsx: the title belongs to
+    /// `generated-material-detail`, the section heading and body belong to `generated-report-detail`,
+    /// and the body uses its real section text without `generated-report-paragraph-*` identifiers.
+    /// The native accessibility tree flattens both React views into siblings of their texts, so
+    /// ownership is the measured frame containment of one observation, not XCUI descendant queries.
     private static func assertHealthSummaryText(_ expectedBody: String, in app: XCUIApplication) throws {
         let detail = UITestConditions.element(app, "generated-material-detail")
+        let content = UITestConditions.element(app, "generated-report-detail")
         XCTAssertTrue(UITestConditions.exists(detail), app.debugDescription)
-        let title = detail.staticTexts.matching(NSPredicate(format: "label == %@", "건강 기록 요약")).firstMatch
+        XCTAssertTrue(UITestConditions.exists(content), app.debugDescription)
+        let title = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "generated-material-detail-title", "건강 기록 요약")).firstMatch
+        let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", "합성 건강 요약"))
+        let body = app.staticTexts.matching(NSPredicate(format: "label == %@", expectedBody))
+        for text in [title, heading.firstMatch, body.firstMatch] {
+            XCTAssertTrue(UITestConditions.exists(text), app.debugDescription)
+        }
+        // Read every frame in one pass before any scrolling so the containment comparison is coherent.
+        let detailFrame = detail.frame.insetBy(dx: -0.5, dy: -0.5)
+        let measuredContent = content.frame
+        let contentFrame = measuredContent.insetBy(dx: -0.5, dy: -0.5)
+        let titleFrame = title.frame
+        let sectionFrames = (heading.allElementsBoundByIndex + body.allElementsBoundByIndex).filter(\.exists).map(\.frame)
+        let paragraphs = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "generated-report-paragraph-")).allElementsBoundByIndex
+        let paragraphFrames = paragraphs.filter(\.exists).map(\.frame)
+        XCTAssertFalse(measuredContent.isEmpty, app.debugDescription)
+        XCTAssertTrue(detailFrame.contains(measuredContent), app.debugDescription)
+        XCTAssertTrue(detailFrame.contains(titleFrame), app.debugDescription)
+        XCTAssertFalse(contentFrame.contains(titleFrame), app.debugDescription)
+        XCTAssertFalse(sectionFrames.isEmpty, app.debugDescription)
+        for frame in sectionFrames {
+            XCTAssertFalse(frame.isEmpty, app.debugDescription)
+            XCTAssertTrue(contentFrame.contains(frame), app.debugDescription)
+        }
+        XCTAssertTrue(paragraphFrames.allSatisfy { !detailFrame.intersects($0) }, app.debugDescription)
         try RoutesVisibleContentUITestConditions.prose(title, expected: "건강 기록 요약", in: app)
-        let content = detail.descendants(matching: .any).matching(identifier: "generated-report-detail").firstMatch
-        let heading = content.staticTexts.matching(NSPredicate(format: "label == %@", "합성 건강 요약")).firstMatch
-        try RoutesVisibleContentUITestConditions.prose(heading, expected: "합성 건강 요약", in: app)
-        // Health Summary uses real section text, not generic report paragraph IDs.
-        let body = content.staticTexts.matching(NSPredicate(format: "label == %@", expectedBody)).firstMatch
-        try RoutesVisibleContentUITestConditions.prose(body, expected: expectedBody, in: app)
+        try RoutesVisibleContentUITestConditions.prose(heading.firstMatch, expected: "합성 건강 요약", in: app)
+        try RoutesVisibleContentUITestConditions.prose(body.firstMatch, expected: expectedBody, in: app)
     }
 
     private static func revealOverviewTitle(_ app: XCUIApplication) throws {

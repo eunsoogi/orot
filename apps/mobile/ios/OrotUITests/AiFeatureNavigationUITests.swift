@@ -108,7 +108,9 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                 }
             })
             let suffix = dark ? "dark" : "light"
-            try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+            // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
+            try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
+            XCTAssertFalse(node(app, "navigation-tab-conversation").exists, app.debugDescription)
             try captureAppearance(app, "conversation-empty-\(suffix)")
             try GeneratedRecordsRoutesUITestConditions.inspect(app, suffix: suffix, testCase: self)
             try openSchedule(app)
@@ -208,7 +210,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         // A mounted React scene may still have its detached zero-inset frame during the native push.
         // Capture only after the actual toolbar and the conversation's safe-area frame are installed.
         if name.hasPrefix("conversation-empty-") {
-            _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation")
+            XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
             let scene = node(app, "rag-conversation-screen")
             let attached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 scene.exists && scene.frame.minY > app.frame.minY
