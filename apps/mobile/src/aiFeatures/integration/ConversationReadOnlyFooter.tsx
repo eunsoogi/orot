@@ -1,7 +1,4 @@
 import { Fragment } from 'react';
-import { View } from 'react-native';
-import { ConversationSavedOutputActions } from '../../ragConversation/ConversationHistoryHeader';
-import { styles } from '../../ragConversation/ConversationScreen.styles';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
@@ -11,22 +8,12 @@ import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
 export function ConversationReadOnlyFooter({
   canPaint,
   messages,
-  onOpenSavedAnalysis,
   onOpenSource,
-  ownsConversationPresentation,
-  ownsCurrentSession,
   services,
   taskCards,
-}: Pick<
-  AiFeatureFlowScreenProps,
-  | 'onOpenSavedAnalysis'
-  | 'onOpenSource'
-  | 'ownsConversationPresentation'
-  | 'services'
-> & {
+}: Pick<AiFeatureFlowScreenProps, 'onOpenSource' | 'services'> & {
   readonly canPaint: boolean;
   readonly messages: readonly DisplayMessage[];
-  readonly ownsCurrentSession: () => boolean;
   readonly taskCards: ConversationSession['taskCards'];
 }) {
   return (
@@ -55,19 +42,6 @@ export function ConversationReadOnlyFooter({
             </Fragment>
           );
         })}
-      {canPaint && services.summaryHistory && onOpenSavedAnalysis ? (
-        <View style={styles.header}>
-          <ConversationSavedOutputActions
-            onOpenSavedAnalysis={() => {
-              if (
-                ownsCurrentSession() &&
-                ownsConversationPresentation?.() !== false
-              )
-                onOpenSavedAnalysis();
-            }}
-          />
-        </View>
-      ) : null}
     </>
   );
 }

@@ -58,16 +58,9 @@ enum AppleNativeToolTrace {
         private static func measureContext(
             prompt: String, instructions: String, tools: [any Tool], schema: GenerationSchema?,
         ) async throws -> (capacity: Int, prompt: Int, instructions: Int, tools: Int, schema: Int) {
-            let model = SystemLanguageModel.default
-            let promptTokens = try await model.tokenCount(for: Prompt(prompt))
-            let instructionTokens = try await model.tokenCount(for: Instructions(instructions))
-            let toolTokens = try await model.tokenCount(for: tools)
-            let schemaTokens: Int = if let schema {
-                try await model.tokenCount(for: schema)
-            } else {
-                0
-            }
-            return (model.contextSize, promptTokens, instructionTokens, toolTokens, schemaTokens)
+            try await (SystemLanguageModel.default.contextSize,
+                       AppleNativeTokenCount.prompt(prompt), AppleNativeTokenCount.instructions(instructions),
+                       AppleNativeTokenCount.tools(tools), AppleNativeTokenCount.schema(schema))
         }
 
         /// Admission shares the exact structured/plain SDK formatting used for response.
@@ -155,3 +148,69 @@ enum AppleNativeToolTrace {
         #endif
     }
 }
+
+#if canImport(FoundationModels) && !OROT_HOST_SWIFT_TESTS && !(OROT_TESTS && targetEnvironment(simulator))
+    /// Packing counts and the send-time check share these SDK calls, so the count
+    /// used to choose content equals the count admission computes for the same input.
+    @available(iOS 26.4, macOS 26.4, *)
+    enum AppleNativeTokenCount {
+        private struct CountedTool: Tool {
+            let name: String
+            let description: String
+            let parameters: GenerationSchema
+
+            func call(arguments _: GeneratedContent) async throws -> String {
+                throw AppleNativeToolGeneration.failure("A counted tool is never called.")
+            }
+        }
+
+        static func prompt(_ text: String) async throws -> Int {
+            try await SystemLanguageModel.default.tokenCount(for: Prompt(text))
+        }
+
+        static func instructions(_ text: String) async throws -> Int {
+            try await SystemLanguageModel.default.tokenCount(for: Instructions(text))
+        }
+
+        static func tools(_ tools: [any Tool]) async throws -> Int {
+            try await SystemLanguageModel.default.tokenCount(for: tools)
+        }
+
+        static func schema(_ schema: GenerationSchema?) async throws -> Int {
+            guard let schema else { return 0 }
+            return try await SystemLanguageModel.default.tokenCount(for: schema)
+        }
+
+        /// Pieces come from the JS wire: prompt or instructions text, native tool
+        /// definitions, or a response schema in the shared codec form.
+        static func count(_ pieces: [[String: Any]]) async throws -> [Int] {
+            var counts: [Int] = []
+            for piece in pieces {
+                switch (piece["kind"] as? String, piece["text"] as? String) {
+                case let ("prompt", text?): try await counts.append(prompt(text))
+                case let ("instructions", text?): try await counts.append(instructions(text))
+                case ("tools", nil):
+                    guard let values = piece["value"] as? [[String: Any]] else { throw invalid() }
+                    let counted = try values.map { value -> any Tool in
+                        guard let name = value["name"] as? String, let description = value["description"] as? String,
+                              let parameters = value["parameters"] as? [String: Any] else { throw invalid() }
+                        return try CountedTool(name: name, description: description, parameters: GenerationSchema(
+                            root: AppleFoundationModelsCodec.schema(parameters), dependencies: [],
+                        ))
+                    }
+                    try await counts.append(tools(counted))
+                case ("schema", nil):
+                    guard let value = piece["value"] as? [String: Any] else { throw invalid() }
+                    try await counts.append(schema(GenerationSchema(root: AppleFoundationModelsCodec.schema(value), dependencies: [])))
+                default: throw invalid()
+                }
+                try Task.checkCancellation()
+            }
+            return counts
+        }
+
+        private static func invalid() -> NSError {
+            appleFoundationModelsFailure("INVALID_REQUEST", "Invalid token count piece.", nil)
+        }
+    }
+#endif

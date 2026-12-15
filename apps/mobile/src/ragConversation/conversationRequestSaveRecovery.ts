@@ -124,11 +124,12 @@ export function createConversationRequestSaveRecovery(
         }
       }
     },
-    suspend(id: number) {
+    suspend(id: number, exclude?: Turn) {
       suspended.add(id);
       const turns = pending.get(id) ?? [];
       for (const turn of observed.get(id) ?? []) {
-        if (turn.hasPending() && !turns.includes(turn)) turns.push(turn);
+        if (turn !== exclude && turn.hasPending() && !turns.includes(turn))
+          turns.push(turn);
       }
       if (turns.length) pending.set(id, turns);
       retrying.get(id)?.abort();

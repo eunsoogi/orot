@@ -1,11 +1,9 @@
 import {
   healthPatternPlanById,
-  healthPatternPlanFor,
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
-import { weekdayWeekendGroup } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
 import { supportsSelectedHealthPatternPlan } from '../../aiFeatures/integration/selectedPatternQuantityReader';
 import {
   questionForm,
@@ -72,32 +70,15 @@ export function prepareHealthPatternQuestion(
   return [Object.freeze({ plan, question })];
 }
 
-const minimumQuestions = 3;
-const starterQuestions = (
-  ['steps', 'asleep-duration', 'workout-sessions'] as const
-).flatMap(metric => {
-  const plan = healthPatternPlanFor(
-    metric,
-    metric,
-    'same_civil_day',
-    weekdayWeekendGroup,
-  );
-  return plan && supportsSelectedHealthPatternPlan(plan) ? [plan] : [];
-});
-
-/** Keep verified recommendations first. Starter questions ask about a
- * comparison without asserting that its records exist. They never enter the
- * model's recommendation input or grant access to any data. */
+/** Display only ranked plans attested for the current protected period. A
+ * supported reader alone is not proof that both observed groups exist. */
 export function prepareOverviewHealthPatternQuestions(
   eligible: readonly SuggestedHealthPatternPlan[],
 ) {
-  const preferred = selectHealthPatternQuestions(eligible);
-  const plans =
-    preferred.length >= minimumQuestions
-      ? preferred
-      : selectHealthPatternQuestions([...preferred, ...starterQuestions]).slice(
-          0,
-          minimumQuestions,
-        );
-  return plans.flatMap(prepareHealthPatternQuestion);
+  return selectHealthPatternQuestions(
+    eligible.filter(plan => {
+      const canonical = healthPatternPlanById(plan.id);
+      return !!canonical && supportsSelectedHealthPatternPlan(canonical);
+    }),
+  ).flatMap(prepareHealthPatternQuestion);
 }

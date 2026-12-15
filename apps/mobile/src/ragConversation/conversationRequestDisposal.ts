@@ -13,15 +13,27 @@ export function createConversationRequestDisposal(input: {
   activities: Map<number, ReturnType<typeof createConversationTurnActivity>>;
   snapshots: Map<number, ReturnType<typeof createConversationActivity>>;
   lifetime: ReturnType<typeof createConversationRequestLifetime>;
-  saveRecovery: { suspend: (id: number) => void; dispose: () => void };
+  saveRecovery: {
+    suspend: (
+      id: number,
+      exclude?: Parameters<
+        ReturnType<typeof createConversationRequestLifetime>['stopForOwnedHide']
+      >[1],
+    ) => void;
+    dispose: () => void;
+  };
   update: (id: number, change: Partial<ConversationSession>) => void;
 }) {
   return {
-    abandon(id: number) {
+    abandon(
+      id: number,
+      turn?: Parameters<typeof input.lifetime.stopForOwnedHide>[1],
+    ) {
       input.ordinaryMemory?.discard(id);
       input.steering?.clear(id);
-      input.saveRecovery.suspend(id);
-      input.lifetime.interrupt(id, 'cancelled', true);
+      const exact = Boolean(turn && input.lifetime.stopForOwnedHide(id, turn));
+      input.saveRecovery.suspend(id, exact ? turn : undefined);
+      if (!exact) input.lifetime.interrupt(id, 'cancelled', true);
       input.controllers.get(id)?.abort();
       input.activities.get(id)?.finish('cancelled');
       input.snapshots.get(id)?.settle();
@@ -34,6 +46,7 @@ export function createConversationRequestDisposal(input: {
         artifactContinuation: null,
         requestActivity: null,
       });
+      return exact;
     },
     dispose() {
       input.ordinaryMemory?.dispose();
