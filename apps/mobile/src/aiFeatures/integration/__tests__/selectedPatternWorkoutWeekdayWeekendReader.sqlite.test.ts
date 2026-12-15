@@ -135,8 +135,8 @@ test.each([
             selected.outcome,
           );
           if (
-            comparison.status === 'needs_data' ||
-            comparison.status === 'non_comparable'
+            comparison.status !== 'difference' &&
+            comparison.status !== 'no_meaningful_difference'
           )
             throw Error(comparison.status);
           const perSession =
