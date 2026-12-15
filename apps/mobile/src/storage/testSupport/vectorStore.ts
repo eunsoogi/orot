@@ -1,9 +1,11 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { evidenceChunkToDocument, type EvidenceChunk } from '@orot/rag';
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { SqlCipherVectorStore } from '../sqlCipherVectorStore';
+
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
 
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {
@@ -22,11 +24,11 @@ export const model = {
 
 /** Native SHA-256 is replaced only in tests; SQLite transactions remain real. */
 export function installFingerprint(): void {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: jest.fn(async (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     ),
-  };
+  });
 }
 
 export function chunk(id = 'chunk-a', sourceId = 'source-a'): EvidenceChunk {

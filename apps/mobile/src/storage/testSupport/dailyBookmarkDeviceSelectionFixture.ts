@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
@@ -30,15 +30,14 @@ export async function prepareOwnedDailyBookmarkFixtureSession(
 /** Keep exact persisted owner matching and the real binder; stub only native
  * selection observation and provider resolution (never inference). */
 export function dailyBookmarkDeviceSelectionFixture(storage: Storage) {
-  const old = NativeModules.ConversationExecutionModule;
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     begin: async () => true,
     end() {},
     isActive: async () => true,
     protectedDataAvailable: async () => true,
     addListener() {},
     removeListeners() {},
-  };
+  });
   return {
     options: {
       ...continuousSessionOption(
@@ -57,7 +56,7 @@ export function dailyBookmarkDeviceSelectionFixture(storage: Storage) {
       execution: conversationExecutionNative() ?? undefined,
     },
     restore() {
-      NativeModules.ConversationExecutionModule = old;
+      restoreExecution();
     },
   };
 }

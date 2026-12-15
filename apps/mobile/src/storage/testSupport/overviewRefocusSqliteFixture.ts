@@ -1,7 +1,8 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import { createRecordRepository } from '@orot/storage';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -64,13 +65,13 @@ export async function fixture() {
       closeOwnedPhysical: async () => reader.close(),
     } as unknown as DB;
   });
-  const oldNative = NativeModules.ConversationExecutionModule;
+
   const oldAppState = AppState.currentState;
   AppState.currentState = 'active';
   let available = true;
   let epoch = firstEpoch;
   let pendingGeneration: Promise<void> | undefined;
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     addListener() {},
     removeListeners() {},
     protectedDataAvailable: async () => available,
@@ -78,7 +79,7 @@ export async function fixture() {
       await pendingGeneration;
       return epoch;
     },
-  };
+  });
   let owner: DB | null = db as unknown as DB;
   return {
     queries,
@@ -127,7 +128,7 @@ export async function fixture() {
       owner = null;
     },
     close() {
-      NativeModules.ConversationExecutionModule = oldNative;
+      restoreExecution();
       AppState.currentState = oldAppState;
       writer.close();
       rmSync(path, { recursive: true, force: true });
