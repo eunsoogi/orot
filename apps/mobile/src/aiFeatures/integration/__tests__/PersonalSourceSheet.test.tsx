@@ -142,13 +142,16 @@ test.each([320, 852])(
       animationType: 'slide',
       allowSwipeDismissal: true,
     });
-    expect(screen.queryByText(navigationText.close.label)).toBeNull();
     const close = screen.getByRole('button', {
       name: navigationText.close.accessibilityLabel,
     });
-    expect(
-      screen.getByTestId('conversation-personal-source-close-surface'),
-    ).toHaveProp('layoutMode', 'bottom');
+    const glass = screen.getByTestId(
+      'conversation-personal-source-close-surface',
+    );
+    expect(glass.props).toMatchObject({
+      layoutMode: 'bottom',
+      actions: [{ id: 'page:close-personal-source', systemImageName: 'xmark' }],
+    });
     expect(
       screen.queryByTestId('conversation-personal-source-grabber'),
     ).toBeNull();
