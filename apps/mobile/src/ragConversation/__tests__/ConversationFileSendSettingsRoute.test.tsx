@@ -130,8 +130,7 @@ test.each([
     permissions: settingsPermissionsForFeature(
       'conversation',
       identity.providerId,
-      true,
-      mode !== 'photoOnly',
+      { directPhoto: true, selectedFile: mode !== 'photoOnly' },
     ),
   }));
   const authorize = createSelectedFileSettingsAuthorization({
