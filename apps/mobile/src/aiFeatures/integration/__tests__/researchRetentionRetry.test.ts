@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { localData } from '../featureServiceFixtures';
 import { createPublicWebEvidence } from '../publicWebEvidence';
@@ -7,9 +6,7 @@ import { retainPublicWebResults } from '../researchRetention';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('a failed research write is surfaced and a repeated search can save without duplicating the failed attempt', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const append = jest
       .spyOn(store, 'append')
@@ -38,15 +35,11 @@ test('a failed research write is surfaced and a repeated search can save without
     expect((await store.search('', null, 10)).items).toHaveLength(1);
     expect(append).toHaveBeenCalledTimes(2);
     expect(run.search).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('retry after an uncertain commit reuses the saved snapshot without another provider call', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const realAppend = store.append.bind(store);
     jest.spyOn(store, 'append').mockImplementationOnce(async (...args) => {
@@ -76,15 +69,11 @@ test('retry after an uncertain commit reuses the saved snapshot without another 
     await retained.search(request);
     expect((await store.search('', null, 10)).items).toHaveLength(1);
     expect(run.search).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a deleted result cannot be restored by retrying a lost commit acknowledgement', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const realAppend = store.append.bind(store);
     jest.spyOn(store, 'append').mockImplementationOnce(async (...args) => {
@@ -112,7 +101,5 @@ test('a deleted result cannot be restored by retrying a lost commit acknowledgem
     await store.remove(1);
     await expect(retained.search(request)).rejects.toThrow('removed');
     expect((await store.search('', null, 10)).items).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,13 +1,10 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { retainLiteratureResults } from '../researchLiteratureRetention';
 import { localData } from '../featureServiceFixtures';
 
 test('literature retry after a lost acknowledgement is idempotent without caching the abstract', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createResearchArtifactStorage(db.database);
     const append = storage.append.bind(storage);
     jest.spyOn(storage, 'append').mockImplementationOnce(async (...args) => {
@@ -50,7 +47,5 @@ test('literature retry after a lost acknowledgement is idempotent without cachin
     expect(JSON.stringify(saved)).not.toContain(
       'Unsupported synthetic abstract',
     );
-  } finally {
-    db.close();
-  }
+  });
 });

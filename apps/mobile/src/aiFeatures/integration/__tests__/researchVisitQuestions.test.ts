@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
@@ -11,9 +11,7 @@ import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persis
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 
 test('visit questions discover and save a research parent through the production route', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const research = createResearchArtifactStorage(db.database);
     await research.append(
       [
@@ -124,7 +122,5 @@ test('visit questions discover and save a research parent through the production
     });
     await research.remove(1);
     expect(await records.get('visit_question', questionId)).toBeNull();
-  } finally {
-    db.close();
-  }
+  });
 });

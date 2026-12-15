@@ -1,7 +1,7 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { providerSuccess } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -21,9 +21,7 @@ import {
 test.each(['delete', 'correct'] as const)(
   'free-form research and dependent output follow source %s',
   async action => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const history = createManualHistoryRepository(db.database);
       const entry = await history.create({
         kind: 'note',
@@ -158,8 +156,6 @@ test.each(['delete', 'correct'] as const)(
           )
         ).rows,
       ).toHaveLength(0);
-    } finally {
-      db.close();
-    }
+    });
   },
 );

@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -67,7 +67,7 @@ test('retains and restores a completed uncited free-text answer through the main
   const current = ports();
   const sessions = createConversationSessions(current.options);
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     await sessions.synchronizeModel();
     const id = sessions.getSnapshot().activeId;
     const send = createRagConversationService({

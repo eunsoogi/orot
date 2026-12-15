@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/memoryDatabase';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
@@ -12,7 +12,6 @@ import { possibilityTransportFixture } from '../testSupport/possibilityTransport
 import { localData, memoryTransportFixture } from '../featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
-
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // The native transport emits scripted packets only. JS provider mapping, consent,
@@ -37,7 +36,7 @@ test.each([
     const report = jest.fn();
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
     try {
-      await runMigrations(opened.database);
+      await prepareBorrowedDatabase(opened.database);
       jest
         .mocked(openLocalAgentMemoryDatabase)
         .mockResolvedValue(opened.database);

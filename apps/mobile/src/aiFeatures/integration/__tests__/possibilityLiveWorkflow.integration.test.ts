@@ -1,7 +1,6 @@
 import '../../../../test-support/mocks/memoryDatabase';
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess, providerFailure } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
@@ -13,7 +12,6 @@ import {
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { localData, memoryTransportFixture } from '../featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
-
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 /** Actual live service, graph and SQLite; provider content and local records are synthetic. */
@@ -28,9 +26,7 @@ test.each([
 ] as const)(
   'preserves the live possibility boundary after opening (%s)',
   async mode => {
-    const opened = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(opened.database);
+    await withMigratedDatabase(async opened => {
       jest
         .mocked(openLocalAgentMemoryDatabase)
         .mockResolvedValue(opened.database);
@@ -212,8 +208,6 @@ test.each([
         expect(generate).toHaveBeenCalledTimes(2);
       }
       expect(f.search).toHaveBeenCalledTimes(1);
-    } finally {
-      opened.close();
-    }
+    });
   },
 );

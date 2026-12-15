@@ -1,14 +1,7 @@
-import { runMigrations } from '@orot/storage';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  mkdtempSync,
-  rmSync,
-  join,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { annotatePublicSearchLimit } from '../defaultPublicSearch';
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -18,11 +11,7 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 test.each([490, 500])(
   'preserves a %i-character uncertainty through failed save, retry and database reopen',
   async length => {
-    const directory = mkdtempSync(join(tmpdir(), 'public-search-summary-'));
-    const path = join(directory, 'summary.sqlite');
-    let connection = openSqliteTestDatabase(path);
-    try {
-      await runMigrations(connection.database);
+    await withReopenableDatabase(async connection => {
       const store = createSymptomSummaryStorage(connection.database);
       await store.list();
       const registry = new LocalEvidenceReferenceRegistry();
@@ -85,8 +74,7 @@ test.each([490, 500])(
       await connection.database.execute('DROP TRIGGER test_search_failure');
       const retried = await persistence.history.retrySave!();
       expect(retried?.savedSummary?.status).toBe('saved');
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       const restored = await createSymptomSummaryStorage(
         connection.database,
       ).read('2035-01-01T00:00:00.000Z-search-limit');
@@ -94,9 +82,6 @@ test.each([490, 500])(
       expect(restored?.analysis.hypotheses[0]?.missingData).toContain(
         '공개 웹검색을 사용할 수 없어 검색 결과를 반영하지 못했어요.',
       );
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );

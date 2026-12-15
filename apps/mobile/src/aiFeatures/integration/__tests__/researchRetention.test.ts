@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { localData } from '../featureServiceFixtures';
 import { createPublicWebEvidence } from '../publicWebEvidence';
@@ -14,9 +13,7 @@ import {
 } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('successful research searches retain separate public snapshots without publication abstract text', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const data = Object.assign(localData([]).data, {
       openResearchArtifactStorage: async () => store,
@@ -75,15 +72,11 @@ test('successful research searches retain separate public snapshots without publ
     });
     expect(webResult.generatedText).toContain(publicResponse.text);
     expect(JSON.stringify(webResult)).not.toContain('Public concept');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('denied public search and a cancelled literature request retain nothing', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const data = Object.assign(localData([]).data, {
       openResearchArtifactStorage: async () => store,
@@ -117,15 +110,11 @@ test('denied public search and a cancelled literature request retain nothing', a
       }),
     ).rejects.toThrow();
     expect((await store.search('', null, 10)).items).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('free-form web results remain available but are not retained without their input lineage', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createResearchArtifactStorage(connection.database);
     const data = Object.assign(localData([]).data, {
       openResearchArtifactStorage: async () => store,
@@ -145,7 +134,5 @@ test('free-form web results remain available but are not retained without their 
       'This free-form research result could not be retained without input lineage.',
     );
     expect((await store.search('', null, 10)).items).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

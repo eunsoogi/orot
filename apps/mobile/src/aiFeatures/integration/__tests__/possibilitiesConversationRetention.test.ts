@@ -1,11 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
@@ -20,11 +13,7 @@ import {
 } from '../featureServiceFixtures';
 
 test('retains follow-up lineage and restores the exploration intent from SQLite', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-possibilities-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const data = Object.assign(localData([]).data, {
       openConversationArtifactStorage: async () => storage,
@@ -156,13 +145,9 @@ test('retains follow-up lineage and restores the exploration intent from SQLite'
     ).toHaveLength(21);
     expect(await storage.read(followup!.id)).toBeNull();
     sessions.dispose();
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     const reopened = createConversationArtifactStorage(connection.database);
     expect(await reopened.read(followup!.id)).toBeNull();
     expect((await reopened.list(sessionId)).items).toEqual([]);
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
