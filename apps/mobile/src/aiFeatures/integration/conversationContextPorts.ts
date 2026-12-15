@@ -7,6 +7,7 @@ import type { createConversationArtifactStorage } from '../../storage/conversati
 
 type PromptCheckpointStore = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
+  | 'readEligiblePromptSession'
   | 'readPromptCheckpoint'
   | 'publishPromptCheckpoint'
   | 'discardPromptCheckpoints'
@@ -46,6 +47,18 @@ export function createConversationContextPorts(input: {
       if (read.status === 'absent' || read.status === 'stale')
         await storage.discardPromptCheckpoints(session.id);
       return read;
+    },
+    // The whole session without a checkpoint, used when a tail deletion left
+    // the checkpoint without the latest four turns. A null read means the
+    // request was cancelled or the archive owner retired.
+    async readSession(signal) {
+      const turns = await storage.readEligiblePromptSession(
+        session.id,
+        session.version,
+        signal,
+      );
+      if (turns) return { status: 'absent', turns };
+      return { status: signal.aborted ? 'cancelled' : 'owner_changed' };
     },
     fits: input.fits,
     summarize: input.summarize,

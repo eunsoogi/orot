@@ -188,3 +188,39 @@ test('maps a reused summary and its verbatim tail without the omission notice', 
     fixture.fixture.close();
   }
 });
+
+test('a deleted tail turn makes the next request summarize again with the latest four remaining verbatim', async () => {
+  const fixture = await longSession();
+  try {
+    const summarize = jest.fn(async (input: { turns: readonly unknown[] }) => ({
+      status: 'summary' as const,
+      text: `Synthetic summary of ${input.turns.length}`,
+    }));
+    const ports = portsFor(fixture, 'route-a', summarize);
+    expect(await prepareConversationContext(ports, signal)).toMatchObject({
+      mode: 'compacted',
+    });
+    await fixture.fixture.database.execute(
+      "INSERT INTO conversation_deleted_artifacts VALUES ('turn-19')",
+    );
+    const history = conversationContextHistory(
+      await prepareConversationContext(ports, signal),
+    );
+    // The stored checkpoint covered turn 16; it is summarized again so turn
+    // 16 is sent verbatim among the latest four remaining turns.
+    expect(history).toMatchObject({
+      priorDialogueSummary: 'Synthetic summary of 15',
+      omitted: false,
+      summaryRequests: 1,
+    });
+    expect(history?.historicalDialogueParents.map(p => p.id)).toEqual([
+      'turn-16',
+      'turn-17',
+      'turn-18',
+      'turn-20',
+    ]);
+    expect(summarize).toHaveBeenCalledTimes(2);
+  } finally {
+    fixture.fixture.close();
+  }
+});
