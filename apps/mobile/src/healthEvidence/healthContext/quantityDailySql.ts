@@ -124,10 +124,11 @@ export function healthQuantityDailySql(
       )`;
   // Decide coverage and consume it in the same SQLite statement. Only
   // uncovered dates enter the outer loop that seeks into raw observations.
-  // ?1 is the original calendar, ?2 and ?3 its limits, ?4 the cutoff.
+  // ?1 is the calendar, ?2 and ?3 its limits, ?4 the cutoff. The scalar
+  // catalog check uses ?8 once per statement, including for a warm reader.
   const coverage = reading
     ? `checked_days AS MATERIALIZED (
-        SELECT d.*, m.date AS stored_date FROM days d ${provenDayJoin('?5')}
+        SELECT d.*, m.date AS stored_date FROM days d ${provenDayJoin('?5', '?8')}
           AND (?4 IS NULL OR m.newest_ingested_key <= ?4)
           AND d.date IS NOT ?6 AND d.date IS NOT ?7
       ), missing_days AS MATERIALIZED (

@@ -1,5 +1,6 @@
 import {
   localQueryTimestampKeyExpression,
+  type SqlDatabase,
   type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
@@ -37,26 +38,12 @@ function observationTrigger(
     END`;
 }
 
-const insertGuard = `EXISTS (SELECT 1 FROM main.sqlite_master
-  WHERE type = 'trigger' AND tbl_name = 'health_observations'
-    AND name = 'health_quantity_days_observation_insert')`;
-
-/** A first import has no derived days to invalidate. Keep its INSERT program
- * unchanged until the first fill, then install the guard in the very same
- * transaction as the first marker. A restored catalog missing the guard
- * cannot vouch for any existing markers, even outside this batch. */
-export async function ensureQuantityInsertGuard(tx: SqlTransaction) {
-  const { rows } = await tx.execute(`SELECT 1 WHERE ${insertGuard}`);
-  if (rows.length) return;
-  await tx.execute('DELETE FROM health_quantity_days');
-  await tx.execute(observationTrigger('INSERT', ['NEW']));
-}
-
 /** Derived schema in the existing SQLCipher catalog. One marker per local
  * date, including completed empty days. The marker owns all its groups.
  * A missing or pending marker always leaves the raw reader authoritative. */
-export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
-  await executor.execute(
+function startupStatements() {
+  const statements: string[] = [];
+  statements.push(
     `CREATE TABLE IF NOT EXISTS health_quantity_days (
       date TEXT NOT NULL PRIMARY KEY, time_zone TEXT NOT NULL,
       from_key TEXT NOT NULL, to_key TEXT NOT NULL,
@@ -65,27 +52,27 @@ export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
     )`,
   );
   for (const bound of ['from', 'to'])
-    await executor.execute(
+    statements.push(
       `CREATE INDEX IF NOT EXISTS health_quantity_days_bucket_${bound} ON health_quantity_days (bucket_${bound})`,
     );
   // Do not coerce integer and real aggregates through text or JSON.
-  await executor.execute(
+  statements.push(
     `CREATE TABLE IF NOT EXISTS health_quantity_day_totals (
       date TEXT NOT NULL, concept, unit, sensor, samples, minimum, maximum,
       mean, total, latest, last_at, first_at, newest_ingested_key TEXT NOT NULL
     )`,
   );
-  await executor.execute(
+  statements.push(
     'CREATE INDEX IF NOT EXISTS health_quantity_day_totals_date ON health_quantity_day_totals (date)',
   );
-  await executor.execute(
+  statements.push(
     `CREATE TRIGGER IF NOT EXISTS health_quantity_days_removed AFTER DELETE ON health_quantity_days BEGIN
       DELETE FROM health_quantity_day_totals WHERE date = OLD.date;
     END`,
   );
   // Empty-day markers have no contributor that could fire the interval
   // invalidation. Retire them once when the last observation is removed.
-  await executor.execute(
+  statements.push(
     `CREATE TRIGGER IF NOT EXISTS health_quantity_days_emptied AFTER DELETE ON health_observations
      WHEN NOT EXISTS (SELECT 1 FROM health_observations) BEGIN
        DELETE FROM health_quantity_days;
@@ -102,15 +89,85 @@ export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
       .map(row => `${row}.artifact_kind = 'health_observation'`)
       .join(' OR ');
     const name = event.toLowerCase();
-    if (event !== 'INSERT')
-      await executor.execute(observationTrigger(event, rows));
-    await executor.execute(
+    if (event !== 'INSERT') statements.push(observationTrigger(event, rows));
+    statements.push(
       `CREATE TRIGGER IF NOT EXISTS health_quantity_days_staleness_${name} AFTER ${event} ON transcript_artifact_staleness
        WHEN (${guard}) AND EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
          ${rows.map(row => invalidate(row, true)).join('\n')}
        END`,
     );
   }
+  return statements;
+}
+
+const startup = startupStatements();
+const onInsert = observationTrigger('INSERT', ['NEW']);
+// SQLite strips the optional CREATE clause. Keep the rest of each statement
+// exact, including the invalidation body of a same-name trigger.
+const catalog = [...startup, onInsert].map(statement => {
+  const sql = statement.replace(' IF NOT EXISTS ', ' ');
+  const [, kind, name] = sql.split(' ', 3);
+  return { kind, name: name!, sql };
+});
+const names = JSON.stringify(catalog.map(entry => entry.name));
+export const quantityDayCatalogProbe =
+  'SELECT name, sql FROM main.sqlite_master WHERE name IN (SELECT value FROM json_each(?))';
+export const quantityDayCatalogParameter = JSON.stringify(
+  catalog.map(entry => entry.sql),
+);
+
+/** A fresh import intentionally lacks the INSERT guard. That state is safe
+ * only while neither completion markers nor derived rows exist. Inspect both
+ * before installing anything that might hide an interrupted restore. */
+async function inspectCatalog(tx: SqlExecutor) {
+  const { rows } = await tx.execute(quantityDayCatalogProbe, [names]);
+  if (!rows.length) return 'absent';
+  const current = new Map(rows.map(row => [row.name, row.sql]));
+  const matches = catalog.every(({ name, sql }) => current.get(name) === sql);
+  if (matches) return 'ready';
+  if (
+    current.size === startup.length &&
+    !current.has('health_quantity_days_observation_insert') &&
+    catalog.slice(0, -1).every(({ name, sql }) => current.get(name) === sql)
+  ) {
+    const existing = await tx.execute(
+      'SELECT 1 WHERE EXISTS (SELECT 1 FROM health_quantity_days) OR EXISTS (SELECT 1 FROM health_quantity_day_totals)',
+    );
+    if (!existing.rows.length) return 'empty';
+  }
+  return 'partial';
+}
+
+async function installCatalog(tx: SqlExecutor, filling: boolean) {
+  const state = await inspectCatalog(tx);
+  if (state === 'partial') {
+    // Only the two derived tables and their own guards are disposable. A
+    // missing totals table can leave a dangling DELETE trigger, so do not
+    // rely on that trigger to clear groups or on a marker to find orphans.
+    for (const entry of catalog)
+      if (entry.kind === 'TRIGGER')
+        await tx.execute(`DROP TRIGGER IF EXISTS main.${entry.name}`);
+    await tx.execute('DROP TABLE IF EXISTS main.health_quantity_days');
+    await tx.execute('DROP TABLE IF EXISTS main.health_quantity_day_totals');
+  }
+  if (!filling || state === 'absent' || state === 'partial')
+    for (const sql of startup) await tx.execute(sql);
+  // Never put a per-sample INSERT trigger on the initial import. The guard
+  // and first coverage marker become visible in one batch transaction.
+  if (filling && state !== 'ready') await tx.execute(onInsert);
+}
+
+export function ensureQuantityInsertGuard(tx: SqlTransaction) {
+  return installCatalog(tx, true);
+}
+
+/** Setup normally owns a transaction. A direct database caller must also
+ * roll back retirement and replacement together if any DDL fails. */
+export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
+  const database: Partial<SqlDatabase> = executor;
+  if (database.transaction)
+    return database.transaction(tx => installCatalog(tx, false));
+  await installCatalog(executor, false);
 }
 
 /** Advance when group membership, ordering or stored value semantics change.
@@ -119,9 +176,13 @@ export const quantityAlgorithm = 1;
 
 /** The read and background writer agree on what makes a day reusable.
  * NULL means pending. An empty string represents a proven empty day. */
-export function provenDayJoin(zone: string) {
+export function provenDayJoin(zone: string, definitions: string) {
   return `LEFT JOIN health_quantity_days m ON m.date = d.date
     AND m.time_zone = ${zone} AND m.from_key = d.from_key AND m.to_key = d.to_key
     AND m.algorithm = ${quantityAlgorithm} AND m.engine = sqlite_source_id()
-    AND m.newest_ingested_key IS NOT NULL AND ${insertGuard}`;
+    AND m.newest_ingested_key IS NOT NULL AND (
+      SELECT count(*) FROM main.sqlite_master
+      WHERE name GLOB 'health_quantity_day*'
+        AND sql IN (SELECT value FROM json_each(${definitions}))
+    ) = ${catalog.length}`;
 }

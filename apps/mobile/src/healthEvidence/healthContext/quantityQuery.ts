@@ -1,4 +1,5 @@
 import { healthContextCalendarParameter } from './calendarSql';
+import { quantityDayCatalogParameter } from './quantityDaySchema';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import {
@@ -56,6 +57,7 @@ export async function readHealthQuantityContext(
       mode.timeZone,
       first.partial ? first.date : null,
       last.partial ? last.date : null,
+      quantityDayCatalogParameter,
     );
   }
   const dailyCtes = healthQuantityDailySql(
@@ -70,8 +72,7 @@ export async function readHealthQuantityContext(
     : `substr(d.first_row, instr(d.first_row, '"') + 1)`;
   // The timestamp terminator and hex ID retain binary tie order. The quote
   // sorts before Hex digits so a prefix ID comes before its longer neighbor.
-  const result = await executor.execute(
-    `SELECT * FROM (
+  const sql = `SELECT * FROM (
       WITH ${dailyCtes}, sensor_counts AS (
         SELECT concept, unit, sensor, sum(samples) AS n,
           row_number() OVER (PARTITION BY concept, unit ORDER BY sum(samples) DESC, sensor) AS preference
@@ -91,9 +92,31 @@ export async function readHealthQuantityContext(
         ${firstAt} AS first_at, s.selected_rank
       FROM daily d JOIN selected s USING (concept, unit, sensor)
       ORDER BY s.selected_rank, d.date
-    )`,
-    parameters,
-  );
+    )`;
+  let result;
+  try {
+    result = await executor.execute(sql, parameters);
+  } catch (error) {
+    // A warm connection can outlive a partial restore. SQLite resolves table
+    // names before the catalog predicate runs, so retry only this specific
+    // prepare failure using the original raw query in the same snapshot.
+    if (
+      !stored ||
+      !/\bno such table: (?:main\.)?health_quantity_day(?:s|_totals)\b/iu.test(
+        String(error),
+      )
+    )
+      throw error;
+    return readHealthQuantityContext(
+      executor,
+      days,
+      signal,
+      family,
+      dataAvailableThrough,
+      indexedLatest,
+      calendarTimestampKeys,
+    );
+  }
   if (signal?.aborted) throw new Error('Health context was cancelled.');
   const series = new Map<
     string,

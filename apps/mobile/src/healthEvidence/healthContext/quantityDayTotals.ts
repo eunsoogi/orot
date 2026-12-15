@@ -12,6 +12,7 @@ import {
   dayBucket,
   ensureQuantityInsertGuard,
   provenDayJoin,
+  quantityDayCatalogParameter,
   quantityAlgorithm,
 } from './quantityDaySchema';
 import type { HealthContextDay } from './types';
@@ -27,11 +28,15 @@ export async function missingHealthQuantityDays(
   const { rows } = await executor.execute(
     `SELECT * FROM (WITH days(date, from_key, to_key) AS (${healthContextCalendarSql})
       SELECT d.date FROM days d
-      ${provenDayJoin('?2')}
+      ${provenDayJoin('?2', '?3')}
       WHERE m.date IS NULL AND d.from_key < d.to_key
         AND EXISTS (SELECT 1 FROM health_observations)
         AND CAST(${dayBucket('d.to_key')} AS INTEGER) - CAST(${dayBucket('d.from_key')} AS INTEGER) BETWEEN 0 AND 1)`,
-    [healthContextCalendarParameter(days), timeZone],
+    [
+      healthContextCalendarParameter(days),
+      timeZone,
+      quantityDayCatalogParameter,
+    ],
   );
   const missing = new Set(rows.map(row => row.date));
   return days.filter(day => !day.partial && missing.has(day.date));
