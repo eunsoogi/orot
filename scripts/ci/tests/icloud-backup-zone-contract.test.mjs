@@ -15,7 +15,9 @@ test('Swift-only backup zone contract changes run policy tests', () => {
     ['ICloudBackupRestorer.swift', true],
     ['ICloudBackupRunner.swift', true],
     ['ICloudBackupStore.swift', true],
-    ['AppDelegate.swift', false],
+    // Production Swift now also runs the lifecycle observer audit.
+    ['AppDelegate.swift', true],
+    ['LaunchScreen.storyboard', false],
   ]) {
     const path = app + file;
     const selection = selectChecksForEvent('pull_request', event, () => `M\0${path}\0`);
