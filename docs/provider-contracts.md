@@ -141,9 +141,16 @@ and confirmation flow and asks that folder for the identity. Calendar
 classification still runs through the shared workflow and the LangChain bridge,
 and a test-only structured-output provider classifies without any calendar
 feature change. Stored ids, settings, consent and saved choices do not change.
-The 16 remaining feature files cover selection and accounts (9), encounter
-review (4) and recording and voice (3), and the boundary test pins that count.
-The later stages remain open.
+Stage 5 moves the encounter page and recording paths behind ports in
+`src/providers`: `encounterPages/encounterPageWire.ts` reads the protected
+page wire, `encounterPages/encounterPageRoutes.ts` names the local page
+handoff and the exact selected-model page route, `recording/nativeHandoffFence.ts`
+names the adapters that accept a native handoff fence, and
+`selection/unavailablePrivateCloudComputeVoiceOption.ts` builds the display-only
+Voice option. Local encounter and recording reads use the on-device app-data
+allowlist. Saved data, consent, wording and restored selections do not change.
+The 9 remaining feature files are selection and account resolution, and the
+boundary test pins that count and that reason. The later stages remain open.
 
 ## Conversation and image input
 

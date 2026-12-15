@@ -12,10 +12,6 @@ export type FeatureVendorEntry = readonly [
 
 const selection =
   'Selection or account resolution; moves to the provider layer before the last step.';
-const encounterPages =
-  'Encounter review dispatches vendor page wires and native page bindings directly.';
-const recording =
-  'Recording and voice selection branch on Apple routes and native Apple classes.';
 
 export const featureVendorPending: Readonly<
   Record<string, FeatureVendorEntry>
@@ -44,33 +40,9 @@ export const featureVendorPending: Readonly<
     selection,
     'id:APPLE_PCC_PROVIDER_ID=2 providers/selection/privateCloudCompute#APPLE_PCC_PROVIDER_ID',
   ],
-  'aiFeatures/integration/selectedRecordingConversation.ts': [
-    recording,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
-  'aiFeatures/integration/selectedRecordingProvider.ts': [
-    recording,
-    '@orot/provider-apple#APPLE_PCC_PROVIDER_ID @orot/provider-apple#APPLE_PROVIDER_ID @orot/provider-apple#AppleFoundationModelsProvider id:APPLE_PCC_PROVIDER_ID=2 id:APPLE_PROVIDER_ID=2',
-  ],
   'aiFeatures/integration/warmNativeChatGPTSelection.ts': [
     selection,
     'providers/selection/chatGPTServices#nativeChatGPTSelectionServices',
-  ],
-  'encounterReview/chatGPTPlanPageDispatch.ts': [
-    encounterPages,
-    '@orot/provider-openai#ProtectedEncounterPageWire @orot/provider-openai#protectedEncounterPageWire',
-  ],
-  'encounterReview/localEncounterPageExtraction.ts': [
-    encounterPages,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=3 providers/apple/encounterPageBinding#bindAppleEncounterPage',
-  ],
-  'encounterReview/longEncounterReview.ts': [
-    encounterPages,
-    '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2',
-  ],
-  'encounterReview/remoteLongEncounterAdmission.ts': [
-    encounterPages,
-    '@orot/provider-apple#APPLE_PCC_PROVIDER_ID id:APPLE_PCC_PROVIDER_ID=2',
   ],
   'routes/SettingsProviderRoute.tsx': [
     selection,
@@ -79,9 +51,5 @@ export const featureVendorPending: Readonly<
   'routes/SettingsRouteAccountSummaries.ts': [
     selection,
     'providers/openai#OpenAIAccountSummary providers/selection/chatGPTServices#nativeChatGPTSelectionServices',
-  ],
-  'voiceSettings/VoiceSettingsUnavailablePccOption.tsx': [
-    recording,
-    'providers/apple#applePrivateCloudComputeProvider providers/selection/privateCloudCompute#APPLE_PCC_MODEL_ID',
   ],
 };

@@ -116,12 +116,22 @@ describe('feature code vendor boundary', () => {
 
   it('keeps the migrated steps out of the pending list', () => {
     // Stage 4 moved Calendar Decisions into src/providers/calendarDecisions.
-    // A later step only lowers this count; it never adds a feature folder back.
+    // Stage 5 moved encounter page dispatch and recording and voice selection
+    // behind provider ports. Only selection and account resolution remains.
     const pending = Object.keys(featureVendorPending);
-    expect(pending).toHaveLength(16);
+    expect(pending).toHaveLength(9);
     expect(
-      pending.filter(file => file.startsWith('calendarModelSettings/')),
+      pending.filter(file =>
+        /^(calendarModelSettings|encounterReview|voiceSettings)\//.test(file),
+      ),
     ).toEqual([]);
+    expect(
+      new Set(Object.values(featureVendorPending).map(([reason]) => reason)),
+    ).toEqual(
+      new Set([
+        'Selection or account resolution; moves to the provider layer before the last step.',
+      ]),
+    );
   });
 
   it('explains every remaining entry', () => {
