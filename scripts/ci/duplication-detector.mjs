@@ -1,18 +1,29 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { matchesGlob } from 'node:path';
+import { isTestPair, sourceKind } from './duplication-policy.mjs';
 
-// Use the detector and tokenizer shipped with the pinned jscpd CLI. Importing the
+// Use the token windows and tokenizer shipped with the pinned jscpd CLI. Importing the
 // CLI itself also executes its entry point, including command-line parsing.
 const require = createRequire(import.meta.url);
 const jscpd = createRequire(require.resolve('jscpd'));
-const { Detector, MemoryStore, getModeHandler } = jscpd('@jscpd/core');
+const { getModeHandler } = jscpd('@jscpd/core');
 const { getFormatByFile, tokenize, TokensMap } = jscpd('@jscpd/tokenizer');
 
-export function productFormat(path, config) {
-  const format = getFormatByFile(path, config.formatsExts);
+export function sourceFormat(path, config) {
+  const kind = sourceKind(path);
+  // The support trees also contain JavaScript mocks. Use the same grammar
+  // as their TypeScript consumers without widening the product file set.
+  const format =
+    kind === 'support' && /\.(?:[cm]?js|jsx)$/.test(path)
+      ? path.endsWith('.jsx')
+        ? 'tsx'
+        : 'typescript'
+      : getFormatByFile(path, config.formatsExts);
   if (!config.format.includes(format)) return;
-  if (!config.ignore.some((glob) => matchesGlob(path, glob))) return format;
+  if (config.ignore.some((glob) => matchesGlob(path, glob))) return;
+  if (kind === 'product' && config.productIgnore.some((glob) => matchesGlob(path, glob))) return;
+  return format;
 }
 
 // Validate even files shorter than the detection threshold. jscpd otherwise
@@ -48,111 +59,118 @@ export function sourceBlocks(path, source) {
   return { blocks, problems };
 }
 
-const digest = (value) => createHash('sha256').update(value).digest('hex');
+const digest = (value) => hash('sha256', value);
 
-// jscpd 4 reads the token *after* each hashed window as its end. Supply
-// a sentinel so the last window is visited, then report its real last token.
-// This includes exactly 70 tokens at EOF without accepting 69 or a ninth line.
-function inclusiveMap(id, text, tokens, format, options) {
-  const frames = new TokensMap(id, text, [...tokens, tokens.at(-1)], format, options);
-  let last = options.minTokens - 1;
-  return {
-    getFormat: () => format,
-    next() {
-      const frame = frames.next();
-      if (!frame.done) frame.value.end = tokens[last++];
-      return frame;
-    },
-  };
-}
+// A jscpd window is a candidate. Extend only the start of each alignment,
+// verifying actual token types and values and never counting overlapping
+// regions within one block as two copies.
+function confirmedPair(a, i, b, j, config) {
+  if (i && j && a.values[i - 1] === b.values[j - 1]) return;
+  const limit = Math.min(a.values.length - i, b.values.length - j, a === b ? i - j : Infinity);
+  if (limit < config.minTokens) return;
+  let length = 0;
+  while (length < limit && a.values[i + length] === b.values[j + length]) length++;
+  if (length < config.minTokens) return;
 
-// A repeated token window can point back to an earlier occurrence. jscpd's
-// last stored window is then not the end of the original. Verify the contiguous
-// tokens from its first hit before counting lines or granting an allowance.
-function confirmedPair({ duplicationA: a, duplicationB: b, format }, tokens, sources, config) {
-  const original = sources.get(b.sourceId).findLast(({ offset }) => offset < b.start.line).tokens;
-  const matched = [];
-  for (let index = a.start.position; index <= a.end.position; index++) {
-    const token = tokens[index];
-    const other = original[b.start.position + matched.length];
-    if (token.type !== other?.type || token.value !== other.value) break;
-    matched.push([token.type, token.value]);
-  }
-  if (matched.length < config.minTokens) return;
-
-  const location = ({ sourceId, start }, stream) => ({
-    name: sourceId,
-    start: start.line,
-    end: stream[start.position + matched.length - 1].loc.end.line,
+  const location = (stream, start) => ({
+    name: stream.path,
+    start: stream.starts[start],
+    end: stream.ends[start + length - 1],
   });
-  const firstFile = location(a, tokens);
-  const secondFile = location(b, original);
+  const firstFile = location(a, i);
+  const secondFile = location(b, j);
   const lines = firstFile.end - firstFile.start + 1;
-  if (Math.min(lines, secondFile.end - secondFile.start + 1) < config.minLines) return;
+  const minLines = isTestPair(a.path, b.path) ? config.testMinLines : config.minLines;
+  if (Math.min(lines, secondFile.end - secondFile.start + 1) < minLines) return;
   return {
-    format,
+    format: a.language,
     firstFile,
     secondFile,
+    minLines,
     lines,
-    tokens: matched.length,
-    fingerprint: digest(JSON.stringify(matched)),
+    tokens: length,
+    fingerprint: digest('[' + a.values.slice(i, i + length).join(',') + ']'),
   };
 }
 
-// Process a stable path order so a three-way match has the same first source
-// on Linux and macOS. Separate ignored blocks cannot create a synthetic clone.
-export async function detectDuplicates(files, config) {
+// jscpd's default store remembers only one original per window. An eight-line
+// test seen first could then mask a later product/product or support/test pair.
+// Index every occurrence, retaining just its token identity and physical lines.
+function indexBlock(index, stream, frames, config, duplicates) {
+  let position = 0;
+  const matches = new Map();
+  for (const { id } of frames) {
+    const previous = index.get(id);
+    for (let hit = previous; hit; hit = hit.previous) {
+      const pair = confirmedPair(stream, position, hit.stream, hit.position, config);
+      if (!pair) continue;
+      if (!matches.has(hit.stream)) matches.set(hit.stream, []);
+      matches.get(hit.stream).push({ pair, first: position, second: hit.position });
+    }
+    index.set(id, { stream, position, previous });
+    position++;
+  }
+  // Repetitive statements can match at multiple offsets. Drop only alignments
+  // wholly contained on both sides, preserving separate copies in the same file.
+  for (const candidates of matches.values()) {
+    for (const { pair, first, second } of candidates) {
+      const contained = candidates.some(
+        (other) =>
+          other.pair.tokens > pair.tokens &&
+          other.first <= first &&
+          other.second <= second &&
+          other.first + other.pair.tokens >= first + pair.tokens &&
+          other.second + other.pair.tokens >= second + pair.tokens,
+      );
+      if (!contained) duplicates.push(pair);
+    }
+  }
+}
+
+// TSX and TS use separate grammars but share a match index. An ignored
+// block always splits the stream, so its neighbours cannot form a clone.
+export function detectDuplicates(files, config) {
   const duplicates = [];
   const problems = [];
-  const store = new MemoryStore();
+  const indexes = new Map();
   const mode = getModeHandler(config.mode);
-  const sources = new Map();
+  const options = { minTokens: config.minTokens, hashFunction: digest };
+  const sourcesByKind = { product: 0, support: 0, test: 0 };
+  let sources = 0;
   let lines = 0;
-  const options = {
-    // The core validator uses end - start, while report ranges are inclusive.
-    minLines: config.minLines - 1,
-    minTokens: config.minTokens,
-    hashFunction: digest,
-  };
   for (const { path, format, content } of files) {
-    const streams = [];
-    sources.set(path, streams);
+    sources++;
+    sourcesByKind[sourceKind(path)]++;
     const { blocks, problems: invalid } = sourceBlocks(path, content);
     problems.push(...invalid);
     if (invalid.length) continue;
+    const language = format === 'tsx' ? 'typescript' : format;
+    if (!indexes.has(language)) indexes.set(language, new Map());
     for (const { text, offset } of blocks) {
       lines += text.split('\n').length - Number(text.endsWith('\n'));
       const tokens = tokenize(text, format).filter(mode);
       if (tokens.length < config.minTokens) continue;
-      for (const [index, token] of tokens.entries()) {
-        for (const loc of [token.loc.start, token.loc.end]) {
-          loc.line += offset;
-          loc.position = index;
-        }
-      }
-      streams.push({ offset, tokens });
-      // TSX and TS use their own grammars but share a TypeScript match index.
-      const language = format === 'tsx' ? 'typescript' : format;
-      const tokenizer = {
-        generateMaps: () => [inclusiveMap(path, text, tokens, language, options)],
+      const stream = {
+        path,
+        language,
+        values: tokens.map(({ type, value }) => JSON.stringify([type, value])),
+        starts: Uint32Array.from(tokens, (token) => token.loc.start.line + offset),
+        ends: Uint32Array.from(tokens, (token) => token.loc.end.line + offset),
       };
-      const detector = new Detector(tokenizer, store, [], { ...options });
-      const clones = await detector.detect(path, text, language);
-      for (const clone of clones) {
-        const pair = confirmedPair(clone, tokens, sources, config);
-        if (pair) duplicates.push(pair);
-      }
+      // jscpd 4 expects a token after each window. The sentinel includes the
+      // window ending at EOF but never appears in the verified token stream.
+      const frames = new TokensMap(path, text, [...tokens, tokens.at(-1)], language, options);
+      indexBlock(indexes.get(language), stream, frames, config, duplicates);
     }
   }
-  store.close();
   const duplicatedLines = duplicates.reduce((sum, pair) => sum + pair.lines, 0);
   const percentage = lines ? Number(((100 * duplicatedLines) / lines).toFixed(2)) : 0;
   const total = {
-    sources: sources.size,
+    sources,
     lines,
     duplicatedLines,
     clones: duplicates.length,
     percentage,
   };
-  return { statistics: { total }, duplicates, problems };
+  return { statistics: { total, sourcesByKind }, duplicates, problems };
 }

@@ -1,5 +1,6 @@
 {
   "minLines": 8,
+  "testMinLines": 30,
   "minTokens": 70,
   "mode": "mild",
   "format": ["typescript", "tsx", "swift", "objectivec"],
@@ -16,26 +17,28 @@
     "**/{node_modules,vendor,Pods}/**",
     "**/{generated,__generated__,artifacts,build,dist}/**",
     "**/*.generated.*",
-    "**/{__tests__,test,tests,Tests,Orot*Tests,e2e}/**",
-    "**/*.{test,spec}.*",
+    "apps/mobile/e2e/**",
+    "**/{Orot*Tests,OrotTestSupport}/**",
     "scripts/native-cache/**",
-    "apps/mobile/ios/OrotMobile/{AppleFoundationModelsMock,TestControl}.{m,swift}",
-    "**/{__mocks__,__fixtures__,fixtures,testFixtures}/**",
-    "**/*[Ff]ixture{,s,[A-Z]*}.*",
-    "**/{test-support,testSupport,testing,test-helpers,OrotTestSupport}/**",
-    "**/*[Tt]est{Support,Utils}.*"
+    "apps/mobile/ios/OrotMobile/{AppleFoundationModelsMock,TestControl}.{m,swift}"
+  ],
+  "productIgnore": [
+    "**/{__tests__,test,tests,Tests}/**",
+    "**/*.{test,spec}.*",
+    "**/fixtures/**",
+    "**/*[Ff]ixture{,s,[A-Z]*}.*"
   ],
   "ignoreReasons": {
     "**/{node_modules,vendor,Pods}/**": "Upstream dependencies are maintained outside this repository.",
     "**/{generated,__generated__,artifacts,build,dist}/**": "Generated files and build outputs must be changed at their source.",
     "**/*.generated.*": "Generated siblings follow the same rule as generated directories.",
-    "**/{__tests__,test,tests,Tests,Orot*Tests,e2e}/**": "Tests and UI drivers repeat scenarios and assertions independently of production code.",
-    "**/*.{test,spec}.*": "Co-located test bodies use a separate rollout and threshold.",
+    "apps/mobile/e2e/**": "Device drivers and UI fixtures reproduce external interaction sequences.",
+    "**/{Orot*Tests,OrotTestSupport}/**": "Native test targets share XCTest harnesses outside the TypeScript test policy.",
     "scripts/native-cache/**": "Host-only native regression drivers include case tables and test setup.",
     "apps/mobile/ios/OrotMobile/{AppleFoundationModelsMock,TestControl}.{m,swift}": "Test builds alone expose these control bridges and synthetic model responses.",
-    "**/{__mocks__,__fixtures__,fixtures,testFixtures}/**": "Mocks and fixtures preserve independent inputs and expected results.",
-    "**/*[Ff]ixture{,s,[A-Z]*}.*": "Co-located fixture files contain synthetic scenarios.",
-    "**/{test-support,testSupport,testing,test-helpers,OrotTestSupport}/**": "Test harnesses are being consolidated before enforcing the support policy.",
-    "**/*[Tt]est{Support,Utils}.*": "Legacy co-located test helpers are moving to the shared support locations."
+    "**/{__tests__,test,tests,Tests}/**": "Native, host and top-level integration tests outside the maintained test roots have separate harnesses.",
+    "**/*.{test,spec}.*": "Tests outside mobile src and packages use different runners and setup.",
+    "**/fixtures/**": "Standalone inputs outside the test and support roots preserve independent examples.",
+    "**/*[Ff]ixture{,s,[A-Z]*}.*": "Standalone fixture sources supply synthetic scenarios outside the test and support roots."
   }
 }

@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { detectDuplicates, productFormat } from './duplication-detector.mjs';
+import { detectDuplicates, sourceFormat } from './duplication-detector.mjs';
 import { baselineEntries, evaluatePairs } from './duplication-policy.mjs';
 import { decodePath, fileBytes } from './loc-file-policy.mjs';
 import { assertNoSymbolicPath } from './runtime-test-workspace.mjs';
@@ -61,9 +61,9 @@ function comparison(args) {
 
 // Enumerate Git paths once for the detector and marker policy. Skipping short
 // files or looking only at the diff would miss malformed markers or originals.
-function* productFiles(root, files, config) {
+function* sourceFiles(root, files, config) {
   for (const path of files) {
-    const format = productFormat(path, config);
+    const format = sourceFormat(path, config);
     if (!format) continue;
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) continue; // Unstaged deletion still present in the index.
@@ -73,25 +73,32 @@ function* productFiles(root, files, config) {
   }
 }
 
-async function main() {
+function main() {
   const root = git('rev-parse', '--show-toplevel').toString().trim();
   process.chdir(root);
   const { all, base, changed, files, previous } = comparison(process.argv.slice(2));
   assertNoSymbolicPath(root, '.jscpd.json');
   const config = JSON.parse(readFileSync('.jscpd.json', 'utf8'));
-  for (const pattern of config.ignore) {
+  for (const pattern of [...config.ignore, ...config.productIgnore]) {
     if (!config.ignoreReasons[pattern]?.trim())
       throw new Error(`Missing exclusion reason: ${pattern}`);
   }
+  const failures = [];
   let baseline = [];
   if (lstatSync(baselinePath, { throwIfNoEntry: false })) {
     assertNoSymbolicPath(root, baselinePath);
-    baseline = baselineEntries(readFileSync(baselinePath, 'utf8'));
+    const source = readFileSync(baselinePath, 'utf8');
+    try {
+      baseline = baselineEntries(source);
+    } catch (error) {
+      // A malformed list grants no allowances. Still publish the source ranges.
+      failures.push(error.message);
+    }
   }
-  const report = await detectDuplicates(productFiles(root, files, config), config);
+  const report = detectDuplicates(sourceFiles(root, files, config), config);
   const { duplicates, problems } = report;
   const scope = evaluatePairs({ duplicates, changed, all, baseline, previous });
-  const failures = [...problems, ...scope.problems];
+  failures.push(...problems, ...scope.problems);
 
   // Publish diagnostics before setting failure, including both ends of new pairs.
   const output = resolve(process.env.DUPLICATION_OUTPUT ?? 'artifacts/duplication');
@@ -107,7 +114,9 @@ async function main() {
   if (failures.length) process.exitCode = 1;
 }
 
-main().catch((error) => {
+try {
+  main();
+} catch (error) {
   console.error(`Duplication check failed: ${error.message}`);
   process.exitCode = 1;
-});
+}
