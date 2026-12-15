@@ -1,5 +1,5 @@
 import { providerProcessingLocation } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
 import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
@@ -128,8 +128,7 @@ export async function proposeConversationTemplate(input: {
       )
         return;
       prelude.combinedOpening =
-        selected.provider.id === APPLE_PROVIDER_ID &&
-        selected.remoteProcessing === false &&
+        isOnDeviceAppDataSelection(selected) &&
         !voiceHandoff &&
         !observer.suppressContextualOpening &&
         !observer.selectedRecordingTranscript &&
