@@ -68,3 +68,70 @@ test.each(['ALLOW', 'DENY'] as const)(
     }
   },
 );
+
+test.each([true, false])(
+  'review authorization rechecks the prepared owner before dispatch (retired: %s)',
+  async retired => {
+    const f = fixture(
+      choice({
+        intent: 'ordinary',
+        opening: '함께 살펴볼게요.',
+        openingLayout: 'plain',
+      }),
+      true,
+      true,
+    );
+    const proposal = await proposeConversationTemplate(f.input);
+    const selected = await f.input.select();
+    if (selected.status !== 'ready')
+      throw new Error('Expected synthetic selected option.');
+    const observer = bindPreparedTemplateOpening(
+      f.input.observer,
+      question,
+      proposal,
+    );
+    let startAuth!: () => void;
+    let releaseAuth!: () => void;
+    const started = new Promise<void>(resolve => {
+      startAuth = resolve;
+    });
+    const release = new Promise<void>(resolve => {
+      releaseAuth = resolve;
+    });
+    f.authorization.mockImplementationOnce(async () => {
+      startAuth();
+      await release;
+      return 'authorized';
+    });
+    f.generate.mockImplementationOnce(async () =>
+      providerSuccess({
+        text: 'ALLOW',
+        finishReason: 'complete',
+        toolCalls: [],
+      }),
+    );
+    const opening = startRagConversationOpening(
+      selected,
+      question,
+      observer,
+      f.input.consent,
+      f.input.signal,
+    );
+    try {
+      await started;
+      if (retired) f.current.mockReturnValue(false);
+      // The production owner uses a durable check distinct from the generic
+      // opening currentness; make that exact source check retire too.
+      if (retired) f.isDurablyCurrent.mockResolvedValue(false);
+      releaseAuth();
+      await opening.done;
+      expect(f.generate).toHaveBeenCalledTimes(retired ? 1 : 2);
+      expect(f.input.observer.onTaskStreamEvent).toHaveBeenCalledTimes(
+        retired ? 0 : 1,
+      );
+    } finally {
+      releaseAuth();
+      opening.dispose();
+    }
+  },
+);

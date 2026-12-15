@@ -57,8 +57,7 @@ export async function proposeConversationTemplate(input: {
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
-  let spent = false;
-  let combinedOpening = false;
+  const prelude = { combinedOpening: false, spent: false };
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -107,7 +106,7 @@ export async function proposeConversationTemplate(input: {
         // Count only actual provider entry after the durable owner recheck.
         // A refused preflight cannot suppress the ordinary reviewed opening.
         onProviderExecution: () => {
-          spent = true;
+          prelude.spent = true;
           return undefined;
         },
       });
@@ -117,7 +116,7 @@ export async function proposeConversationTemplate(input: {
         !current()
       )
         return;
-      combinedOpening =
+      prelude.combinedOpening =
         selected.provider.id === APPLE_PROVIDER_ID &&
         selected.remoteProcessing === false &&
         !voiceHandoff &&
@@ -159,11 +158,12 @@ export async function proposeConversationTemplate(input: {
           : {}),
         signal: linked.controller.signal,
       };
-      const result: ConversationTemplatePrelude | undefined = combinedOpening
-        ? await generateOnDeviceConversationTemplatePrelude(request)
-        : await generateConversationTemplateProposal(request).then(intent =>
-            intent ? { intent } : undefined,
-          );
+      const result: ConversationTemplatePrelude | undefined =
+        prelude.combinedOpening
+          ? await generateOnDeviceConversationTemplatePrelude(request)
+          : await generateConversationTemplateProposal(request).then(intent =>
+              intent ? { intent } : undefined,
+            );
       if (!result || !current()) return;
       const verified = await authority.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
@@ -174,19 +174,20 @@ export async function proposeConversationTemplate(input: {
     const result = await Promise.race([propose(), retired]);
     return {
       intent: current() ? result?.intent : undefined,
-      ...(combinedOpening &&
-        spent && {
+      ...(prelude.combinedOpening &&
+        prelude.spent && {
           combinedOpening: true,
           unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
         }),
-      spent,
+      spent: prelude.spent,
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
-      spent,
+      spent: prelude.spent,
       intent: undefined,
-      ...(combinedOpening && spent && { combinedOpening: true }),
+      ...(prelude.combinedOpening &&
+        prelude.spent && { combinedOpening: true }),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } finally {
