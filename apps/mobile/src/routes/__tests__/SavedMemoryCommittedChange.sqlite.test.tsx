@@ -1,5 +1,4 @@
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/safeArea';
+import '../testSupport/recentMemoryRouteMocks';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
@@ -8,38 +7,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
 import { bindSavedMemoryDatabase } from '../../memory/savedMemoryReturn';
-
-jest.mock('../../memory/unifiedSavedMemories', () => ({
-  ...jest.requireActual('../../memory/unifiedSavedMemories'),
-  loadUnifiedLocalMemories: jest.fn(async () => []),
-}));
-jest.mock('../../memory/resumeStatementMemoryAfterRead', () => ({
-  resumeStatementMemoryAfterRead: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
-  deleteMedicalDocument: jest.fn(),
-}));
-jest.mock('../../generatedReports/recentMaterialReader', () => ({
-  loadRecentMaterial: jest.fn(async () => []),
-}));
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
-});
 
 test.each(['append', 'tombstone'] as const)(
   'an open saved-memory list follows a committed %s without hiding its rows',

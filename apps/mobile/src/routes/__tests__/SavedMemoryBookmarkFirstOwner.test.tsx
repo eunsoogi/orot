@@ -1,34 +1,7 @@
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/safeArea';
-import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import '../testSupport/recentMemoryRouteMocks';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
-jest.mock('../../memory/unifiedSavedMemories', () => ({
-  ...jest.requireActual('../../memory/unifiedSavedMemories'),
-  loadUnifiedLocalMemories: jest.fn(async () => []),
-}));
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-jest.mock('../../memory/resumeStatementMemoryAfterRead', () => ({
-  resumeStatementMemoryAfterRead: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
-  deleteMedicalDocument: jest.fn(),
-}));
-
-jest.mock('../../generatedReports/recentMaterialReader', () => ({
-  loadRecentMaterial: jest.fn(async () => []),
-}));
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
-});
-
 import { bindSavedMemoryDatabase } from '../../memory/savedMemoryReturn';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { cleanup } from '@testing-library/react-native';

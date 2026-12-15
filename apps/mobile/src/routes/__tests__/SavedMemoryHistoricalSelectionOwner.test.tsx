@@ -1,38 +1,12 @@
 // A historical body restore opened from the memory list or the recent feed
 // reads only while the selected row's database still owns the detail. The
 // hook is compiled with dynamic-import support so the reader mock applies.
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/safeArea';
+// Register the dynamic reader before the route imports the memory hook.
 import '../../memory/testSupport/mockSavedMemoryHook';
-import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import '../testSupport/recentMemoryRouteMocks';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
-jest.mock('../../memory/unifiedSavedMemories', () => ({
-  ...jest.requireActual('../../memory/unifiedSavedMemories'),
-  loadUnifiedLocalMemories: jest.fn(async () => []),
-}));
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-jest.mock('../../memory/resumeStatementMemoryAfterRead', () => ({
-  resumeStatementMemoryAfterRead: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
-  deleteMedicalDocument: jest.fn(),
-}));
-
-jest.mock('../../generatedReports/recentMaterialReader', () => ({
-  loadRecentMaterial: jest.fn(async () => []),
-}));
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
-});
-
 import { bindSavedMemoryDatabase } from '../../memory/savedMemoryReturn';
 import { cleanup } from '@testing-library/react-native';
 jest.mock('../../memory/openSavedGeneratedReportReferences');
