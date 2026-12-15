@@ -70,6 +70,10 @@ export async function proposeOwnedComposerFeature(
   });
   if (!proposed) return;
   const intent = proposed.intent;
+  // A recommendation window may retire independently of the ordinary composer
+  // while its existing router call is in flight. Do not dispatch that old offer.
+  if (intent?.startsWith('health-pattern') && turn?.isCurrent() !== true)
+    return { ...proposed, intent: 'ordinary' as const, runPattern: undefined };
   return intent?.startsWith('health-pattern') && admission && observer
     ? {
         ...proposed,

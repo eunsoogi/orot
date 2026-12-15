@@ -1,5 +1,11 @@
-import type { LanguageModelProvider, LanguageModelResponse } from '@orot/model-runtime';
-import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contracts';
+import type {
+  LanguageModelProvider,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
+import type {
+  ExecutionConsentPort,
+  MultiAgentExecutionIdentity,
+} from './contracts';
 import { callModel } from './modelCall';
 
 const toolName = 'propose_conversation_template';
@@ -11,7 +17,8 @@ const intents = [
   'visit-questions',
 ] as const;
 const visitFollowup = 'visit-questions-followup' as const;
-type HealthPatternProposal = `health-pattern:${string}` | 'health-pattern-clarify';
+type HealthPatternProposal =
+  `health-pattern:${string}` | 'health-pattern-clarify';
 export type ConversationTemplateProposal =
   (typeof intents)[number] | typeof visitFollowup | HealthPatternProposal;
 
@@ -41,13 +48,18 @@ function parse(
     call.name !== toolName
   )
     return;
-  const matched = eligibleIntents.find((intent) => intent === call.arguments.intent);
+  const matched = eligibleIntents.find(
+    intent => intent === call.arguments.intent,
+  );
   if (!matched) return;
   const fields = Object.keys(call.arguments).sort().join(',');
-  if (!matched.startsWith('health-pattern:')) return fields === 'intent' ? matched : undefined;
+  if (!matched.startsWith('health-pattern:'))
+    return fields === 'intent' ? matched : undefined;
   // A named period different from this offer is a clarification, never an implicit window change.
-  if (!activeWeeks || fields !== 'intent,weeks') return 'health-pattern-clarify';
-  return call.arguments.weeks === 'current' || call.arguments.weeks === String(activeWeeks)
+  if (!activeWeeks || fields !== 'intent,weeks')
+    return 'health-pattern-clarify';
+  return call.arguments.weeks === 'current' ||
+    call.arguments.weeks === String(activeWeeks)
     ? matched
     : 'health-pattern-clarify';
 }
@@ -73,7 +85,9 @@ export async function generateConversationTemplateProposal(input: {
     ownedIds?.length &&
     ownedIds.length <= 3 &&
     new Set(ownedIds).size === ownedIds.length &&
-    ownedIds.every((id) => id.length <= 128 && /^[a-z_]+:[a-z-]+:[a-z-]+:[a-z_]+$/.test(id))
+    ownedIds.every(
+      id => id.length <= 128 && /^[a-z_]+:[a-z-]+:[a-z-]+:[a-z_]+$/.test(id),
+    )
   ) {
     patternChoices.push(
       ...ownedIds.map((id): HealthPatternProposal => `health-pattern:${id}`),
@@ -85,7 +99,7 @@ export async function generateConversationTemplateProposal(input: {
       ? [...intents, visitFollowup, ...patternChoices]
       : [...intents, ...patternChoices];
   const patternGuidance = patternChoices.length
-    ? ` The current Pattern Finder period is ${input.healthPatternWeeks} complete weeks. For an explicit request to compare two recorded health measures, choose exactly an offered health-pattern option only if it matches the named measures, orientation, and time relationship. When the user asks for a comparison but more than one offered option could match, choose health-pattern-clarify. If none match, stay ordinary. For a named health-pattern plan also return weeks as the exact count string the user explicitly asked for, or current only if the user gave no period. If they named an ambiguous or unsupported period, choose health-pattern-clarify. For non-plan decisions return intent alone. Never guess a measure, time range, threshold, or causality.`
+    ? ` The current Pattern Finder period is ${input.healthPatternWeeks} complete weeks. For an explicit request to compare two recorded health measures, choose exactly an offered health-pattern option only if it matches the named measures, orientation, and time relationship. For an explicit request to compare the user’s recorded measures, choose health-pattern-clarify when zero or multiple offered plans match. Do not use clarification for an ordinary lookup, general health question, urgent request, or text that merely mentions a metric. For a named health-pattern plan also return weeks as the exact count string the user explicitly asked for, or current only if the user gave no period. If they named an ambiguous or unsupported period, choose health-pattern-clarify. For non-plan decisions return intent alone. Never guess a measure, time range, threshold, or causality.`
     : '';
   const value = await callModel(
     input.provider,
@@ -95,7 +109,9 @@ export async function generateConversationTemplateProposal(input: {
           role: 'system',
           content:
             guidance +
-            (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
+            (input.priorTemplate === 'visit-questions'
+              ? visitFollowupGuidance
+              : '') +
             patternGuidance,
         },
         { role: 'user', content: input.request },
@@ -103,7 +119,8 @@ export async function generateConversationTemplateProposal(input: {
       tools: [
         {
           name: toolName,
-          description: 'Recommend one presentation template, without executing it.',
+          description:
+            'Recommend one presentation template, without executing it.',
           inputSchema: {
             type: 'object',
             properties: {
