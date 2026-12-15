@@ -49,6 +49,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       id: d.manifest.sessionId,
       version: d.manifest.sessionVersion,
     },
+    { selected, context: original.context },
   );
   const registry = await restoreColdConversationRegistry({
     snapshot: saved.registry as unknown as EvidenceRegistrySnapshot,

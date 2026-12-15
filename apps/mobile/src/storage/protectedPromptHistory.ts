@@ -43,6 +43,12 @@ const eligibleText = `${visible}
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
 
+/** Shared with the full-session prompt reader so both apply the same owner
+ * and committed text eligibility. Alias `a` is a `conversation_artifacts` row. */
+export const PROTECTED_PROMPT_OWNER_SQL = owner;
+export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
+export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
+
 export function createProtectedPromptHistory(
   database: SqlExecutor,
   ensure: () => Promise<void>,

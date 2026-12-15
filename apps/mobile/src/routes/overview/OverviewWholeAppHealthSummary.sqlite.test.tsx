@@ -1,3 +1,4 @@
+import { AiFeatureRoute } from '../../aiFeatures/integration/AiFeatureRoute';
 import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -183,7 +184,17 @@ test.each([
         await screen.findByTestId('overview-open-analysis-health-summary'),
       );
       if (showsPattern) {
-        await expectPatternFinderAndSavedSummary(saved[0]!, body);
+        await expectPatternFinderAndSavedSummary(saved[0]!, body, async () => {
+          await pending.pop()!();
+          const archive = await render(
+            <AiFeatureRoute
+              initialRoute="saved-analysis"
+              onBack={jest.fn()}
+              serviceDependencies={f.dependencies}
+            />,
+          );
+          pending.push(archive.unmount);
+        });
         expect(f.synthesize).toHaveBeenCalledTimes(1);
         return;
       }

@@ -1,5 +1,10 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import {
+  headOfMenuName,
+  keepPrintedMenuVariants,
+  stripMenuPromotion,
+} from './mealMenuRecognitionIdentity';
+import {
   ambiguousProductBrand,
   mealProductKey,
   productLabelHintSeparator,
@@ -14,8 +19,8 @@ import {
  */
 export const MEAL_MENU_RECOGNITION_PROMPT = [
   '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',
-  '사진에서 구별할 수 있는 재료와 조리법까지 이름에 담아 주세요. 확인되는 음식 이름을 국, 반찬, 음료 같은 종류명으로 줄이지 마세요.',
-  '포장 글자가 읽히면 브랜드·제품명과 읽히는 맛 또는 제로 같은 변형을 이름에 함께 적어 주세요. 이때만 브랜드와 제품명을 띄어 쓰고 이름 뒤에 [상표=브랜드]를 붙이세요. 보이지 않는 상표나 제품 변형은 추측하지 마세요.',
+  '한 줄에는 완성된 음식 또는 포장 제품 하나의 이름만 적으세요. 알아볼 수 있으면 국·반찬·음료 대신 순두부찌개나 잡곡밥처럼 구체적인 이름을 쓰되, 사진으로 확인할 수 없는 음식은 추측하지 마세요. 재료 목록이나 사진 속 글 전체를 옮기지 마세요.',
+  '포장 글자가 읽히면 브랜드·제품명과 읽히는 맛 또는 제로 같은 변형을 이름에 함께 적어 주세요. 이때만 브랜드와 제품명을 띄어 쓰고 이름 뒤에 [상표=브랜드]를 붙이세요. 할인, 함량 감소, 용량, 광고 문구는 제품명이 아닙니다. 보이지 않는 상표나 제품 변형은 추측하지 마세요.',
   '최대 8개까지 적어 주세요.',
   '번호, 설명, 열량, 영양성분, 양, 평가는 적지 마세요.',
   "음식이 보이지 않으면 '없음'이라고만 적어 주세요.",
@@ -130,10 +135,12 @@ function readLine(
     (SENTENCE_PUNCTUATION.test(line) && words >= 3)
   )
     return { kind: 'prose' };
-  const [first, ...descriptions] = line
+  const clean = keepPrintedMenuVariants(stripMenuPromotion(line));
+  const [first, ...descriptions] = clean
     .replace(/[.!。！]+$/u, '')
     .split(DESCRIPTION_SEPARATOR);
-  let name = first ?? '';
+  let name = headOfMenuName(first ?? '', BRACKETED);
+  if (!name) return { kind: 'other' };
   const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
     part.slice(1, -1),
   );
