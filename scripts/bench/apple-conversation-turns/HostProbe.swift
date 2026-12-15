@@ -98,7 +98,9 @@ final class HostRequestRecord: @unchecked Sendable {
         if let endedAt {
             value["endedAt"] = endedAt
         }
-        if let category { value["failureCategory"] = category }
+        if let category {
+            value["failureCategory"] = category
+        }
         if let failure {
             value["failure"] = failure
         }

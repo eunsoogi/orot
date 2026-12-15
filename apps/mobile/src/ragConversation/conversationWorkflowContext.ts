@@ -94,11 +94,11 @@ export function liveTurnContext(options: RagConversationRunOptions) {
   const localChat =
     (options.entryIntent ?? 'conversation') === 'conversation' &&
     !workflow.photoInput &&
-    !workflow.execution.remoteProcessing;
+    workflow.execution?.remoteProcessing === false;
   return {
     context: conversationWorkflowContext(options),
     watchLookupAnswer: localChat
-      ? workflow.provider.capabilities.lookupAnswerWatchdog
+      ? workflow.provider?.capabilities.lookupAnswerWatchdog
       : undefined,
   };
 }
