@@ -3,6 +3,9 @@ import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
 import type { WorkflowState } from '../src/multiAgent/state';
 import { consumeNativeToolCall } from '../src/multiAgent/nativeTools';
 import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
+import { toLangChainMessages } from '../src/langchain/messages';
+import { preparePrivateOperationContext } from '../src/multiAgent/workflowPrivateContext';
+import { operationJournalFixture } from './workflow-operation-journal-fixture';
 import { boundedSearchFixture } from './multiAgent-standard-search-fixtures';
 
 jest.mock('../src/multiAgent/modelCallFreshness', () => ({
@@ -151,3 +154,46 @@ test.each(['before', 'during'])('Stop %s correction prevents a lookup', async (w
   expect(call).toHaveBeenCalledTimes(when === 'before' ? 0 : 1);
   expect(run.context.researchInput).toBeUndefined();
 });
+
+test('correction does not submit a previous completed handoff a second time', async () => {
+  const run = fixture();
+  run.context.nativeToolMessages = toLangChainMessages([
+    { role: 'assistant', content: '', toolCalls: response('older', 'old').toolCalls },
+    { role: 'tool', toolCallId: 'old', result: { evidence: 'already consumed' } },
+  ]);
+  call.mockResolvedValueOnce({ status: 'response', response: response('same') });
+  await expect(run.consume()).resolves.toMatchObject({ phase: 'evidence_search' });
+  const revised = call.mock.calls[0]![1];
+  expect(revised.messages).toContainEqual(original.messages[0]);
+  expect(
+    revised.messages.some(
+      (m) => m.role === 'tool' || (m.role === 'assistant' && m.toolCalls?.length),
+    ),
+  ).toBe(false);
+  expect(run.context.nativeToolMessages).toHaveLength(3);
+  expect(run.context.pendingNativeToolCallId).toBe('second');
+});
+
+test.each([true, false])(
+  'authorization resume preserves the correction limit (used = %s)',
+  async (used) => {
+    const { journal, records } = operationJournalFixture();
+    const { context, state } = fixture();
+    const options = { ...context.options, operationJournal: journal };
+    const paused = { ...context, options, ...(used && { nativeArgumentCorrectionUsed: true }) };
+    expect(await preparePrivateOperationContext(paused, state, 'read')).toBe(true);
+    if (!used)
+      expect(records.get('read:context')?.input).not.toContain('nativeArgumentCorrectionUsed');
+    const resumed = fixture();
+    expect(
+      await preparePrivateOperationContext(
+        Object.assign(resumed.context, { options }),
+        { ...state, awaitingAuthorization: 'read' },
+        'read',
+      ),
+    ).toBe(true);
+    call.mockResolvedValueOnce({ status: 'response', response: response('same') });
+    await resumed.consume();
+    expect(call).toHaveBeenCalledTimes(used ? 0 : 1);
+  },
+);

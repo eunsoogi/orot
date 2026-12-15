@@ -146,7 +146,11 @@ export async function consumeNativeToolCall<TResult>(
         state,
         response,
         tool,
-        originalRequest && (() => withNativeTools(context, state, originalRequest, true)),
+        // The provider consumed the previous handoff before proposing this read.
+        // Keep checked evidence in the base request without delivering that result twice.
+        originalRequest &&
+          (() =>
+            withNativeTools({ ...context, nativeToolMessages: [] }, state, originalRequest, true)),
         (next, answer, accept) =>
           consumeNativeToolCall(context, next, answer, true, undefined, accept),
       );
