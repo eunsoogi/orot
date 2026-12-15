@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -22,9 +23,6 @@ jest.mock('../../layout/AdaptiveColumns', () => {
     }) => ReactRuntime.createElement(View, { testID }, primary, secondary),
   };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function document(id: string, text: string) {
   return {

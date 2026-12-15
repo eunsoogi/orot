@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { RecordsRoute } from '../RecordsRoute';
@@ -6,10 +7,6 @@ import type {
   MedicalDocumentImportService,
   MedicalDocumentSourceRecord,
 } from '../../medicalDocuments/medicalDocumentImportService';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function medicalDocument(id: string): MedicalDocumentSourceRecord {
   return {

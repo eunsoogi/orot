@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
@@ -41,9 +42,6 @@ const transcriptView: TranscriptRecordingView = {
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({

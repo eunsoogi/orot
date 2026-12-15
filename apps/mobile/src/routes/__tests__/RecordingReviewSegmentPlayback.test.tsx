@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -41,9 +42,6 @@ jest.mock('@react-navigation/native', () =>
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
@@ -8,10 +9,6 @@ import {
 import type { RecordingSourceRecord } from '../../recording/recordingTypes';
 import type { RecordsRouteProps } from '../RecordsRoute';
 import { RecordsRoute } from '../RecordsRoute';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function source(
   id: string,

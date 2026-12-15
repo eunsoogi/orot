@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -16,9 +17,6 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => {
     ),
   };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
@@ -5,10 +6,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { markProcessDiagnosticBridge } from '../../providers/processDiagnosticWitness';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 

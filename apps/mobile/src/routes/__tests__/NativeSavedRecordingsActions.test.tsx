@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -19,9 +20,6 @@ jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
     cancel: jest.fn(),
     state: null,
   }),
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
 test('native action events keep recording share ownership and deletion confirmation', async () => {

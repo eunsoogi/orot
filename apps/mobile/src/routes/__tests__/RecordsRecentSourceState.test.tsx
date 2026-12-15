@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
@@ -20,9 +21,6 @@ import type { MedicalDocumentImportService } from '../../medicalDocuments/medica
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
 function routeProps(

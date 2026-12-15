@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedNavigator';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -14,9 +15,6 @@ import {
 } from '../overview/OverviewArtifactWidget';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../OverviewPreparedVisits', () => ({
   OverviewPreparedVisits: () =>
     require('react').createElement(require('react-native').View, {

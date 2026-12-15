@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import {
   act,
   fireEvent,
@@ -14,9 +15,6 @@ import { NavigationOcclusionContext } from '../../navigation/useNavigationConten
 jest.mock('@react-navigation/native', () =>
   require('../../../test-support/navigationMock').navigationContextMock(),
 );
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../layout/AppSymbol', () =>
   require('../../../test-support/appSymbolMock').appSymbolMock('symbol-'),
 );

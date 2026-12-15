@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import type { AppStateStatus } from 'react-native';
@@ -15,9 +16,6 @@ import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { MedicalDocumentDetailRoute } from '../MedicalDocumentDetailRoute';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentSourceView', () => ({
   MedicalDocumentSourceView: ({
     document,
