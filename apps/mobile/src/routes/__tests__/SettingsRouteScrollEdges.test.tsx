@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import {
   fireEvent,
   render,
