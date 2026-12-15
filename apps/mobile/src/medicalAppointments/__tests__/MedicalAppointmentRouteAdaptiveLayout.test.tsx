@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/focusedNavigator';
+import { dividedAppointmentGeometry } from '../testSupport/dividedGeometry';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -7,7 +8,6 @@ import type { SelectedAiResolverOptions } from '../../aiFeatures/integration/pro
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
-import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { repository } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentRoute from '../MedicalAppointmentRoute';
 import { medicalAppointmentCopy } from '../copy.ko';
@@ -17,27 +17,7 @@ import {
 } from '../../layout/testSupport/pageHeadingTestSupport';
 
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-const dividedGeometry: NavigationGeometryPayload = {
-  windowBounds: { x: 0, y: 0, width: 1080, height: 800 },
-  safeAreaInsets: noInsets,
-  reservedRegionsSupported: true,
-  reservedRegions: [
-    {
-      id: 'display-division',
-      kind: 'division',
-      frame: { x: 500, y: 0, width: 20, height: 800 },
-      margins: noInsets,
-      isActive: true,
-    },
-    {
-      id: 'navigation-rail',
-      kind: 'occlusion',
-      frame: { x: 1020, y: 0, width: 60, height: 800 },
-      margins: noInsets,
-      isActive: true,
-    },
-  ],
-};
+const dividedGeometry = dividedAppointmentGeometry(noInsets);
 
 beforeEach(() => {
   mockMeasureInWindow(function (
