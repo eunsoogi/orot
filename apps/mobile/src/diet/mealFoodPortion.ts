@@ -112,6 +112,19 @@ export function initialMealFoodAmount(item: MealMenuItem): MealFoodAmountDraft {
       };
 }
 
+/** After editing the food basis, keep a recorded mass/volume read-only until
+ * the user selects a new supported unit. Do not convert between dimensions. */
+export function startSupportedMealFoodUnit(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+): MealFoodAmountDraft | undefined {
+  if (mealFoodAmountUnits(item).includes(draft.unit) || unit === draft.unit)
+    return;
+  if (unit !== 'servings') return { text: '', unit };
+  return initialMealFoodAmount({ ...item, enteredQuantity: undefined });
+}
+
 /** A unit change saves the exact equivalent, not the rounded input display. */
 function quantityInUnit(
   item: MealMenuItem,

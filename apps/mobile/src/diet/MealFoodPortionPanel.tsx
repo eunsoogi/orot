@@ -1,4 +1,4 @@
-import { effectiveMealPortion, type MealMenuItem } from '@orot/domain';
+import type { MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -21,6 +21,7 @@ import {
   displayMealFoodAmount,
   initialMealFoodAmount,
   selectMealFoodAmount,
+  startSupportedMealFoodUnit,
   mealFoodAmountUnits,
   measuredMealFoodPresets,
   type MealFoodAmountDraft,
@@ -72,7 +73,14 @@ export function MealFoodPortionPanel({
     setEditedQuantity(true);
     setPeople(value);
   };
-  const units = mealFoodAmountUnits(item);
+  const supportedUnits = mealFoodAmountUnits(item);
+  const canEditAmount = supportedUnits.includes(unit);
+  const units = canEditAmount ? supportedUnits : [...supportedUnits, unit];
+  const changeUnit = (next: MealFoodAmountUnit) => {
+    const draft = startSupportedMealFoodUnit(item, amount, next);
+    if (draft) changeAmount(draft);
+    setUnit(next);
+  };
   const unitLabel = (value: MealFoodAmountUnit) =>
     value === 'servings'
       ? t('diet.food.unitServings')
@@ -85,21 +93,7 @@ export function MealFoodPortionPanel({
     sharedWith,
     editedQuantity,
   );
-  const amountText = (portion: number) =>
-    displayMealFoodAmount(
-      item,
-      { text: String(portion), unit: 'servings' },
-      unit,
-    );
-  // A shared item's stored portion is rounded, but its measured amount uses
-  // the same unrounded share that is used to calculate nutrients.
-  const measuredPersonal =
-    next && unit !== 'servings' ? amountText(effectiveMealPortion(next)) : '';
-  const personal = next
-    ? next.enteredQuantity || unit === 'servings'
-      ? mealFoodPortionLabel(next)
-      : `${measuredPersonal} ${unitLabel(unit)}`
-    : '—';
+  const personal = next ? mealFoodPortionLabel(next) : '—';
   const amountLabel = t('diet.food.amountSection');
   const spokenUnit =
     unit === 'servings'
@@ -124,10 +118,7 @@ export function MealFoodPortionPanel({
     sharing ? t('diet.food.peopleCount', { people }) : t('diet.food.eatAlone'),
     next
       ? t('diet.food.savedPortion', {
-          count:
-            unit === 'servings'
-              ? personal
-              : `${measuredPersonal} ${spokenUnit}`,
+          count: mealFoodPortionLabel(next, true),
         })
       : '',
   ]
@@ -157,7 +148,7 @@ export function MealFoodPortionPanel({
               <MealFoodInlineNumber
                 label={t('diet.food.portion')}
                 value={entered}
-                saving={saving}
+                saving={saving || !canEditAmount}
                 onChangeText={text => changeAmount({ text, unit })}
               />
             </View>
@@ -169,7 +160,7 @@ export function MealFoodPortionPanel({
                 label: unitLabel(id),
               }))}
               onChange={value =>
-                setUnit(value === 'portion' ? 'servings' : value)
+                changeUnit(value === 'portion' ? 'servings' : value)
               }
             />
           </View>
@@ -203,7 +194,7 @@ export function MealFoodPortionPanel({
         </View>
         <MealFoodSharingChoices
           people={people}
-          saving={saving}
+          saving={saving || !canEditAmount}
           changePeople={changePeople}
         />
         <MealFoodPortionNutritionPreview previewItem={next} />

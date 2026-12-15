@@ -2,6 +2,8 @@ import { emptyMealNutrients, mealNutritionTotals } from '@orot/domain';
 import { readMeal, runMigrations, writeCustomFood } from '@orot/storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { editMealFoodSnapshot } from '../mealFoodSnapshot';
+import { manualMenuItem } from '../mealEdits';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import {
   MealCardMenuPills,
@@ -25,7 +27,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 
 test.each([
   ['ml', '500', '475', 2.5, '500 mL', '475 mL'],
-  ['g', '260', '275', 1.3, '260 g', '275 g'],
+  ['g', '275', '260', 1.83, '275 g', '260 g'],
   ['servings', '2.5', '1.25', 2.5, '2.5인분', '1.25인분'],
 ] as const)(
   'a chosen %s input survives create, edit, meal list and reopen',
@@ -37,8 +39,8 @@ test.each([
       const food = {
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         name: '합성 음식',
-        servingLabel: unit === 'g' ? '200 g' : '200 mL',
-        servingAmount: 200,
+        servingLabel: unit === 'g' ? '150 g' : '200 mL',
+        servingAmount: unit === 'g' ? 150 : 200,
         servingUnit: unit === 'g' ? ('g' as const) : ('ml' as const),
         nutrients: { ...emptyMealNutrients(), energyKcal: 90 },
         source: 'user_custom' as const,
@@ -61,6 +63,8 @@ test.each([
       const amount = () => screen.getByLabelText(portionLabel);
       await fireEvent.changeText(amount(), entered);
       personalAmount(label);
+      if (unit === 'g')
+        expect(screen.getByLabelText('혼자 저장할 양 275 그램')).toBeVisible();
       const stored = await editor.saveAndRefresh();
       if (!stored) throw new Error('Missing saved food');
       expect(stored).toMatchObject({
@@ -70,8 +74,9 @@ test.each([
         shareTotal: null,
       });
       const energy = Math.round(normalized * 90);
-      expect(mealNutritionTotals([stored])?.energyKcal.value).toBe(
+      expect(mealNutritionTotals([stored])?.energyKcal.value).toBeCloseTo(
         normalized * 90,
+        8,
       );
       await openAmount(`${food.name}, ${label}, ${energy}킬로칼로리`);
       expect(amount()).toHaveDisplayValue(entered);
@@ -100,3 +105,49 @@ test.each([
     }
   },
 );
+
+test('a changed nutrition dimension keeps the original until choosing a new unit', async () => {
+  const f = openSqliteTestDatabase(':memory:');
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
+  try {
+    await runMigrations(f.database);
+    const item = {
+      ...manualMenuItem('합성 음식'),
+      nutritionSource: 'user_custom' as const,
+      servingAmount: 200,
+      servingUnit: 'ml' as const,
+      servingLabel: '200 mL',
+      enteredQuantity: { value: 500, unit: 'ml' as const },
+      portion: 2.5,
+    };
+    const changed = editMealFoodSnapshot(item, {
+      ...item,
+      servingAmount: 150,
+      servingUnit: 'g',
+      servingLabel: '150 g',
+    });
+    const editor = await seedMealFoodPortionEditor(f.database, 'meal', [
+      changed,
+    ]);
+    const open = () => openAmount('합성 음식, 500 mL, 영양 정보 없음');
+    const amount = () => screen.getByLabelText(portionLabel);
+    await open();
+    expect(amount()).toHaveDisplayValue('500');
+    expect(amount()).toHaveProp('editable', false);
+    expect(await editor.saveAndRefresh()).toEqual(changed);
+
+    await open();
+    await changeUnit(1);
+    expect(amount()).toHaveDisplayValue('');
+    await fireEvent.changeText(amount(), '275');
+    personalAmount('275 g');
+    expect(screen.getByLabelText('혼자 저장할 양 275 그램')).toBeVisible();
+    expect(await editor.saveAndRefresh()).toMatchObject({
+      enteredQuantity: { value: 275, unit: 'g' },
+      servingUnit: 'g',
+      portion: 1.83,
+    });
+  } finally {
+    f.close();
+  }
+});

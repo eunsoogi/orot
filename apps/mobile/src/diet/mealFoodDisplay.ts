@@ -38,7 +38,10 @@ export function mealFoodEnergyLabel(
 }
 
 /** The menu presents what this person ate. The editor opens the original total. */
-export function mealFoodPortionLabel(item: MealMenuItem): string {
+export function mealFoodPortionLabel(
+  item: MealMenuItem,
+  spoken = false,
+): string {
   const quantity = item.enteredQuantity;
   const value =
     quantity && item.sharePeople && item.sharePeople > 1
@@ -48,5 +51,5 @@ export function mealFoodPortionLabel(item: MealMenuItem): string {
     return t('diet.food.portionCount', { portion: item.portion });
   return quantity.unit === 'servings'
     ? t('diet.food.portionCount', { portion: value })
-    : `${value} ${mealFoodUnitLabel(quantity.unit)}`;
+    : `${value} ${spoken ? t(quantity.unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams') : mealFoodUnitLabel(quantity.unit)}`;
 }
