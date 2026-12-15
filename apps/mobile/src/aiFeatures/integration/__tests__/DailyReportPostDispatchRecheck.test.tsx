@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import {
   act,
   fireEvent,
@@ -17,14 +18,6 @@ type Saved = Extract<Lookup, { status: 'saved' }>;
 type Result = Awaited<
   Extract<ReturnType<Feature['start']>, { status: 'started' }>['result']
 >;
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test.each(['attached', 'explicit', 'cancelled'] as const)(
   'preserves the exact saved revision after a %s report operation',

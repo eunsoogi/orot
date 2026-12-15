@@ -1,3 +1,4 @@
+import { gate } from '../../../../test-support/deferred';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createDailyReportIdentity } from '@orot/domain';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -10,14 +11,6 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['continue', 'stop'] as const)(
   'an occupied SQLite owner blocks new Daily Report preparation before consent: %s',

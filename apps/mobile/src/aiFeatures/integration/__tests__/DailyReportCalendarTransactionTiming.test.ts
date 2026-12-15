@@ -1,3 +1,4 @@
+import { gate } from '../../../../test-support/deferred';
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 jest.mock('../../../calendar/calendarBridge', () => ({
   createCalendarBridge: jest.fn(),
@@ -19,14 +20,6 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each([true, false])(
   'an ordinary linked reply holds the Calendar proof and logs only when enabled (%s)',

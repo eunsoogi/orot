@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { startContextualConversationOpening } from '../contextualConversationOpening';
@@ -15,14 +16,6 @@ jest.mock('../visitQuestionsContextLoader', () => ({
 jest.mock('../../../agent/visitQuestions/workflow', () => ({
   runVisitQuestionWorkflow: jest.fn(),
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 function setup(openingConsent = false) {
   jest.clearAllMocks();

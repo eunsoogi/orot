@@ -1,3 +1,4 @@
+import { gate } from '../../../../test-support/deferred';
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (input: string) =>
@@ -17,14 +18,6 @@ import {
 import { createDailyReportService } from '../dailyReportService';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 async function nextQueueTurn() {
   await new Promise<void>(resolve =>

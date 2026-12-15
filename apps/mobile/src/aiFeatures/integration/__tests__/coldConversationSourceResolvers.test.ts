@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { waitFor } from '@testing-library/react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -33,13 +34,6 @@ function source(id: string) {
     readSource,
   });
   return { registry, alias, original, validate, readSource };
-}
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
 
 test('identical alias tokens route only to their exact request owner, with no global fallback', async () => {

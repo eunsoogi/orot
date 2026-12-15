@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
 import { selectDailyReportFacts } from '../dailyReportModel';
@@ -9,13 +10,6 @@ import {
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 afterEach(() => jest.useRealTimers());
 
 test.each(['finish', 'cancel'] as const)(

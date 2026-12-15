@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/hiddenSymbols';
+import { deferred } from '../../../../test-support/deferred';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
@@ -10,14 +11,6 @@ import {
   resolveSelectedAiProvider,
   type ResolveConversationModelDisplay,
 } from '../provider';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(finish => {
-    resolve = finish;
-  });
-  return { promise, resolve };
-}
 
 /** Gate ordering is deterministic cloud evidence, not elapsed native rendering time. */
 test('verified Conversation label waits for its own catalog, never an unrelated Apple gate', async () => {

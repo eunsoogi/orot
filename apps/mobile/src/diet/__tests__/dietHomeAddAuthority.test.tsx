@@ -1,3 +1,4 @@
+import { deferred } from '../../../test-support/deferred';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { chooseAddPhotoSource } from '../dietPrompts';
@@ -20,14 +21,6 @@ jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 async function harness() {
   const f = await dietScreenFixture();
