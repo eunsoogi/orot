@@ -162,7 +162,7 @@ test('cancelling a pending catalog lookup leaves the menu and recognition state 
     expect(
       await Promise.race([
         started.then(() => 'catalog'),
-        result.then(run => run.status),
+        result.then(completion => completion.status),
       ]),
     ).toBe('catalog');
     abort.abort();
