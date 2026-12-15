@@ -2,6 +2,7 @@ import { ko } from '../../../i18n/ko';
 import {
   conversationToolCatalog,
   conversationToolCatalogGroups,
+  projectConversationToolCatalog,
 } from '../conversationToolCatalog';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import {
@@ -102,20 +103,30 @@ test('never claims Live availability for a tool the registration lacks', () => {
     expect(catalog.find(entry => entry.id === id)?.live).toBe('text-only');
 });
 
-test('follows a wider Live registration without a catalog change', () => {
+test('registration cannot override a missing request fact', () => {
+  const registered = declared.map(tool => tool.id);
+  expect(conversationToolCatalog(registered)).toEqual(
+    conversationToolCatalog(),
+  );
+});
+
+test('follows a wider Live offer when the registration carries it', () => {
   const base = conversationToolCatalog();
-  const added = [
-    // A text-only write, a composer read and a pending write.
-    conversationToolIds.answer,
-    conversationToolIds.heartRate,
-    conversationToolIds.statedMemory,
-  ];
-  const wider = conversationToolCatalog([...widestLive(), ...added]);
-  for (const id of added)
-    expect(entries(wider).find(entry => entry.id === id)?.live).toBe(
-      'available',
-    );
-  expect(wider.livePending).toBe(base.livePending - added.length);
+  const { recordingTranscript } = conversationToolDeclarations;
+  const future = {
+    ...conversationToolDeclarations,
+    recordingTranscript: { ...recordingTranscript, requires: ['read-consent'] },
+  } as const;
+  const resolve = (registered: string[]) =>
+    projectConversationToolCatalog(future, registered);
+  const state = (registered: string[]) =>
+    resolve(registered)
+      .groups.flatMap(group => group.tools)
+      .find(row => row.id === recordingTranscript.id)!.live;
+  expect(state(widestLive())).toBe('text-only');
+  const wider = [...widestLive(), recordingTranscript.id];
+  expect(state(wider)).toBe('available');
+  expect(resolve(wider).livePending).toBeLessThan(base.livePending);
 });
 
 test('being prepared for Live follows from the voice call offer alone', () => {

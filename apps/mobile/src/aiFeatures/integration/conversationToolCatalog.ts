@@ -82,20 +82,15 @@ export function projectConversationToolCatalog<
     const missing = text.excluded.find(item => item.id === id)!.precondition;
     return missing === 'search-consent' ? 'with-search-consent' : 'text-only';
   };
-  // On Live the registration decides what is carried; the builder's voice
-  // call answer says which carried tool needs search consent. A tool the
-  // builder leaves out of a voice call for any other declared reason is being
-  // prepared; one whose preconditions hold but that the registration lacks
-  // is not supported.
+  // A registration may narrow the offer. It cannot supply a missing fact.
   const liveState = (id: string): ConversationToolRouteState => {
     const state = livePolicy[id]!.live;
-    if (live.has(id))
-      return state === 'registered-with-search-consent'
-        ? 'with-search-consent'
-        : 'available';
-    return state === 'registered' || state === 'registered-with-search-consent'
-      ? 'text-only'
-      : 'pending';
+    if (state !== 'registered' && state !== 'registered-with-search-consent')
+      return 'pending';
+    if (!live.has(id)) return 'text-only';
+    return state === 'registered-with-search-consent'
+      ? 'with-search-consent'
+      : 'available';
   };
   const entries = Object.entries(declarations).map(([copyKey, tool]) => ({
     group: tool.group,

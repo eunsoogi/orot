@@ -4,7 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { conversationToolCatalog } from '../../aiFeatures/integration/conversationToolCatalog';
+import * as catalogModel from '../../aiFeatures/integration/conversationToolCatalog';
 import { conversationToolPreconditions } from '../../conversationTools/conversationToolPreconditions';
 import { t } from '../../i18n';
 import { ko } from '../../i18n/ko';
@@ -62,7 +62,7 @@ test('shows grouped, read-only tools with both route states', async () => {
     'AI 도구',
   );
   // Counts follow the rows, so removing a row elsewhere keeps this test.
-  const catalog = conversationToolCatalog();
+  const catalog = catalogModel.conversationToolCatalog();
   const liveRows = catalog.groups.flatMap(group => group.tools);
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
@@ -116,6 +116,34 @@ test('shows grouped, read-only tools with both route states', async () => {
       screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
     ).toMatch(/음성 통화: 준비 중\.$/);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
+});
+
+test('hides the summary when every displayed tool is available in voice', async () => {
+  const groups = catalogModel
+    .conversationToolCatalog()
+    .groups.map(group => ({
+      ...group,
+      tools: group.tools.filter(row => row.live === 'available'),
+    }))
+    .filter(group => group.tools.length);
+  const current = jest
+    .spyOn(catalogModel, 'conversationToolCatalog')
+    .mockReturnValue({
+      groups,
+      livePending: groups
+        .flatMap(group => group.tools)
+        .filter(row => row.live === 'pending').length,
+    });
+  try {
+    await render(<SettingsAiToolsRoute />);
+    expect(screen.getByTestId('settings-ai-tool-health')).toBeTruthy();
+    expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
+    expect(screen.getByTestId('settings-ai-tools')).not.toHaveTextContent(
+      /지금은 글 대화에서 써요/,
+    );
+  } finally {
+    current.mockRestore();
+  }
 });
 
 test('renders no internal tool identifiers', async () => {
