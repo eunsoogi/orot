@@ -23,7 +23,10 @@ type PhotoPeriod = Omit<LocalQueryWindow, 'limit'> & {
  * App-only exclusion notice, on the caller's prepared archive snapshot. A legacy
  * request source is the ownership receipt for one photo. Direct sends store the
  * submission separately from the reply time, which can fall on a different day.
- * Neither path opens a file, a submitted input, nor a reply body.
+ * A direct group has one reply id. Several request ids can own the same legacy
+ * source, so retain its earliest eligible request time only after validating
+ * the clock and the owner. Equal times alone never identify an attachment.
+ * The grouping keys stay in SQLite. No file, input or reply body is opened.
  */
 export async function readConversationPhotoPresence(
   tx: SqlExecutor,
@@ -33,13 +36,14 @@ export async function readConversationPhotoPresence(
   const formatter = dayFormatter(period.timeZone);
   const at = localQueryTimestampKeyExpression('p.attached_at');
   const { rows } = await tx.execute(
-    `SELECT p.attached_at, p.photo_count FROM (
-       SELECT id, session_id, NULL AS version, submitted_at AS attached_at, photo_count
+    `SELECT MIN(p.attached_at) AS attached_at, p.photo_count FROM (
+       SELECT id, session_id, NULL AS version, submitted_at AS attached_at, photo_count,
+              id AS attachment_id
        FROM conversation_direct_photo_replies
        WHERE submitted_at IS NOT NULL AND id GLOB 'photo-reply:*'
          AND length(id) = 44 AND substr(id, 13) NOT GLOB '*[^0-9a-f]*'
        UNION ALL
-       SELECT r.id, r.session_id, r.session_version, r.created_at, 1
+       SELECT r.id, r.session_id, r.session_version, r.created_at, 1, x.source_id
        FROM conversation_request_sources x JOIN conversation_requests r ON r.id = x.request_id
        WHERE r.status IN ('active', 'interrupted', 'completed')
          AND x.source_id GLOB '????????-????-????-????-????????????'
@@ -53,11 +57,14 @@ export async function readConversationPhotoPresence(
      JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
      WHERE ${notDeleted}
        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id = s.id)
+       AND p.attached_at = strftime('%Y-%m-%dT%H:%M:%fZ', julianday(p.attached_at))
        AND (${at}) >= ? AND (${at}) < ?
-     ORDER BY p.attached_at`,
+     GROUP BY p.attachment_id, p.photo_count
+     ORDER BY MIN(p.attached_at)`,
     [fromKey, toKey],
   );
   const dates = new Set<string>();
+  let submissionCount = 0;
   let photoCount = 0;
   let unknownSize = false;
   for (const row of rows) {
@@ -67,7 +74,8 @@ export async function readConversationPhotoPresence(
       !Number.isFinite(instant) ||
       new Date(instant).toISOString() !== submitted
     )
-      throw new Error('Invalid conversation attachment time.');
+      continue;
+    submissionCount++;
     dates.add(dateKey(formatter, instant));
     if (
       typeof row.photo_count === 'number' &&
@@ -78,7 +86,7 @@ export async function readConversationPhotoPresence(
   }
   // A count of attachment events is exact even for older multi-photo groups.
   return {
-    count: unknownSize ? rows.length : photoCount,
+    count: unknownSize ? submissionCount : photoCount,
     unit: unknownSize ? ('attachments' as const) : ('photos' as const),
     attachmentDates: [...dates],
   };
