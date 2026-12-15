@@ -58,6 +58,8 @@ export const dietNutritionKo = {
   'diet.food.directOptionalDetails':
     '음식 이름만 입력해도 돼요. 기준량과 영양 정보는 아는 경우에만 입력하세요.',
   'diet.food.editCustom': '내 음식 수정',
+  'diet.food.linkNutrition': '영양 정보 연결',
+  'diet.food.linkNutritionFor': '{name} 영양 정보 연결',
   'diet.food.editNutrition': '영양 정보 수정',
   'diet.food.removeCustom': '내 음식 삭제',
   'diet.food.removeCustomMessage':

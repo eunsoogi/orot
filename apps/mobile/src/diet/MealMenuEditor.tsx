@@ -7,6 +7,7 @@ import {
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { SettingsNotificationDivider } from '../routes/SettingsNotificationDivider';
@@ -20,7 +21,7 @@ import { DietMacroTotals } from './DietMacroTotals';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appTypography } from '../layout/appTypography';
 import { mealFoodEnergyLabel } from './mealFoodDisplay';
-
+import { canLinkMealFoodNutrition } from './mealFoodSnapshot';
 export function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
     case 'limit':
@@ -41,11 +42,13 @@ export function MealMenuEditor({
   disabled,
   onSave,
   onEditFood,
+  onLinkFood,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   readonly onEditFood?: (item: MealMenuItem, index: number) => void;
+  readonly onLinkFood?: (item: MealMenuItem, index: number) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   // A refused rename remounts the fields so they show the stored names again.
@@ -160,13 +163,27 @@ export function MealMenuEditor({
                   </View>
                 </Pressable>
               </View>
-              <DietMacroTotals
-                totals={totals}
-                testIDPrefix={`diet-detail-menu-nutrition-${index}`}
-                describeMissing
-                showEnergy
-                showSodium
-              />
+              {onLinkFood && canLinkMealFoodNutrition(item) ? (
+                <AppButton
+                  disabled={disabled}
+                  title={t('diet.food.linkNutrition')}
+                  accessibilityLabel={t('diet.food.linkNutritionFor', {
+                    name: item.name,
+                  })}
+                  onPress={() => onLinkFood(item, index)}
+                  size="compact"
+                  variant="secondary"
+                  testID={`diet-meal-menu-link-food-${index}`}
+                />
+              ) : (
+                <DietMacroTotals
+                  totals={totals}
+                  testIDPrefix={`diet-detail-menu-nutrition-${index}`}
+                  describeMissing
+                  showEnergy
+                  showSodium
+                />
+              )}
             </View>
           </Fragment>
         );
