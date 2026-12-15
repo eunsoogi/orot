@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { act, render, screen } from '@testing-library/react-native';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
@@ -7,8 +8,6 @@ import * as execution from '../../../ragConversation/conversationExecutionNative
 import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
 import { AiProviderSelectorRow } from '../AiProviderSelectorRow';
 import { resolveSelectedAiProvider } from '../provider';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

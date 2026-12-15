@@ -10,9 +10,9 @@ import type { ConversationExecutionEvent } from '../../../ragConversation/conver
 import { AiProviderSelectorRow } from '../AiProviderSelectorRow';
 import { resolveSelectedAiProvider } from '../provider';
 
-jest.mock('../../../layout/AppSymbol', () => ({
-  AppSymbol: jest.fn(() => null),
-}));
+jest.mock('../../../layout/AppSymbol', () =>
+  require('../../../../test-support/appSymbolMock').observedSymbolMock(),
+);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

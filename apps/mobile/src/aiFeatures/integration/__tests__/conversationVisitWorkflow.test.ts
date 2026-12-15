@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localStorage';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -12,10 +13,6 @@ import { openLocalStorage } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test('the real workflow admits only the current selected visit after consent', async () => {
   const connection = openSqliteTestDatabase(':memory:');

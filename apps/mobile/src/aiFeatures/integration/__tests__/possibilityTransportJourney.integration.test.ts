@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { NativeModules } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -12,9 +13,6 @@ import { localData, memoryTransportFixture } from '../featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // The native transport emits scripted packets only. JS provider mapping, consent,

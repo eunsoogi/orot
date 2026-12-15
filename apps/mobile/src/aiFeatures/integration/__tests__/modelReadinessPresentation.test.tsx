@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
@@ -9,10 +10,6 @@ import {
   resolveSelectedAiProvider,
   type ResolveConversationModelDisplay,
 } from '../provider';
-
-jest.mock('../../../layout/AppSymbol', () => ({
-  AppSymbol: () => null,
-}));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

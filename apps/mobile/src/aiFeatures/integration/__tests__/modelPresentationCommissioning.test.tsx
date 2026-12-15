@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { act, render, screen } from '@testing-library/react-native';
 import {
   AppState,
@@ -12,8 +13,6 @@ import {
   resolveSelectedAiProvider,
   type ResolveConversationModelDisplay,
 } from '../provider';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const option = createAppleSelectionOption('available');
 const shownName = () => screen.queryByText(option.displayName);

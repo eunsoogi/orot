@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
 import { NativeModules } from 'react-native';
 import { isCurrentLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
@@ -11,14 +13,6 @@ import {
   prepareApprovedOverviewWorkoutHeartRate,
   readApprovedOverviewWorkoutHeartRate,
 } from '../overviewWorkoutHeartRateRead';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each([
   'exact',

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { runMigrations } from '@orot/storage';
 import { providerSuccess, providerFailure } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -13,9 +14,6 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 import { localData, memoryTransportFixture } from '../featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 /** Actual live service, graph and SQLite; provider content and local records are synthetic. */

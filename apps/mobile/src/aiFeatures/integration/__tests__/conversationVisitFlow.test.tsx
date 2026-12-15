@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -16,10 +17,6 @@ import type { AiFeatureServices } from '../featureServices';
 import { conversationIntentRequests } from '../conversationIntent';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 afterEach(() => jest.restoreAllMocks());
 
 test('the explicit visit action shows prepared questions in chat and keeps ordinary follow-up separate', async () => {

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import type { VisitQuestionRouteGeneration } from '../visitQuestionsRouteOperations';
@@ -10,10 +11,6 @@ import {
   startGeneration,
 } from '../testSupport/visitQuestionsRetentionFixtures';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../../providers/selection/options', () => {
   const actual = jest.requireActual('../../../providers/selection/options');
   return {
