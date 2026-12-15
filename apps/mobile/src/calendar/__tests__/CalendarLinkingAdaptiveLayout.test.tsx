@@ -8,7 +8,7 @@ import {
   event,
   repository,
   syncedCalendar,
-} from '../calendarLinkingTestFixtures';
+} from '../testSupport/calendarLinkingTestFixtures';
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

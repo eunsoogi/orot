@@ -5,7 +5,7 @@ import {
   deferred,
   fixture,
   syntheticOwner,
-} from '../scheduleTimelineWindowTestFixture';
+} from '../testSupport/scheduleTimelineWindowTestFixture';
 
 async function started(f: ReturnType<typeof fixture>) {
   await act(f.owner.start);

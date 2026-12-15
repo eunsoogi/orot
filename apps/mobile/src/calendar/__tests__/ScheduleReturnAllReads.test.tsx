@@ -1,6 +1,9 @@
 import { phases } from '../testSupport/schedulePhases';
 import { act, render, waitFor } from '@testing-library/react-native';
-import { fixture, syntheticOwner } from '../scheduleTimelineWindowTestFixture';
+import {
+  fixture,
+  syntheticOwner,
+} from '../testSupport/scheduleTimelineWindowTestFixture';
 
 async function started(f: ReturnType<typeof fixture>) {
   await act(f.owner.start);

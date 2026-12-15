@@ -5,7 +5,7 @@ import {
   deferred,
   fixture,
   syntheticOwner,
-} from '../scheduleTimelineWindowTestFixture';
+} from '../testSupport/scheduleTimelineWindowTestFixture';
 
 const previousPhase = AppState.currentState;
 beforeEach(() => {

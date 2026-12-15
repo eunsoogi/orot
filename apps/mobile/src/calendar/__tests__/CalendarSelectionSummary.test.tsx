@@ -6,7 +6,10 @@ import {
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { CalendarSelectionSummary } from '../CalendarSelectionSummary';
-import { appointmentFor, event } from '../calendarLinkingTestFixtures';
+import {
+  appointmentFor,
+  event,
+} from '../testSupport/calendarLinkingTestFixtures';
 
 jest.mock('../../layout/AppSymbol', () =>
   require('../../../test-support/appSymbolMock').appSymbolMock('symbol-'),
