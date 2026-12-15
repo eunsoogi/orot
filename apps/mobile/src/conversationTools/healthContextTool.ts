@@ -17,6 +17,7 @@ import { providerDiagnostic } from '../providers/diagnostics';
 import { registerHealthContextEvidence } from '../aiFeatures/integration/healthContextEvidence';
 import { refreshHealthContextRead } from '../aiFeatures/integration/refreshHealthContextRead';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
 
 /** A request can prove its exact canonical scope before asking for local access. */
@@ -29,7 +30,7 @@ export function parseHealthContextToolInput(
   const v = value as Record<string, unknown>;
   if (
     Object.keys(v).some(
-      key => !['days', 'topics', 'detail', 'window'].includes(key),
+      key => !['days', 'topics', 'detail', 'window', 'numeric'].includes(key),
     ) ||
     (v.days !== undefined &&
       (typeof v.days !== 'number' ||
@@ -47,6 +48,8 @@ export function parseHealthContextToolInput(
         )))
   )
     return undefined;
+  const numeric = parseHealthNumericRequests(v.numeric);
+  if (v.numeric !== undefined && !numeric) return undefined;
   const scope =
     v.window === undefined
       ? undefined
@@ -75,6 +78,7 @@ export function parseHealthContextToolInput(
         ? ['medications']
         : [...HEALTH_CONTEXT_TOPICS]),
     detail: v.detail ?? 'summary',
+    ...(numeric ? { numeric } : {}),
     ...(v.window ? { window: v.window as JsonObject } : {}),
   };
 }
@@ -198,6 +202,7 @@ export function createHealthContextTool(
             // Compact only the requested report projection. Its full snapshot
             // still owns the revision, source and same-turn freshness checks.
             compactReport,
+            numeric: parseHealthNumericRequests(input.numeric),
           });
           items.push(item);
           // Legacy bounded callers keep their envelope allowance; interactive work

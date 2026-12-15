@@ -1,3 +1,4 @@
+import { healthNumericToolSchema } from '../../healthEvidence/healthContext/numericRequest';
 import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import type { AppleNativeSchema } from './schema-types';
@@ -163,9 +164,16 @@ export function visitGuideRoot(
   if (tool.name !== 'local-health-context') return undefined;
   const root = record(tool.inputSchema.properties);
   const choices = record(root?.period)?.anyOf;
+  const numeric = record(root?.numeric);
+  const numericDescriptor = healthNumericToolSchema();
+  const ownedNumeric =
+    numeric &&
+    Object.keys(numeric).length === 2 &&
+    numeric.type === numericDescriptor.type &&
+    numeric.description === numericDescriptor.description;
   if (
     !root ||
-    Object.keys(root).length !== 3 ||
+    Object.keys(root).length !== (ownedNumeric ? 4 : 3) ||
     !('topics' in root) ||
     !('detail' in root) ||
     !Array.isArray(choices) ||
