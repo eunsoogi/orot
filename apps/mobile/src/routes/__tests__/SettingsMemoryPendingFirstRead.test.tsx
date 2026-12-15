@@ -91,3 +91,16 @@ test('Daily report-link retention keeps one disabled neutral control during firs
   await fireEvent.press(control);
   expect(readDailyMemorySettingsPresentation).toHaveBeenCalledTimes(1);
 });
+
+test('Daily report-link retention without ownership states that it cannot be checked', async () => {
+  jest.mocked(readDailyMemorySettingsPresentation).mockClear();
+  const id = 'settings-daily-report-memory';
+  await render(<SettingsDailyReportMemorySection />);
+  const unavailable = t('settings.automaticMemory.unavailable');
+  const control = expectNeutralControl(id, unavailable);
+  expect(control.props.accessibilityLabel).toBe(
+    `${t('settings.dailyReportMemory.title')}, ${unavailable}`,
+  );
+  await fireEvent.press(control);
+  expect(readDailyMemorySettingsPresentation).not.toHaveBeenCalled();
+});
