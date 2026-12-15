@@ -6,7 +6,7 @@ import {
   renderScreen,
   repository,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 import { resolveSettingsConsentOwner } from '../../agent/execution/settingsConsentOwner';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';

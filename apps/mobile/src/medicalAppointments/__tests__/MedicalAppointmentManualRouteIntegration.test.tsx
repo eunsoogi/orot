@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';

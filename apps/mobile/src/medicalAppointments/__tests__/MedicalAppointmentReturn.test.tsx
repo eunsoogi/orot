@@ -16,7 +16,7 @@ import {
   repository,
   result,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () =>
