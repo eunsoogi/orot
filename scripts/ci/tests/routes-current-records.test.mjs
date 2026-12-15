@@ -64,8 +64,26 @@ test('current Routes checks every real saved kind and keeps the retired Overview
     'XCTAssertFalse(UITestConditions.element(app, "overview-quick-actions").exists',
     'XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists',
     'XCTAssertFalse(app.buttons[label].exists',
-    'openTab(app, "conversation", markers: ["rag-conversation-screen"])',
+    // Overview is the single Conversation home; the retired conversation tab must stay absent.
+    'route(app, markers: ["rag-conversation-screen"])',
+    'XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists',
   ]);
+  assert.doesNotMatch(helper, /openTab\(app, "conversation"/);
+  assert.doesNotMatch(body, /openTab\(app, "conversation"/);
+  assert.match(body, /openTab\(app, "overview", markers: \["rag-conversation-screen"\]\)/);
+  // The native AX tree exposes detail and content as siblings; ownership is frame containment.
+  assert.doesNotMatch(
+    helper,
+    /descendants\(matching: \.any\)\.matching\(identifier: "generated-report-detail"\)/,
+  );
+  for (const check of [
+    'detailFrame.contains(measuredContent)',
+    'detailFrame.contains(titleFrame)',
+    'XCTAssertFalse(contentFrame.contains(titleFrame)',
+    'XCTAssertTrue(contentFrame.contains(frame)',
+    '"generated-report-paragraph-")).allElementsBoundByIndex',
+  ])
+    assert.ok(helper.includes(check), check);
   assert.match(fixture, /questionId: 'synthetic-routes-question'/);
   assert.match(fixture, /appointmentId: 'synthetic-routes-appointment'/);
   assert.match(fixture, /id: ids\.questionId,[\s\S]*appointmentId: appointment\.id,/);
