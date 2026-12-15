@@ -1,3 +1,5 @@
+import type { ProcessingDeclaration } from './processing';
+
 /** Optional wire guidance. None of these change a feature's access to data or tools. */
 export interface LanguageModelGuidance {
   /** This adapter can carry integer minimum guidance on native tool inputs. */
@@ -7,3 +9,6 @@ export interface LanguageModelGuidance {
   /** Serializer can compact app-proven health rows while retaining source identity. */
   readonly canonicalHealthPrompt?: true;
 }
+
+/** Adapter declarations that describe the wire and processing boundary only. */
+export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {}

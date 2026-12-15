@@ -1,8 +1,7 @@
-import type { LanguageModelGuidance } from './languageModelGuidance';
+import type { LanguageModelDeclarations } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
 export type { LanguageModelExecutionOptions } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
-import type { ProviderProcessingLocation } from './processing';
 
 export type ProviderId = string;
 
@@ -54,9 +53,7 @@ export interface ProviderCapabilities {
   readonly inputTypes: readonly ProviderInputType[];
 }
 
-export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelGuidance {
-  /** Processing boundary only; omitted means remote. It grants no data access. */
-  readonly processing?: ProviderProcessingLocation;
+export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelDeclarations {
   /** Optional trusted capacity of this exact selected model, including input and output. */
   readonly contextWindowTokens?: number;
   /** True only when this selected transport/model can receive input during an active response. */
