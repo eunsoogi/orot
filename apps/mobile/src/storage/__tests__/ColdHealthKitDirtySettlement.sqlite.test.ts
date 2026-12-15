@@ -18,11 +18,9 @@ import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-only',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
+);
 
 const when = '2035-01-01T00:00:00.000Z';
 const gate = () => {

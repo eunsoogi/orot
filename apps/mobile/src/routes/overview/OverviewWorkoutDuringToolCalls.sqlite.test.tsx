@@ -6,7 +6,6 @@ import { AppState } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-
 import { open } from '@op-engineering/op-sqlite';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
 import { readonlyOpen } from './testSupport/overviewReadOnlySnapshotFixture';
@@ -20,11 +19,9 @@ import {
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 import { saveOverviewMetricSelection } from './metricSelection';
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
+);
 // Another Conversation keeps calling local tools while At a Glance opens. The
 // workout heart rate still reads HealthKit once and shows its value.
 test.each([false, true])(

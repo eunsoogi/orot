@@ -25,11 +25,9 @@ import {
   seed,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-only',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
+);
 
 test.each([
   'stable',

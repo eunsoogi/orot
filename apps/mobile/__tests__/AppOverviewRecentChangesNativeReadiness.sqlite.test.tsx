@@ -17,11 +17,9 @@ import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHea
 import { createAppointmentStore } from '../test-support/appointmentStore';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
+);
 jest.mock('../src/storage/secureDatabase', () => {
   const original = jest.requireActual('../src/storage/secureDatabase');
   const mocked = Object.create(original);

@@ -43,11 +43,9 @@ jest.mock('../src/storage/secureDatabase', () => ({
   openLocalStorage: async () => mockRepository,
 }));
 // The installed package is ESM; mock its normal resolved entry, not a virtual ID.
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
+);
 const mockEnableWorkoutObserver = jest.fn();
 jest.mock('../src/healthkit/nativeBridge', () => ({
   ...jest.requireActual('../src/healthkit/nativeBridge'),

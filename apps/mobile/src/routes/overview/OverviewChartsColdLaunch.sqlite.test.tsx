@@ -24,11 +24,9 @@ import {
   seedOverviewChartSamples,
   captureColdChartTrace,
 } from './testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-only',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
+);
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
     'readIsolatedOverview',

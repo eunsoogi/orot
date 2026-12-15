@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockFeatureConsent';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
 import { installProtection } from './testSupport/overviewPossibilityFixture';
 import { appSpacing } from '../../layout/appSpacing';
@@ -27,22 +28,13 @@ import {
 } from '../../storage/secureDatabase';
 
 registerOverviewNativeSceneFixture();
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
+);
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent:
-      require('../../aiFeatures/integration/testSupport/featureServiceFixtures')
-        .consent,
-    disclosureSheet: null,
-  }),
-}));
+
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
 );
