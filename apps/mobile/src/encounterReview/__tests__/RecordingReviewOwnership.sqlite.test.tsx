@@ -1,3 +1,5 @@
+import '../testSupport/mockRecordingReviewPorts';
+import '../testSupport/mockLongRecordingSelection';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockSelectedProvider';
@@ -14,49 +16,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { harness, fixture } from '../testSupport/longReviewHarness';
-// Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').measuredSafeAreaMock(34),
-);
-jest.mock('../../recording/RecordingSelectionContext', () => ({
-  useRecordingSelection: () => ({
-    selection: {
-      summary: {
-        source: {
-          id: (
-            require('../testSupport/longReviewHarness') as typeof import('../testSupport/longReviewHarness')
-          ).recordingId,
-        },
-        durationMs: 3000,
-      },
-      autoPlay: false,
-    },
-  }),
-}));
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({}),
-}));
-jest.mock('../../recording/recordingService', () => ({ recordingService: {} }));
-jest.mock('../../transcription/transcriptEvidenceService', () => ({
-  transcriptEvidenceService: {},
-}));
-jest.mock('../../recording/RecordingPlaybackControls', () => () => null);
-jest.mock('../../recording/RecordingExportPanel', () => () => null);
-jest.mock('../../transcription/TranscriptEvidencePanel', () => () => null);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: { authorize: jest.fn(async () => 'authorized') },
-    disclosureSheet: null,
-  }),
-}));
 
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');

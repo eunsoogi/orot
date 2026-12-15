@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingReviewPorts';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedNavigator';
 import {
@@ -9,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import type { ReactNode } from 'react';
+
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -19,14 +20,6 @@ import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { pending } from '../testSupport/pending';
 import { reviewCopy } from '../strings';
 
-// Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').measuredSafeAreaMock(34),
-);
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {
@@ -35,22 +28,7 @@ jest.mock('../../recording/RecordingSelectionContext', () => ({
     },
   }),
 }));
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({}),
-}));
-jest.mock('../../recording/recordingService', () => ({ recordingService: {} }));
-jest.mock('../../transcription/transcriptEvidenceService', () => ({
-  transcriptEvidenceService: {},
-}));
-jest.mock('../../recording/RecordingPlaybackControls', () => () => null);
-jest.mock('../../recording/RecordingExportPanel', () => () => null);
-jest.mock('../../transcription/TranscriptEvidencePanel', () => () => null);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: { authorize: jest.fn(async () => 'authorized') },
-    disclosureSheet: null,
-  }),
-}));
+
 jest.mock('../service', () => ({
   encounterReviewService: {
     restore: jest.fn(),

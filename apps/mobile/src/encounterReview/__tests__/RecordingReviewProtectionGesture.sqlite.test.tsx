@@ -1,3 +1,5 @@
+import '../testSupport/mockRecordingReviewPorts';
+import '../testSupport/mockLongRecordingSelection';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockSelectedProvider';
@@ -8,49 +10,10 @@ import { installReportAppState } from '../../routes/testSupport/generatedReportP
 import { startStockSavedRecordingAnalysis } from '../testSupport/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { harness, fixture } from '../testSupport/longReviewHarness';
 import { encounterReviewService } from '../service';
-// Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
-jest.mock('react-native-safe-area-context', () =>
-  require('../../../test-support/safeAreaMock').measuredSafeAreaMock(34),
-);
-jest.mock('../../recording/RecordingSelectionContext', () => ({
-  useRecordingSelection: () => ({
-    selection: {
-      summary: {
-        source: {
-          id: (
-            require('../testSupport/longReviewHarness') as typeof import('../testSupport/longReviewHarness')
-          ).recordingId,
-        },
-        durationMs: 3000,
-      },
-      autoPlay: false,
-    },
-  }),
-}));
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({}),
-}));
-jest.mock('../../recording/recordingService', () => ({ recordingService: {} }));
-jest.mock('../../transcription/transcriptEvidenceService', () => ({
-  transcriptEvidenceService: {},
-}));
-jest.mock('../../recording/RecordingPlaybackControls', () => () => null);
-jest.mock('../../recording/RecordingExportPanel', () => () => null);
-jest.mock('../../transcription/TranscriptEvidencePanel', () => () => null);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: { authorize: jest.fn(async () => 'authorized') },
-    disclosureSheet: null,
-  }),
-}));
 
 test.each(['current', 'retired'] as const)(
   'stock saved recording admits the first Save gesture only for its current Apple protection receipt: %s',
