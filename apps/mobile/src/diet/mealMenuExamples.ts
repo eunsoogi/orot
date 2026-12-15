@@ -5,6 +5,8 @@ import {
 } from '@orot/domain';
 import type { SqlExecutor, StoredMeal } from '@orot/storage';
 import { mealPhotoNative } from './mealPhotoNative';
+import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
+import { menuNameKey } from './mealMenuRecognitionResponse';
 
 const MAX_EXAMPLES = 12;
 const MAX_RECENT_MEALS = 80;
@@ -98,11 +100,49 @@ export async function matchMealMenuExample(
   meal: StoredMeal,
   snapshot: readonly Example[],
   current: () => boolean,
+  resolveCatalog: ResolveMealMenuCatalog,
 ): Promise<MealMenuExample | undefined> {
   const target = exampleTarget(meal);
   if (!target || snapshot.length < 2 || !current()) return;
   const native = mealPhotoNative();
   if (!native.matchMealPhotoExamples) return;
+  const groupKey = ({ name, reference }: Example) =>
+    JSON.stringify([name, reference.code, reference.dataVersion]);
+  const originals = new Map<string, Set<string>>();
+  for (const example of snapshot) {
+    const key = groupKey(example);
+    const hashes = originals.get(key) ?? new Set<string>();
+    hashes.add(example.hash);
+    originals.set(key, hashes);
+  }
+  const candidates = snapshot.filter(
+    example => (originals.get(groupKey(example))?.size ?? 0) >= 2,
+  );
+  if (candidates.length < 2) return;
+  // A display alias can retain old nutrition after a rename. Only exact
+  // catalog identities can vote, with one query per corroborated name.
+  const catalog = await resolveCatalog(
+    [...new Set(candidates.map(example => example.name))],
+    current,
+    undefined,
+    undefined,
+    'canonical-only',
+  );
+  if (!current()) return;
+  const voters = new Set(
+    candidates
+      .filter(example => {
+        const canonical = catalog.get(menuNameKey(example.name));
+        return (
+          canonical?.name === example.name &&
+          sameExampleReference(canonical.foodRef, example.reference)
+        );
+      })
+      .map(example => example.photoId),
+  );
+  if (voters.size < 2) return;
+  // Unverified labels never vote, but a close different identity still vetoes
+  // a learned guess. Reprove this entire snapshot before publishing.
   const ids = new Map(snapshot.map(example => [example.photoId, example]));
   const matches = await native.matchMealPhotoExamples(target.id, [
     ...ids.keys(),
@@ -124,7 +164,10 @@ export async function matchMealMenuExample(
     if (match.distance <= CONFLICT)
       nearby.push({ example, distance: match.distance });
   }
-  const nearest = nearby.find(match => match.distance <= NEAR)?.example;
+  const votes = nearby.filter(
+    match => match.distance <= NEAR && voters.has(match.example.photoId),
+  );
+  const nearest = votes[0]?.example;
   if (
     !nearest ||
     nearby.some(
@@ -133,14 +176,7 @@ export async function matchMealMenuExample(
     )
   )
     return;
-  if (
-    new Set(
-      nearby
-        .filter(match => match.distance <= NEAR)
-        .map(match => match.example.hash),
-    ).size < 2
-  )
-    return;
+  if (new Set(votes.map(match => match.example.hash)).size < 2) return;
   return { target, snapshot, name: nearest.name, reference: nearest.reference };
 }
 

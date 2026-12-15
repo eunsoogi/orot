@@ -1,4 +1,4 @@
-import { DayClassification } from './DayClassification';
+import { DietDayClassificationSlot } from './DietDayClassificationSlot';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
 import { dayNutritionTotals } from '@orot/domain';
@@ -159,12 +159,14 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
-      {active && recoverySettled ? (
-        <DayClassification
+      {recoverySettled && (active || retained) ? (
+        <DietDayClassificationSlot
           key={input.state.date}
           day={input.state.date}
           actions={actions}
+          active={active}
           disabled={leaving || exporting.selecting}
+          measureCurrent={canAct}
         />
       ) : null}
       {exporting.preparing ? <DietExportProgress /> : null}

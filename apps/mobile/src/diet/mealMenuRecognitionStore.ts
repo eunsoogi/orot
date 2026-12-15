@@ -16,6 +16,7 @@ import {
   type MealMenuExample,
 } from './mealMenuExamples';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
+import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
 
 export type MealMenuRecognitionFailure = Extract<
   MealMenuRecognition,
@@ -42,6 +43,7 @@ export interface MealMenuRecognitionStore {
   example?(
     meal: StoredMeal,
     current: () => boolean,
+    resolveCatalog: ResolveMealMenuCatalog,
   ): Promise<MealMenuExample | undefined>;
   /** Adds new names and any local catalog snapshots in the completion transaction. */
   complete(
@@ -94,7 +96,7 @@ export function createMealMenuRecognitionStore(
         reason,
       }).catch(ignoreMissing);
     },
-    async example(meal, current) {
+    async example(meal, current, resolveCatalog) {
       const target = exampleTarget(meal);
       if (!target || !current()) return;
       const snapshot = await readMealMenuExamples(
@@ -102,7 +104,7 @@ export function createMealMenuRecognitionStore(
         meal.meal.id,
         target.hash,
       );
-      return matchMealMenuExample(meal, snapshot, current);
+      return matchMealMenuExample(meal, snapshot, current, resolveCatalog);
     },
     async complete(mealId, names, now, input) {
       const database = await openDatabase();
