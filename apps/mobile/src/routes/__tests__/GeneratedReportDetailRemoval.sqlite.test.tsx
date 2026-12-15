@@ -1,5 +1,3 @@
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/safeArea';
 import {
   ownedPossibilityFixture,
   savedAnswer,
@@ -31,6 +29,13 @@ import {
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
+
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').safeAreaMock(),
+);
 
 let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
