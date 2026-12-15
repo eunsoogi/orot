@@ -148,19 +148,19 @@ test('removing a declaration removes its row, policy entry and copy check', () =
 
 test('changing kind or preconditions changes the row, counts and Live lists', () => {
   const base = project(conversationToolDeclarations);
-  const { heartRate, answer } = conversationToolDeclarations;
+  const { recordingTranscript, answer } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
-    heartRate: { ...heartRate, requires: [] },
+    recordingTranscript: { ...recordingTranscript, requires: [] },
     answer: { ...answer, kind: 'read', requires: ['answer-to-save'] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
-  expect(row(heartRate.id)?.live).toBe('available');
+  expect(row(recordingTranscript.id)?.live).toBe('available');
   // The builder's reason picks the state; its name never reaches the row.
   expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'pending' });
-  expect(changed.registered).toContain(heartRate.id);
-  expect(base.registered).not.toContain(heartRate.id);
+  expect(changed.registered).toContain(recordingTranscript.id);
+  expect(base.registered).not.toContain(recordingTranscript.id);
   expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({
     kind: 'read',
     live: 'answer-to-save',

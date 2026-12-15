@@ -7,6 +7,7 @@ import {
 import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withOverviewPossibilityView } from './overviewPossibilityView';
 import { withOverviewStepView } from './overviewStepView';
+import { withOverviewHeartRateView } from './overviewHeartRateView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
@@ -15,14 +16,10 @@ import {
   conversationReadTargets,
   describeConversationToolRequest,
 } from './conversationToolRequest';
-import {
-  conversationTypedReadContribution,
-  type ConversationToolPreparationOwner,
-} from './conversationTypedReadContribution';
 import type { requireSelectedAi } from '../aiFeatures/integration/provider';
 import type {
   ConversationToolContext,
-  ProtectedConversationToolRead,
+  ConversationToolPreparationOwner,
 } from './conversationToolContext';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -65,7 +62,6 @@ export function createConversationToolBundle(input: {
   readonly literatureOnly?: boolean;
   readonly preparationOwner?: ConversationToolPreparationOwner;
   readonly selected?: ReturnType<typeof requireSelectedAi>;
-  readonly protectedDataAvailable?: ProtectedConversationToolRead;
   readonly overviewDailyReport?: OverviewDailyReportLookup;
   readonly captureOverviewDailyReportProtection?: CaptureOverviewDailyReportProtection;
   readonly artifactPaging?: unknown;
@@ -103,9 +99,6 @@ export function createConversationToolBundle(input: {
       ...readFacts,
     }),
   );
-  const typed = offer.offers(conversationToolIds.heartRate)
-    ? conversationTypedReadContribution(input)
-    : undefined;
   const receipt = input.observer?.preparedVisitReceipt;
   const summary = input.observer?.overviewSummaryReceipt;
   const possibility = input.observer?.possibilityReceipt;
@@ -114,30 +107,40 @@ export function createConversationToolBundle(input: {
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
         ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
-          tool =>
-            turn &&
-            input.observer?.inputOrigin === 'composer' &&
-            !input.observer.expectedVoiceSelection &&
-            !input.observer.photoInput
-              ? withOverviewStepView(
-                  withNextAppointmentView(
-                    tool,
-                    input.data,
-                    input.registry,
-                    turn,
-                    () =>
-                      input.observer?.expectedConversationModel?.isCurrent?.() !==
-                      false,
-                    input.observer?.overviewVisitSelection,
-                  ),
-                  input.data,
-                  input.registry,
+          tool => {
+            if (
+              !turn ||
+              input.observer?.inputOrigin !== 'composer' ||
+              input.observer.expectedVoiceSelection ||
+              input.observer.photoInput
+            )
+              return tool;
+            const modelCurrent = () =>
+              input.observer?.expectedConversationModel?.isCurrent?.() !==
+              false;
+            const { data, registry } = input;
+            // Each view extends only its own stock tool and passes others through.
+            return withOverviewHeartRateView(
+              withOverviewStepView(
+                withNextAppointmentView(
+                  tool,
+                  data,
+                  registry,
                   turn,
-                  () =>
-                    input.observer?.expectedConversationModel?.isCurrent?.() !==
-                    false,
-                )
-              : tool,
+                  modelCurrent,
+                  input.observer?.overviewVisitSelection,
+                ),
+                data,
+                registry,
+                turn,
+                modelCurrent,
+              ),
+              data,
+              registry,
+              turn,
+              modelCurrent,
+            );
+          },
         ),
         ...generated.tools.map(tool => {
           if (
@@ -185,7 +188,6 @@ export function createConversationToolBundle(input: {
               })
             : withPossibility;
         }),
-        ...(typed ? [typed.tool] : []),
         ...(offer.offers(conversationToolIds.recordingTranscript)
           ? [recordingClarificationTool]
           : []),
@@ -194,17 +196,13 @@ export function createConversationToolBundle(input: {
         failed = true;
       },
     ),
-    ...(typed ? eligibleExternal.map(typed.protectExternal) : eligibleExternal),
+    ...eligibleExternal,
   ]);
-  const toolExecution = { tools, typedHeartRateDispatch: typed?.dispatch };
   return {
     tools,
     readFacts,
     bindRevalidation() {
-      return bindFeatureEvidenceRevalidation({
-        registry: input.registry,
-        typedHeartRateDispatch: typed?.dispatch,
-      });
+      return bindFeatureEvidenceRevalidation({ registry: input.registry });
     },
     /** Prepare only from the exact catalog and registry created for this turn.
      * The transport still owns selection, consent, and any later action guards. */
@@ -216,7 +214,7 @@ export function createConversationToolBundle(input: {
     ) {
       return executionOptions({
         ...owner,
-        ...toolExecution,
+        tools,
         consentPurpose: 'record_conversation',
         registry: input.registry,
       });

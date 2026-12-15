@@ -42,7 +42,6 @@ export type ConversationSaveTargetFact = Exclude<
   | 'finalized-user-request'
   | 'user-authored-request'
   | 'recording-in-request'
-  | 'heart-rate-confirmation'
 >;
 
 type SelectedModel = {
@@ -81,12 +80,6 @@ export function describeConversationToolRequest(input: {
     'user-authored-request': own,
     'recording-in-request':
       !input.literatureOnly && composer && observer.recordingClarification,
-    'heart-rate-confirmation':
-      !input.literatureOnly &&
-      composer &&
-      !observer.expectedVoiceSelection &&
-      !observer.photoInput &&
-      observer.confirmTypedHeartRate,
   };
   return {
     feature: 'conversation',

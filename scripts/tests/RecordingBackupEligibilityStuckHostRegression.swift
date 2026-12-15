@@ -30,6 +30,30 @@ struct RecordingBackupEligibilityStuckHostRegression {
             guard count == 1 else { throw RecordingBackupEligibilityHostFailure.unexpectedCount(count) }
             try Host.requireIncluded([file])
         }
+        cases.run("an unverified Stop stays private and retryable after the staging move", needsProtectedFiles: true) {
+            try Host.reset()
+            let files = RecordingCaptureFiles { $0() }
+            files.setAvailable(true)
+            let url = try files.reserve(id: Host.newID(), extension: "m4a")
+            let bytes = Data([1, 2, 3])
+            try bytes.write(to: url)
+            try files.protectOpen(url)
+            let now = Date()
+            let stop = RecordingCaptureFiles.Stop(startedAt: now, completedAt: now, durationMs: 625, synthetic: false)
+            try files.stageStop(stop, at: url)
+            try Host.requireNotApplied(Host.failure { try files.finish(url) })
+            try Host.requireStillExcluded(url)
+            let support = url.deletingLastPathComponent().deletingLastPathComponent()
+            let launch = RecordingCaptureFiles { $0() }
+            launch.setAvailable(true)
+            let sets = ICloudBackupFileSets.registered(applicationSupport: support)
+            let recordings = sets.first { $0.id == ICloudBackupFileSets.recordings }
+            guard let cloud = recordings, try cloud.files().isEmpty,
+                  try RecordingFileSecurity.prepareForDeviceBackup() == 0,
+                  let recovered = launch.takePendingStop(), recovered.url.lastPathComponent == url.lastPathComponent,
+                  recovered.stop.durationMs == 625, try Data(contentsOf: recovered.url) == bytes
+            else { throw RecordingBackupEligibilityHostFailure.setupFailed }
+        }
         cases.finish()
     }
 }

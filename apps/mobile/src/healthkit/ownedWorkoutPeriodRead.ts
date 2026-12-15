@@ -115,7 +115,7 @@ export async function readOwnedWorkoutPeriod(
     return (
       next?.result.status === 'available' &&
       produced?.cohortKey === next.cohortKey &&
-      equalProof(result, next.result) &&
+      sameWorkoutPeriodMeasurements(result, next.result) &&
       !owner.signal.aborted &&
       owner.current()
     );
@@ -123,8 +123,8 @@ export async function readOwnedWorkoutPeriod(
   return { result, reprove, nativeUnavailable, transientBridgeFailure };
 }
 
-/** Candidate local proof for an explicitly scoped Conversation workout read.
- * This is not a provider dispatch fence and is not offered by Conversation yet. */
+/** Conversation requires a complete match against the visible native cohort.
+ * Dispatch still requires the current turn's consent and source validation. */
 export function readLocalConversationWorkoutPeriod(
   period: WorkoutPeriod,
   owner: Owner,
@@ -132,7 +132,10 @@ export function readLocalConversationWorkoutPeriod(
   return readOwnedWorkoutPeriod(period, owner, true);
 }
 
-function equalProof(left: Available, right: Available): boolean {
+export function sameWorkoutPeriodMeasurements(
+  left: Available,
+  right: Available,
+): boolean {
   // An equal aggregate alone cannot prove the same measurements. Conversely,
   // every provider-facing numeric field would also require exact agreement.
   return (

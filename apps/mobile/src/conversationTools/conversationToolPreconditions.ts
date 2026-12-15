@@ -41,8 +41,6 @@ export const conversationToolPreconditions = Object.freeze({
   'user-authored-request': 'request-lacks-target',
   /** The request asks about a saved recording and can ask which one. */
   'recording-in-request': 'request-lacks-target',
-  /** The request can show the typed heart-rate confirmation step. */
-  'heart-rate-confirmation': 'request-lacks-target',
   /** The request is not narrowed to one statement the user cued to
    * remember. A cued request binds only that statement, so it has no target
    * for any other save. */

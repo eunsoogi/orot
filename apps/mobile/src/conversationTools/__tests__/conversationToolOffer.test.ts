@@ -150,7 +150,6 @@ test('the feature never changes the result; only request facts do', () => {
   ).toEqual(['consent-absent', 'consent-absent']);
   expect(lacking.map(item => keyOf.get(item.id))).toEqual([
     'recordingTranscript',
-    'heartRate',
     'ordinaryMemory',
     'statedMemory',
     'priorStatement',

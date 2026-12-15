@@ -13,10 +13,9 @@ import { conversationReadTargets } from '../conversationTools/conversationToolRe
 /**
  * The request a voice call describes when it registers its tools. The call
  * registers once, at call start, before the user has said anything, so it
- * carries no finalized request and nothing for a save or a recording or
- * heart-rate step to act on. Its realtime model calls tools; it is not the
- * on-device model. `searchConsent` lists the search tools whose Conversation
- * tab consent is on at call start; it is read, never granted, here.
+ * carries no finalized request and nothing to save or transcribe.
+ * Its realtime model supports tool calls. `searchConsent` reflects the
+ * existing search permissions in the Conversation tab at call start.
  */
 export function voiceCallToolRequest(
   searchConsent: readonly string[] = [],

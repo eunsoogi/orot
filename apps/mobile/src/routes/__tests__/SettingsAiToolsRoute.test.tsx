@@ -111,10 +111,17 @@ test('shows grouped, read-only tools with both route states', async () => {
     screen.getByTestId('settings-ai-tool-visitQuestions').props
       .accessibilityLabel,
   ).toMatch(/^진료 질문 기억\. .*글 대화: 지원\. 음성 통화: 준비 중\.$/);
-  for (const key of ['recordingTranscript', 'heartRate'])
-    expect(
-      screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
-    ).toMatch(/음성 통화: 준비 중\.$/);
+  expect(
+    screen.getByTestId('settings-ai-tool-recordingTranscript').props
+      .accessibilityLabel,
+  ).toMatch(/음성 통화: 준비 중\.$/);
+  // Heart rate is read through the health record row, not a row of its own.
+  expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();
+  expect(
+    within(screen.getByTestId('settings-ai-tools-group-health')).getAllByTestId(
+      /^settings-ai-tool-/,
+    ),
+  ).toHaveLength(1);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
 });
 

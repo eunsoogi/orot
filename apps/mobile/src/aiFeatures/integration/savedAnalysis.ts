@@ -1,3 +1,4 @@
+import { readPossibilityPhotoSources } from '../../diseaseHypotheses/possibilityPhotoSources';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import { usedConversationPhotos } from '../../diseaseHypotheses/usedConversationPhotos';
@@ -28,6 +29,14 @@ export function remapSavedAnalysis(
     ...(analysis.incompleteEvidence === true &&
     analysis.presentation === 'symptom_summary'
       ? { incompleteEvidence: true }
+      : {}),
+    ...(analysis.presentation === undefined &&
+    readPossibilityPhotoSources(analysis.possibilityPhotoSources)
+      ? {
+          possibilityPhotoSources: readPossibilityPhotoSources(
+            analysis.possibilityPhotoSources,
+          ),
+        }
       : {}),
     ...(usedConversationPhotos(analysis)
       ? { conversationPhotos: usedConversationPhotos(analysis) }

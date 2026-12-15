@@ -1,3 +1,4 @@
+import { bindPossibilityPhotoDisplay } from './ownedPossibilityPhotoDisplay';
 import type {
   SymptomSummaryStorage,
   SymptomSummaryHistory,
@@ -18,12 +19,22 @@ import { withSavedSummaryDocumentNotices } from './restoreHealthSummary';
 import { fingerprint } from './evidenceUtils';
 import { assertConversationNotCancelled } from '../../storage/conversationArtifactCancellation';
 
+const displayedStorageOwners = new WeakMap<
+  SymptomSummaryStorage,
+  () => boolean
+>();
+
 export async function openSummaryStorage() {
-  const { openLocalAgentMemoryDatabase } =
+  const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     await import('../../storage/secureDatabase');
   const { createSymptomSummaryStorage } =
     await import('../../storage/symptomSummaryStorage');
-  return createSymptomSummaryStorage(await openLocalAgentMemoryDatabase());
+  const database = await openLocalAgentMemoryDatabase();
+  const storage = createSymptomSummaryStorage(database);
+  displayedStorageOwners.set(storage, () =>
+    isCurrentLocalAgentMemoryDatabase(database),
+  );
+  return storage;
 }
 
 /** Saving never invokes a provider; a failed write leaves the generated result visible with an explicit warning. */
@@ -67,11 +78,21 @@ export function createSymptomSummaryPersistence(input: {
           }
         : restored;
     // The revision belongs to this exact rendered original, not to an earlier read of its ID.
+    const displayed = withSavedSummaryDocumentNotices(
+      analysis,
+      latest.summary.medicalDocuments,
+    );
+    const owner = displayedStorageOwners.get(storage);
     return {
-      analysis: withSavedSummaryDocumentNotices(
-        analysis,
-        latest.summary.medicalDocuments,
-      ),
+      analysis:
+        owner && !latest.sourceChanged
+          ? bindPossibilityPhotoDisplay(
+              displayed,
+              latest.summary,
+              storage,
+              owner,
+            )
+          : displayed,
       revision,
     };
   }
@@ -153,17 +174,26 @@ export function createSymptomSummaryPersistence(input: {
           },
         };
         retry = undefined;
+        const displayed =
+          signal.aborted || documentContextSignal?.aborted
+            ? analysis
+            : withSavedSummaryDocumentNotices(
+                analysis,
+                contextualized?.medicalDocuments,
+              );
+        const owner = displayedStorageOwners.get(storage);
+        if (owner && !signal.aborted && !documentContextSignal?.aborted)
+          bindPossibilityPhotoDisplay(
+            displayed,
+            contextualized ?? value,
+            storage,
+            owner,
+          );
         return {
           ...outcome,
           result: {
             ...outcome.result,
-            value:
-              signal.aborted || documentContextSignal?.aborted
-                ? analysis
-                : withSavedSummaryDocumentNotices(
-                    analysis,
-                    contextualized?.medicalDocuments,
-                  ),
+            value: displayed,
           },
         };
       } catch {

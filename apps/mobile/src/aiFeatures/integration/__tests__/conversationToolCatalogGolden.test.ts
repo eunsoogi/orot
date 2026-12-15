@@ -8,16 +8,12 @@ import {
   widestLiveCommonPolicy,
 } from '../../../voiceSettings/liveResponsesSettingsIdentity';
 
-// Golden output of main 222f8b0f9 (#3895 AC7, AC9), plus the one row #3938
-// adds; the states come from the shared builder since #3938, and every tool a
-// voice call is not offered yet reads as being prepared (#3938 amendment of
-// the Settings decision). These literals are the
-// one stated place that restates the current tools: a change here is a
-// user-visible or Live registration change and needs its own review.
+// Heart-rate reads now use local-health-context. This catalog includes
+// visit-question bookmarks and marks missing voice offers as pending.
+// Review changes here against both Settings and the Live registration.
 // prettier-ignore
 const golden = [
   ['health', 'local-health-context', 'health', 'read', 'available', 'available'],
-  ['health', 'local-typed-heart-rate', 'heartRate', 'read', 'available', 'pending'],
   ['records', 'local-personal-records', 'records', 'read', 'available', 'available'],
   ['records', 'local-medical-documents', 'documents', 'read', 'available', 'available'],
   ['records', 'artifact-personal-source', 'recordSource', 'read', 'available', 'available'],

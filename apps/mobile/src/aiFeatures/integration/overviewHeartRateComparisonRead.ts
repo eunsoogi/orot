@@ -2,18 +2,18 @@ import { Platform } from 'react-native';
 import { localQueryTimestampKey } from '@orot/storage';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { overviewMetricWindow } from '../../routes/overview/overviewMetricWindow';
-import type { ConversationHeartRateRequest } from './conversationHeartRateRequest';
+import type { HealthContextHeartRatePeriod } from '../../conversationTools/healthContextHeartRate';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerOverviewStepChangeEvidence } from './overviewStepChangeEvidence';
 import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 
-/** Keep the approval's clock and native generation through the final send.
+/** Keep the request's clock and native generation through the final send.
  * The two complete calendar weeks exclude today, but today's partial
  * samples can affect Overview's sensor ranking. Require the enclosing civil
- * day so an approved proposal stays valid as the clock advances within it. */
+ * day so a requested window stays valid as the clock advances within it. */
 export async function admitOverviewHeartRateComparison(
-  scope: ConversationHeartRateRequest,
+  scope: HealthContextHeartRatePeriod,
   read: AiFeatureLocalData['readOverviewStepChangeSource'],
   current: () => boolean,
 ) {

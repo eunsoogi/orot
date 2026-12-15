@@ -83,11 +83,6 @@ export const conversationToolDeclarations = Object.freeze({
     'records',
     'recording-in-request',
   ),
-  heartRate: read(
-    'local-typed-heart-rate',
-    'health',
-    'heart-rate-confirmation',
-  ),
   web: read('public-web-search', 'search', 'search-consent'),
   literature: read('europe-pmc-publication-search', 'search', 'search-consent'),
   ordinaryMemory: action(

@@ -6,7 +6,7 @@ import { readConversationNextAppointment } from '../aiFeatures/integration/conve
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import type { OverviewVisitSelection } from '../routes/overview/overviewVisitSelection';
 import { querySchema } from './evidenceSearchQuery';
-import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
+import type { ConversationToolPreparationOwner } from './conversationToolContext';
 
 const view = 'next_appointment';
 
