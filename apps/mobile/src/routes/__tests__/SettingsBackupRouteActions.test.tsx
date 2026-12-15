@@ -232,8 +232,7 @@ test('a changed account is adopted only after the confirm', async () => {
   ]);
   expect(mockController.setAutoBackup).toHaveBeenCalledWith(true);
 });
-
-test('a build without iCloud backup hides actions and fixed copy', async () => {
+test('an unsupported build still warns that deleting the app removes local data', async () => {
   mockSnapshot = {
     status: undefined,
     unavailableInBuild: true,
@@ -247,4 +246,5 @@ test('a build without iCloud backup hides actions and fixed copy', async () => {
   expect(screen.queryByTestId('settings-backup-auto-switch')).toBeNull();
   expect(screen.queryByTestId('settings-backup-notes')).toBeNull();
   expect(screen.queryByTestId('backup-action-backupNow')).toBeNull();
+  expect(screen.getByText(/기록과 녹음이 지워져요/u)).toBeVisible();
 });
