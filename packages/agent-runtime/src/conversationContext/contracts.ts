@@ -52,6 +52,12 @@ export interface ConversationPromptContext {
 export interface ConversationSummaryInput {
   readonly previousSummary?: string;
   readonly turns: readonly ConversationContextTurn[];
+  /**
+   * Bounded routes only: estimated tokens (shared estimator) the summary text
+   * may use beside the latest four turns. The request asks for a length that
+   * fits it. Never sent as conversation data.
+   */
+  readonly summaryTokens?: number;
 }
 
 export type ConversationSummaryOutcome =
@@ -82,6 +88,12 @@ export interface ConversationContextPorts {
    * single request may cover every turn before the latest four.
    */
   fitsSummary?(input: ConversationSummaryInput): boolean;
+  /**
+   * Bounded routes only: estimated tokens that a summary may use beside the
+   * given latest four turns within the history budget. Measured before any
+   * summary call, complete or partial; below the named minimum no call is made.
+   */
+  summaryRoom?(latest: readonly ConversationContextTurn[]): number;
   summarize(
     input: ConversationSummaryInput,
     signal: AbortSignal,
@@ -99,7 +111,10 @@ export type ConversationContextFallbackReason =
   | 'too_short'
   /** A checked summary covered only part of the older turns; the rest are
    * left for the next request and reported as omitted now. */
-  | 'catching_up';
+  | 'catching_up'
+  /** The latest four turns leave less than the minimum room for a summary in
+   * the history budget, so no summary call is made. */
+  | 'no_summary_room';
 
 export type ConversationContextResult =
   | {

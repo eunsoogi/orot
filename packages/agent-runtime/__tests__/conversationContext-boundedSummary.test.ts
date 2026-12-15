@@ -147,7 +147,8 @@ describe('bounded summary request', () => {
     const bounded = conversationSummaryRequest(input, bound);
     expect(bounded.maxOutputTokens).toBe(1024);
     expect(bounded.messages[0]).toMatchObject({ role: 'system' });
-    expect(JSON.stringify(bounded.messages[0])).toContain('at most about 768 words');
+    // Without a measured room the target is the response limit in Hangul cost.
+    expect(JSON.stringify(bounded.messages[0])).toContain('at most 341 characters');
     const remote = conversationSummaryRequest(input);
     expect(remote.maxOutputTokens).toBeUndefined();
     expect(JSON.stringify(remote.messages[0])).toContain('at most about 1,500 words');

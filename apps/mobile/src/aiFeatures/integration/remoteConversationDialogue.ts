@@ -85,7 +85,10 @@ export async function remoteConversationDialogue(
       routeKey: owner.routeKey,
       fits: context => fitsRemoteConversationHistory(context, limit),
       ...(local
-        ? { fitsSummary: batch => conversationSummaryFits(batch, local.bound) }
+        ? {
+            fitsSummary: batch => conversationSummaryFits(batch, local.bound),
+            summaryRoom: local.summaryRoom,
+          }
         : {}),
       redactText: value => registry.redactText(value),
       observeRead(generation, turns, prefix = [], summary) {

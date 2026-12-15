@@ -1,5 +1,6 @@
 import {
   estimatedMessagesTokens,
+  type ConversationContextTurn,
   type ConversationPromptContext,
 } from '@orot/agent-runtime';
 import { declaredContextWindow } from '../../providers/selection/contextWindow';
@@ -24,17 +25,37 @@ export function remoteConversationHistoryBudget(
     : Math.min(Math.floor(contextWindowTokens / 2), MAX_REMOTE_HISTORY_TOKENS);
 }
 
+/** Response ceiling for one on-device summary. A quarter of a large window
+ * would reach the whole 8,192 request ceiling of one summary request, so no
+ * summary request could ever fit; this keeps room for the turns. */
+const MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS = 2048;
+
 /** The on-device model's own window bounds history and every summary call.
  * History keeps the same share of the window as a remote route (half); the
  * vendor ceiling and remote default do not apply. A summary may use half of
- * the history budget, so it can travel with a verbatim tail. */
+ * the history budget, at most the response ceiling, so it can travel with a
+ * verbatim tail. One summary request also stays within the smaller of the
+ * window and the shared 8,192 analysis ceiling (`conversationSummaryFits`). */
 export function onDeviceConversationHistory(contextWindowTokens: number) {
   const budget = Math.floor(contextWindowTokens / 2);
+  const maxOutputTokens = Math.max(
+    1,
+    Math.min(Math.floor(budget / 2), MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS),
+  );
   return {
     budget,
-    bound: {
-      contextWindowTokens,
-      maxOutputTokens: Math.max(1, Math.floor(budget / 2)),
+    bound: { contextWindowTokens, maxOutputTokens },
+    /** Estimated tokens a summary's text may use beside these latest turns:
+     * what they leave in the budget after the summary's own message cost,
+     * at most half the budget and at most the response limit. The shared
+     * estimator overcounts model tokens on purpose, so a summary inside this
+     * room also stays inside its response limit. */
+    summaryRoom(latest: readonly ConversationContextTurn[]) {
+      const left =
+        budget -
+        conversationHistoryTokens({ turns: latest }) -
+        estimatedMessagesTokens([{ role: 'user', content: '' }]);
+      return Math.min(left, Math.floor(budget / 2), maxOutputTokens);
     },
   };
 }
@@ -42,9 +63,9 @@ export function onDeviceConversationHistory(contextWindowTokens: number) {
 /** Charge each redacted piece of dialogue once as a message through the shared
  * estimator (text plus its per-message cost). Local identifiers, the new
  * request, instruction text, tools, evidence and JSON framing are not history. */
-export function fitsRemoteConversationHistory(
+function conversationHistoryTokens(
   { summary, turns }: ConversationPromptContext,
-  limit: number,
+  limit = Infinity,
 ) {
   let tokens = summary
     ? estimatedMessagesTokens([{ role: 'user', content: summary }])
@@ -54,7 +75,15 @@ export function fitsRemoteConversationHistory(
       { role: 'user', content: question },
       { role: 'assistant', content: answer },
     ]);
-    if (tokens > limit) return false;
+    // Stop early once over the limit; the caller only needs to know that.
+    if (tokens > limit) return tokens;
   }
-  return tokens <= limit;
+  return tokens;
+}
+
+export function fitsRemoteConversationHistory(
+  context: ConversationPromptContext,
+  limit: number,
+) {
+  return conversationHistoryTokens(context, limit) <= limit;
 }

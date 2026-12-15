@@ -30,14 +30,19 @@ type Seen = {
   omitted?: boolean;
 };
 
-export function onDeviceModel(window = WINDOW) {
+/** Stub Apple model. `reply` picks the summary text for each request, for
+ * example the longest summary the request asked for. */
+export function onDeviceModel(
+  window = WINDOW,
+  reply: (request: LanguageModelRequest) => string = () => summaryText,
+) {
   const requests: LanguageModelRequest[] = [];
   let onCall: (() => void) | undefined;
   const generate = jest.fn(async (request: LanguageModelRequest) => {
     requests.push(request);
     onCall?.();
     return providerSuccess<LanguageModelResponse>({
-      text: summaryText,
+      text: reply(request),
       toolCalls: [],
       finishReason: 'complete',
     });
@@ -142,6 +147,15 @@ export async function longSession(
 export const question = (n: number) => `Synthetic question turn-${n}`;
 export const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => question(from + i));
+/** Characters the bounded summary request asked for. */
+export function askedSummaryCharacters(request: LanguageModelRequest) {
+  const instruction = request.messages[0]!;
+  if (instruction.role !== 'system')
+    throw new Error('Unexpected summary request');
+  return Number(
+    /at most (\d+) characters/.exec(instruction.content as string)?.[1] ?? NaN,
+  );
+}
 export const summaryInputs = (model: ReturnType<typeof onDeviceModel>) =>
   model.requests.map(r => {
     const data = r.messages[1]!;

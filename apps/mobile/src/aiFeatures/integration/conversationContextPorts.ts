@@ -60,6 +60,8 @@ export function createConversationContextPorts(input: {
   readonly fits: ConversationContextPorts['fits'];
   /** Bound on one summary request for a small model window (on-device). */
   readonly fitsSummary?: ConversationContextPorts['fitsSummary'];
+  /** Room a summary may use beside the latest four turns (on-device). */
+  readonly summaryRoom?: ConversationContextPorts['summaryRoom'];
   /** Same provider, model and account, with per-call authorization. */
   readonly summarize: (
     input: ConversationSummaryInput,
@@ -174,6 +176,7 @@ export function createConversationContextPorts(input: {
     },
     fits: input.fits,
     ...(input.fitsSummary ? { fitsSummary: input.fitsSummary } : {}),
+    ...(input.summaryRoom ? { summaryRoom: input.summaryRoom } : {}),
     async summarize(context, signal) {
       const plan = plans.get(signal);
       if (!plan || !(await stillSelected(signal)))

@@ -80,7 +80,12 @@ export async function prepareConversationContext(
       return { read };
     })
     .addNode('plan_context', async (state) => {
-      const plan = planConversationContext(state.read!, ports.fits, ports.fitsSummary);
+      const plan = planConversationContext(
+        state.read!,
+        ports.fits,
+        ports.fitsSummary,
+        ports.summaryRoom,
+      );
       if (plan.kind === 'use')
         return {
           plan,

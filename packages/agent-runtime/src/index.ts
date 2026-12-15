@@ -218,6 +218,7 @@ export type {
 export {
   MAX_CONVERSATION_SUMMARY_BYTES,
   MIN_VERBATIM_TAIL_TURNS,
+  MIN_CONVERSATION_SUMMARY_ROOM_TOKENS,
 } from './conversationContext/compactionPlan';
 export {
   conversationSummaryFits,

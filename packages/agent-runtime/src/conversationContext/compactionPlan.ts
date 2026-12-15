@@ -13,6 +13,12 @@ export const MIN_VERBATIM_TAIL_TURNS = 4;
 /** Upper bound for a stored summary, matching the app checkpoint store. */
 export const MAX_CONVERSATION_SUMMARY_BYTES = 256 * 1024;
 
+/** Least room, in shared-estimator tokens, that the latest four turns must
+ * leave in a bounded history budget before any summary call is worth making.
+ * Below it a summary could not travel with the verbatim tail, so the request
+ * keeps the tail and the omission notice and spends no call. */
+export const MIN_CONVERSATION_SUMMARY_ROOM_TOKENS = 256;
+
 export type ConversationContextPlan =
   | {
       readonly kind: 'use';
@@ -29,7 +35,10 @@ export type ConversationContextPlan =
        * the turns before the latest four. */
       readonly partial: boolean;
     }
-  | { readonly kind: 'fallback'; readonly reason: 'too_short' | 'over_budget' };
+  | {
+      readonly kind: 'fallback';
+      readonly reason: 'too_short' | 'over_budget' | 'no_summary_room';
+    };
 
 type Loaded = Extract<ConversationCheckpointRead, { turns: unknown } | { status: 'current' }>;
 
@@ -48,22 +57,27 @@ export function prefixWitness(
  * 1. the whole session or the reusable checkpoint plus its tail fits: send it;
  * 2. otherwise summarize everything except the latest four turns, extending a
  *    current checkpoint with only the newly covered turns;
- * 3. with four or fewer turns there is nothing to summarize.
+ * 3. with four or fewer turns there is nothing to summarize;
+ * 4. a bounded route first measures the room the latest four turns leave and
+ *    makes no call below the minimum; the summary asks for at most that room.
  */
 export function planConversationContext(
   read: Loaded,
   fits: ConversationContextPorts['fits'],
   fitsSummary?: ConversationContextPorts['fitsSummary'],
+  summaryRoom?: ConversationContextPorts['summaryRoom'],
 ): ConversationContextPlan {
   if (read.status !== 'current') {
     const turns = read.turns;
     if (fits({ turns })) return { kind: 'use', mode: 'full', context: { turns } };
     if (turns.length <= MIN_VERBATIM_TAIL_TURNS) return { kind: 'fallback', reason: 'too_short' };
-    const count = summaryBatch(undefined, turns, fitsSummary);
+    const length = summaryLength(turns, summaryRoom);
+    if (length === null) return { kind: 'fallback', reason: 'no_summary_room' };
+    const count = summaryBatch(undefined, turns, length, fitsSummary);
     if (!count) return { kind: 'fallback', reason: 'over_budget' };
     return {
       kind: 'summarize',
-      input: { turns: turns.slice(0, count) },
+      input: { turns: turns.slice(0, count), ...length },
       prefix: prefixWitness(turns, count),
       tail: turns.slice(count),
       partial: count < turns.length - MIN_VERBATIM_TAIL_TURNS,
@@ -74,23 +88,38 @@ export function planConversationContext(
     return { kind: 'use', mode: 'checkpoint', context: reused };
   if (read.payloadKind !== 'local_summary' || read.tail.length <= MIN_VERBATIM_TAIL_TURNS)
     return { kind: 'fallback', reason: 'too_short' };
-  const added = summaryBatch(read.payload, read.tail, fitsSummary);
+  const length = summaryLength(read.tail, summaryRoom);
+  if (length === null) return { kind: 'fallback', reason: 'no_summary_room' };
+  const added = summaryBatch(read.payload, read.tail, length, fitsSummary);
   if (!added) return { kind: 'fallback', reason: 'over_budget' };
   const covered = [...read.prefix.entries, ...prefixWitness(read.tail, added).entries];
   return {
     kind: 'summarize',
-    input: { previousSummary: read.payload, turns: read.tail.slice(0, added) },
+    input: { previousSummary: read.payload, turns: read.tail.slice(0, added), ...length },
     prefix: { count: covered.length, entries: covered },
     tail: read.tail.slice(added),
     partial: added < read.tail.length - MIN_VERBATIM_TAIL_TURNS,
   };
 }
 
+/** The summary length target for a bounded route: `{}` when the route has no
+ * room port, `null` when the latest four turns leave less than the minimum. */
+function summaryLength(
+  turns: readonly ConversationContextTurn[],
+  summaryRoom?: ConversationContextPorts['summaryRoom'],
+): { summaryTokens?: number } | null {
+  if (!summaryRoom) return {};
+  const room = summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
+  return room >= MIN_CONVERSATION_SUMMARY_ROOM_TOKENS ? { summaryTokens: room } : null;
+}
+
 /** The oldest turns before the latest four that one summary request may
- * cover: all of them, or with a request bound the longest fitting run. */
+ * cover: all of them, or with a request bound the longest fitting run. A turn
+ * is never cut to fit; when not even the next one fits, the count is zero. */
 function summaryBatch(
   previousSummary: string | undefined,
   turns: readonly ConversationContextTurn[],
+  length: { summaryTokens?: number },
   fitsSummary?: ConversationContextPorts['fitsSummary'],
 ) {
   const most = turns.length - MIN_VERBATIM_TAIL_TURNS;
@@ -98,6 +127,7 @@ function summaryBatch(
   const input = (count: number) => ({
     ...(previousSummary === undefined ? {} : { previousSummary }),
     turns: turns.slice(0, count),
+    ...length,
   });
   let count = 0;
   while (count < most && fitsSummary(input(count + 1))) count++;
