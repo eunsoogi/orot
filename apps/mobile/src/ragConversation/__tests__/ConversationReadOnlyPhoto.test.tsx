@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -19,15 +20,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test.each([
   { label: 'one photo', outcome: 'confirmed', previews: [syntheticDirectJPEG] },

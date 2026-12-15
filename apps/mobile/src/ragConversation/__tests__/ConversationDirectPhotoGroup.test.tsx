@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { openSavedWebSettingsFixture } from '../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { resolveSettingsConsentOwner } from '../../agent/execution/settingsConsentOwner';
@@ -18,14 +19,6 @@ import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/di
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 const protectionListeners = new Set<
   (event: ConversationExecutionEvent) => void
 >();

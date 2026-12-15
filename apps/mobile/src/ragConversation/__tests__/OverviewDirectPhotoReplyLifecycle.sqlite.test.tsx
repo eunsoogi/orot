@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import {
@@ -20,14 +21,6 @@ import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoS
 jest.mock('../ConversationSessionsContext', () => ({
   ...jest.requireActual('../ConversationSessionsContext'),
   useConversationSessions: jest.fn(),
-}));
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
 }));
 
 function Tab({ overview }: { overview: boolean }) {

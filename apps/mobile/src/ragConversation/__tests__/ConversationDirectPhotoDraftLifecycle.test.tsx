@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text, type AppStateStatus } from 'react-native';
@@ -8,15 +9,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test.each([
   'ordinary',

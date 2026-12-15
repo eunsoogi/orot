@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
@@ -6,7 +7,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { currentConversationMessages } from '../currentConversationMessages';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
 import { ConversationQuickChoices } from '../ConversationQuickChoices';
 import { createConversationSessions } from '../conversationSessions';
 import { Transcript } from '../testSupport/savedHistoryDisplayFixture';
@@ -30,15 +30,6 @@ function expectOrder(painted: string, ...rows: string[]) {
     previous = offset;
   }
 }
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test.each([1, 2])(
   'keeps a %i-photo turn in the same current conversation bubble after completion',

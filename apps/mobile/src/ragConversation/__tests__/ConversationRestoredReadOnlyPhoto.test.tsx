@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import { act, render, screen } from '@testing-library/react-native';
@@ -11,15 +12,6 @@ import * as sessions from '../ConversationSessionsContext';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test('mounted saved History keeps a captionless photo across lock and foreground without rereading', async () => {
   const saved = 'photo-reply:' + 'a'.repeat(32);
