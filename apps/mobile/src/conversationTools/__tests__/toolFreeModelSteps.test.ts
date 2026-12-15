@@ -39,7 +39,7 @@ test('every model step without tools is on the tool-free list', () => {
   );
   for (const step of toolFreeModelSteps) {
     expect(step.reason.trim()).not.toBe('');
-    expect(step.decidedBy).toMatch(/^#[1-9]\d*$/u);
+    expect(Number.isInteger(step.decidedBy) && step.decidedBy > 0).toBe(true);
   }
 });
 

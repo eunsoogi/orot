@@ -14,8 +14,8 @@ export interface ToolFreeModelStep {
   /** Module path under `apps/mobile/src` that passes the empty tool list. */
   readonly module: string;
   readonly reason: string;
-  /** The issue that decided the step runs without tools. */
-  readonly decidedBy: `#${number}`;
+  /** Number of the issue that decided the step runs without tools. */
+  readonly decidedBy: number;
 }
 
 export const toolFreeModelSteps: readonly ToolFreeModelStep[] = Object.freeze([
@@ -24,13 +24,13 @@ export const toolFreeModelSteps: readonly ToolFreeModelStep[] = Object.freeze([
     module: 'agent/encounter/extraction.ts',
     reason:
       'The confirmed transcript segments are the whole input, given as initial evidence; the step extracts only from them.',
-    decidedBy: '#28',
+    decidedBy: 28,
   },
   {
     step: 'calendar appointment classification',
     module: 'medicalAppointments/classificationWorkflow.ts',
     reason:
       'Each batch of calendar events is the whole input, given as initial evidence under the calendar consent scope; the step classifies only those events.',
-    decidedBy: '#108',
+    decidedBy: 108,
   },
 ]);
