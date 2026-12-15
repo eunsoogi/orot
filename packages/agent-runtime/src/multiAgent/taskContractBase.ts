@@ -11,6 +11,8 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */
   readonly stageNativeInitialReadOnBudgetOverflow?: true;
+  /** One checked first required read may reselect after a pre-dispatch provider error. */
+  readonly recoverInitialNativeReadError?: true;
   /** Closed task wire already presents each exact citation ID beside its source.
    * Returning undefined retains the normal full schema and citation list. */
   closedPortableResultInstructions?(input: TaskResponderInput): string | undefined;

@@ -33,6 +33,7 @@ export function boundedVisitQuestionTask(
   return {
     ...task,
     taskVersion: '2',
+    recoverInitialNativeReadError: true,
     allowPortableRevisionFinalization: true,
     requiredEvidenceLookupMessages: visitEvidenceLookupMessages,
     systemPrompt: `${boundedVisitSystemPrompt} ${observedRecordAnswerPolicy}`,
