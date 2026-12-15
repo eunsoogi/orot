@@ -227,24 +227,21 @@ test.each([
 test('an incomplete workflow selection cannot replace the existing task', () => {
   const base = freshCompactOrdinaryConversationTask;
   const local = options([health]);
-  for (const workflow of [
-    {},
-    { tools: [health] },
-    { execution: local.workflow.execution },
-    {
-      ...local.workflow,
-      execution: { ...local.workflow.execution, remoteProcessing: undefined },
-    },
-  ]) {
+  // Simulate runtime omissions without claiming partial objects satisfy the wire type.
+  for (const missing of [
+    ['provider', 'execution', 'tools'],
+    ['provider', 'execution'],
+    ['provider', 'tools'],
+    ['remoteProcessing'],
+  ] as const) {
+    const execution = { ...local.workflow.execution };
+    const workflow = { ...local.workflow, execution };
+    for (const key of missing)
+      if (key === 'remoteProcessing') Reflect.deleteProperty(execution, key);
+      else Reflect.deleteProperty(workflow, key);
+
     expect(
-      scopeAppleConversationTask(
-        base,
-        {
-          ...local,
-          workflow: workflow as Options['workflow'],
-        },
-        evidence,
-      ),
+      scopeAppleConversationTask(base, { ...local, workflow }, evidence),
     ).toBe(base);
   }
 });
