@@ -1,9 +1,9 @@
+import { officialDish } from '../testSupport/officialDish';
 import {
   mealRecognitionRunner,
   text,
 } from '../testSupport/mealMenuRecognitionRunner';
 import { readMeal } from '@orot/storage';
-import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
@@ -25,29 +25,6 @@ const run = mealRecognitionRunner(() => f);
 const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
-
-function officialDish(
-  name: string,
-  basis: string,
-  serving: string,
-  kcal: number,
-  overrides: Readonly<Record<string, unknown>> = {},
-) {
-  return nutritionReferenceFoodFromRow(
-    {
-      code: 'synthetic-' + name,
-      name,
-      kind: 0,
-      tier: 0,
-      serving_reference: serving,
-      nutrient_basis: basis,
-      energy_kcal: kcal * 100,
-      fat_g: 0,
-      ...overrides,
-    },
-    'kr-food-2099-01-01',
-  );
-}
 
 test('photo menus link the best valid catalog reference while unrelated results and edits stay untouched', async () => {
   const existing = { ...manualMenuItem('기존 메뉴'), portion: 0.5 };

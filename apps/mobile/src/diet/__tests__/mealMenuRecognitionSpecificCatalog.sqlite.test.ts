@@ -1,9 +1,9 @@
+import { officialDish } from '../testSupport/officialDish';
 import {
   mealRecognitionRunner,
   text,
 } from '../testSupport/mealMenuRecognitionRunner';
 import { readMeal } from '@orot/storage';
-import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { matchesMealProductLabel } from '../mealMenuCatalogLabel';
 import { parseMealMenuRecognitionReply } from '../mealMenuRecognitionResponse';
@@ -27,29 +27,6 @@ const run = mealRecognitionRunner(() => f);
 const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
-
-function officialDish(
-  name: string,
-  basis: string,
-  serving: string,
-  kcal: number,
-  overrides: Readonly<Record<string, unknown>> = {},
-) {
-  return nutritionReferenceFoodFromRow(
-    {
-      code: 'synthetic-' + name,
-      name,
-      kind: 0,
-      tier: 0,
-      serving_reference: serving,
-      nutrient_basis: basis,
-      energy_kcal: kcal * 100,
-      fat_g: 0,
-      ...overrides,
-    },
-    'kr-food-2099-01-01',
-  );
-}
 
 test('distinct dishes and legible products link after the authorized photo response', async () => {
   await f.addMeal('specific', { photos: 4 });
