@@ -49,9 +49,10 @@ test('current Routes checks every real saved kind and keeps the retired Overview
     '"generated-report-detail"',
     'prose(prose, expected: text, in: app)',
     'assertReadOnly(app)',
-    'app.buttons["generated-report-back"]',
-    'XCTAssertEqual(back.label, "목록으로")',
-    'try tap(back, in: app, towardTop: true)',
+    // The detail is a separate native route; the route Back returns to the original list row.
+    'XCTAssertFalse(app.buttons["generated-report-back"].exists',
+    'tapNavigation(app, "navigation-back")',
+    'route(app, markers: ["generated-report-browser"])',
     'XCTAssertFalse(UITestConditions.element(app, "generated-report-detail").exists)',
     'XCTAssertTrue(UITestConditions.exists(row))',
     'tapNavigation(app, "navigation-back")',
@@ -68,7 +69,9 @@ test('current Routes checks every real saved kind and keeps the retired Overview
     'route(app, markers: ["rag-conversation-screen"])',
     'XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists',
   ]);
+  assert.doesNotMatch(helper, /tap\(back, in: app|"목록으로"/);
   assert.doesNotMatch(helper, /openTab\(app, "conversation"/);
+  assert.doesNotMatch(source, /scene\.frame\.minY > app\.frame\.minY/);
   assert.doesNotMatch(body, /openTab\(app, "conversation"/);
   assert.match(body, /openTab\(app, "overview", markers: \["rag-conversation-screen"\]\)/);
   // The native AX tree exposes detail and content as siblings; ownership is frame containment.

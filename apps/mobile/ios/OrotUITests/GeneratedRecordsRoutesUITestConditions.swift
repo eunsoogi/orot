@@ -38,9 +38,10 @@ enum GeneratedRecordsRoutesUITestConditions {
             assertReadOnly(app)
             _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
             RecordingFixtureUITestConditions.capture(app, "records-\(key.replacingOccurrences(of: ":", with: "-"))-\(suffix)", testCase: testCase)
-            let back = app.buttons["generated-report-back"]
-            XCTAssertEqual(back.label, "목록으로")
-            try tap(back, in: app, towardTop: true)
+            // The detail is its own native route without an in-list Back; return through the route Back.
+            XCTAssertFalse(app.buttons["generated-report-back"].exists, app.debugDescription)
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+            NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
             XCTAssertFalse(UITestConditions.element(app, "generated-report-detail").exists)
             XCTAssertTrue(UITestConditions.exists(row))
         }
