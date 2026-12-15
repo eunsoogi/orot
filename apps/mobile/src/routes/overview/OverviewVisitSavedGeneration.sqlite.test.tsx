@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
@@ -29,7 +30,6 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
   startContextualConversationOpening: () => ({
     done: Promise.resolve(),

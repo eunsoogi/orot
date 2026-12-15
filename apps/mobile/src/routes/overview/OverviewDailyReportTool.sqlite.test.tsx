@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   act,
@@ -7,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -32,7 +34,6 @@ const { mkdtempSync, rmSync } = require('node:fs') as {
 };
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
-jest.mock('../../ragConversation/conversationExecutionNative');
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
@@ -41,16 +42,15 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
   async fault => {
     const dir = mkdtempSync(join(tmpdir(), 'orot-overview-report-'));
     const savedPhase = AppState.currentState;
-    const savedNative = NativeModules.ConversationExecutionModule;
     AppState.currentState = 'active';
     const todaySpy = jest
       .spyOn(today, 'todayIdentity')
       .mockReturnValue(identity);
     const listeners = new Set<(event: ConversationExecutionEvent) => void>();
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
+    const restore = installNativeModule('ConversationExecutionModule', {
       encounterProtectedDataGeneration: async () => generation,
-    };
+    });
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
       currentPhase: () => 'active',
@@ -242,7 +242,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       f.close();
       todaySpy.mockRestore();
       AppState.currentState = savedPhase;
-      NativeModules.ConversationExecutionModule = savedNative;
+      restore();
       rmSync(dir, { recursive: true, force: true });
     }
   },
