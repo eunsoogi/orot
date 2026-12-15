@@ -54,6 +54,7 @@ type ReportInputs = [
     readonly days: HealthContextReport['days'];
     readonly timestampKeys: string;
   },
+  quantitySource?: 'stored-days',
 ];
 
 /** Local chart values do not display per-sample workout-overlap groups. Read them
@@ -89,6 +90,7 @@ async function readHealthContext(
     calendarScope,
     restorationWorkspace,
     preparedCalendar,
+    quantitySource,
   ]: ReportInputs
 ): Promise<HealthContextReport> {
   return withHealthContextCalendar(calendarScope, async calendar => {
@@ -140,7 +142,11 @@ async function readHealthContext(
               window.dataAvailableThrough,
               indexed,
               preparedCalendar?.timestampKeys,
-              purpose === 'full' ? undefined : purpose,
+              purpose !== 'full'
+                ? purpose
+                : quantitySource === 'stored-days'
+                  ? { timeZone: window.timeZone }
+                  : undefined,
             );
             if (purpose !== 'full') return result;
             return {

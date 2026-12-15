@@ -10,6 +10,8 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'partial_stream':
     case 'timeout':
       return 'provider_unavailable';
+    case 'budget_exceeded':
+      return 'budget_exceeded';
     case 'consent_required':
       return 'consent_required';
     case 'source_revision_changed':

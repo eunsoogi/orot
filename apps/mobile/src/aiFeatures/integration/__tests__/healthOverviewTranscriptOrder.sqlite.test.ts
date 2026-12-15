@@ -67,12 +67,16 @@ test.each(cases)(
         // gate admits these current grouped audio ranges to the next request.
         const project = jest.spyOn(overview, 'healthOverviewEvidence');
         try {
-          const { requests, outcome } = await runTranscriptToolFlow({
-            createServices: createAiFeatureServices,
-            summary: true,
-            overrides: { loadLocalData: openAiFeatureLocalData },
-            query: { query: 'current health records', view: 'health_overview' },
-          });
+          const { requests, outcome, transcriptReadAt } =
+            await runTranscriptToolFlow({
+              createServices: createAiFeatureServices,
+              summary: true,
+              overrides: { loadLocalData: openAiFeatureLocalData },
+              query: {
+                query: 'current health records',
+                view: 'health_overview',
+              },
+            });
           expect(project).toHaveBeenCalledTimes(1);
           const projected = project.mock.results[0];
           if (projected?.type !== 'return')
@@ -88,8 +92,8 @@ test.each(cases)(
           ).toEqual(included);
           for (const label of excluded) expect(content).not.toContain(label);
           expect(content).not.toContain('transcript-a:r1');
-          expect(requests).toHaveLength(2);
-          const wire = JSON.stringify(requests[1]!.messages);
+          expect(requests.length).toBeGreaterThan(transcriptReadAt + 1);
+          const wire = JSON.stringify(requests[transcriptReadAt + 1]!.messages);
           for (const label of included) expect(wire).toContain(label);
           for (const label of excluded) expect(wire).not.toContain(label);
           expect(wire.indexOf(included[0]!)).toBeLessThan(

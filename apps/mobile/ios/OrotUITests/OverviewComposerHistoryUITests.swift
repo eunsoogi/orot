@@ -47,7 +47,7 @@ import XCTest
             try visitTab("overview", marker: heading)
             verifyDraft()
             XCTAssertTrue(overviewBody.exists)
-            XCTAssertFalse(removedTab.exists)
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
 
             let command = UITestConditions.element(app, "conversation-composer-history")
             XCTAssertTrue(command.waitForExistence(timeout: 8) && command.isHittable)

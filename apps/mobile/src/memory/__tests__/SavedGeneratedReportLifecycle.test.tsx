@@ -1,5 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { type HealthSummaryResult } from '../../ragConversation/healthSummary';
 import {
   notifyLocalDataCleared,
@@ -143,6 +143,22 @@ test('opens an authorized summary as a full reader and removes it on source dele
       .getAllByTestId(/^(health-summary-card|saved-generated-report-origin)$/)
       .map(section => section.props.testID),
   ).toEqual(['health-summary-card', 'saved-generated-report-origin']);
+  // Status and origin form one compact metadata group after the body, so a
+  // large-text reader can see the body's end together with its origin.
+  const metadata = within(summary).getByTestId('health-summary-metadata');
+  expect(
+    within(metadata)
+      .getAllByTestId(
+        /^(health-summary-save-status|saved-generated-report-origin)$/,
+      )
+      .map(node => node.props.testID),
+  ).toEqual(['health-summary-save-status', 'saved-generated-report-origin']);
+  expect(metadata).toHaveStyle({ borderTopWidth: StyleSheet.hairlineWidth });
+  expect(
+    StyleSheet.flatten(
+      within(metadata).getByTestId('saved-generated-report-origin').props.style,
+    ).borderTopWidth,
+  ).toBeUndefined();
   await act(async () => notifyLocalSourceDeleted('local'));
   expect(screen.queryByText(prose)).toBeNull();
 });

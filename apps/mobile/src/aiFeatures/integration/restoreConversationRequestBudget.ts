@@ -1,3 +1,7 @@
+import {
+  routedPossibilityBudget,
+  type AnalysisBudgetOption,
+} from './routedPossibilityBudget';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 
@@ -7,8 +11,16 @@ import { continuationInput } from '../../storage/conversationWorkflowContinuatio
 export function restoreConversationRequestBudget<T>(
   options: MultiAgentWorkflowOptions<T>,
   exactInput: string,
+  analysisOption?: AnalysisBudgetOption,
 ): MultiAgentWorkflowOptions<T> {
   if (continuationInput(options) === exactInput) return options;
+  const analysis = routedPossibilityBudget(
+    options,
+    options.context,
+    analysisOption,
+  );
+  if (analysis !== options && continuationInput(analysis) === exactInput)
+    return analysis;
   // Try only budgets this app shipped. Never copy a budget from persisted text.
   const withoutEvidenceOptOut = { ...options.execution.budget };
   delete withoutEvidenceOptOut.maxAccumulatedEvidenceItems;

@@ -8,14 +8,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { runRagConversationTurn } from '../../../ragConversation/service';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createAiFeatureServices } from '../featureServices';
@@ -26,7 +22,7 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
-import { window } from '../testSupport/healthContextPersistenceFixture';
+import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import {
   conversationTemplateAdapters,
@@ -46,70 +42,51 @@ registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 
-function requestEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    const text = message.content;
-    if (text.startsWith('Allowed citation references (')) {
-      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
-      if (ids.length === 1) return ids[0];
-    }
-    if (!text.startsWith('{')) continue;
-    const payload = JSON.parse(text) as {
-      records?: { evidenceId?: string; content?: string }[];
-    };
-    const source = payload.records?.find(row =>
-      row.content?.startsWith('health_context: '),
-    );
-    if (source?.evidenceId) return source.evidenceId;
-  }
-}
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  finishReason: 'complete',
-  toolCalls: [],
-});
-
 test.each(conversationTemplateAdapters)(
   '%s keeps the first durable structured report visible after reopening',
   async adapter => {
     jest.clearAllMocks();
-    let final = 0;
-    let opening = 0;
+    const model = syntheticPossibilityReportWorkflow();
+    let toolRequestCount = 0;
+    const trace: string[] = [];
     const transport = stockConversationTemplateTransport(
       adapter,
       () => 'possibilities',
-      ({ messages, tools }) => {
-        const source = requestEvidence(messages);
-        if (source) {
-          final++;
-          const response: JsonObject = {
-            type: 'result',
-            value: { answerKind: 'grounded', answer },
-            citations: [source],
-          };
-          return {
-            ...complete(JSON.stringify(response)),
-            structuredOutput: response,
-          };
-        }
-        if (tools?.some(tool => tool.name === 'local-health-context'))
-          return {
-            text: '',
-            toolCalls: [
-              {
-                id: 'synthetic-health-context',
-                name: 'local-health-context',
-                arguments: { window, topics: ['measurements'] },
-              },
-            ],
-            finishReason: 'tool_calls',
-          };
-        return complete(opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.');
+      request => {
+        if (request.tools?.some(tool => tool.name === 'local-health-context'))
+          toolRequestCount++;
+        return model.workflow(request);
       },
     );
+    // Record only finite stage and outcome labels for this synthetic turn.
+    const ragRunner: typeof runRagConversationTurn = async (
+      options,
+      invocation,
+    ) => {
+      trace.push(
+        'runner',
+        `window:${options.workflow.execution.budget.contextWindowTokens ?? 'unknown'}`,
+      );
+      const outcome = await runRagConversationTurn(
+        {
+          ...options,
+          workflow: {
+            ...options.workflow,
+            onModelStage(stage, event) {
+              trace.push(`${stage}:${event}`);
+              options.workflow.onModelStage?.(stage, event);
+            },
+          },
+        },
+        invocation,
+      );
+      trace.push(
+        outcome.status === 'failure'
+          ? `failure:${outcome.kind}`
+          : outcome.status,
+      );
+      return outcome;
+    };
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     const feature = await createMountedShortcutRoundTrip(
       async database => {
@@ -137,6 +114,7 @@ test.each(conversationTemplateAdapters)(
             createConversationArtifactStorage(database),
         };
         const dependencies = {
+          ragRunner,
           loadLocalData: async () => data,
           externalQueryConsent: { authorize: async () => 'denied' as const },
         };
@@ -174,13 +152,20 @@ test.each(conversationTemplateAdapters)(
       await act(async () => {
         screen.getByTestId('rag-conversation-send').props.onComposerPress();
       });
+      await waitFor(() => {
+        expect({ trace, toolRequestCount, finals: model.finals() }).toEqual({
+          trace: expect.arrayContaining(['runner', 'answer']),
+          toolRequestCount: expect.any(Number),
+          finals: 1,
+        });
+      });
       await waitFor(async () => {
         expect(await feature.storage().listCompletionIdentities()).toHaveLength(
           1,
         );
       });
       expect(transport.proposals).toEqual([prompt]);
-      expect(final).toBe(1);
+      expect(model.finals()).toBe(1);
       const storage = feature.storage();
       const completions = await storage.listCompletionIdentities();
       expect(completions).toHaveLength(1);
@@ -218,7 +203,7 @@ test.each(conversationTemplateAdapters)(
         ).findByText(answer.observations),
       ).toBeVisible();
       expect(transport.proposals).toEqual([prompt]);
-      expect(final).toBe(1);
+      expect(model.finals()).toBe(1);
       const db = feature.database();
       const target = (await listGeneratedReports(db)).find(
         item => item.id === id,

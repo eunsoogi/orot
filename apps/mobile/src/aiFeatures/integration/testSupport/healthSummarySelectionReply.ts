@@ -79,3 +79,21 @@ export function selectedSummaryFixtureReply(
     citations: [...selection.citations],
   };
 }
+
+/** The same readiness decision for native guided and JSON-prompt transports.
+ * This is not a report response, even when the request still offers read tools.
+ */
+export function summaryFixtureReady(
+  request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'>,
+): JsonObject | undefined {
+  const schema = responseSchema(request);
+  const decision = (schema?.properties as JsonObject | undefined)?.decision as
+    JsonObject | undefined;
+  if (
+    request.responseFormat?.name === 'revision_finalization_decision' ||
+    (Array.isArray(decision?.enum) &&
+      decision.enum.includes('ready_to_finalize') &&
+      (schema?.required as unknown[] | undefined)?.includes('decision'))
+  )
+    return { decision: 'ready_to_finalize' };
+}

@@ -32,20 +32,65 @@ export function baselineCandidateFilter(
     'device.hardwareVersion',
     'device.softwareVersion',
   ];
-  const sourceMatch = sourceFields
+  const identity = [
+    { name: 'concept', requested: '$.concept', stored: '$.concept', op: '=' },
+    { name: 'unit', requested: '$.unit', stored: '$.value.unit', op: '=' },
+    {
+      name: 'origin',
+      requested: '$.origin',
+      stored: '$.provenance.origin',
+      op: '=',
+    },
+    ...sourceFields.map((field, index) => ({
+      name: `source_${index}`,
+      requested: `$.source.${field}`,
+      stored: `$.provenance.source.${field}`,
+      op: 'IS',
+    })),
+  ];
+  // Bind each identical requested cohort once, not one copy per reading.
+  const unique = [
+    ...new Set(candidates.map(candidate => JSON.stringify(candidate))),
+  ];
+  const parameter = '[' + unique.join(',') + ']';
+  const requestedDevice = (value: string) =>
+    `coalesce(json_type(${value}, '$.source.device'), 'null')`;
+  const storedDevice =
+    "coalesce(json_type(r.payload_json, '$.provenance.source.device'), 'null')";
+  const compare = (read: (name: string, path: string) => string) =>
+    identity
+      .map(
+        ({ name, requested, stored, op }) =>
+          `${read(name, requested)} ${op} json_extract(r.payload_json, '${stored}')`,
+      )
+      .join(' AND ');
+  if (unique.length <= 2) {
+    // The small case avoids arranging a temporary lookup for one or two rows.
+    return {
+      sql: `EXISTS (SELECT 1 FROM json_each(?) candidate WHERE
+        ${compare((_name, path) => `json_extract(candidate.value, '${path}')`)}
+        AND ${requestedDevice('candidate.value')} = ${storedDevice})`,
+      parameter,
+    };
+  }
+  const columns = identity
     .map(
-      field =>
-        `json_extract(candidate.value, '$.source.${field}') IS json_extract(r.payload_json, '$.provenance.source.${field}')`,
+      ({ name, requested }) => `json_extract(value, '${requested}') AS ${name}`,
     )
-    .join(' AND ');
+    .join(', ');
   return {
-    sql: `EXISTS (SELECT 1 FROM json_each(?) candidate WHERE
-      json_extract(candidate.value, '$.concept') = json_extract(r.payload_json, '$.concept')
-      AND json_extract(candidate.value, '$.unit') = json_extract(r.payload_json, '$.value.unit')
-      AND json_extract(candidate.value, '$.origin') = json_extract(r.payload_json, '$.provenance.origin')
-      AND ${sourceMatch}
-      AND coalesce(json_type(candidate.value, '$.source.device'), 'null') = coalesce(json_type(r.payload_json, '$.provenance.source.device'), 'null'))`,
-    parameter: JSON.stringify(candidates),
+    // Only requested identity scalars are materialized, once per statement.
+    // No historical payload or extra source crosses the native bridge.
+    sql: `EXISTS (
+      WITH requested AS MATERIALIZED (
+        SELECT DISTINCT ${columns}, ${requestedDevice('value')} AS device_type
+        FROM json_each(?)
+      )
+      SELECT 1 FROM requested candidate
+      WHERE ${compare(name => `candidate.${name}`)}
+        AND candidate.device_type = ${storedDevice}
+    )`,
+    parameter,
   };
 }
 

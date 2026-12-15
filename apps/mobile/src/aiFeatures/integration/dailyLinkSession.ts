@@ -11,17 +11,19 @@ import {
 import type { askDailyLink } from './dailyLinkConsent';
 import type { DailyRead } from './dailyReportReadPolicy';
 
+/** The paired tool call already binds the domain and original fact index. */
+type DailyLinkReceipt =
+  | readonly []
+  | readonly [verifiedParent: Parent]
+  | readonly [linkedAt: string, via: 'o' | 'm'];
+
 const descriptions = {
-  [r.memory]: 'Check a reviewed memory linked to this exact record.',
-  [r.generated]:
-    'Check a saved AI summary linked to this record or its approved memory.',
-  [r.conversation]:
-    'Check a saved answer linked to this record or its approved memory.',
-  [r.research]:
-    'Check a saved research result linked to this record. No online search.',
-  [r.personalSource]:
-    'Verify the original record disclosed by a matched result.',
-  [r.memorySource]: 'Verify the reviewed memory disclosed by a matched result.',
+  [r.memory]: 'Linked reviewed memory.',
+  [r.generated]: 'Linked saved summary.',
+  [r.conversation]: 'Linked saved answer.',
+  [r.research]: 'Linked saved research; no web.',
+  [r.personalSource]: 'Verify linked original record.',
+  [r.memorySource]: 'Verify linked reviewed memory.',
 } as const;
 const MAX_LINK_PROMPTS = Object.keys(descriptions).length;
 export type DailyLinkAccess = {
@@ -78,10 +80,7 @@ export function dailyLinkSession(
             {
               name,
               description:
-                descriptions[name] +
-                ' Only today, after separate permission. Returns a link, not independent clinical evidence. Cite the original index only: ' +
-                indexes.join(', ') +
-                '.',
+                descriptions[name] + ' Index: ' + indexes.join(', ') + '.',
               inputSchema: {
                 type: 'object',
                 required: ['index'],
@@ -115,7 +114,7 @@ export function dailyLinkSession(
       signal: AbortSignal,
       owns: () => boolean,
       refresh: () => Promise<boolean>,
-    ): Promise<{ index: number; text: string } | undefined> {
+    ): Promise<DailyLinkReceipt | undefined> {
       const name = raw as DailyLinkName;
       const anchor = anchors.get(index);
       const current = () => !closed && !signal.aborted && owns();
@@ -128,10 +127,7 @@ export function dailyLinkSession(
         return;
       used.add(name);
       prompted += 1;
-      const denied = {
-        index,
-        text: 'Unavailable. Do not infer absence or cite this lookup.',
-      };
+      const denied = [] as const;
       try {
         const allowed = await access.ask(name, signal, {
           current: prompted,
@@ -170,15 +166,7 @@ export function dailyLinkSession(
               (await read(r.memory, anchor))?.stamp === source?.stamp);
           if (!(await check()) || !current()) return;
           proofs.push(check);
-          return {
-            index,
-            text: JSON.stringify({
-              source: name,
-              parent: prior.name,
-              verified: true,
-              originalIndex: index,
-            }),
-          };
+          return [prior.name];
         }
         let target: Parameters<typeof readDailyLink>[3] = anchor;
         let row = await read(name, target);
@@ -203,15 +191,7 @@ export function dailyLinkSession(
             name,
             row,
           });
-        return {
-          index,
-          text: JSON.stringify({
-            source: name,
-            linkedAt: row.createdAt,
-            originalIndex: index,
-            via: target === anchor ? 'original' : 'reviewed_memory',
-          }),
-        };
+        return [row.createdAt, target === anchor ? 'o' : 'm'];
       } catch {
         if (!access.consulted) declined = true;
         return current() ? denied : undefined;

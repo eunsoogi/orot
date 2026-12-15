@@ -1,9 +1,9 @@
 /** Orot-owned stages exclude model time; durations are host milliseconds. */
 export function healthSummaryGenerationStageTimes(
   marks: Record<string, number>,
-  model: readonly { start: number; end: number; tool: boolean }[],
+  model: readonly { start: number; end: number; final: boolean }[],
 ) {
-  const final = model.filter(call => !call.tool);
+  const final = model.filter(call => call.final);
   const lastModelEnd = model.at(-1)?.end ?? marks.end!;
   let toolRounds = 0;
   for (let index = 1; index < model.length; index++)

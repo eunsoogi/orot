@@ -57,7 +57,8 @@ test.each([
       const { database } = connection;
       await prepareReportDatabase(database);
       const prefix = 'A'.repeat(500);
-      const supplement = 'Synthetic protected detail';
+      const supplement =
+        'Lab note 2035-01-01T00:00:00+00:00: sodium 139 mmol/L.';
       const document = syntheticCheckupDocument(
         undefined,
         'Synthetic checkup',
@@ -148,7 +149,7 @@ test.each([
         denied || mode === 'cancel-before' || mode === 'write' ? 0 : 1,
       );
       expect(generate).toHaveBeenCalledTimes(
-        mode === 'cancel-before' ? 0 : mode === 'read' ? 4 : delivered ? 2 : 1,
+        mode === 'cancel-before' ? 0 : mode === 'read' ? 5 : delivered ? 3 : 1,
       );
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
@@ -166,13 +167,14 @@ test.each([
         expect(payload.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result: { items: [{ index, text: supplement }] },
+            result: { index, quoteSelectionPending: true },
           },
         ]);
-        expect(payload.toolNames).toEqual([
-          'local-health-context',
-          'local-personal-records',
-        ]);
+        expect(payload.toolNames).toEqual([]);
+        expect(payload.prompt).toContain(supplement);
+        expect(
+          serializeAppleRequest(generate.mock.calls[2]![0]).prompt,
+        ).toContain(supplement);
         expect(payload.modelRoute).toBeUndefined();
       }
       expect(await readSources()).toEqual(originalSources);
@@ -188,9 +190,9 @@ test.each([
       expect(result.status).toBe('completed');
       if (result.status !== 'completed') throw new Error('Expected report.');
       const refs = result.report.observations.flatMap(o => o.sourceReferences);
-      const completed = serializeAppleRequest(generate.mock.calls[3]![0]);
+      const completed = serializeAppleRequest(generate.mock.calls[4]![0]);
       expect(completed.toolNames).toEqual([]);
-      expect(completed.nativeToolResults.slice(1)).toEqual([
+      expect(completed.nativeToolResults).toEqual([
         {
           toolCallId: 'lookup-1',
           result: {
@@ -199,7 +201,7 @@ test.each([
                 index: heart,
                 kind: 'health_observation',
                 sourceCount: 1,
-                text: expect.stringContaining('72'),
+                matchesInitialFact: true,
               },
             ],
           },
@@ -212,7 +214,7 @@ test.each([
                 index: plan,
                 kind: 'appointment',
                 sourceCount: 1,
-                text: expect.stringContaining('06:00:00'),
+                matchesInitialFact: true,
               },
             ],
           },

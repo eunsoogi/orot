@@ -1,3 +1,5 @@
+import type { HealthSummaryGenerationInput } from './healthSummaryGenerationInput';
+export type { FinalReply } from './healthSummaryGenerationInput';
 import {
   healthSummaryGenerationStageTimes,
   fixtureNow,
@@ -19,7 +21,7 @@ import {
   seedSummaryDocuments,
 } from './healthSummaryGenerationRecords';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
+import { traceSummaryAdmissionRunner } from './healthSummaryAdmissionTrace';
 import { restoreHealthSummary } from '../restoreHealthSummary';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -30,12 +32,6 @@ import {
   responseSchema,
   selectProvider,
 } from './healthSummaryGenerationProviders';
-/** What the scripted final model response contains. `schema` is the full
- * response envelope; the task's value schema is `properties.value`. */
-export type FinalReply = (
-  schema: JsonObject,
-  allowed: readonly string[],
-) => { value: unknown; citations: readonly string[] };
 let records: ReturnType<typeof createRecordRepository> | undefined;
 /** The workflow's deletion guard opens protected local storage lazily. Tests
  * mock that module with this repository over the same synthetic database. */
@@ -51,36 +47,10 @@ const ALL_TOPICS = [
   'medications',
 ];
 /** Runs one synthetic generation with the requested tool and reply fixtures. */
-export async function runHealthSummaryGeneration(input: {
-  scenario?: {
-    replaceDefaultRecords?: typeof seedRecords;
-    now?: string;
-    timeZone?: string;
-    historicalWindow?: JsonObject;
-    stockSelection?: boolean;
-    acquireStorage?: (
-      database: Parameters<typeof createSymptomSummaryStorage>[0],
-    ) => Promise<ReturnType<typeof createSymptomSummaryStorage>>;
-    read?: (
-      read: NonNullable<AiFeatureLocalData['readHealthContext']>,
-    ) => NonNullable<AiFeatureLocalData['readHealthContext']>;
-    invoke?: (
-      service: ReturnType<typeof createHealthSummaryService>,
-    ) => ReturnType<ReturnType<typeof createHealthSummaryService>>;
-  };
-  withDocument: boolean;
-  extraDocuments?: { count: number; examAt?: string };
-  cancelBeforeSave?: boolean;
-  /** Extends the initialized fixture without changing the ordinary default records. */
-  seedAdditionalRecords?: typeof seedRecords;
-  reopen?: boolean;
-  topics?: readonly string[];
-  provider?: 'on-device' | 'remote';
-  reply: FinalReply;
-  modelMs?: number;
-  retireDocumentBeforeReply?: boolean;
-  requestUnavailableMemory?: boolean;
-}) {
+export async function runHealthSummaryGeneration(
+  input: HealthSummaryGenerationInput,
+  traceAdmission = false,
+) {
   const { database, close } = createHealthEvidenceTestDatabase();
   const diagnostics: string[] = [];
   const previous = NativeModules.OrotProviderDiagnostics;
@@ -90,7 +60,10 @@ export async function runHealthSummaryGeneration(input: {
       diagnostics.push(`${feature}:${stage}:${outcome}`),
   };
   const marks: Record<string, number> = {};
-  const model: { start: number; end: number; tool: boolean }[] = [];
+  const model: { start: number; end: number; final: boolean }[] = [];
+  const requestStages: (
+    'lookup' | 'readiness' | 'source-selector' | 'other'
+  )[] = [];
   try {
     await runMigrations(database);
     records = createRecordRepository(database);
@@ -138,13 +111,29 @@ export async function runHealthSummaryGeneration(input: {
         );
       const done = request.messages.filter(item => item.role === 'tool').length;
       let response: LanguageModelResponse;
-      if (request.tools?.length && done < script.length)
+      let finalAttempt = false;
+      if (request.tools?.length && done < script.length) {
+        requestStages.push('lookup');
         response = {
           text: '',
           toolCalls: [{ id: `call-${done}`, ...script[done]! }],
           finishReason: 'tool_calls',
         };
-      else if (responseSchema(request)) {
+      } else if (
+        request.messages[0]?.role === 'system' &&
+        typeof request.messages[0].content === 'string' &&
+        request.messages[0].content.startsWith(
+          'Decide if the supplied evidence supports a bounded answer',
+        )
+      ) {
+        requestStages.push('readiness');
+        response = {
+          text: '{"decision":"ready_to_finalize"}',
+          toolCalls: [],
+          finishReason: 'complete',
+        };
+      } else if (responseSchema(request)) {
+        finalAttempt = true;
         // Providers with research turns get the result branch of a union.
         const schema = responseSchema(request)!;
         const result = Array.isArray(schema.anyOf)
@@ -154,6 +143,17 @@ export async function runHealthSummaryGeneration(input: {
                 undefined,
             )!
           : schema;
+        const value = (result.properties as JsonObject | undefined)?.value as
+          JsonObject | undefined;
+        const selector = (value?.properties as JsonObject | undefined)
+          ?.recordSummaries as JsonObject | undefined;
+        requestStages.push(
+          !request.tools?.length &&
+            selector &&
+            Object.keys(selector.properties ?? {}).length === 1
+            ? 'source-selector'
+            : 'other',
+        );
         const reply = input.reply(result, allowedCitations(request));
         if (input.retireDocumentBeforeReply)
           if (!(await records!.delete('source_record', document.id)))
@@ -169,12 +169,14 @@ export async function runHealthSummaryGeneration(input: {
           toolCalls: [],
           finishReason: 'complete',
         };
-      } else
+      } else {
+        requestStages.push('other');
         response = { text: 'ALLOW', toolCalls: [], finishReason: 'complete' };
+      }
       model.push({
         start,
         end: fixtureNow(),
-        tool: response.toolCalls.length > 0,
+        final: finalAttempt,
       });
       return providerSuccess(response);
     });
@@ -189,7 +191,7 @@ export async function runHealthSummaryGeneration(input: {
       loadData: async () => data,
       registry: new LocalEvidenceReferenceRegistry(),
       consent,
-      runner: runDiseaseHypothesisAnalysis,
+      runner: traceSummaryAdmissionRunner(diagnostics, traceAdmission),
       storage: () =>
         input.scenario?.acquireStorage?.(database) ?? Promise.resolve(storage),
       createRunId: () => 'synthetic-run',
@@ -237,6 +239,7 @@ export async function runHealthSummaryGeneration(input: {
       deniedRestore,
       diagnostics,
       modelCalls: model.length,
+      requestStages,
       stages: healthSummaryGenerationStageTimes(marks, model),
     };
   } finally {

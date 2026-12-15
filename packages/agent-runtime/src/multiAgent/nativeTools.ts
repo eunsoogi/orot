@@ -22,7 +22,6 @@ import {
   rejectNativeToolHandoff,
   rejectNativeToolSelection,
 } from './nativeToolAdmissionDiagnostic';
-
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
   context: RuntimeContext<TResult>,
@@ -70,8 +69,7 @@ export function withNativeTools<TResult>(
     ],
     ...(available
       ? {
-          // Conversation-capable tasks first let the model identify a non-factual reply.
-          // A dependent empty-evidence result is retried with a mandatory model-selected tool.
+          // A factual reply without evidence retries with a mandatory tool; non-factual does not.
           ...(requiredKind ||
           requireEvidence ||
           (!context.options.task.isEvidenceIndependentResult &&
@@ -82,12 +80,18 @@ export function withNativeTools<TResult>(
           tools: conversationToolDefinitionsForProvider(
             offeredTools,
             context.options.provider.capabilities,
-          ),
+          ).map((definition) => {
+            const descriptions = context.options.task.nativeToolDescriptions;
+            const description =
+              descriptions && Object.hasOwn(descriptions, definition.name)
+                ? descriptions[definition.name]
+                : undefined;
+            return description ? { ...definition, description } : definition;
+          }),
         }
       : {}),
   };
 }
-
 /** Validates provider calls before entering the existing consent, scope and freshness guarded search node. */
 export async function consumeNativeToolCall<TResult>(
   context: RuntimeContext<TResult>,
@@ -202,17 +206,14 @@ export async function consumeNativeToolCall<TResult>(
     pendingOperation: undefined,
   };
 }
-
 /** Keep standard messages between graph nodes; checkpoints retain neither tool payloads nor evidence text. */
 export type NativeToolMessages = BaseMessage[];
-
 /** Convert only when crossing back into the provider-neutral request contract. */
 export function nativeToolMessagesForRequest(
   messages: NativeToolMessages | undefined,
 ): readonly LanguageModelMessage[] {
   return toNativeMessages(messages ?? []).messages;
 }
-
 /** Append only one serializable tool result for the graph's outstanding assistant call. */
 export function appendNativeToolResultMessage(
   messages: NativeToolMessages | undefined,
@@ -242,7 +243,6 @@ export function appendNativeToolResultMessage(
     return false;
   }
 }
-
 function hasToolCallIdentity(message: BaseMessage, callId: string): boolean {
   if (AIMessage.isInstance(message))
     return message.tool_calls?.some((call) => call.id === callId) ?? false;
