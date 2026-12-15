@@ -1,11 +1,5 @@
-import type {
-  LanguageModelProvider,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
-import type {
-  ExecutionConsentPort,
-  MultiAgentExecutionIdentity,
-} from './contracts';
+import type { LanguageModelProvider, LanguageModelResponse } from '@orot/model-runtime';
+import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contracts';
 import { callModel } from './modelCall';
 
 const toolName = 'propose_conversation_template';
@@ -17,8 +11,7 @@ const intents = [
   'visit-questions',
 ] as const;
 const visitFollowup = 'visit-questions-followup' as const;
-type HealthPatternProposal =
-  `health-pattern:${string}` | 'health-pattern-clarify';
+type HealthPatternProposal = `health-pattern:${string}` | 'health-pattern-clarify';
 export type ConversationTemplateProposal =
   (typeof intents)[number] | typeof visitFollowup | HealthPatternProposal;
 
@@ -48,18 +41,13 @@ function parse(
     call.name !== toolName
   )
     return;
-  const matched = eligibleIntents.find(
-    intent => intent === call.arguments.intent,
-  );
+  const matched = eligibleIntents.find((intent) => intent === call.arguments.intent);
   if (!matched) return;
   const fields = Object.keys(call.arguments).sort().join(',');
-  if (!matched.startsWith('health-pattern:'))
-    return fields === 'intent' ? matched : undefined;
+  if (!matched.startsWith('health-pattern:')) return fields === 'intent' ? matched : undefined;
   // A named period different from this offer is a clarification, never an implicit window change.
-  if (!activeWeeks || fields !== 'intent,weeks')
-    return 'health-pattern-clarify';
-  return call.arguments.weeks === 'current' ||
-    call.arguments.weeks === String(activeWeeks)
+  if (!activeWeeks || fields !== 'intent,weeks') return 'health-pattern-clarify';
+  return call.arguments.weeks === 'current' || call.arguments.weeks === String(activeWeeks)
     ? matched
     : 'health-pattern-clarify';
 }
@@ -85,9 +73,7 @@ export async function generateConversationTemplateProposal(input: {
     ownedIds?.length &&
     ownedIds.length <= 3 &&
     new Set(ownedIds).size === ownedIds.length &&
-    ownedIds.every(
-      id => id.length <= 128 && /^[a-z_]+:[a-z-]+:[a-z-]+:[a-z_]+$/.test(id),
-    )
+    ownedIds.every((id) => id.length <= 128 && /^[a-z_]+:[a-z-]+:[a-z-]+:[a-z_]+$/.test(id))
   ) {
     patternChoices.push(
       ...ownedIds.map((id): HealthPatternProposal => `health-pattern:${id}`),
@@ -109,9 +95,7 @@ export async function generateConversationTemplateProposal(input: {
           role: 'system',
           content:
             guidance +
-            (input.priorTemplate === 'visit-questions'
-              ? visitFollowupGuidance
-              : '') +
+            (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
             patternGuidance,
         },
         { role: 'user', content: input.request },
@@ -119,8 +103,7 @@ export async function generateConversationTemplateProposal(input: {
       tools: [
         {
           name: toolName,
-          description:
-            'Recommend one presentation template, without executing it.',
+          description: 'Recommend one presentation template, without executing it.',
           inputSchema: {
             type: 'object',
             properties: {
