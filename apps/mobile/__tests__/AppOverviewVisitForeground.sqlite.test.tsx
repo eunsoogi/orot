@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import {
@@ -26,10 +27,6 @@ import {
   fixture,
   upcoming,
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 test.each(['saved', 'generated'] as const)(
   'stock App preserves the mounted %s Visit through foreground return and file-access notifications',

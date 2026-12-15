@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -21,16 +24,6 @@ import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 jest.mock('../src/providers/selection/options', () => {
   const actual = jest.requireActual('../src/providers/selection/options');
   return {

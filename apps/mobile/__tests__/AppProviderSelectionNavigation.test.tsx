@@ -1,4 +1,7 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
@@ -40,16 +43,6 @@ jest.mock('../src/storage/settingsConsentRepository', () => ({
 }));
 
 // Route behavior is tested with native storage unopened and deterministic safe-area insets.
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 jest.mock('../src/providers/selection/options', () => {
   const actual = jest.requireActual('../src/providers/selection/options');
   return {

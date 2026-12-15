@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -19,9 +20,6 @@ jest.mock(
   '../src/appointmentReminders/appointmentReminderDefaultLoader',
   () => ({ defaultReminderAppointmentLoader: jest.fn() }),
 );
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 let originalPhase = AppState.currentState;
 beforeEach(() => {

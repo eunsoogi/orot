@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -53,16 +56,6 @@ jest.mock('../src/agent/execution/settingsConsentCredential', () => ({
           subscribe: () => () => {},
         }
       : null,
-}));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
   const phase = Object.getOwnPropertyDescriptor(AppState, 'currentState');

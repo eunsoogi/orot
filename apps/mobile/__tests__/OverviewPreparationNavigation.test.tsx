@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import { AppState } from 'react-native';
@@ -88,9 +89,6 @@ test('a visit canceled after Home loads never falls back to another future Calen
   );
   expect(mockPrepareVisit).not.toHaveBeenCalled();
 });
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 function appointment(
   id: string,

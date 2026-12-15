@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import { AppState } from 'react-native';
@@ -7,10 +8,6 @@ import App from '../App';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { savedOverviewQuestions } from '../test-helpers/overviewFixtures';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 const mockLoadSaved = jest.fn();
 jest.mock('../src/aiFeatures/integration/featureServices', () => {

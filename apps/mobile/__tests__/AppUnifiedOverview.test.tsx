@@ -1,12 +1,9 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Keyboard } from 'react-native';
 import App from '../App';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 test('opens directly in one Overview tab with a retained composer and a read-only conversation transcript', async () => {
   const originalPhase = AppState.currentState;

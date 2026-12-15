@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
 import {
@@ -63,9 +64,6 @@ jest.mock('../src/healthkit/workoutAnchoredObservation', () => ({
   ...jest.requireActual('../src/healthkit/workoutAnchoredObservation'),
   loadWorkoutObservationStorage: async () =>
     require('../src/storage/secureDatabase'),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 // Keep lazy-import wiring out of this Jest VM; the adapters delegate to the
 // stock SQLite readers and sync engine, with an explicit synthetic owner lease.

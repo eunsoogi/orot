@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import { captureColdOverviewHostTrace } from '../test-support/coldOverviewHostTrace';
 import {
@@ -58,9 +59,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
 }));
 jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
   observeForegroundWorkoutChanges: jest.fn(() => () => {}),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 jest.mock('../src/appEntry/rootURLBridge', () => ({
   rootURLBridge: {

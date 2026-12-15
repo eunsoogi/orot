@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -20,9 +21,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
     status: 'skipped',
     attemptedFeatures: [],
   })),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 
 let database: ReturnType<typeof openSqliteTestDatabase>;

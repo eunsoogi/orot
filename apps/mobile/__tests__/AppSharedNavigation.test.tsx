@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import {
@@ -24,9 +25,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
     status: 'skipped',
     attemptedFeatures: [],
   })),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 
 afterEach(() => jest.restoreAllMocks());

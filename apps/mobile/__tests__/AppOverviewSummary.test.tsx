@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -12,17 +15,6 @@ import App from '../App';
 import { savedSource } from '../src/recording/recordingScreenSupport';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { notifyLocalDataCleared } from '../src/storage/localDataClearEvents';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 test('shows the next saved appointment without duplicating the records feed', async () => {
   const now = new Date();

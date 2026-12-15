@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -18,9 +19,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
 }));
 jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
   observeForegroundWorkoutChanges: jest.fn(() => () => {}),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 jest.mock('../src/ragConversation/conversationSessions', () => {
   const actual = jest.requireActual(
