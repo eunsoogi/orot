@@ -208,8 +208,11 @@ function reference(item: VisitQuestionEvidenceItem) {
 export function successfulOutputs(
   initial: VisitQuestionEvidenceItem,
   supplemental: VisitQuestionEvidenceItem,
+  initialBatch?: VisitQuestionEvidenceCollection['batch'],
 ): string[] {
-  const aliases = createVisitQuestionEvidenceAliases(collection(initial).batch);
+  const aliases = createVisitQuestionEvidenceAliases(
+    initialBatch ?? collection(initial).batch,
+  );
   const extraAlias = aliases.aliasBatch(collection(supplemental).batch)
     .items[0]!;
   const citation = reference(extraAlias);
@@ -239,7 +242,7 @@ export function successfulOutputs(
     JSON.stringify({
       type: 'result',
       value: { status: 'suggestions', questions },
-      citations: [citation],
+      citations: [initialBatch ? citation.evidenceId : citation],
     }),
   ];
 }

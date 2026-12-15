@@ -140,3 +140,50 @@ test('shared pills preserve same-day Pattern originals, reveal additional source
   expect(screen.queryByTestId('health-pattern-source-0')).toBeNull();
   expect(host.owner.openSource).toHaveBeenCalledTimes(3);
 });
+
+test('period tabs switch the local list independently of the questions and never start analysis', async () => {
+  const host = fixture();
+  const older = {
+    plan: HEALTH_PATTERN_CATALOG[1]!,
+    question: '다른 기간 합성 질문',
+  };
+  await render(
+    <OverviewHealthPatternContent
+      owner={{
+        ...host.owner,
+        windows: [
+          { weeks: 2, questions: [] },
+          { weeks: 4, questions: [prepared] },
+          { weeks: 8, questions: [older] },
+        ],
+      }}
+    />,
+  );
+  const period = (weeks: number) =>
+    screen.getByRole('tab', { name: t('healthPatterns.period', { weeks }) });
+  expect(period(4)).toHaveProp('accessibilityState', {
+    selected: true,
+    disabled: false,
+  });
+  expect(screen.getAllByTestId(/^health-pattern-question-/u)).toHaveLength(1);
+  expect(screen.getByText(prepared.question)).toBeVisible();
+  await fireEvent.press(period(8));
+  expect(period(4)).toHaveProp('accessibilityState', {
+    selected: false,
+    disabled: false,
+  });
+  expect(period(8)).toHaveProp('accessibilityState', {
+    selected: true,
+    disabled: false,
+  });
+  expect(screen.queryByText(prepared.question)).toBeNull();
+  expect(screen.getByText(older.question)).toBeVisible();
+  await fireEvent.press(period(2));
+  expect(period(2)).toHaveProp('accessibilityState', {
+    selected: true,
+    disabled: false,
+  });
+  expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
+  expect(screen.getByText(t('healthPatterns.composer'))).toBeVisible();
+  expect(host.launchSelected).not.toHaveBeenCalled();
+});

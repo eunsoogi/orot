@@ -4,6 +4,7 @@ import {
   eligibleHealthPatternPlans,
   type HealthPatternRecommendationSummary,
 } from '../../healthEvidence/healthContext/healthPatternEligibility';
+import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import type { AiFeatureServices } from './featureServiceTypes';
 
 type Recommend = NonNullable<AiFeatureServices['recommendHealthPatterns']>;
@@ -31,7 +32,10 @@ export function useHealthPatternRecommendations({
   readonly recommend?: Recommend;
 }): readonly SuggestedHealthPatternPlan[] {
   const catalog = useMemo(
-    () => (summary ? eligibleHealthPatternPlans(summary).slice(0, 3) : noPlans),
+    () =>
+      summary
+        ? selectHealthPatternQuestions(eligibleHealthPatternPlans(summary))
+        : noPlans,
     [summary],
   );
   const [completed, setCompleted] = useState<Completed>();

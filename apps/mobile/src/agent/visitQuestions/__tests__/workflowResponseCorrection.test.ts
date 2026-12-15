@@ -32,7 +32,9 @@ describe('visit-question response correction', () => {
     expect(requests).toHaveLength(2);
     const userMessages = (index: number) =>
       requests[index]!.messages.filter(message => message.role === 'user');
-    expect(userMessages(1).slice(0, -1)).toEqual(userMessages(0));
+    // The evidence and its citation list stay identical. The correction no longer offers tools.
+    expect(userMessages(1).slice(0, 2)).toEqual(userMessages(0).slice(0, 2));
+    expect(requests[1]?.tools).toBeUndefined();
     expect(JSON.stringify(userMessages(1).at(-1))).toContain(
       'Korean interrogative',
     );

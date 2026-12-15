@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { MealMenuAiBadge, mealMenuAiChip } from './MealMenuAiBadge';
+import { mealFoodPortionLabel } from './mealFoodDisplay';
 import { mealCardStyles } from './mealCardStyles';
 
 export function mealCardMenuAccessibilityLabel(item: MealMenuItem) {
@@ -10,7 +11,7 @@ export function mealCardMenuAccessibilityLabel(item: MealMenuItem) {
     item.nameSource === 'ai'
       ? t('diet.menu.aiItem', { name: item.name })
       : item.name,
-    t('diet.food.portionCount', { portion: item.portion }),
+    mealFoodPortionLabel(item, true),
   ].join(', ');
 }
 
@@ -63,7 +64,7 @@ export function MealCardMenuPills({
       key={`${item.name}-${index}`}
       kind={item.nameSource === 'ai' ? 'ai' : 'manual'}
     >
-      {`${item.name} ${t('diet.food.portionCount', { portion: item.portion })}`}
+      {`${item.name} ${mealFoodPortionLabel(item)}`}
     </MealCardPill>
   ));
 }
