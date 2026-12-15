@@ -19,13 +19,12 @@ RCT_EXPORT_VIEW_PROPERTY(allowRead, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(viewerRequest, NSNumber)
 RCT_EXPORT_VIEW_PROPERTY(onPreviewState, RCTDirectEventBlock)
 
-RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginViewerLifetime:(NSString *)revision sourceID:(NSString *)sourceID hash:(NSString *)hash)
-{
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(beginViewerLifetime : (NSString *)revision sourceID : (
+    NSString *)sourceID hash : (NSString *)hash) {
     return [MedicalDocumentViewerLifetime begin:revision sourceID:sourceID hash:hash];
 }
 
-RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(endViewerLifetime:(NSString *)revision)
-{
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(endViewerLifetime : (NSString *)revision) {
     return [MedicalDocumentViewerLifetime end:revision];
 }
 

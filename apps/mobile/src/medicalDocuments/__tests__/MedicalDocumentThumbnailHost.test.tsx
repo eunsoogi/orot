@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NativeModules, UIManager } from 'react-native';
 import { MedicalDocumentOriginalFile } from '../MedicalDocumentOriginalFile';
 import { savedSourceDocument } from '../testSupport/medicalDocumentSourceViewFixtures';
@@ -91,16 +91,19 @@ test('a protected PDF detail opens the exact admitted viewer only after native p
   try {
     const action = () => screen.getByTestId('medical-document-file-open');
     const native = () =>
-      screen.getByTestId('medical-document-native-file-preview');
+      screen.getByTestId('medical-document-native-file-preview', {
+        includeHiddenElements: true,
+      });
     expect(native().props.source).toMatchObject({
       sourceId: doc.id,
       expectedContentHash: doc.contentHash,
     });
     expect(action()).toBeDisabled();
     expect(native().props.viewerRequest).toBeUndefined();
-    await fireEvent(native(), 'previewState', {
-      nativeEvent: { available: true },
-    });
+    expect(native().props.accessibilityElementsHidden).toBe(true);
+    await act(() =>
+      native().props.onPreviewState({ nativeEvent: { available: true } }),
+    );
     expect(action()).toBeEnabled();
     await fireEvent.press(action());
     expect(native().props.viewerRequest).toBe(1);
@@ -120,7 +123,9 @@ test('a protected PDF detail opens the exact admitted viewer only after native p
       <MedicalDocumentOriginalFile document={doc} currentOwner={current} />,
     );
     expect(
-      screen.queryByTestId('medical-document-native-file-preview'),
+      screen.queryByTestId('medical-document-native-file-preview', {
+        includeHiddenElements: true,
+      }),
     ).toBeNull();
     expect(action()).toBeDisabled();
   } finally {

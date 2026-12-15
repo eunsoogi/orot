@@ -15,7 +15,9 @@ struct MedicalDocumentSettledProjection<Key: Equatable, Output> {
         return settled.map { ($0.output, false) }
     }
 
-    mutating func clear() { settled = nil }
+    mutating func clear() {
+        settled = nil
+    }
 }
 
 @MainActor
@@ -52,7 +54,9 @@ final class MedicalDocumentViewerPage: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) { nil }
+    required init?(coder _: NSCoder) {
+        nil
+    }
 
     func invalidatePage() {
         generation &+= 1
@@ -94,7 +98,9 @@ final class MedicalDocumentViewerPage: UIView {
         if visible.refreshed {
             accessibilityTraits = visible.output.textEnd == nil ? .image : .staticText
             accessibilityLabel = visible.output.label
-            if let next = visible.output.textEnd { text?.pageEnd(next) }
+            if let next = visible.output.textEnd {
+                text?.pageEnd(next)
+            }
             isAccessibilityElement = true
         }
     }
@@ -133,7 +139,9 @@ final class MedicalDocumentViewerPage: UIView {
         let area = CGRect(origin: .zero, size: layout.size).insetBy(dx: 24, dy: 20)
         guard offset < body.length, area.width > 0, area.height > 0 else { return nil }
         var end = min(offset + 2048, body.length)
-        if end < body.length, (0xD800 ... 0xDBFF).contains(body.character(at: end - 1)) { end -= 1 }
+        if end < body.length, (0xD800 ... 0xDBFF).contains(body.character(at: end - 1)) {
+            end -= 1
+        }
         let section = body.substring(with: NSRange(location: offset, length: end - offset))
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(rawValue: kCTFontAttributeName as String): CTFontCreateWithName(layout.font as CFString, layout.fontSize, nil),

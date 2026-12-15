@@ -49,7 +49,7 @@ final class MedicalDocumentThumbnailFileHold: @unchecked Sendable {
                 // A sibling mutation leaves this original alone. Retiring the
                 // compartment or invalidating its exact path cannot be undone.
                 if !events.intersection([.delete, .rename, .revoke]).isEmpty || !self.verify() {
-                    self.retire()
+                    retire()
                 }
             }
             parentWatch.resume()

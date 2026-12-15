@@ -1,23 +1,9 @@
 import React
 import UIKit
+
 @objc(MedicalDocumentThumbnailView)
 final class MedicalDocumentThumbnailView: UIView {
-    private struct Source: Equatable {
-        let id: String
-        let hash: String
-        let owner: UInt64
-        init?(_ value: NSDictionary?) {
-            guard let value, value.count == 3,
-                  let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
-                  let hash = value["expectedContentHash"] as? String, hash.utf8.count == 71,
-                  let revision = value["ownerRevision"] as? String,
-                  let owner = UInt64(revision), owner > 0, String(owner) == revision
-            else { return nil }
-            self.id = id
-            self.hash = hash
-            self.owner = owner
-        }
-    }
+    private typealias Source = MedicalDocumentThumbnailSource
 
     @objc var source: NSDictionary? {
         didSet {
@@ -29,6 +15,7 @@ final class MedicalDocumentThumbnailView: UIView {
             evaluate()
         }
     }
+
     @objc var onPreviewState: RCTDirectEventBlock?
     @objc var viewerRequest: NSNumber? {
         didSet {
@@ -37,6 +24,7 @@ final class MedicalDocumentThumbnailView: UIView {
             }
         }
     }
+
     @objc var allowRead = true {
         didSet {
             guard allowRead != oldValue else { return }
@@ -47,6 +35,7 @@ final class MedicalDocumentThumbnailView: UIView {
             }
         }
     }
+
     private let viewer = MedicalDocumentRetainedViewer()
     private var parked = false
     private let view = UIImageView()
@@ -69,16 +58,20 @@ final class MedicalDocumentThumbnailView: UIView {
         view.isUserInteractionEnabled = false
         addSubview(view)
     }
+
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         nil
     }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard let window else {
             scrollObservers.removeAll()
             viewer.tileDetached(self)
-            if displayed == nil { cancelUnpaintedThumbnail() }
+            if displayed == nil {
+                cancelUnpaintedThumbnail()
+            }
             return
         }
         if owningWindow !== window {
@@ -98,17 +91,22 @@ final class MedicalDocumentThumbnailView: UIView {
         observeViewport()
         evaluate()
     }
+
     deinit {
         subscriptions.forEach(NotificationCenter.default.removeObserver)
         demand?.retire()
         work?.cancel()
     }
+
     override func didMoveToSuperview() {
         super.didMoveToSuperview()
-        if superview == nil { viewer.tileDetached(self) }
+        if superview == nil {
+            viewer.tileDetached(self)
+        }
         observeViewport()
         evaluate()
     }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         view.frame = bounds
@@ -117,40 +115,30 @@ final class MedicalDocumentThumbnailView: UIView {
         }
         evaluate()
     }
+
     private func observeWindow(_ window: UIWindow) {
-        let center = NotificationCenter.default
-        subscriptions += MedicalDocumentThumbnailReadPort.observePresentationLoss(in: window) { [weak self] in
-            self?.retireOwner()
-            self?.retire()
-        }
-        subscriptions += MedicalDocumentThumbnailReadPort.observePresentationPhase(in: window.windowScene) { [weak self] active in
-            self?.presentationPhaseChanged(active)
-        }
-        for event in [
-            MedicalDocumentThumbnailReadPort.capacityAvailable,
-            UIApplication.protectedDataDidBecomeAvailableNotification,
-            UIApplication.protectedDataWillBecomeUnavailableNotification,
-        ] {
-            subscriptions.append(center.addObserver(forName: event, object: nil, queue: .main) {
-                [weak self] _ in MainActor.assumeIsolated {
-                    guard let self else { return }
-                    if event == UIApplication.protectedDataWillBecomeUnavailableNotification {
-                        cancelUnpaintedThumbnail()
-                        viewer.cancelPending()
-                    } else {
-                        if event == UIApplication.protectedDataDidBecomeAvailableNotification { viewer.redrawOnReturn() }
-                        evaluate()
-                    }
-                }
-            })
-        }
+        subscriptions += MedicalDocumentThumbnailReadPort.observeWindow(
+            window, lost: { [weak self] in
+                self?.retireOwner()
+                self?.retire()
+            }, phase: { [weak self] in self?.presentationPhaseChanged($0) },
+            becameReadable: { [weak self] in self?.viewer.redrawOnReturn(); self?.evaluate() },
+            lostRead: { [weak self] in self?.cancelUnpaintedThumbnail(); self?.viewer.cancelPending() },
+            capacityChanged: { [weak self] in self?.evaluate() },
+        )
     }
+
     private func presentationPhaseChanged(_ active: Bool) {
         parked = !active
-        if active { viewer.redrawOnReturn(); evaluate(); return }
+        if active {
+            viewer.redrawOnReturn()
+            evaluate()
+            return
+        }
         cancelUnpaintedThumbnail()
         viewer.cancelPending()
     }
+
     private func cancelUnpaintedThumbnail() {
         guard displayed == nil, work != nil else { return }
         demand?.retire()
@@ -159,16 +147,19 @@ final class MedicalDocumentThumbnailView: UIView {
         work = nil
         attempted = false
     }
+
     private func observeViewport() {
         scrollObservers = MedicalDocumentThumbnailReadPort.observeScrolling(of: self) { [weak self] in
             self?.evaluate()
         }
     }
+
     private func retireOwner() {
         if let selected {
             retiredThrough = max(retiredThrough, selected.owner)
         }
     }
+
     private func retire() {
         viewer.retire()
         demand?.retire()
@@ -180,12 +171,15 @@ final class MedicalDocumentThumbnailView: UIView {
         onPreviewState?(["available": false])
         attempted = false
     }
+
     private func visible() -> Bool {
         MedicalDocumentThumbnailReadPort.isVisible(self)
     }
+
     private func owns(_ exact: Source) -> Bool {
         selected == exact && exact.owner > retiredThrough && visible()
     }
+
     private func evaluate() {
         guard displayed == nil, !parked, UIApplication.shared.applicationState == .active,
               UIApplication.shared.isProtectedDataAvailable,
@@ -239,6 +233,7 @@ final class MedicalDocumentThumbnailView: UIView {
             onPreviewState?(["available": view.image != nil])
         }
     }
+
     private func openViewer() {
         guard let exact = selected, let displayed, allowRead, owns(exact), displayed.current() else { return }
         viewer.open(from: self, sourceID: exact.id, hash: exact.hash, owner: exact.owner, current: { [weak self] in

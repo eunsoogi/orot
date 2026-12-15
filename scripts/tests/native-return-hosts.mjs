@@ -92,15 +92,13 @@ for (const [mode, expected] of [
   );
 }
 
-// Navigation Back detaches and reattaches the same thumbnail view. It keeps a
-// shown synthetic JPG/HEIC image without a reread, while a changed or deleted
-// original, an owner switch and another window still retire it.
+// Retained thumbnails survive ordinary Back; true owner or original changes revoke them.
 const returnHost = readFileSync(
   'scripts/tests/MedicalDocumentThumbnailReturnHostRegression.swift',
   'utf8',
 );
 const shipping = [
-  member(thumbnail, '    private struct Source: Equatable {', '    @objc var source:'),
+  '    private typealias Source = MedicalDocumentThumbnailSource\n',
   member(thumbnail, '    @objc var source:', '    @objc var onPreviewState').replace('@objc ', ''),
   member(thumbnail, '    override func didMoveToWindow()', '    deinit {'),
   member(thumbnail, '    private func retireOwner()', '    private func visible()'),
@@ -110,6 +108,12 @@ const shipping = [
 ].join('\n');
 const marker = '    // @@ shipping members @@\n';
 assert.equal(returnHost.split(marker).length, 2, 'missing shipping member marker');
+const sourceReadPort = read('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
+const sourceIdentity = member(
+  sourceReadPort,
+  'struct MedicalDocumentThumbnailSource:',
+  '/// Private local read port.',
+);
 const retainedViewer = read('OrotMobile/MedicalDocumentRetainedViewer.swift');
 const viewerLifecycle =
   member(retainedViewer, '    private func commitPaint(', '    func redrawOnReturn()') +
@@ -236,7 +240,7 @@ const returns = build(
     ios('OrotMobile/MedicalDocumentThumbnailFileHold.swift'),
     'scripts/tests/MedicalDocumentThumbnailReturnHostDoubles.swift',
   ],
-  returnHost.replace(marker, shipping + '\n') + viewerRouteProbe,
+  returnHost.replace(marker, shipping + '\n') + sourceIdentity + viewerRouteProbe,
 )(scratch);
 assert.equal(returns.status, 0, returns.stdout + returns.stderr);
 assert.match(returns.stdout, /thumbnail return host failures 0/);

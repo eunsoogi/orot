@@ -22,7 +22,9 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) { nil }
+    required init?(coder _: NSCoder) {
+        nil
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -56,7 +58,7 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         canvas.keepPaint = keepPaint
         previous = pageButton("chevron.left", label: "이전 페이지", action: #selector(previousPage))
         next = pageButton("chevron.right", label: "다음 페이지", action: #selector(nextPage))
-        navigationItem.leftBarButtonItems = [previous, next].compactMap { $0 }
+        navigationItem.leftBarButtonItems = [previous, next].compactMap(\.self)
         scroll.minimumZoomScale = 1
         scroll.maximumZoomScale = pdf == nil ? 1 : 4
         scroll.delegate = self
@@ -75,9 +77,13 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         layoutPage()
     }
 
-    func viewForZooming(in _: UIScrollView) -> UIView? { canvas }
+    func viewForZooming(in _: UIScrollView) -> UIView? {
+        canvas
+    }
 
-    func redrawOnReturn() { canvas.setNeedsDisplay() }
+    func redrawOnReturn() {
+        canvas.setNeedsDisplay()
+    }
 
     func withdraw() {
         firstAppearance = nil
@@ -89,7 +95,12 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
     }
 
     @objc private func close() {
-        if let closed { closed() } else { withdraw(); dismiss(animated: false) }
+        if let closed {
+            closed()
+        } else {
+            withdraw()
+            dismiss(animated: false)
+        }
     }
 
     @objc private func previousPage() {
@@ -155,4 +166,3 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         return button
     }
 }
-

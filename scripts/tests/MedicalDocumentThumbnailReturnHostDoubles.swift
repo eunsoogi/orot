@@ -13,6 +13,7 @@ enum Phase { case active, foregroundActive }
     let applicationState = Phase.active
     var isProtectedDataAvailable = true
 }
+
 final class Scene { let activationState = Phase.foregroundActive }
 struct Screen { let scale = 1 }
 final class UIWindow { let windowScene: Scene? = Scene(); let screen = Screen() }
@@ -23,13 +24,19 @@ final class ImageView {
     var isHidden = true
     var image: UIImage?
 }
-@MainActor final class MedicalDocumentRetainedViewer {
+
+@MainActor final class ThumbnailViewerStub {
     func retire() {}
     func cancelPending() {}
     func redrawOnReturn() {}
-    func tileDetached(_: ViewBase) { cancelPending() }
+    func tileDetached(_: ViewBase) {
+        cancelPending()
+    }
 }
-@MainActor class ViewBase { func didMoveToWindow() {} }
+
+@MainActor class ViewBase {
+    func didMoveToWindow() {}
+}
 
 enum MedicalDocumentFileStore {
     static let supportedExtensions: Set<String> = ["pdf", "txt", "jpg", "heic", "png"]
@@ -103,4 +110,8 @@ enum MedicalDocumentFileStore {
     MedicalDocumentThumbnailReadPort.waiting = nil
     await settle(sceneTile)
     check("scene-return-fresh", sceneTile.view.image != nil && reads(sceneFile.id) == 2, "only fresh request paints")
+}
+
+func newID() -> String {
+    UUID().uuidString.lowercased()
 }

@@ -1,5 +1,22 @@
 import UIKit
 
+struct MedicalDocumentThumbnailSource: Equatable {
+    let id: String
+    let hash: String
+    let owner: UInt64
+    init?(_ value: NSDictionary?) {
+        guard let value, value.count == 3,
+              let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
+              let hash = value["expectedContentHash"] as? String, hash.utf8.count == 71,
+              let revision = value["ownerRevision"] as? String,
+              let owner = UInt64(revision), owner > 0, String(owner) == revision
+        else { return nil }
+        self.id = id
+        self.hash = hash
+        self.owner = owner
+    }
+}
+
 /// Private local read port. Its eventual caller must mint this lease from the
 /// active, independently validated visible row and retire it on any change.
 @MainActor
@@ -135,6 +152,28 @@ enum MedicalDocumentThumbnailReadPort {
         }
     }
 
+    /// Keep loss and resume listeners attached to the exact presentation window.
+    static func observeWindow(
+        _ window: UIWindow, lost: @escaping @MainActor () -> Void,
+        phase: @escaping @MainActor (Bool) -> Void,
+        becameReadable: @escaping @MainActor () -> Void, lostRead: @escaping @MainActor () -> Void,
+        capacityChanged: @escaping @MainActor () -> Void,
+    ) -> [NSObjectProtocol] {
+        let windowLoss = observePresentationLoss(in: window, lost)
+        let presentation = observePresentationPhase(in: window.windowScene, phase)
+        let events: [(Notification.Name, @MainActor () -> Void)] = [
+            (capacityAvailable, capacityChanged),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, becameReadable),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, lostRead),
+        ]
+        let protection = events.map { event, changed in
+            NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { changed() }
+            }
+        }
+        return windowLoss + presentation + protection
+    }
+
     /// A cancelled or interrupted read may be retried on the next activation;
     /// only a real file read failure is terminal for the row.
     enum Outcome<Value: Sendable> {
@@ -191,7 +230,7 @@ enum MedicalDocumentThumbnailReadPort {
         let value = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 worker.async {
-                    continuation.resume(returning: decode(root, id, hash, { fence.current() && current() }))
+                    continuation.resume(returning: decode(root, id, hash) { fence.current() && current() })
                 }
             }
         } onCancel: {

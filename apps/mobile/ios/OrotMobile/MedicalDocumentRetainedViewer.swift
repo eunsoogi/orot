@@ -9,7 +9,9 @@ final class MedicalDocumentRetainedViewer {
     private var painted = false
     private weak var routeRoot: UIView?
 
-    var isOpen: Bool { work != nil || controller != nil }
+    var isOpen: Bool {
+        work != nil || controller != nil
+    }
 
     func open(
         from tile: UIView, sourceID: String, hash: String, owner: UInt64,
@@ -39,7 +41,9 @@ final class MedicalDocumentRetainedViewer {
             guard let self, demand === fence else { return }
             work = nil
             guard case let .read(original) = outcome else {
-                if case .failed = outcome, current() { unavailable() }
+                if case .failed = outcome, current() {
+                    unavailable()
+                }
                 retire()
                 return
             }
@@ -62,7 +66,9 @@ final class MedicalDocumentRetainedViewer {
                     guard let self else { return false }
                     return MedicalDocumentViewerLifetime.current(self, owner: owner) && original.file.current()
                 })
-                if !armed { retire() }
+                if !armed {
+                    retire()
+                }
             }
             let navigation = UINavigationController(rootViewController: page)
             // Keep the originating route hierarchy attached under the opaque viewer.
@@ -88,7 +94,9 @@ final class MedicalDocumentRetainedViewer {
     ) -> Bool {
         guard demand === fence else { return false }
         guard allowed(), MedicalDocumentViewerLifetime.publish(self, owner: owner, paint: UUID()) else {
-            if !painted { retire() }
+            if !painted {
+                retire()
+            }
             return false
         }
         painted = true
@@ -107,7 +115,9 @@ final class MedicalDocumentRetainedViewer {
     func tileDetached(_ tile: UIView) {
         cancelPending()
         // A temporary window detach of the same retained hierarchy is not retirement.
-        if controller != nil, routeRoot.map({ tile.isDescendant(of: $0) }) != true { retire() }
+        if controller != nil, routeRoot.map({ tile.isDescendant(of: $0) }) != true {
+            retire()
+        }
     }
 
     func retire() {
@@ -126,4 +136,3 @@ final class MedicalDocumentRetainedViewer {
         MedicalDocumentViewerLifetime.detach(self)
     }
 }
-

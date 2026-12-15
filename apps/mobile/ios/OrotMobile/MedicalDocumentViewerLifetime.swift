@@ -6,7 +6,10 @@ final class MedicalDocumentViewerLifetime: NSObject {
     private final class Grant: Sendable {
         let id: String
         let hash: String
-        init(_ id: String, _ hash: String) { self.id = id; self.hash = hash }
+        init(_ id: String, _ hash: String) {
+            self.id = id
+            self.hash = hash
+        }
     }
 
     private final class Registry: @unchecked Sendable {
@@ -25,7 +28,9 @@ final class MedicalDocumentViewerLifetime: NSObject {
         func end(_ key: UInt64) -> Grant? {
             lock.withLock {
                 guard let removed = entries.removeValue(forKey: key) else { return nil }
-                if mostRecentPaint?.0 === removed { mostRecentPaint = nil }
+                if mostRecentPaint?.0 === removed {
+                    mostRecentPaint = nil
+                }
                 return removed
             }
         }
@@ -47,8 +52,8 @@ final class MedicalDocumentViewerLifetime: NSObject {
     @MainActor private static var currentGrant: Grant?
     @MainActor private static var activeViewer: MedicalDocumentRetainedViewer?
 
-    // These bridge calls synchronously change only a small locked registry.
-    // They never block on the main actor or access UIKit on the calling thread.
+    /// These bridge calls synchronously change only a small locked registry.
+    /// They never block on the main actor or access UIKit on the calling thread.
     @objc(begin:sourceID:hash:) static func begin(_ revision: String, sourceID: String, hash: String) -> NSNumber {
         guard let key = UInt64(revision), key > 0, String(key) == revision else { return NSNumber(value: false) }
         return NSNumber(value: registered.begin(key, Grant(sourceID, hash)))
@@ -57,7 +62,9 @@ final class MedicalDocumentViewerLifetime: NSObject {
     @objc(end:) static func end(_ revision: String) -> NSNumber {
         guard let key = UInt64(revision), let retired = registered.end(key) else { return NSNumber(value: false) }
         DispatchQueue.main.async {
-            if currentGrant === retired { activeViewer?.retire() }
+            if currentGrant === retired {
+                activeViewer?.retire()
+            }
         }
         return NSNumber(value: true)
     }
@@ -78,8 +85,8 @@ final class MedicalDocumentViewerLifetime: NSObject {
         return registered.claim(owner) === currentGrant
     }
 
-    // This exact paint and a synchronous route revocation share one lock.
-    // No UIKit call, parse, pixels or execution closure enters the transaction.
+    /// This exact paint and a synchronous route revocation share one lock.
+    /// No UIKit call, parse, pixels or execution closure enters the transaction.
     @MainActor static func publish(
         _ viewer: MedicalDocumentRetainedViewer, owner: UInt64, paint: UUID,
     ) -> Bool {

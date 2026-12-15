@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
     var allowRead = true
     private var parked = false
     let view = ImageView()
-    let viewer = MedicalDocumentRetainedViewer()
+    let viewer = ThumbnailViewerStub()
     var onPreviewState: (([String: Bool]) -> Void)?
     private var selected: Source?
     private var retiredThrough: UInt64 = 0
@@ -71,9 +71,6 @@ func syntheticPDF() -> Data {
     writer.endPDFPage()
     writer.closePDF()
     return bytes as Data
-}
-func newID() -> String {
-    UUID().uuidString.lowercased()
 }
 
 @MainActor func check(_ scenario: String, _ condition: Bool, _ detail: String) {
@@ -146,7 +143,9 @@ func newID() -> String {
         }
         if case let .pdf(opened)? = viewer?.content {
             check("viewer-original", opened == pdfBytes, "exact retained PDF bytes")
-        } else { check("viewer-original", false, "missing PDF") }
+        } else {
+            check("viewer-original", false, "missing PDF")
+        }
         let document = await shown(actualPDF)
         check("pdf-first-page", document.view.image != nil && document.view.contentMode == .scaleAspectFit,
               "first-page raster is displayed without cropping")
