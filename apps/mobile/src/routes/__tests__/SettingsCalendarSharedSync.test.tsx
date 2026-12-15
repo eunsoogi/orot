@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { SettingsHealthSyncRequest } from '../../healthkit/autoSyncLocal';
@@ -15,7 +16,6 @@ import {
 import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
-
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

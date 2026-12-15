@@ -24,6 +24,7 @@ import {
 } from '../../storage/testSupport/toolAppendAttributionFixture';
 import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import * as reportReader from './overviewHealthSummaryRead';
+import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
@@ -95,14 +96,13 @@ function watchAppState(listeners = new Set<(state: AppStateStatus) => void>()) {
       return { remove: () => listeners.delete(listener) };
     });
 }
-/** Open the stock Summary detail through the real Overview launcher. */
 function mountSummary(f: SummaryFixture) {
   const appointments = createAppointmentStore();
   return render(
     <App
       loadAppointments={async () => appointments.repository}
       loadRecordings={async () => []}
-      aiFeatureServiceDependencies={f.dependencies}
+      aiFeatureServiceDependencies={legacySummaryDependencies(f.dependencies)}
     />,
   );
 }

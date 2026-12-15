@@ -133,6 +133,7 @@ test.each([
         'possibilities',
         send,
         answer.observations,
+        'overview-health-pattern',
       );
     await fireEvent.press(
       await screen.findByTestId('overview-open-analysis-possibilities'),

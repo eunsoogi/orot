@@ -20,13 +20,10 @@ const failed = [
   t('overview.widget.summary.error'),
   '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 ];
-const actions = [
-  [
-    'overview-open-analysis-health-summary',
-    'overview-artifact-health-summary-create',
-  ],
-  ['overview-open-analysis-possibilities', 'overview-create-possibility'],
-];
+const patternLauncher = 'overview-open-analysis-health-summary';
+const legacyCreate = 'overview-artifact-health-summary-create';
+const possibilityLauncher = 'overview-open-analysis-possibilities';
+const possibilityCreate = 'overview-create-possibility';
 
 /** The last committed state of a card, with the phase that rendered it. */
 function last(events: readonly { event: string }[], card: string) {
@@ -39,10 +36,10 @@ function last(events: readonly { event: string }[], card: string) {
 
 /** #3260 (device: a chosen model, no saved report): the configured App over
  * a migrated archive set up like a real one, with no conversation and no
- * saved report. On a cold launch and after a background return, Health
- * Record Summary and Disease Possibility settle empty (nothing to read is not
- * a failed read) with their create and request actions enabled. */
-test('a chosen model with no saved report settles both report widgets empty with their actions enabled', async () => {
+ * saved report. On launch and foreground return, the saved-report reads
+ * settle empty, the new pattern route offers no unadmitted question or model
+ * recommendation, and Disease Possibility retains its create action. */
+test('zero data keeps the pattern route idle and Disease Possibility usable after launch and foreground return', async () => {
   let lifecycle: ((state: AppStateStatus) => void)[] = [];
   jest.mocked(AppState.addEventListener).mockImplementation((_, listener) => {
     lifecycle.push(listener);
@@ -66,26 +63,42 @@ test('a chosen model with no saved report settles both report widgets empty with
     );
     const hidden = { includeHiddenElements: true };
     const noInlineCreate = () => {
-      for (const [, create] of actions)
-        expect(screen.queryByTestId(create, hidden)).toBeNull();
+      expect(screen.queryByTestId(legacyCreate, hidden)).toBeNull();
+      expect(screen.queryByTestId(possibilityCreate, hidden)).toBeNull();
     };
+    const back = () => fireEvent.press(screen.getByTestId('navigation-back'));
     noInlineCreate();
-    for (const [launcher, create] of actions) {
-      await fireEvent.press(screen.getByTestId(launcher));
-      const detail = await screen.findByTestId(
-        launcher.replace('overview-open-', 'overview-'),
-      );
-      await waitFor(() =>
-        expect(within(detail).getByTestId(create)).toBeEnabled(),
-      );
-      for (const [otherLauncher, otherCreate] of actions)
-        if (otherLauncher !== launcher)
-          expect(screen.queryByTestId(otherCreate, hidden)).toBeNull();
-      expect(screen.queryByTestId('overview-analysis-back', hidden)).toBeNull();
-      await fireEvent.press(screen.getByTestId('navigation-back'));
-      await screen.findByTestId(launcher);
-      noInlineCreate();
-    }
+    await fireEvent.press(screen.getByTestId(patternLauncher));
+    const pattern = await screen.findByTestId('overview-health-pattern');
+    expect(
+      within(pattern).getByRole('header', { name: t('healthPatterns.title') }),
+    ).toBeVisible();
+    expect(
+      within(pattern).queryByTestId(/^health-pattern-question-/),
+    ).toBeNull();
+    expect(
+      within(pattern).queryByTestId('health-pattern-other-questions'),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId('overview-analysis-health-summary', hidden),
+    ).toBeNull();
+    expect(screen.queryByTestId('overview-analysis-back', hidden)).toBeNull();
+    noInlineCreate();
+    await back();
+    await screen.findByTestId(patternLauncher);
+
+    await fireEvent.press(screen.getByTestId(possibilityLauncher));
+    const possibility = await screen.findByTestId(
+      'overview-analysis-possibilities',
+    );
+    await waitFor(() =>
+      expect(within(possibility).getByTestId(possibilityCreate)).toBeEnabled(),
+    );
+    expect(screen.queryByTestId(legacyCreate, hidden)).toBeNull();
+    expect(screen.queryByTestId('overview-analysis-back', hidden)).toBeNull();
+    await back();
+    await screen.findByTestId(possibilityLauncher);
+    noInlineCreate();
     for (const text of [...loading, ...failed])
       expect(screen.queryByText(text)).toBeNull();
   };

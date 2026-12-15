@@ -13,7 +13,7 @@ export type OverviewSleepEpisode = {
   readonly intervals: readonly SleepInterval[];
 };
 
-const sessionBreak = 90 * 60_000;
+export const sleepEpisodeBreakMilliseconds = 90 * 60_000;
 const order = ['awake', 'rem', 'core', 'deep', 'unspecified'] as const;
 export const overviewSleepStages = order;
 const stages: Readonly<Record<string, OverviewSleepStage>> = {
@@ -79,7 +79,8 @@ export function selectLatestSleepEpisode(
     let first = asleep.length - 1;
     while (
       first > 0 &&
-      asleep[first]!.start - asleep[first - 1]!.end <= sessionBreak
+      asleep[first]!.start - asleep[first - 1]!.end <=
+        sleepEpisodeBreakMilliseconds
     )
       first -= 1;
     const from = asleep[first]!.start;

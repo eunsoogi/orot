@@ -119,10 +119,10 @@ test('400 mL shared by two previews and saves the same personal 200 mL', async (
     sharePeople: 2,
     shareTotal: 4,
   });
-  await openAmount('녹차 추출, 2인분, 4킬로칼로리');
-  expect(measure()).toHaveDisplayValue('4');
+  await openAmount('녹차 추출, 200 밀리리터, 4킬로칼로리');
+  expect(measure()).toHaveDisplayValue('400');
   expect(screen.getByRole('button', { name: '2명' })).toBeSelected();
-  personalAmount('2인분');
+  personalAmount('200 mL');
 });
 
 test('a 299 mL serving basis preserves the exact shared amount after saving and reopening', async () => {
@@ -159,8 +159,7 @@ test('a 299 mL serving basis preserves the exact shared amount after saving and 
     shareTotal: 400 / 299,
   });
   expect(mealNutritionTotals([stored])?.energyKcal.value).toBe(501.67);
-  await openAmount('녹차 추출, 0.67인분, 502킬로칼로리');
-  await changeUnit(1);
+  await openAmount('녹차 추출, 200 밀리리터, 502킬로칼로리');
   expectMeasuredShare();
 });
 

@@ -41,8 +41,8 @@ test('integrated native inventory retains manual history, standard adapters, geo
   const full = ['release', 'debug', 'speech'].flatMap((cohort) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(full.length, 324);
-  assert.equal(new Set(full).size, 317);
+  assert.equal(full.length, 325);
+  assert.equal(new Set(full).size, 318);
   for (const identifier of [
     ...manual,
     'OrotUITests/RecordingLibraryUITests/testLargeTextSavedRecordingCorrectionSurvivesReopening',

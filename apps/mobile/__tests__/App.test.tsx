@@ -1,3 +1,4 @@
+import '../src/routes/testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import {
   fireEvent,
@@ -78,7 +79,6 @@ async function selectTab(tab: string) {
 beforeEach(() => {
   jest.clearAllMocks();
 });
-
 beforeEach(() => {
   AppState.currentState = 'active';
 });
@@ -212,7 +212,9 @@ test('keeps health sync setup in Settings and removes manual imports from Record
     await screen.findByTestId('settings-permissions-and-sync-title'),
   ).toBeTruthy();
   expect(saveLocalHealthKitAutoSyncSelection).not.toHaveBeenCalled();
-  const medications = screen.getByTestId('health-data-feature-medications');
+  const medications = await screen.findByTestId(
+    'health-data-feature-medications',
+  );
   await waitFor(() => expect(medications).toBeEnabled());
   await fireEvent.press(medications);
   expect(medications).toBeChecked();

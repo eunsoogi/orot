@@ -4,6 +4,11 @@ import {
   quantityDayCatalogParameter,
 } from './quantityDaySchema';
 import { localQueryTimestampKey } from '@orot/storage';
+import {
+  bindHealthPatternPoints,
+  healthPatternPointEvidence,
+  selectedPatternSingleRecord,
+} from './healthPatternPointFilter';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import {
   healthQuantityDailySql,
@@ -11,6 +16,7 @@ import {
 } from './quantityDailySql';
 import type {
   HealthContextDay,
+  HealthPatternQuantitySelector,
   HealthQuantityDay,
   HealthQuantitySeries,
 } from './types';
@@ -33,6 +39,7 @@ export async function readHealthQuantityContext(
   indexedLatest = false,
   calendarTimestampKeys?: string,
   mode?: 'overviewCharts' | 'overview-display' | { readonly timeZone: string },
+  selectedPoints?: readonly HealthPatternQuantitySelector[],
 ): Promise<{ series: readonly HealthQuantitySeries[]; truncated: boolean }> {
   if (!days.length) throw new RangeError('Invalid health context days.');
   if (signal?.aborted) throw new Error('Health context was cancelled.');
@@ -44,7 +51,12 @@ export async function readHealthQuantityContext(
   const stored =
     typeof mode === 'object' &&
     !indexedLatest &&
-    family !== 'ordinary-heart-rate';
+    family !== 'ordinary-heart-rate' &&
+    family !== 'pattern-point-measurements';
+  if (selectedPoints && (indexedLatest || mode))
+    throw new Error(
+      'Selected pattern points require the exact unpooled evidence path.',
+    );
   const parameters: SqlValue[] = [
     calendarTimestampKeys ?? healthContextCalendarParameter(days),
     from,
@@ -63,18 +75,26 @@ export async function readHealthQuantityContext(
       quantityDayCatalogParameter,
     );
   }
+  const selectedParameter = selectedPoints
+    ? bindHealthPatternPoints(selectedPoints, parameters)
+    : undefined;
   const dailyCtes = healthQuantityDailySql(
     family,
     cutoff !== undefined,
     indexedLatest,
     typeof mode === 'string' ? mode : undefined,
     stored ? 'read' : 'raw',
+    selectedParameter,
   );
   const firstAt = stored
     ? 'd.first_at'
     : `substr(d.first_row, instr(d.first_row, '"') + 1)`;
   // The timestamp terminator and hex ID retain binary tie order. The quote
   // sorts before Hex digits so a prefix ID comes before its longer neighbor.
+  const selectedPayload =
+    selectedParameter === undefined
+      ? ''
+      : `\n        CASE WHEN ${healthPatternPointEvidence(selectedParameter)} THEN (SELECT payload_json FROM health_observations r2 WHERE r2.id = d.record_id) END AS selected_payload,`;
   const sql = `SELECT * FROM (
       WITH ${dailyCtes}, sensor_counts AS (
         SELECT concept, unit, sensor, sum(samples) AS n,
@@ -91,7 +111,7 @@ export async function readHealthQuantityContext(
           concept, unit, sensor
       )
       SELECT d.date, d.concept, d.unit, d.sensor, d.samples,
-        d.minimum, d.maximum, d.mean, d.total, d.latest, d.last_at,
+        d.minimum, d.maximum, d.mean, d.total, d.latest, d.last_at,${selectedPayload}
         ${firstAt} AS first_at, s.selected_rank
       FROM daily d JOIN selected s USING (concept, unit, sensor)
       ORDER BY s.selected_rank, d.date
@@ -156,6 +176,9 @@ export async function readHealthQuantityContext(
       latest: row.latest as number,
       firstAt: row.first_at as string,
       lastAt: row.last_at as string,
+      ...selectedPatternSingleRecord(
+        selectedParameter !== undefined && row.selected_payload,
+      ),
     });
     series.set(key, entry);
   }
