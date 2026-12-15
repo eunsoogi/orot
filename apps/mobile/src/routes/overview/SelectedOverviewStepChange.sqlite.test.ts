@@ -1,5 +1,5 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import {
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
@@ -12,11 +12,10 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewStepChange } from './selectedOverviewStepChange';
 
 test('reads only the selected comparison of complete Overview days from the canonical SQLite snapshot', async () => {
-  const originalFingerprint = NativeModules.OrotConsentFingerprint;
-  NativeModules.OrotConsentFingerprint = {
+  const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
     sha256: async (value: string) =>
       require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  });
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await prepareBorrowedDatabase(database);
@@ -166,6 +165,6 @@ test('reads only the selected comparison of complete Overview days from the cano
     ).toBeUndefined();
   } finally {
     close();
-    NativeModules.OrotConsentFingerprint = originalFingerprint;
+    restoreFingerprint();
   }
 });

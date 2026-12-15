@@ -1,9 +1,10 @@
 import '../../../test-support/mocks/conversationExecution';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules, Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
@@ -38,20 +39,20 @@ const periodObservations = 400;
 
 async function withStartupScene<T>(work: () => Promise<T>) {
   const appState = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   try {
     return await work();
   } finally {
     AppState.currentState = appState;
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 }
 

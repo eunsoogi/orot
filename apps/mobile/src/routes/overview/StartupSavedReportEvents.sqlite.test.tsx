@@ -1,10 +1,11 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { act, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
@@ -41,13 +42,13 @@ test.each([
   ['predecessor', 'tool event during read'],
 ] as const)('cold saved %s preview follows %s', async (mode, event) => {
   const appState = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   const controller = new AbortController();
   const actualPossibilityRead = possibilityRead.readLatestOwnedPossibility;
@@ -216,6 +217,6 @@ test.each([
     seeded.close();
     AppState.currentState = appState;
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 });

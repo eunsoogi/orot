@@ -1,3 +1,4 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -6,7 +7,6 @@ import { restoreConversationArtifact } from '../../aiFeatures/integration/restor
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../storage/conversationArtifactCodec';
-import { NativeModules } from 'react-native';
 import {
   prepareOverviewStepFact,
   restoreOverviewStepFact,
@@ -19,11 +19,10 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { saveOverviewMetricSelection } from './metricSelection';
 
 test('the authoritative steps series agrees with the selected widget without pooling other trackers', async () => {
-  const previous = NativeModules.OrotConsentFingerprint;
-  NativeModules.OrotConsentFingerprint = {
+  const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
     sha256: async (value: string) =>
       require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  });
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await prepareBorrowedDatabase(database);
@@ -216,6 +215,6 @@ test('the authoritative steps series agrees with the selected widget without poo
     ).toBeUndefined();
   } finally {
     close();
-    NativeModules.OrotConsentFingerprint = previous;
+    restoreFingerprint();
   }
 });

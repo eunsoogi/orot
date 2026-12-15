@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   act,
@@ -8,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
@@ -48,10 +49,10 @@ test('startup Summary is read once and keeps its live source target through ordi
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
-  const native = NativeModules.ConversationExecutionModule;
-  NativeModules.ConversationExecutionModule = {
+
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   const protection = installProtection(true);
   const f = await overviewHealthSummaryFixture();
@@ -207,7 +208,7 @@ test('startup Summary is read once and keeps its live source target through ordi
     controller.abort();
     store.dispose();
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
     app.restore();
     AppState.currentState = originalPhase;
     f.close();

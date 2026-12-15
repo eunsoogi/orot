@@ -1,10 +1,11 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules, Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   createStartupOverviewSettlement,
@@ -63,13 +64,16 @@ test.each([
   'cold saved %s stays readable through an unrelated %s',
   async (mode, timing) => {
     const appState = AppState.currentState;
-    const native = NativeModules.ConversationExecutionModule;
+
     AppState.currentState = 'active';
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-      addListener: () => {},
-      removeListeners: () => {},
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+        addListener: () => {},
+        removeListeners: () => {},
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     const controller = new AbortController();
     const actualSummaryRead = summaryRead.readOverviewHealthSummary;
@@ -193,7 +197,7 @@ test.each([
       seeded.close();
       AppState.currentState = appState;
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
     }
   },
 );

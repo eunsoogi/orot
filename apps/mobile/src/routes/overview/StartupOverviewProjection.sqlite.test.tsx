@@ -1,3 +1,4 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, render } from '@testing-library/react-native';
 import { observeColdOverviewForTest } from '../../appEntry/coldOverviewTrace';
 import { collectStartupOverviewReceipts } from '../../appEntry/collectStartupOverviewReceipts';
@@ -11,7 +12,7 @@ import { createStartupOverviewHandoff } from './startupOverviewHandoff';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { createRecordRepository } from '@orot/storage';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
@@ -41,24 +42,29 @@ test.each([
 ] as const)(
   'an adopted sqlite snapshot stays bound to its owner and committed writes, not lock notifications (%s)',
   async outcome => {
-    const old = NativeModules.ConversationExecutionModule;
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     let unlocked = true;
-    NativeModules.ConversationExecutionModule = {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      protectedDataAvailable: jest.fn(async () => unlocked),
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        protectedDataAvailable: jest.fn(async () => unlocked),
+      },
+    );
     const file = openOpSqliteFileQueue();
     const controller = new AbortController();
     let active = true;
     const write = jest.fn();
     const nativeReport = jest.fn();
-    const diagnostics = NativeModules.OrotProviderDiagnostics;
-    const settings = NativeModules.SettingsManager;
-    NativeModules.SettingsManager = { settings: {} };
-    NativeModules.OrotProviderDiagnostics = { report: nativeReport };
+
+    const restoreSettings = installNativeModule('SettingsManager', {
+      settings: {},
+    });
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      report: nativeReport,
+    });
     const stop =
       outcome === 'trace disabled'
         ? undefined
@@ -227,11 +233,11 @@ test.each([
       slot.dispose();
       await unmount?.();
       stop?.();
-      NativeModules.SettingsManager = settings;
-      NativeModules.OrotProviderDiagnostics = diagnostics;
+      restoreSettings();
+      restoreDiagnostics();
       await file.close();
       AppState.currentState = phase;
-      NativeModules.ConversationExecutionModule = old;
+      restoreExecution();
     }
   },
 );

@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { getGenericPassword } from 'react-native-keychain';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { screen } from '@testing-library/react-native';
 import { observeColdOverviewForTest } from '../../appEntry/coldOverviewTrace';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
@@ -10,13 +11,13 @@ import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeS
 
 test('the encrypted saved report settles without waiting for provider Keychain', async () => {
   const oldPhase = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const owner = new AbortController();
   const scene = installOverviewNativeSceneFixture();
   const seeded = await seedStartupSavedReport('summary', owner.signal);
@@ -71,6 +72,6 @@ test('the encrypted saved report settles without waiting for provider Keychain',
     scene.restore();
     blocked.mockReset();
     AppState.currentState = oldPhase;
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 });

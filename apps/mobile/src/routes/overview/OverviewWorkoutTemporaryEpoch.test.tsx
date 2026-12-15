@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { saveHealthKitAutoSyncStatus } from '../../healthkit/autoSyncCheckpoint';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -33,9 +33,9 @@ test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
     const enteredB = gate();
     const startedNative = gate();
     const native = gate();
-    const oldDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const tasks: Promise<unknown>[] = [];
     if (mode !== 'settled')
       lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
@@ -112,7 +112,7 @@ test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
       native.release();
       await Promise.allSettled(tasks);
       await view.unmount();
-      NativeModules.OrotProviderDiagnostics = oldDiagnostics;
+      restoreDiagnostics();
       await lane.close();
     }
   },
