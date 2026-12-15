@@ -1,5 +1,9 @@
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import {
+  healthContextTopicReader,
+  registerHealthContextTopicReader,
+} from '../../healthEvidence/healthContext/topicReader';
+import {
   createMedicalDocumentSearchTool,
   resolveSummaryHistoryWindow,
 } from './medicalDocumentSearchTool';
@@ -133,21 +137,35 @@ export function summaryPeriodTools(
   current?: () => boolean,
 ) {
   let retrievalFailed = false;
+  // Single and several-topic reads share the retirement checks and failure flag.
+  const guarded = async <T>(
+    signal: AbortSignal | undefined,
+    run: () => Promise<T>,
+  ): Promise<T> => {
+    try {
+      if (current?.() === false)
+        throw new Error('The summary request was retired.');
+      const result = await run();
+      if (current?.() === false)
+        throw new Error('The summary request was retired.');
+      return result;
+    } catch (error) {
+      if (!signal?.aborted) retrievalFailed = true;
+      throw error;
+    }
+  };
+  const summaryRead: typeof read = (...args) =>
+    guarded(args[2], () => read(...args));
+  // Offer the shared read only over a reader that has one. Otherwise each
+  // topic keeps its own read with the retirement checks around it.
+  const topicRead = healthContextTopicReader(read);
+  if (topicRead)
+    registerHealthContextTopicReader(summaryRead, (...args) =>
+      guarded(args[2], () => topicRead(...args)),
+    );
   const bound = bindSummaryWindow(
     createHealthContextTool(
-      async (...args) => {
-        try {
-          if (current?.() === false)
-            throw new Error('The summary request was retired.');
-          const report = await read(...args);
-          if (current?.() === false)
-            throw new Error('The summary request was retired.');
-          return report;
-        } catch (error) {
-          if (!args[2]?.aborted) retrievalFailed = true;
-          throw error;
-        }
-      },
+      summaryRead,
       registry,
       'rag',
       false,

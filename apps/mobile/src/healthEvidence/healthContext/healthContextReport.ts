@@ -77,9 +77,27 @@ export function readHealthContextReport(
   return readHealthContext('full', ...inputs);
 }
 
+/** Read several topics through one calendar, one quantity pass and one
+ * generation read, then build each topic's report exactly as a single-topic
+ * read of the same snapshot would. Reusable inside an existing transaction. */
+export async function readHealthContextTopicReports(
+  ...inputs: ReportInputs
+): Promise<ReadonlyMap<HealthContextTopic, HealthContextReport>> {
+  const build = await readHealthContextParts('full', inputs);
+  return new Map(inputs[2].map(topic => [topic, build(new Set([topic]))]));
+}
+
 async function readHealthContext(
   purpose: 'full' | 'overviewCharts' | 'overview-display',
-  ...[
+  ...inputs: ReportInputs
+): Promise<HealthContextReport> {
+  const build = await readHealthContextParts(purpose, inputs);
+  return build(new Set(inputs[2]));
+}
+
+async function readHealthContextParts(
+  purpose: 'full' | 'overviewCharts' | 'overview-display',
+  [
     executor,
     window,
     topics,
@@ -89,8 +107,8 @@ async function readHealthContext(
     calendarScope,
     restorationWorkspace,
     preparedCalendar,
-  ]: ReportInputs
-): Promise<HealthContextReport> {
+  ]: ReportInputs,
+): Promise<(selected: ReadonlySet<HealthContextTopic>) => HealthContextReport> {
   return withHealthContextCalendar(calendarScope, async calendar => {
     executor = observeReportAggregateSql(executor, diagnosticOwner);
     if (signal?.aborted) throw new Error('Health context was cancelled.');
@@ -108,7 +126,8 @@ async function readHealthContext(
         throw new RangeError(
           'Typed heart rate requires a dedicated measurement scope.',
         );
-      return readTypedHeartRateContext(executor, window, signal);
+      const typed = await readTypedHeartRateContext(executor, window, signal);
+      return () => typed;
     }
     if (!preparedCalendar) trace?.('calendar', 'started');
     const days =
@@ -178,33 +197,46 @@ async function readHealthContext(
         )
       : { entryCount: 0, recordedDays: 0, latest: [] };
     if (signal?.aborted) throw new Error('Health context was cancelled.');
-    return {
+    const doseHistory =
+      selected.has('medications') && window.doseHistory
+        ? await readDoseHistory(executor, window)
+        : undefined;
+    const generation = await readHealthContextGeneration(executor);
+    // Each report keeps only its selected topics. A topic that was read for a
+    // neighbor contributes nothing, so one read yields per-topic reports equal
+    // to separate single-topic reads of the same snapshot.
+    return report => ({
       window,
       days,
       quantities: quantities.series.filter(series =>
         series.concept === 'step_count' || series.concept === 'workout_duration'
-          ? selected.has('activity')
-          : selected.has('measurements'),
+          ? report.has('activity')
+          : report.has('measurements'),
       ),
-      medications: medications.medications,
-      ...(selected.has('medications') && window.doseHistory
-        ? { doseHistory: await readDoseHistory(executor, window) }
-        : {}),
-      sleep: sleep.days,
-      symptoms,
+      medications: report.has('medications') ? medications.medications : [],
+      ...(report.has('medications') && doseHistory ? { doseHistory } : {}),
+      sleep: report.has('sleep') ? sleep.days : [],
+      symptoms: report.has('symptoms')
+        ? symptoms
+        : { entryCount: 0, recordedDays: 0, latest: [] },
       limitations: [
-        ...(quantities.truncated
+        ...(quantities.truncated &&
+        (report.has('measurements') || report.has('activity'))
           ? ['quantity_sensor_series_limit_reached']
           : []),
-        ...(medications.truncated ? ['medication_catalog_limit_reached'] : []),
-        ...('awakeConflict' in sleep && sleep.awakeConflict
+        ...(medications.truncated && report.has('medications')
+          ? ['medication_catalog_limit_reached']
+          : []),
+        ...(report.has('sleep') &&
+        'awakeConflict' in sleep &&
+        sleep.awakeConflict
           ? [healthSleepAwakeConflict]
           : []),
-        ...(sleep.unsupportedCategories
+        ...(report.has('sleep') && sleep.unsupportedCategories
           ? ['unsupported_sleep_categories_excluded_from_duration']
           : []),
       ],
-      ...(await readHealthContextGeneration(executor)),
-    };
+      ...generation,
+    });
   });
 }
