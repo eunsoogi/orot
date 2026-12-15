@@ -5,13 +5,15 @@ import { ReferencePickerEnabled } from '../ConversationReferenceActions';
 import * as fileNative from '../conversationFileNativeModule';
 import { createConversationSessions } from '../conversationSessions';
 
+type OwnedComposerProps = ComponentProps<typeof ConversationOwnedComposer>;
+
 /**
  * Mounts the store-subscribed composer, as on screen, and stages one synthetic
  * TXT. Callers must mock `conversationFileNativeModule`; no real file is read.
  */
 export async function renderOwnedFileComposer(
   draftText: string,
-  onSend: ComponentProps<typeof ConversationOwnedComposer>['onSend'],
+  onSend: OwnedComposerProps['onSend'],
 ) {
   const store = createConversationSessions();
   const id = store.getSnapshot().activeId;
@@ -21,10 +23,17 @@ export async function renderOwnedFileComposer(
     mediaType: 'text/plain',
     byteCount: 11,
   });
-  const photo = {
-    status: 'empty' as const,
+  // An idle photo control: no photo staged, nothing to clean up.
+  const photo: OwnedComposerProps['controls']['photo'] = {
+    status: 'empty',
+    hasPhoto: false,
+    pickerDisabled: false,
+    cleanupPending: false,
+    deliveryReady: false,
+    deliveryMode: 'ocr',
     onSelect: jest.fn(),
     onRemove: jest.fn(),
+    onRetryCleanup: jest.fn(),
   };
   function Host() {
     const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
