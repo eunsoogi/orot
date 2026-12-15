@@ -4,6 +4,10 @@ import {
   type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
+import {
+  heartActivityDayStatements,
+  workoutInvalidation,
+} from './heartActivityDaySchema';
 
 /** All samples in a stored local day fall in the first or last prefix of
  * its sortable key. Seven of twelve whole-second digits give 100,000 s.
@@ -34,7 +38,7 @@ function observationTrigger(
 ) {
   return `CREATE TRIGGER IF NOT EXISTS health_quantity_days_observation_${event.toLowerCase()} AFTER ${event} ON health_observations
     WHEN EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
-      ${rows.map(row => invalidate(row, false)).join('\n')}
+      ${rows.map(row => invalidate(row, false) + workoutInvalidation(row, false)).join('\n')}
     END`;
 }
 
@@ -48,7 +52,8 @@ function startupStatements() {
       date TEXT NOT NULL PRIMARY KEY, time_zone TEXT NOT NULL,
       from_key TEXT NOT NULL, to_key TEXT NOT NULL,
       bucket_from TEXT NOT NULL, bucket_to TEXT NOT NULL,
-      algorithm INTEGER NOT NULL, engine TEXT NOT NULL, newest_ingested_key TEXT
+      algorithm INTEGER NOT NULL, engine TEXT NOT NULL, newest_ingested_key TEXT,
+      heart_reach TEXT, heart_ingested_key TEXT
     )`,
   );
   for (const bound of ['from', 'to'])
@@ -64,10 +69,12 @@ function startupStatements() {
   );
   statements.push(
     'CREATE INDEX IF NOT EXISTS health_quantity_day_totals_date ON health_quantity_day_totals (date)',
+    ...heartActivityDayStatements,
   );
   statements.push(
     `CREATE TRIGGER IF NOT EXISTS health_quantity_days_removed AFTER DELETE ON health_quantity_days BEGIN
       DELETE FROM health_quantity_day_totals WHERE date = OLD.date;
+      DELETE FROM health_quantity_day_heart WHERE date = OLD.date;
     END`,
   );
   // Empty-day markers have no contributor that could fire the interval
@@ -93,7 +100,7 @@ function startupStatements() {
     statements.push(
       `CREATE TRIGGER IF NOT EXISTS health_quantity_days_staleness_${name} AFTER ${event} ON transcript_artifact_staleness
        WHEN (${guard}) AND EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
-         ${rows.map(row => invalidate(row, true)).join('\n')}
+         ${rows.map(row => invalidate(row, true) + workoutInvalidation(row, true)).join('\n')}
        END`,
     );
   }
@@ -131,7 +138,9 @@ async function inspectCatalog(tx: SqlExecutor) {
     catalog.slice(0, -1).every(({ name, sql }) => current.get(name) === sql)
   ) {
     const existing = await tx.execute(
-      'SELECT 1 WHERE EXISTS (SELECT 1 FROM health_quantity_days) OR EXISTS (SELECT 1 FROM health_quantity_day_totals)',
+      `SELECT 1 WHERE EXISTS (SELECT 1 FROM health_quantity_days)
+        OR EXISTS (SELECT 1 FROM health_quantity_day_totals)
+        OR EXISTS (SELECT 1 FROM health_quantity_day_heart)`,
     );
     if (!existing.rows.length) return 'empty';
   }
@@ -141,14 +150,16 @@ async function inspectCatalog(tx: SqlExecutor) {
 async function installCatalog(tx: SqlExecutor, filling: boolean) {
   const state = await inspectCatalog(tx);
   if (state === 'partial') {
-    // Only the two derived tables and their own guards are disposable. A
-    // missing totals table can leave a dangling DELETE trigger, so do not
+    // Only the derived tables and their own guards are disposable. A
+    // missing group table can leave a dangling DELETE trigger, so do not
     // rely on that trigger to clear groups or on a marker to find orphans.
+    // An older catalog without the heart groups is retired the same way.
     for (const entry of catalog)
       if (entry.kind === 'TRIGGER')
         await tx.execute(`DROP TRIGGER IF EXISTS main.${entry.name}`);
-    await tx.execute('DROP TABLE IF EXISTS main.health_quantity_days');
-    await tx.execute('DROP TABLE IF EXISTS main.health_quantity_day_totals');
+    for (const entry of catalog)
+      if (entry.kind === 'TABLE')
+        await tx.execute(`DROP TABLE IF EXISTS main.${entry.name}`);
   }
   if (!filling || state === 'absent' || state === 'partial')
     for (const sql of startup) await tx.execute(sql);
@@ -171,8 +182,9 @@ export async function ensureHealthQuantityDayTotals(executor: SqlExecutor) {
 }
 
 /** Advance when group membership, ordering or stored value semantics change.
+ * Version 2 adds the heart-rate overlap groups and their marker proof.
  * SQLite's own source identity also fences changes to floating-point SUM/AVG. */
-export const quantityAlgorithm = 1;
+export const quantityAlgorithm = 2;
 
 /** The read and background writer agree on what makes a day reusable.
  * NULL means pending. An empty string represents a proven empty day. */

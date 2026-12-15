@@ -159,6 +159,7 @@ async function readHealthContext(
                 window.dataAvailableThrough,
                 restorationWorkspace?.acquireHeartPrefix,
                 preparedCalendar?.timestampKeys,
+                quantitySource === 'stored-days' ? window.timeZone : undefined,
               ),
             };
           })
