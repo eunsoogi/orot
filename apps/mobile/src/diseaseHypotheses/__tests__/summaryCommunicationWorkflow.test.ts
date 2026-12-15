@@ -4,7 +4,11 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { hypothesis, reference, workflowOptionsFor } from '../taskTestSupport';
+import {
+  hypothesis,
+  reference,
+  workflowOptionsFor,
+} from '../testSupport/taskTestSupport';
 
 /** Scripted responses establish bounded correction, not actual provider language quality. */
 test.each([false, true])(

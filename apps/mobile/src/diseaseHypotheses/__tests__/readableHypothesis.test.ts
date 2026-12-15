@@ -1,5 +1,5 @@
 import { readableHypothesis } from '../readableHypothesis';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 test.each([
   ['걸음수 32걸음 [e10, e2]', '걸음수 32걸음'],

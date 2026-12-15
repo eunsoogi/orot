@@ -4,7 +4,7 @@ import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 const measurements = {
   ...reference,

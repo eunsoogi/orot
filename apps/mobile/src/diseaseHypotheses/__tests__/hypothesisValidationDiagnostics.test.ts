@@ -1,7 +1,7 @@
 import { NativeModules } from 'react-native';
 import type { JsonValue } from '@orot/model-runtime';
 import { diseaseHypothesisTask } from '../task';
-import { evidence, hypothesis } from '../taskTestSupport';
+import { evidence, hypothesis } from '../testSupport/taskTestSupport';
 
 jest.mock('react-native', () => ({
   NativeModules: { OrotProviderDiagnostics: { report: jest.fn() } },

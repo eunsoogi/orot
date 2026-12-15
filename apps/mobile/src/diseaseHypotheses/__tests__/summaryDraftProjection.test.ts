@@ -1,5 +1,5 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence } from '../taskTestSupport';
+import { evidence } from '../testSupport/taskTestSupport';
 
 test('projects every safe summary topic rather than only the medication section', () => {
   const project = symptomSummaryTask.projectStreamedText!;

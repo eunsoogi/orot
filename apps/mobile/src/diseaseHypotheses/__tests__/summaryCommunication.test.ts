@@ -1,7 +1,11 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import { partitionedSymptomSummaryTask } from '../partitionedSymptomSummaryTask';
 import { SUMMARY_COMMUNICATION_REASON } from '../summaryCommunication';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 import { validateDiseaseHypothesisResult } from '../resultValidation';
 
 const content =
