@@ -10,7 +10,7 @@ import { createRecursiveArtifactChain } from '../../storage/testSupport/generate
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   createGeneratedReportReader,
   openGeneratedReportReader,

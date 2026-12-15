@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
