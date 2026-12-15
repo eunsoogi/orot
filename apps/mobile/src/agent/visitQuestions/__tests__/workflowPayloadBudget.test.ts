@@ -1,4 +1,5 @@
 import { fitsAnalysisContext } from '@orot/agent-runtime';
+import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -185,6 +186,7 @@ test.each([
         evidence: { ...prepared.evidence, batch },
         healthContextTool: {
           ...healthContextToolDefinition('visit'),
+          parseInput: value => parseHealthContextToolInput(value, false),
           async search() {
             throw new Error('Only the selected search may run.');
           },

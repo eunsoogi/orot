@@ -1,6 +1,6 @@
 import {
   visitTaskBudget,
-  withCompactVisitQuestionPrompt,
+  visitQuestionPromptFor,
 } from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -183,7 +183,7 @@ export async function runVisitQuestionWorkflow(input: {
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
-    task: withCompactVisitQuestionPrompt(
+    task: visitQuestionPromptFor(
       createVisitQuestionTaskResponder(),
       budget,
       providerWindow,
