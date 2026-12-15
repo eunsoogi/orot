@@ -95,3 +95,31 @@ test('restore keeps v74 separate from the fresh compact policy', () => {
     withoutFrameGuidance(compactOrdinaryConversationTask),
   );
 });
+
+test('keeps dialogue that a route budget already admitted whole and unflagged', () => {
+  const long = '최근 답변'.repeat(200);
+  const body = freshCompactOrdinaryConversationTask
+    .createMessages({
+      ...input,
+      context: {
+        intent: 'conversation',
+        priorDialogueBudgeted: true,
+        history: [
+          { role: 'user', content: '첫 질문' },
+          { role: 'user', content: '둘째 질문' },
+        ],
+        priorDialogue: [
+          { question: '첫 질문', answer: long },
+          { question: '둘째 질문', answer: long },
+        ],
+      },
+    })
+    .find(message => message.role === 'user');
+  if (body?.role !== 'user' || typeof body.content !== 'string')
+    throw new Error('Expected the projected user request body');
+  const projected = JSON.parse(body.content);
+  expect(projected.priorDialogue).toHaveLength(2);
+  expect(projected.priorDialogueOmitted).toBe(false);
+  // The local marker never crosses the model boundary.
+  expect(body.content).not.toContain('priorDialogueBudgeted');
+});

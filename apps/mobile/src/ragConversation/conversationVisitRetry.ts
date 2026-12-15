@@ -112,7 +112,9 @@ export function captureVisitGoalContinuation(
     const snapshot = store.getSnapshot();
     const latest = snapshot.sessions
       .find(item => item.id === id)
-      ?.messages.findLast(message => message.role === 'assistant');
+      ?.messages.slice()
+      .reverse()
+      .find(message => message.role === 'assistant');
     if (
       signal?.aborted ||
       isEntryCurrent?.() === false ||

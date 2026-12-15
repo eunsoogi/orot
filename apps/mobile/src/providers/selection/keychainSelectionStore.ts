@@ -1,3 +1,12 @@
+import {
+  bindSavedSelection,
+  encodeSelection,
+  conversationSummaryModel,
+  requireSelection,
+  sameSelection,
+  parseSelection,
+  parseTextModel,
+} from './savedSelectionRecord';
 import { parseTitle } from './savedSelectionTitle';
 import { createCredentialMutationOwner } from '../../agent/execution/credentialMutation';
 import {
@@ -8,6 +17,7 @@ import {
 } from 'react-native-keychain';
 import type {
   SavedSelectionTitle,
+  SavedTextModel,
   ProviderSelection,
   ProviderSelectionStore,
 } from './types';
@@ -41,67 +51,12 @@ function serializeSelectionWrite<T>(service: string, write: () => Promise<T>) {
   return next;
 }
 
-function sameSelection(
-  left: ProviderSelection | null,
-  right: ProviderSelection | null,
-) {
-  return (
-    left?.providerId === right?.providerId && left?.modelId === right?.modelId
-  );
-}
-
-function isIdentifier(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim() === value &&
-    value.length > 0 &&
-    value.length <= 1024
-  );
-}
-
-function parseSelection(value: string) {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null;
-    }
-    const record = parsed as Record<string, unknown>;
-    const keys = Object.keys(record);
-    if (
-      keys.some(
-        key => !['providerId', 'modelId', 'presentation'].includes(key),
-      ) ||
-      !keys.includes('providerId') ||
-      !keys.includes('modelId') ||
-      !isIdentifier(record.providerId) ||
-      !isIdentifier(record.modelId)
-    ) {
-      return null;
-    }
-    const selection = {
-      providerId: record.providerId,
-      modelId: record.modelId,
-    };
-    return { selection, title: parseTitle(record.presentation, selection) };
-  } catch {
-    return null;
-  }
-}
-
-function requireSelection(value: ProviderSelection): ProviderSelection {
-  if (!isIdentifier(value.providerId) || !isIdentifier(value.modelId)) {
-    throw new Error('Provider and model identifiers are required.');
-  }
-  // Rebuild the allowlisted record so credentials or context cannot be copied into storage.
-  return { providerId: value.providerId, modelId: value.modelId };
-}
-
 export class KeychainProviderSelectionStore implements ProviderSelectionStore {
   /** Each feature owns its selection; credentials are never stored in this item. */
   constructor(private readonly service = KEYCHAIN_SERVICE) {}
   async load(): Promise<ProviderSelection | null> {
-    const inspected = await this.inspect();
-    return inspected.selection;
+    const current = this.liveWitness();
+    return bindSavedSelection(await this.inspect(), current);
   }
 
   subscribeChanges(listener: () => void) {
@@ -117,14 +72,16 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     const parsed = parseSelection(credentials.password);
     return {
       selection: parsed?.selection ?? null,
+      historyGeneration: parsed?.historyGeneration,
       title: parsed?.title,
+      textModel: parsed?.textModel,
       readable: parsed !== null,
     };
   }
 
   private async write(
     value: ProviderSelection | null,
-    title?: SavedSelectionTitle,
+    previous?: Parameters<typeof encodeSelection>[1],
   ) {
     if (value === null) {
       if (!(await resetGenericPassword({ service: this.service })))
@@ -133,7 +90,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     }
     const saved = await setGenericPassword(
       KEYCHAIN_ACCOUNT,
-      JSON.stringify(title ? { ...value, presentation: title } : value),
+      encodeSelection(value, previous),
       {
         service: this.service,
         accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -150,7 +107,33 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
 
   async save(value: ProviderSelection): Promise<void> {
     const selection = requireSelection(value);
-    await this.mutate(() => this.write(selection));
+    await this.mutate(async () => {
+      const previous =
+        this.service === KEYCHAIN_SERVICE &&
+        conversationSummaryModel(selection.providerId)
+          ? await this.inspect()
+          : undefined;
+      await this.write(selection, previous);
+    });
+  }
+
+  /** Return only catalog metadata for the unchanged pair, never a grant. */
+  async loadTextModel(selection: ProviderSelection) {
+    const witness = this.liveWitness();
+    if (!witness) return;
+    const stored = await this.inspect();
+    if (witness() && sameSelection(stored.selection, selection))
+      return stored.textModel;
+  }
+
+  async rememberTextModel(
+    selection: ProviderSelection,
+    model: SavedTextModel,
+    current: () => boolean,
+  ) {
+    const valid = parseTextModel(model);
+    if (valid)
+      await this.updateMetadata(selection, current, { textModel: valid });
   }
 
   /** Writes only matching presentation metadata, in the same per-slot queue
@@ -160,9 +143,18 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     title: SavedSelectionTitle,
     current: () => boolean,
   ) {
-    const witness = this.liveWitness();
     const validated = parseTitle(title, selection);
-    if (!witness || !validated || !current()) return;
+    if (validated)
+      await this.updateMetadata(selection, current, { title: validated });
+  }
+
+  private async updateMetadata(
+    selection: ProviderSelection,
+    current: () => boolean,
+    update: { title?: SavedSelectionTitle; textModel?: SavedTextModel },
+  ) {
+    const witness = this.liveWitness();
+    if (!witness || !current()) return;
     await serializeSelectionWrite(this.service, async () => {
       if (!witness() || !current()) return;
       const stored = await this.inspect();
@@ -173,12 +165,13 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
         !current()
       )
         return;
+      const { title, textModel } = { ...stored, ...update };
       if (
-        stored.title?.name === validated.name &&
-        stored.title.epoch === validated.epoch
+        JSON.stringify([title, textModel]) ===
+        JSON.stringify([stored.title, stored.textModel])
       )
         return;
-      await this.write(stored.selection, validated);
+      await this.write(stored.selection, { ...stored, title, textModel });
     });
   }
 
@@ -236,7 +229,10 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
           !sameSelection(inspected.selection, want)
         )
           return false;
-        await this.write(replacement);
+        await this.write(
+          replacement,
+          this.service === KEYCHAIN_SERVICE ? inspected : undefined,
+        );
         return true;
       });
       if (!changed || invalidated) return null;
