@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useContext } from 'react';
 import { Text, View } from 'react-native';
@@ -7,11 +8,6 @@ import { NavigationViewport } from '../NavigationViewport';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { NavigationRootLayoutContext } from '../navigationRootLayout';
 import { useNavigationContentInset } from '../useNavigationContentInset';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 function ViewportProbe() {
   const root = useContext(NavigationRootLayoutContext);

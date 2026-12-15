@@ -1,7 +1,7 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { FeatureEntryScreen } from '../../aiFeatures/FeatureEntryScreen';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { appContentLayoutOwner } from '../appContentLayoutPolicy';
@@ -12,13 +12,6 @@ import type {
   NavigationRouteActions,
 } from '../index';
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const windowBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
@@ -26,36 +19,21 @@ const windowBounds = new Map<
 
 beforeEach(() => windowBounds.clear());
 
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = windowBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = windowBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
+});
 
 function setWindowBounds(testID: string, x: number, width: number) {
   windowBounds.set(testID, { x, width });
 }
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
+);
 
 type TestRoute = 'root' | 'editor' | 'recording' | 'visit-questions';
 
