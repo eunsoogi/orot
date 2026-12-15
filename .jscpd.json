@@ -33,6 +33,7 @@
     "**/test/**",
     "**/tests/**",
     "**/OrotUITests/**",
+    "**/e2e/**",
     "**/*.{test,spec}.{ts,tsx}"
   ]
 }

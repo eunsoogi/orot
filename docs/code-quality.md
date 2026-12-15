@@ -12,7 +12,7 @@ pnpm format:check
 
 `pnpm format:write`는 검사 대상 파일에 고정 포매터를 적용합니다. 적용 후 변경 diff를 확인하고 `pnpm lint`와 `pnpm format:check`를 다시 실행하세요. `quality:inventory`는 검사 대상 파일, 제외 파일, 제외 사유 및 대체 검증을 출력합니다.
 
-중복 코드 정책은 [코드 재사용과 공통 모듈](code-reuse.md)을 따릅니다. `Duplication report`는 1단계 비필수 보고서입니다. `node scripts/ci/check-duplication.mjs --all`로 전체 목록을 보고, `--base <commit>`으로 변경 파일이 포함된 쌍을 별도로 확인합니다. 테스트·목업은 의도적인 반복이 많아 제외하고, 외부·자동 생성·빌드 출력은 수정 대상이 아니므로 제외합니다. JSON 산출물은 전체 복제 쌍과 범위에 포함된 파일·행 목록을 보존합니다.
+중복 코드 정책은 [코드 재사용과 공통 모듈](code-reuse.md)을 따릅니다. `Duplication report`는 1단계 비필수 보고서입니다. `node scripts/ci/check-duplication.mjs --all`로 전체 목록을 보고, `--base <commit>`으로 변경 파일이 포함된 쌍을 별도로 확인합니다. 단위 테스트·목업·E2E 테스트 하네스는 의도적인 반복이 많아 제외하고, 외부·자동 생성·빌드 출력은 수정 대상이 아니므로 제외합니다. JSON 산출물은 전체 복제 쌍과 범위에 포함된 파일·행 목록을 보존합니다.
 
 ## 언어별 도구
 
