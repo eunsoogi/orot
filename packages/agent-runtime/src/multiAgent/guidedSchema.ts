@@ -72,12 +72,15 @@ export function conversationToolDefinitionsForProvider(
     readonly description: string;
     readonly inputSchema: JsonObject;
     readonly nativeToolIntegerMinimum?: true;
+    readonly nativeToolInputSchema?: JsonObject;
   }[],
   capabilities: LanguageModelCapabilities,
 ) {
   return tools.map((tool) =>
     nativeToolDefinitionWithGuidance(
-      tool,
+      capabilities.processing === 'on-device' && tool.nativeToolInputSchema
+        ? { id: tool.id, description: tool.description, inputSchema: tool.nativeToolInputSchema }
+        : tool,
       capabilities.nativeToolIntegerMinimum === true && tool.nativeToolIntegerMinimum === true,
     ),
   );
