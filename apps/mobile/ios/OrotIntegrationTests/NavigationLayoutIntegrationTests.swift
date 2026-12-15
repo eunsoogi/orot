@@ -113,10 +113,9 @@ final class NavigationLayoutIntegrationTests: OrotFailFastTestCase {
         let result = try await TestOperationBroker.shared.request("render-application")
         XCTAssertEqual(result["requested"] as? Bool, true)
         let routes = [
-            ("conversation", ["rag-conversation-screen"]),
             ("overview", ["overview-title"]),
+            ("diet", ["diet-screen"]),
             ("records", ["records-title"]),
-            ("schedule", ["calendar-title", "schedule-retry"]),
             ("settings", ["settings-title"]),
         ]
         for (tab, markers) in routes {
@@ -129,6 +128,7 @@ final class NavigationLayoutIntegrationTests: OrotFailFastTestCase {
             let selectedView = try await waitForView([identifier])
             try verifyRootTab(XCTUnwrap(selectedView as? UIButton), identifier: identifier)
         }
+        XCTAssertNil(visibleView("navigation-tab-conversation"))
     }
 
     @MainActor
