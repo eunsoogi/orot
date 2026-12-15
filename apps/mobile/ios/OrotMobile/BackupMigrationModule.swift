@@ -2,50 +2,6 @@ import Foundation
 import React
 import Security
 
-/// Backup eligibility of the recording compartment. It stays separate from the shared
-/// `ProtectedFileDirectory` on purpose; see `RecordingFileSecurity` for the reasons.
-enum RecordingBackupEligibility {
-    /// Only stable UUID-named files in the permanent recording directory belong in device backup.
-    static func prepareDirectoryAndFiles(_ directory: URL) throws {
-        try markEligible(directory)
-        let recordings = try FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [],
-        )
-        for recording in recordings {
-            let values = try recording.resourceValues(forKeys: [.isRegularFileKey])
-            guard values.isRegularFile == true,
-                  ["m4a", "caf"].contains(recording.pathExtension.lowercased()),
-                  UUID(uuidString: recording.deletingPathExtension().lastPathComponent) != nil
-            else {
-                throw RecordingFileSecurityError.backupEligibilityNotApplied
-            }
-            try FileManager.default.setAttributes(
-                [.protectionKey: FileProtectionType.complete],
-                ofItemAtPath: recording.path,
-            )
-            try markEligible(recording)
-            try verify(recording)
-        }
-        try verify(directory)
-    }
-
-    static func markEligible(_ url: URL) throws {
-        var mutableURL = url
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = false
-        try mutableURL.setResourceValues(values)
-    }
-
-    static func verify(_ url: URL) throws {
-        let values = try url.resourceValues(forKeys: [.isExcludedFromBackupKey])
-        guard values.isExcludedFromBackup == false else {
-            throw RecordingFileSecurityError.backupEligibilityNotApplied
-        }
-    }
-}
-
 @objc(BackupMigrationModule)
 public final class BackupMigrationModule: NSObject {
     private static let keychainService = "com.orot.mobile.database-encryption-key.v1"

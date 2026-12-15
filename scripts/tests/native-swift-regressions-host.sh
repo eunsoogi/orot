@@ -69,6 +69,10 @@ xcrun swift test --jobs 1 --package-path "$orot_host_root"
 # create or read protected files those cases are skipped with a reason; the rest still run.
 TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
 
+# Recording backup eligibility: a recording excluded moments earlier reads as included,
+# in this process and in a second one, once the recording store returns. Same skip guard.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
+
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
 xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
