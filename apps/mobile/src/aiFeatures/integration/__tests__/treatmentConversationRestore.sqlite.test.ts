@@ -4,7 +4,7 @@ import type { TreatmentExplanationRequest } from '../../../treatmentContext/inte
 import { produceTreatmentRequest } from '../../../treatmentContext/treatmentRequestProducer';
 import { restoreConversationSessionPage } from '../conversationSessionRestoration';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('generic history withholds treatment turns while the treatment reopen path validates them', async () => {
   await withMigratedDatabase(async connection => {

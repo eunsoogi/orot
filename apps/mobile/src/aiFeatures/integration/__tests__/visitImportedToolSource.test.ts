@@ -8,9 +8,9 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { captureConversationToolSources } from '../captureConversationToolSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { readImportedVisitSource } from '../visitImportedSourceReader';
 
 // Synthetic imported observation; exercise the real SQLite reader and visit mapping.

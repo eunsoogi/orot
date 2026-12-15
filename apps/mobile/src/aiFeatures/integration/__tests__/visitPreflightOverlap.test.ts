@@ -4,7 +4,7 @@ import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOpera
 import { startContextualConversationOpening } from '../contextualConversationOpening';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
-import { preparedContext } from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { preparedContext } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 jest.mock('../contextualConversationOpening', () => ({

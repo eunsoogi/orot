@@ -3,7 +3,7 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import type { SavedGeneratedResearchSource } from '../../../diseaseHypotheses/savedSummaries';
 
 /** Real local SQLite parent/child snapshots. No provider, network, device or user data. */

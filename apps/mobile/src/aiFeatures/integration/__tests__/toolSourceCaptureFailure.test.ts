@@ -1,7 +1,7 @@
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { RetainedSourceInvalidError } from '../retainedSourceError';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');

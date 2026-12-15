@@ -4,7 +4,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
