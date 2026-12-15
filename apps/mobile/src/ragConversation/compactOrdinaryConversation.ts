@@ -163,7 +163,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||
     options.authoredCurrentRequest === false ||
-    options.workflow.execution.remoteProcessing !== false ||
+    options.workflow.execution?.remoteProcessing !== false ||
     options.photoEvidence?.length ||
     options.targetVisitEvidence ||
     options.dailyReportEvidence?.length ||
@@ -177,7 +177,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
   const compact =
     options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true;
-  if (options.workflow.provider.capabilities.orderedStructuredStream)
+  if (options.workflow.provider?.capabilities?.orderedStructuredStream)
     return compact ? compactEvidenceLookupTask : ordinaryEvidenceLookupTask;
   return compact ? freshCompactOrdinaryConversationTask : freshConversationTask;
 }
