@@ -142,6 +142,21 @@ export function mealRecordPermissionFor(
   return row;
 }
 
+/** A request that sends meal text moves to the exact meal row of its scope. */
+export function withMealRecordScope(
+  base: Omit<SettingsConsentPermission, 'sourceKinds'>,
+  includesMeals: boolean,
+) {
+  if (!includesMeals) return base;
+  const meal = mealRecordPermissionFor(base);
+  if (!meal) throw new Error('Unknown meal scope.');
+  return {
+    purpose: meal.purpose,
+    dataCategories: [...meal.dataCategories],
+    policyVersion: meal.policyVersion,
+  };
+}
+
 /** All known rows bound local tool eligibility. Saving a grant separately
  * requires the explicit model-settings choices for the current recipient. */
 /** Exact meal row check; undefined when the purpose and version name no meal row. */

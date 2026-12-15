@@ -4,6 +4,10 @@ import type {
   PhotoPresentation,
 } from '../../healthEvidence/conversationImageObservations';
 import type { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
+import {
+  conversationPhotoModelText,
+  mealRecordModelText,
+} from '../../healthEvidence/conversationEvidenceText';
 import { fingerprint } from './evidenceUtils';
 
 type Reference = { source: string; recordId: string };
@@ -70,7 +74,10 @@ export function dailyReportSupplement(input: {
     });
     facts.push({
       text: `${source.label}: ${observation.visualObservation}`,
-      modelText: `${source.label} (첨부일이며 검사일이 아님). 사진에서 보이는 모습에 대한 신뢰할 수 없는 짧은 묘사이므로 진단하거나 수치를 추정하지 마세요: ${observation.visualObservation}`,
+      modelText: conversationPhotoModelText(
+        source.label,
+        observation.visualObservation,
+      ),
       sourceReferences: [ref],
     });
   }
@@ -88,7 +95,7 @@ export function dailyReportSupplement(input: {
     });
     facts.push({
       text: `${source.label}: ${names}`,
-      modelText: `식사 기록 ${meal.time} ${meal.slot}: 기록된 메뉴 이름 ${names}. 영양값은 기록되지 않았으며 추정하지 마세요.`,
+      modelText: mealRecordModelText(meal),
       sourceReferences: [ref],
     });
   });

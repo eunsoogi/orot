@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { VisitQuestionGenerationSchema } from './visitQuestionGeneration';
 import { RecordIdSchema, RecordMetadataSchema } from './common';
 import { VisitQuestionHealthContextSourceSchema } from './visitQuestionHealthContext';
+import { VisitQuestionConversationSourceSchema } from './visitQuestionConversationSource';
 
 const NonEmptyTextSchema = z.string().trim().min(1);
 const UniqueRecordIdsSchema = z
@@ -54,6 +55,18 @@ export const VisitQuestionSchema = RecordMetadataSchema.safeExtend({
   appointmentId: RecordIdSchema.optional(),
   // Generated parents stay typed historical AI output and never become clinical facts.
   generatedArtifactSources: GeneratedArtifactSourcesSchema.optional(),
+  // Conversation photos and recorded meals cited by a new question keep their saved label.
+  conversationSources: z
+    .array(VisitQuestionConversationSourceSchema)
+    .min(1)
+    .max(3)
+    .refine(
+      (sources) =>
+        new Set(sources.map((source) => `${source.kind}\u0000${source.id}`)).size ===
+        sources.length,
+      'Conversation sources must be unique.',
+    )
+    .optional(),
   rationale: NonEmptyTextSchema.optional(),
   position: z.number().int().min(1).max(5).optional(),
 });

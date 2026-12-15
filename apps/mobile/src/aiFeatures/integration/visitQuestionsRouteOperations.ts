@@ -16,6 +16,11 @@ import type { SelectedAiResolution } from './provider';
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
 import type { GenerationOutcome } from '../../nextVisitQuestions/types';
 import { saveVisitQuestionRoute } from './visitQuestionsRouteSave';
+import { visitRouteGenerationResult } from './visitQuestionsRouteResult';
+import {
+  runVisitWithConversationEvidence,
+  type VisitConversationEvidence,
+} from './visitConversationEvidenceRun';
 import { visitQuestionPublicSearch } from './visitQuestionPublicSearch';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import {
@@ -47,6 +52,8 @@ export type VisitQuestionRouteGeneration =
       ) => Promise<boolean>;
       /** Unreadable local sources, shown as the app-owned notice beside the card. */
       readonly unreadCoverage?: readonly EvidenceCoverage[];
+      /** Photo and meal omission lines, shown locally above the card. */
+      readonly localNotices?: readonly string[];
     })
   | Exclude<GenerationOutcome<VisitQuestionEvidenceItem>, { status: 'ready' }>;
 
@@ -179,67 +186,51 @@ async function generate(
       return result;
     },
   };
-  const result = await runVisitQuestionWorkflow({
-    prepared: workflowContext,
-    ...(input.request !== undefined ? { request: input.request } : {}),
-    generatedTools: generated?.tools,
-    selection: input.selectedAi.selection as ProviderSelection,
-    providerOptions: [input.selectedAi.option],
-    recipient: input.selectedAi.recipient,
-    // Selection does not imply permission to transmit the resulting health context.
-    confirmConsent: input.confirmConsent,
-    consent: input.consent,
-    reservedPublicSearchCall: publicSearch.spentModelCall,
+  const artifacts = generated?.tools.some(
+    tool => tool.sourceKind === 'generated_artifact',
+  );
+  let conversation!: VisitConversationEvidence;
+  const result = await runVisitWithConversationEvidence({
+    selected: input.selectedAi,
+    artifacts: artifacts === true,
+    metadata: context.evidence.metadataByCitation,
     signal: input.signal,
-    ...(input.observer ? { observer: input.observer } : {}),
-    ...(input.registerToolSource
-      ? { registerToolSource: input.registerToolSource }
-      : {}),
+    run: async value => {
+      conversation = value;
+      return runVisitQuestionWorkflow({
+        prepared: workflowContext,
+        ...(input.request !== undefined ? { request: input.request } : {}),
+        generatedTools: [
+          ...(generated?.tools ?? []),
+          ...(value.tool ? [value.tool] : []),
+        ],
+        includesMeals: value.includesMeals,
+        selection: input.selectedAi.selection as ProviderSelection,
+        providerOptions: [input.selectedAi.option],
+        recipient: input.selectedAi.recipient,
+        // Selection does not imply permission to transmit the resulting health context.
+        confirmConsent: input.confirmConsent,
+        consent: input.consent,
+        reservedPublicSearchCall: publicSearch.spentModelCall,
+        signal: input.signal,
+        ...(input.observer ? { observer: input.observer } : {}),
+        ...(input.registerToolSource
+          ? { registerToolSource: input.registerToolSource }
+          : {}),
+      });
+    },
   });
   const caveats = [
     ...currentEvidenceCaveats(collections),
     ...(publicSearch.caveat ? [publicSearch.caveat] : []),
   ];
   if (input.signal.aborted) return { status: 'cancelled' };
-  if (result.status === 'ready') {
-    return {
-      status: 'ready',
-      questions: result.questions,
-      caveats,
-      validateSource: revalidateSource(workflowContext),
-      unreadCoverage: result.unreadCoverage,
-    };
-  }
-  if (result.status === 'provider_selection_required') {
-    return {
-      status: 'provider_unavailable',
-      message: copy.generation.providerUnavailable,
-      caveats,
-    };
-  }
-  if (result.status === 'provider_unavailable') {
-    return { status: 'provider_unavailable', message: result.message, caveats };
-  }
-  if (result.status === 'needs_clarification') {
-    return {
-      status: 'needs_clarification',
-      message: result.message,
-      // No useful discussion topic does not imply missing records; retain actual coverage warnings.
-      caveats,
-    };
-  }
-  if (result.status === 'consent_required') {
-    return { status: 'consent_required', message: result.message, caveats };
-  }
-  if (result.status === 'cancelled') return { status: 'cancelled' };
-  return {
-    status: result.status,
-    message: result.message,
+  return visitRouteGenerationResult(
+    result,
     caveats,
-    ...('providerErrorCode' in result && result.providerErrorCode
-      ? { providerErrorCode: result.providerErrorCode }
-      : {}),
-  };
+    revalidateSource(workflowContext),
+    conversation,
+  );
 }
 
 export const defaultVisitQuestionRouteOperations: VisitQuestionRouteOperations =

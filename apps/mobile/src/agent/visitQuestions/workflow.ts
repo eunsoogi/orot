@@ -5,7 +5,8 @@ import {
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { visitConsentScope } from '../execution/inferenceConsentScopes';
+import { visitBaseConsentScope } from '../execution/inferenceConsentScopes';
+import { withMealRecordScope } from '../execution/conversationSettingsPermissions';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import type {
   MultiAgentWorkflowOptions,
@@ -60,6 +61,8 @@ export async function runVisitQuestionWorkflow(input: {
   ) => EvidenceItem;
   /** An earlier public search uses one slot from the same bounded operation. */
   readonly reservedPublicSearchCall?: boolean;
+  /** Its Conversation period tool may send meal text under the meal row. */
+  readonly includesMeals?: boolean;
 }) {
   if (!input.selection)
     return { status: 'provider_selection_required' } as const;
@@ -149,18 +152,15 @@ export async function runVisitQuestionWorkflow(input: {
       modelId: input.selection.modelId,
       recipient: recipient!,
       remoteProcessing,
-      consentScope: input.generatedTools?.some(
-        tool => tool.sourceKind === 'generated_artifact',
-      )
-        ? {
-            ...visitConsentScope,
-            dataCategories: [
-              ...visitConsentScope.dataCategories,
-              'generated_artifacts',
-            ],
-            policyVersion: 'local-artifacts-v1',
-          }
-        : visitConsentScope,
+      // Meal text moves the request to the exact meal row of the visit scope.
+      consentScope: withMealRecordScope(
+        visitBaseConsentScope(
+          input.generatedTools?.some(
+            tool => tool.sourceKind === 'generated_artifact',
+          ) === true,
+        ),
+        input.includesMeals === true,
+      ),
       allowedScope: {
         sourceKinds: [
           'personal_record',

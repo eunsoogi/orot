@@ -1,4 +1,5 @@
 import type { VisitQuestionCaveat } from '@orot/domain';
+import { visitConversationSources } from './conversationSources';
 import type {
   AgentMemoryService,
   AgentMemoryStoreView,
@@ -86,6 +87,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,
     validateGeneratedArtifact: input.validateGeneratedArtifact,
+    conversation: visitConversationSources,
     buildChunks: createBoundedVisitQuestionChunkBuilder(async () =>
       createLocalEvidenceData(
         await secureDatabase.openLocalAgentMemoryDatabase(),

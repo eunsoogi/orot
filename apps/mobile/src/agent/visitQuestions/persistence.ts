@@ -129,7 +129,8 @@ export async function saveReviewedVisitQuestions(
         if (!sql)
           throw new Error('Atomic health-period validation is unavailable.');
         await assertHealthPeriodCurrent(sql, metadata.healthContextSource);
-      } else
+        // Photos and meals live in other stores; the review checked them just before.
+      } else if (!metadata.conversationSource)
         await assertCurrentVisitQuestionRecord(
           writer,
           citation,
@@ -158,6 +159,7 @@ export async function saveReviewedVisitQuestions(
         original.kind === 'clarification' ||
         original.evidenceSpanIds.length !== 0 ||
         original.healthContextSources?.length ||
+        original.conversationSources?.length ||
         localEvidenceFingerprint(original) !== reference.revision ||
         legacyRecords.has(reference.id)
       ) {

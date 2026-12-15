@@ -114,6 +114,7 @@ export async function openPhotoAnalysis(
   };
   const approve = (
     mode: 'analysis' | 'text' | 'direct' | 'meal' = 'analysis',
+    meals = mode === 'meal',
   ) =>
     saveModelSettingsConsent({
       slot: 'conversation',
@@ -124,7 +125,7 @@ export async function openPhotoAnalysis(
       reviewedPhotoOption: mode === 'direct' ? selected.option : undefined,
       reviewedAnalysisPhotoOption:
         mode === 'analysis' ? selected.option : undefined,
-      reviewedMealRecords: mode === 'meal' ? true : undefined,
+      reviewedMealRecords: meals ? true : undefined,
       store: providerSelectionStore,
       signal: photo.controller.signal,
       isCurrent: () => true,

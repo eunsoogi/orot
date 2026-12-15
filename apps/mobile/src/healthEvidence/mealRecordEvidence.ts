@@ -3,6 +3,7 @@ import {
   countMealsInPeriod,
   readMealPeriod,
   type LocalQueryWindow,
+  type PeriodMeal,
   type SqlExecutor,
 } from '@orot/storage';
 import { isOnDeviceAnalysisSelection } from '../agent/execution/appDataModelAllowlist';
@@ -86,7 +87,7 @@ export async function prepareMealRecordReader(input: {
   if (!matches() || (!remoteProcessing && !isCurrent())) return undefined;
   const permitted =
     !remoteProcessing || grant?.permissions.includes(permission) === true;
-  return async (
+  const read = async (
     tx: SqlExecutor,
     period: LocalQueryWindow,
   ): Promise<MealEvidence | undefined> => {
@@ -111,12 +112,11 @@ export async function prepareMealRecordReader(input: {
     for (const meal of records) {
       // A manual correction survives a failed or interrupted recognition retry.
       if (!meal.menuNames.length) continue;
-      const time = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
-      const slot = slotLabel(meal.slot);
-      modelFacts.push({ time, slot, menuNames: meal.menuNames });
+      const fact = mealModelFact(meal);
+      modelFacts.push(fact);
       sources.push({
         id: meal.id,
-        label: t('evidenceSource.meal', { time, slot }),
+        label: t('evidenceSource.meal', fact),
         occurredAt: meal.occurredAt,
       });
     }
@@ -134,5 +134,17 @@ export async function prepareMealRecordReader(input: {
       },
       isCurrent,
     };
+  };
+  // A caller that must choose its dispatch scope before reading may ask
+  // whether meal text can be sent; the reader still rechecks on each read.
+  return Object.assign(read, { permitted });
+}
+
+/** Time, slot and recorded menu names of one meal, in its own offset. */
+export function mealModelFact(meal: PeriodMeal): MealFact {
+  return {
+    time: formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes),
+    slot: slotLabel(meal.slot),
+    menuNames: meal.menuNames,
   };
 }
