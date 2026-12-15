@@ -54,9 +54,11 @@ export async function recoverInitialNativeRead<TResult>(
     failedLookupTools: failedLookup.tools,
   });
   // No verified source existed initially, so only a native read may follow.
-  if ('state' in retried && retried.state)
+  if ('state' in retried && retried.state) {
+    const recovered: Partial<WorkflowState> = retried.state;
     return {
-      ...retried.state,
-      modelCalls: Math.max(scoutState.modelCalls, retried.state.modelCalls ?? 0),
+      ...recovered,
+      modelCalls: Math.max(scoutState.modelCalls, recovered.modelCalls ?? 0),
     };
+  }
 }
