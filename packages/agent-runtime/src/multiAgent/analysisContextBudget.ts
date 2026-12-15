@@ -11,7 +11,7 @@ const MESSAGE_RESERVE = 12;
  * two characters per estimated token; punctuation and other scripts use UTF-8
  * byte cost. Leave slack for provider framing and reserve output before sending.
  * Native providers remain authoritative if the actual encoding still overflows. */
-function estimatedTextTokens(text: string): number {
+export function estimatedTextTokens(text: string): number {
   let tokens = 0;
   let end = 0;
   for (const match of text.matchAll(/[A-Za-z0-9]+/g)) {

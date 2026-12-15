@@ -2,6 +2,9 @@ import {
   loadFreshConversationDialogue,
   type FreshConversationHistory,
 } from './freshConversationDialogue';
+import { discoveryPromptStorage } from './conversationParentReadOwner';
+import { usesAppOwnedConversationSummary } from './conversationContextRoute';
+import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
 import { conversationInputsAreCurrent } from './conversationEntryTargets';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
@@ -20,6 +23,7 @@ export async function prepareConversationHistory(
     hasPhoto: boolean;
     question?: string;
   },
+  providerId?: string,
 ) {
   // A target-specific request must not substitute another report, visit or photo.
   // A consumed daily-report task can leave reportRequest metadata on the next
@@ -36,17 +40,29 @@ export async function prepareConversationHistory(
       route.question &&
       explicitConversationLiteratureRoute(route.question, route.entry?.intent)
     );
+  // Bind one protected reader, including for an older discovery adapter. A
+  // retry must not adopt a replacement database while a preview is pending.
   const openStorage = input.data.openConversationArtifactStorage;
-  let promptStorage: ReturnType<NonNullable<typeof openStorage>> | undefined;
-  // A retry keeps the original protected reader, not whichever storage a
-  // later open might return after a replacement.
-  const boundInput = openStorage
+  let storage = input.session && openStorage ? await openStorage() : undefined;
+  if (
+    input.session &&
+    recoverImplicitHistory &&
+    providerId &&
+    usesAppOwnedConversationSummary(providerId) &&
+    !storage?.readProtectedPromptHistory &&
+    input.data.conversationArtifactDiscovery
+  )
+    storage =
+      discoveryPromptStorage(
+        await input.data.conversationArtifactDiscovery(input.registry),
+      ) ?? storage;
+  const bound = storage;
+  const boundInput = bound
     ? {
         ...input,
         data: {
           ...input.data,
-          openConversationArtifactStorage: () =>
-            (promptStorage ??= openStorage()),
+          openConversationArtifactStorage: async () => bound,
         },
       }
     : input;
@@ -54,7 +70,7 @@ export async function prepareConversationHistory(
     loadFreshConversationDialogue(boundInput, recoverImplicitHistory);
   let history: FreshConversationHistory =
     (await readProtectedDialogue()) ??
-    (await loadConversationHistory({ ...input, recoverImplicitHistory }));
+    (await loadConversationHistory({ ...boundInput, recoverImplicitHistory }));
   async function recoverImplicitOnce() {
     if (
       !recoverImplicitHistory ||
@@ -76,6 +92,11 @@ export async function prepareConversationHistory(
     return true;
   }
   await recoverImplicitOnce();
+  const researchInputs = createResearchInputTracker(
+    input.registry,
+    input.data,
+    input.session?.id,
+  );
   const prepare = () => {
     const currentHistory = history;
     const recoveredOwner = currentHistory.recoveredOwnerIsCurrent;
@@ -99,15 +120,26 @@ export async function prepareConversationHistory(
         ((await recoveredOwner?.()) ?? true) &&
         (dialogueOwner === recoveredOwner ||
           ((await dialogueOwner?.()) ?? true)),
-      researchInputs: createResearchInputTracker(
-        input.registry,
-        input.data,
-        input.session?.id,
-      ),
+      researchInputs,
     };
   };
   return {
     ...prepare(),
+    // Bind the summary only after the preview has settled and only to the
+    // actual responder's provider, execution identity and consent port.
+    async forExecution(
+      selected: Parameters<typeof remoteConversationDialogue>[2],
+      execution: Parameters<typeof remoteConversationDialogue>[3],
+    ) {
+      if (recoverImplicitHistory)
+        history = await remoteConversationDialogue(
+          boundInput,
+          history,
+          selected,
+          execution,
+        );
+      return prepare();
+    },
     // The opening never sees restored history. Reproof here can still replace
     // its local candidate before search, mutation actions, or the first runner
     // receive it. This shares the one readmission allowed during preparation.

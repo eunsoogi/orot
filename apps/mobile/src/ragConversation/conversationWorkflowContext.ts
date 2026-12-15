@@ -44,6 +44,7 @@ export function conversationWorkflowContext(
     !options.suppressA2UIPresentation &&
     !options.photoEvidence?.length &&
     !priorDialogue?.length &&
+    !options.priorDialogueSummary &&
     !options.priorDialogueOmitted
   )
     return history as unknown as JsonValue;
@@ -69,6 +70,9 @@ export function conversationWorkflowContext(
       ? { explicitPossibilityChoice: true }
       : {}),
     ...(priorDialogue?.length ? { priorDialogue } : {}),
+    ...(options.priorDialogueSummary
+      ? { priorDialogueSummary: options.priorDialogueSummary }
+      : {}),
     ...(options.priorDialogueOmitted ? { priorDialogueOmitted: true } : {}),
     ...(options.targetVisitEvidence
       ? { targetEvidenceId: options.targetVisitEvidence.evidenceId }

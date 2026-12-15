@@ -5,6 +5,7 @@ import {
   appleAvailabilityMessage,
 } from '../apple';
 import { createOpenAIPlanProvider } from '../openai';
+import { declaredContextWindow } from './contextWindow';
 import { providerSelectionText } from './text';
 import type { ProviderSelectionOption } from './types';
 
@@ -27,12 +28,8 @@ export function createAppleSelectionOption(
   nativeContextAdmission?: boolean,
 ): ProviderSelectionOption {
   const unavailableMessage = appleUnavailableMessage(status);
-  const contextWindow =
-    typeof nativeContextWindow === 'number' &&
-    Number.isSafeInteger(nativeContextWindow) &&
-    nativeContextWindow > 0
-      ? nativeContextWindow
-      : undefined;
+  const { contextWindowTokens: contextWindow } =
+    declaredContextWindow(nativeContextWindow);
   // Apple exposes the system-selected model as one choice, not a versioned catalog.
   return {
     provider: appleFoundationModelsProvider,

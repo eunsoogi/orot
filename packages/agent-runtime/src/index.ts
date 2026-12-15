@@ -187,6 +187,7 @@ export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
+  estimatedTextTokens,
   fitsAnalysisContext,
 } from './multiAgent/analysisContextBudget';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';

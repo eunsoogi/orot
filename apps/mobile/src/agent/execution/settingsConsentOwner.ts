@@ -86,7 +86,13 @@ export async function resolveSettingsConsentTarget(
   } else {
     const value = await (slot === 'calendar'
       ? resolveCalendarModel()
-      : resolveSelectedAiProvider());
+      : resolveSelectedAiProvider(
+          undefined,
+          undefined,
+          purpose === 'record_conversation' || (domain !== 'model' && purpose)
+            ? 'conversation-text'
+            : undefined,
+        ));
     if (
       value.status !== 'ready' ||
       (!value.remoteProcessing && domain !== 'medical-search') ||

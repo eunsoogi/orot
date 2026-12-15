@@ -47,10 +47,28 @@ export function createConversationContextPorts(input: {
     input: ConversationSummaryInput,
     signal: AbortSignal,
   ) => Promise<ConversationSummaryOutcome>;
+  /** Host-only read witness. Never place route generations in graph state. */
+  readonly observeRead?: (
+    generation: string,
+    turns: readonly EligiblePromptTurn[],
+    prefix?: PromptCheckpointPlan['tail'],
+    summary?: string,
+  ) => void;
+  readonly redactText?: (value: string) => string;
   readonly now?: () => Date;
 }): ConversationContextPorts {
   const { storage, session, routeKey } = input;
   const route = { sessionId: session.id, version: session.version, routeKey };
+  const project = (turns: readonly EligiblePromptTurn[]) => {
+    const redact = input.redactText;
+    return redact
+      ? turns.map(turn => ({
+          ...turn,
+          question: redact(turn.question),
+          answer: redact(turn.answer),
+        }))
+      : turns;
+  };
   let selection: Promise<string | null> | undefined;
   // A selection can span requests. Pin the row observed by each request,
   // including its absence, before calling the asynchronous summarizer.
@@ -91,14 +109,23 @@ export function createConversationContextPorts(input: {
           previous: storedRow,
           tail: plannedTail(context.tail),
         });
-        return context;
+        input.observeRead?.(
+          generation,
+          context.tail,
+          context.prefix.entries,
+          context.payload,
+        );
+        return { ...context, tail: project(context.tail) };
       }
-      if ('turns' in read)
+      if ('turns' in read) {
+        input.observeRead?.(generation, read.turns);
         plans.set(signal, {
           generation,
           previous: null,
           tail: plannedTail(read.turns),
         });
+        return { ...read, turns: project(read.turns) };
+      }
       return read;
     },
     // The whole session without a checkpoint, used when a tail deletion left
@@ -119,7 +146,8 @@ export function createConversationContextPorts(input: {
         // A short checkpoint still occupies the slot. Only the eligible
         // tail is recalculated when planning its shorter replacement.
         if (plan) plans.set(signal, { ...plan, tail: plannedTail(turns) });
-        return { status: 'absent', turns };
+        if (plan) input.observeRead?.(plan.generation, turns);
+        return { status: 'absent', turns: project(turns) };
       }
       return unavailable(signal);
     },

@@ -13,7 +13,6 @@ import {
 import type { Stage } from '../../providers/diagnosticTypes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
-import type { RagConversationOutcome } from '../../ragConversation/service';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import type {
   ExecutionConsentPort,
@@ -27,8 +26,8 @@ import type { DefaultPublicSearchResult } from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
-import type { RagConversationRunOptions } from '../../ragConversation/service';
-import type { loadConversationHistory } from './conversationHistorySources';
+import type * as Rag from '../../ragConversation/service';
+import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 /** Preserve source fences and the actual preflight budget for this invocation. */
@@ -94,23 +93,23 @@ export function conversationRunInvocation(
 }
 /** Keep history and selected evidence lineage attached to the responder input. */
 export function conversationRunRequest(input: {
-  readonly continuation?: RagConversationRunOptions['continuation'];
-  readonly onInitialSearchStatus?: RagConversationRunOptions['onInitialSearchStatus'];
+  readonly continuation?: Rag.RagConversationRunOptions['continuation'];
+  readonly onInitialSearchStatus?: Rag.RagConversationRunOptions['onInitialSearchStatus'];
   readonly question: string;
-  readonly photoEvidence?: RagConversationRunOptions['photoEvidence'];
+  readonly photoEvidence?: Rag.RagConversationRunOptions['photoEvidence'];
   readonly entryContext?: ConversationEntryContext;
   readonly analysisOption?: AnalysisBudgetOption;
   readonly authoredCurrentRequest?: boolean;
   readonly inputOrigin?: 'composer' | 'shortcut';
-  readonly targetVisitEvidence?: RagConversationRunOptions['targetVisitEvidence'];
-  readonly dailyReportEvidence?: RagConversationRunOptions['dailyReportEvidence'];
-  readonly history: Awaited<ReturnType<typeof loadConversationHistory>>;
+  readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
+  readonly dailyReportEvidence?: Rag.RagConversationRunOptions['dailyReportEvidence'];
+  readonly history: FreshConversationHistory;
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
-  readonly rag: RagConversationRunOptions['rag'];
+  readonly rag: Rag.RagConversationRunOptions['rag'];
   readonly search: DefaultPublicSearchResult;
   readonly registry: LocalEvidenceReferenceRegistry;
-  readonly workflow: RagConversationRunOptions['workflow'];
-}): RagConversationRunOptions {
+  readonly workflow: Rag.RagConversationRunOptions['workflow'];
+}): Rag.RagConversationRunOptions {
   return withRoutedPossibilityBudget(
     {
       continuation: input.continuation,
@@ -129,6 +128,7 @@ export function conversationRunRequest(input: {
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,
       validatedPriorTurns: input.history.priorTurns,
+      priorDialogueSummary: input.history.priorDialogueSummary,
       priorDialogueOmitted: input.history.omitted,
       onValidatedEvidence: references =>
         input.retention.onValidatedEvidence([
@@ -164,7 +164,7 @@ type RagSend = (
   signal?: AbortSignal,
   observer?: RagConversationObserver,
   entry?: ConversationEntryContext,
-) => Promise<RagConversationOutcome>;
+) => Promise<Rag.RagConversationOutcome>;
 function receiptDiagnosticsEnabled() {
   return readProviderDiagnosticsBridge() !== undefined;
 }

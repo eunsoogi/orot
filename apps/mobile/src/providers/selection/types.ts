@@ -22,7 +22,7 @@ export interface ProviderSelectionOption {
   readonly displayName: string;
   readonly privacyBoundary: ProviderPrivacyBoundary;
   readonly availability: ProviderAvailability;
-  /** Ephemeral trusted capacity from this exact selected option, not persisted settings. */
+  /** Declared by the exact catalog model, or by the live Apple availability result. */
   readonly contextWindowTokens?: number;
   readonly nativeContextAdmission?: true;
   /** Exact data recipient named in consent. Options without it keep the established
@@ -47,7 +47,24 @@ export interface SavedSelectionTitle {
   readonly epoch: string;
 }
 
+/** Catalog facts for text dispatch. These are never part of a consent identity.
+ * A new credential cannot inherit search or steering from an older account. */
+export interface SavedTextModel {
+  readonly epoch: string;
+  readonly contextWindowTokens?: number;
+  readonly publicSearch?: true;
+  readonly midTurnSteering?: true;
+}
+
 export interface ProviderSelectionStore {
+  loadTextModel?(
+    selection: ProviderSelection,
+  ): Promise<SavedTextModel | undefined>;
+  rememberTextModel?(
+    selection: ProviderSelection,
+    model: SavedTextModel,
+    current: () => boolean,
+  ): Promise<void>;
   subscribeChanges?(listener: () => void): () => void;
   loadTitle?(
     selection: ProviderSelection,

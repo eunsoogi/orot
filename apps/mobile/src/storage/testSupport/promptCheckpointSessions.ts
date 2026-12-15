@@ -74,10 +74,15 @@ export async function withPromptSessionConnections(
     db: SqlDatabase,
   ) => Promise<void>,
   reopen?: (target: PromptSession, db: SqlDatabase) => Promise<void>,
+  openConnection: (
+    path: string,
+  ) => ReturnType<
+    typeof createHealthEvidenceTestDatabase
+  > = createHealthEvidenceTestDatabase,
 ) {
   await withPromptCheckpointFile(async path => {
     const first = await sessionFixture(path);
-    const second = createHealthEvidenceTestDatabase(path);
+    const second = openConnection(path);
     const { session } = first;
     try {
       for (let n = 1; n <= 20; n++) await first.append(`turn-${n}`, n);
@@ -88,7 +93,7 @@ export async function withPromptSessionConnections(
       first.fixture.close();
     }
     if (!reopen) return;
-    const opened = createHealthEvidenceTestDatabase(path);
+    const opened = openConnection(path);
     try {
       const storage = createConversationArtifactStorage(opened.database);
       await reopen({ storage, session }, opened.database);

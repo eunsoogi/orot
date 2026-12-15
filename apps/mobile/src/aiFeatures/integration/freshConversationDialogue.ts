@@ -9,6 +9,9 @@ import { providerHistoryMessage } from '../../ragConversation/conversationHistor
 type Input = Parameters<typeof loadConversationHistory>[0];
 type LegacyHistory = Awaited<ReturnType<typeof loadConversationHistory>>;
 export type FreshConversationHistory = LegacyHistory & {
+  priorDialogueSummary?: string;
+  excludedTurnIds?: ReadonlySet<string>;
+  remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   /** Host-only originals; redaction changes disqualify a source from this tool. */
   protectedAuthoredSources?: readonly (HistoricalDialogueParent & {
@@ -68,6 +71,30 @@ export async function loadFreshConversationDialogue(
   );
   const omittedIds = new Set(omit.map(({ id }) => id));
   const turns = selected.filter(({ id }) => !omittedIds.has(id));
+  const projected = projectPromptTurns(input, turns);
+  return {
+    ...projected,
+    omitted: omit.length > 0 || window?.hasOlderEligibleTurns === true,
+    excludedQuestions: omit.map(turn => turn.question),
+    ...(omittedIds.size ? { excludedTurnIds: omittedIds } : {}),
+    dialogueOwnerIsCurrent: () =>
+      storage.protectedPromptHistoryIsCurrent(
+        session.id,
+        session.version,
+        projected.historicalDialogueParents,
+        input.signal,
+      ),
+  };
+}
+
+/** Project only committed verbatim turns. Keep source identities local. */
+export function projectPromptTurns(
+  input: Input,
+  turns: readonly (HistoricalDialogueParent & {
+    question: string;
+    answer: string;
+  })[],
+) {
   const parents = turns.map(({ id, createdAt }) => ({ id, createdAt }));
   const priorTurns = turns.map(({ question, answer }) => ({
     question: input.registry.redactText(question),
@@ -89,15 +116,6 @@ export async function loadFreshConversationDialogue(
           : [],
     ),
     priorTurns,
-    omitted: omit.length > 0 || window?.hasOlderEligibleTurns === true,
-    excludedQuestions: omit.map(turn => turn.question),
-    dialogueOwnerIsCurrent: () =>
-      storage.protectedPromptHistoryIsCurrent(
-        session.id,
-        session.version,
-        parents,
-        input.signal,
-      ),
   };
 }
 

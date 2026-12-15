@@ -1,5 +1,5 @@
 import { stableJson } from './evidenceUtils';
-import { coldSelectedModelIdentity } from './coldPromptDialogue';
+import { coldSelectedModelIdentity } from './coldSelectedModelIdentity';
 import type { SelectedAiResolution } from './provider';
 import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';

@@ -1,8 +1,5 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
-import {
-  currentStatementReminder,
-  hasConversationMemoryCommand,
-} from '../../manualHistory/conversationHistoryIntent';
+import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { proposeConversationTemplate } from '../../ragConversation/conversationTemplateProposal';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -35,6 +32,7 @@ export function createConversationSummaryIntegration(input: {
   dependencies: AiFeatureServiceDependencies;
   loadData: () => Promise<AiFeatureLocalData>;
   selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
+  selectText?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   registry: LocalEvidenceReferenceRegistry;
   diseaseRunner: typeof runDiseaseHypothesisAnalysis;
   sendRagMessage: ReturnType<typeof createRagConversationService>;
@@ -69,6 +67,7 @@ export function createConversationSummaryIntegration(input: {
         coldResume: input.coldResume,
         registry: input.registry,
         selectedAi: input.selectedAi,
+        selectText: input.selectText,
         captureSelectionWitness: () =>
           captureNativeConversationSelectionWitness(
             input.dependencies.selectedAi,
@@ -87,14 +86,16 @@ export function createConversationSummaryIntegration(input: {
     sendRagMessage: async (
       ...args: Parameters<ReturnType<typeof createRagConversationService>>
     ) => {
-      const [question, history, signal, originalObserver, originalContext] =
-        args;
+      const [question, history, signal, originalObserver, original] = args;
       const operationSignal = signal ?? new AbortController().signal;
       if (
         originalObserver?.selectedRecordingTranscript ||
         originalObserver?.selectedMaterial
       ) {
-        if (operationSignal.aborted || hasConversationMemoryCommand(question))
+        if (
+          operationSignal.aborted ||
+          intent.hasConversationMemoryCommand(question)
+        )
           return {
             status: 'failure',
             kind: operationSignal.aborted ? 'cancelled' : 'validation_failed',
@@ -107,7 +108,7 @@ export function createConversationSummaryIntegration(input: {
         !originalObserver.photoInput &&
         ((originalObserver.protectedLocalInput === true &&
           originalObserver.reportBookmark?.kind === 'daily-report') ||
-          hasConversationMemoryCommand(question));
+          intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
         originalObserver?.expectedConversationModel?.providerId !==
@@ -123,7 +124,7 @@ export function createConversationSummaryIntegration(input: {
       // This newly recognized cue is about current authored text, never about
       // the selected summary or a report left attached to a previous turn.
       const reminder = protectedLocalInput
-        ? currentStatementReminder(question)
+        ? intent.currentStatementReminder(question)
         : undefined;
       if (reminder) {
         if (!reminder.statement || operationSignal.aborted)
@@ -166,7 +167,7 @@ export function createConversationSummaryIntegration(input: {
           protectedLocalInput: true,
           suppressContextualOpening: true,
         });
-      let context = originalContext;
+      let context = original;
       const admission = observer?.modelTemplateAdmission;
       if (
         admission &&
@@ -178,7 +179,7 @@ export function createConversationSummaryIntegration(input: {
           question,
           signal: operationSignal,
           observer,
-          select: input.selectedAi,
+          select: input.selectText ?? input.selectedAi,
           consent: input.consent,
         });
         // Only the already-started ordinary proposal can continue without

@@ -1,3 +1,4 @@
+import { declaredContextWindow } from '../selection/contextWindow';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
@@ -76,6 +77,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
             {
               id: entry.id,
               ...modelFeatures(entry.capabilities),
+              ...declaredContextWindow(entry.max_input_tokens),
               displayName:
                 typeof entry.display_name === 'string' &&
                 entry.display_name.trim()
