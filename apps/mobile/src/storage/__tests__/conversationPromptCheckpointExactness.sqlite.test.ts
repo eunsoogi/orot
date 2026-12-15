@@ -30,6 +30,23 @@ function interruptAfterInsert(database: SqlDatabase, afterInsert: () => void) {
   } as SqlDatabase;
 }
 
+/** Runs `beforeCommit` after the publish callback's last check returns and
+ * before the transaction commits: the gap between check and commit. */
+function interruptBeforeCommit(
+  database: SqlDatabase,
+  beforeCommit: () => void,
+) {
+  return {
+    ...database,
+    execute: database.execute.bind(database),
+    transaction: operation =>
+      database.transaction(async tx => {
+        await operation(tx);
+        beforeCommit();
+      }),
+  } as SqlDatabase;
+}
+
 async function storedPayload(database: SqlDatabase) {
   const { rows } = await database.execute(
     'SELECT payload FROM conversation_prompt_checkpoints',
@@ -37,9 +54,14 @@ async function storedPayload(database: SqlDatabase) {
   return rows.map(row => row.payload);
 }
 
-test.each(['owner retirement', 'cancellation'] as const)(
-  'rolls back a checkpoint write interrupted by %s before commit',
-  async interruption => {
+test.each([
+  ['owner retirement', 'after insert'],
+  ['cancellation', 'after insert'],
+  ['owner retirement', 'between the last check and commit'],
+  ['cancellation', 'between the last check and commit'],
+] as const)(
+  'keeps the earlier checkpoint when %s happens %s',
+  async (interruption, moment) => {
     const { fixture, storage, session, append } = await sessionFixture();
     try {
       for (let n = 1; n <= 6; n++) await append(`turn-${n}`, n);
@@ -51,12 +73,14 @@ test.each(['owner retirement', 'cancellation'] as const)(
       );
       let current = true;
       const controller = new AbortController();
+      const interrupt = () =>
+        interruption === 'owner retirement'
+          ? (current = false)
+          : controller.abort();
       const store = createConversationPromptCheckpoints(
-        interruptAfterInsert(fixture.database, () =>
-          interruption === 'owner retirement'
-            ? (current = false)
-            : controller.abort(),
-        ),
+        moment === 'after insert'
+          ? interruptAfterInsert(fixture.database, interrupt)
+          : interruptBeforeCommit(fixture.database, interrupt),
         async () => {},
         () => current,
       );
