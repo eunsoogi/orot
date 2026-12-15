@@ -1,0 +1,27 @@
+# 제품 코드 중복 허용 목록
+
+- `apps/mobile/ios/OrotMobile/AppleFoundationModelsImageInput.swift` `apps/mobile/ios/OrotMobile/AppleFoundationModelsModule.swift` `27aaef1125979268fc86c5392a85c3c9fba77493933ddac81b7c33d1dea7ed9c`
+- `apps/mobile/ios/OrotMobile/AppleTranscriptPageProjection.swift` `apps/mobile/ios/OrotMobile/SelectedEncounterPageWire.swift` `2383a5c06ff971a7c8346094047dbb0d72c0034d200b1d85827bde8dd9f272fe`
+- `apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift` `apps/mobile/ios/OrotMobile/RealtimeVoiceCanonicalHealthAdmission.swift` `f71afaa19a269c09fe43df286cd447b1f5916868556d3eb4b342d4e6fb57ba19`
+- `apps/mobile/ios/OrotMobile/SpeechTranscriptionAnalyzer.swift` `apps/mobile/ios/OrotMobile/SpeechTranscriptionAnalyzer.swift` `0f002b3c7c82f5ef1441afa7d26c0cd5fe5a5b72af0e85de087e18a7044b59f5`
+- `apps/mobile/src/agent/visitQuestions/boundedVisitQuestionTask.ts` `apps/mobile/src/agent/visitQuestions/taskContract.ts` `8a1fde3d1e85735cabe5c45e2d19317ed4236cd0fa2ae9e68170257b5997bd70`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternNextWorkoutMassReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternSleepMassReader.ts` `8b1bcf3ec4448f7266cc37b29e25c4b6a1e8ef36647d50579309f2058f7007c1`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternNextWorkoutMassReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternSleepMassReader.ts` `bf54d7b287d2159a6b963a315385ec52e806d91292b39d7658a4c7c09446e78a`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternNextWorkoutMassReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutMassReader.ts` `cd39a0175e3768bdb6f51ab8e63bf060f8fcd0c9b954291ec1a2a7a9a95e5285`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternSleepPressureReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternStepsPressureReader.ts` `6af32c5b7dd741d922e50e76b7db1103eff51b550864fa10a0e49795fb9faf5c`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternSleepPressureReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutMassReader.ts` `222a680832f4cb6441f1503b0a8c16c5135e01a7a27a545757349b552b3cc4b9`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternWeekdayStepsReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWeekdayWorkoutClockReader.ts` `764ee9c3b90420d14f6baf64b6cdfc191633c656b041d557061649895113ebb6`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternWeekdayWorkoutClockReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutMassReader.ts` `d10f35011f25a3beb266f2aca66d51a0ba51f7dbf13a16d607094d59781fe7e8`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternWeekdayWorkoutClockReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutNextStepsReader.ts` `2db0956cafa6b3aae9786bf9fb965358aeaae9cb024ecfce1c55b55b6d7bdb33`
+- `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutPressureReader.ts` `apps/mobile/src/aiFeatures/integration/selectedPatternWorkoutWeekdayWeekendReader.ts` `930273b243f4b8b340658f811a9be62aa832c1aa4a5e0de8b66eaee9940c6673`
+- `apps/mobile/src/aiFeatures/integration/sendConversationPhotoImage.ts` `apps/mobile/src/aiFeatures/integration/sendConversationSelectedFile.ts` `288eb15b31a573e3978c488313bac7cf02debd7ac2ba768cba068723902289f0`
+- `apps/mobile/src/healthEvidence/healthContext/dailyReportDocuments.ts` `apps/mobile/src/healthEvidence/healthContext/dailyReportTranscripts.ts` `0525d9c7a7003d65a50cfd4190559117237e76b870491640f3fc50f68f1ddc3b`
+- `apps/mobile/src/healthEvidence/healthContext/selectedPatternSleepOperand.ts` `apps/mobile/src/healthEvidence/healthContext/selectedPatternWorkoutOperand.ts` `1410b2ffe1b81d79b981fb6db51fa80770abab050f020de7cc7d56613a8fc234`
+- `apps/mobile/src/providers/apiKey/apiKeyDocumentMedia.ts` `apps/mobile/src/providers/apiKey/apiKeyMedia.ts` `aeada80baef0673f3cca8d42eaa9fa67c0bfd655e766696cb474fc43f3f6204c`
+- `apps/mobile/src/ragConversation/ConversationA2UITemporaryDate.tsx` `apps/mobile/src/ragConversation/ConversationA2UITemporaryDateTime.tsx` `98f34efc44e32a65f60c0ceb363e84591941dd9a5d737ff3b694a63e6c882bd3`
+- `apps/mobile/src/ragConversation/compactRoutedDocumentEvidence.ts` `apps/mobile/src/ragConversation/compactRoutedHealthEvidence.ts` `a253811fed81b88eaaa68768c0db11ddf8e3d088234bf28a6c82ac9d9ad98808`
+- `apps/mobile/src/ragConversation/conversationA2UIComposedControlTask.ts` `apps/mobile/src/ragConversation/conversationA2UIScopedActionTask.ts` `77088fbd9c3d09791fb9cadb2557297b8dc8e1b526ce935bb41fc22152469304`
+- `apps/mobile/src/ragConversation/conversationA2UIComposedReset.ts` `apps/mobile/src/ragConversation/conversationA2UIScopedAction.ts` `a18aeb02fcdc84cfa8e0234c54b8b1e8c0ad7cfbe47476dd9cdc39f75f7433cf`
+- `apps/mobile/src/ragConversation/possibilityClinicalRelevance.ts` `apps/mobile/src/ragConversation/possibilityEvidenceIdentifierProse.ts` `e9d77fac22c0a96acd17b22b9399b6d36116d313f327bc7f339b2ec0e7d055ca`
+- `apps/mobile/src/voiceConversation/liveConversationReadCatalog.ts` `apps/mobile/src/voiceConversation/liveStockHealthDescriptor.ts` `19c04a8aa939a55f496e96ffd1356bfb4fea8fe610e379de6d3ecba45630016c`
+- `packages/provider-openai/Sources/OpenAIProvider/ChatGPTOAuthHTTPClient.swift` `packages/provider-openai/Sources/OpenAIProvider/ChatGPTOAuthHTTPClient.swift` `bb8d66d923c4738761052ec94e88ad2be4d71d8d5f4565e072dd45ec477c3bf6`
