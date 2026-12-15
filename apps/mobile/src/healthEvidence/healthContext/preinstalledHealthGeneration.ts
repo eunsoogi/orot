@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from './generation';
+import { quantityDayCatalogProbe } from './quantityDaySchema';
 
 /** Derive the exact persistent catalog from the fixed stock initializer.
  * This port only builds the canonical manifest; it never opens SQLite. */
@@ -8,6 +9,8 @@ async function canonicalCatalog() {
   let initialized = false;
   await ensureHealthContextGeneration({
     async execute(statement) {
+      // Collect the fresh-install statements, never the partial-restore path.
+      if (statement === quantityDayCatalogProbe) return { rows: [] };
       const ddl =
         /^(CREATE (?:TABLE|INDEX|TRIGGER)) IF NOT EXISTS ([a-z0-9_]+)\b/u.exec(
           statement,
