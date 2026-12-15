@@ -1,10 +1,11 @@
 import {
   authorizeModelCall,
+  invokeProductionRequest,
   DEFAULT_MULTI_AGENT_BUDGET,
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import { createConversationDurableIdentity } from '../../ragConversation/conversationDurableIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -55,7 +56,8 @@ export async function rememberHealthSummarySection(input: {
     !scope ||
     retention?.id !== target.lease.id ||
     retention.version !== target.lease.version ||
-    expected?.providerId !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(expected?.providerId) ||
+    !expected ||
     expected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID
   )
     return undefined;
@@ -73,8 +75,8 @@ export async function rememberHealthSummarySection(input: {
     const selected = await select();
     const witness = selected.onDeviceSelectionWitness;
     if (
-      selected.provider.id !== APPLE_PROVIDER_ID ||
-      selected.selection.providerId !== APPLE_PROVIDER_ID ||
+      !isOnDeviceAppDataProvider(selected.provider.id) ||
+      !isOnDeviceAppDataProvider(selected.selection.providerId) ||
       selected.selection.modelId !== expected.modelId ||
       selected.modelId !== expected.modelId ||
       selected.option.privacyBoundary !== 'on-device' ||
@@ -177,17 +179,20 @@ export async function rememberHealthSummarySection(input: {
       expectedConversationModel: { ...expected, isCurrent: admitted },
     });
     dispatched = true;
-    const result = await provider.generate(payload, {
-      signal: controller.signal,
-    });
+    // Forward the exact approved slots through the same checked bridge as
+    // the classifier. The feature still proves the saved section by reading it back.
+    const result = await invokeProductionRequest(
+      provider,
+      payload,
+      controller.signal,
+    );
     if (
       !admitted() ||
-      !result.ok ||
-      result.value.finishReason !== 'tool_calls' ||
-      result.value.toolCalls.length !== 1
+      result.finishReason !== 'tool_calls' ||
+      result.toolCalls.length !== 1
     )
       return denied();
-    const section = candidates[offer.selectedOrdinal(result.value)];
+    const section = candidates[offer.selectedOrdinal(result)];
     if (!section) return denied();
     const authorizedSource = { ...source, current: admitted };
     const saved = await storage.bookmarkHealthSummarySection(

@@ -1,7 +1,8 @@
+import { remoteSummaryOption } from '../../providers/testSupport/summaryOptions';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 import { overviewSelectionSources } from '../summaryOverviewSelections';
 import { evidence, reference } from '../taskTestSupport';
-const symptomSummaryTask = symptomSummaryTaskForProvider('synthetic-cloud');
+const symptomSummaryTask = symptomSummaryTaskForProvider(remoteSummaryOption);
 
 const input = {
   request: '기록 요약',

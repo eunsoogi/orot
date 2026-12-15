@@ -1,5 +1,5 @@
 import {
-  ANALYSIS_CONTEXT_TOKENS,
+  analysisContextWindow,
   type MultiAgentBudget,
   type TaskResponderContract,
 } from '@orot/agent-runtime';
@@ -39,13 +39,11 @@ function supportsSmallLocalSummary(route?: PublicSummaryRoute): boolean {
     route.authorizedPublicContext
   )
     return false;
-  const caps = [
-    route.budget.contextWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
-    route.providerWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
-  ];
   return (
-    caps.every(value => Number.isSafeInteger(value) && value > 0) &&
-    Math.min(...caps) === 4096
+    analysisContextWindow(
+      route.providerWindowTokens,
+      route.budget.contextWindowTokens,
+    ) === 4096
   );
 }
 

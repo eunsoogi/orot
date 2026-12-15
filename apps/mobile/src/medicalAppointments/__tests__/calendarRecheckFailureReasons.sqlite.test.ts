@@ -13,7 +13,7 @@ import {
 } from '@orot/storage';
 import type { CalendarClassificationCache } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createCalendarDecisionsOption } from '../../calendarModelSettings/decisionsProvider';
+import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import { input } from '../classificationWorkflowTestFixtures';
 import { classificationFailureMessage } from '../classificationFailure';
 import { classifyCalendarEventsIncrementally } from '../incrementalCalendarClassification';

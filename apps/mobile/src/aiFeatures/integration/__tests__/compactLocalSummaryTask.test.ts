@@ -1,9 +1,14 @@
+import { localSummaryOption } from '../../../providers/testSupport/summaryOptions';
+import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
 import { symptomSummaryTaskForProvider } from '../../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { publicSummaryTask } from '../publicSummaryTask';
 
 test('bounded on-device summaries distinguish a retained web explanation from published literature', () => {
-  const base = symptomSummaryTaskForProvider('synthetic-on-device');
+  const base = symptomSummaryTaskForProvider({
+    ...localSummaryOption,
+    provider: testOnDeviceProvider(),
+  });
   const task = publicSummaryTask(base, {
     budget: { contextProfile: 'analysis_8k', contextWindowTokens: 4096 },
     remoteProcessing: false,

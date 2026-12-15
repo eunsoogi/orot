@@ -24,6 +24,8 @@ import {
   createScopedSummaryDocumentCoverageWitness,
   createScopedSummaryMergeWitness,
 } from './scopedSummaryDocumentCoverageWitness';
+import type { ProviderSelectionOption } from '../../providers/selection/types';
+import { localAnalysisWindow } from '../../providers/selection/analysisWindow';
 import type { JsonObject } from '@orot/model-runtime';
 import {
   wholeQuantitySummarySource,
@@ -44,32 +46,22 @@ import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitione
 import type { SummaryDiagnosticFeature } from '../../diseaseHypotheses/summaryEmptySectionDiagnostic';
 
 export function localOnlyHealthSummaryTask(
-  providerId: string,
+  option: ProviderSelectionOption,
   registry?: LocalEvidenceReferenceRegistry,
   diagnosticFeature?: SummaryDiagnosticFeature,
-  context?: {
-    readonly contextWindowTokens?: number;
-    readonly nativeContextAdmission?: true;
-    readonly privacyBoundary?: 'on-device' | 'selected-context-remote';
-    readonly ownsDocument?: (item: EvidenceItem) => boolean;
-  },
+  ownsDocument?: (item: EvidenceItem) => boolean,
 ) {
-  const limit = context?.contextWindowTokens;
-  const legacy =
-    typeof limit === 'number' &&
-    Number.isSafeInteger(limit) &&
-    limit > 0 &&
-    limit <= 4096;
+  const limit = localAnalysisWindow(option);
+  const legacy = limit !== undefined && limit <= 4096;
   const useScopedPhases =
-    Boolean(registry) && context?.nativeContextAdmission !== true;
+    Boolean(registry) && option.nativeContextAdmission !== true;
   const documentCoverage = createScopedSummaryDocumentCoverageWitness();
   const scopedMerge = createScopedSummaryMergeWitness();
-  const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
+  const original = healthSummaryTaskForProvider(option, diagnosticFeature);
   const owns = (item: EvidenceItem) =>
     Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
-    context?.ownsDocument?.(item) === true;
-  const localBounded =
-    legacy && useScopedPhases && context?.privacyBoundary === 'on-device';
+    ownsDocument?.(item) === true;
+  const localBounded = legacy && useScopedPhases;
   const emptyLookup = (input: TaskResponderInput) =>
     localBounded && cleanEmptyPrivateSummaryRead(input);
   const medicationSelector = (input: TaskResponderInput) =>
@@ -99,7 +91,7 @@ export function localOnlyHealthSummaryTask(
             ? scopedSummaryDocumentMessages(
                 input,
                 schema.properties,
-                context?.ownsDocument,
+                ownsDocument,
               )
             : undefined;
         if (document) return document;
@@ -153,7 +145,7 @@ export function localOnlyHealthSummaryTask(
         if (
           useScopedPhases &&
           legacy &&
-          isScopedDocumentOmission(value, input, context?.ownsDocument)
+          isScopedDocumentOmission(value, input, ownsDocument)
         )
           return {
             status: 'valid',
@@ -183,7 +175,7 @@ export function localOnlyHealthSummaryTask(
                 input,
                 properties,
                 owns,
-                legacy ? context?.ownsDocument : undefined,
+                legacy ? ownsDocument : undefined,
               );
             },
             scopedFinalPartition(input: TaskResponderInput) {
@@ -192,7 +184,7 @@ export function localOnlyHealthSummaryTask(
                 input,
                 original.createResultSchema(input).properties,
                 owns,
-                context?.ownsDocument,
+                ownsDocument,
               );
               if (partition) {
                 scopedMerge.remember(input, partition);
@@ -200,7 +192,7 @@ export function localOnlyHealthSummaryTask(
                   input,
                   partition.ids,
                   owns,
-                  context?.ownsDocument,
+                  ownsDocument,
                 );
               }
               return partition;
@@ -241,7 +233,7 @@ export function localOnlyHealthSummaryTask(
           }
         : {}),
     },
-    providerId,
+    option,
     registry,
   );
 }

@@ -42,7 +42,7 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
-jest.mock('../decisionsProvider', () => ({
+jest.mock('../../providers/calendarDecisions/calendarDecisionsAdapter', () => ({
   createCalendarDecisionsOption: (modelId: string) => ({
     modelId,
     displayName: 'Synthetic Decisions',

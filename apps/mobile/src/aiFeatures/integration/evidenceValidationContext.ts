@@ -8,6 +8,9 @@ export type ReadValidationChunks = (
 
 /** A single validation operation can share a load, never a result across operations. */
 export interface EvidenceValidationContext {
+  /** True only for the readback of a source link. Reuse as model evidence
+   * keeps the strict validator, including during protected source capture. */
+  readonly savedSource?: true;
   once<T>(key: object, load: () => Promise<T>): Promise<T>;
   readSelectedChunks?(
     reader: ReadValidationChunks,

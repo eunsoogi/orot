@@ -1,3 +1,5 @@
+import { requiresPlanAccount } from './savedPlanAccount';
+
 type MutationOwner = { capture(): (() => boolean) | null };
 
 /** Capture before provider lookup. A matching model label or even the same
@@ -9,7 +11,7 @@ export function captureConversationSelectionWitness(
   const selected = selection.capture();
   const credential = chatGPTCredentials.capture();
   return (providerId: string) => {
-    const requiresAccount = providerId.startsWith('chatgpt-plan:');
+    const requiresAccount = requiresPlanAccount(providerId);
     if (!selected || (requiresAccount && !credential)) return null;
     const current = () =>
       selected() && (!requiresAccount || credential?.() === true);
