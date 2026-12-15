@@ -7,7 +7,7 @@ import { settingsConsentCredential } from '../../agent/execution/settingsConsent
 type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 
 /** Remote text routes that use the app-owned summary path (planning decision
- * on #2627): ChatGPT Plan, and the Claude API and Gemini API key routes.
+ * on #2627): ChatGPT Plan and every registered API-key text route.
  * Apple on-device and Private Cloud Compute keep their own path. */
 export function usesAppOwnedConversationSummary(providerId: string) {
   return (
