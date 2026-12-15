@@ -16,9 +16,13 @@ enum ProtectedFileNames {
     static let recoveryPrefix = ".recovery-"
 
     /// Lowercase identifier of `<uuid><suffix>`. Longer suffixes are tried first, so
-    /// `<uuid>.thumb.jpg` never reads as an unknown `.jpg` name.
-    static func identity(_ name: String, suffixes: [String]) -> String? {
-        for suffix in suffixes.sorted(by: { $0.count > $1.count }) where name.hasSuffix(suffix) {
+    /// `<uuid>.thumb.jpg` never reads as an unknown `.jpg` name. `ignoringCase` also
+    /// accepts an upper-case suffix such as `.PDF`.
+    static func identity(_ name: String, suffixes: [String], ignoringCase: Bool = false) -> String? {
+        let matches: (String) -> Bool = { suffix in
+            ignoringCase ? name.suffix(suffix.count).lowercased() == suffix.lowercased() : name.hasSuffix(suffix)
+        }
+        for suffix in suffixes.sorted(by: { $0.count > $1.count }) where matches(suffix) {
             return UUID(uuidString: String(name.dropLast(suffix.count)))?.uuidString.lowercased()
         }
         return nil
@@ -31,9 +35,24 @@ enum ProtectedFileNames {
 /// gone, `discard` removes everything after a failed save, and `reconcile` recovers
 /// from a crash at the next launch. Only the files of the given identifier are touched.
 struct StagedProtectedFiles<Failure: ProtectedFileFailure> {
+    /// Store-specific behavior kept as parameters, so no store copies the lifecycle.
+    /// The defaults are the meal photo behavior.
+    struct Options {
+        /// `restore` moves a file back to its pending name when its protection or backup
+        /// flag cannot be verified, so it never stays under its permanent name unverified;
+        /// the next `reconcile` tries again.
+        var restoreRollsBackUnverifiedFile = false
+        /// A failed move that is not a store failure is rethrown as it is instead of
+        /// becoming `cleanupFailed`, because a bridge maps the two to different codes.
+        var rethrowsMoveErrors = false
+        /// Names whose suffix differs only in case belong to the store.
+        var suffixesIgnoreCase = false
+    }
+
     let storage: ProtectedFileDirectory<Failure>
     /// Variants in the order every phase visits them.
     let variants: [ProtectedFileVariant]
+    var options = Options()
 
     func fileURL(_ identifier: String, _ variant: ProtectedFileVariant) throws -> URL {
         try storage.prepared().appendingPathComponent(identifier + variant.suffix)
@@ -44,7 +63,7 @@ struct StagedProtectedFiles<Failure: ProtectedFileFailure> {
     }
 
     func identity(_ name: String) -> String? {
-        ProtectedFileNames.identity(name, suffixes: variants.map(\.suffix))
+        ProtectedFileNames.identity(name, suffixes: variants.map(\.suffix), ignoringCase: options.suffixesIgnoreCase)
     }
 
     func stage(_ identifier: String) throws {
@@ -65,7 +84,7 @@ struct StagedProtectedFiles<Failure: ProtectedFileFailure> {
                 try? storage.fileManager.moveItem(at: item.pending, to: item.original)
                 try? storage.protect(item.original, excludedFromBackup: item.variant.excludedFromBackup)
             }
-            throw error is Failure ? error : Failure.cleanupFailed
+            throw error is Failure || options.rethrowsMoveErrors ? error : Failure.cleanupFailed
         }
     }
 
@@ -84,9 +103,16 @@ struct StagedProtectedFiles<Failure: ProtectedFileFailure> {
             do {
                 try storage.fileManager.moveItem(at: pending, to: original)
             } catch {
-                throw Failure.cleanupFailed
+                throw options.rethrowsMoveErrors ? error : Failure.cleanupFailed
             }
-            try storage.protect(original, excludedFromBackup: variant.excludedFromBackup)
+            do {
+                try storage.protect(original, excludedFromBackup: variant.excludedFromBackup)
+            } catch {
+                if options.restoreRollsBackUnverifiedFile {
+                    try? storage.fileManager.moveItem(at: original, to: pending)
+                }
+                throw error
+            }
         }
     }
 

@@ -314,6 +314,7 @@
 		3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001001 /* ProtectedFileDirectory.swift */; };
 		3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001002 /* StagedProtectedFiles.swift */; };
 		3271A0000000000000000003 /* ProtectedFileLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */; };
+		3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
 		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
 		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
@@ -959,6 +960,7 @@
 		3271A0000000000000001001 /* ProtectedFileDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedFileDirectory.swift; path = OrotMobile/ProtectedFileDirectory.swift; sourceTree = "<group>"; };
 		3271A0000000000000001002 /* StagedProtectedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StagedProtectedFiles.swift; path = OrotMobile/StagedProtectedFiles.swift; sourceTree = "<group>"; };
 		3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProtectedFileLifecycleTests.swift; sourceTree = "<group>"; };
+		3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentFileStoreTests.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
 		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
 		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
@@ -1707,6 +1709,7 @@
 				B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */,
 				4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */,
 				3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */,
+				3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */,
 				4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */,
 				4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */,
 				ABCDBE2C355E44BA8EDDAA48 /* MedicalDocumentFileOperationsTests.swift */,
@@ -2840,6 +2843,7 @@
 				A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */,
 				4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */,
 				3271A0000000000000000003 /* ProtectedFileLifecycleTests.swift in Sources */,
+				3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */,
 				4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */,
 				4D3A1F00000000000000000A /* MealPhotoImporterTests.swift in Sources */,
 				98501818630D4B3B9C48B305 /* MedicalDocumentFileOperationsTests.swift in Sources */,

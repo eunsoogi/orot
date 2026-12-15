@@ -20,6 +20,10 @@ export const medicalDocumentSecurityTests = [
   'OrotIntegrationTests/MedicalDocumentOriginalPhotoTests/testOriginalPhotoRejectsMalformedAndAmbiguousSourceIdentityWithoutChangingFiles',
   'OrotIntegrationTests/MedicalDocumentOriginalPhotoTests/testDeletingOnePhotoRetainsTheOtherDocumentOriginal',
   'OrotIntegrationTests/MedicalDocumentOriginalPhotoTests/testProtectedDirectoryReadFailureRemainsUnavailable',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testEachFailurePathKeepsItsBridgeCode',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testRestoreWithProtectionFailureLeavesFileUnderPendingNameOnly',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testReconcileRestoresLaterDocumentsAfterFirstRestoreFails',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testFilesWrittenBeforeSharedLifecycleAreStillFound',
 ];
 
 /** Picker completion and pure document reads remain hosted E2E obligations. */
