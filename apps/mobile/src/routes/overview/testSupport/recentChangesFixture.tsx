@@ -42,6 +42,7 @@ export function registerRecentChangesScene() {
   return {
     move: (phase: 'inactive' | 'background' | 'active') => app.move(phase),
     lock: () => scene().lock(),
+    unlock: () => scene().unlock(),
   };
 }
 
