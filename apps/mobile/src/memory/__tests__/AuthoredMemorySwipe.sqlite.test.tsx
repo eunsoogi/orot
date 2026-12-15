@@ -4,7 +4,7 @@ import { createAgentMemory } from '@orot/agent-memory';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState, PanResponder, Platform } from 'react-native';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';

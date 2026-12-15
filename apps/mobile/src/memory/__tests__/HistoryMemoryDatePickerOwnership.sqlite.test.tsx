@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';

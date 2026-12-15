@@ -4,7 +4,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { seedMemoryHistory } from '../../../e2e/memoryHistorySeed';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { providerDiagnostic } from '../../providers/diagnostics';

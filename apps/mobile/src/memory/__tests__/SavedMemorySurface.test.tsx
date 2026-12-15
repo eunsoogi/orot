@@ -5,7 +5,7 @@ import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 
 function expectUnfilledLibraryShell() {
   const frame = screen.getByTestId('saved-memory-browser');

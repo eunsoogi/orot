@@ -18,7 +18,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   GeneratedReportBookmark,

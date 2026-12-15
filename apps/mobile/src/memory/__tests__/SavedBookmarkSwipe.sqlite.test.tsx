@@ -11,7 +11,7 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import {

@@ -11,7 +11,7 @@ import { createConversationSummaryIntegration } from '../../aiFeatures/integrati
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';

@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import { runMigrations, createRecordRepository } from '@orot/storage';
 import { listSavedMemories } from '@orot/agent-memory';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
