@@ -37,11 +37,12 @@ import {
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
+import { savedConversationPossibilityPhotos } from './savedConversationPossibilityPhotos';
 import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
 
 /** Bind the already selected answer to its exact durable lease. No source
- * lookup or provider work is started by projecting compact pill metadata. */
+ * lookup starts by projecting compact pill metadata. */
 export async function readConversationReportEvidence(
   database: SqlDatabase,
   row: GeneratedReportRow,
@@ -101,7 +102,6 @@ export async function readConversationReportEvidence(
         ? [exact ? (exact.savedArtifact ?? null) : null]
         : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
     } catch (error) {
-      // A hide/clear/undo cannot rebind to whichever version happens to be active now.
       if (!current()) return null;
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)
         return null;
@@ -144,15 +144,26 @@ export async function readConversationReportEvidence(
       report,
       proof?.renderCurrent,
     );
+    const shown =
+      proof && exact
+        ? savedConversationPossibilityPhotos(
+            detail,
+            saved,
+            storage,
+            proof,
+            current,
+            sessionVersion,
+          )
+        : detail;
     return exact?.newDocumentAvailable
       ? {
-          ...detail,
+          ...shown,
           documentNotices: [
             ...(detail.documentNotices ?? []),
             t('medicalDocument.examDate.newReportDocument'),
           ],
         }
-      : detail;
+      : shown;
   } finally {
     if (!keep) proof?.dispose();
   }
@@ -198,10 +209,8 @@ export function projectSavedPossibilitySources(
   ConversationGeneratedReportDetail,
   'documentNotices' | 'conversationSources'
 > {
-  // Document names and notices were fixed when the report was saved.
   const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
   const documentNotices = savedMedicalDocumentNotices(documents);
-  // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
     if (isConversationPhotoSource(source)) continue;

@@ -48,7 +48,6 @@ test('inventory parity holds across text chat, Live v4, Daily policy, and Health
     registry,
     researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
     publicSearchSucceeded: false,
-    selected,
   });
   expect(
     conversation.tools.every(tool => tool.execution === 'local_read_only'),

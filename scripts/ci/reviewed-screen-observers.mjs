@@ -21,6 +21,9 @@ export const reviewedScreenObservers = {
     'scene scene scene scene scene scene scene',
   'ios/OrotMobile/SelectedEncounterPageModule.swift': 'lock scene',
   'src/ragConversation/conversationStoredPhotos.ts': 'lock',
+  // Recheck ownership on return. Resume an unfinished photo only after unlock.
+  'src/agent/visitQuestions/conversationSources.ts': 'lock',
+  'src/aiFeatures/integration/EvidenceConversationPhoto.tsx': 'pending phase',
   // Cancel unfinished photo analysis on lost access. Keep previously displayed results.
   'src/healthEvidence/conversationPhotoAnalysis.ts': 'lock',
   // Manage workout change delivery, never visibility of confirmed rates.

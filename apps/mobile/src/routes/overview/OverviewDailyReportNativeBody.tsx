@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   DailyReportSourceLinks,
-  hasDailyReportCitations,
+  dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -195,7 +195,7 @@ export function OverviewDailyReportNativeBody({
             sourceTimeZone={saved.context.identity.timeZone}
             sources={
               <DailyReportSourceLinks
-                sourceAvailable={hasDailyReportCitations(saved.report)}
+                sourceAvailable={dailyReportSourceAvailability(saved.report)}
                 identity={saved.context.identity}
                 runId={saved.runId}
                 revision={saved.revision}

@@ -21,7 +21,7 @@ import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
-import { textConversationToolProtection } from '../../ragConversation/conversationToolProtection';
+import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
 import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
@@ -145,8 +145,7 @@ export function createRagConversationService(
           observer,
           researchInputs,
           externalTools: external.tools,
-          selected,
-          ...textConversationToolProtection,
+          captureOverviewDailyReportProtection,
           overviewDailyReport: deps.overviewDailyReport,
           ...searchPlan.toolPolicy,
         });
