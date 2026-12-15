@@ -1,5 +1,11 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { AccessibilityInfo, Linking } from 'react-native';
 import {
   cloudPreview,
   deferred,
@@ -83,14 +89,22 @@ test('starts inline immediately when already consented and updates percentage in
   await act(async () => {
     batch2.resolve({ status: 'text', text: '["other"]' });
   });
-  await screen.findByText(/분류된 사진/);
-  expect(screen.getByText('선택한 사진 1장 등록 검토')).toBeVisible();
+  await screen.findByText('음식 사진 1장 · 등록 검토');
+  expect(
+    within(screen.getByTestId('diet-day-classification-button')).getByText(
+      '음식 사진 1장 · 등록 검토',
+    ),
+  ).toBeVisible();
+  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
 });
 
 test('denied access reports inline without modal and announces once', async () => {
   const speak = jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation(() => {});
+  const openSettings = jest
+    .spyOn(Linking, 'openSettings')
+    .mockResolvedValue(undefined);
   try {
     const f = await present();
     await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
@@ -98,11 +112,17 @@ test('denied access reports inline without modal and announces once', async () =
     expect(f.native.dayPhotos).toHaveBeenCalledWith('2026-12-07');
     expect(screen.queryByText('사진 확인하기')).toBeNull();
     expect(speak).toHaveBeenCalledWith('사진 보관함 접근이 허용되지 않았어요.');
-    await fireEvent.press(screen.getByText('직접 고르기'));
-    expect(f.manual).toHaveBeenCalled();
+    expect(screen.queryByText('직접 고르기')).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: /사진 보관함 접근이 허용되지 않았어요/,
+      }),
+    );
+    expect(openSettings).toHaveBeenCalledTimes(1);
     expect(f.model.send).not.toHaveBeenCalled();
   } finally {
     speak.mockRestore();
+    openSettings.mockRestore();
   }
 });
 
@@ -111,7 +131,11 @@ test('unsupported model reports inline without scanning or opening a modal', asy
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await screen.findByText('선택한 분류 모델은 사진을 볼 수 없어요.');
   expect(f.native.dayPhotos).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('분류 모델 설정 열기'));
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: /선택한 분류 모델은 사진을 볼 수 없어요/,
+    }),
+  );
   expect(f.actions.push).toHaveBeenCalledWith('settings-provider');
 });
 
@@ -146,7 +170,7 @@ test('the running percentage button cancels queued work and suppresses late revi
   expect(f.model.send).toHaveBeenCalledTimes(4);
 });
 
-test('zero food candidates stay inline with manual pick and optional view all', async () => {
+test('zero food candidates are reported inside the existing trigger without a results browser', async () => {
   const f = await present({ granted: true });
   jest
     .mocked(f.native.dayPhotos)
@@ -199,9 +223,15 @@ test.each([
 
     await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
     await screen.findByText(notice);
+    expect(
+      within(screen.getByTestId('diet-day-classification-button')).getByText(
+        notice,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByTestId('diet-day-classification-notice')).toBeNull();
     expect(screen.queryByText('음식 사진을 찾지 못했어요.')).toBeNull();
     expect(screen.queryByText('모두 보기')).toBeNull();
-    expect(screen.getByText('직접 고르기')).toBeVisible();
+    expect(screen.queryByText('직접 고르기')).toBeNull();
     expect(f.model.send).toHaveBeenCalledTimes(1);
   },
 );
