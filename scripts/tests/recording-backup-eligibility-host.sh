@@ -34,3 +34,9 @@ for regression in RecordingBackupEligibilityHostRegression RecordingBackupEligib
   env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home-$regression" \
     "$orot_test_root/$regression"
 done
+
+# A captured file changes its backup flag as it moves into Recordings. Keep this process
+# and its filesystem separate from the pre-existing backup readback controls.
+mkdir "$orot_test_root/home-capture"
+env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home-capture" \
+  "$orot_test_root/RecordingBackupEligibilityHostRegression" --capture
