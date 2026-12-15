@@ -8,7 +8,7 @@ import { buildManualHistoryEvidence } from '../manualHistoryEvidence';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { createPublicWebEvidence } from '../publicWebEvidence';
 import { retainPublicWebResults } from '../researchRetention';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   publicEvidenceFixture,
   publicResponse,

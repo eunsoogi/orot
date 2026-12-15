@@ -1,7 +1,7 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { retainLiteratureResults } from '../researchLiteratureRetention';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('literature retry after a lost acknowledgement is idempotent without caching the abstract', async () => {
   await withMigratedDatabase(async db => {

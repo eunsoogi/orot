@@ -12,7 +12,7 @@ import { createPublicWebEvidence } from '../publicWebEvidence';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createResearchArtifactTool } from '../researchArtifactTool';
 import { captureConversationSources } from '../captureConversationSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   publicEvidenceFixture,
   publicResponse,

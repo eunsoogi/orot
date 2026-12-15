@@ -5,7 +5,7 @@ import { createRecursiveArtifactChain } from '../../../storage/testSupport/gener
 import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { notifyReviewedQuestionCommit } from '../../../agent/visitQuestions/reviewedQuestionCommits';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';

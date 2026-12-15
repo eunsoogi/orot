@@ -7,7 +7,7 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 declare const require: (specifier: string) => unknown;
 const { mkdtempSync, rmSync } = require('node:fs') as {

@@ -1,6 +1,6 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createPublicWebEvidence } from '../publicWebEvidence';
 import { retainPublicWebResults } from '../researchRetention';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';

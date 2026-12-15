@@ -3,7 +3,7 @@ import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';

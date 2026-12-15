@@ -7,7 +7,7 @@ import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
 

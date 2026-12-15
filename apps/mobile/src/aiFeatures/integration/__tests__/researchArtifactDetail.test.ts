@@ -3,7 +3,7 @@ import { createResearchArtifactStorage } from '../../../storage/researchArtifact
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createResearchArtifactTool } from '../researchArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { retainLiteratureResults } from '../researchRetention';
 import { presentEvidenceSource } from '../evidenceSourcePresentation';
 

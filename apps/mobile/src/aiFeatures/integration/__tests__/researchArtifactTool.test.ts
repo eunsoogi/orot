@@ -9,7 +9,7 @@ import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { captureConversationSources } from '../captureConversationSources';
 import { captureEvidenceSources } from '../captureEvidenceSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import {
   localEvidenceFingerprint,
@@ -19,7 +19,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 test('a separate research snapshot is discoverable, readable and invalidates dependent artifacts on deletion', async () => {
   await withMigratedDatabase(async db => {

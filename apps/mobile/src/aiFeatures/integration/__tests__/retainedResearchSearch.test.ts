@@ -4,7 +4,7 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
 import { createConversationArtifactTool } from '../conversationArtifactTool';
 import {
