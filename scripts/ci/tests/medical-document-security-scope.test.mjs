@@ -20,8 +20,8 @@ test('hosted plan retains reads/picker and user journeys, separating only protec
     iosTestCohortTasks(entry.cohort).flatMap((task) => task.identifiers),
   );
   assert.equal(medicalDocumentCoreTests.length, 11);
-  assert.equal(medicalDocumentSecurityTests.length, 20);
-  assert.equal(medicalDocumentProtectionTests.length, 13);
+  assert.equal(medicalDocumentSecurityTests.length, 24);
+  assert.equal(medicalDocumentProtectionTests.length, 17);
   for (const id of medicalDocumentCoreTests) assert.ok(hosted.includes(id));
   for (const id of medicalDocumentProtectionTests) assert.ok(!hosted.includes(id));
   for (const id of mealPhotoProtectionTests) assert.ok(!hosted.includes(id));
@@ -41,7 +41,7 @@ test('hosted plan retains reads/picker and user journeys, separating only protec
     args.filter((arg) => arg.startsWith('-only-testing:')).map((arg) => arg.slice(14)),
     protectedStoreSecurityTests,
   );
-  assert.deepEqual(protectedStoreSecurityTests.slice(0, 20), medicalDocumentSecurityTests);
+  assert.deepEqual(protectedStoreSecurityTests.slice(0, 24), medicalDocumentSecurityTests);
   assert.ok(!args.some((arg) => /skip|retry/.test(arg)));
 });
 
@@ -50,7 +50,7 @@ test('security completeness cannot accept missing, skipped or failed original as
     identifier,
     result: 'Passed',
   }));
-  assert.equal(verifyIosObservationList(passed, medicalDocumentSecurityTests).length, 20);
+  assert.equal(verifyIosObservationList(passed, medicalDocumentSecurityTests).length, 24);
   assert.throws(() => verifyIosObservationList(passed.slice(1), medicalDocumentSecurityTests));
   for (const result of ['Skipped', 'Failed', 'Unavailable'])
     assert.throws(() =>
