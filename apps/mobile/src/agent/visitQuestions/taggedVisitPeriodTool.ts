@@ -1,3 +1,4 @@
+import { periodChoice } from '../../conversationTools/guidedHealthPeriod';
 import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
@@ -34,19 +35,6 @@ function exactFields(
     Object.keys(value).length === fields.length &&
     fields.every(field => Object.hasOwn(value, field))
   );
-}
-
-function periodChoice(
-  mode: string,
-  field: string,
-  payload: JsonObject[string],
-) {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['mode', field],
-    properties: { mode: { type: 'string', enum: [mode] }, [field]: payload },
-  };
 }
 
 /** Give guided native schemas one tagged selector. Validate the exact

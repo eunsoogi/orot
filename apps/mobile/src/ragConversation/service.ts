@@ -1,3 +1,4 @@
+import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
 import {
   routedPortableResearchVersion,
   routedStagedNativeVersion,
@@ -28,7 +29,6 @@ import type { createConversationDocumentRangeRecovery } from '../aiFeatures/inte
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { conversationWorkflowContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
-import { conversationTaskForRequest } from './compactOrdinaryConversation';
 import type {
   GroundedRagAnswer,
   RagConversationCurrentEvidence,
@@ -164,7 +164,7 @@ export async function runRagConversationTurn(
             : undefined
         : undefined;
     const conversationTask = bindPossibilityClinicalRelevance(
-      conversationTaskForRequest(options),
+      freshGuidedLookup(options),
       options.resolveLocalEvidenceIdentity,
     );
     // This live owner can survive a warm pause; cold reconstruction lacks it.
@@ -188,8 +188,9 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        tools:
-          recovery?.tools(options.workflow.tools) ?? options.workflow.tools,
+        ...(recovery
+          ? { tools: recovery.tools(options.workflow.tools) }
+          : guidedReadOptions(conversationTask, options.workflow)),
         onCoverageDiagnostic: code => {
           try {
             options.workflow.onCoverageDiagnostic?.(code);

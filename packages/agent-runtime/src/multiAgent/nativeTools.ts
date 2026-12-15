@@ -1,13 +1,9 @@
 import { executionLimit } from './executionLimits';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
-import type {
-  LanguageModelMessage,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
-import { AIMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
-import { toLangChainMessages, toNativeMessages } from '../langchain/messages';
+import type { JsonObject, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import { AIMessage, type BaseMessage } from '@langchain/core/messages';
+import { toLangChainMessages } from '../langchain/messages';
 import { isSourceAllowed } from './evidence';
 import { conversationToolDefinitionsForProvider } from './guidedSchema';
 import { canonicalJson, utf8ByteLength } from './protocol';
@@ -22,6 +18,13 @@ import {
   rejectNativeToolHandoff,
   rejectNativeToolSelection,
 } from './nativeToolAdmissionDiagnostic';
+import { correctNativeRead } from './nativeReadCorrection';
+import { hasToolCallIdentity, nativeToolMessagesForRequest } from './nativeToolMessages';
+export {
+  appendNativeToolResultMessage,
+  nativeToolMessagesForRequest,
+  type NativeToolMessages,
+} from './nativeToolMessages';
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
   context: RuntimeContext<TResult>,
@@ -98,6 +101,8 @@ export async function consumeNativeToolCall<TResult>(
   state: WorkflowState,
   response: LanguageModelResponse,
   suppressOpening = false,
+  originalRequest?: LanguageModelRequest,
+  matchesScope?: (input: JsonObject) => boolean,
 ): Promise<Partial<WorkflowState> | undefined> {
   if (!response.toolCalls.length) return undefined;
   const call = response.toolCalls[0];
@@ -124,6 +129,29 @@ export async function consumeNativeToolCall<TResult>(
     ('sourceKind' in tool &&
       !isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind))
   ) {
+    if (
+      !input &&
+      call?.id &&
+      tool &&
+      'sourceKind' in tool &&
+      tool.nativeArgumentCorrection &&
+      context.options.provider.capabilities.toolCalling &&
+      response.finishReason === 'tool_calls' &&
+      response.toolCalls.length === 1 &&
+      (requiredKind === undefined || requiredKind === tool.sourceKind) &&
+      isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind)
+    ) {
+      const correction = await correctNativeRead(
+        context,
+        state,
+        response,
+        tool,
+        originalRequest && (() => withNativeTools(context, state, originalRequest, true)),
+        (next, answer, accept) =>
+          consumeNativeToolCall(context, next, answer, true, undefined, accept),
+      );
+      if (correction) return correction;
+    }
     return rejectNativeToolSelection(context, response, tool, requiredKind, Boolean(input));
   }
   if (
@@ -135,6 +163,9 @@ export async function consumeNativeToolCall<TResult>(
   ) {
     stop(context, 'The model tool call exceeded the run budget.', 'budget_exceeded');
     return completeState();
+  }
+  if (matchesScope && !matchesScope(input)) {
+    return rejectNativeToolSelection(context, response, tool, requiredKind, false);
   }
   let modelCalls = state.modelCalls;
   context.nativeToolMessages ??= [];
@@ -205,46 +236,4 @@ export async function consumeNativeToolCall<TResult>(
     selectedToolId: tool.id,
     pendingOperation: undefined,
   };
-}
-/** Keep standard messages between graph nodes; checkpoints retain neither tool payloads nor evidence text. */
-export type NativeToolMessages = BaseMessage[];
-/** Convert only when crossing back into the provider-neutral request contract. */
-export function nativeToolMessagesForRequest(
-  messages: NativeToolMessages | undefined,
-): readonly LanguageModelMessage[] {
-  return toNativeMessages(messages ?? []).messages;
-}
-/** Append only one serializable tool result for the graph's outstanding assistant call. */
-export function appendNativeToolResultMessage(
-  messages: NativeToolMessages | undefined,
-  callId: string | undefined,
-  result: Extract<LanguageModelMessage, { role: 'tool' }>['result'],
-): boolean {
-  if (!callId || !messages) return false;
-  const matchingCalls = messages.reduce(
-    (count, message) =>
-      count +
-      (AIMessage.isInstance(message)
-        ? (message.tool_calls?.filter((call) => call.id === callId).length ?? 0)
-        : 0),
-    0,
-  );
-  if (
-    matchingCalls !== 1 ||
-    messages.some((message) => ToolMessage.isInstance(message) && message.tool_call_id === callId)
-  )
-    return false;
-  try {
-    const [toolMessage] = toLangChainMessages([{ role: 'tool', toolCallId: callId, result }]);
-    if (!toolMessage || !ToolMessage.isInstance(toolMessage)) return false;
-    messages.push(toolMessage);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function hasToolCallIdentity(message: BaseMessage, callId: string): boolean {
-  if (AIMessage.isInstance(message))
-    return message.tool_calls?.some((call) => call.id === callId) ?? false;
-  return ToolMessage.isInstance(message) && message.tool_call_id === callId;
 }
