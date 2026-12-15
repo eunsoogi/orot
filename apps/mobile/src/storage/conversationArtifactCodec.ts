@@ -1,3 +1,4 @@
+import { validDocumentExcerptCoverage } from '../generatedReports/documentExcerptCoverage';
 import { sanitizeConversationDisplayMetadata } from './archivedConversationPresentationMetadata';
 import {
   overviewStepLocator,
@@ -108,6 +109,20 @@ export function decodeConversationArtifact(
           key =>
             typeof ref[key] === 'string' && (ref[key] as string).length > 0,
         )
+      )
+        return null;
+      if (
+        source.documentExcerptCoverage !== undefined &&
+        (value.entryIntent !== 'possibilities' ||
+          source.kind !== undefined ||
+          !validDocumentExcerptCoverage(source.documentExcerptCoverage, ref) ||
+          !Array.isArray(source.records) ||
+          !source.records.some(
+            record =>
+              object(record) &&
+              record.kind === 'evidence_span' &&
+              record.id === ref.evidenceId,
+          ))
       )
         return null;
       if (isGeneratedArtifactSourceKind(source.kind)) {

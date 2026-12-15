@@ -102,7 +102,13 @@ test.each([false, true])(
     });
     if ('failure' in run.outcome || !run.restored)
       throw new Error('Expected a protected reopened synthetic Summary.');
-    expect(run.modelCalls).toBe(2);
+    expect(run.requestStages).toEqual([
+      'lookup',
+      'readiness',
+      'source-selector',
+      'source-selector',
+      'source-selector',
+    ]);
     expect(run.reopened?.analysis.hypotheses.at(-1)?.summary).toBe(body);
     expect(
       run.restored.analysis.hypotheses.some(

@@ -3,6 +3,7 @@ import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
+import { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
 
 type Owner = OverviewVisitQuestionsOwner;
 
@@ -32,6 +33,7 @@ export function useOverviewVisitAction({
   loadAppointment,
   invalidate,
   failed,
+  clearFailure,
   settle,
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
   session: { readonly id: number } | undefined;
@@ -41,7 +43,8 @@ export function useOverviewVisitAction({
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   invalidate: () => void;
   failed: () => void;
-  settle?: () => Promise<boolean>;
+  clearFailure: () => void;
+  settle?: (previousReceipt: string | undefined) => Promise<boolean>;
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
@@ -59,6 +62,7 @@ export function useOverviewVisitAction({
     // An explicit start reads the real store; no app-side protection witness.
     starting.current = true;
     setPending(true);
+    clearFailure();
     try {
       if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
@@ -66,6 +70,12 @@ export function useOverviewVisitAction({
         return;
       }
       if (!current(appointment)) return;
+      const snapshot = store.getSnapshot();
+      if (snapshot.activeId !== session.id) return;
+      const previous = latestOverviewVisitMessage(
+        snapshot.sessions.find(item => item.id === session.id)?.messages,
+        appointment,
+      )?.retainedTurnId;
       await startOverviewVisitQuestions({
         store,
         appointment,
@@ -78,7 +88,8 @@ export function useOverviewVisitAction({
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       )
         failed();
-      else if (settle && !(await settle()) && current(appointment)) failed();
+      else if (settle && !(await settle(previous)) && current(appointment))
+        failed();
     } catch {
       if (current(appointment)) failed();
     } finally {

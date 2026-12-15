@@ -1,3 +1,9 @@
+import {
+  routedPortableResearchVersion,
+  routedStagedNativeVersion,
+  routedStagedNarrowVersion,
+  withRoutedPossibilityAnalysisTask,
+} from './compactRoutedPossibilityPrompt';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
@@ -18,6 +24,7 @@ import type {
 } from '@orot/agent-runtime';
 import { revalidateWithLocalDeletionGuard } from '../aiFeatures/integration/deletionAwareEvidence';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import type { createConversationDocumentRangeRecovery } from '../aiFeatures/integration/conversationDocumentRangeRecovery';
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { conversationWorkflowContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
@@ -72,6 +79,15 @@ export interface RagConversationRunOptions {
   readonly publicEvidence?: EvidenceBatch;
   readonly resolveLocalEvidenceIdentity?: LocalEvidenceIdentityResolver;
   readonly proveCanonicalHealthPromptEvidence?: (item: EvidenceItem) => boolean;
+  readonly documentRangeRecovery?: ReturnType<
+    typeof createConversationDocumentRangeRecovery
+  >;
+  readonly proveCanonicalDocumentPromptEvidence?: (
+    item: EvidenceItem,
+  ) => boolean;
+  readonly proveCanonicalMedicationSensorPromptEvidence?: (
+    item: EvidenceItem,
+  ) => boolean;
   readonly readHistoricalArtifact?: (
     reference: EvidenceReference,
     signal: AbortSignal,
@@ -118,9 +134,57 @@ export async function runRagConversationTurn(
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
         : undefined;
+    const { execution, provider, actions } = options.workflow;
+    // Ordinary chat never selects or reads the report-specific context envelope.
+    const analysisBudget =
+      options.entryIntent === 'possibilities' ? execution.budget : undefined;
+    // The same scout preflights each exact read and final request in the
+    // selected window. A 4K profile cannot borrow the 8K native admission.
+    const selectedWindow = analysisBudget?.contextWindowTokens;
+    const stagedVersion =
+      !validPhoto &&
+      !!options.proveCanonicalHealthPromptEvidence &&
+      analysisBudget?.contextProfile === 'analysis_8k' &&
+      selectedWindow !== undefined &&
+      !execution.remoteProcessing &&
+      provider.capabilities.toolCalling &&
+      (provider.capabilities.contextWindowTokens ?? Infinity) >=
+        selectedWindow &&
+      !actions?.length
+        ? selectedWindow === 4096
+          ? routedStagedNarrowVersion
+          : selectedWindow === 8192 &&
+              analysisBudget.nativeContextAdmission === true
+            ? routedStagedNativeVersion
+            : undefined
+        : undefined;
+    const conversationTask = bindPossibilityClinicalRelevance(
+      conversationTaskForRequest(options),
+      options.resolveLocalEvidenceIdentity,
+    );
+    // This live owner can survive a warm pause; cold reconstruction lacks it.
+    const recovery =
+      stagedVersion === routedStagedNarrowVersion
+        ? options.documentRangeRecovery
+        : undefined;
+    const reportTask = analysisBudget
+      ? withRoutedPossibilityAnalysisTask(
+          conversationTask,
+          { context },
+          analysisBudget,
+          stagedVersion ?? routedPortableResearchVersion,
+          stagedVersion
+            ? options.proveCanonicalHealthPromptEvidence
+            : undefined,
+          options.proveCanonicalDocumentPromptEvidence,
+          options.proveCanonicalMedicationSensorPromptEvidence,
+        )
+      : conversationTask;
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
+        tools:
+          recovery?.tools(options.workflow.tools) ?? options.workflow.tools,
         onCoverageDiagnostic: code => {
           try {
             options.workflow.onCoverageDiagnostic?.(code);
@@ -136,10 +200,7 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          bindPossibilityClinicalRelevance(
-            conversationTaskForRequest(options),
-            options.resolveLocalEvidenceIdentity,
-          ),
+          recovery?.task(reportTask) ?? reportTask,
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,
@@ -155,12 +216,15 @@ export async function runRagConversationTurn(
       options.continuation,
       invocation.backgroundStatusForLease,
     );
-    return conversationWorkflowOutcome(
+    const outcome = await conversationWorkflowOutcome(
       result,
       options,
       invocation.signal,
       possibilityAttempt,
     );
+    if (outcome.status === 'answer' && result.status === 'result')
+      recovery?.finish(result.checkpoint.evidenceReferences, invocation.signal);
+    return outcome;
   } catch (error) {
     reportConversationException('conversation_run', error);
     if (

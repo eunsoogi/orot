@@ -2,6 +2,20 @@
 
 Current execution procedures are in [development.md](development.md), and replacement coverage is mapped in [ios-validation.md](ios-validation.md). Each measurement below belongs to its stated revision and workload. Historical Detox commands and workflow names remain as evidence of those runs. A focused historical run or a smaller inventory does not establish a current speedup.
 
+## Required iOS app compile
+
+The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` target with Release compilation conditions for `generic/platform=iOS` with pinned Xcode 27.2 build 27B52, without signing, Simulator, tests or JavaScript bundle. Every measured run was on pull request #3845 and selected the Mac compile because the change touched `scripts/ci/**` and the workflow. Rows 3 and 4 temporarily restored the `fa0ab3e3` version of `MealPhotoDayPreview.swift`; both failed with `MealPhotoDayPreview.swift:75:47: error: generic parameter 'Output' could not be inferred` in the job log.
+
+| Hosted run | Source | Compiler settings | pnpm store and lockfile verification | Mac job | Toolchain, Pods | Compile step | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [49426794848](https://github.com/eunsoogi/orot/actions/runs/49426794848) | `136aa9a1` | Release defaults | Missed, saved after the job | 15m30s | 49s, 1m51s | 11m30s | Passed |
+| [49432574980](https://github.com/eunsoogi/orot/actions/runs/49432574980) | `b13b2b70` | Release defaults | Hit | 15m43s | 54s, 1m58s | 12m11s | Passed |
+| [49429876827](https://github.com/eunsoogi/orot/actions/runs/49429876827) | `3cbec079`, temporary restore | Release defaults | Hit | 14m41s | 52s, 1m41s | 11m27s | Failed as intended |
+| [49435402407](https://github.com/eunsoogi/orot/actions/runs/49435402407) | `036e9d34`, temporary restore | `-Onone`, single-file Swift, no dSYM | Hit | 13m08s | 46s, 1m44s | 9m57s | Failed as intended |
+| [49437830647](https://github.com/eunsoogi/orot/actions/runs/49437830647) | `48bb1d1c` | `-Onone`, single-file Swift, no dSYM | Hit | 11m42s | 44s, 1m34s | 8m59s | Passed |
+
+ONNX SwiftPM archives hit in every run. The cold pnpm cache cost little; Xcode compilation dominates and has no cross-run cache, so CocoaPods targets and the app are rebuilt on every selected run and a Swift error in the app is reported only after the Pods compile. With Release optimization the warm successful job missed the 15-minute target. The check keeps Release compilation conditions but compiles without the optimizer, whole-module Swift or dSYM generation, and its warm successful job took 11m42s. Optimizer-only failures remain outside this check. The Ubuntu selection and aggregate jobs take seconds; a pull request without native inputs allocates no Mac, as probe run [49432599234](https://github.com/eunsoogi/orot/actions/runs/49432599234) showed with the compile job skipped. Queue time before each job is not included.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.

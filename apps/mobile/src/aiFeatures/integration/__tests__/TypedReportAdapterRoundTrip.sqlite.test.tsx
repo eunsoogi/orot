@@ -12,8 +12,10 @@ import { possibilityReportTemplate } from '../../../ragConversation/conversation
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   requestEvidence,
+  summaryFixtureReady,
   selectedSummaryFixtureReply,
 } from '../testSupport/healthSummarySelectionReply';
+import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
@@ -73,43 +75,50 @@ test.each(
   '%s %s %s renders and commits the same template',
   async (adapter, method, intent, prompt, title, shortcut) => {
     jest.clearAllMocks();
+    const possibility = syntheticPossibilityReportWorkflow();
     let final = 0;
     let opening = 0;
     const transport = stockConversationTemplateTransport(
       adapter,
       () => intent,
       request => {
+        if (intent === 'possibilities') return possibility.workflow(request);
         const { messages, tools } = request;
-        if (
-          adapter === 'apple' &&
-          method === 'shortcut' &&
-          intent === 'health-summary'
-        ) {
-          const response = selectedSummaryFixtureReply(request);
+        if (intent === 'health-summary') {
+          // ChatGPT Plan gets the readiness directive as plain system text,
+          // not a response format or a JSON-schema prompt.
+          const decision = messages[0];
+          const ready =
+            summaryFixtureReady(request) ??
+            (decision?.role === 'system' &&
+            typeof decision.content === 'string' &&
+            decision.content.endsWith(
+              'Otherwise return only {"decision":"ready_to_finalize"}; do not author an answer.',
+            )
+              ? { decision: 'ready_to_finalize' }
+              : undefined);
+          const response = ready ?? selectedSummaryFixtureReply(request);
           if (response) {
-            final++;
+            if (!ready) final++;
             return {
               ...complete(JSON.stringify(response)),
               structuredOutput: response,
             };
           }
-        }
-        const source = requestEvidence(messages);
-        if (source) {
-          final++;
-          const response: JsonObject = {
-            type: 'result',
-            value:
-              intent === 'health-summary'
-                ? // Every adapter shares one source-bound selection contract.
-                  { recordSummaries: { [source]: { q0: 'mean' } } }
-                : { answerKind: 'grounded', answer },
-            citations: [source],
-          };
-          return {
-            ...complete(JSON.stringify(response)),
-            structuredOutput: response,
-          };
+        } else {
+          const source = requestEvidence(messages);
+          if (source) {
+            final++;
+            const response: JsonObject = {
+              type: 'result',
+              value: { answerKind: 'grounded', answer },
+              citations: [source],
+            };
+            return {
+              ...complete(JSON.stringify(response)),
+              structuredOutput: response,
+            };
+          }
         }
         const daily = messages.some(message => {
           if (
@@ -210,7 +219,7 @@ test.each(
         expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       else expect(await screen.findByText(title)).toBeVisible();
       expect(transport.proposals).toEqual(method === 'typed' ? [prompt] : []);
-      expect(final).toBe(1);
+      expect(intent === 'possibilities' ? possibility.finals() : final).toBe(1);
       const storage = feature.storage();
       const completions = await storage.listCompletionIdentities();
       expect(completions).toHaveLength(1);

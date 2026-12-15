@@ -17,6 +17,10 @@ import {
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createDailyReportService } from '../dailyReportService';
+import {
+  dailyQuoteRangeReply,
+  expectDailyQuoteExchange,
+} from '../testSupport/dailyDocumentQuoteExchange';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -32,14 +36,12 @@ const final: LanguageModelResponse = {
   finishReason: 'complete',
   toolCalls: [],
 };
-
 const noAdmission = [
   'pcc',
   'arbitrary-model',
   'wrong-option-model',
   'wrong-option-provider',
 ] as const;
-
 test.each([
   'local',
   'health-only',
@@ -98,7 +100,9 @@ test.each([
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
         }
-        if (requests.length === 2)
+        if (request.responseFormat?.name === 'DailyDocumentQuoteRanges')
+          return dailyQuoteRangeReply(request, tail, final);
+        if (requests.length === 3)
           return {
             ...final,
             text: '',
@@ -112,7 +116,9 @@ test.each([
         const facts: { index: number; text: string }[] = JSON.parse(
           admitted.content,
         ).facts;
-        selectedIndex = facts.find(fact => fact.text.includes(preview))?.index;
+        selectedIndex = facts.find(fact =>
+          fact.text.includes('"textRequiresRead":true'),
+        )?.index;
         if (selectedIndex === undefined)
           throw new Error('Missing already admitted document fact.');
         if (mode === 'deleted')
@@ -194,17 +200,7 @@ test.each([
         expect(openNativeDailyDocumentOwner).toHaveBeenCalledWith(
           expect.objectContaining({ runId }),
         );
-        expect(requests).toHaveLength(2);
-        expect(JSON.stringify(requests[0])).toContain(preview);
-        expect(JSON.stringify(requests[0])).not.toContain(tail);
-        expect(requests[1]?.tools?.map(t => t.name)).toEqual([
-          'local-health-context',
-        ]);
-        expect(requests[1]?.messages.at(-1)).toEqual({
-          role: 'tool',
-          toolCallId: 'synthetic-native-call',
-          result: { items: [{ index: selectedIndex, text: tail }] },
-        });
+        expectDailyQuoteExchange({ requests, selectedIndex, preview, tail });
         expect(persisted.heads).toHaveLength(1);
         if (result.status !== 'completed')
           throw new Error('Missing saved report.');

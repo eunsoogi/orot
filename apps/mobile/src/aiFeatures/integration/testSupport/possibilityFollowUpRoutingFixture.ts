@@ -1,13 +1,7 @@
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
@@ -17,75 +11,11 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
 import { reportObservation } from './dailyReportFailureStageFixtures';
-import { window } from './healthContextPersistenceFixture';
 import { createMountedShortcutRoundTrip } from './mountedShortcutRoundTrip';
 
-function requestEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    const text = message.content;
-    if (text.startsWith('Allowed citation references (')) {
-      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
-      if (ids.length === 1) return ids[0];
-    }
-    if (!text.startsWith('{')) continue;
-    const payload = JSON.parse(text) as {
-      records?: { evidenceId?: string; content?: string }[];
-    };
-    const source = payload.records?.find(row =>
-      row.content?.startsWith('health_context: '),
-    );
-    if (source?.evidenceId) return source.evidenceId;
-  }
-}
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  finishReason: 'complete',
-  toolCalls: [],
-});
-
-/** A synthetic model that reads the health context once, then returns the
- * structured possibility report citing it. `finals()` counts those reports. */
-export function syntheticPossibilityFollowUpModel() {
-  let final = 0;
-  let opening = 0;
-  const workflow = ({
-    messages,
-    tools,
-  }: Pick<LanguageModelRequest, 'messages'> & {
-    tools?: readonly { name: string }[];
-  }): LanguageModelResponse => {
-    const source = requestEvidence(messages);
-    if (source) {
-      final++;
-      const response: JsonObject = {
-        type: 'result',
-        value: { answerKind: 'grounded', answer },
-        citations: [source],
-      };
-      return {
-        ...complete(JSON.stringify(response)),
-        structuredOutput: response,
-      };
-    }
-    if (tools?.some(tool => tool.name === 'local-health-context'))
-      return {
-        text: '',
-        toolCalls: [
-          {
-            id: 'synthetic-health-context',
-            name: 'local-health-context',
-            arguments: { window, topics: ['measurements'] },
-          },
-        ],
-        finishReason: 'tool_calls',
-      };
-    return complete(opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.');
-  };
-  return { workflow, finals: () => final };
-}
+// Share the exact scout, scoped tool and final-answer protocol with the mounted
+// first-send tests. The follow-up suite's separate archive owner stays intact.
+export { syntheticPossibilityReportWorkflow as syntheticPossibilityFollowUpModel } from './possibilityReportWorkflow';
 
 /** Mount the conversation and the At a Glance possibility widget over one
  * synthetic archive with one health record. The caller's runner owns runs.

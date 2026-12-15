@@ -94,20 +94,13 @@ export function dailyReadDefinition(
   indexes: number[],
 ) {
   const purpose = {
-    observation:
-      'Check the selected observation or sensor group, including its sample count.',
-    record:
-      'Check a symptom, dose event, recording excerpt or planned appointment. A plan is not attendance.',
-    excerpt:
-      'Read the remaining text of the selected medical document excerpt.',
+    observation: 'Verify observation or sensor stats/count.',
+    record: 'Verify symptom, dose, recording or visit plan (not attendance).',
+    excerpt: 'Read approved document excerpt.',
   }[dailyReadPolicy[name]];
   return {
     name,
-    description:
-      purpose +
-      ' Use one exact Daily fact index from: ' +
-      indexes.join(', ') +
-      '.',
+    description: purpose + ' Index: ' + indexes.join(', ') + '.',
     inputSchema: {
       type: 'object',
       required: ['index'],
@@ -125,9 +118,16 @@ export async function projectDailyRead(
   groups: Groups,
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   signal: AbortSignal,
+  initialFactText?: string,
 ): Promise<
   | { index: number; text: string }
   | { index: number; text: string; kind: string; sourceCount: number }
+  | {
+      index: number;
+      kind: string;
+      sourceCount: number;
+      matchesInitialFact: true;
+    }
   | undefined
 > {
   const values = [
@@ -172,7 +172,12 @@ export async function projectDailyRead(
   if (!item?.text.trim() || utf8ByteLength(item.text) > maxSupplementBytes)
     return;
   const kind = fresh.values[members[0]!]!.kind;
-  return { index, text: item.text, kind, sourceCount: members.length };
+  const key = { index, kind, sourceCount: members.length };
+  // The initial request already carries this exact redacted text under this
+  // index. Reproof and redaction still run anew before confirming equality.
+  return item.text === initialFactText
+    ? { ...key, matchesInitialFact: true }
+    : { ...key, text: item.text };
 }
 
 export function requestedIndex(value: unknown) {

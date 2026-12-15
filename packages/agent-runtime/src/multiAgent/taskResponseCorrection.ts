@@ -1,0 +1,113 @@
+import type { TaskResponderInput } from './contracts';
+import type { ModelCallOutcome } from './modelCall';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { buildTaskRequest } from './requests';
+import { consumeResponderResponse } from './responses';
+import {
+  canceled,
+  completeState,
+  operationKey,
+  reportProgress,
+  reportTaskStreamEvent,
+  stop,
+} from './runtimeContext';
+import type { RuntimeContext } from './runtimeContext';
+import type { WorkflowState } from './state';
+import { createTaskTextObserver } from './taskTextObserver';
+
+export async function runTaskCorrection<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  input: TaskResponderInput,
+  instruction: string,
+  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
+): Promise<Partial<WorkflowState>> {
+  const correctionRequest = await buildTaskRequest(
+    context.options.provider,
+    context.options.task,
+    input,
+    state.budget,
+    instruction,
+    context.options.journalVerifiedModelDecisions ? undefined : precedingResponse,
+  );
+  if (correctionRequest.status === 'unsupported_input') {
+    context.outcome = {
+      status: 'unavailable',
+      reason: 'The selected provider cannot accept this task input.',
+      providerErrorCode: 'unsupported_input',
+    };
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+  if (correctionRequest.status !== 'ready') {
+    stop(context, 'The task correction request was invalid.', 'invalid_output');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+
+  const correctionState: WorkflowState = {
+    ...state,
+    modelCalls: state.modelCalls + 1,
+    pendingOperation: {
+      kind: 'model',
+      operationKey: operationKey('model', state.modelCalls + 1),
+    },
+  };
+  // Reuse the selected provider and current evidence, then run the same local checks again.
+  const onCorrectionText = createTaskTextObserver(context, input);
+  if (onCorrectionText) {
+    reportTaskStreamEvent(context, { type: 'started' });
+    reportProgress(context, {
+      type: 'model_started',
+      phase: 'revised_response',
+    });
+  }
+  const correctionOutcome = await callModelWithEvidenceFreshness(
+    context,
+    correctionRequest.request,
+    onCorrectionText,
+  );
+  if (!correctionOutcome) {
+    return { ...completeState(), modelCalls: correctionState.modelCalls };
+  }
+  if (correctionOutcome.status !== 'response') {
+    return {
+      ...finishModelFailure(context, correctionOutcome),
+      modelCalls: correctionState.modelCalls,
+    };
+  }
+  return {
+    ...(await consumeResponderResponse(
+      context,
+      correctionState,
+      correctionOutcome.response,
+      input,
+      true,
+      true,
+    )),
+    modelCalls: correctionState.modelCalls,
+  };
+}
+
+/** Maps local budget and provider failures without exposing request or evidence content. */
+export function finishModelFailure<TResult>(
+  context: RuntimeContext<TResult>,
+  outcome: ModelCallOutcome,
+): Partial<WorkflowState> {
+  if (outcome.status === 'cancelled') canceled(context, outcome.providerStop);
+  else if (outcome.status === 'consent_required') {
+    stop(
+      context,
+      'User approval is required before this payload can be processed.',
+      'consent_required',
+    );
+  } else if (outcome.status === 'budget_exceeded') {
+    // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
+    stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
+  } else if (outcome.status === 'unavailable') {
+    context.outcome = {
+      status: 'unavailable',
+      reason: 'The selected model could not complete the request.',
+      providerErrorCode: outcome.errorCode,
+    };
+  }
+  return completeState();
+}

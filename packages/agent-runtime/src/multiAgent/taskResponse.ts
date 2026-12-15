@@ -5,20 +5,19 @@ import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { observeModelStage } from './modelStageDiagnostics';
-import { buildTaskRequest } from './requests';
 import { consumeResponderResponse } from './responses';
-import {
-  canceled,
-  completeState,
-  operationKey,
-  reportProgress,
-  reportTaskStreamEvent,
-  stop,
-} from './runtimeContext';
+import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
+import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
+import { planScopedFollowupRead } from './scopedFollowupRead';
+import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
+export { finishModelFailure } from './taskResponseCorrection';
+import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
+import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
+import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudget';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
@@ -31,6 +30,26 @@ export async function consumeTaskModelResponse<TResult>(
   revised: boolean,
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
+  if (
+    context.options.task.stagedNativeAnalysis ||
+    shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
+    shouldStageOverflowingNativeRevision(context, state, request, input, revised)
+  ) {
+    const result = await runStagedNativeAnalysis(context, state, request, input);
+    if ('state' in result) return result.state ?? completeState();
+    const consumed = await consumeInitialOutcome(
+      context,
+      result.finalState,
+      result.outcome,
+      result.finalInput,
+      revised,
+      false,
+    );
+    return steeringFinalBoundary(context, result.finalState, {
+      ...consumed,
+      modelCalls: Math.max(result.finalState.modelCalls, consumed.modelCalls ?? 0),
+    });
+  }
   const groups = finalResultInputs(context, input);
   if (groups) {
     const result = await callPartitionedTaskResponse(context, state, input, groups);
@@ -43,6 +62,86 @@ export async function consumeTaskModelResponse<TResult>(
           : completeState()),
       modelCalls: result.modelCalls,
     };
+  }
+  const staged = await prepareRevisionFinalization(context, state, request, input);
+  if (staged) {
+    if (!staged.outcome) return completeState();
+    if (staged.outcome.status !== 'response') return finishModelFailure(context, staged.outcome);
+    const readinessOnly = 'readinessOnly' in staged && staged.readinessOnly;
+    if (
+      'decisionRequest' in staged &&
+      staged.decisionRequest &&
+      staged.offeredTools &&
+      readinessOnly
+    ) {
+      const followup = await planScopedFollowupRead(
+        context,
+        state,
+        staged.outcome.response,
+        staged.decisionRequest,
+        staged.offeredTools,
+      );
+      if (followup) return followup;
+    }
+    if (
+      readinessOnly &&
+      (await isReadyToFinalize(staged.outcome.response, state, 'needs_another_read'))
+    ) {
+      stop(
+        context,
+        'Another read and its full tool catalog exceed the current context budget.',
+        'budget_exceeded',
+      );
+      return completeState();
+    }
+    if (!readinessOnly && staged.outcome.response.toolCalls.length)
+      return (
+        (await consumeNativeToolCall(context, state, staged.outcome.response, true)) ??
+        completeState()
+      );
+    if (!(await isReadyToFinalize(staged.outcome.response, state))) {
+      stop(context, 'The finalization decision was invalid.', 'invalid_output');
+      return completeState();
+    }
+    const finalized = { ...state, modelCalls: state.modelCalls + 1 };
+    if ('groups' in staged && staged.groups && staged.mergeValues) {
+      const result = await callPartitionedTaskResponse(
+        context,
+        finalized,
+        input,
+        staged.groups,
+        staged.mergeValues,
+      );
+      const finalState = { ...finalized, modelCalls: result.modelCalls };
+      return {
+        ...(result.response
+          ? await consumeResponderResponse(
+              context,
+              finalState,
+              result.response,
+              staged.finalInput,
+              revised,
+              true,
+            )
+          : result.failure
+            ? finishModelFailure(context, result.failure)
+            : completeState()),
+        modelCalls: result.modelCalls,
+      };
+    }
+    if (!staged.final) return completeState();
+    const observe = createTaskTextObserver(context, staged.finalInput);
+    if (observe) reportTaskStreamEvent(context, { type: 'started' });
+    const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);
+    const result = await consumeInitialOutcome(
+      context,
+      finalized,
+      answer,
+      staged.finalInput,
+      revised,
+      false,
+    );
+    return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
   if (onTaskText) {
@@ -82,11 +181,14 @@ async function consumeInitialOutcome<TResult>(
   outcome: ModelCallOutcome | undefined,
   input: TaskResponderInput,
   revised: boolean,
+  allowNativeTool = true,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
-  const toolCall = await consumeNativeToolCall(context, state, outcome.response);
-  if (toolCall) return toolCall;
+  if (allowNativeTool) {
+    const toolCall = await consumeNativeToolCall(context, state, outcome.response);
+    if (toolCall) return toolCall;
+  }
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
   const correctionInstruction = context.responseCorrectionInstruction;
   context.responseCorrectionInstruction = undefined;
@@ -105,101 +207,4 @@ async function consumeInitialOutcome<TResult>(
   return observeModelStage(context.options.onModelStage, 'response_correction', () =>
     runTaskCorrection(context, state, input, correctionInstruction, outcome.response),
   );
-}
-
-async function runTaskCorrection<TResult>(
-  context: RuntimeContext<TResult>,
-  state: WorkflowState,
-  input: TaskResponderInput,
-  instruction: string,
-  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
-): Promise<Partial<WorkflowState>> {
-  const correctionRequest = await buildTaskRequest(
-    context.options.provider,
-    context.options.task,
-    input,
-    state.budget,
-    instruction,
-    context.options.journalVerifiedModelDecisions ? undefined : precedingResponse,
-  );
-  if (correctionRequest.status === 'unsupported_input') {
-    context.outcome = {
-      status: 'unavailable',
-      reason: 'The selected provider cannot accept this task input.',
-      providerErrorCode: 'unsupported_input',
-    };
-    return { ...completeState(), modelCalls: state.modelCalls };
-  }
-  if (correctionRequest.status !== 'ready') {
-    stop(context, 'The task correction request was invalid.', 'invalid_output');
-    return { ...completeState(), modelCalls: state.modelCalls };
-  }
-
-  const correctionState: WorkflowState = {
-    ...state,
-    modelCalls: state.modelCalls + 1,
-    pendingOperation: {
-      kind: 'model',
-      operationKey: operationKey('model', state.modelCalls + 1),
-    },
-  };
-  // Reuse the selected provider and current evidence, then run the same local checks again.
-  const onCorrectionText = createTaskTextObserver(context, input);
-  if (onCorrectionText) {
-    reportTaskStreamEvent(context, { type: 'started' });
-    reportProgress(context, {
-      type: 'model_started',
-      phase: 'revised_response',
-    });
-  }
-  const correctionOutcome = await callModelWithEvidenceFreshness(
-    context,
-    correctionRequest.request,
-    onCorrectionText,
-  );
-  if (!correctionOutcome) {
-    return { ...completeState(), modelCalls: correctionState.modelCalls };
-  }
-  if (correctionOutcome.status !== 'response') {
-    return {
-      ...finishModelFailure(context, correctionOutcome),
-      modelCalls: correctionState.modelCalls,
-    };
-  }
-  return {
-    ...(await consumeResponderResponse(
-      context,
-      correctionState,
-      correctionOutcome.response,
-      input,
-      true,
-      true,
-    )),
-    modelCalls: correctionState.modelCalls,
-  };
-}
-
-/** Maps local budget and provider failures without exposing request or evidence content. */
-export function finishModelFailure<TResult>(
-  context: RuntimeContext<TResult>,
-  outcome: ModelCallOutcome,
-): Partial<WorkflowState> {
-  if (outcome.status === 'cancelled') canceled(context, outcome.providerStop);
-  else if (outcome.status === 'consent_required') {
-    stop(
-      context,
-      'User approval is required before this payload can be processed.',
-      'consent_required',
-    );
-  } else if (outcome.status === 'budget_exceeded') {
-    // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
-    stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
-  } else if (outcome.status === 'unavailable') {
-    context.outcome = {
-      status: 'unavailable',
-      reason: 'The selected model could not complete the request.',
-      providerErrorCode: outcome.errorCode,
-    };
-  }
-  return completeState();
 }

@@ -1,3 +1,4 @@
+import { validDocumentExcerptCoverage } from './documentExcerptCoverage';
 import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { assertConversationNotCancelled } from '../storage/conversationArtifactCancellation';
@@ -13,6 +14,7 @@ import {
 type SavedSource =
   | {
       readonly reference?: unknown;
+      readonly documentExcerptCoverage?: unknown;
       readonly records?: readonly {
         readonly kind: string;
         readonly id: string;
@@ -21,11 +23,6 @@ type SavedSource =
   | object;
 
 type Window = { readonly fromInclusive: string; readonly toExclusive: string };
-
-const object = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const examDate = (value: unknown) =>
   typeof value === 'string' && value ? value.slice(0, 10) : null;
@@ -57,10 +54,21 @@ export async function readMedicalDocumentReportContext(
   },
 ): Promise<SavedMedicalDocumentContext> {
   const spans = new Map<string, string>();
+  const fullSpans = new Set<string>();
   for (const source of report.sources) {
     if (!('records' in source) || !('reference' in source)) continue;
     const span = source.records?.find(row => row.kind === 'evidence_span');
-    if (span) spans.set(span.id, stableJson(source.reference));
+    if (span) {
+      spans.set(span.id, stableJson(source.reference));
+      if (source.documentExcerptCoverage === undefined) fullSpans.add(span.id);
+      else if (
+        !validDocumentExcerptCoverage(
+          source.documentExcerptCoverage,
+          source.reference,
+        )
+      )
+        throw new Error('Invalid document window coverage.');
+    }
   }
   const context: {
     citations: Record<string, SavedMedicalDocument & { page: number | null }>;
@@ -74,7 +82,9 @@ export async function readMedicalDocumentReportContext(
   // checks every source is current.
   assertConversationNotCancelled(report.signal);
   const read = await database.execute(
-    `SELECT span.id AS id, span.payload_json AS span_json,
+    `SELECT span.id AS id,
+         json_extract(span.payload_json, '$.effectiveAt') AS effective_at,
+         json_extract(span.payload_json, '$.locator.pageNumber') AS page,
          json_extract(parent.payload_json, '$.title') AS title
        FROM ${STORAGE_TABLES.evidence_span.table} span
        JOIN ${STORAGE_TABLES.source_record.table} parent
@@ -87,15 +97,13 @@ export async function readMedicalDocumentReportContext(
   // next source category or receive data from a completed late operation.
   assertConversationNotCancelled(report.signal);
   for (const row of read.rows) {
-    const span = object(JSON.parse(String(row.span_json)));
     const key = spans.get(String(row.id));
     const title = typeof row.title === 'string' ? row.title.trim() : '';
-    if (!span || !key || !title) continue;
-    const page = object(span.locator)?.pageNumber;
+    if (!key || !title) continue;
     context.citations[key] = {
       title,
-      examDate: examDate(span.effectiveAt),
-      page: typeof page === 'number' ? page : null,
+      examDate: examDate(row.effective_at),
+      page: typeof row.page === 'number' ? row.page : null,
     };
   }
   assertConversationNotCancelled(report.signal);
@@ -104,7 +112,7 @@ export async function readMedicalDocumentReportContext(
          json_extract(parent.payload_json, '$.effectiveAt') AS effective_at,
          admitted.parent_id IS NOT NULL AS read_by_report,
          admitted.pages AS admitted_pages,
-         CASE WHEN admitted.pages > 0 THEN (
+         CASE WHEN admitted.parent_id IS NOT NULL THEN (
            SELECT count(DISTINCT ${searchablePage})
            FROM ${STORAGE_TABLES.evidence_span.table} span
            WHERE json_extract(span.payload_json, '$.sourceRecordId') = parent.id
@@ -112,14 +120,15 @@ export async function readMedicalDocumentReportContext(
        FROM ${STORAGE_TABLES.source_record.table} parent
        LEFT JOIN (
          SELECT json_extract(span.payload_json, '$.sourceRecordId') AS parent_id,
-           count(DISTINCT ${searchablePage}) AS pages
+           count(DISTINCT CASE WHEN span.id IN (SELECT value FROM json_each(?))
+             THEN ${searchablePage} END) AS pages
          FROM ${STORAGE_TABLES.evidence_span.table} span
          JOIN json_each(?) wanted ON wanted.value = span.id
          GROUP BY parent_id
        ) admitted ON admitted.parent_id = parent.id
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
        ORDER BY json_extract(parent.payload_json, '$.ingestedAt'), parent.id`,
-    [JSON.stringify([...spans.keys()])],
+    [JSON.stringify([...fullSpans]), JSON.stringify([...spans.keys()])],
   );
   assertConversationNotCancelled(report.signal);
   for (const row of all.rows) {

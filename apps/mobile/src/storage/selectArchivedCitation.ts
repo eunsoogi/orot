@@ -48,6 +48,11 @@ export function selectArchivedCitation(
         question: value.question,
         answer: value.answer,
         status: value.status,
+        // Range receipts inherit the original, owner-fenced report intent.
+        ...(match.documentExcerptCoverage !== undefined &&
+        value.entryIntent === 'possibilities'
+          ? { entryIntent: value.entryIntent }
+          : {}),
         sources: [match],
         citations: [candidate],
       }),

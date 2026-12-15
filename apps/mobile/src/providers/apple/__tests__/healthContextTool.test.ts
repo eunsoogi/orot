@@ -1,4 +1,10 @@
 import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
+import {
+  makeProvider,
+  selectedOption,
+} from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { requireSelectedAi } from '../../../aiFeatures/integration/provider';
+import { readySelection } from '../../../aiFeatures/integration/selectedAiProviderResolution';
 import { conversationToolDefinitionsForProvider } from '../../../../../../packages/agent-runtime/src/multiAgent/guidedSchema';
 import { wrapEvidenceSearch } from '../../../aiFeatures/integration/wrapEvidenceSearch';
 import { executionOptions } from '../../../aiFeatures/integration/featureServiceExecution';
@@ -59,14 +65,18 @@ test.each(['visit', 'disease', 'rag'] as const)(
             ...APPLE_PROVIDER_CAPABILITIES,
             nativeToolIntegerMinimum: undefined,
           };
+      // Use the actual resolver shape; the evidence workflow reads the selected option.
+      const { provider } = makeProvider([]);
+      const { selection, option } = selectedOption(
+        { ...provider, capabilities },
+        'on-device',
+      );
+      const selected = requireSelectedAi(readySelection(selection, [option]));
       const bound =
         feature === 'visit'
           ? [tool]
           : executionOptions({
-              selected: {
-                provider: { capabilities },
-                remoteProcessing: false,
-              } as Parameters<typeof executionOptions>[0]['selected'],
+              selected,
               registry,
               tools: [tool],
               operationRunId: 'synthetic',

@@ -1,0 +1,91 @@
+import {
+  ANALYSIS_CONTEXT_TOKENS,
+  ANALYSIS_RESPONSE_RESERVE,
+  AnalysisContextBudgetError,
+  fitsAnalysisContext,
+  invokeProductionRequest,
+} from '@orot/agent-runtime';
+import type {
+  LanguageModelProvider,
+  LanguageModelRequest,
+} from '@orot/model-runtime';
+
+/** Set an output ceiling only on transports declaring this standard control. */
+export function dailyAnalysisRequest(
+  request: LanguageModelRequest,
+  provider: LanguageModelProvider,
+): LanguageModelRequest {
+  return provider.capabilities.requestControls?.includes('maxOutputTokens')
+    ? { ...request, maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
+    : request;
+}
+
+type AnalysisSelection = {
+  readonly provider: LanguageModelProvider;
+  readonly option: {
+    readonly contextWindowTokens?: number;
+    readonly nativeContextAdmission?: true;
+  };
+  readonly remoteProcessing: boolean;
+};
+
+/** Only a verified local selection may defer admission to the in-process SDK. */
+export function dailyNativeContextWindow(selected: AnalysisSelection) {
+  const { nativeContextAdmission, contextWindowTokens } = selected.option;
+  return !selected.remoteProcessing &&
+    nativeContextAdmission === true &&
+    contextWindowTokens !== undefined
+    ? Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens)
+    : undefined;
+}
+
+/** Apply the same selected capability to initial and continuation offers. */
+export function fitsDailyAnalysisContext(
+  request: LanguageModelRequest,
+  selected: AnalysisSelection,
+): boolean {
+  if (dailyNativeContextWindow(selected) !== undefined) return true;
+  return fitsAnalysisContext(
+    request,
+    selected.provider.capabilities.contextWindowTokens,
+    selected.option.contextWindowTokens,
+  );
+}
+
+export function assertDailyAnalysisContext(
+  request: LanguageModelRequest,
+  selected: AnalysisSelection,
+) {
+  if (!fitsDailyAnalysisContext(request, selected))
+    throw new AnalysisContextBudgetError();
+}
+
+/** Keep typed app and SDK context refusals separate from generic provider failures. */
+export function isDailyContextFailure(error: unknown) {
+  return (
+    error instanceof AnalysisContextBudgetError ||
+    (typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'context_limit')
+  );
+}
+
+/** Carry private execution metadata without changing the model request consent snapshot. */
+export function invokeDailyAnalysis(
+  provider: LanguageModelProvider,
+  request: LanguageModelRequest,
+  signal: AbortSignal,
+  selected: AnalysisSelection,
+) {
+  return invokeProductionRequest(
+    provider,
+    request,
+    signal,
+    Boolean(provider.capabilities.streaming && provider.stream),
+    undefined,
+    undefined,
+    undefined,
+    dailyNativeContextWindow(selected),
+  );
+}
