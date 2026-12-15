@@ -143,10 +143,13 @@ test('reopens the exact claimed Daily supplemental source from the real revision
         signal,
         'presentation',
       );
-      if (deleted.status === 'current' && 'presentation' in deleted)
-        expect(deleted.presentation?.documentLabels?.flat()).not.toContain(
-          'Synthetic attachment: saved observation',
-        );
+      expect(deleted.status).toBe('current');
+      if (deleted.status !== 'current' || !('presentation' in deleted))
+        throw new Error('Expected the saved report to remain available');
+      expect(deleted.presentation).toBeDefined();
+      expect(deleted.presentation?.documentLabels?.flat() ?? []).not.toContain(
+        'Synthetic attachment: saved observation',
+      );
       expect(f.read).toHaveBeenCalledTimes(1);
 
       protectedData = false;
