@@ -8,6 +8,7 @@ import {
   consumeVerifiedConversationFile,
   type ConversationFileReceipt,
 } from './conversationFileNativeModule';
+import { ownConversationFileDraft } from './conversationFileDraftOwner';
 import { conversationSelectedFilePorts } from './conversationSelectedFileAuthorization';
 import type { ConversationSessions } from './conversationSessionTypes';
 
@@ -122,10 +123,12 @@ export async function dispatchConversationFileSend(input: {
   };
   if (session()?.draft !== rawDraft) return { status: 'cancelled' };
   if (!prompt) store.setDraft(id, selectedLabel);
-  await store.send(id, sender);
-
-  // Restore original whitespace only for this turn, never over newer typing.
-  if (!answered && current() && session()?.draft === question)
-    store.setDraft(id, rawDraft);
+  // Trimming applies only to the sent text; the turn owns the exact draft.
+  const draft = ownConversationFileDraft(store, id, question, rawDraft);
+  try {
+    await store.send(id, sender);
+  } finally {
+    draft.settle(answered);
+  }
   return outcome;
 }
