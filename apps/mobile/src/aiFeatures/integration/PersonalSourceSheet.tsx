@@ -1,21 +1,23 @@
 import { useRef, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { ModalGlassCloseAction } from '../../layout/ModalGlassCloseAction';
+import { PageHeading } from '../../layout/PageHeading';
+import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
+import { usePhotoViewerRail } from '../../layout/usePhotoViewerRail';
 import {
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
   useMeasuredModalPresentation,
 } from '../../layout/MeasuredModalRail';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { NavigationPrimaryActionContext } from '../../navigation/useNavigationPrimaryAction';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { navigationText } from '../../i18n/navigation';
 import { t } from '../../i18n';
 import { appSpacing } from '../../layout/appSpacing';
-import { appFontSizes } from '../../layout/appTypography';
-import { appRadii } from '../../layout/appRadii';
 
 /** Keep the title and dismissal stable while the protected body changes state. */
 export function PersonalSourceSheet({
@@ -66,56 +68,59 @@ function PersonalSourceSheetBody({
   readonly children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xxl, fullWindow);
-  const control = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={navigationText.close.accessibilityLabel}
-      onAccessibilityEscape={dismiss}
-      onPress={dismiss}
-      style={[styles.dismissControl, rail?.control]}
+  const observed = usePhotoViewerRail(insets, true);
+  const rail = fullWindow ? observed : undefined;
+  const close = (
+    <ModalGlassCloseAction
+      actionId="page:close-personal-source"
+      close={dismiss}
+      rail={rail}
       testID="conversation-personal-source-close"
-    >
-      {fullWindow ? (
-        <AppSymbol name="xmark" size={20} />
-      ) : (
-        // UIKit still owns compact drag dismissal; RN renders only this cue.
-        <View
-          accessible={false}
-          pointerEvents="none"
-          style={styles.grabber}
-          testID="conversation-personal-source-grabber"
-        />
-      )}
-    </Pressable>
+    />
   );
   return (
-    <View style={styles.window} accessibilityViewIsModal>
-      <View
-        style={[
-          styles.shell,
-          fullWindow && {
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
-          rail?.content,
-        ]}
-      >
-        <View>
-          {!rail && control}
-          <AppText
-            accessibilityRole="header"
-            style={styles.title}
-            testID="ai-feature-source-heading"
-          >
-            {t('ragConversation.tool.sourceKind.personalRecord')}
-          </AppText>
+    <View
+      style={styles.window}
+      accessibilityViewIsModal
+      onAccessibilityEscape={dismiss}
+    >
+      {rail ? (
+        <View
+          style={[
+            styles.railDock,
+            rail.side === 'left' ? styles.left : styles.right,
+          ]}
+        >
+          {close}
         </View>
-        <NavigationPrimaryActionContext.Provider value={null}>
-          {children}
-        </NavigationPrimaryActionContext.Provider>
-      </View>
-      {rail && control}
+      ) : null}
+      <SafeAreaView style={styles.screen}>
+        <View
+          style={[
+            styles.screen,
+            pageHeadingStyles.inset,
+            styles.content,
+            rail &&
+              (rail.side === 'left'
+                ? { marginLeft: Math.max(0, rail.laneWidth - insets.left) }
+                : { marginRight: Math.max(0, rail.laneWidth - insets.right) }),
+          ]}
+          testID="conversation-personal-source-content"
+        >
+          <View style={styles.header}>
+            <PageHeading
+              style={styles.heading}
+              testID="ai-feature-source-heading"
+            >
+              {t('ragConversation.tool.sourceKind.personalRecord')}
+            </PageHeading>
+            {rail ? null : close}
+          </View>
+          <NavigationPrimaryActionContext.Provider value={null}>
+            {children}
+          </NavigationPrimaryActionContext.Provider>
+        </View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -158,30 +163,18 @@ export function PersonalSourceSheetStatus({
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  shell: {
-    flex: 1,
-    backgroundColor: appColors.background,
-    paddingHorizontal: appSpacing.xxl,
-    gap: appSpacing.lg,
-  },
-  dismissControl: {
-    alignSelf: 'center',
-    width: 44,
-    height: 44,
+  screen: { flex: 1, minWidth: 0 },
+  content: { gap: appSpacing.lg },
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: appSpacing.sm,
   },
-  grabber: {
-    width: 36,
-    height: 5,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.secondary,
-  },
-  title: {
-    fontSize: appFontSizes.title1,
-    fontWeight: '700',
-    color: appColors.text,
-  },
+  heading: { minWidth: 0, flexShrink: 1 },
+  railDock: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
+  left: { left: 0 },
+  right: { right: 0 },
   status: {
     flexDirection: 'row',
     alignItems: 'center',
