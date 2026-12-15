@@ -14,6 +14,7 @@ export function selectWorkflowPath(path, selection) {
       selection.unit_tests = true;
       return true;
     case 'policy-check.yml':
+    case 'ios-compile.yml':
     case 'release.yml':
     case 'version-pr.yml':
       return true;
