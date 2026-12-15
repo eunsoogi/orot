@@ -46,13 +46,13 @@ export function freshGuidedLookup(options: RagConversationRunOptions) {
   const original = conversationTaskForRequest(options);
   const { execution, provider, tools } = options.workflow;
   if (
-    execution.remoteProcessing ||
-    !provider.capabilities.nativeToolIntegerMinimum ||
+    execution?.remoteProcessing !== false ||
+    !provider?.capabilities.nativeToolIntegerMinimum ||
     provider.capabilities.processing !== 'on-device' ||
     options.photoEvidence?.length ||
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||
-    !tools.some(
+    !tools?.some(
       tool =>
         tool.id === 'local-health-context' && tool.nativeToolIntegerMinimum,
     )
