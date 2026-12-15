@@ -1,3 +1,4 @@
+import '../src/routes/testSupport/activeSettingsSyncProtection';
 import {
   fireEvent,
   render,
@@ -65,6 +66,7 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
     ),
   ).toHaveLength(0);
   expect(screen.queryByTestId('health-data-connection-status')).toBeNull();
+  await screen.findByTestId('settings-calendar-sync-section');
   expect(screen.getAllByTestId('settings-calendar-sync-section')).toHaveLength(
     1,
   );

@@ -200,6 +200,8 @@ export function useConversationFileAttachment(input: {
         setError(t('ragConversation.file.unsupportedFormat'));
       } else if (result.status === 'size_exceeded') {
         setError(t('ragConversation.file.invalidSize'));
+      } else if (result.status === 'route_changed') {
+        setError(t('ragConversation.file.routeChanged'));
       } else if (result.status === 'unavailable') {
         setError(t('ragConversation.file.unavailable'));
       }

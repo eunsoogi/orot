@@ -19,6 +19,12 @@ import type { createConversationArtifactDiscovery } from './conversationArtifact
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 
 export interface AiFeatureServices extends VisitQuestionSourceService {
+  readonly recommendHealthPatterns?: ReturnType<
+    typeof import('./healthPatternRecommendations').createPatternRecommendations
+  >['recommendHealthPatterns'];
+  readonly readCommittedHealthPatternSummary?: ReturnType<
+    typeof import('./healthPatternRecommendations').createPatternRecommendations
+  >['readCommittedHealthPatternSummary'];
   readonly resolveArchivedCitation?: import('../../ragConversation/useArchivedCitationOpen').ResolveArchivedCitation;
   readonly resolveColdConversationToolSource?: import('./coldConversationSourceResolvers').ResolveColdConversationToolSource;
   readColdConversationSource?(
@@ -26,6 +32,7 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
     reference: EvidenceReference,
     signal: AbortSignal,
   ): Promise<EvidenceSourceReadResult>;
+  readonly healthPatternRoute?: import('../../routes/overview/healthPatternScreenTypes').HealthPatternRouteCapability;
   readonly overviewDailyEligibility?: typeof import('./dailyReportOverviewEligibility').readCurrentDailyOverviewEligibility;
   readonly dailyReport?: ReturnType<
     typeof import('./dailyReportFeature').createDailyReportFeature

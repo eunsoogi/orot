@@ -15,6 +15,7 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
   kind: OverviewReportKind,
   provider: jest.Mock<Promise<R>, A>,
   body: string,
+  siblingDetailTestId?: string,
 ) {
   const stock = provider.getMockImplementation()!;
   let entered!: () => void;
@@ -34,6 +35,9 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
   const launcher = (name: OverviewReportKind) =>
     screen.getByTestId('overview-open-analysis-' + name);
   const other = kind === 'possibilities' ? 'health-summary' : 'possibilities';
+  // The live summary launcher now opens Pattern Finder, while legacy callers
+  // still exercise their earlier sibling in compatibility fixtures.
+  const siblingDetail = siblingDetailTestId ?? 'overview-analysis-' + other;
   const before = launcher(kind).props.accessibilityHint;
   const unchanged = launcher(other).props.accessibilityHint;
   await fireEvent.scroll(root, {
@@ -71,9 +75,7 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     await fireEvent.press(launcher(other));
-    expect(
-      await screen.findByTestId('overview-analysis-' + other),
-    ).toBeVisible();
+    expect(await screen.findByTestId(siblingDetail)).toBeVisible();
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     expect(screen.queryByText('분석 중')).toBeNull();
     await fireEvent.press(screen.getByTestId('navigation-back'));

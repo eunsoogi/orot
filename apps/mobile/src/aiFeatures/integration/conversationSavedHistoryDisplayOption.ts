@@ -142,6 +142,9 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.initialResponse
                 ? { initialResponse: row.initialResponse }
                 : {}),
+              ...(row.status === 'complete' && row.healthPattern
+                ? { healthPattern: row.healthPattern }
+                : {}),
               ...(row.healthSummary
                 ? { healthSummary: row.healthSummary }
                 : {}),

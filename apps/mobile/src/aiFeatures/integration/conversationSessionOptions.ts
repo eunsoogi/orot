@@ -43,7 +43,7 @@ export function createConversationSessionOptions(
       (await openStorage()).readPlainContextPage(...args),
     restoreSessionPage: conversationHistoryPageOption(input, openStorage),
     ...continuousSessionOption(
-      input.selectedAi,
+      input.selectText ?? input.selectedAi,
       openStorage,
       input.captureSelectionWitness,
     ),

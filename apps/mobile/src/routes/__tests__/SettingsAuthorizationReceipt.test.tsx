@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import { createHealthKitSyncProgressPublisher } from '../../healthkit/syncProgress';
 import { runHealthKitAutoSync } from '../../healthkit/autoSync';

@@ -13,8 +13,12 @@ import {
   localQueryTimestampKeyExpression,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
-export type HealthQuantityFamily =
-  'all' | 'measurements' | 'activity' | 'ordinary-heart-rate';
+import {
+  healthPatternPointFilter,
+  healthQuantityFamilyFilter,
+  type HealthQuantityFamily,
+} from './healthPatternPointFilter';
+export type { HealthQuantityFamily } from './healthPatternPointFilter';
 
 /** The bound statement pieces shared by the raw read and the stored daily
  * totals. Stored days run this exact daily calculation on their own days. */
@@ -24,7 +28,15 @@ export function healthQuantityDailySql(
   indexedLatest = false,
   presentation?: 'overviewCharts' | 'overview-display',
   mode: 'raw' | 'read' | 'fill' = 'raw',
+  selectedParameter?: number,
 ) {
+  if (
+    selectedParameter !== undefined &&
+    (mode !== 'raw' || indexedLatest || presentation)
+  )
+    throw new Error(
+      'Selected pattern points require the exact unpooled evidence path.',
+    );
   const reading = mode === 'read';
   const filling = mode === 'fill';
   const dailyName = reading ? 'raw_daily' : 'daily';
@@ -36,15 +48,11 @@ export function healthQuantityDailySql(
   const concept = "lower(json_extract(r.payload_json, '$.concept'))";
   const activity = (column: string) =>
     `${column} IN ('step_count', 'workout_duration')`;
-  const familyFilter =
-    family === 'all'
-      ? ''
-      : family === 'activity'
-        ? `AND ${activity(concept)}`
-        : family === 'ordinary-heart-rate'
-          ? // Restrict the SQL population before any sensor/measurement aggregation.
-            `AND ${concept} = 'heart_rate'`
-          : `AND NOT (${activity(concept)})`;
+  const familyFilter = healthQuantityFamilyFilter(
+    family,
+    concept,
+    activity(concept),
+  );
   const normalizedConcept = `CASE ${concept}
             WHEN 'blood_pressure_systolic' THEN 'blood pressure systolic'
             WHEN 'blood_pressure_diastolic' THEN 'blood pressure diastolic'
@@ -52,6 +60,10 @@ export function healthQuantityDailySql(
             ELSE ${concept} END`;
   const unit = "json_extract(r.payload_json, '$.value.unit')";
   const amount = "json_extract(r.payload_json, '$.value.amount')";
+  const pointFilter =
+    selectedParameter === undefined
+      ? ''
+      : healthPatternPointFilter(selectedParameter, normalizedConcept, unit);
   // Retain exact protected report cohorts. Display alone pools ordinary heart samples.
   const poolWorkoutDuration = presentation !== undefined;
   const workout = `${concept} = '${workoutDurationConcept}'`;
@@ -97,7 +109,7 @@ export function healthQuantityDailySql(
           min(amount) AS minimum, max(amount) AS maximum, avg(amount) AS mean,
           ${rankedSum} AS total, max(CASE WHEN newest = 1 THEN amount END) AS latest,
           min(CASE WHEN newest = 1 THEN at END) AS last_at,
-          ${filling ? 'max(ingested_key) AS newest_ingested_key,' : ''}
+          ${filling ? 'max(ingested_key) AS newest_ingested_key,' : ''}${selectedParameter === undefined ? '' : '\n          CASE WHEN count(*) = 1 THEN min(id) END AS record_id,'}
           min(at_key || hex(id) || '"' || at) AS first_row
         FROM ranked GROUP BY date, concept, unit, sensor
       )`;
@@ -143,7 +155,7 @@ export function healthQuantityDailySql(
           ${sensor} AS sensor${filling ? `, ${ingestion} AS ingested_key` : ''}
         FROM ${reading ? 'missing_days' : 'days'} d CROSS JOIN health_observations r
         WHERE ${at} >= d.from_key AND ${at} < d.to_key
-          AND ${at} >= ?2 AND ${at} < ?3 AND ${admitted} ${ingestionFilter}
+          AND ${at} >= ?2 AND ${at} < ?3 AND ${admitted} ${ingestionFilter}${pointFilter ? ` ${pointFilter}` : ''}
       ), ${indexedLatest ? indexedDaily : rankedDaily}`;
   if (!reading) return ctes;
 
