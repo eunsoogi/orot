@@ -212,7 +212,8 @@ export function stockApiUrgentTemplateTransport(
       expect(
         captureNativeConversationSelectionWitness()?.(providerId, 'template'),
       ).toBeNull();
-      expect(catalogReads).toBeGreaterThan(0);
+      // The saved pair and credential select text without a model-list GET.
+      expect(catalogReads).toBe(0);
       const opening = routedVisitRequests.some(
         candidate => candidate === request,
       )

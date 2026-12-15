@@ -21,14 +21,14 @@ jest.mock('../../../providers/openai', () => ({
 test.each([
   ['composer', 'ready', false],
   ['choice', 'ready', false],
-  ['composer', 'catalog-removed', false],
-  ['choice', 'catalog-removed', false],
+  ['composer', 'access-revoked', false],
+  ['choice', 'access-revoked', false],
   ['composer', 'account-removed', false],
   ['choice', 'model-changed', false],
   ['composer', 'owner-deleted', false],
   ['composer', 'ready', true],
   ['choice', 'ready', true],
-  ['choice', 'catalog-removed', true],
+  ['choice', 'access-revoked', true],
   ['composer', 'owner-deleted', true],
   ['composer', 'account-removed', true],
   ['composer', 'account-before-send', true],
@@ -142,7 +142,7 @@ test.each([
       );
       if (mode === 'cold' || mode === 'account-before-send') {
         await work;
-        expect(listModels).toHaveBeenCalledTimes(1);
+        expect(listModels).not.toHaveBeenCalled();
         expect(normalModelSelection).toHaveBeenCalledTimes(1);
         assertAccountReads(1, mode !== 'cold');
         expect(generate).not.toHaveBeenCalled();
@@ -150,10 +150,10 @@ test.each([
         return;
       }
       if (!warm) {
-        await reached('catalog.first.entered', f.catalog.first.entered);
+        await reached('accounts.first.entered', f.accounts.first.entered);
         expect(Boolean(session().preparingQuickChoice)).toBe(path === 'choice');
         expect(session().messages).toHaveLength(0);
-        f.elapse(120, f.catalog.first);
+        f.elapse(120, f.accounts.first);
       }
       await reached('retention.entered', f.retention.entered);
       expect(session().messages[0]?.deliveryPending).toBe(true);
@@ -167,11 +167,11 @@ test.each([
         mode !== 'pointer-changed'
       )
         change(mode);
-      expect(listModels).toHaveBeenCalledTimes(warm ? 1 : 2);
+      expect(listModels).not.toHaveBeenCalled();
       expect(normalModelSelection).toHaveBeenCalledTimes(warm ? 1 : 2);
       f.elapse(35, f.retention);
       if (mode !== 'account-removed' && mode !== 'owner-deleted') {
-        await reached('catalog.second.entered', f.catalog.second.entered);
+        await reached('accounts.second.entered', f.accounts.second.entered);
         expect(generate).not.toHaveBeenCalled();
         if (mode === 'credential-changed')
           releaseCredential = chatGPTCredentialMutation.begin();
@@ -182,21 +182,18 @@ test.each([
             lease.version,
           );
         }
-        f.elapse(120, f.catalog.second);
+        f.elapse(120, f.accounts.second);
       }
       if (mode !== 'ready') {
         await reached('settled', settle);
-        expect(listModels).toHaveBeenCalledTimes(
-          (mode === 'account-removed' || mode === 'owner-deleted' ? 2 : 3) -
-            Number(warm),
-        );
+        expect(listModels).not.toHaveBeenCalled();
         expect(listAccounts).toHaveBeenCalledTimes(
           (mode === 'owner-deleted' ? 2 : 3) - Number(warm),
         );
         expect(authorize).not.toHaveBeenCalled();
         expect(generate).not.toHaveBeenCalled();
         expect(read).toBe(false);
-        if (warm && mode === 'catalog-removed')
+        if (warm && mode === 'access-revoked')
           await assertNoColdResume(options.retention.activeLease(id));
         return;
       }
@@ -204,7 +201,7 @@ test.each([
       expect(generate).not.toHaveBeenCalled();
       f.elapse(50, f.history);
       await reached('authority.entered', f.authority.entered);
-      expect(listModels).toHaveBeenCalledTimes(warm ? 2 : 3); // startup plus send catalogs
+      expect(listModels).not.toHaveBeenCalled();
       assertAccountReads(warm ? 2 : 3, warm);
       expect(generate).not.toHaveBeenCalled();
       f.elapse(70, f.authority);
