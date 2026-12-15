@@ -1,4 +1,6 @@
 import type { RecordRepository } from '@orot/storage';
+import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
+import type { HealthKitAutoSyncDemand } from './autoSyncFeature';
 
 /** Stores only the time of the last completed full workout history replay.
  * It holds no health data and no permission state. */
@@ -52,4 +54,32 @@ export async function recordWorkoutHistoryReplay(
   } catch {
     // Keep the completed import; only the replay throttle falls back to "due".
   }
+}
+
+/** The parts of an in-flight sync run that decide a joining manual tap. */
+export interface ManualWorkoutReplayRun {
+  readonly scope: readonly HealthKitAutoSyncFeature[];
+  readonly reached: ReadonlySet<HealthKitAutoSyncFeature>;
+  readonly demand: HealthKitAutoSyncDemand;
+  /** Set once a pass of the run reached workouts with a replay request. */
+  readonly workoutReplayHandled?: boolean;
+}
+
+/** Folds a manual replay request into an active run. Returns true only when
+ * workouts were already read incrementally, so the window must be checked
+ * before a workouts-only follow-up pass may be queued. */
+export function foldManualWorkoutReplay(
+  run: ManualWorkoutReplayRun,
+  demand: HealthKitAutoSyncDemand,
+): boolean {
+  if (!demand.replayWorkoutsIfDue || demand.replayWorkouts) return false;
+  demand.replayWorkoutsIfDue = false;
+  // A pass of this run already replayed or decided the window for workouts.
+  if (run.workoutReplayHandled) return false;
+  if (run.scope.includes('workouts') && !run.reached.has('workouts')) {
+    // The not-yet-read workout turn decides the window for this tap too.
+    run.demand.replayWorkoutsIfDue = true;
+    return false;
+  }
+  return true;
 }

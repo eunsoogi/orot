@@ -1,73 +1,20 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import type { RecordRepository } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { configureHealthKitAutoSync } from '../autoSyncSettings';
-import {
-  saveHealthKitAutoSyncSelection,
-  type HealthKitAutoSyncFeature,
-} from '../autoSyncCheckpoint';
-import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { manualWorkoutHistoryReplayWindowMs } from '../workoutHistoryReplayWindow';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { page } from '../commonObservations/testSyncSupport';
 import { deferred } from '../unifiedImport/testSupport';
+import {
+  replayWindowClock as clock,
+  withWorkoutReplayRepository as withRepository,
+  workoutReads,
+  workoutReplays,
+} from '../testSupport/workoutReplayWindowFixture';
 import type {
   HealthKitNativeModule,
   HealthKitSampleChangesResult,
 } from '../types';
 
 type Request = Parameters<HealthKitNativeModule['querySampleChanges']>[0];
-
-/** A settable clock so a test can move past the manual replay window. */
-function clock(start = observedAt) {
-  let at = Date.parse(start);
-  return {
-    now: () => new Date(at).toISOString(),
-    advance: (ms: number) => {
-      at += ms;
-    },
-  };
-}
-
-/** Workout reads that restart from the beginning of the history. */
-const workoutReplays = (query: jest.Mock) =>
-  query.mock.calls.filter(
-    ([request]: [Request]) =>
-      request.feature === 'workouts' && request.cursor === null,
-  ).length;
-
-const workoutReads = (query: jest.Mock) =>
-  query.mock.calls.filter(
-    ([request]: [Request]) => request.feature === 'workouts',
-  ).length;
-
-async function withRepository(
-  selection: readonly HealthKitAutoSyncFeature[],
-  test: (repository: RecordRepository) => Promise<void>,
-) {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
-    const repository = createRecordRepository(f.database);
-    await saveHealthKitAutoSyncSelection(
-      repository,
-      selection,
-      () => observedAt,
-    );
-    await repository.transaction(async writer => {
-      for (const feature of ['heartRate', 'workouts'] as const) {
-        await writer.putSyncCheckpoint({
-          key: healthKitSampleChangesCheckpointKey(feature, feature),
-          value: `${feature}-anchor`,
-          updatedAt: observedAt,
-        });
-      }
-    });
-    await test(repository);
-  } finally {
-    f.close();
-  }
-}
 
 const reviewedWorkouts = jest.fn(async () => ({
   availability: 'available' as const,
