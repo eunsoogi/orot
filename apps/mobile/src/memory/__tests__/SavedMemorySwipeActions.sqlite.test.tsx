@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/hiddenSymbols';
 import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockEvidenceDeletion';
 import { createManualHistoryRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
@@ -21,14 +22,6 @@ import { SqlCipherRagEmbeddingStorage } from '../../storage/ragEmbeddingStorage'
 import { appColors } from '../../layout/appColors';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { unifySavedMemories } from '../unifiedSavedMemories';
-
-jest.mock('../../storage/ragEmbeddingStorage', () => ({
-  SqlCipherRagEmbeddingStorage: {
-    forCallerTransaction: jest
-      .fn()
-      .mockResolvedValue({ deleteEvidence: jest.fn() }),
-  },
-}));
 
 test.each([
   'cancel',

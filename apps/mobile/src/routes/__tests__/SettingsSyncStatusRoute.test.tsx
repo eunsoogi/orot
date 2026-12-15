@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
+import '../testSupport/mockStackedColumns';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
@@ -13,21 +13,6 @@ jest.mock('../../navigation/useNavigationContentInset', () => ({
   >('../../navigation/useNavigationContentInset'),
   useNavigationContentInset: () => [],
 }));
-jest.mock('../../layout/AdaptiveColumns', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    AdaptiveColumns: ({
-      primary,
-      secondary,
-      testID,
-    }: {
-      readonly primary: ReactNode;
-      readonly secondary?: ReactNode;
-      readonly testID: string;
-    }) => React.createElement(View, { testID }, primary, secondary),
-  };
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
