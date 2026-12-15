@@ -1,5 +1,4 @@
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
-import { productionSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import { runWithConversationPhotos } from '../../healthEvidence/conversationPhotoAnalysis';
 import type { PhotoPresentation } from '../../healthEvidence/conversationImageObservations';
 import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
@@ -28,6 +27,10 @@ async function readDailyMeals(
   signal: AbortSignal,
 ) {
   try {
+    // Loaded on use, like the database: the Settings consent reader pulls
+    // native stores that the report's module graph must not need at import.
+    const { productionSettingsConsentReadServices } =
+      require('../../agent/execution/SettingsConsentReadServices') as typeof import('../../agent/execution/SettingsConsentReadServices');
     const reader = await prepareMealRecordReader({
       selected,
       scope: dailyReportBaseScope(calendar),

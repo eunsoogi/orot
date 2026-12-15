@@ -5,7 +5,6 @@ import { stableJson } from './evidenceUtils';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
 import { generateDailyReportWithCalendar } from './dailyReportGenerationRun';
 import type { DailyReportSupplement } from './dailyReportSupplement';
-import { runDailyReportWithSupplement } from './dailyReportSupplementRun';
 import type {
   DailyReportRunInput,
   DailyReportServiceRequest,
@@ -112,6 +111,10 @@ export async function generateDailyReport(
     if (request.scope.sourceIds || request.signal.aborted) return await run();
     const selected = await selectOnce();
     if (selected.status !== 'ready') return await run();
+    // Loaded on use: the image route reads Settings consent stores that the
+    // report's module graph does not need until a new report runs.
+    const { runDailyReportWithSupplement } =
+      require('./dailyReportSupplementRun') as typeof import('./dailyReportSupplementRun');
     return await runDailyReportWithSupplement({
       selected,
       day: calendar.context,

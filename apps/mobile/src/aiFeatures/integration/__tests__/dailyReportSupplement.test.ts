@@ -1,3 +1,4 @@
+import type { DailyReportOutput } from '@orot/domain';
 import { createDailyReportContext } from '../../../healthEvidence/healthContext/dailyReportContext';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { parseDailyReportLineage } from '../../../storage/dailyReportLineage';
@@ -86,7 +87,9 @@ test('a saved context admits the evidence, cites it and keeps it out of the loca
     },
     { providerId: 'synthetic-local', modelId: 'synthetic-model' },
   );
-  const supportedContext = withDailyReportSupplement([], supplement);
+  const supportedContext = withDailyReportSupplement<
+    DailyReportOutput['supportedContext'][number]
+  >([], supplement);
   expect(supportedContext.map(c => c.section)).toEqual([
     'history',
     'history',

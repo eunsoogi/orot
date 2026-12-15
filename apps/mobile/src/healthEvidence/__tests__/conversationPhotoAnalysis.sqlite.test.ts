@@ -97,7 +97,8 @@ test('only the missing, invalid and unverified portion counts, never a used, unr
     expect(view.omission).toContain('파일을 찾을 수 없음');
     expect(view.omission).toContain('필요한 내용을 확인할 수 없음');
     expect(view.omission).not.toContain('\n');
-    expect(JSON.stringify(f.generate.mock.calls)).not.toMatch(
+    // The model input is the observations; the dated sources stay app-side.
+    expect(JSON.stringify(f.generate.mock.calls.map(([o]) => o))).not.toMatch(
       /첨부|2026|파일|private|photo-reply/,
     );
   } finally {

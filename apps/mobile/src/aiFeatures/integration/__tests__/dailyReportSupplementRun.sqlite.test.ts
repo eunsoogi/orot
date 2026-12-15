@@ -35,9 +35,14 @@ async function daily(f: Fixture) {
   expect(run).toHaveBeenCalledTimes(1);
   return supplement;
 }
+// One image travels as jpegBase64, an ordered group as jpegBase64s.
 const sentImages = (f: Fixture) =>
   f.photo.startPhotoResponse.mock.calls.map(([, , { directPhoto }]) =>
-    'jpegBase64s' in directPhoto ? directPhoto.jpegBase64s.map(decoded) : [],
+    'jpegBase64s' in directPhoto
+      ? directPhoto.jpegBase64s.map(decoded)
+      : 'jpegBase64' in directPhoto
+        ? [decoded(directPhoto.jpegBase64)]
+        : [],
   );
 
 test.each([
@@ -108,16 +113,15 @@ test('a missing file and the image budget only omit their own photos', async () 
   const f = await openPhotoAnalysis();
   try {
     await f.approve();
-    const many = Array.from(
-      { length: dailyReportPhotoBudget.images + 1 },
-      () => firstJPEG,
-    );
-    await f.add('1', many);
-    await f.add('2', undefined, 2);
+    // A reply holds at most three photos: 3 + 3 fill the budget of 6.
+    const three = [firstJPEG, secondJPEG, firstJPEG];
+    await f.add('1', three);
+    await f.add('2', three);
+    await f.add('3', [secondJPEG]);
+    await f.add('4', undefined, 2);
     const supplement = await daily(f);
-    expect(sentImages(f)).toEqual([
-      many.slice(0, dailyReportPhotoBudget.images).map(decoded),
-    ]);
+    expect(dailyReportPhotoBudget.images).toBe(6);
+    expect(sentImages(f)).toEqual([three.map(decoded), three.map(decoded)]);
     expect(supplement?.facts).toHaveLength(dailyReportPhotoBudget.images);
     expect(supplement?.notices).toHaveLength(1);
     expect(supplement?.notices[0]?.text).toMatch(/^사진 3장/);
