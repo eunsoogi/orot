@@ -1,3 +1,7 @@
+import {
+  overviewMetricTool,
+  selectedStepReader,
+} from '../testSupport/overviewMetricTool';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -7,10 +11,7 @@ import { installOverviewMetricBridges } from '../testSupport/overviewMetricBridg
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
-import { readSelectedOverviewStepEvidence } from '../../../routes/overview/selectedOverviewStepEvidence';
-import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
-import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../testSupport/featureServiceFixtures';
 
@@ -52,20 +53,7 @@ test('the live ordinary registry reads and restores one exact Body Mass reading 
         ingestedAt: earlier,
         value: { ...record.value, amount: 65 },
       });
-      const read = jest.fn(
-        async (
-          asOf: Date,
-          signal: AbortSignal,
-          publish: (
-            value: Awaited<ReturnType<typeof readSelectedOverviewStepEvidence>>,
-          ) => void,
-        ) => {
-          await database.transaction(async tx => {
-            publish(await readSelectedOverviewStepEvidence(tx, asOf, signal));
-          });
-          return 'published' as const;
-        },
-      );
+      const read = selectedStepReader(database);
       const compare = jest.fn(
         async (
           asOf: Date,
@@ -90,18 +78,7 @@ test('the live ordinary registry reads and restores one exact Body Mass reading 
           compare,
         ),
       };
-      const registry = new LocalEvidenceReferenceRegistry();
-      const signal = new AbortController().signal;
-      const ownership = { operationRunId: 'steps', signal };
-      const tool = (live: boolean) =>
-        createConversationToolBundle({
-          data,
-          registry,
-          observer: { inputOrigin: 'composer' },
-          researchInputs: createResearchInputTracker(registry),
-          publicSearchSucceeded: false,
-          ...(live ? { preparationOwner: ownership } : {}),
-        }).tools.find(selected => selected.id === 'local-personal-records')!;
+      const { registry, signal, tool } = overviewMetricTool(data);
       const input = {
         query: 'exact configured Body Mass headline',
         view: 'overview_body_mass',
