@@ -66,7 +66,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('only exact visible saved photo owners issue native views and Back retains the scroller without reproof', async () => {
+test('only exact visible saved originals issue native views and Back retains the scroller without reproof', async () => {
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
@@ -136,40 +136,47 @@ test('only exact visible saved photo owners issue native views and Back retains 
     await measureScroll();
     const host = (id: string) =>
       screen.queryByTestId('synthetic-preview-' + id);
+    const admitted = (id: string) =>
+      jest
+        .mocked(MedicalDocumentThumbnailHost)
+        .mock.calls.slice()
+        .reverse()
+        .find(([props]) => props.sourceId === id)?.[0];
     await waitFor(() => expect(host(photoId)).toBeVisible());
     expect(host(fartherPhoto)).toBeNull();
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       sourceId: photoId,
       expectedContentHash: old.contentHash,
       ownerRevision: expect.any(Number),
     });
-    const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
-      .lastCall?.[0].ownerRevision;
+    const pdfId = '55000000-0000-4000-8000-000000000004';
+    expect(host(pdfId)).toBeVisible();
+    expect(admitted(pdfId)).toMatchObject({
+      sourceId: pdfId,
+      expectedContentHash: 'sha256:' + '4'.repeat(64),
+      ownerRevision: expect.any(Number),
+    });
+    const firstRevision = admitted(photoId)?.ownerRevision;
     const firstHost = host(photoId);
     await act(() => app.move('inactive'));
     await act(() => app.move('background'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       ownerRevision: firstRevision,
       allowRead: false,
     });
     unlocked = null;
     await act(() => app.move('active'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({ ownerRevision: firstRevision, allowRead: true });
+    expect(admitted(photoId)).toMatchObject({
+      ownerRevision: firstRevision,
+      allowRead: true,
+    });
     await act(() => app.move('inactive'));
     unlocked = true;
     await act(() => app.move('active'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       ownerRevision: firstRevision,
       allowRead: true,
     });
@@ -200,8 +207,7 @@ test('only exact visible saved photo owners issue native views and Back retains 
     await act(() => gate.release());
     await waitFor(() => expect(host(fartherPhoto)).toBeVisible());
     expect(host(photoId)).toBeNull();
-    const renewed = jest.mocked(MedicalDocumentThumbnailHost).mock
-      .lastCall?.[0];
+    const renewed = admitted(fartherPhoto);
     expect(renewed?.ownerRevision).toBe(firstRevision);
     expect(renewed).not.toHaveProperty('protectionGeneration');
     unlocked = false;

@@ -12,6 +12,7 @@ import type { SavedMedicalDocument } from './medicalDocumentImportService';
 import { setMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import { MedicalDocumentExamDateControl } from './MedicalDocumentExamDateControl';
+import { MedicalDocumentOriginalFile } from './MedicalDocumentOriginalFile';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 import { appSpacing } from '../layout/appSpacing';
@@ -22,6 +23,9 @@ interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
   readonly onBack: () => void;
   readonly originalCurrent?: () => boolean;
+  readonly subscribeOriginalOwner?: (
+    listener: (withdraw?: boolean) => void,
+  ) => () => void;
   readonly onDeleted?: () => void;
   readonly onDeletionCommitted?: () => void;
   readonly onDeletionBusyChange?: (busy: boolean) => void;
@@ -33,6 +37,7 @@ interface MedicalDocumentSourceViewProps {
 export function MedicalDocumentSourceView({
   document,
   originalCurrent,
+  subscribeOriginalOwner,
   onBack,
   onDeleted,
   onDeletionCommitted,
@@ -101,6 +106,12 @@ export function MedicalDocumentSourceView({
               expectedContentHash={document.contentHash ?? null}
               sourceId={document.id}
             />
+          ) : originalCurrent ? (
+            <MedicalDocumentOriginalFile
+              document={document}
+              currentOwner={originalCurrent}
+              subscribeOwner={subscribeOriginalOwner}
+            />
           ) : null}
           <View
             style={[styles.panel, styles.evidenceContent]}
@@ -123,7 +134,6 @@ export function MedicalDocumentSourceView({
   );
 }
 
-/** Renders only persisted extracted text and its locator, without implying original-file access. */
 function EvidenceExcerpt({
   span,
   index,
@@ -180,14 +190,12 @@ function locatorText(span: EvidenceSpan): string {
   }
   return t('medicalDocument.source.noLocator');
 }
-
 const styles = StyleSheet.create({
   panel: {
     minWidth: 0,
     minHeight: 0,
     backgroundColor: appColors.background,
   },
-  // The document title starts at the shared Settings page gutter.
   summaryContent: {
     flexGrow: 1,
     gap: appSpacing.lg,
