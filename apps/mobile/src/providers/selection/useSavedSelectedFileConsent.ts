@@ -24,9 +24,16 @@ export function useSavedSelectedFileConsent(store: ProviderSelectionStore) {
 
   useEffect(() => () => pending.current?.abort(), [services, store]);
 
-  function choose(option?: ProviderSelectionOption, sameTarget = false) {
+  // A switch edit owns the draft even when it returns to the initial off value.
+  // Storage reads can finish after cancellation, so retire their owner too.
+  function change(checked: boolean) {
     pending.current?.abort();
-    setEnabled(false);
+    pending.current = undefined;
+    setEnabled(checked);
+  }
+
+  function choose(option?: ProviderSelectionOption, sameTarget = false) {
+    change(false);
     if (!option || !sameTarget || !canDiscloseSelectedFile(option)) return;
     const recipient = settingsConsentRecipient(option.provider.id);
     if (!recipient || !services.resolveTarget || !canReuseConsent()) return;
@@ -72,7 +79,9 @@ export function useSavedSelectedFileConsent(store: ProviderSelectionStore) {
           return;
         setEnabled(grant.permissions.some(isExactSelectedFilePermission));
       } catch {
-        // Fail closed to unchecked when saved consent cannot be read.
+        // An unreadable grant must not overwrite a later manual choice.
+      } finally {
+        if (pending.current === controller) pending.current = undefined;
       }
     })();
   }
@@ -80,6 +89,6 @@ export function useSavedSelectedFileConsent(store: ProviderSelectionStore) {
   return {
     choose,
     enabled,
-    setEnabled,
+    setEnabled: change,
   };
 }
