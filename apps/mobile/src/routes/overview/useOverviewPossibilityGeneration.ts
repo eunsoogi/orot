@@ -126,14 +126,35 @@ export function useOverviewPossibilityGeneration({
             });
         }
       : undefined;
+  const exactRetryId =
+    admitted &&
+    !generation.busy &&
+    session?.unsavedCount === 1 &&
+    !session.busy &&
+    !session.restoring &&
+    !session.quarantined
+      ? session.unsavedOverviewPossibilityTurnId
+      : undefined;
+  const retryInitial =
+    exactRetryId && session && ownership
+      ? () => {
+          const owns = () => ownership.isCurrent() && current();
+          if (owns())
+            store
+              .retrySave(session.id, { turnId: exactRetryId, current: owns })
+              .catch(() => {});
+        }
+      : undefined;
   const canCreate = Boolean(
     !surfaceAvailable &&
+    !exactRetryId &&
     !generation.busy &&
     admitted &&
     send &&
     lease &&
     session &&
     !session.dailyReport &&
+    !session.retryingSave &&
     canSelectConversationChoice(store, session, keepDrafts),
   );
   const create = () => {
@@ -161,7 +182,7 @@ export function useOverviewPossibilityGeneration({
     canCreate,
     create,
     busy: generation.busy,
-    retryRollback,
+    retryRollback: retryRollback ?? retryInitial,
     blocked,
     recover: surfaceAvailable
       ? undefined

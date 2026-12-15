@@ -14,21 +14,26 @@ export function createConversationRetrySave(input: {
   restoration: ReturnType<typeof createConversationSessionRestoreState>;
   options: ConversationSessionOptions;
 }) {
-  return async (id: number) => {
+  return async (
+    id: number,
+    expected?: { turnId: string; current(): boolean },
+  ) => {
     const before = input.find(id);
     if (
       input.disposed() ||
       !before ||
       before.busy ||
       before.restoring ||
-      before.quarantined
+      before.quarantined ||
+      (expected && !expected.current())
     )
       return;
-    await input.requests.retrySave(id);
+    await input.requests.retrySave(id, expected);
     const after = input.find(id);
     const durableId = input.options.retention?.activeIdentity(id);
     if (
       !input.disposed() &&
+      (!expected || expected.current()) &&
       after &&
       !after.quarantined &&
       after.restoreAfterRetry &&
