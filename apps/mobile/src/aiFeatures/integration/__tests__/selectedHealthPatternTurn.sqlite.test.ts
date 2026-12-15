@@ -145,13 +145,19 @@ test.each([2, 4, 8])(
       ).toBe(true);
       expect(read).not.toHaveBeenCalled();
       const settled = jest.fn();
-      const operation = sendSelectedHealthPatternChoice(sessions, id, {
-        service,
-        question,
-        isCurrent,
-        present: () => 'Synthetic verified pattern result.',
-        settled,
-      });
+      const route = new AbortController();
+      const operation = sendSelectedHealthPatternChoice(
+        sessions,
+        id,
+        {
+          service,
+          question,
+          isCurrent,
+          present: () => 'Synthetic verified pattern result.',
+          settled,
+        },
+        route.signal,
+      );
       expect(operation).toBeDefined();
       await operation;
       expect(read).toHaveBeenCalledTimes(1);
