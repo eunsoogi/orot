@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { VoiceSettingsDockFixture } from '../testSupport/VoiceSettingsDockFixture';
@@ -18,10 +19,6 @@ jest.mock('../voiceSettingsStore', () => ({
     subscribe: jest.fn(() => () => {}),
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const livePreferences = {
   ready: true,

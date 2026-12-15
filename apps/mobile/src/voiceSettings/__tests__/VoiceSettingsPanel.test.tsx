@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 import * as voiceConsentView from '../testSupport/voiceSettingsAlerts';
 import { waitForRefreshEnabled } from '../testSupport/voiceSettingsViewFixture';
@@ -32,10 +33,6 @@ jest.mock('../voiceSettingsStore', () => ({
     subscribe: jest.fn(() => () => {}),
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../voiceRuntimeCapability', () => ({
   hasLiveVoiceRuntime: jest.fn(() => false),
   hasLiveResponsesRuntime: () => true,

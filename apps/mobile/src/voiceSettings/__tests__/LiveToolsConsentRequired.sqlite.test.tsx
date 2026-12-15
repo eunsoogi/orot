@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,10 +21,6 @@ import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 // RNTL has no iOS Pressable handle. Keep the real control and substitute
 // that native handle only, by the rendered button's test ID.
 jest.mock('../../layout/AppButton', () => {

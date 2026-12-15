@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -21,10 +22,6 @@ import { voiceSettingsStore } from '../voiceSettingsStore';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));

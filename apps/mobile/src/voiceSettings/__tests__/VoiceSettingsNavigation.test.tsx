@@ -1,4 +1,5 @@
 // View persistence boundary; actual settings grant activation is covered with SQLite service tests.
+import '../../../test-support/mocks/safeArea';
 jest.mock('../../agent/execution/saveModelSettingsConsent', () => ({
   saveModelSettingsConsent: async (input: {
     store: { save(value: unknown): Promise<void> };
@@ -26,10 +27,6 @@ jest.mock('../voiceSettingsStore', () => ({
     subscribe: jest.fn(() => () => {}),
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../voiceRuntimeCapability', () => ({
   hasLiveVoiceRuntime: () => true,
   hasLiveResponsesRuntime: () => true,

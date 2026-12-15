@@ -1,16 +1,10 @@
+import '../../../test-support/mocks/typedDeviceKeychain';
 import {
   getGenericPassword,
   setGenericPassword,
   STORAGE_TYPE,
 } from 'react-native-keychain';
 import { createVoiceSettingsStore } from '../createVoiceSettingsStore';
-
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 
 const service = 'synthetic-voice-settings';
 const reopen = () =>

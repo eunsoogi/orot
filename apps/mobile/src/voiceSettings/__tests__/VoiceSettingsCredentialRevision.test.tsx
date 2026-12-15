@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -40,10 +41,6 @@ jest.mock('../../voiceConversation/createRealtimeSettingsPermission', () => ({
     stop: () => {},
   })),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const row = (model: LiveResponsesBackend) =>
   screen.getByTestId(`voice-tool-model-${model}`);
