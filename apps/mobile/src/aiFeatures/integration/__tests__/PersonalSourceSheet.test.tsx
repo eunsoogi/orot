@@ -143,20 +143,15 @@ test.each([320, 852])(
       allowSwipeDismissal: true,
     });
     expect(screen.queryByText(navigationText.close.label)).toBeNull();
-    const grabber = screen.getByRole('button', {
+    const close = screen.getByRole('button', {
       name: navigationText.close.accessibilityLabel,
     });
-    expect(grabber).toHaveStyle({
-      alignSelf: 'center',
-      width: 44,
-      height: 44,
-    });
     expect(
-      screen.getByTestId('conversation-personal-source-grabber'),
-    ).toHaveStyle({
-      width: 36,
-      height: 5,
-    });
+      screen.getByTestId('conversation-personal-source-close-surface'),
+    ).toHaveProp('layoutMode', 'bottom');
+    expect(
+      screen.queryByTestId('conversation-personal-source-grabber'),
+    ).toBeNull();
     expect(screen.getByTestId('ai-feature-source-loading')).toBeVisible();
     expect(screen.queryByText('Synthetic selected source')).toBeNull();
     expect(mockServices.readSource).not.toHaveBeenCalled();
@@ -185,7 +180,7 @@ test.each([320, 852])(
     expect(mockResolve).not.toHaveBeenCalled();
     expect(screen.queryByText('private-opaque-id')).toBeNull();
     expect(screen.queryByTestId('ai-feature-source-selection')).toBeNull();
-    await fireEvent.press(grabber);
+    await fireEvent.press(close);
     expect(screen.queryByTestId(sheetId)).toBeNull();
     expect(f.signal.aborted).toBe(true);
     expect(chip()).toBeVisible();
