@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { t } from '../../i18n';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
@@ -11,9 +11,9 @@ test.each(['same-owner', 'revoked', 'replaced'] as const)(
   'rereads a pre-cohort superseded epoch only on the same owner: %s',
   async outcome => {
     const lane = await setup();
-    const original = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
 
     const databaseCurrent = jest.mocked(isCurrentLocalAgentMemoryDatabase);
     const witness = databaseCurrent.getMockImplementation();
@@ -87,7 +87,7 @@ test.each(['same-owner', 'revoked', 'replaced'] as const)(
       release();
       await writer;
       await ui.unmount();
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
       lane.close();
     }
   },

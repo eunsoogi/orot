@@ -1,8 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -22,6 +22,8 @@ import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { one, resultFor } from './testSupport/overviewWorkoutCardHarness';
 
+const setHealthKit = mockNativeModulePerTest('HealthKitModule');
+
 const display = 'overview-workout-heart-rate-result';
 
 test('a concurrent warm parent projection preserves the first valid native workout response', async () => {
@@ -33,7 +35,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
       new Date(),
       new AbortController().signal,
     );
-  const old = NativeModules.HealthKitModule;
+
   let enter!: () => void;
   let release!: () => void;
   const entered = new Promise<void>(resolve => {
@@ -72,10 +74,10 @@ test('a concurrent warm parent projection preserves the first valid native worko
     jest
       .mocked(conversationExecutionNative)
       .mockReturnValue(recentTestExecution);
-    NativeModules.HealthKitModule = {
+    setHealthKit({
       queryWorkoutPeriodHeartRate: native,
       cancelWorkoutPeriodHeartRate: jest.fn(),
-    };
+    });
     await readParent();
     ui = await render(<OverviewWorkoutHeartRateCard active width={302} />);
     await entered;
@@ -97,7 +99,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
   } finally {
     release();
     await ui?.unmount();
-    NativeModules.HealthKitModule = old;
+    setHealthKit.restore();
     await f.close();
   }
 });

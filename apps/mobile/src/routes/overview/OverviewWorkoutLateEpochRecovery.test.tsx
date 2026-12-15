@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
@@ -23,7 +23,7 @@ test.each([
   'superseded post-native epoch rereads fresh native only on the same owner: %s',
   async mode => {
     const lane = await setup();
-    const originalSink = NativeModules.OrotProviderDiagnostics;
+
     const databaseCurrent = jest.mocked(isCurrentLocalAgentMemoryDatabase);
     const witness = databaseCurrent.getMockImplementation();
     if (!witness) throw new Error('Missing synthetic database owner.');
@@ -81,7 +81,7 @@ test.each([
         if (mode === 'inactive') lane.transition('inactive');
       },
     );
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => ({
       ...resultFor(request),
       mean: 145,
@@ -162,7 +162,7 @@ test.each([
       release();
       await Promise.all(pending);
       await ui.unmount();
-      NativeModules.OrotProviderDiagnostics = originalSink;
+      restoreDiagnostics();
       lane.close();
     }
   },

@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedLocalStorage';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
@@ -46,9 +47,9 @@ test.each([
   );
   jest.mocked(openLocalStorage).mockResolvedValue(repository);
   const old = AppState.currentState;
-  const oldDiagnostics = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   AppState.currentState = 'active';
   const now = new Date().toISOString();
   const features = [
@@ -220,7 +221,7 @@ test.each([
     await view.unmount();
     globalThis.setTimeout = stockSetTimeout;
     AppState.currentState = old;
-    NativeModules.OrotProviderDiagnostics = oldDiagnostics;
+    restoreDiagnostics();
     await lane.close();
   }
 });

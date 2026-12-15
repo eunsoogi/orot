@@ -1,5 +1,6 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
@@ -47,11 +48,14 @@ test.each([false, true])(
   'first valid focused text-layout is bounded, never inferred from available data (opt-in %s)',
   async enabled => {
     const beforePhase = AppState.currentState;
-    const previous = NativeModules.OrotProviderDiagnostics;
+
     AppState.currentState = 'active';
     mockFocused = true;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled, report };
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      enabled,
+      report,
+    });
     const emitted = () =>
       report.mock.calls.filter(([kind]) => kind === feature);
     const initial = await render(panel(false));
@@ -108,7 +112,7 @@ test.each([false, true])(
     } finally {
       await initial.unmount();
       AppState.currentState = beforePhase;
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
       mockFocused = true;
     }
   },

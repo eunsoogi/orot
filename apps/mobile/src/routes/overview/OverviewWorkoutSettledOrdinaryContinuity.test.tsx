@@ -2,7 +2,8 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/observableFocus';
 import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { AppState } from 'react-native';
 import { bindOverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -12,6 +13,8 @@ import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 function metric(
   name: 'heartRate' | 'sleep',
@@ -57,16 +60,15 @@ test.each([
     const pendingGeneration = new Promise<void>(resolve => {
       releaseGeneration = resolve;
     });
-    const previousNative = NativeModules.ConversationExecutionModule;
     const db = openSqliteTestDatabase(':memory:');
     const writer = guardedNativeDatabase(db.database);
     if (mode === 'proof-late')
-      NativeModules.ConversationExecutionModule = {
+      setExecution({
         encounterProtectedDataGeneration: async () => {
           await pendingGeneration;
           return '01010101-0101-0101-0101-010101010101';
         },
-      };
+      });
     const continuity = jest.fn(
       async () => mode === 'proof-current' || mode === 'protection-denied',
     );
@@ -155,7 +157,7 @@ test.each([
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
       releaseGeneration();
-      NativeModules.ConversationExecutionModule = previousNative;
+      setExecution.restore();
       db.close();
       await view.unmount();
       app.restore();

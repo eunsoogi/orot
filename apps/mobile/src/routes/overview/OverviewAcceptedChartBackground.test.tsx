@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/observableFocus';
 import '../../../test-support/mocks/overviewDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import {
   openLocalAgentMemoryDatabase,
@@ -81,13 +82,15 @@ test.each([
     const timezone = jest
       .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockImplementation(() => ({ ...resolved, timeZone }));
-    const originalBridge = NativeModules.ConversationExecutionModule;
+
     // A changed or missing native lock generation no longer takes part.
     let generation = '01010101-0101-0101-0101-010101010101';
-    NativeModules.ConversationExecutionModule =
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
       outcome === 'missing-native-proof'
         ? {}
-        : { encounterProtectedDataGeneration: async () => generation };
+        : { encounterProtectedDataGeneration: async () => generation },
+    );
     const owner = await openLocalAgentMemoryDatabase();
     // Writer-only continuity: the same owner with no write since the read.
     const acquire = () => {
@@ -202,7 +205,7 @@ test.each([
       releaseWorkout();
       await view.unmount();
       timezone.mockRestore();
-      NativeModules.ConversationExecutionModule = originalBridge;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       await lane.close();

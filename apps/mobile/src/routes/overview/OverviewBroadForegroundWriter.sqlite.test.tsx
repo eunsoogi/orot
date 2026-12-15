@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { useIsFocused } from '@react-navigation/native';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -66,16 +67,19 @@ test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
       preReleased = gate(),
       held = gate(),
       releaseWriter = gate();
-    const oldModule = NativeModules.ConversationExecutionModule;
+
     let available = true;
     const protection = jest.fn(async () => available);
-    NativeModules.ConversationExecutionModule = {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      protectedDataAvailable: protection,
-      encounterProtectedDataGeneration: async () =>
-        '00000000-0000-4000-8000-000000000001',
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        protectedDataAvailable: protection,
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-4000-8000-000000000001',
+      },
+    );
     jest.mocked(useIsFocused).mockReturnValue(true);
     jest.mocked(conversationExecutionNative).mockReturnValue({
       currentPhase: () =>
@@ -223,7 +227,7 @@ test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
       await Promise.allSettled([writing]);
       appState.mockRestore();
       AppState.currentState = before;
-      NativeModules.ConversationExecutionModule = oldModule;
+      restoreExecution();
       await f.close();
     }
   },

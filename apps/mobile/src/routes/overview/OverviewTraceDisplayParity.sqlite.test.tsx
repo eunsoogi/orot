@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import {
@@ -8,12 +9,11 @@ import {
   renderOverviewVisitCard,
 } from './testSupport/overviewTraceScene';
 
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {
-  NativeModules.OrotProviderDiagnostics = sink;
-});
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics(sink);
 });
 
 /** #3150 (QA): diagnostics never change what a card reads or when it shows.

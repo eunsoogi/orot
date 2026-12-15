@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -49,10 +50,13 @@ test.each(['live', 'reopened'] as const)(
     AppState.currentState = 'active';
     const protection = installProtection(true);
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
-      ...previousNative,
-      encounterProtectedDataGeneration: async () => generation,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        ...previousNative,
+        encounterProtectedDataGeneration: async () => generation,
+      },
+    );
     let dispose: (() => void) | undefined;
     let unmount: (() => Promise<void>) | undefined;
     try {
@@ -236,7 +240,7 @@ test.each(['live', 'reopened'] as const)(
       await unmount?.();
       dispose?.();
       jest.restoreAllMocks();
-      NativeModules.ConversationExecutionModule = previousNative;
+      restoreExecution();
       AppState.currentState = previousPhase;
       f.close();
       rmSync(directory, { recursive: true, force: true });

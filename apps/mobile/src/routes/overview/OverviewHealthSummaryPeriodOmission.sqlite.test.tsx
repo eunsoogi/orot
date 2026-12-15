@@ -6,9 +6,10 @@
 // unchanged. Deterministic synthetic model responses; synthetic data only.
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
@@ -114,10 +115,13 @@ test.each(['live widget', 're-read', 'startup preview'] as const)(
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
-    const native = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-    };
+
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     installProtection(true);
     const f = await overviewHealthSummaryDocumentFixture({
@@ -220,7 +224,7 @@ test.each(['live widget', 're-read', 'startup preview'] as const)(
       controller.abort();
       store.dispose();
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       f.close();

@@ -1,19 +1,18 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
 test.each(['published', 'bad-timestamps', 'cancelled', 'opted-out'] as const)(
   'exposes only fixed opt-in markers for the mounted %s path',
   async scenario => {
-    const previous = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = {
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
       enabled: scenario !== 'opted-out',
       report,
-    };
+    });
     const lane = await setup();
     let release!: (value: ReturnType<typeof resultFor>) => void;
     lane.queryWorkoutPeriodHeartRate.mockReturnValueOnce(
@@ -102,7 +101,7 @@ test.each(['published', 'bad-timestamps', 'cancelled', 'opted-out'] as const)(
       }
     } finally {
       await ui.unmount();
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
       lane.close();
     }
   },
