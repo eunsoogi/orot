@@ -118,19 +118,21 @@ test.each([
   },
 );
 
-test('explains unavailable photos while keeping reference sources usable', async () => {
+test.each(['녹음', '파일'])('keeps %s without photos', async name => {
   jest.clearAllMocks();
   jest.mocked(ports.hasPicker).mockReturnValue(false);
   const editorSpy = jest.spyOn(editorModule, 'ConversationComposerInput');
   const focus = jest.fn();
   const recordings = jest.fn();
   const materials = jest.fn();
+  const files = jest.fn();
+  const actions = { files, recordings, materials };
   const f = await directPhotoComposerFixture();
   const id = f.session().id;
   try {
     f.store.setDraft(id, '유지할 초안');
     await render(
-      <ConversationReferenceActions.Provider value={{ recordings, materials }}>
+      <ConversationReferenceActions.Provider value={actions}>
         <AttachmentChooserEnabled.Provider value>
           {f.view}
         </AttachmentChooserEnabled.Provider>
@@ -155,11 +157,13 @@ test('explains unavailable photos while keeping reference sources usable', async
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: '녹음' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '생성된 자료' })).toBeEnabled();
-    await fireEvent.press(screen.getByRole('button', { name: '녹음' }));
+    await fireEvent.press(screen.getByRole('button', { name }));
+    expect(files).not.toHaveBeenCalled();
     await act(async () => {
       await sheet.props.onDismiss();
     });
-    expect(recordings).toHaveBeenCalledTimes(1);
+    expect(recordings).toHaveBeenCalledTimes(name === '녹음' ? 1 : 0);
+    expect(files).toHaveBeenCalledTimes(name === '파일' ? 1 : 0);
     expect(materials).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
     expect(f.session().draft).toBe('유지할 초안');
@@ -170,18 +174,21 @@ test('explains unavailable photos while keeping reference sources usable', async
   }
 });
 
-test('restores focus if a chosen reference source becomes unavailable before dismiss', async () => {
+test.each(['녹음', '파일'])('refocuses if %s disappears', async name => {
   jest.clearAllMocks();
   const editorSpy = jest.spyOn(editorModule, 'ConversationComposerInput');
   const focus = jest.fn();
   const recordings = jest.fn();
   const materials = jest.fn();
+  const files = jest.fn();
+  const actions = { files, recordings, materials };
+  const remaining = name === '파일' ? { recordings, materials } : null;
   const f = await directPhotoComposerFixture();
   const id = f.session().id;
   try {
     f.store.setDraft(id, '포커스 복구 초안');
     const view = await render(
-      <ConversationReferenceActions.Provider value={{ recordings, materials }}>
+      <ConversationReferenceActions.Provider value={actions}>
         <AttachmentChooserEnabled.Provider value>
           {f.view}
         </AttachmentChooserEnabled.Provider>
@@ -198,9 +205,9 @@ test('restores focus if a chosen reference source becomes unavailable before dis
     );
     const sheet = await screen.findByTestId('conversation-attachment-sheet');
     const dismiss = sheet.props.onDismiss;
-    await fireEvent.press(screen.getByRole('button', { name: '녹음' }));
+    await fireEvent.press(screen.getByRole('button', { name }));
     await view.rerender(
-      <ConversationReferenceActions.Provider value={null}>
+      <ConversationReferenceActions.Provider value={remaining}>
         <AttachmentChooserEnabled.Provider value>
           {f.view}
         </AttachmentChooserEnabled.Provider>
@@ -211,6 +218,7 @@ test('restores focus if a chosen reference source becomes unavailable before dis
     });
     expect(recordings).not.toHaveBeenCalled();
     expect(materials).not.toHaveBeenCalled();
+    expect(files).not.toHaveBeenCalled();
     expect(focus).toHaveBeenCalledTimes(1);
     expect(f.session().draft).toBe('포커스 복구 초안');
   } finally {

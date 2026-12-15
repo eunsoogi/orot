@@ -4,6 +4,10 @@ import {
   type DirectPhotoOption,
 } from './directPhotoConsentScope';
 import {
+  canDiscloseSelectedFile,
+  type SelectedFileOption,
+} from './selectedFileConsentScope';
+import {
   liveVoiceModelId,
   liveVoiceProviderId,
   liveVoiceRecipient,
@@ -35,6 +39,7 @@ export async function saveModelSettingsConsent(input: {
   slot: SettingsConsentSlot;
   search?: SettingsSearchChoices;
   reviewedPhotoOption?: DirectPhotoOption;
+  reviewedSelectedFileOption?: SelectedFileOption;
   selection: ProviderSelection;
   recipient: string;
   remote: boolean;
@@ -69,6 +74,15 @@ export async function saveModelSettingsConsent(input: {
     photo.modelId === input.selection.modelId &&
     input.recipient === settingsConsentRecipient(input.selection.providerId) &&
     canDiscloseDirectPhoto(photo);
+  const selectedFile = input.reviewedSelectedFileOption;
+  const selectedFileApproved =
+    input.slot === 'conversation' &&
+    input.remote &&
+    selectedFile !== undefined &&
+    selectedFile.provider.id === input.selection.providerId &&
+    selectedFile.modelId === input.selection.modelId &&
+    input.recipient === settingsConsentRecipient(input.selection.providerId) &&
+    canDiscloseSelectedFile(selectedFile);
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
   if (input.signal.aborted || !input.isCurrent())
@@ -127,6 +141,7 @@ export async function saveModelSettingsConsent(input: {
         slot,
         input.selection.providerId,
         photoApproved,
+        selectedFileApproved,
       ),
     }),
     additionalGrants: generation =>

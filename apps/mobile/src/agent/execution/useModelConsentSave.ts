@@ -31,6 +31,7 @@ export function useModelConsentSave(
     search?: SettingsSearchChoices,
     isCurrentDraft: () => boolean = () => true,
     reviewedPhoto?: true,
+    reviewedSelectedFile?: true,
     scopedStore = store,
   ) => {
     if (!mounted.current || pending.current || !isCurrentDraft())
@@ -46,6 +47,7 @@ export function useModelConsentSave(
         slot,
         search,
         ...(reviewedPhoto ? { reviewedPhotoOption: option } : {}),
+        ...(reviewedSelectedFile ? { reviewedSelectedFileOption: option } : {}),
         store: scopedStore,
         remote,
         recipient: recipient ?? '',

@@ -173,3 +173,24 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
+
+# Shipping Conversation file validation, local scoped read, and draft isolation.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/scripts/tests/ConversationFileValidationHostRegression.swift" \
+  -o "$orot_host_root/conversation-file-validation"
+"$orot_host_root/conversation-file-validation"
+
+# Shipping ConversationFilePicker delegate lifecycle with real UIKit through Mac Catalyst.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
+  "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
+  -o "$orot_host_root/conversation-file-picker"
+"$orot_host_root/conversation-file-picker"

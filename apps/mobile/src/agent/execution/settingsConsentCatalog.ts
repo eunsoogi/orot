@@ -4,6 +4,11 @@ import {
   isExactDirectPhotoPermission,
 } from './directPhotoConsentScope';
 import {
+  isExactSelectedFilePermission,
+  isSelectedFileConsentScope,
+  selectedFilePermission,
+} from './selectedFileConsentScope';
+import {
   isLiveVoiceAudioScope,
   liveVoiceAudioPolicy,
   liveVoiceAudioPurpose,
@@ -96,15 +101,24 @@ export function settingsPermissionsForFeature(
   feature: SettingsConsentFeature,
   providerId?: string,
   reviewedDirectPhoto = false,
+  reviewedSelectedFile = false,
 ): readonly SettingsConsentPermission[] {
   const values =
     feature === 'conversation'
-      ? reviewedDirectPhoto &&
-        providerId &&
-        (providerId.startsWith('chatgpt-plan:') ||
-          apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
-        ? [...conversationSettingsPermissions, directPhotoPermission]
-        : conversationSettingsPermissions
+      ? [
+          ...conversationSettingsPermissions,
+          ...(reviewedDirectPhoto &&
+          providerId &&
+          (providerId.startsWith('chatgpt-plan:') ||
+            apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
+            ? [directPhotoPermission]
+            : []),
+          ...(reviewedSelectedFile &&
+          providerId &&
+          apiKeyProviderDescriptor(providerId)?.wire.documentRequest
+            ? [selectedFilePermission]
+            : []),
+        ]
       : feature === 'calendar'
         ? // No calendar grant exists for a provider that cannot classify events.
           providerSupportsApiKeyFeature(providerId, 'calendarClassification')
@@ -132,6 +146,8 @@ export function settingsPermissionsForFeature(
 export function isCatalogPermission(value: SettingsConsentPermission): boolean {
   if (isDirectPhotoConsentScope(value.purpose, value.policyVersion))
     return isExactDirectPhotoPermission(value);
+  if (isSelectedFileConsentScope(value.purpose, value.policyVersion))
+    return isExactSelectedFilePermission(value);
   return [
     ...conversationSettingsPermissions,
     ...calendar,
@@ -179,7 +195,7 @@ export function isCatalogDomainPermission(
             ...liveResponsesCommonToolsPermissions,
             liveResponsesSearchResultPermission,
           ]
-        : settingsPermissionsForFeature(feature, providerId, true)
+        : settingsPermissionsForFeature(feature, providerId, true, true)
       : feature !== 'conversation'
         ? []
         : domain === 'public-web'

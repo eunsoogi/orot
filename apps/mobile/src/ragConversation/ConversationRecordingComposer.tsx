@@ -10,6 +10,7 @@ import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { ConversationRecordingPicker } from './ConversationRecordingPicker';
 import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { useConversationFileAttachment } from './useConversationFileAttachment';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { appSpacing } from '../layout/appSpacing';
@@ -59,11 +60,20 @@ export function ConversationRecordingComposer({
     unified,
     isEntryCurrent,
   );
+  const fileAttachment = useConversationFileAttachment({
+    store,
+    id,
+    enabled: unified,
+    routeKey,
+    modelRevision,
+    isEntryCurrent,
+  });
   const blocked =
     !!attachment.selected ||
     attachment.open ||
     !!materials.selected ||
-    materials.busy;
+    materials.busy ||
+    fileAttachment.blocksSend;
   const canOpen =
     unified &&
     attachment.enabled &&
@@ -103,6 +113,9 @@ export function ConversationRecordingComposer({
       value={
         canOpen
           ? {
+              ...(fileAttachment.available
+                ? { files: () => choose(fileAttachment.pick) }
+                : {}),
               recordings: () => choose(attachment.openPicker),
               materials: () =>
                 choose(() => {
@@ -113,6 +126,23 @@ export function ConversationRecordingComposer({
       }
     >
       {materials.surface}
+      {fileAttachment.selected ? (
+        <View style={styles.selected} testID="conversation-file-selection">
+          <AppText
+            accessibilityLabel={fileAttachment.selectedLabel}
+            style={styles.title}
+          >
+            {fileAttachment.selectedLabel}
+          </AppText>
+          <ComposerInlineAction
+            symbolName="xmark"
+            accessibilityLabel={t('ragConversation.file.remove')}
+            onPress={fileAttachment.remove}
+            style={styles.action}
+            testID="conversation-file-remove"
+          />
+        </View>
+      ) : null}
       {attachment.selected && (
         <View style={styles.selected} testID="conversation-recording-selection">
           <AppText
@@ -135,7 +165,7 @@ export function ConversationRecordingComposer({
         preflightError={
           unsupportedAttachment === id && blocked
             ? t('ragConversation.preflight.localAttachmentsUnsupported')
-            : composer.preflightError
+            : (fileAttachment.error ?? composer.preflightError)
         }
         photo={
           photo && {
@@ -167,6 +197,10 @@ export function ConversationRecordingComposer({
           );
         }}
         onSend={() => {
+          if (fileAttachment.blocksSend) {
+            fileAttachment.dispatch();
+            return;
+          }
           if (
             materials.intercept(send) ||
             materials.selected ||
@@ -180,6 +214,7 @@ export function ConversationRecordingComposer({
           ordinarySend();
         }}
         onCancel={() => {
+          fileAttachment.clear();
           materials.clear();
           attachment.clear();
           store.cancel(id);

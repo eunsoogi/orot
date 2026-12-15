@@ -17,18 +17,18 @@ jest.setTimeout(120_000);
  * (pnpm --filter @orot/mobile run bench:health-tool) reports it. A change that
  * removes repeated work, such as one read per call, updates these counts. */
 const expectedFirstCall = {
-  transactions: 6,
-  readTransactions: 5,
-  topicReads: 5,
-  sqlStatements: 41,
-  generationReads: 29,
-  calendarEnumerations: 5,
+  transactions: 2,
+  readTransactions: 1,
+  topicReads: 1,
+  sqlStatements: 21,
+  generationReads: 10,
+  calendarEnumerations: 1,
   cacheDecisions: { new_key: 5, committed_hit: 5 },
   aggregateStatements: {
     medications: 1,
+    // The combined pass covers activity and measurements.
     quantities_measurements: 1,
     heart_rate_workout_overlap: 1,
-    quantities_activity: 1,
     sleep: 1,
     symptoms: 2,
   },
@@ -75,9 +75,18 @@ test('counts one default tool call and a second identical call on the small synt
   // call runs only its four one-time setup statements fewer.
   expect(run.second.counts).toMatchObject({
     ...expectedFirstCall,
-    sqlStatements: 37,
+    sqlStatements: 17,
   });
-  // Each phase of the five topic reads is observed.
+  // Reject a separate activity query or an extra cache miss on either call.
+  for (const result of [run.first, run.second]) {
+    expect(result.counts.aggregateStatements).toEqual(
+      expectedFirstCall.aggregateStatements,
+    );
+    expect(result.counts.cacheDecisions).toEqual(
+      expectedFirstCall.cacheDecisions,
+    );
+  }
+  // Each phase of the shared read is observed.
   for (const phase of [
     'context_preparation',
     'context_transaction_wait',
@@ -92,4 +101,5 @@ test('counts one default tool call and a second identical call on the small synt
   expect(repeat.first.outputSha256).toBe(run.first.outputSha256);
   expect(repeat.second.outputSha256).toBe(run.second.outputSha256);
   expect(repeat.first.counts).toEqual(run.first.counts);
+  expect(repeat.second.counts).toEqual(run.second.counts);
 });

@@ -18,7 +18,7 @@ jest.mock('../mealMenuRecognitionConsent', () => ({
   localMealMenuRecognitionConsent: jest.fn(),
 }));
 jest.mock('../../calendarModelSettings/resolveCalendarModel', () => ({
-  resolveCalendarModel: async () => ({ status: 'selection-required' }),
+  resolveCalendarModel: jest.fn(),
 }));
 jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
   ...jest.requireActual(
