@@ -34,7 +34,7 @@ enum LocalMedGemmaDownloadAdmission {
     }
 
     static var current: Bool {
-        availability == .eligible && LocalMedGemmaPublisherTransfer.configuredArtifact != nil
+        availability == .eligible && LocalMedGemmaHuggingFaceOAuth.configuredClientID != nil
     }
 
     static var preparationAdmitted: Bool {

@@ -69,7 +69,6 @@ export default function ProviderSelectionScreen({
     () => resolveProviderSelection(savedSelection, options, requirements),
     [savedSelection, options, requirements],
   );
-  // Saved identity remains visible even before the account catalog is refreshed.
   const calendarOptions = useMemo(
     () => calendarCapableOptions(options),
     [options],
@@ -244,9 +243,8 @@ export default function ProviderSelectionScreen({
       {disclosureSheet}
     </View>
   );
-  return isSettings ? (
+  if (!isSettings) return screen;
+  return (
     <AdaptiveColumns primary={screen} testID="settings-provider-columns" />
-  ) : (
-    screen
   );
 }

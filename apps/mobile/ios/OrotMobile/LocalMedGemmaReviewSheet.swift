@@ -1,11 +1,12 @@
+import SafariServices
 import UIKit
 
 enum SetupIntent: Equatable {
     case download, prepare
 }
 
-enum SetupDecision {
-    case prepare
+enum SetupDecision: Equatable {
+    case download, prepare
 }
 
 /// Only the creating control receives the teardown handles for this sheet.
@@ -15,8 +16,8 @@ struct LocalMedGemmaReviewSheetHandle {
     let closeIfOwned: () -> Void
     let invalidateAuthorization: () -> Void
 
-    static func makePreparation(decision: @escaping (SetupDecision?) -> Void) -> Self {
-        let sheet = LocalMedGemmaSetupReviewSheet(decision: decision)
+    static func makeSetup(intent: SetupIntent, decision: @escaping (SetupDecision?) -> Void) -> Self {
+        let sheet = LocalMedGemmaSetupReviewSheet(intent: intent, decision: decision)
         return Self(
             controller: sheet,
             closeIfOwned: { [weak sheet] in sheet?.closeIfOwned() },
@@ -40,10 +41,10 @@ struct LocalMedGemmaReviewSheetHandle {
 /// native action while its exact presentation is still attached and frontmost.
 private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     private var decision: ((SetupDecision?) -> Void)?
-    private let isPreparing: Bool
+    private let intent: SetupIntent?
     private var literatureDecision: ((Bool) -> Void)?
-    init(decision: @escaping (SetupDecision?) -> Void) {
-        isPreparing = true
+    init(intent: SetupIntent, decision: @escaping (SetupDecision?) -> Void) {
+        self.intent = intent
         self.decision = decision
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .formSheet
@@ -51,7 +52,7 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
 
     #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
         init(literatureDecision: @escaping (Bool) -> Void) {
-            isPreparing = false
+            intent = nil
             self.literatureDecision = literatureDecision
             super.init(nibName: nil, bundle: nil)
             modalPresentationStyle = .formSheet
@@ -66,7 +67,10 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        guard isPreparing else {
+        if intent == .download {
+            installDownloadReview(); return
+        }
+        guard intent != nil else {
             let title = adaptiveLabel(String(localized: "Allow Europe PMC literature searches?"), style: .title2)
             title.accessibilityTraits.insert(.header)
             let body = adaptiveLabel(
@@ -88,7 +92,10 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        decide(nil, dismiss: false)
+        // The links open read-only pages over this review, not the sign-in.
+        if !(presentedViewController is SFSafariViewController) {
+            decide(nil, dismiss: false)
+        }
     }
 
     func closeIfOwned() {
@@ -102,12 +109,46 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     }
 
     @objc private func continueReview() {
-        if !isPreparing {
+        if intent == .download {
+            decide(.download, dismiss: false); return
+        }
+        if intent == nil {
             decideLiterature(true)
             closeIfOwned()
             return
         }
         decide(.prepare, dismiss: true)
+    }
+
+    private func installDownloadReview() {
+        let copy = LocalMedGemmaReviewPresentation.self
+        let title = adaptiveLabel(copy.downloadTitle, style: .title2)
+        title.accessibilityTraits.insert(.header)
+        let body = adaptiveLabel(copy.downloadExplanation, style: .body)
+        let terms = action(copy.downloadTerms, selector: #selector(openTerms))
+        let prohibited = action(copy.downloadProhibited, selector: #selector(openProhibitedUse))
+        terms.accessibilityTraits.insert(.link)
+        prohibited.accessibilityTraits.insert(.link)
+        let next = action(copy.downloadContinue, selector: #selector(continueReview))
+        let cancel = action(String(localized: "Cancel"), selector: #selector(cancelReview))
+        LocalMedGemmaReviewPresentation.installRows([title, body, terms, prohibited, next, cancel], in: view)
+    }
+
+    @objc private func openTerms() {
+        openPolicy("terms")
+    }
+
+    @objc private func openProhibitedUse() {
+        openPolicy("prohibited-use-policy")
+    }
+
+    private func openPolicy(_ path: String) {
+        guard presentedViewController == nil,
+              let url = URL(string: "https://developers.google.com/health-ai-developer-foundations/" + path)
+        else { return }
+        let browser = SFSafariViewController(url: url)
+        browser.modalPresentationStyle = .pageSheet
+        present(browser, animated: true)
     }
 
     func invalidateAuthorization() {

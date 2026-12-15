@@ -6,12 +6,37 @@ typealias LocalMedGemmaLiteratureConsentSender =
 /// Copy and layout only. The review controller still owns actions and authorization.
 @MainActor
 enum LocalMedGemmaReviewPresentation {
-    static var title: String { String(localized: "Prepare the downloaded MedGemma 2") }
+    static var title: String {
+        String(localized: "Prepare the downloaded MedGemma 2")
+    }
+
     static var explanation: String {
         String(localized: "This checks and copies the downloaded model into protected on-device storage. It needs about 4.8 GB of additional free space during preparation. It does not download again, select the model, or activate it.")
     }
 
-    static var nextAction: String { String(localized: "Prepare model") }
+    static var nextAction: String {
+        String(localized: "Prepare model")
+    }
+
+    static var downloadTitle: String {
+        String(localized: "Review the MedGemma 2 download")
+    }
+
+    static var downloadExplanation: String {
+        String(localized: "Review Google’s HAI-DEF terms and prohibited use policy. Continue to sign in to Hugging Face. If your account does not have access to this model, request it from the publisher on Hugging Face. This screen does not grant model access or give permission to use your health records.")
+    }
+
+    static var downloadTerms: String {
+        String(localized: "HAI-DEF terms of use")
+    }
+
+    static var downloadProhibited: String {
+        String(localized: "HAI-DEF prohibited use policy")
+    }
+
+    static var downloadContinue: String {
+        String(localized: "Continue to Hugging Face")
+    }
 
     static func installRows(_ rows: [UIView], in view: UIView) {
         let scroll = UIScrollView()

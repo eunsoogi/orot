@@ -1,16 +1,17 @@
 import Foundation
 
-/// Validates only the exact configured artifact response. A publisher SHA-256 is
+/// Validates only the exact admitted artifact response. A publisher SHA-256 is
 /// optional; the existing local seal still verifies the received bytes.
 enum LocalMedGemmaResponseMetadata {
     static func receive(
         _ response: HTTPURLResponse, expectedURL: URL,
-        maximumBytes: Int64,
+        maximumBytes: Int64, requiresPublisherGrant: Bool = true,
     ) throws -> (length: Int64, digest: String?) {
-        if [401, 403].contains(response.statusCode) {
+        guard response.url == expectedURL else { throw LocalMedGemmaTransferError.invalidResponse }
+        if requiresPublisherGrant, [401, 403].contains(response.statusCode) {
             throw LocalMedGemmaTransferError.accessRequired
         }
-        guard response.url == expectedURL, response.statusCode == 200,
+        guard response.statusCode == 200,
               response.value(forHTTPHeaderField: "Content-Range") == nil,
               (response.value(forHTTPHeaderField: "Content-Encoding") ?? "identity").lowercased() == "identity",
               ["application/octet-stream", "binary/octet-stream"].contains(response.mimeType ?? "")

@@ -4,8 +4,8 @@ import UIKit
 /// an intent, set its content, or obtain a provider or download handle.
 final class LocalMedGemmaSettingsControl: UIView {
     private let bridge: LocalMedGemmaSettingsRetirement.Bridge
-    private let retirement = LocalMedGemmaSettingsRetirement.shared
-    private let presentation = LocalMedGemmaSettingsStatus()
+    let retirement = LocalMedGemmaSettingsRetirement.shared
+    let presentation = LocalMedGemmaSettingsStatus()
     private let inventory = LocalMedGemmaInventorySchedule()
     private var state: LocalPreparationState = .unavailable
     var preparedForStandardChoice: Bool {
@@ -13,7 +13,8 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private var pending: Review?
-    private lazy var accepted = LocalMedGemmaSettingsAcceptedWork<Review>(hooks: .init(
+    var authenticating: (Review, LocalMedGemmaHuggingFaceOAuth)?
+    lazy var accepted = LocalMedGemmaSettingsAcceptedWork<Review>(hooks: .init(
         id: { $0.context.id }, isRetired: { $0.context.binding.isRetired },
         mayReportPreflightFailure: { $0.context.binding.mayReportPreflightFailure },
         hasPublishedReceivedBytes: { $0.context.binding.hasPublishedReceivedBytes },
@@ -27,7 +28,7 @@ final class LocalMedGemmaSettingsControl: UIView {
         setStatus: { [weak self] in self?.presentation.setStatus($0) },
         setActionTitle: { [weak self] in self?.presentation.setActionTitle($0) },
     ))
-    private typealias Review = LocalMedGemmaSettingsReview
+    typealias Review = LocalMedGemmaSettingsReview
 
     init(bridge: LocalMedGemmaSettingsRetirement.Bridge) {
         self.bridge = bridge
@@ -70,7 +71,7 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     private func refreshPreparationState() {
         inventory.stop()
-        guard pending == nil, accepted.active == nil, accepted.preparing == nil else { return }
+        guard authenticating == nil, pending == nil, accepted.active == nil, accepted.preparing == nil else { return }
         guard let window, let scene = window.windowScene, let root = window.rootViewController,
               UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .active,
               scene.activationState == .foregroundActive, window.isKeyWindow
@@ -81,7 +82,7 @@ final class LocalMedGemmaSettingsControl: UIView {
             self?.display(.unavailable)
         }) {
             [weak self, weak window, weak scene, weak root] found in
-            guard let self, pending == nil, accepted.active == nil, accepted.preparing == nil,
+            guard let self, authenticating == nil, pending == nil, accepted.active == nil, accepted.preparing == nil,
                   let window, self.window === window else { return }
             guard let scene, let root, isCurrent(window: window, scene: scene, root: root)
             else { display(.unavailable); return }
@@ -91,6 +92,9 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     /// Only this visible native tap can authorize download or begin the preparation review.
     @objc private func reviewSetup() {
+        if let (work, _) = authenticating {
+            retire(work.context.id); return
+        }
         if let active = accepted.active {
             accepted.cancelTransfer(active.review.context.id); return
         }
@@ -119,21 +123,18 @@ final class LocalMedGemmaSettingsControl: UIView {
         ), !binding.isRetired else { return }
 
         let ttl: TimeInterval = 120
-        let sheet = intent == .prepare
-            ? LocalMedGemmaReviewSheetHandle.makePreparation(
-                decision: { [weak self] decision in self?.finish(id, decision: decision, dismiss: false) },
-            ) : nil
+        let sheet = LocalMedGemmaReviewSheetHandle.makeSetup(intent: intent) {
+            [weak self] decision in self?.finish(id, decision: decision, dismiss: false)
+        }
         let work = Review(.init(
             id: id, intent: intent, anchor: anchor, scene: scene, root: root, sheet: sheet,
             binding: binding, deadline: ProcessInfo.processInfo.systemUptime + ttl,
         ))
         work.schedule.start(
-            window: anchor.window, ttl: sheet == nil ? nil : ttl,
+            window: anchor.window, ttl: ttl,
             onKeyLoss: { [weak self] in self?.retire(id) },
             onDeadline: { [weak self] in self?.finish(id, decision: nil, dismiss: true) },
         )
-        // The owned visible Download tap itself is the one-shot authorization.
-        guard let sheet else { startDownload(work); return }
         pending = work
         anchor.present(sheet.controller) { [weak self, closeIfOwned = sheet.closeIfOwned] presented in
             guard let self, let pending, pending.context.id == id else {
@@ -149,7 +150,7 @@ final class LocalMedGemmaSettingsControl: UIView {
         }
     }
 
-    private func isCurrent(window: UIWindow, scene: UIWindowScene, root: UIViewController) -> Bool {
+    func isCurrent(window: UIWindow, scene: UIWindowScene, root: UIViewController) -> Bool {
         LocalMedGemmaSettingsVisibleOwner.current(self, action: presentation.actionSource, window: window, scene: scene, root: root)
     }
 
@@ -165,32 +166,36 @@ final class LocalMedGemmaSettingsControl: UIView {
 
     private func finish(_ id: UUID, decision: SetupDecision?, dismiss: Bool) {
         guard let work = pending, work.context.id == id else { return }
+        let live = isLiveReview(work)
+        work.context.sheet?.invalidateAuthorization()
+        // Keep pending ownership and the retirement observer across dismissal.
+        if live, work.context.intent == .download, decision == .download,
+           let sheet = work.context.sheet
+        {
+            sheet.controller.dismiss(animated: true) { [weak self] in
+                guard let self, pending?.context.id == id else { return }
+                pending = nil
+                work.schedule.cancelDeadline()
+                let context = work.context
+                guard retirement.owns(context.binding),
+                      ProcessInfo.processInfo.systemUptime < context.deadline,
+                      isCurrent(window: context.anchor.window, scene: context.scene, root: context.root)
+                else { release(work); return }
+                startDownload(work)
+            }
+            return
+        }
         pending = nil
         work.schedule.cancelDeadline()
-        work.context.sheet?.invalidateAuthorization()
-        defer {
-            if dismiss {
-                work.context.sheet?.closeIfOwned()
-            }
+        if dismiss || decision == .download {
+            work.context.sheet?.closeIfOwned()
         }
-
-        // Only the exactly presented, fixed native confirmation may proceed.
-        guard let decision, isLiveReview(work) else { release(work); return }
-        switch (work.context.intent, decision) {
-        case (.prepare, .prepare) where LocalMedGemmaDownloadAdmission.preparationAdmitted:
+        if live, work.context.intent == .prepare, decision == .prepare,
+           LocalMedGemmaDownloadAdmission.preparationAdmitted
+        {
             startPreparation(work)
-        default:
+        } else {
             release(work)
-        }
-    }
-
-    private func startDownload(_ work: Review) {
-        guard LocalMedGemmaDownloadAdmission.current else { release(work); return }
-        accepted.startDownload(work) { notify in
-            try LocalMedGemmaArtifactTransfer.begin(
-                binding: work.context.binding,
-                directory: LocalMedGemmaReceivedInventory.appDirectory(), notify: notify,
-            )
         }
     }
 
@@ -198,19 +203,15 @@ final class LocalMedGemmaSettingsControl: UIView {
         accepted.startPreparation(work) { localMedGemmaPrepareReceived(binding: work.context.binding) }
     }
 
-    private func release(_ work: Review) {
-        work.schedule.removeWindowObserver()
-        retirement.complete(work.context.binding)
-    }
-
-    private func retire(_ id: UUID, recheck: Bool = true) {
+    func retire(_ id: UUID, recheck: Bool = true) {
         finish(id, decision: nil, dismiss: true)
+        cancelAuthentication(id, recheck: recheck)
         if accepted.cancelExact(id), recheck {
             display(.recheck)
         }
     }
 
-    private func display(_ state: LocalPreparationState) {
+    func display(_ state: LocalPreparationState) {
         let wasPrepared = preparedForStandardChoice
         self.state = state
         presentation.display(state)
@@ -229,6 +230,9 @@ final class LocalMedGemmaSettingsControl: UIView {
         presentation.retireLiteratureReview()
         if let id = pending?.context.id {
             retire(id, recheck: false)
+        }
+        if let (work, _) = authenticating {
+            retire(work.context.id, recheck: false)
         }
         if let id = accepted.active?.review.context.id {
             retire(id, recheck: false)

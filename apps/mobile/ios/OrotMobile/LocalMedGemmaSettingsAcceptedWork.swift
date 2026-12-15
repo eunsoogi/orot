@@ -172,7 +172,7 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         case let .failed(reason):
             switch reason {
             case .accessRequired:
-                hooks.setStatus(String(localized: "The model download is unavailable. Nothing was downloaded."))
+                hooks.setStatus(String(localized: "Allow access to MedGemma 2 on Hugging Face, then try again."))
             case .storageFull:
                 hooks.setStatus(String(localized: "The download stopped because device storage is full. Free up space and try again."))
             default:

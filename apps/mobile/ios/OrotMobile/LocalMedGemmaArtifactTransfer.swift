@@ -16,6 +16,7 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
     private var session: URLSession?
     private var task: URLSessionDataTask?
     private let artifact: URL
+    private var redirectedResponseURL: URL?
     private var stage: LocalMedGemmaReceivedBytes?
     private let officialLength: Int64
     private var expected: Int64 = 0
@@ -36,12 +37,12 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
 
     static func begin(
         binding: LocalMedGemmaSettingsRetirement.Binding,
-        directory: URL, notify: @escaping @Sendable (Event) -> Void,
+        accessToken: String, directory: URL, notify: @escaping @Sendable (Event) -> Void,
     ) throws -> LocalMedGemmaArtifactTransfer {
-        guard let artifact = LocalMedGemmaPublisherTransfer.configuredArtifact
-        else { throw LocalMedGemmaTransferError.accessRequired }
+        guard !binding.isRetired else { throw LocalMedGemmaTransferError.cancelled }
+        let request = try LocalMedGemmaPublisherTransfer.authorizedRequest(accessToken)
         return try beginTransport(
-            binding: binding, artifact: artifact, directory: directory, configuration: .ephemeral,
+            binding: binding, request: request, directory: directory, configuration: .ephemeral,
             exactLength: LocalMedGemmaPublisherTransfer.artifactBytes, notify: notify,
         )
     }
@@ -56,24 +57,24 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
         ) throws -> LocalMedGemmaArtifactTransfer {
             guard (1 ... 1_048_576).contains(exactLength), !(configuration.protocolClasses ?? []).isEmpty
             else { throw LocalMedGemmaTransferError.invalidSize }
-            guard let artifact = LocalMedGemmaPublisherTransfer.artifactURL(artifactURL)
+            guard let request = LocalMedGemmaPublisherTransfer.fixtureRequest(artifactURL)
             else { throw LocalMedGemmaTransferError.invalidResponse }
             return try beginTransport(
-                binding: binding, artifact: artifact, directory: directory, configuration: configuration,
+                binding: binding, request: request, directory: directory, configuration: configuration,
                 exactLength: exactLength, notify: notify,
             )
         }
     #endif
 
     private static func beginTransport(
-        binding: LocalMedGemmaSettingsRetirement.Binding, artifact: URL,
+        binding: LocalMedGemmaSettingsRetirement.Binding, request: URLRequest,
         directory: URL, configuration: URLSessionConfiguration, exactLength: Int64,
         notify: @escaping @Sendable (Event) -> Void,
     ) throws -> LocalMedGemmaArtifactTransfer {
         // No URLSession, task, filesystem operation or publication without
         // existing native access and a current, explicitly approved view owner.
         guard !binding.isRetired else { throw LocalMedGemmaTransferError.cancelled }
-        let request = LocalMedGemmaPublisherTransfer.request(artifact)
+        guard let artifact = request.url else { throw LocalMedGemmaTransferError.invalidResponse }
         let admission = try binding.claimTransfer()
         try LocalMedGemmaReceivedInventory.requireAvailableDestination(directory)
         let owner = LocalMedGemmaArtifactTransfer(
@@ -107,12 +108,20 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
         self.session === session && self.task === task
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
-                    newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void)
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void)
     {
-        completionHandler(nil)
-        guard matches(session, task), admission.isCurrent(task) else { return }
-        end(.failed(.invalidRedirect))
+        guard matches(session, task), admission.isCurrent(task) else { completionHandler(nil); return }
+        guard artifact == LocalMedGemmaPublisherTransfer.artifact, redirectedResponseURL == nil, stage == nil,
+              let target = request.url,
+              let permitted = LocalMedGemmaPublisherTransfer.redirectRequest(from: response, to: target)
+        else {
+            completionHandler(nil)
+            end(.failed(.invalidRedirect))
+            return
+        }
+        redirectedResponseURL = target
+        completionHandler(permitted)
     }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
@@ -139,7 +148,9 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
         else { completionHandler(.cancel); return }
         do {
             let metadata = try LocalMedGemmaResponseMetadata.receive(
-                http, expectedURL: artifact, maximumBytes: LocalMedGemmaPublisherTransfer.maximumBytes,
+                http, expectedURL: redirectedResponseURL ?? artifact,
+                maximumBytes: LocalMedGemmaPublisherTransfer.maximumBytes,
+                requiresPublisherGrant: redirectedResponseURL == nil,
             )
             guard metadata.length == officialLength else { throw LocalMedGemmaTransferError.invalidSize }
             expected = metadata.length
@@ -186,6 +197,7 @@ final class LocalMedGemmaArtifactTransfer: NSObject, URLSessionDataDelegate, @un
             admission.end(task)
         }
         task = nil
+        redirectedResponseURL = nil
         stage?.discard()
         stage = nil
         session.invalidateAndCancel()

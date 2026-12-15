@@ -91,36 +91,48 @@ final class LocalMedGemmaDownloadRequestTests: XCTestCase {
     private let host = "download.example.invalid"
     private let path = "/\(LocalMedGemmaPublisherTransfer.revision)/medgemma-2-e4b-it.litertlm"
 
-    func testOnlyAnImmutableCredentialFreeOriginIsAdmitted() throws {
-        let raw = "https://\(host)\(path)"
-        let artifact = try XCTUnwrap(LocalMedGemmaPublisherTransfer.artifactURL(raw))
-        let request = LocalMedGemmaPublisherTransfer.request(artifact)
-        XCTAssertEqual(request.url?.absoluteString, raw)
-        XCTAssertEqual(request.httpMethod, "GET")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Encoding"), "identity")
-        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
-        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
-        XCTAssertNil(request.value(forHTTPHeaderField: "Proxy-Authorization"))
-        XCTAssertFalse(request.httpShouldHandleCookies)
-
-        for candidate in [
-            "",
-            "http://\(host)\(path)",
-            "https://user:password@\(host)\(path)",
-            "https://\(host):8080\(path)",
-            "\(raw)?",
-            "\(raw)?key=synthetic",
-            "\(raw)#artifact",
-            "https://\(host)/main/medgemma-2-e4b-it.litertlm",
-            "https://\(host)/account\(path)",
-        ] {
-            XCTAssertNil(LocalMedGemmaPublisherTransfer.artifactURL(candidate))
+    func testPinnedOAuthDownloadDoesNotForwardCredentials() throws {
+        let request = try LocalMedGemmaPublisherTransfer.authorizedRequest("hf_mock")
+        let publisher = try XCTUnwrap(request.url)
+        XCTAssertEqual(publisher.host, "huggingface.co")
+        XCTAssertTrue(publisher.path.contains(LocalMedGemmaPublisherTransfer.revision))
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer hf_mock")
+        let response = try XCTUnwrap(HTTPURLResponse(url: publisher, statusCode: 302, httpVersion: nil, headerFields: nil))
+        let cdn = try XCTUnwrap(URL(string: "https://cas-bridge.xethub.hf.co/file?signature=fixture"))
+        let redirected = try XCTUnwrap(LocalMedGemmaPublisherTransfer.redirectRequest(from: response, to: cdn))
+        XCTAssertNil(redirected.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertFalse(redirected.httpShouldHandleCookies)
+        for raw in ["https://other.invalid/file?signed=1", "https://user@cas-bridge.xethub.hf.co/file?signed=1", "https://cas-bridge.xethub.hf.co/file"] {
+            let rejected = try XCTUnwrap(URL(string: raw))
+            XCTAssertNil(LocalMedGemmaPublisherTransfer.redirectRequest(from: response, to: rejected))
         }
-        XCTAssertNil(LocalMedGemmaPublisherTransfer.artifactURL(nil))
+        XCTAssertThrowsError(try LocalMedGemmaPublisherTransfer.authorizedRequest("bad\ntoken"))
+    }
+
+    @MainActor
+    func testOAuthUsesExactCallbackStateAndPKCE() throws {
+        let url = try XCTUnwrap(LocalMedGemmaHuggingFaceOAuth.authorizationURL(clientID: "client_demo", state: "state-demo", challenge: "challenge-demo"))
+        let values = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(url.host, "huggingface.co")
+        XCTAssertEqual(values.first(where: { $0.name == "scope" })?.value, "gated-repos")
+        XCTAssertEqual(values.first(where: { $0.name == "code_challenge_method" })?.value, "S256")
+        XCTAssertFalse(values.contains { $0.name == "client_secret" })
+        let redirect = LocalMedGemmaHuggingFaceOAuth.redirect
+        let good = try XCTUnwrap(URL(string: "\(redirect)?code=code-demo&state=state-demo"))
+        XCTAssertEqual(LocalMedGemmaHuggingFaceOAuth.authorizationCode(good, state: "state-demo"), "code-demo")
+        for raw in [
+            "\(redirect)?code=code-demo&state=other",
+            "\(redirect)?code=code-demo&state=state-demo&state=state-demo",
+            "\(redirect)?error=access_denied&state=state-demo&code=code-demo",
+            "\(redirect)/mismatch?code=code-demo&state=state-demo",
+        ] {
+            let rejected = try XCTUnwrap(URL(string: raw))
+            XCTAssertNil(LocalMedGemmaHuggingFaceOAuth.authorizationCode(rejected, state: "state-demo"))
+        }
     }
 
     func testExactResponseSupportsOptionalDigestButRejectsCredentialsAndPartialBytes() throws {
-        let url = try XCTUnwrap(LocalMedGemmaPublisherTransfer.artifactURL("https://\(host)\(path)"))
+        let url = try XCTUnwrap(URL(string: "https://\(host)\(path)"))
         func mock(_ status: Int, _ extra: [String: String] = [:], responseURL: URL? = nil) throws -> HTTPURLResponse {
             let headers = ["Content-Length": "5", "Content-Type": "application/octet-stream"]
                 .merging(extra) { _, supplied in supplied }

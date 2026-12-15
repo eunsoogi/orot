@@ -220,6 +220,7 @@
 		72D076577A33A41986F58D03 /* LocalMedGemmaReceivedInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */; };
 		0644DEB1624981465205B017 /* LocalMedGemmaReceivedFileChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */; };
 		93FB0FAA9B21D00E5ECB7061 /* LocalMedGemmaPublisherTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */; };
+		7704F88B627141C4978A205F /* LocalMedGemmaHuggingFaceOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0431B16B51A244DCA8741A38 /* LocalMedGemmaHuggingFaceOAuth.swift */; };
 		98D5101EDF181440AA863A48 /* LocalMedGemmaPreparationPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */; };
 		6BA96642D50298D5BD18680E /* LocalMedGemmaImportTicket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */; };
 		F0B6929153263F405408922B /* LocalMedGemmaImportProofABI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */; };
@@ -894,6 +895,7 @@
 		B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReceivedInventory.swift; path = OrotMobile/LocalMedGemmaReceivedInventory.swift; sourceTree = "<group>"; };
 		DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaReceivedFileChecks.swift; path = OrotMobile/LocalMedGemmaReceivedFileChecks.swift; sourceTree = "<group>"; };
 		314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaPublisherTransfer.swift; path = OrotMobile/LocalMedGemmaPublisherTransfer.swift; sourceTree = "<group>"; };
+		0431B16B51A244DCA8741A38 /* LocalMedGemmaHuggingFaceOAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaHuggingFaceOAuth.swift; path = OrotMobile/LocalMedGemmaHuggingFaceOAuth.swift; sourceTree = "<group>"; };
 		EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaPreparationPresentation.swift; path = OrotMobile/LocalMedGemmaPreparationPresentation.swift; sourceTree = "<group>"; };
 		2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaImportTicket.swift; path = OrotMobile/LocalMedGemmaImportTicket.swift; sourceTree = "<group>"; };
 		3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalMedGemmaImportProofABI.swift; path = OrotMobile/LocalMedGemmaImportProofABI.swift; sourceTree = "<group>"; };
@@ -1446,6 +1448,7 @@
 				B26087B69B607A4DEC8B7A32 /* LocalMedGemmaReceivedInventory.swift */,
 				DB725D83A0FE685E141C629A /* LocalMedGemmaReceivedFileChecks.swift */,
 				314186D07D626FA09162611D /* LocalMedGemmaPublisherTransfer.swift */,
+				0431B16B51A244DCA8741A38 /* LocalMedGemmaHuggingFaceOAuth.swift */,
 				EE0632FB31652CE3FDE68DC9 /* LocalMedGemmaPreparationPresentation.swift */,
 				2A1D8AD8E48576C7150170BD /* LocalMedGemmaImportTicket.swift */,
 				3F04C35F2469BB7CF1C62C13 /* LocalMedGemmaImportProofABI.swift */,
@@ -2544,6 +2547,7 @@
 				72D076577A33A41986F58D03 /* LocalMedGemmaReceivedInventory.swift in Sources */,
 				0644DEB1624981465205B017 /* LocalMedGemmaReceivedFileChecks.swift in Sources */,
 				93FB0FAA9B21D00E5ECB7061 /* LocalMedGemmaPublisherTransfer.swift in Sources */,
+				7704F88B627141C4978A205F /* LocalMedGemmaHuggingFaceOAuth.swift in Sources */,
 				98D5101EDF181440AA863A48 /* LocalMedGemmaPreparationPresentation.swift in Sources */,
 				6BA96642D50298D5BD18680E /* LocalMedGemmaImportTicket.swift in Sources */,
 				F0B6929153263F405408922B /* LocalMedGemmaImportProofABI.swift in Sources */,
