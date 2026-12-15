@@ -1,3 +1,5 @@
+import { createAgentMemory } from '@orot/agent-memory';
+import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
@@ -21,13 +23,13 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 const sourceId = '123e4567-e89b-12d3-a456-426614174001';
 
-test.each(['rollback', 'failure', 'commit'] as const)(
+test.each(['rollback', 'failure', 'commit', 'phase-one'] as const)(
   'linked archived answer and deletion notification follow the actual source %s',
   async mode => {
     const f = await setup(undefined, sourceId);
     const spy = jest.fn();
     const stop = subscribeLocalSourceDeletion(() => {
-      spy(sourceDeletionDetailsInDispatch()?.sourceRecordIds);
+      spy(sourceDeletionDetailsInDispatch());
     });
     try {
       const saved = await f.save('linked-archive', {
@@ -59,11 +61,20 @@ test.each(['rollback', 'failure', 'commit'] as const)(
       expect(await f.storage.read(report.id)).toMatchObject({ id: report.id });
       expect(JSON.stringify(before)).toContain(report.id);
       expect(JSON.stringify(before)).toContain(saved.answer);
-      const memory = {
-        async removeSource(_id: string, remove: () => Promise<boolean>) {
-          return { sourceDeleted: await remove(), memoriesDeleted: 0 };
-        },
-      } as AgentMemoryService;
+      const memory =
+        mode === 'phase-one'
+          ? await createAgentMemory({
+              storage: new SqlCipherAgentMemoryStorage(f.db),
+              embedder: {
+                embed: async entries =>
+                  entries.map(() => Float32Array.of(1, 0)),
+              },
+            })
+          : ({
+              async removeSource(_id: string, remove: () => Promise<boolean>) {
+                return { sourceDeleted: await remove(), memoriesDeleted: 0 };
+              },
+            } as AgentMemoryService);
       jest.mocked(openLocalStorage).mockResolvedValue(f.repository);
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.db);
       jest.mocked(createLocalE5RagService).mockReturnValue({
@@ -76,14 +87,22 @@ test.each(['rollback', 'failure', 'commit'] as const)(
             );
             throw new Error('Synthetic rollback');
           }
-          if (mode === 'failure') throw new Error('Synthetic failure');
+          if (mode === 'failure' || mode === 'phase-one')
+            throw new Error('Synthetic failure');
         },
       } as never);
-      const remove = () => removeLocalSourceWithMemory(sourceId, memory);
+      const remove = () =>
+        removeLocalSourceWithMemory(
+          sourceId,
+          memory,
+          undefined,
+          mode === 'phase-one' ? f.repository : undefined,
+        );
       if (mode === 'commit') {
         await expect(remove()).resolves.toMatchObject({ sourceDeleted: true });
         expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy.mock.calls[0]?.[0]).toContain(sourceId);
+        expect(spy.mock.calls[0]?.[0]?.sourceRecordIds).toContain(sourceId);
+        expect(spy.mock.calls[0]?.[0]?.artifactIds).toContain(report.id);
         // A committed ordinary answer keeps its archived narrative, but
         // the cited record is withdrawn and the strict read can no longer use it.
         expect(await f.display([saved.id])).toMatchObject([
@@ -99,6 +118,20 @@ test.each(['rollback', 'failure', 'commit'] as const)(
           [report.id],
         );
         expect(stored.rows).toEqual([]);
+      } else if (mode === 'phase-one') {
+        await expect(remove()).resolves.toMatchObject({
+          sourceDeleted: false,
+          memoriesDeleted: 0,
+          sourceFailure: expect.anything(),
+        });
+        expect(await f.repository.sourceRecords.get(sourceId)).not.toBeNull();
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(spy.mock.calls[0]?.[0]?.sourceRecordIds).toBeUndefined();
+        expect(spy.mock.calls[0]?.[0]?.artifactIds).toContain(report.id);
+        expect(await f.storage.read(report.id)).toBeNull();
+        expect(await f.display([saved.id])).toMatchObject([
+          { id: saved.id, answer: saved.answer, savedCitationSourceCount: 1 },
+        ]);
       } else {
         await expect(remove()).rejects.toThrow(/Synthetic/);
         expect(spy).not.toHaveBeenCalled();
