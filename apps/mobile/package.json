@@ -12,6 +12,7 @@
     "test:unit": "jest --config jest.config.js",
     "test:unit:serial": "jest --config jest.config.js --runInBand",
     "bench:health-tool": "jest --config jest.config.js --runInBand --testMatch '**/testSupport/healthToolLatency/*.bench.ts'",
+    "bench:apple-turns": "node ../../scripts/bench/apple-conversation-turns/run.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

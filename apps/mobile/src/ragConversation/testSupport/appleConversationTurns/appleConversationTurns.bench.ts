@@ -1,0 +1,108 @@
+import { NativeModules } from 'react-native';
+import { SYNTHETIC_HEALTH_END_AT } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
+import { createAppleTurnNativeModule } from './appleTurnNativeModule';
+import { measureTurn, type MeasuredTurn } from './appleTurnReport';
+import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
+import { spawnAppleTurnHost } from './appleTurnTransport';
+import {
+  shiftedClock,
+  writeAppleTurnReport,
+  machineLoad,
+} from './appleTurnBenchSupport';
+
+/** Host benchmark on the real system model, outside the default Jest
+ * inventory and never a CI gate. Run through
+ *   pnpm --filter @orot/mobile run bench:apple-turns
+ * which builds the host from the shipping Swift bridge and sets
+ * OROT_APPLE_TURN_HOST. Optional: OROT_APPLE_TURN_ROUNDS (at least 3),
+ * OROT_APPLE_TURN_SCENARIOS=id,id and OROT_APPLE_TURN_OUT=<directory>. */
+jest.mock('../../../providers/apple/serializeRequest', () => {
+  const actual = jest.requireActual(
+    '../../../providers/apple/serializeRequest',
+  );
+  const { serializedAppleRequests } = jest.requireActual(
+    './appleTurnNativeModule',
+  );
+  return {
+    ...actual,
+    serializeAppleRequest: (...args: unknown[]) => {
+      const request = actual.serializeAppleRequest(...args);
+      serializedAppleRequests.add(request);
+      return request;
+    },
+  };
+});
+
+const { env } = require('node:process') as {
+  env: Record<string, string | undefined>;
+};
+const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? 3);
+const selected = env.OROT_APPLE_TURN_SCENARIOS?.split(',').filter(Boolean);
+
+jest.setTimeout(6 * 60 * 60_000);
+
+test('reports requests, tokens and time of real Apple Conversation turns', async () => {
+  const executable = env.OROT_APPLE_TURN_HOST;
+  if (!executable)
+    throw new Error('Run through bench:apple-turns, which builds the host.');
+  // Fewer than three rounds is a smoke run; the report says so.
+  if (!Number.isSafeInteger(rounds) || rounds < 1)
+    throw new RangeError('OROT_APPLE_TURN_ROUNDS needs a positive count.');
+  const scenarios = APPLE_TURN_SCENARIOS.filter(
+    scenario => !selected || selected.includes(scenario.id),
+  );
+  expect(scenarios.length).toBeGreaterThan(0);
+  const transport = spawnAppleTurnHost(executable);
+  const native = createAppleTurnNativeModule(transport);
+  NativeModules.AppleFoundationModelsModule = native.module;
+  // Closed app stage names and outcomes, never text, explain each turn's result.
+  const diagnostics: string[] = [];
+  NativeModules.OrotProviderDiagnostics = {
+    enabled: true,
+    report: (feature: string, stage: string, outcome: string) =>
+      diagnostics.push(`${feature}:${stage}:${outcome}`),
+  };
+  // The synthetic records end at a fixed instant; the app's clock starts there.
+  const restoreClock =
+    env.OROT_APPLE_TURN_REAL_CLOCK === '1'
+      ? () => {}
+      : shiftedClock(Date.parse(SYNTHETIC_HEALTH_END_AT) + 3 * 3_600_000);
+  const turns: MeasuredTurn[] = [];
+  try {
+    const availability = await transport.availability();
+    expect(availability.status).toBe('available');
+    // Load the app graph only after the native module is registered.
+    const { appleTurnServices, runAppleTurn } =
+      require('./appleTurnRun') as typeof import('./appleTurnRun');
+    const { withSyntheticHealthDatabase } =
+      require('../../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency') as typeof import('../../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency');
+    await withSyntheticHealthDatabase(30, async database => {
+      const services = await appleTurnServices(database);
+      for (let round = 1; round <= rounds; round++)
+        for (const scenario of scenarios) {
+          const loadBefore = machineLoad();
+          diagnostics.length = 0;
+          const outcome = await runAppleTurn(services, scenario, round);
+          const generations = await transport.drain();
+          turns.push(
+            measureTurn({
+              scenario: scenario.id,
+              round,
+              outcome,
+              bridge: native.take(),
+              generations,
+              loadBefore,
+              loadAfter: machineLoad(),
+              diagnostics: [...diagnostics],
+            }),
+          );
+        }
+    });
+  } finally {
+    restoreClock();
+    await transport.close();
+  }
+  expect(native.rejected()).toEqual([]);
+  writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT);
+  expect(turns).toHaveLength(rounds * scenarios.length);
+});
