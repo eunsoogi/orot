@@ -1,3 +1,4 @@
+import type { ConversationHistoryRemoveOwner } from './conversationHistoryRemoveOwner';
 import { t } from '../i18n';
 import { quarantineConversation } from './conversationEmptySession';
 import {
@@ -60,24 +61,38 @@ export function createConversationSessionRemoval(input: {
   };
   let deleting = false;
   const drafts = new Map<number, string>();
-  const removeRetained = async (id: number) => {
+  const removeRetained = async (
+    id: number,
+    owner?: ConversationHistoryRemoveOwner,
+  ) => {
     const { options, requests, restoration } = input;
     if (
       input.disposed() ||
       deleting ||
+      (owner &&
+        (owner.id !== id ||
+          owner.signal.aborted ||
+          !owner.isCurrent() ||
+          input.snapshot().activeId !== id)) ||
       !input.snapshot().sessions.some(session => session.id === id)
     )
       return;
     if (!drafts.has(id)) drafts.set(id, input.find(id).draft);
     const started = input.lifecycle();
     deleting = true;
+    let exactHide =
+      owner && options.possibilityRollback?.prepareHistoryHide(id, owner);
     options.retention!.prepareRemoval(id);
-    requests.abandon(id);
+    if (exactHide) {
+      if (!exactHide.stopLive()) exactHide = undefined;
+    } else requests.abandon(id);
     restoration.forget(id);
     input.update(id, quarantineConversation());
     const reloadArchivedViews = suspendArchivedViews(id);
     try {
-      const handle = await options.retention!.hide(id);
+      const handle = await (exactHide
+        ? exactHide.hide()
+        : options.retention!.hide(id));
       // Losing the live caller cannot authorize permanent deletion of an
       // already-hidden entry whose Undo was never presented.
       if (input.disposed() || input.lifecycle() !== started) return;
@@ -88,6 +103,32 @@ export function createConversationSessionRemoval(input: {
         removeConversation(input.snapshot(), id, input.empty, handle),
       );
     } catch {
+      if (exactHide) {
+        const current = () =>
+          !input.disposed() && input.lifecycle() === started;
+        const offered =
+          current() &&
+          (await exactHide.takeRollback(current).catch(() => undefined));
+        if (!offered || !current()) await exactHide.retire().catch(() => {});
+        if (current()) {
+          if (offered) {
+            input.update(id, {
+              quarantined: false,
+              busy: false,
+              unsavedCount: offered.status === 'retry-offered' ? 1 : 0,
+              ...(offered.status === 'already-committed'
+                ? { possibilityRollbackStamp: offered.stamp }
+                : {}),
+            });
+          }
+          input.update(id, {
+            busy: false,
+            error: t('ragConversation.conversation.deleteFailed'),
+            deletionError: t('ragConversation.conversation.deleteFailed'),
+          });
+        }
+        return;
+      }
       if (input.lifecycle() !== started) return;
       let activeId: string | null = null;
       try {
@@ -157,9 +198,9 @@ export function createConversationSessionRemoval(input: {
       drafts.clear();
       deleting = false;
     },
-    remove(id: number) {
+    remove(id: number, owner?: ConversationHistoryRemoveOwner) {
       if (input.disposed()) return;
-      if (input.options.retention) return removeRetained(id);
+      if (input.options.retention) return removeRetained(id, owner);
       if (!input.snapshot().sessions.some(session => session.id === id)) return;
       const previous = input.snapshot().deleted;
       if (previous) input.finalizeDraft(previous.session.id);

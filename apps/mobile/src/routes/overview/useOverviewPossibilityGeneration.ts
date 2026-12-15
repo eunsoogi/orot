@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
+import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { AppState } from 'react-native';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -18,6 +21,7 @@ export function useOverviewPossibilityGeneration({
   admitted,
   isCurrent,
   actionsCurrent,
+  ownership,
   send,
 }: {
   store: ConversationSessions;
@@ -26,6 +30,7 @@ export function useOverviewPossibilityGeneration({
   admitted: boolean;
   isCurrent: () => boolean;
   actionsCurrent?: () => boolean;
+  ownership?: NavigationRouteOwnership;
   send?: ConversationScreenProps['onSend'];
 }) {
   const generation = useOverviewWidgetActionProgress(
@@ -33,7 +38,92 @@ export function useOverviewPossibilityGeneration({
     session?.id,
     'possibilities',
   );
+  const current = () => {
+    if (!session || !lease) return false;
+    const attached = store.savedReportLease(session.id);
+    return (
+      isCurrent() &&
+      actionsCurrent?.() !== false &&
+      AppState.currentState === 'active' &&
+      store.ownsActiveSession(session.id) &&
+      attached?.id === lease.id &&
+      attached.version === lease.version &&
+      !store.getSnapshot().sessions.find(row => row.id === session.id)
+        ?.dailyReport
+    );
+  };
+  const pending = useRef<AbortController | undefined>(undefined);
+  useLayoutEffect(() => () => pending.current?.abort(), [store, ownership]);
+  const surfaceAvailable = Boolean(
+    admitted &&
+    !generation.busy &&
+    session &&
+    lease &&
+    store.possibilityRollback?.has(session.id, lease),
+  );
+  useLayoutEffect(() => {
+    const rollback = store.possibilityRollback;
+    if (!surfaceAvailable || !ownership || !session || !lease || !rollback)
+      return;
+    const retire = () => {
+      rollback.retireOverviewRetry(session.id, lease).catch(() => {});
+    };
+    const route = ownership.subscribe(() => {
+      if (!ownership.isCurrent()) retire();
+    });
+    const phase = subscribeToAppStateChanges(state => {
+      if (state !== 'active') retire();
+    });
+    return () => {
+      route();
+      phase.remove();
+      retire();
+    };
+  }, [
+    surfaceAvailable,
+    ownership,
+    session?.id,
+    lease?.id,
+    lease?.version,
+    store,
+  ]);
+  const retryRollback =
+    surfaceAvailable && ownership && session && lease
+      ? () => {
+          const rollback = store.possibilityRollback;
+          if (
+            !rollback ||
+            pending.current ||
+            !current() ||
+            !ownership.isCurrent()
+          )
+            return;
+          const controller = new AbortController();
+          pending.current = controller;
+          const owns = () =>
+            !controller.signal.aborted && ownership.isCurrent() && current();
+          const route = ownership.subscribe(() => {
+            if (!owns()) controller.abort();
+          });
+          const phase = subscribeToAppStateChanges(next => {
+            if (next !== 'active') controller.abort();
+          });
+          rollback
+            .takeOverviewRetry(session.id, lease, controller.signal, owns)
+            .then(stamp => {
+              if (stamp && owns())
+                store.publishPossibilityRollbackStamp(session.id, stamp);
+            })
+            .catch(() => {})
+            .finally(() => {
+              route();
+              phase.remove();
+              if (pending.current === controller) pending.current = undefined;
+            });
+        }
+      : undefined;
   const canCreate = Boolean(
+    !surfaceAvailable &&
     !generation.busy &&
     admitted &&
     send &&
@@ -45,19 +135,6 @@ export function useOverviewPossibilityGeneration({
   const create = () => {
     if (generation.isRunning() || !canCreate || !send || !session || !lease)
       return;
-    const current = () => {
-      const attached = store.savedReportLease(session.id);
-      return (
-        isCurrent() &&
-        actionsCurrent?.() !== false &&
-        AppState.currentState === 'active' &&
-        store.ownsActiveSession(session.id) &&
-        attached?.id === lease.id &&
-        attached.version === lease.version &&
-        !store.getSnapshot().sessions.find(row => row.id === session.id)
-          ?.dailyReport
-      );
-    };
     immediateConversationChoices(
       store,
       session.id,
@@ -80,8 +157,11 @@ export function useOverviewPossibilityGeneration({
     canCreate,
     create,
     busy: generation.busy,
+    retryRollback,
     blocked,
-    recover: possibilityCreateRecovery(store, session, blocked, actionsCurrent),
+    recover: surfaceAvailable
+      ? undefined
+      : possibilityCreateRecovery(store, session, blocked, actionsCurrent),
   };
 }
 

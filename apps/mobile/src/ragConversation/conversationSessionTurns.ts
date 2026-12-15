@@ -54,6 +54,7 @@ export function conversationSessionTurns(
   ) => {
     const value = createConversationTurnRetention({
       storage: withPossibilityDocumentAppend(storage),
+      hideStorage: storage,
       sessionId: slot.id,
       sessionVersion: slot.version,
       turnId: id,
