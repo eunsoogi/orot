@@ -100,7 +100,7 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const providerWindow = resolution.provider.capabilities.contextWindowTokens;
-  const budget = visitTaskBudget(selectedOption, providerWindow);
+  const budget = visitTaskBudget(selectedOption);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
   );

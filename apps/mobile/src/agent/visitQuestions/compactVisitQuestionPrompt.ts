@@ -1,7 +1,4 @@
-import {
-  analysisWorkflowBudget,
-  EVIDENCE_WORKFLOW_BUDGET,
-} from '../evidenceWorkflowBudget';
+import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import type {
   MultiAgentBudget,
@@ -135,13 +132,5 @@ export function withCompactVisitQuestionPrompt(
   };
 }
 
-/** Persisted and uncapped legacy tasks retain v1; every advertised cap uses validated admission. */
-export function visitTaskBudget(
-  option: Parameters<typeof analysisWorkflowBudget>[0],
-  providerWindow: number | undefined,
-) {
-  return option.contextWindowTokens !== undefined ||
-    providerWindow !== undefined
-    ? analysisWorkflowBudget(option)
-    : EVIDENCE_WORKFLOW_BUDGET;
-}
+/** New Visit runs use the service ceiling even when the selected adapter has no declared limit. */
+export const visitTaskBudget = analysisWorkflowBudget;
