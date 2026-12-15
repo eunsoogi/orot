@@ -11,3 +11,11 @@ enum MedicalDocumentFileStoreFailure: Error {
     case unsupportedOriginal
     case corruptOriginal
 }
+
+/// A failed backup exclusion keeps reporting `fileProtectionUnavailable`: for medical
+/// documents it is part of the protection promise, so it needs no case, code or message.
+extension MedicalDocumentFileStoreFailure: ProtectedFileFailure {
+    static var backupEligibilityUnavailable: Self {
+        .fileProtectionUnavailable
+    }
+}

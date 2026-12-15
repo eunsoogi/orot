@@ -7,7 +7,7 @@ export const mealPhotoCoreTests = [
   'OrotIntegrationTests/MealPhotoImporterTests/testStorageAndProtectionFailuresMapToTheirOwnStates',
 ];
 
-/** Protected meal photo files join the separate supported-host protected-store runner. */
+/** Protected meal photo files and the shared protected file lifecycle join the separate supported-host protected-store runner. */
 export const mealPhotoProtectionTests = [
   'OrotIntegrationTests/RecordingExportIntegrationTests/testMealExportCopiesCurrentCaptureJPEGAndRetiredQueueDiscardsIt',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStoredPhotoUsesCompleteProtectionAndStaysInDeviceBackup',
@@ -16,5 +16,14 @@ export const mealPhotoProtectionTests = [
   'OrotIntegrationTests/MealPhotoFileStoreTests/testReconcileContinuesAfterEarlierRetainedPhotoCannotBeRestored',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStampedCopyFollowsOnlyItsPhotoAndStaysOutOfDeviceBackup',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testKnownWeakerProtectionIsRejected',
+  'OrotIntegrationTests/MealPhotoFileStoreTests/testFilesWrittenBeforeSharedLifecycleAreStillFound',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testStageThenCommitRemovesOnlyThatIdentifier',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testStageThenRestoreKeepsBytesProtectionAndBackupFlags',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testRestoreDropsStagedDerivedCopyButNeverReplacesPrimaryFile',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testDiscardRemovesPermanentAndStagedFilesOfOneIdentifier',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testReconcileKeepsRetainedAndRemovesOrphanedFiles',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testCrashBetweenStageAndCommitIsRecoveredAtNextLaunch',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testDirectoryAndFilesUseCompleteProtectionWithEitherBackupFlag',
+  'OrotIntegrationTests/ProtectedFileLifecycleTests/testIdentityPrefersLongerSuffixesAndRejectsOtherNames',
   'OrotIntegrationTests/MealPhotoImporterTests/testStoredImportReturnsOnlyIdHashSizeAndCaptureFields',
 ];

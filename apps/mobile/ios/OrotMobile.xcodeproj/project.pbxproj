@@ -311,7 +311,10 @@
 		4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */; };
 		4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */; };
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
-		5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */; };
+		3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001001 /* ProtectedFileDirectory.swift */; };
+		3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001002 /* StagedProtectedFiles.swift */; };
+		3271A0000000000000000003 /* ProtectedFileLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */; };
+		3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
 		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
 		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
@@ -380,6 +383,7 @@
 		A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000002 /* ConversationExecutionModule.m */; };
 		A62F00000000000000000003 /* AppleFoundationModelsCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000003 /* AppleFoundationModelsCodec.swift */; };
 		A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */; };
+		A62F000000000000000000F1 /* AppleFoundationModelsImageInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F000000000000000000F1 /* AppleFoundationModelsImageInput.swift */; };
 		A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */; };
 		A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000001 /* ProviderDiagnostics.swift */; };
 		4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */; };
@@ -954,7 +958,10 @@
 		4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoFileStoreTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoProcessorTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
-		5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileProtection.swift; path = OrotMobile/MealPhotoFileProtection.swift; sourceTree = "<group>"; };
+		3271A0000000000000001001 /* ProtectedFileDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedFileDirectory.swift; path = OrotMobile/ProtectedFileDirectory.swift; sourceTree = "<group>"; };
+		3271A0000000000000001002 /* StagedProtectedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StagedProtectedFiles.swift; path = OrotMobile/StagedProtectedFiles.swift; sourceTree = "<group>"; };
+		3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProtectedFileLifecycleTests.swift; sourceTree = "<group>"; };
+		3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentFileStoreTests.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
 		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
 		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
@@ -1018,6 +1025,7 @@
 		B7F000000000000000000002 /* ConversationExecutionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationExecutionModule.m; path = OrotMobile/ConversationExecutionModule.m; sourceTree = "<group>"; };
 		B62F00000000000000000003 /* AppleFoundationModelsCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsCodec.swift; path = OrotMobile/AppleFoundationModelsCodec.swift; sourceTree = "<group>"; };
 		B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsRequestSlot.swift; path = OrotMobile/AppleFoundationModelsRequestSlot.swift; sourceTree = "<group>"; };
+		B62F000000000000000000F1 /* AppleFoundationModelsImageInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsImageInput.swift; path = OrotMobile/AppleFoundationModelsImageInput.swift; sourceTree = "<group>"; };
 		B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSupport.swift; path = OrotMobile/AppleFoundationModelsSupport.swift; sourceTree = "<group>"; };
 		B73D00000000000000000001 /* ProviderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderDiagnostics.swift; path = OrotMobile/ProviderDiagnostics.swift; sourceTree = "<group>"; };
 		4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthSyncPhaseDiagnostics.swift; path = OrotMobile/HealthSyncPhaseDiagnostics.swift; sourceTree = "<group>"; };
@@ -1304,6 +1312,7 @@
 				B7F000000000000000000002 /* ConversationExecutionModule.m */,
 				B62F00000000000000000003 /* AppleFoundationModelsCodec.swift */,
 				B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */,
+				B62F000000000000000000F1 /* AppleFoundationModelsImageInput.swift */,
 				B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */,
 				B73D00000000000000000001 /* ProviderDiagnostics.swift */,
 				4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */,
@@ -1444,7 +1453,8 @@
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
 				4D3A1F000000000000001003 /* MealPhotoProcessor.swift */,
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
-				5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */,
+				3271A0000000000000001001 /* ProtectedFileDirectory.swift */,
+				3271A0000000000000001002 /* StagedProtectedFiles.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
 				5A7E5E010000000000001002 /* ProtectedExportFolder.swift */,
 				5A7E5E020000000000001002 /* ProtectedExportShare.swift */,
@@ -1701,6 +1711,8 @@
 				B37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift */,
 				B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */,
 				4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */,
+				3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */,
+				3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */,
 				4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */,
 				4D3A1F00000000000000100A /* MealPhotoImporterTests.swift */,
 				ABCDBE2C355E44BA8EDDAA48 /* MedicalDocumentFileOperationsTests.swift */,
@@ -2330,6 +2342,7 @@
 				A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */,
 				A62F00000000000000000003 /* AppleFoundationModelsCodec.swift in Sources */,
 				A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */,
+				A62F000000000000000000F1 /* AppleFoundationModelsImageInput.swift in Sources */,
 				A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */,
 				A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */,
 				4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */,
@@ -2470,7 +2483,8 @@
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
 				4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */,
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
-				5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */,
+				3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */,
+				3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
 				5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */,
 				5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */,
@@ -2832,6 +2846,8 @@
 				A37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift in Sources */,
 				A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */,
 				4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */,
+				3271A0000000000000000003 /* ProtectedFileLifecycleTests.swift in Sources */,
+				3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */,
 				4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */,
 				4D3A1F00000000000000000A /* MealPhotoImporterTests.swift in Sources */,
 				98501818630D4B3B9C48B305 /* MedicalDocumentFileOperationsTests.swift in Sources */,

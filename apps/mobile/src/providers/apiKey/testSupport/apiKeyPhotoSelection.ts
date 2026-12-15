@@ -1,0 +1,65 @@
+import { setupPhotoSend } from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
+import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
+import type { ApiHttpResponse, ApiKeyProviderId } from '../apiKeyProviderTypes';
+import { syntheticApiHttp } from './syntheticApiHttp';
+
+/** A ready API-key selection whose synthetic catalog model does (or does not)
+ * declare image input, sending through a recording synthetic HTTP transport. */
+export function photoSelection(
+  id: ApiKeyProviderId,
+  reply: ApiHttpResponse | 'offline',
+  supported = true,
+) {
+  const descriptor = apiKeyProviderDescriptor(id)!;
+  const catalog = descriptor.wire.parseModels(
+    id === 'anthropic-api'
+      ? {
+          data: [
+            {
+              id: 'synthetic-photo-model',
+              capabilities: { image_input: { supported } },
+            },
+          ],
+        }
+      : {
+          models: [
+            {
+              name: supported
+                ? 'models/gemini-4-hydrogen'
+                : 'models/gemini-text-only',
+              supportedGenerationMethods: ['generateContent'],
+            },
+          ],
+        },
+  );
+  const model = catalog!.models[0]!;
+  const http = syntheticApiHttp(reply);
+  const provider = createApiKeyLanguageModelProvider({
+    descriptor,
+    catalogModel: model,
+    modelId: model.id,
+    modelDisplayName: model.displayName,
+    requestKey: async () => 'synthetic-key',
+    transport: http.transport,
+  });
+  const { input } = setupPhotoSend();
+  return {
+    descriptor,
+    http,
+    selected: {
+      ...input.selected,
+      provider,
+      modelId: model.id,
+      selection: { providerId: id, modelId: model.id },
+      recipient: descriptor.recipient,
+      option: {
+        ...input.selected.option,
+        provider,
+        modelId: model.id,
+        displayName: model.displayName,
+        recipient: descriptor.recipient,
+      },
+    },
+  };
+}

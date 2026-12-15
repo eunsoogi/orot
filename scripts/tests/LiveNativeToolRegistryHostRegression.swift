@@ -192,6 +192,8 @@ struct LiveNativeToolRegistryHostRegression {
         checkManifest()
         checkAdmission()
         checkReadCatalog()
+        checkReadBoundary()
+        checkSettingsWitness()
         checkDispatch()
         print("live native tool registry: passed")
     }
