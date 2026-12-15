@@ -11,6 +11,9 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         case bridgeState = "bridge_state"
     }
 
+    /// The SDK output hook throws only this marker, after the admitted callback returned.
+    /// Ordinary producer failures and caller cancellation must still fail the waiting request.
+    struct ResultDelivered: Error {}
     enum Phase { case generating, waiting, draining, terminated }
     typealias Response = [String: Any]
     typealias WatchdogScheduler = (DispatchWorkItem, TimeInterval) -> Void
@@ -18,12 +21,14 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     private var phase = Phase.generating
     private var reply: CheckedContinuation<Response, Error>?
     private var toolResult: CheckedContinuation<String, Error>?
-    private var drained: CheckedContinuation<Void, Error>?
+    private var drained: CheckedContinuation<AppleNativeToolHandoff?, Error>?
     private var producer: Task<Void, Never>?
     private var watchdog: DispatchWorkItem?
     private var call: Response?
     private var terminalError: Error?
     private var analysisCallbackCheck: ((String) async throws -> Void)?
+    private var handoff: AppleNativeToolHandoff?
+    let stopAfterResult: Bool
     private let timeoutSeconds: TimeInterval?
     // Keeps production scheduling on Dispatch while letting lifecycle tests advance deadlines virtually.
     private let watchdogScheduler: WatchdogScheduler
@@ -38,12 +43,15 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     /// Interactive work ends through caller cancellation; finite watchdogs are explicit opt-ins.
     /// The scheduler seam lets tests exercise deadline behavior without a wall-clock wait.
     init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil,
+         stopAfterResult: Bool = false, handoff: AppleNativeToolHandoff? = nil,
          admitted: @escaping () -> Bool = { true }, timeoutSeconds: TimeInterval? = nil,
          watchdogScheduler: @escaping WatchdogScheduler = { item, interval in
              DispatchQueue.global().asyncAfter(deadline: .now() + interval, execute: item)
          },
          onTermination: @escaping () -> Void)
     {
+        self.stopAfterResult = stopAfterResult
+        self.handoff = handoff
         self.dailyOwner = dailyOwner
         self.admitted = admitted
         self.requestId = requestId
@@ -87,7 +95,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
                 lock.unlock()
                 // The SDK may propose parallel calls despite the one-at-a-time instruction.
                 // Decline extras explicitly without executing them or cancelling the accepted
-                // callback. Its result must still drain before the next common-runtime request.
+                // callback. Its producer must exit before the next common-runtime request.
                 if ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS") {
                     NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=extra_callback_rejected")
                 }
@@ -113,14 +121,15 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
 
     /// Transition before resuming Tool.call so an SDK follow-up callback cannot escape
     /// into another JS search while the obsolete response is being discarded.
-    func consume(call expected: Response, result: Any) async throws {
+    @discardableResult
+    func consume(call expected: Response, result: Any) async throws -> AppleNativeToolHandoff? {
         let data = try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed, .sortedKeys])
         guard let text = String(data: data, encoding: .utf8) else { throw Self.failure("Invalid tool result encoding.") }
         if let check = try callbackCheck(for: expected) {
             try await check(text)
         }
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<AppleNativeToolHandoff?, Error>) in
                 lock.lock()
                 guard !Task.isCancelled, admitted(), phase == .waiting, let call, NSDictionary(dictionary: call).isEqual(to: expected),
                       let callback = toolResult
@@ -154,6 +163,25 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         return analysisCallbackCheck
     }
 
+    /// Only a matched result can transfer the session. A cancelled generation releases
+    /// its reference, even if the SDK is still unwinding a callback.
+    func exchangeSession(_ value: AppleNativeToolHandoff?) throws -> AppleNativeToolHandoff? {
+        lock.lock(); defer { lock.unlock() }
+        guard !Task.isCancelled, admitted(), phase == .generating else { throw CancellationError() }
+        defer { handoff = value }
+        return handoff
+    }
+
+    /// Stop at the SDK output boundary, never on a parallel proposal while the accepted
+    /// callback is still waiting for the runtime. Required mode drains its acknowledgement.
+    func didReturnToolOutput() throws {
+        lock.lock(); defer { lock.unlock() }
+        guard !Task.isCancelled, admitted(), phase != .terminated else { throw CancellationError() }
+        if stopAfterResult, phase == .draining {
+            throw ResultDelivered()
+        }
+    }
+
     func permitsSnapshot() -> Bool {
         lock.lock(); defer { lock.unlock() }
         return phase == .generating
@@ -173,7 +201,14 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         guard phase != .terminated else { lock.unlock(); return }
         let previous = phase
         phase = .terminated
-        if case let .failure(error) = result {
+        let stopped: Bool = if case .failure(is ResultDelivered) = result {
+            previous == .draining && stopAfterResult && !cancelProducer
+        } else {
+            false
+        }
+        let next = stopped ? handoff : nil
+        handoff = nil
+        if case let .failure(error) = result, !stopped {
             terminalError = error
         }
         let pendingReply = reply
@@ -184,18 +219,20 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         analysisCallbackCheck = nil
         watchdog?.cancel(); watchdog = nil
         lock.unlock()
-        if case .failure = result {
+        if stopped {
+            AppleNativeToolTrace.record("sdk_generation_stopped_after_result", generation: self)
+        } else if case .failure = result {
             AppleNativeToolTrace.record(cancelProducer ? "generation_cancelled" : "sdk_generation_failed", generation: self)
         }
         if cancelProducer {
             task?.cancel()
         }
+        onTermination()
         pendingReply?.resume(with: result)
         pendingTool?.resume(throwing: terminalError ?? Self.failure("SDK ended before receiving its tool result."))
         if previous == .draining {
-            pendingDrain?.resume(with: result.map { _ in () })
+            pendingDrain?.resume(with: stopped ? .success(next) : result.map { _ in nil })
         }
-        onTermination()
     }
 
     private func failure(_ message: String) -> NSError {
