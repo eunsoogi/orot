@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -15,11 +16,6 @@ import {
 } from '../../aiFeatures/integration/featureServiceFixtures';
 import { runRagConversationTurn } from '../service';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const originalWindow = Dimensions.get('window');
 

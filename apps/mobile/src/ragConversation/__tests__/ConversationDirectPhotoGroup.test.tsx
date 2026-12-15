@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { openSavedWebSettingsFixture } from '../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { resolveSettingsConsentOwner } from '../../agent/execution/settingsConsentOwner';
 import { createDirectPhotoSettingsAuthorization } from '../conversationDirectPhotoAuthorization';
@@ -24,9 +25,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     authorization: jest.fn(),
     grant: jest.fn(),
   },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 const protectionListeners = new Set<
   (event: ConversationExecutionEvent) => void

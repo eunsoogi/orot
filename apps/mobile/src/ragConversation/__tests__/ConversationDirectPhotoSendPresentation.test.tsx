@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -19,9 +20,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     authorization: jest.fn(),
     grant: jest.fn(),
   },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 const caption = 'Synthetic owned photo caption';

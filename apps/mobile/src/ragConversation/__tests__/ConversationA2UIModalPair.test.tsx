@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import type {
   TaskResponderContract,
   TaskResponderInput,
@@ -16,10 +17,6 @@ import {
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { GroundedRagAnswer } from '../task';
-
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const summary = '두 가지 관점으로 보여드릴게요.';
 const evidence = '첫 번째 비교 예시';

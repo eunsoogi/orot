@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   act,
@@ -21,7 +22,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import { openConversationReadingPosition } from '../openConversationReadingPosition';
 import { trackJumpLatestMotion } from '../testSupport/jumpLatestMotion';
 
-jest.mock('../conversationExecutionNative');
 jest.mock('../openConversationReadingPosition');
 
 // The native glass control has no button view in the host renderer.

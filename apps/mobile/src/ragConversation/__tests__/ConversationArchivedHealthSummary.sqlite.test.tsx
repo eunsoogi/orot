@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
@@ -14,8 +15,6 @@ import { ConversationMessage } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
 import { conversationExecutionNative } from '../conversationExecutionNative';
-
-jest.mock('../conversationExecutionNative');
 
 test('the archived summary uses the saved canonical card from one owned presentation lookup', async () => {
   const f = await setup();

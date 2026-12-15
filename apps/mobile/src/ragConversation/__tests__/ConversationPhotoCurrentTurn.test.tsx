@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
@@ -37,9 +38,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     authorization: jest.fn(),
     grant: jest.fn(),
   },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test.each([1, 2])(

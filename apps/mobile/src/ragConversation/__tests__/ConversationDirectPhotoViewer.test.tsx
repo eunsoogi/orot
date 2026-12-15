@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -7,11 +8,6 @@ import {
 import { StyleSheet } from 'react-native';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../conversationDirectPhotoPorts', () => ({
   conversationDirectPhotoPorts: {

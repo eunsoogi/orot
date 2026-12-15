@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -18,10 +20,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../conversationDirectPhotoPorts', () => ({
   conversationDirectPhotoPorts: {
     hasPicker: jest.fn(() => true),
@@ -29,9 +27,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     authorization: jest.fn(),
     grant: jest.fn(),
   },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 test.each([

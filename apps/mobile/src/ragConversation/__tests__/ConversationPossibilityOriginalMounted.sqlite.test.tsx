@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -46,17 +47,10 @@ jest.mock('../../generatedReports/readers', () => {
     },
   };
 });
-jest.mock('../conversationExecutionNative');
 jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').retainedSourceDatabaseMock(),
+);
 test.each(possibilityFixtureModes)(
   'mounted typed Possibilities admits an exact protected original to %s',
   async mode => {

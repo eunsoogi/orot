@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import type {
   TaskResponderContract,
   TaskResponderInput,
@@ -15,10 +16,6 @@ import {
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { GroundedRagAnswer } from '../task';
-
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const answer = '세부 사항 열기\n검증된 내용';
 const frame = (modal: Record<string, unknown> = {}) =>
