@@ -78,6 +78,32 @@ export function createConversationSelectedFileSend(input: {
       privacyBoundary: selected.option.privacyBoundary,
     }) &&
     Boolean(selected.option.displayName.trim());
+  // Approval covers this exact route; re-read the live fields before each use.
+  const availabilityOf = () => {
+    const value: unknown = selected.option.availability;
+    return typeof value === 'object' && value
+      ? (value as { status?: unknown }).status
+      : value;
+  };
+  const route = Object.freeze({
+    option: selected.option,
+    selection: selected.selection,
+    providerId: selected.selection.providerId,
+    selectedModelId: selected.selection.modelId,
+    availability: availabilityOf(),
+  });
+  const routeOwned = () =>
+    selected.provider === provider &&
+    selected.modelId === modelId &&
+    selected.recipient === recipient &&
+    selected.selection === route.selection &&
+    selected.selection.providerId === route.providerId &&
+    selected.selection.modelId === route.selectedModelId &&
+    selected.option === route.option &&
+    selected.option.provider === provider &&
+    selected.option.modelId === modelId &&
+    availabilityOf() === route.availability &&
+    directFilePort(provider) === port;
 
   let consumed = false;
   return async () => {
@@ -145,8 +171,10 @@ export function createConversationSelectedFileSend(input: {
       }
       if (!current()) return { status: 'cancelled' };
       if (!approved) return { status: 'refused' };
+      if (!routeOwned()) return { status: 'unsupported_model' };
       const document = await readVerifiedOriginal();
       if (!current()) return { status: 'cancelled' };
+      if (!routeOwned()) return { status: 'unavailable' };
       const finalCheck = evaluateConversationFileTransfer({
         fileExtension,
         mediaType: document?.mediaType ?? '',
@@ -170,7 +198,7 @@ export function createConversationSelectedFileSend(input: {
         document,
         text: prompt,
         signal,
-        isCurrent: current,
+        isCurrent: () => current() && routeOwned(),
       });
       if (!current()) return { status: 'cancelled' };
       return text ? { status: 'answer', text } : { status: 'unavailable' };
