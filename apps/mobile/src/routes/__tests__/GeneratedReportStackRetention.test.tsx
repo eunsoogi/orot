@@ -14,7 +14,7 @@ import type {
   GeneratedReportRow,
 } from '../../generatedReports/types';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 

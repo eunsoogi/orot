@@ -18,7 +18,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
-import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
+import { expectPageHeadingInside } from '../../layout/testSupport/pageHeadingTestSupport';
 
 beforeEach(() => {
   AppState.currentState = 'active';

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 import { RecordingReviewRoute } from '../RecordingReviewRoute';
 
 // Only the title and its scroll owner are under test; panels render nothing.

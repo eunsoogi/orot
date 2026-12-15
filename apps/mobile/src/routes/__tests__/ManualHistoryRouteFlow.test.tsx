@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { mockManualHistoryScreenOwner } from '../../memory/testSupport/manualHistoryScreenOwner';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { selectTestRoute } from '../../../e2e/testRoute';
 import { SavedMemoryBrowser } from '../../memory/SavedMemoryBrowser';

@@ -12,7 +12,7 @@ import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { generatedReportCopy as copy } from '../../generatedReports/text';
 import type { GeneratedReportRow } from '../../generatedReports/types';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';

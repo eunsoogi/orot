@@ -13,7 +13,7 @@ import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSuppor
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';

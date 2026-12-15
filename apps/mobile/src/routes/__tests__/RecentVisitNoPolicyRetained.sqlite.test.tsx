@@ -13,7 +13,7 @@ import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEnc
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { generatedReportCopy } from '../../generatedReports/text';

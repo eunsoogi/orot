@@ -24,7 +24,7 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   dailyArtifactFixture,
   identity,
-} from '../overview/overviewDailyArtifactTestFixture';
+} from '../overview/testSupport/overviewDailyArtifactTestFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,

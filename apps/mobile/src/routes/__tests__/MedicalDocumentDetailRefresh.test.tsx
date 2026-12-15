@@ -14,7 +14,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { MedicalDocumentDetailRoute } from '../MedicalDocumentDetailRoute';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 jest.mock('../../medicalDocuments/MedicalDocumentSourceView', () => ({
   MedicalDocumentSourceView: ({

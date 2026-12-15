@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
+import { savedOverviewQuestions } from '../../../test-support/overviewFixtures';
 import OverviewRoute, { type OverviewRouteProps } from '../OverviewRoute';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import { appointmentTimeLabel } from '../nextAppointment';

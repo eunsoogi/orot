@@ -5,7 +5,7 @@ import App from '../../../App';
 import type { AppRootTab } from '../../navigation/rootTabs';
 import { createNavigationController } from '../../navigation/navigationController';
 import { loadRecordingSummaries } from '../../recording/loadRecordingSummaries';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { AppOverviewDataBoundary } from '../AppOverviewDataBoundary';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 

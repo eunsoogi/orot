@@ -16,7 +16,7 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { RecordsHubSection } from '../RecordsHubSection';
 import { RecordsRoute } from '../RecordsRoute';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 jest.mock('react-native-safe-area-context', () =>
   require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),

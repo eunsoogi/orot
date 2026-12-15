@@ -1,7 +1,7 @@
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { act, renderHook } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { useAppOverviewData } from '../useAppOverviewData';
 import { useAppRootTab } from '../useAppRootTab';
 import { useOverviewActivity } from '../useOverviewActivity';

@@ -12,7 +12,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';

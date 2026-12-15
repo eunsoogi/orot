@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import {
   appContentLayoutOwner,
   appRouteIsScrollable,

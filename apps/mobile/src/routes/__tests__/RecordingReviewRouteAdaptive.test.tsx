@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
-import { pending } from '../../encounterReview/__fixtures__/pending';
+import { pending } from '../../encounterReview/testSupport/pending';
 import { encounterReviewService } from '../../encounterReview/service';
 import {
   original,

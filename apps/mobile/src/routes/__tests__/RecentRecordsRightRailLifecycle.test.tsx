@@ -11,7 +11,7 @@ import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayo
 import {
   openGeometry,
   rotatedGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import {

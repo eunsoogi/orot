@@ -5,7 +5,7 @@ import { mockNativeModulePerTest } from '../../../test-support/installNativeModu
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { markProcessDiagnosticBridge } from '../../providers/processDiagnosticWitness';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 

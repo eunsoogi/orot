@@ -2,7 +2,7 @@ import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
 import { bindAppointmentRepositoryOwner } from '../../storage/appointmentRepositoryOwner';
@@ -18,7 +18,7 @@ import { installReportAppState } from '../testSupport/generatedReportPublicSourc
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 import { t } from '../../i18n';
 import { withAppointmentChangeEvents } from '../../appointments/appointmentChangeEvents';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 jest.mock('../../appointments/localRepository', () => ({
   openLocalAppointmentRepository: jest.fn(),

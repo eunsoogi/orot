@@ -9,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import {
   appContentLayoutOwner,
