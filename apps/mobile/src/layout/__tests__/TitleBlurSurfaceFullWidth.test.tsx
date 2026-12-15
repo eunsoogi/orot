@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenAssistantHeader';
+import { titleSession } from '../testSupport/titleSession';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Dimensions, StyleSheet, View } from 'react-native';
@@ -13,7 +14,6 @@ import {
   type NavigationGeometrySnapshot,
 } from '../../navigation/navigationGeometry';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
-import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewConversationSurface } from '../../routes/overview/OverviewConversationSurface';
 
 let mockGeometry: NavigationGeometrySnapshot | null = null;
@@ -25,16 +25,7 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 
 const hidden = { includeHiddenElements: true };
-const session: ConversationSession = {
-  id: 1,
-  title: 'Synthetic conversation',
-  createdAt: '2035-01-01T00:00:00Z',
-  draft: '',
-  busy: false,
-  error: '',
-  messages: [],
-  pendingMessage: null,
-};
+const session = titleSession();
 // The Jest RN host supplies this prototype method; the public View type does not.
 
 const originalWindow = Dimensions.get('window');

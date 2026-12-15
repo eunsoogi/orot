@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenAssistantHeader';
+import { titleSession } from '../testSupport/titleSession';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   fireEvent,
@@ -27,7 +28,6 @@ import {
 } from '../../navigation/navigationGeometry';
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
-import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 let mockGeometry: NavigationGeometrySnapshot | null = null;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
@@ -38,16 +38,7 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 
 const hidden = { includeHiddenElements: true };
-const session: ConversationSession = {
-  id: 1,
-  title: 'Synthetic conversation',
-  createdAt: '2035-01-01T00:00:00Z',
-  draft: '',
-  busy: false,
-  error: '',
-  messages: [],
-  pendingMessage: null,
-};
+const session = titleSession();
 
 type Host = { props?: { testID?: string } };
 

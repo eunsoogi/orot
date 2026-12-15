@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenAssistantHeader';
+import { titleSession } from '../testSupport/titleSession';
 import { render, screen } from '@testing-library/react-native';
 import * as Native from 'react-native';
 import { StyleSheet, View } from 'react-native';
@@ -10,7 +11,6 @@ import {
 import { OverviewConversationSurface } from '../../routes/overview/OverviewConversationSurface';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
 import { appColors } from '../appColors';
-import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 // The app's TS target is React Native; these narrow declarations describe
 // Jest's host-only readback of the native material source.
@@ -25,16 +25,7 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 
 const hidden = { includeHiddenElements: true };
-const session: ConversationSession = {
-  id: 1,
-  title: 'Synthetic conversation',
-  createdAt: '2035-01-01T00:00:00Z',
-  draft: '',
-  busy: false,
-  error: '',
-  messages: [],
-  pendingMessage: null,
-};
+const session = titleSession();
 
 const profile = {
   frame: 'assistant-floating-profile-material-frame',
