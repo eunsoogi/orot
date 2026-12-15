@@ -65,7 +65,31 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
     : { compile: false, reason: paths.length ? 'no-native-inputs' : 'no-changes', paths: [] };
 }
 
-function main() {
+// DO NOT MERGE (#3839 AC4 verification only). On the dedicated verification pull request, the
+// selection job's 1st and 3rd attempts wait a finite 7 minutes before the normal selection so the
+// job's 5-minute limit produces a real timeout or cancellation. Every other run is unaffected.
+const AC4_PROBE_SCOPE = Object.freeze({
+  GITHUB_REPOSITORY: 'eunsoogi/orot',
+  GITHUB_EVENT_NAME: 'pull_request',
+  GITHUB_HEAD_REF: 'work/dec15-3839-ac4',
+  GITHUB_WORKFLOW: 'iOS Compile',
+  GITHUB_JOB: 'selection',
+});
+export const AC4_PROBE_DELAY_MS = 7 * 60 * 1000;
+
+export function ac4ProbeDelayMs(env) {
+  const scoped = Object.entries(AC4_PROBE_SCOPE).every(([name, value]) => env[name] === value);
+  return scoped && ['1', '3'].includes(env.GITHUB_RUN_ATTEMPT) ? AC4_PROBE_DELAY_MS : 0;
+}
+
+async function main() {
+  const delayMs = ac4ProbeDelayMs(process.env);
+  if (delayMs) {
+    process.stdout.write(
+      'AC4 probe: attempt ' + process.env.GITHUB_RUN_ATTEMPT + ' waits ' + delayMs + ' ms\n',
+    );
+    await new Promise((done) => setTimeout(done, delayMs));
+  }
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -92,7 +116,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch {
     process.stderr.write('iOS compile selection failed; the required check must fail safe.\n');
     process.exitCode = 1;
