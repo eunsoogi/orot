@@ -4,7 +4,7 @@ import {
 } from '../../../test-support/withMigratedDatabase';
 import { MemoryObservationRepository } from '../../healthkit/commonObservations/testSupport';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   overviewMetricChoices,
   snapshotOverviewMetricSelection,

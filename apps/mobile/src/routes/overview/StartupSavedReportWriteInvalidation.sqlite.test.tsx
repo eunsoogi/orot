@@ -15,7 +15,7 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';

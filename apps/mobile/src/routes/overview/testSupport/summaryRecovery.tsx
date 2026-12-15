@@ -1,9 +1,9 @@
 import { installProtection } from './overviewPossibilityFixture';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
-import { consent } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createOverviewHealthSummaryStorage } from '../overviewHealthSummaryRead';
-import { overviewHealthSummaryFixture } from '../overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,

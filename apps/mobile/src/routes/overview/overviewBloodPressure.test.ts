@@ -5,7 +5,7 @@ import { overviewMetricChartData } from './overviewMetricChart';
 import {
   bloodPressureReport as report,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 
 const project = (...items: ReturnType<typeof pressure>[]) =>
   projectOverviewBloodPressure(report, items.flat());

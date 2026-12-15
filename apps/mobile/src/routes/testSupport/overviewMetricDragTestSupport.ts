@@ -1,7 +1,7 @@
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { loadOverviewMetricSelection } from '../overview/metricSelection';
 
 const initial = ['sleep', 'heartRate'];

@@ -2,7 +2,7 @@ import { withMigratedConnection } from '../../../test-support/withMigratedDataba
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 
 test('combines raw BPM sources only in the protected chart presentation', async () => {

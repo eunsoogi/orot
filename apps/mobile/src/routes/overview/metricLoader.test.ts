@@ -5,7 +5,7 @@ import {
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { loadOverviewMetrics, overviewMetricWindow } from './metricLoader';
 import { seedOverviewHealth } from '../../../e2e/overviewFixture';
 

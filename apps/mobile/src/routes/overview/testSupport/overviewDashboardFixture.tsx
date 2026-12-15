@@ -2,7 +2,7 @@ import { openMigratedConnection } from '../../../../test-support/withMigratedDat
 import { bindFixturePhase } from './overviewHeartForegroundFixture';
 import { AppState } from 'react-native';
 import { type Appointment } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
 import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
