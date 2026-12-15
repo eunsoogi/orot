@@ -2,7 +2,9 @@ import { ko } from '../../../i18n/ko';
 import {
   conversationToolCatalog,
   conversationToolCatalogGroups,
+  livePreparedConversationTools,
 } from '../conversationToolCatalog';
+import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import {
   conversationToolDeclarations,
   conversationToolIds,
@@ -12,6 +14,7 @@ import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
   searchGatedLiveConversationTools,
+  voiceCallToolRequest,
 } from '../../../voiceConversation/liveConversationToolPolicy';
 import { conversationActionCatalog } from '../../../voiceConversation/testSupport/conversationActionCatalogFixture';
 
@@ -60,7 +63,7 @@ test('shows Live availability from the actual Live registration', () => {
   expect([...live, ...gated].sort()).toEqual(widestLive().sort());
 });
 
-test('states each Live gap as the precondition a voice call lacks', () => {
+test('states the Live write gap instead of implying route parity', () => {
   const catalog = conversationToolCatalog();
   const actions = entries(catalog).filter(entry => entry.kind === 'action');
   expect(actions.map(entry => entry.id)).toEqual(
@@ -68,22 +71,21 @@ test('states each Live gap as the precondition a voice call lacks', () => {
   );
   for (const action of actions) {
     expect(action.text).toBe('available');
-    // A voice call registers before any request, so no save has a target.
-    expect(action.live).toBe('finalized-user-request');
+    expect(['pending', 'text-only']).toContain(action.live);
   }
-  // Every Live gap is the declared precondition the Live policy reports.
+  // Each tool a voice call is not offered is a Live gap; only the listed
+  // tools are described as being prepared.
   const excluded = declared.filter(
     tool => !liveConversationToolPolicy[tool.id].live.startsWith('registered'),
   );
   const missing = entries(catalog).filter(
-    entry => entry.live !== 'available' && entry.live !== 'with-search-consent',
+    entry => entry.live === 'pending' || entry.live === 'text-only',
   );
-  expect(missing.map(entry => [entry.id, entry.live]).sort()).toEqual(
-    excluded
-      .map(tool => [tool.id, liveConversationToolPolicy[tool.id].live])
-      .sort(),
+  expect(missing.map(entry => entry.id).sort()).toEqual(
+    excluded.map(tool => tool.id).sort(),
   );
   expect(catalog.liveUnavailable).toBe(excluded.length);
+  expect(catalog.livePending).toBe(livePreparedConversationTools.length);
   // Searches need the same Conversation-tab consent on both routes.
   for (const id of searchGatedLiveConversationTools)
     expect(entries(catalog).find(entry => entry.id === id)?.text).toBe(
@@ -99,16 +101,16 @@ test('never claims Live availability for a tool the registration lacks', () => {
   );
   const catalog = entries(conversationToolCatalog(narrower));
   expect(catalog.find(entry => entry.id === 'local-health-context')?.live).toBe(
-    'unavailable',
+    'text-only',
   );
   for (const id of searchGatedLiveConversationTools)
-    expect(catalog.find(entry => entry.id === id)?.live).toBe('unavailable');
+    expect(catalog.find(entry => entry.id === id)?.live).toBe('text-only');
 });
 
 test('follows a wider Live registration without a catalog change', () => {
   const base = conversationToolCatalog();
   const added = [
-    // Two writes and a read that a voice call has no target for today.
+    // A text-only write, a composer read and a pending write.
     conversationToolIds.answer,
     conversationToolIds.heartRate,
     conversationToolIds.statedMemory,
@@ -119,6 +121,26 @@ test('follows a wider Live registration without a catalog change', () => {
       'available',
     );
   expect(wider.liveUnavailable).toBe(base.liveUnavailable - added.length);
+  expect(wider.livePending).toBe(base.livePending - 1);
+});
+
+test('a tool being prepared for Live is not offered on a voice call', () => {
+  // The list is a display fact; if a voice call is offered a listed tool,
+  // the list is stale and the row must say supported instead.
+  const searches = declared
+    .filter(tool => tool.requires.includes('search-consent'))
+    .map(tool => tool.id);
+  const call = offerConversationTools(voiceCallToolRequest(searches));
+  expect(livePreparedConversationTools.length).toBeGreaterThan(0);
+  for (const id of livePreparedConversationTools) {
+    expect(declared.map(tool => tool.id)).toContain(id);
+    expect(call.offers(id)).toBe(false);
+    expect(widestLive()).not.toContain(id);
+  }
+  // The visit questions save is not being prepared; it is not supported.
+  expect(
+    entries().find(entry => entry.id === conversationToolIds.visitQuestions),
+  ).toMatchObject({ text: 'available', live: 'text-only' });
 });
 
 test('does not depend on a provider or selected model', () => {

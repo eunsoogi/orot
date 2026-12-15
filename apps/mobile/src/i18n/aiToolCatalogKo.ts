@@ -4,27 +4,17 @@ export const aiToolCatalogKo = {
   'settings.aiTools': 'AI 도구',
   'settings.aiTools.intro':
     '오롯이 대화 경로에 등록해 둔 도구예요. 이 목록은 보기 전용이에요. 실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요.',
-  // The count and every state below come from the declared preconditions.
+  // Only pending tools may be described as coming to Live (#1131 policy).
   'settings.aiTools.liveGap':
-    '음성 통화에서는 도구 {count}개를 쓰지 않아요. 도구마다 필요한 조건은 아래 목록에 있어요.',
+    '음성 통화에서는 도구 {count}개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요.',
+  'settings.aiTools.livePending':
+    '이 중 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
   'settings.aiTools.route.text': '글 대화',
   'settings.aiTools.route.live': '음성 통화',
   'settings.aiTools.state.available': '지원',
   'settings.aiTools.state.with-search-consent': '검색 동의 시 지원',
-  'settings.aiTools.state.unavailable': '지원 안 함',
-  'settings.aiTools.state.tool-calling-model': '도구를 쓰는 모델 필요',
-  'settings.aiTools.state.on-device-model': '기기 안 모델 필요',
-  'settings.aiTools.state.finalized-user-request': '확정된 요청 필요',
-  'settings.aiTools.state.user-authored-request': '직접 쓴 요청 필요',
-  'settings.aiTools.state.recording-in-request': '녹음을 묻는 요청 필요',
-  'settings.aiTools.state.heart-rate-confirmation': '심박수 확인 단계 필요',
-  'settings.aiTools.state.prior-user-statement': '앞서 한 말 필요',
-  'settings.aiTools.state.answer-to-save': '저장할 답변 필요',
-  'settings.aiTools.state.daily-report-to-bookmark': '저장된 일일 보고 필요',
-  'settings.aiTools.state.health-summary-to-bookmark': '저장된 건강 요약 필요',
-  'settings.aiTools.state.possibility-report-to-bookmark':
-    '저장된 질병 가능성 보고 필요',
-  'settings.aiTools.state.visit-questions-to-bookmark': '저장된 진료 질문 필요',
+  'settings.aiTools.state.text-only': '글 대화에서만',
+  'settings.aiTools.state.pending': '준비 중',
   'settings.aiTools.rowLabel':
     '{name}. {description} 글 대화: {text}. 음성 통화: {live}.',
   'settings.aiTools.group.health': '건강 기록',

@@ -108,10 +108,12 @@ test('adding a declaration adds its row and Live policy entry', () => {
     group: 'save',
     kind: 'action',
     text: 'available',
-    live: 'finalized-user-request',
+    // Not offered on a voice call and not being prepared: not supported.
+    live: 'text-only',
   });
   expect(added.registered).toEqual([...base.registered, 'synthetic-read']);
   expect(added.catalog.liveUnavailable).toBe(base.catalog.liveUnavailable + 1);
+  expect(added.catalog.livePending).toBe(base.catalog.livePending);
   // Copy is still required: a declaration without it is reported.
   expect(
     copyDrift({
@@ -156,10 +158,8 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
   expect(row(heartRate.id)?.live).toBe('available');
-  expect(row(answer.id)).toMatchObject({
-    kind: 'read',
-    live: 'answer-to-save',
-  });
+  // The builder's reason picks the state; its name never reaches the row.
+  expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'text-only' });
   expect(changed.registered).toContain(heartRate.id);
   expect(base.registered).not.toContain(heartRate.id);
   expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({

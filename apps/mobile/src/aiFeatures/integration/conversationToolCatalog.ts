@@ -1,14 +1,12 @@
 import {
   conversationToolDeclarations,
   conversationToolGroups,
+  conversationToolIds,
   type ConversationToolDeclarations,
   type ConversationToolGroup,
 } from '../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
-import {
-  conversationRequestContents,
-  type ConversationToolPrecondition,
-} from '../../conversationTools/conversationToolPreconditions';
+import { conversationRequestContents } from '../../conversationTools/conversationToolPreconditions';
 import { liveToolPolicyFrom } from '../../voiceConversation/liveConversationToolPolicy';
 import { liveCommonCatalog } from '../../voiceConversation/liveConversationReadCatalog';
 import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
@@ -17,16 +15,28 @@ import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSetting
 export const conversationToolCatalogGroups = conversationToolGroups;
 export type ConversationToolCatalogGroup = ConversationToolGroup;
 
-/** Whether a route can call a tool. These are registration facts, not a
- * permission check: consent, scope and confirmation still apply per request.
- * A tool a route leaves out shows the declared precondition it lacks there. */
+/** Whether a route can call a tool, in the four state words of Settings.
+ * These are registration facts, not a permission check: consent, scope and
+ * confirmation still apply per request. Precondition names never reach the
+ * screen; the shared builder's reasons only select one of these states. */
 export type ConversationToolRouteState =
   | 'available'
   | 'with-search-consent'
-  /** The registration lacks a tool whose preconditions the route meets, for
-   * example an older voice call consent version. Never shown as available. */
-  | 'unavailable'
-  | Exclude<ConversationToolPrecondition, 'search-consent'>;
+  /** Not supported on this route (no pill). */
+  | 'text-only'
+  /** Not supported on Live yet, and a delivering issue is open. */
+  | 'pending';
+
+/**
+ * Tools Settings describes as being prepared for Live. This is a display
+ * fact, not an offer decision: the shared builder never reads it, and a test
+ * fails when a listed tool is offered on a voice call. Each entry names the
+ * issue that delivers the Live route.
+ */
+export const livePreparedConversationTools: readonly string[] = Object.freeze([
+  // #3940: saving what the user said, on voice calls.
+  conversationToolIds.statedMemory,
+]);
 
 type Declared = typeof conversationToolDeclarations;
 
@@ -51,6 +61,9 @@ export interface ConversationToolCatalog<
   }[];
   /** Tools that Live does not register, counted from the rows above. */
   readonly liveUnavailable: number;
+  /** The subset of `liveUnavailable` being prepared for Live; only these
+   * may be described as coming to Live. */
+  readonly livePending: number;
 }
 
 /** The widest request a text Conversation can make: every request fact and
@@ -76,19 +89,22 @@ export function projectConversationToolCatalog<
   const live = new Set(liveRegistered);
   const livePolicy = liveToolPolicyFrom<string>(declarations).policy;
   const text = offerConversationTools(widestTextRequest, declarations);
+  // Offered: supported. Left out only for search consent: supported with
+  // search consent. Any other declared reason: not supported.
   const textState = (id: string): ConversationToolRouteState => {
     if (text.offers(id)) return 'available';
     const missing = text.excluded.find(item => item.id === id)!.precondition;
-    return missing === 'search-consent' ? 'with-search-consent' : missing;
+    return missing === 'search-consent' ? 'with-search-consent' : 'text-only';
   };
+  // On Live the registration decides what is carried; the builder's voice
+  // call answer says which carried tool needs search consent. A tool Live
+  // does not carry is not supported unless it is being prepared.
   const liveState = (id: string): ConversationToolRouteState => {
-    const state = livePolicy[id]!.live;
-    if (state === 'registered')
-      return live.has(id) ? 'available' : 'unavailable';
-    if (state === 'registered-with-search-consent')
-      return live.has(id) ? 'with-search-consent' : 'unavailable';
-    // A wider registration than the preconditions allow is still shown.
-    return live.has(id) ? 'available' : state;
+    if (live.has(id))
+      return livePolicy[id]!.live === 'registered-with-search-consent'
+        ? 'with-search-consent'
+        : 'available';
+    return livePreparedConversationTools.includes(id) ? 'pending' : 'text-only';
   };
   const entries = Object.entries(declarations).map(([copyKey, tool]) => ({
     group: tool.group,
@@ -110,9 +126,9 @@ export function projectConversationToolCatalog<
       }))
       .filter(item => item.tools.length > 0),
     liveUnavailable: entries.filter(
-      ({ entry }) =>
-        entry.live !== 'available' && entry.live !== 'with-search-consent',
+      ({ entry }) => entry.live === 'pending' || entry.live === 'text-only',
     ).length,
+    livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
   };
 }
 

@@ -53,11 +53,17 @@ export function SettingsAiToolsRoute() {
             </PageHeading>
             <Text style={styles.intro}>{t('settings.aiTools.intro')}</Text>
             {catalog.liveUnavailable > 0 ? (
-              // The count comes from the rows; each row names its reason.
+              // Both counts come from the rows; only pending tools are
+              // described as coming to Live.
               <Text style={styles.intro} testID="settings-ai-tools-live-gap">
                 {t('settings.aiTools.liveGap', {
                   count: catalog.liveUnavailable,
                 })}
+                {catalog.livePending > 0
+                  ? ` ${t('settings.aiTools.livePending', {
+                      count: catalog.livePending,
+                    })}`
+                  : null}
               </Text>
             ) : null}
             {catalog.groups.map(({ group, tools }) => (
