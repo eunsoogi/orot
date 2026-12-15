@@ -15,8 +15,6 @@ jobs:
     name: Duplication report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Observe the current clone baseline without changing required checks.
-    continue-on-error: true
     steps:
       - name: Check out complete history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,11 +36,11 @@ jobs:
       - name: Install pinned reporting tool
         run: pnpm --filter orot install --frozen-lockfile --ignore-scripts
 
-      - name: Record duplicated code
+      - name: Reject new product duplicates
         env:
           DUPLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ -z "$DUPLICATION_BASE" || "$DUPLICATION_BASE" =~ ^0+$ ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || ( "$GITHUB_EVENT_NAME" == push && "$DUPLICATION_BASE" =~ ^0+$ ) ]]; then
             node scripts/ci/check-duplication.mjs --all
           else
             node scripts/ci/check-duplication.mjs --base "$DUPLICATION_BASE"
@@ -54,5 +52,5 @@ jobs:
         with:
           name: ci-duplication-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/duplication/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14

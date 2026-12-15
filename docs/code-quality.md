@@ -12,7 +12,20 @@ pnpm format:check
 
 `pnpm format:write`는 검사 대상 파일에 고정 포매터를 적용합니다. 적용 후 변경 diff를 확인하고 `pnpm lint`와 `pnpm format:check`를 다시 실행하세요. `quality:inventory`는 검사 대상 파일, 제외 파일, 제외 사유 및 대체 검증을 출력합니다.
 
-중복 코드 정책은 [코드 재사용과 공통 모듈](code-reuse.md)을 따릅니다. `Duplication report`는 1단계 비필수 보고서입니다. `node scripts/ci/check-duplication.mjs --all`로 전체 목록을 보고, `--base <commit>`으로 변경 파일이 포함된 쌍을 별도로 확인합니다. 단위 테스트·목업·E2E 테스트 하네스는 의도적인 반복이 많아 제외하고, 외부·자동 생성·빌드 출력은 수정 대상이 아니므로 제외합니다. JSON 산출물은 전체 복제 쌍과 범위에 포함된 파일·행 목록을 보존합니다.
+## 제품 코드 중복 검사
+
+`Code Quality`의 `duplication / Duplication report`는 TypeScript·TSX, Swift, Objective-C(`.m`, `.mm`, `.h`)에서 8줄 이상이면서 70토큰 이상인 복사 쌍을 찾습니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행과 첫 push에서는 전체를 검사합니다.
+
+```sh
+node scripts/ci/check-duplication.mjs --base "$(git merge-base origin/main HEAD)"
+node scripts/ci/check-duplication.mjs --all
+```
+
+두 명령 모두 제품 코드 전체를 읽어 수정하지 않은 원본도 찾습니다. `--base`는 바뀐 파일이 한쪽이라도 포함된 새 중복을 막고, `--all`은 모든 쌍을 [허용 목록](duplication-baseline.md)과 대조합니다. 허용 목록에서는 항목을 삭제할 수 있습니다. 항목을 추가하거나 다른 항목으로 바꾸면 실패합니다. 이유가 없거나 짝이 맞지 않는 예외 표시는 짧은 파일에서도 실패합니다.
+
+테스트 본문·모의 모듈·픽스처·테스트 지원 코드는 독립적인 검증과 반복 설정을 위해 이 단계에서 제외합니다. 외부 의존성, 생성 코드와 빌드 결과물은 원본에서 관리하므로 제외합니다. 경로별 사유는 [설정](../.jscpd.json)의 `ignoreReasons`, 예외 표기와 다음 단계는 [코드 재사용 규칙](code-reuse.md#7-자동-검사)을 따릅니다.
+
+검사에서 중복을 발견해 실패해도 `ci-duplication-<run_id>-<run_attempt>` 산출물을 확인할 수 있습니다. `jscpd-report.json`은 전체 쌍의 양쪽 파일·행 범위와 지문을, `scope.json`은 검사 범위의 경로·행과 위반 사유를 담습니다. 로컬 기본 출력 위치는 `artifacts/duplication/`입니다.
 
 ## 언어별 도구
 
@@ -54,7 +67,7 @@ pnpm format:check
 
 CI 명령 래퍼가 생성하는 `artifacts/quality/*.log`만 로그 산출물로 분류합니다. 같은 경로 아래의 다른 확장자는 파일 형식에 따라 검사되거나 미지원 파일로 실패합니다.
 
-Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. 품질·단위·정책 workflow는 직접 job을 실행하고, E2E는 reusable iOS workflow를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하며, 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch에서는 전체 추적 파일을 검사합니다.
+Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. Code Quality는 중복 검사에 재사용 워크플로를 호출하고, E2E는 재사용 iOS 워크플로를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check, `duplication / Duplication report`를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하며, 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch에서는 전체 추적 파일을 검사합니다.
 
 `Unit Test`는 `TypeScript typecheck`와 `Unit and component tests`를 실행하고, `Policy Check`는 CI·release·quality 정책 테스트를 실행합니다. `iOS Compile` (ios-compile.yml)도 같은 이벤트에서 실행되며 `OrotMobile` app target의 모든 Swift·Objective-C 소스를 고정된 Xcode와 iOS SDK로 컴파일합니다(Release, `generic/platform=iOS`, 서명·Simulator·테스트·JavaScript bundle·모델 payload 없음). Mac runner는 main push, 수동 dispatch, 비교를 완료할 수 없는 경우, 그리고 pull request가 아래 iOS 빌드 입력을 수정·삭제·이름 변경할 때만 할당합니다. 이름 변경은 이전 경로와 새 경로를 모두 확인합니다. 선택 규칙은 [ios-compile-selection.mjs](../scripts/ci/ios-compile-selection.mjs)와 [ios-compile-inputs.mjs](../scripts/ci/ios-compile-inputs.mjs)에 있습니다. 그 밖의 pull request는 Ubuntu에서 같은 `iOS app compile` 이름을 통과로 보고합니다. 선택이 완료되지 않았거나 선택된 compile이 cancel·timeout·미할당으로 끝나면 `iOS app compile`은 실패하고, 다시 실행해 compile이 성공할 때까지 통과하지 않습니다. 설치할 의존성과 포매터·린터는 기존 lockfile 및 도구 버전 해시로 검증합니다. 각 leaf는 실패 로그와 실행 결과를 별도 artifact로 보관합니다.
 
@@ -77,10 +90,10 @@ app의 다른 TypeScript, 테스트, 문서는 native 컴파일 결과를 바꾸
 
 전체 inventory와 cohort 배정은 [ios-test-inventory.mjs](../scripts/ci/ios-test-inventory.mjs), [ios-test-cohorts.mjs](../scripts/ci/ios-test-cohorts.mjs), [ios-test-execution-plan.mjs](../scripts/ci/ios-test-execution-plan.mjs)에 있습니다. 여러 profile의 합계를 더하면 같은 사례를 중복 계산할 수 있으므로 full plan에서 실제 선택되거나 실행된 사례의 수로 해석하지 마세요. 보호된 Keychain authentication은 별도 suite와 receipt에 남습니다. Release acceptance는 [release 검증 안내](releasing.md)가 정의합니다.
 
-Release readiness의 정확한 check 이름은 `scripts/release/ci-required-jobs.mjs`의 `REQUIRED_CI_JOBS` 목록에 고정합니다. 품질 13개, `TypeScript typecheck`, `Unit and component tests`, `CI, release, and quality gate tests`, `iOS app compile`을 합쳐 총 17개입니다. 야간 E2E의 `Validate /` 상태는 이 목록과 PR 보호 check에 포함되지 않습니다. 이 목록은 저장소 보호 설정이 이미 변경됐다는 증거가 아닙니다. 이름을 변경할 때는 hosted CI의 실제 이름과 인증된 보호 설정을 대조하며 나머지 검사 및 GitHub Actions 연결을 보존해야 합니다.
+Release readiness의 정확한 check 이름은 `scripts/release/ci-required-jobs.mjs`의 `REQUIRED_CI_JOBS` 목록에 고정합니다. 품질 14개, `TypeScript typecheck`, `Unit and component tests`, `CI, release, and quality gate tests`, `iOS app compile`을 합쳐 총 18개입니다. 야간 E2E의 `Validate /` 상태는 이 목록과 PR 보호 check에 포함되지 않습니다. 이 목록은 저장소 보호 설정이 이미 변경됐다는 증거가 아닙니다. 머지 직전에 hosted CI의 실제 검사 이름과 인증된 보호 설정을 대조합니다. 기존 17개 검사와 GitHub Actions 앱 연결, 최신 브랜치 요구 설정을 유지한 채 같은 변경 창에서 `duplication / Duplication report`를 추가하고 18개를 다시 확인합니다.
 
 ## CI workflow 경계
 
-Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 직접 필수 check를 만들고, 내부 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 CI·quality 정책을 확인하는 policy check는 실행됩니다.
+Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 CI·quality 정책을 확인하는 policy check는 실행됩니다.
 
 E2E Test workflow는 schedule 또는 workflow_dispatch로 실행되며 pull request와 main push에서는 시작하지 않습니다. main에서 complete Full 선택이 확인될 때만 Mac 검증 graph를 시작합니다. E2E의 Validate 상태와 artifact는 해당 workflow에서 선택해 실행한 내용을 나타내며 필수 PR check나 별도 release gate를 대신하지 않습니다. 정확한 inventory, cohort 선택, 결과 판정은 위의 구현 링크와 [TEST.md](../TEST.md)를 따릅니다.

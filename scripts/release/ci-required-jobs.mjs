@@ -14,6 +14,7 @@ export const REQUIRED_CI_JOBS_BY_WORKFLOW = {
     'Lint / Properties',
     'Source LOC policy',
     'Format check',
+    'duplication / Duplication report',
   ],
   '.github/workflows/unit-test.yml': ['TypeScript typecheck', 'Unit and component tests'],
   '.github/workflows/policy-check.yml': ['CI, release, and quality gate tests'],
