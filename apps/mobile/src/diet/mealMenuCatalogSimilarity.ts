@@ -1,14 +1,11 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
-
 import {
   mealCatalogLabelQueries,
   mealProductKey,
 } from './mealMenuCatalogLabel';
-
 const MAX_QUERY_VARIANTS = 5;
 const MIN_SCORE = 65;
-
 const words = (name: string) =>
   name.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 const foodKey = (name: string) =>
@@ -39,6 +36,8 @@ const foodForm = (text: string) =>
   )?.[0];
 const soupStem = (text: string) =>
   foodForm(text) === 'soup' ? text.replace(/(?:찌개|국|탕|전골)$/u, '') : '';
+const soupKind = (text: string) =>
+  text.match(/(?:찌개|국|탕|전골|스튜|soup|stew)$/u)?.[0];
 const coffeeStyle = (text: string) =>
   /아메리카노|americano/u.test(text)
     ? 'americano'
@@ -88,8 +87,6 @@ function distance(left: string, right: string) {
   return row.at(-1)!;
 }
 
-/** A compact Korean compound can contain the same complete reordered tokens
- * as an annotated source name; consume every token, never a partial overlap. */
 function hasAllTerms(joined: string, terms: readonly string[]): boolean {
   if (terms.length < 2 || terms.some(term => term.length < 2)) return false;
   let remaining = joined;
@@ -98,6 +95,20 @@ function hasAllTerms(joined: string, terms: readonly string[]): boolean {
     remaining = remaining.replace(term, ' ');
   }
   return remaining.trim() === '';
+}
+
+function sameFoodTerms(
+  a: string,
+  b: string,
+  leftTerms: readonly string[],
+  rightTerms: readonly string[],
+): boolean {
+  return (
+    (leftTerms.length > 1 &&
+      [...leftTerms].sort().join('|') === [...rightTerms].sort().join('|')) ||
+    (leftTerms.length === 1 && hasAllTerms(a, rightTerms)) ||
+    (rightTerms.length === 1 && hasAllTerms(b, leftTerms))
+  );
 }
 
 function namesScore(left: string, right: string): number {
@@ -112,20 +123,11 @@ function namesScore(left: string, right: string): number {
     return 108;
   const leftTerms = words(left).map(foodKey);
   const rightTerms = words(right).map(foodKey);
-  const aWords = [...leftTerms].sort().join('|');
-  const bWords = [...rightTerms].sort().join('|');
-  if (
-    (aWords.includes('|') && aWords === bWords) ||
-    (leftTerms.length === 1 && hasAllTerms(a, rightTerms)) ||
-    (rightTerms.length === 1 && hasAllTerms(b, leftTerms))
-  )
-    return 105;
+  if (sameFoodTerms(a, b, leftTerms, rightTerms)) return 105;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   const ratio = short.length / long.length;
   const longTerms = a.length <= b.length ? rightTerms : leftTerms;
   const isWord = longTerms.includes(short);
-  // A suffix/prefix may belong to one complete word or adjacent whole
-  // tokens, but a fragment across a word boundary is not a dish name.
   const supportedSpan = longTerms.some((term, index) => {
     if (term.includes(short)) return true;
     for (
@@ -140,11 +142,6 @@ function namesScore(left: string, right: string): number {
   });
   if (short.length >= 2 && supportedSpan && (ratio >= 0.4 || isWord))
     return Math.max(isWord ? 73 : 0, 65 + 30 * ratio);
-  const leftStem = soupStem(short);
-  const rightStem = soupStem(long);
-  // A specific same-form base can surface a relevant neighboring catalog
-  // soup. Generic form alone or an incidental ingredient token cannot.
-  if (leftStem.length >= 2 && rightStem.endsWith(leftStem)) return 84;
   const sameForm = foodForm(a) && foodForm(a) === foodForm(b);
   if (
     leftTerms.some(
@@ -155,8 +152,6 @@ function namesScore(left: string, right: string): number {
     )
   )
     return 76;
-  // One of the two syllables of a short name must agree exactly, and the
-  // other may differ by one jamo, not an entire unrelated syllable.
   if (
     short.length === 2 &&
     long.length === 2 &&
@@ -173,8 +168,6 @@ function namesScore(left: string, right: string): number {
   return edits <= 2 && edits / span <= 0.24 ? 85 - edits * 5 : 0;
 }
 
-/** The public name query ignores brackets; keep every modifier when comparing
- * identities, and never let a broad category alone produce a match. */
 export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
   const wanted = foodKey(name);
   const item = foodKey(food.name);
@@ -185,9 +178,20 @@ export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
   const wantedForm = foodForm(wanted);
   const itemForm =
     foodForm(item) ?? foodForm(representative) ?? foodForm(category);
-  if (wantedForm === 'soup' && !itemForm && wanted !== item) return 0;
-  // A partially matching word alone can't turn a name with no supported
-  // food-form signal into a cookie, powder, sauce or other transformed food.
+  if (
+    wantedForm === 'soup' &&
+    wanted !== item &&
+    !sameFoodTerms(
+      wanted,
+      item,
+      words(name).map(foodKey),
+      words(food.name).map(foodKey),
+    )
+  ) {
+    const kind = soupKind(wanted);
+    if (!kind || kind !== soupKind(item) || distance(wanted, item) > 1)
+      return 0;
+  }
   if (
     wanted !== item &&
     !wantedForm &&
@@ -217,15 +221,12 @@ export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
     branded ? namesScore(wanted.replace(brand, ''), withoutBrand) : 0,
   );
   if (score < MIN_SCORE || (brand && !branded && score < 88)) return 0;
-  // A close unbranded reference is preferable to an unknown café or brand.
   return score + (branded ? 10 : brand ? -14 : 4);
 }
 
 export function catalogQueries(name: string): readonly string[] {
   const key = foodKey(name);
   const tokens = words(name);
-  // Extra lookups exist only to rescue close candidates from the same indexed
-  // search. No unbounded catalog scan, account data, or network is involved.
   const hints = [
     ...mealCatalogLabelQueries(name),
     ...(soupStem(key).length >= 2 ? [soupStem(key)] : []),
