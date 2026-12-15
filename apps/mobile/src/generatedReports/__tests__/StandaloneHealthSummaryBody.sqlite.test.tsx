@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import { act, render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -11,11 +12,6 @@ import {
   recentSummary as recent,
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 beforeEach(() => {
   nativeProtection();

@@ -1,14 +1,10 @@
+import '../testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import { holdMockHealthSummaryProtection as nativeProtection } from '../testSupport/standaloneHealthSummaryFixture';
 import { measureDetailResponsiveness } from '../testSupport/detailResponsivenessBench';
 
 declare const process: { env: Record<string, string | undefined> };
 declare const console: { log(...values: unknown[]): void };
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 beforeEach(() => {
   nativeProtection();

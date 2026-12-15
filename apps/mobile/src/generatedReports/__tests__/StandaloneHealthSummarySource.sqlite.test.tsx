@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -22,10 +23,6 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 beforeEach(() => {
   nativeProtection();
 });

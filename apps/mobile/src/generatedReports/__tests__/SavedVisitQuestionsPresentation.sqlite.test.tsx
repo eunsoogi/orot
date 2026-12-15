@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -15,10 +16,6 @@ import {
   openGeneratedReportReader,
 } from '../readers';
 
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 test('saved Visit Questions use the shared read-only question card until their source is deleted', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const phase = AppState.currentState;

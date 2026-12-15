@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import { act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -9,21 +10,14 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-
 beforeEach(() => {
   nativeProtection();
 });
 
 const replacementText = 'Synthetic replacement database report text';
-
 import { render } from '@testing-library/react-native';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
-
 import { fireEvent } from '@testing-library/react-native';
 import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 

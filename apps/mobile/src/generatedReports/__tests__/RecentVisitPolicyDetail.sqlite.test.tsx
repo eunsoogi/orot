@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import {
   cleanup,
   render,
@@ -29,10 +30,6 @@ jest.mock('../../storage/secureDatabase', () =>
     'isCurrentLocalRecordRepository',
   ),
 );
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 test.each(['settled', 'legacy', 'quarantined'] as const)(
   'mounted Recent Visit detail does not rewrite the selected period policy: %s',
