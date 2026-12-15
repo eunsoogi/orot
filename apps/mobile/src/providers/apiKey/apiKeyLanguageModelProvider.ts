@@ -15,6 +15,7 @@ import {
   providerErrorFor,
 } from './apiKeyHttp';
 import { hasNonTextInput } from './wireJson';
+import { bindApiDocument } from './apiKeyDocumentMedia';
 import { bindApiPhoto, apiPublicSearch } from './apiKeyMedia';
 import { streamApiKeyResponse } from './apiKeyStreamResponse';
 import { checkResponseSchemas } from './responseSchemaCheck';
@@ -96,5 +97,7 @@ export function createApiKeyLanguageModelProvider(
   };
   if (model?.directPhoto && descriptor.wire.photoRequest)
     bindApiPhoto(provider, options, descriptor.wire.photoRequest);
+  if (model?.directPhoto && descriptor.wire.documentRequest)
+    bindApiDocument(provider, options, descriptor.wire.documentRequest);
   return provider;
 }

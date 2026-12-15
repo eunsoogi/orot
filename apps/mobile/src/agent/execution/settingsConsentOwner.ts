@@ -3,6 +3,10 @@ import {
   directPhotoConsentScope,
 } from './directPhotoConsentScope';
 import {
+  canDiscloseSelectedFile,
+  selectedFileConsentScope,
+} from './selectedFileConsentScope';
+import {
   liveVoiceAudioPurpose,
   liveVoiceResultPurpose,
   voiceSettingsIdentity,
@@ -93,7 +97,11 @@ export async function resolveSettingsConsentTarget(
       (purpose === directPhotoConsentScope.purpose &&
         (slot !== 'conversation' ||
           domain !== 'model' ||
-          !canDiscloseDirectPhoto(value.option)))
+          !canDiscloseDirectPhoto(value.option))) ||
+      (purpose === selectedFileConsentScope.purpose &&
+        (slot !== 'conversation' ||
+          domain !== 'model' ||
+          !canDiscloseSelectedFile(value.option)))
     )
       return null;
     selected = {

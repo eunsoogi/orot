@@ -7,6 +7,7 @@ export const dietPhotoKo = {
   'diet.day.announcement':
     '사진 분류 중, {percent}% 완료 ({total}장 중 {done}장)',
   'diet.day.auth': '분류 모델 계정을 확인해 주세요.',
+  'diet.day.cancelActive': '사진 분류 취소',
   'diet.day.cancelled': '분류를 취소했어요.',
   'diet.day.candidate': '식사 후보 {number} · {slot}',
   'diet.day.candidates': '후보만 보기',
@@ -14,6 +15,8 @@ export const dietPhotoKo = {
   'diet.day.denied': '사진 보관함 접근이 허용되지 않았어요.',
   'diet.day.disclosure':
     '선택한 날짜의 축소본 {count}장과 음식 여부를 묻는 질문을 보내요. 음식이 아닌 사진도 포함돼요. 사진 속 사람·장소·글자도 전송돼요. 위치 정보는 지우고 긴 변 512px 이하로 줄여요. 이용료가 발생할 수 있어요.',
+  'diet.day.disclosureOnDevice':
+    '선택한 날짜의 축소본 {count}장에서 음식 사진을 이 iPhone에서 찾아요. 음식이 아닌 사진도 확인하지만 사진은 외부로 보내지 않아요. 위치 정보는 지우고 긴 변 512px 이하로 줄여요.',
   'diet.day.empty': '이날 찍은 사진이 없어요.',
   'diet.day.emptyToday': '오늘 찍은 사진이 없어요.',
   'diet.day.excludeAll': '모두 제외',
@@ -21,6 +24,7 @@ export const dietPhotoKo = {
   'diet.day.extend': '사진 더 고르기',
   'diet.day.food': '음식',
   'diet.day.grant': '이 모델에 사진 전송 동의',
+  'diet.day.grantOnDevice': '이 iPhone에서 사진 분류 동의',
   'diet.day.limit': '사진이 많아 최신 300장만 확인했어요.',
   'diet.day.limited': '허용한 사진 {count}장만 확인했어요.',
   'diet.day.manual': '직접 고르기',

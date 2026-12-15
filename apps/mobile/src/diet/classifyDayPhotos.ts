@@ -1,7 +1,5 @@
-import {
-  conversationModelPhotoInput,
-  isSendablePhotoJPEG,
-} from '../aiFeatures/integration/conversationModelPhotoInput';
+import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
+import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import {
   captureMealMenuConsentValidity,
   dayPhotoScope,
@@ -15,7 +13,7 @@ import type { DayPhoto } from './mealPhotoNative';
 export async function dayModel() {
   const { resolveCalendarModel } =
     require('../calendarModelSettings/resolveCalendarModel') as typeof import('../calendarModelSettings/resolveCalendarModel');
-  return conversationModelPhotoInput(await resolveCalendarModel());
+  return resolveFeaturePhotoInput(await resolveCalendarModel());
 }
 export const dayConsent = () => localMealMenuRecognitionConsent(dayPhotoScope);
 export type Verdict = 'food' | 'other' | 'unsure';
@@ -102,6 +100,7 @@ export async function classifyDay(
         input.providerId !== target.providerId ||
         input.modelId !== target.modelId ||
         input.recipient !== target.recipient ||
+        input.destination !== target.destination ||
         !batch.every(item => isSendablePhotoJPEG(item.jpeg)) ||
         !(await consent.has(input)) ||
         !current()
