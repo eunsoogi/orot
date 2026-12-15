@@ -28,7 +28,7 @@ export function MealMenuAiBadge({
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.badge, label ? mealMenuAiChip : null]}
+      style={label ? [styles.badge, mealMenuAiChip] : undefined}
       testID={testID}
     >
       <AppSymbol name="sparkles" size={13} color={appColors.purple} />
