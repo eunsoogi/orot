@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -12,14 +14,6 @@ import {
 } from '../commonObservations/mapper';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { useRecordsWorkoutMonthHeartRate } from '../useRecordsWorkoutMonthHeartRate';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('a stored general pulse never enters the cohort that publishes linked workout days', async () => {
   const lane = await setup(openOpSqliteFileQueue());

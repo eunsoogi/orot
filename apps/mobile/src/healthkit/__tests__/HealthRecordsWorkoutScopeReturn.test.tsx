@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { NavigationContext } from '@react-navigation/native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ContextType } from 'react';
@@ -21,14 +23,6 @@ import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { HealthRecordsDetailScreen } from '../HealthRecordsDetailScreen';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each([
   'same',

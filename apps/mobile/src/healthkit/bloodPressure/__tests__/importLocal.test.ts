@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localStorage';
 import type { RecordRepository } from '@orot/storage';
 import { healthKit } from '../../index';
 import { openLocalStorage } from '../../../storage/secureDatabase';
@@ -10,9 +11,6 @@ import type { BloodPressureObservation } from '../types';
 
 jest.mock('../../index', () => ({
   healthKit: { querySampleChanges: jest.fn() },
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
 }));
 jest.mock('../sync', () => ({
   syncHealthKitBloodPressure: jest.fn(),
