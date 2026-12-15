@@ -5,7 +5,9 @@ import { appleImageInputFixture } from '../../providers/apple/testing/appleImage
 import { DietMenuAnalysisProgress } from '../DietMenuAnalysisProgress';
 
 test('progress keeps the ring, caption and skip still when they fit and only scrolls for overflow', async () => {
-  const input = await resolveFeaturePhotoInput(appleImageInputFixture().onDevice);
+  const input = await resolveFeaturePhotoInput(
+    appleImageInputFixture().onDevice,
+  );
   if (input.status !== 'supported') throw new Error(input.status);
   const onSkip = jest.fn();
   const view = await render(
@@ -22,16 +24,24 @@ test('progress keeps the ring, caption and skip still when they fit and only scr
   const layout = (height: number) => ({
     nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
   });
-  await fireEvent(view.getByTestId('diet-analysis-stage'), 'layout', layout(340));
+  await fireEvent(
+    view.getByTestId('diet-analysis-stage'),
+    'layout',
+    layout(340),
+  );
   await fireEvent(viewport(), 'layout', layout(620));
   await fireEvent(page, 'layout', layout(600));
   expect(viewport().props.scrollEnabled).toBe(false);
   expect(viewport().props.showsVerticalScrollIndicator).toBe(false);
   expect(view.getByLabelText(t('diet.analysis.progressLabel'))).toBeTruthy();
   expect(
-    view.getByText(t('diet.analysis.analyzingOnDevice', { provider: input.providerName })),
+    view.getByText(
+      t('diet.analysis.analyzingOnDevice', { provider: input.providerName }),
+    ),
   ).toBeTruthy();
-  expect(view.getByText(t('diet.analysis.photosAnalyzingOnDevice', { count: 2 }))).toBeTruthy();
+  expect(
+    view.getByText(t('diet.analysis.photosAnalyzingOnDevice', { count: 2 })),
+  ).toBeTruthy();
 
   await fireEvent(page, 'layout', layout(710));
   expect(viewport().props.scrollEnabled).toBe(true);

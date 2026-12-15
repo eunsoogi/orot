@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -40,15 +46,24 @@ export function DietMenuAnalysisProgress({
   const [pageHeight, setPageHeight] = useState(0);
   // A short pane or larger type may overflow; keep the caption and skip reachable together.
   const scrollEnabled = viewportHeight > 0 && pageHeight > viewportHeight + 1;
-  const geometry = classificationCircleGeometry(bounds.width, bounds.height, window.fontScale);
+  const geometry = classificationCircleGeometry(
+    bounds.width,
+    bounds.height,
+    window.fontScale,
+  );
   const several = total > 1;
   const current = Math.min(finished + 1, total);
   // Photos of an on-device route never leave this iPhone, so nothing reads as a send.
   const onDevice = input.destination === 'on-device';
-  const sending = t(onDevice ? 'diet.analysis.analyzingOnDevice' : 'diet.analysis.sending', {
-    provider: input.providerName,
-  });
-  useAnnouncement(several ? t('diet.analysis.counter', { total, current }) : sending);
+  const sending = t(
+    onDevice ? 'diet.analysis.analyzingOnDevice' : 'diet.analysis.sending',
+    {
+      provider: input.providerName,
+    },
+  );
+  useAnnouncement(
+    several ? t('diet.analysis.counter', { total, current }) : sending,
+  );
   return (
     <View style={styles.content} testID="diet-analysis-progress">
       <ScrollView
@@ -61,12 +76,12 @@ export function DietMenuAnalysisProgress({
         bounces={false}
         showsVerticalScrollIndicator={false}
         scrollEnabled={scrollEnabled}
-        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+        onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
       >
         <View
           style={styles.page}
           testID="diet-analysis-progress-page"
-          onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}
+          onLayout={event => setPageHeight(event.nativeEvent.layout.height)}
         >
           <View style={styles.body}>
             <SelectedModelControl
@@ -81,13 +96,16 @@ export function DietMenuAnalysisProgress({
             <View
               style={styles.stage}
               testID="diet-analysis-stage"
-              onLayout={(event) => {
+              onLayout={event => {
                 const { width, height } = event.nativeEvent.layout;
                 setBounds({ width, height });
               }}
             >
               {geometry.size > 0 ? (
-                <ClassificationCircleSlot size={geometry.size} centerOffset={geometry.centerOffset}>
+                <ClassificationCircleSlot
+                  size={geometry.size}
+                  centerOffset={geometry.centerOffset}
+                >
                   <ClassificationProgressRing
                     accessibilityLabel={t('diet.analysis.progressLabel')}
                     classified={finished}
