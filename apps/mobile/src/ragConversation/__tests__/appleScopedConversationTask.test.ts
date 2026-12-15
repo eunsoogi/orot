@@ -52,7 +52,16 @@ function options(
 test('on-device with the health tool keeps relevant safety and sends requirements once', () => {
   const base = freshCompactOrdinaryConversationTask;
   const task = scopeAppleConversationTask(base, options([health]), evidence);
-  const oldMessages = base.createMessages(turn);
+  const [oldUser] = base.createMessages(turn);
+  const [newUser] = task.createMessages(turn);
+  if (
+    oldUser?.role !== 'user' ||
+    typeof oldUser.content !== 'string' ||
+    newUser?.role !== 'user' ||
+    typeof newUser.content !== 'string'
+  )
+    throw Error('Expected one serialized user message in each task.');
+
   expect(task.systemPrompt).toContain('Missing days are unknown, not zero');
   expect(task.systemPrompt).toContain('a numeric disease probability');
   expect(task.systemPrompt).toContain('Cite exact current evidence IDs');
@@ -64,13 +73,11 @@ test('on-device with the health tool keeps relevant safety and sends requirement
     'When asked about possible explanations',
   ])
     expect(task.systemPrompt).not.toContain(unrelated);
-  const old = JSON.parse(oldMessages[0]?.content as string);
+  const old = JSON.parse(oldUser.content);
   const { answerRequirements, temporalRequirements, ...rest } = old;
   expect(task.systemPrompt.split(answerRequirements)).toHaveLength(2);
   expect(task.systemPrompt.split(temporalRequirements)).toHaveLength(2);
-  expect(JSON.parse(task.createMessages(turn)[0]?.content as string)).toEqual(
-    rest,
-  );
+  expect(JSON.parse(newUser.content)).toEqual(rest);
   expect(task.resultSchema).toBe(base.resultSchema);
   expect(task.createResultSchema).toBe(base.createResultSchema);
   expect(task.validateResult).toBe(base.validateResult);
