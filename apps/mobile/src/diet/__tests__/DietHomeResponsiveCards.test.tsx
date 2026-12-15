@@ -121,6 +121,8 @@ test('wide card order, opening and share selection follow the same saved day ord
     );
     expect(screen.getByTestId('diet-week-day-2026-12-06')).toBeSelected();
     expect(orderedCards()).toEqual([yesterdayCard]);
+    const [only] = screen.getAllByTestId('diet-meal-grid-cell');
+    expect(only).toHaveStyle({ width: width === 800 ? 392 : 350 });
   }
   await fireEvent.press(screen.getByTestId('diet-date-today'));
   const lunchCard = await screen.findByTestId(expected[1]!);

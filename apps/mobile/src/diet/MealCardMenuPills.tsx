@@ -25,13 +25,13 @@ export function MealCardMenuPills({
       key={`${item.name}-${index}`}
       style={[
         mealCardStyles.chip,
-        item.nameSource === 'ai'
-          ? [mealCardStyles.aiChip, mealMenuAiChip]
-          : null,
+        item.nameSource === 'ai' ? mealMenuAiChip : null,
       ]}
-      testID={item.nameSource === 'ai' ? 'diet-card-menu-ai' : undefined}
+      testID={item.nameSource === 'ai' ? 'diet-card-menu-ai' : 'diet-card-menu'}
     >
-      {item.nameSource === 'ai' ? <MealMenuAiBadge label={false} /> : null}
+      {item.nameSource === 'ai' ? (
+        <MealMenuAiBadge label={false} testID="diet-card-menu-ai-badge" />
+      ) : null}
       <Text style={mealCardStyles.chipText}>
         {item.name} · {t('diet.food.portionCount', { portion: item.portion })}
       </Text>
