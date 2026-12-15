@@ -1,3 +1,4 @@
+import type { PossibilityPhotoSources } from '../../diseaseHypotheses/possibilityPhotoSources';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   isConversationPhotoSource,
@@ -15,6 +16,7 @@ export function conversationPossibilityRetention(
   sources: readonly ConversationArtifactSource[],
   citations: readonly EvidenceReference[],
   requested: boolean,
+  photoSources?: PossibilityPhotoSources,
 ) {
   if (
     !requested ||
@@ -28,17 +30,22 @@ export function conversationPossibilityRetention(
     sources.every(source => source.reference.sourceKind === 'personal_record')
   ) {
     const report = storePossibilityOriginal(outcome, question.trim());
-    return report ? { possibilityOriginal: report } : {};
+    return report
+      ? {
+          possibilityOriginal: report,
+          ...(photoSources && { possibilityPhotoSources: photoSources }),
+        }
+      : {};
   }
   if (sources.some(isConversationPhotoSource)) return {};
   // Supplemental lineage is display-only and requires a fresh full result.
   const report = storePossibilityOriginal(outcome, question.trim(), true);
   if (!report) return {};
-  return {
-    possibilityOverviewOriginal: storeOverviewPossibilityOriginal(
-      report,
-      sources,
-      citations,
-    ),
-  };
+  const original = storeOverviewPossibilityOriginal(report, sources, citations);
+  return original
+    ? {
+        possibilityOverviewOriginal: original,
+        ...(photoSources && { possibilityPhotoSources: photoSources }),
+      }
+    : {};
 }

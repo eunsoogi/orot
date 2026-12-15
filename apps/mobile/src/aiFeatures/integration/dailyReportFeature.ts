@@ -75,6 +75,19 @@ export function createDailyReportFeature(
             ? { ...result, presentationOwner: owner.current }
             : result;
         }
+        if (mode === 'saved-source') {
+          const owner = await openDailyReportPresentationOwner();
+          const result = await createDailyReportStorage(owner.database).lookup(
+            identity,
+            signal,
+            mode,
+          );
+          if (!owner.current() || signal?.aborted)
+            return { status: 'error' as const };
+          return result.status === 'saved'
+            ? { ...result, presentationOwner: owner.current }
+            : result;
+        }
         return await createDailyReportStorage(
           await openDailyReportDatabase(),
         ).lookup(identity, signal, mode);

@@ -11,15 +11,13 @@ import {
 import { t } from '../../i18n';
 import type { AiFeatureServices } from './featureServices';
 import { DailyReportSourceGroups } from './DailyReportSourceGroups';
-import { dailyReportSupplementSources } from './dailyReportSupplement';
 import type { DailyReportCitationPresentation } from './dailyReportCitationPresentation';
 
 export const DailyReportSourceResolverContext =
   createContext<AiFeatureServices['dailyReportSources']>(undefined);
 
-/** Match the same cited claims that the existing resolver uses; no extra read.
- * Conversation photo, meal and notice lines have no history row to open, so
- * they never draw the source button on their own (follow-up #3946). */
+/** A source sheet may be opened for retained claims; each actual link must
+ * still pass that report's source resolver. App-only notices have no link. */
 export function hasDailyReportCitations(
   report: Pick<DailyReportOutput, 'observations' | 'supportedContext'>,
 ): boolean {
@@ -28,7 +26,7 @@ export function hasDailyReportCitations(
       claim =>
         Array.isArray(claim?.sourceReferences) &&
         claim.sourceReferences.some(
-          ref => !dailyReportSupplementSources.has(ref?.source),
+          ref => ref?.source && ref.source !== 'daily_notice',
         ),
     ),
   );

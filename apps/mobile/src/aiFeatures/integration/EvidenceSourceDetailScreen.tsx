@@ -1,3 +1,4 @@
+import { EvidenceConversationPhoto } from './EvidenceConversationPhoto';
 import { PersonalSourceSheetStatus } from './PersonalSourceSheet';
 import { EvidenceRouteScrollView } from './EvidenceRouteScrollView';
 import { EvidenceSourceHeading } from './EvidenceSourceHeading';
@@ -209,13 +210,15 @@ export function EvidenceSourceDetailScreen({
           ) : null}
           {state.status === 'available' ? (
             <>
-              <EvidenceSourceSections
-                routeKey={navigationRouteKey}
-                edgeLane={lane}
-                compactSheet={sheet}
-                sections={presentation}
-                onContentLayout={onContentLayout}
-              />
+              <EvidenceConversationPhoto document={state.document}>
+                <EvidenceSourceSections
+                  routeKey={navigationRouteKey}
+                  edgeLane={lane}
+                  compactSheet={sheet}
+                  sections={presentation}
+                  onContentLayout={onContentLayout}
+                />
+              </EvidenceConversationPhoto>
               {state.document.sourceKind === 'generated_artifact' &&
               'analysis' in state.document ? (
                 <ArtifactSourceLinks
