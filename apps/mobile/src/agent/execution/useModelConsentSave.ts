@@ -31,6 +31,7 @@ export function useModelConsentSave(
     search?: SettingsSearchChoices,
     isCurrentDraft: () => boolean = () => true,
     reviewedPhoto?: true,
+    reviewedSelectedFile?: true,
   ) => {
     if (!mounted.current || pending.current || !isCurrentDraft())
       throw new Error('Settings save unavailable');
@@ -45,6 +46,7 @@ export function useModelConsentSave(
         slot,
         search,
         ...(reviewedPhoto ? { reviewedPhotoOption: option } : {}),
+        ...(reviewedSelectedFile ? { reviewedSelectedFileOption: option } : {}),
         store,
         remote,
         recipient: recipient ?? '',
