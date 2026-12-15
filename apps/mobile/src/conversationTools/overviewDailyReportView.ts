@@ -16,7 +16,7 @@ import {
 } from '../aiFeatures/integration/evidenceUtils';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { readOverviewDailyReport } from '../routes/overview/readOverviewDailyReport';
-import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
+import type { ConversationToolPreparationOwner } from './conversationToolContext';
 
 export type OverviewDailyReportLookup = Pick<
   NonNullable<AiFeatureServices['dailyReport']>,

@@ -1,3 +1,4 @@
+import { assertPossibilityPhotoAttestationCurrent } from './possibilityPhotoAttestationCurrent';
 import { reportCalendarTransaction } from './reportCalendarTransactionTiming';
 import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
@@ -117,6 +118,10 @@ export function createConversationArtifactAppend(
                   'verify-completed',
                 );
                 await assertLineage();
+                await assertPossibilityPhotoAttestationCurrent(
+                  tx,
+                  decoded.possibilityPhotoSources,
+                );
               },
               () => {
                 assertConversationNotCancelled(signal);
@@ -180,6 +185,13 @@ export function createConversationArtifactAppend(
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
           await enqueueStatementMemory(tx, decoded);
           if (lateProof) await seal();
+          else if (decoded.possibilityPhotoSources) {
+            await assertPossibilityPhotoAttestationCurrent(
+              tx,
+              decoded.possibilityPhotoSources,
+            );
+            assertConversationNotCancelled(signal);
+          }
         } catch (error) {
           callbackOutcome = 'failed';
           throw error;

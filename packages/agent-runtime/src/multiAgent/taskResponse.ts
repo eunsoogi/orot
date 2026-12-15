@@ -168,6 +168,8 @@ export async function consumeTaskModelResponse<TResult>(
     response.outcome,
     input,
     revised,
+    true,
+    request,
   );
   return steeringFinalBoundary(context, response.state, {
     ...result,
@@ -183,11 +185,18 @@ async function consumeInitialOutcome<TResult>(
   input: TaskResponderInput,
   revised: boolean,
   allowNativeTool = true,
+  originalRequest?: LanguageModelRequest,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
   if (allowNativeTool) {
-    const toolCall = await consumeNativeToolCall(context, state, outcome.response);
+    const toolCall = await consumeNativeToolCall(
+      context,
+      state,
+      outcome.response,
+      false,
+      originalRequest,
+    );
     if (toolCall) return toolCall;
   }
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);

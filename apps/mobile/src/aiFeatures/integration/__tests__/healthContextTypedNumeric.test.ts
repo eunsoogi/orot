@@ -1,8 +1,10 @@
+import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextContent } from '../healthContextEvidence';
 import { compactAppleEvidenceMessage } from '../../../providers/apple/compactEvidenceMessage';
 import type { HealthContextReport } from '../../../healthEvidence/healthContext/types';
 
-test('the typed-heart wire keeps the result but explicitly declines calendar calculations', () => {
+test('the typed-heart wire keeps the result but explicitly declines calendar calculations', async () => {
   const window = {
     fromInclusive: '2025-01-01T10:00:00Z',
     toExclusive: '2025-01-01T10:02:00Z',
@@ -40,6 +42,37 @@ test('the typed-heart wire keeps the result but explicitly declines calendar cal
       operator: 'gt',
       value: 80,
     },
+  });
+  // The public tool must preserve the same refusal through both parsing
+  // passes. A category result cannot answer a per-day threshold question.
+  const registry = new LocalEvidenceReferenceRegistry();
+  const read = jest.fn(async () => report);
+  const tool = createHealthContextTool(read, registry, 'rag');
+  const { typedHeartRateCategory, ...period } = window;
+  const input = tool.parseInput({
+    window: { ...period, heartRate: typedHeartRateCategory },
+    numeric: 'count:heart_rate,BPM,gt,80',
+  });
+  const request = {
+    operationRunId: 'synthetic-numeric',
+    operationKey: 'heart-rate',
+    signal: new AbortController().signal,
+    input: input!,
+    allowedScope: { sourceKinds: ['personal_record' as const] },
+    resultLimit: 1,
+    maxPayloadBytes: 4096,
+  };
+  for (const resultLimit of [0, 1.5, Number.NaN]) {
+    await expect(
+      tool.search({ ...request, resultLimit }),
+    ).resolves.toMatchObject({
+      items: [],
+      coverage: [{ gaps: ['typed_heart_rate_scope_not_admitted'] }],
+    });
+  }
+  expect(read).not.toHaveBeenCalled();
+  await expect(tool.search(request)).resolves.toMatchObject({
+    items: [{ content }],
   });
   const encoded = JSON.stringify({
     records: [

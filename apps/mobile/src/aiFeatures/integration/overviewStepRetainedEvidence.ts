@@ -68,7 +68,7 @@ export function restoreOverviewStepEvidence(
   data: AiFeatureLocalData,
   signal: AbortSignal,
 ) {
-  // Archived workout aggregates require a new native read and typed approval.
+  // An archived workout receipt cannot authorize another native measurement read.
   if (overviewWorkoutHeartRateReceipt(source.reference.locator))
     return Promise.resolve(undefined);
   if (heartLocator(source.reference.locator))

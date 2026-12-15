@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EFB3AF2C70804B95BC41DAC9 /* MedicalDocumentViewerPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DACA /* MedicalDocumentViewerPage.swift */; };
+		EFB3AF2C70804B95BC41DAC7 /* MedicalDocumentViewerLifetime.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */; };
+		EFB3AF2C70804B95BC41DAC5 /* MedicalDocumentLocalFileController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */; };
+		EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */; };
+		EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */; };
 		AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollCapture.swift */; };
 		AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */; };
 		A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */; };
@@ -270,6 +275,7 @@
 		A11600000000000000000001 /* BackupMigrationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000001 /* BackupMigrationModule.swift */; };
 		A11600000000000000000002 /* BackupMigrationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000002 /* BackupMigrationModule.m */; };
 		A11600000000000000000003 /* RecordingBackupEligibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000003 /* RecordingBackupEligibility.swift */; };
+		A11600000000000000000004 /* RecordingCaptureFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000004 /* RecordingCaptureFiles.swift */; };
 		A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000001 /* BackupEnvelopeFormat.swift */; };
 		A11700000000000000000002 /* BackupEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000002 /* BackupEnvelope.swift */; };
 		A11700000000000000000003 /* BackupKeyRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000003 /* BackupKeyRing.swift */; };
@@ -626,6 +632,11 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		EFB3AF2C70804B95BC41DACA /* MedicalDocumentViewerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerPage.swift; path = OrotMobile/MedicalDocumentViewerPage.swift; sourceTree = "<group>"; };
+		EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerLifetime.swift; path = OrotMobile/MedicalDocumentViewerLifetime.swift; sourceTree = "<group>"; };
+		EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentLocalFileController.swift; path = OrotMobile/MedicalDocumentLocalFileController.swift; sourceTree = "<group>"; };
+		EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentRetainedViewer.swift; path = OrotMobile/MedicalDocumentRetainedViewer.swift; sourceTree = "<group>"; };
+		EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileRaster.swift; path = OrotMobile/MedicalDocumentFileRaster.swift; sourceTree = "<group>"; };
 		AABB00000000000000000002 /* HealthScrollCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollCapture.swift; path = OrotMobile/HealthScrollCapture.swift; sourceTree = "<group>"; };
 		AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScrollIndicatorUITests.swift; sourceTree = "<group>"; };
 		A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationKeyboardTestTrace.swift; path = OrotMobile/ConversationKeyboardTestTrace.swift; sourceTree = "<group>"; };
@@ -921,6 +932,7 @@
 		B11600000000000000000001 /* BackupMigrationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupMigrationModule.swift; path = OrotMobile/BackupMigrationModule.swift; sourceTree = "<group>"; };
 		B11600000000000000000002 /* BackupMigrationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BackupMigrationModule.m; path = OrotMobile/BackupMigrationModule.m; sourceTree = "<group>"; };
 		B11600000000000000000003 /* RecordingBackupEligibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordingBackupEligibility.swift; path = OrotMobile/RecordingBackupEligibility.swift; sourceTree = "<group>"; };
+		B11600000000000000000004 /* RecordingCaptureFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordingCaptureFiles.swift; path = OrotMobile/RecordingCaptureFiles.swift; sourceTree = "<group>"; };
 		B11700000000000000000001 /* BackupEnvelopeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelopeFormat.swift; path = OrotMobile/BackupEnvelopeFormat.swift; sourceTree = "<group>"; };
 		B11700000000000000000002 /* BackupEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelope.swift; path = OrotMobile/BackupEnvelope.swift; sourceTree = "<group>"; };
 		B11700000000000000000003 /* BackupKeyRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupKeyRing.swift; path = OrotMobile/BackupKeyRing.swift; sourceTree = "<group>"; };
@@ -1422,6 +1434,7 @@
 				B11600000000000000000001 /* BackupMigrationModule.swift */,
 				B11600000000000000000002 /* BackupMigrationModule.m */,
 				B11600000000000000000003 /* RecordingBackupEligibility.swift */,
+				B11600000000000000000004 /* RecordingCaptureFiles.swift */,
 				B11700000000000000000001 /* BackupEnvelopeFormat.swift */,
 				B11700000000000000000002 /* BackupEnvelope.swift */,
 				B11700000000000000000003 /* BackupKeyRing.swift */,
@@ -1492,6 +1505,11 @@
 				D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */,
 				3F8384AAA93C74D59884F2F4 /* MedicalDocumentPhotoThumbnail.swift */,
 				054D5C820D622C3C59F9C769 /* MedicalDocumentThumbnailReadPort.swift */,
+				EFB3AF2C70804B95BC41DACA /* MedicalDocumentViewerPage.swift */,
+				EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */,
+				EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */,
+				EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */,
+				EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */,
 				80A3E27206C24EDA9ED12CCF /* MedicalDocumentPickerTestFixtures.swift */,
 				C4E159D73A594E0796941B26 /* BackupMigrationProbeSupport.swift */,
 				B65F00000000000000000001 /* EventKitCalendarModule.swift */,
@@ -2458,6 +2476,7 @@
 				A11600000000000000000001 /* BackupMigrationModule.swift in Sources */,
 				A11600000000000000000002 /* BackupMigrationModule.m in Sources */,
 				A11600000000000000000003 /* RecordingBackupEligibility.swift in Sources */,
+				A11600000000000000000004 /* RecordingCaptureFiles.swift in Sources */,
 				A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */,
 				A11700000000000000000002 /* BackupEnvelope.swift in Sources */,
 				A11700000000000000000003 /* BackupKeyRing.swift in Sources */,
@@ -2528,6 +2547,11 @@
 				73D87A1949990E28AF01ABDA /* MedicalDocumentThumbnailViewManager.m in Sources */,
 				D17C4583EB301D930B9844A8 /* MedicalDocumentPhotoThumbnail.swift in Sources */,
 				2768295957AA71C6E2449A97 /* MedicalDocumentThumbnailReadPort.swift in Sources */,
+				EFB3AF2C70804B95BC41DAC9 /* MedicalDocumentViewerPage.swift in Sources */,
+				EFB3AF2C70804B95BC41DAC7 /* MedicalDocumentViewerLifetime.swift in Sources */,
+				EFB3AF2C70804B95BC41DAC5 /* MedicalDocumentLocalFileController.swift in Sources */,
+				EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */,
+				EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */,
 				3265054CF71C4F5BA3483FD5 /* MedicalDocumentPickerTestFixtures.swift in Sources */,
 				D4E159D73A594E0796941B26 /* BackupMigrationProbeSupport.swift in Sources */,
 				A65F00000000000000000001 /* EventKitCalendarModule.swift in Sources */,

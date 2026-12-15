@@ -13,25 +13,27 @@ import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollVi
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import {
   conversationToolCatalog,
-  type ConversationToolCatalogEntry,
-  type ConversationToolRouteState,
+  type ConversationToolCatalog,
 } from '../aiFeatures/integration/conversationToolCatalog';
-import { SettingsListRowFrame } from './SettingsListRowFrame';
+import { SettingsAiToolRow } from './SettingsAiToolRow';
 import {
   SettingsSubsection,
   settingsSubsectionStyles,
 } from './SettingsSubsection';
 
-const stateLabel = (state: ConversationToolRouteState) =>
-  t(`settings.aiTools.state.${state}`);
-
 /**
  * Settings > AI tools: a read-only view of what the assistant can use in
  * ordinary chat and in a Live call. The catalog is projected from the
  * canonical tool registration, so this screen owns no tool list and no
- * control; it never runs a tool or reads personal records.
+ * control; it never runs a tool or reads personal records. Tests may pass a
+ * catalog projected from a synthetic declaration set; the screen renders
+ * whatever routes and states its rows carry.
  */
-export function SettingsAiToolsRoute() {
+export function SettingsAiToolsRoute({
+  catalog: catalogOverride,
+}: {
+  readonly catalog?: ConversationToolCatalog;
+} = {}) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -40,7 +42,10 @@ export function SettingsAiToolsRoute() {
     revision: 0,
     inputRevision: 0,
   });
-  const catalog = useMemo(() => conversationToolCatalog(), []);
+  const catalog = useMemo(
+    () => catalogOverride ?? conversationToolCatalog(),
+    [catalogOverride],
+  );
   return (
     <NavigationRouteScrollView testID="settings-ai-tools-scroll">
       <AdaptiveColumns
@@ -90,48 +95,6 @@ export function SettingsAiToolsRoute() {
   );
 }
 
-/** One informational row; VoiceOver reads the name, purpose and both route
- * states as a single element because nothing in it is actionable. */
-function SettingsAiToolRow({
-  tool,
-  last,
-}: {
-  readonly tool: ConversationToolCatalogEntry;
-  readonly last: boolean;
-}) {
-  const name = t(`settings.aiTools.tool.${tool.copyKey}.name`);
-  const description = t(`settings.aiTools.tool.${tool.copyKey}.description`);
-  const text = stateLabel(tool.text);
-  const live = stateLabel(tool.live);
-  return (
-    <SettingsListRowFrame
-      accessible
-      accessibilityLabel={t('settings.aiTools.rowLabel', {
-        name,
-        description,
-        text,
-        live,
-      })}
-      last={last}
-      style={styles.row}
-      testID={`settings-ai-tool-${tool.copyKey}`}
-    >
-      <Text style={settingsSubsectionStyles.rowTitle}>{name}</Text>
-      <Text style={styles.caption}>{description}</Text>
-      <View style={styles.routes}>
-        <Text style={styles.route}>
-          {`${t('settings.aiTools.route.text')} ${text}`}
-        </Text>
-        <Text
-          style={[styles.route, tool.live !== 'available' && styles.limited]}
-        >
-          {`${t('settings.aiTools.route.live')} ${live}`}
-        </Text>
-      </View>
-    </SettingsListRowFrame>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     // The AdaptiveColumns lane already excludes space reserved by navigation.
@@ -146,20 +109,4 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,
   },
-  row: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: appSpacing.tight,
-    paddingVertical: appSpacing.md,
-  },
-  caption: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.subhead,
-  },
-  routes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: appSpacing.md },
-  route: { color: appColors.text, fontSize: appFontSizes.footnote },
-  // The secondary tone marks a Live limit without relying on color alone:
-  // the state words themselves say what is missing.
-  limited: { color: appColors.secondary },
 });

@@ -1,3 +1,4 @@
+import type { PossibilityPhotoSources } from '../../diseaseHypotheses/possibilityPhotoSources';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   isConversationPhotoSource,
@@ -5,6 +6,7 @@ import {
 } from '../../conversationTools/conversationArtifactSources';
 import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
 import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
+import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 
 /** Require the fresh structured validator's private seal. Keep every admitted
@@ -15,7 +17,13 @@ export function conversationPossibilityRetention(
   sources: readonly ConversationArtifactSource[],
   citations: readonly EvidenceReference[],
   requested: boolean,
-) {
+  photoSources?: PossibilityPhotoSources,
+): Pick<
+  ConversationRetentionCandidate,
+  | 'possibilityOriginal'
+  | 'possibilityOverviewOriginal'
+  | 'possibilityPhotoSources'
+> {
   if (
     !requested ||
     outcome.completion ||
@@ -28,17 +36,22 @@ export function conversationPossibilityRetention(
     sources.every(source => source.reference.sourceKind === 'personal_record')
   ) {
     const report = storePossibilityOriginal(outcome, question.trim());
-    return report ? { possibilityOriginal: report } : {};
+    return report
+      ? {
+          possibilityOriginal: report,
+          ...(photoSources && { possibilityPhotoSources: photoSources }),
+        }
+      : {};
   }
   if (sources.some(isConversationPhotoSource)) return {};
   // Supplemental lineage is display-only and requires a fresh full result.
   const report = storePossibilityOriginal(outcome, question.trim(), true);
   if (!report) return {};
-  return {
-    possibilityOverviewOriginal: storeOverviewPossibilityOriginal(
-      report,
-      sources,
-      citations,
-    ),
-  };
+  const original = storeOverviewPossibilityOriginal(report, sources, citations);
+  return original
+    ? {
+        possibilityOverviewOriginal: original,
+        ...(photoSources && { possibilityPhotoSources: photoSources }),
+      }
+    : {};
 }

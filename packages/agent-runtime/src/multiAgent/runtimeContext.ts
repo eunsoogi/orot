@@ -66,6 +66,7 @@ export interface RuntimeContext<TResult> {
   researchInput?: JsonObject;
   nativeToolMessages?: import('./nativeTools').NativeToolMessages;
   pendingNativeToolCallId?: string;
+  nativeArgumentCorrectionUsed?: boolean;
   outcome?: PrivateOutcome<TResult>;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;

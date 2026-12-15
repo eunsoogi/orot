@@ -44,7 +44,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
-        // Retire before consulting any window or depending on a React listener.
+        RecordingCaptureFiles.shared.setAvailable(false)
         OrotSetCanonicalStartupProtected(false)
         OrotSetAppleTranscriptProtected(false)
         encounterProtectionDenied = true
@@ -52,6 +52,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+        RecordingCaptureFiles.shared.setAvailable(application.isProtectedDataAvailable)
         encounterProtectionDenied = false
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
         OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable && application.applicationState == .active)
@@ -69,9 +70,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             guard PhysicalConversationRoutingIsolation.permitsLaunch() else { return false }
         #endif
         self.launchOptions = launchOptions
-        // The bootstrap may begin before React's scene becomes active. The
-        // DB needs unlocked data here; encounter dispatch separately requires
-        // the active scene and its stronger route lifetime.
+        RecordingCaptureFiles.shared.setAvailable(application.isProtectedDataAvailable)
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
 
         // Confirm that launch opt-in reached this process before the JS bridge starts.

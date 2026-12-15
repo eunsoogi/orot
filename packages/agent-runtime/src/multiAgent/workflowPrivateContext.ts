@@ -33,6 +33,7 @@ export async function preparePrivateOperationContext<TResult>(
       binding,
       messages: toNativeMessages(context.nativeToolMessages ?? []),
       pendingCallId: context.pendingNativeToolCallId,
+      ...(context.nativeArgumentCorrectionUsed && { nativeArgumentCorrectionUsed: true }),
       researchInput: context.researchInput,
     });
     if (utf8ByteLength(input) > executionLimit(state.budget, 'maxPayloadBytes')) return false;
@@ -56,6 +57,8 @@ export async function preparePrivateOperationContext<TResult>(
   try {
     const decoded = JSON.parse(saved.input);
     if (
+      (decoded.nativeArgumentCorrectionUsed !== undefined &&
+        decoded.nativeArgumentCorrectionUsed !== true) ||
       canonicalJson(decoded.binding) !== canonicalJson(binding) ||
       canonicalJson(saved.evidenceReferences) !== canonicalJson(state.evidenceReferences)
     )
@@ -84,6 +87,7 @@ export async function preparePrivateOperationContext<TResult>(
       if (!input || canonicalJson(input) !== canonicalJson(decoded.researchInput)) return false;
       context.researchInput = input;
     }
+    if (decoded.nativeArgumentCorrectionUsed) context.nativeArgumentCorrectionUsed = true;
     context.nativeToolMessages = messages;
     context.pendingNativeToolCallId = decoded.pendingCallId;
     return true;

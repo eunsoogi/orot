@@ -1,7 +1,5 @@
 import type { OverviewPossibilityReceipt } from './overviewPossibilityToolSource';
 import type { MultiAgentInvocation } from '@orot/agent-runtime';
-import type { ConversationHeartRateRequest } from '../aiFeatures/integration/conversationHeartRateRequest';
-import type { TypedHeartRateRecipient } from '../aiFeatures/integration/conversationHeartRateModelOwner';
 import type { PreparedVisitReceipt } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
 import type { ResearchSessionLease } from '../storage/researchArtifactStorage';
 
@@ -29,12 +27,11 @@ export type ConversationToolContext = Pick<
     readonly isCurrent?: () => boolean;
     readonly isDurablyCurrent?: () => Promise<boolean>;
   };
-  readonly confirmTypedHeartRate?: (
-    scope: ConversationHeartRateRequest,
-    recipient: TypedHeartRateRecipient,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
 };
 
-/** Positive current platform protection at the moment of each owned tool use. */
-export type ProtectedConversationToolRead = () => Promise<boolean>;
+/** The text turn that owns composer-only tool views. Its signal and run ID
+ * retire every view read and proof prepared for that turn. */
+export type ConversationToolPreparationOwner = Readonly<{
+  operationRunId: string;
+  signal: AbortSignal;
+}>;
