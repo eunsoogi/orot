@@ -73,21 +73,26 @@ async function disease(f: Fixture) {
   return runner.mock.calls[0]![0].context;
 }
 
-// Each row is one image reply and the only description allowed through.
+// Each row is one image reply and the descriptions allowed through.
 test.each([
-  [['피부암입니다.'], undefined],
-  [['대상포진으로 보입니다'], undefined],
-  [['손등의 습진'], undefined],
-  [['피부염이 확실함'], undefined],
-  [['백내장으로 확인'], undefined],
-  [['백내장'], undefined],
-  [['피부암입니다.', '손등의 붉은 반점', '백내장'], '손등의 붉은 반점'],
-  // QA 67a1a6cd: a body location must not carry an unlisted condition name.
+  [['피부암입니다.'], []],
+  [['대상포진으로 보입니다'], []],
+  [['손등의 습진'], []],
+  [['피부염이 확실함'], []],
+  [['백내장으로 확인'], []],
+  [['백내장'], []],
+  [['피부암입니다.', '손등의 붉은 반점', '백내장'], ['손등의 붉은 반점']],
+  // A body location must not carry an unlisted condition name.
   [
     ['입술의 헤르페스', '손등의 붉은 반점', '백내장으로 확인'],
-    '손등의 붉은 반점',
+    ['손등의 붉은 반점'],
   ],
-  [['입술 헤르페스 확정'], undefined],
+  [['입술 헤르페스 확정'], []],
+  // Ordinary shape words stay next to a blocked claim.
+  [
+    ['입술 헤르페스 확정', '팔의 원형 자국', '팔의 타원형 자국'],
+    ['팔의 원형 자국', '팔의 타원형 자국'],
+  ],
 ] as const)(
   'a diagnosis in an image reply never reaches any of the three results (%j)',
   async (reply, kept) => {
@@ -102,9 +107,11 @@ test.each([
       ].map(path => JSON.stringify(path ?? null));
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(3);
       for (const path of paths) {
-        for (const claim of reply.filter(text => text !== kept))
+        for (const claim of reply.filter(
+          text => !(kept as readonly string[]).includes(text),
+        ))
           expect(path).not.toContain(claim);
-        if (kept) expect(path).toContain(kept);
+        for (const text of kept) expect(path).toContain(text);
       }
     } finally {
       f.close();

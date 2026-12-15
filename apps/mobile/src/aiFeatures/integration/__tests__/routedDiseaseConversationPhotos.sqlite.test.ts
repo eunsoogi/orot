@@ -221,21 +221,24 @@ test('a run with earlier photo context is never written for a cold restore', asy
 });
 
 /** QA 67a1a6cd: the routed context passes the same visible-feature step. */
-test('a condition named with a body location never reaches the routed context', async () => {
-  const f = await openPhotoAnalysis({
-    reply: () => JSON.stringify(['입술 헤르페스 확정', '푸른 자국']),
-  });
-  try {
-    await f.approve();
-    await f.add('1', [firstJPEG, firstJPEG]);
-    const run = await routed(f, report);
-    const context = conversationWorkflowContext(run.options);
-    const lines = JSON.stringify(
-      conversationTaskInput(question, context, []).conversationPhotoContext,
-    );
-    expect(lines).toContain('푸른 자국');
-    expect(lines).not.toContain('헤르페스');
-  } finally {
-    f.close();
-  }
-});
+test.each(['푸른 자국', '팔의 원형 자국'])(
+  'a condition named with a body location never reaches the routed context, and %s stays',
+  async visible => {
+    const f = await openPhotoAnalysis({
+      reply: () => JSON.stringify(['입술 헤르페스 확정', visible]),
+    });
+    try {
+      await f.approve();
+      await f.add('1', [firstJPEG, firstJPEG]);
+      const run = await routed(f, report);
+      const context = conversationWorkflowContext(run.options);
+      const lines = JSON.stringify(
+        conversationTaskInput(question, context, []).conversationPhotoContext,
+      );
+      expect(lines).toContain(visible);
+      expect(lines).not.toContain('헤르페스');
+    } finally {
+      f.close();
+    }
+  },
+);

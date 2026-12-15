@@ -1,0 +1,56 @@
+/** Ordinary Korean descriptions of what is visible: a place, a colour, a
+ * shape, a size or a count, with plural, particle and adnominal forms. */
+export const visibleDescriptions = [
+  '손등의 붉은 반점',
+  '손등의 붉은색 반점',
+  '손등의 빨간색 반점',
+  '손등의 붉은빛 반점',
+  '손등의 붉은 반점들',
+  '손등에 있는 작은 점',
+  '왼쪽 손목의 동그란 자국',
+  '왼손목의 동그란 자국',
+  '팔의 타원형 자국',
+  '팔의 원형 자국',
+  '팔의 동전 크기 자국',
+  '팔의 작은 자국',
+  '팔에 보이는 작은 자국',
+  '손등과 팔의 붉은 점',
+  '손등에도 붉은 점',
+  '손등의 빨간 반점',
+  '손등의 빨강 반점',
+  '오른쪽 팔의 분홍색 반점',
+  '팔의 연분홍색 반점',
+  '팔의 적색 반점',
+  '팔의 작은 붉은 반점 여러 개',
+  '입술의 작은 물집',
+  '목의 흰 반점',
+  '목의 하얀 반점',
+  // Further shapes of the same grammar.
+  '발목의 부은 부위',
+  '오른팔의 쌀알 크기 돌기 몇 개',
+  '무릎 주변의 갈색 각질',
+  '눈가의 옅은 갈색 얼룩',
+];
+
+/** Claims, causes and condition names, including ones no list names. */
+export const clinicalClaims = [
+  '피부암입니다.',
+  '대상포진으로 보입니다',
+  '손등의 습진',
+  '피부염이 확실함',
+  '백내장으로 확인',
+  '백내장',
+  '입술의 헤르페스',
+  '입술 헤르페스 확정',
+  '팔의 원형 자국은 백선',
+  '손등의 붉은 반점 건선 소견',
+  '목의 흰 반점 백반증',
+  '입술 물집 단순포진 의심',
+  '손등의 붉은 반점으로 보아 습진',
+  '팔의 붉은 반점이 보입니다',
+  '손등 흑색종 확정',
+  '눈의 흰 부분 황달',
+  '피부의 붉은 부위 때문에 가려움',
+  '손등', // a place alone describes nothing visible
+  '팔의 3cm 자국',
+];

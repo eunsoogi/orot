@@ -27,6 +27,16 @@ test.each([
   },
 );
 
+test('an ordinary shape description is saved in the Daily Summary', async () => {
+  const run = await savedDaily('팔의 원형 자국');
+  try {
+    expect(run.status).toBe('saved');
+    expect(run.loaded).toContain('팔의 원형 자국');
+  } finally {
+    run.f.close();
+  }
+});
+
 const late: readonly [
   string,
   ((f: Fixture) => Promise<unknown>) | undefined,
