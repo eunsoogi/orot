@@ -1,3 +1,4 @@
+import '../testSupport/mockAvailableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -9,16 +10,6 @@ import {
   renderIntegratedRoute,
   startGeneration,
 } from '../testSupport/visitQuestionsRetentionFixtures';
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 afterEach(() => jest.restoreAllMocks());
 

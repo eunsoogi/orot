@@ -1,4 +1,5 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
+import '../testSupport/mockAvailableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
@@ -18,16 +19,6 @@ import { navigationText } from '../../../i18n/navigation';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import type { ChatGPTSelectionServices } from '../../../providers/selection/chatGPTServices';
 import type { ProviderSelectionStore } from '../../../providers/selection/types';
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 describe('AI feature guarded navigation', () => {
   afterEach(() => jest.restoreAllMocks());

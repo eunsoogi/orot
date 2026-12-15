@@ -1,3 +1,4 @@
+import '../testSupport/mockAvailableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
@@ -10,16 +11,6 @@ import {
   renderIntegratedRoute,
   startGeneration,
 } from '../testSupport/visitQuestionsRetentionFixtures';
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 test('saves the reviewed draft through the session and route, then discards a later edit', async () => {
   let finish!: (value: VisitQuestionRouteGeneration) => void;

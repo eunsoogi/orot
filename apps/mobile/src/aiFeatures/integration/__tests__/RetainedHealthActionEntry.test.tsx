@@ -1,4 +1,5 @@
 // These route/consent fixtures omit native protected storage; continuity is exercised with real SQLite separately.
+import '../testSupport/mockAvailableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
@@ -6,16 +7,6 @@ jest.mock('../continuousSessionOption', () => ({
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 // These synthetic component routes exercise real intent wiring without inference or health data.
 test('default records conversation exposes exactly the four retained workflows', async () => {

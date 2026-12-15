@@ -1,4 +1,5 @@
 // These route/consent fixtures omit native protected storage; continuity is exercised with real SQLite separately.
+import '../testSupport/mockAvailableAppleOption';
 import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
@@ -14,16 +15,6 @@ import {
   selectionStore,
   searchFixtureEvidence,
 } from '../featureServiceFixtures';
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 test('preserves the conversation and answer after opening and returning from its citation', async () => {
   const source = localData([memoryRecord(1)]);

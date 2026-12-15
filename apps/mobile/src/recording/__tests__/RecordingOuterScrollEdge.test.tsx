@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import RecordingScreen from '../RecordingScreen';
@@ -6,13 +7,6 @@ import {
   NavigationContentFrameContext,
   type NavigationContentFrame,
 } from '../../navigation/navigationContentFrame';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 // A Duo right rail: the route lane is 382pt and the 84pt rail strip follows it.
 const viewport = { x: 0, y: 0, width: 466, height: 874 };
