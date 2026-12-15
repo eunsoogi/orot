@@ -1,3 +1,8 @@
+import {
+  capturePossibilityPhotoSources,
+  attachPossibilityPhotoSources,
+  type PossibilityPhotoSources,
+} from '../../diseaseHypotheses/possibilityPhotoSources';
 import { countMealsInPeriod } from '@orot/storage';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import type { DiseaseHypothesisRunOutcome } from '../../diseaseHypotheses/task';
@@ -47,8 +52,7 @@ function keepAppLines(model: readonly string[], notices: readonly string[]) {
   return [...kept.slice(0, MISSING_DATA_LIMIT - app.length), ...app];
 }
 
-/** One line per attachment label of the photos sent, in the order used,
- * with the photo count. Labels carry the attachment date, not an exam date. */
+/** Keep the sent attachment labels in order, with a count for each label. */
 export function usedPhotoLines(presentation: PhotoPresentation) {
   const counts = new Map<string, number>();
   for (const source of presentation.sources)
@@ -58,8 +62,7 @@ export function usedPhotoLines(presentation: PhotoPresentation) {
   );
 }
 
-/** Append app-written lines to the first possibility, within the saved limit,
- * and list the photos used on the result itself. */
+/** Keep app-written notices and labels within the saved result limit. */
 export function withDiseaseNotices(
   outcome: DiseaseHypothesisRunOutcome,
   notices: readonly string[],
@@ -113,6 +116,10 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     usedPhotos: readonly string[],
   ) => Promise<T>;
   readonly stale: (value: T) => T;
+  readonly withOwnedPhotoSources?: (
+    value: T,
+    sources: PossibilityPhotoSources,
+  ) => T;
 }): Promise<T> {
   const { selected, signal } = input;
   const period = photoReviewPeriod(
@@ -125,6 +132,8 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     : [];
   let made: { value: T; used: boolean; live: () => boolean } | undefined;
   let published = false;
+  let retained: PossibilityPhotoSources | undefined;
+  let admittedObservations: readonly PhotoObservation[] | undefined;
   const { runWithConversationPhotos } =
     require('../../healthEvidence/conversationPhotoAnalysis') as typeof import('../../healthEvidence/conversationPhotoAnalysis');
   const kept = await runWithConversationPhotos<T>({
@@ -149,15 +158,26 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
         usedPhotoLines(presentation),
       );
       made = { value, used: observations.length > 0, live };
+      admittedObservations = observations;
       return value;
     },
     // Reached only after the step proves every used photo is still current.
-    publish: () => (published = true),
+    publish: (_value, presentation) => {
+      published = true;
+      if (input.withOwnedPhotoSources && admittedObservations)
+        retained = capturePossibilityPhotoSources(
+          admittedObservations,
+          presentation,
+        );
+      return true;
+    },
   });
   if (made)
     // A used photo that changed during the run makes the result stale.
     return !made.used || (kept && published && made.live())
-      ? made.value
+      ? retained && input.withOwnedPhotoSources
+        ? input.withOwnedPhotoSources(made.value, retained)
+        : made.value
       : input.stale(made.value);
   // The image step retired before generation: continue without images.
   return input.run([], mealLine, []);
@@ -213,6 +233,7 @@ export function diseaseRunnerWithConversation(
           notices,
           usedPhotos,
         ),
+      withOwnedPhotoSources: attachPossibilityPhotoSources,
       stale: value =>
         value.status !== 'workflow'
           ? value

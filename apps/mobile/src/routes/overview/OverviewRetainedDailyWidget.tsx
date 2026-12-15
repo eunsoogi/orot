@@ -7,7 +7,7 @@ import {
 } from '../../aiFeatures/integration/conversationDailyReportText';
 import {
   DailyReportSourceLinks,
-  hasDailyReportCitations,
+  dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { t } from '../../i18n';
@@ -102,7 +102,7 @@ export function OverviewRetainedDailyWidget({
     intent,
     read.status === 'saved' ? 'settled' : read.status,
   );
-  const hasSources = saved && hasDailyReportCitations(saved.report);
+  const hasSources = saved && dailyReportSourceAvailability(saved.report);
   const sourceLinks = (
     onOpen: ((source: EvidenceReference) => void) | undefined,
     suffix = '',
@@ -110,6 +110,7 @@ export function OverviewRetainedDailyWidget({
     saved && hasSources && onOpen && dailyReportSources ? (
       <DailyReportSourceLinks
         overview
+        sourceAvailable={hasSources}
         identity={saved.context.identity}
         runId={saved.runId}
         revision={saved.revision}

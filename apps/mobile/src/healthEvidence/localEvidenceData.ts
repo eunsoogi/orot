@@ -1,5 +1,4 @@
 import { readMedicalDocumentAvailableFrom } from './medicalDocumentAvailability';
-import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { createTypedHeartRateEvidenceReader } from './typedHeartRateEvidence';
 import { historyStalenessRead } from './historyObservationHydrationOwner';
 import {
@@ -42,9 +41,6 @@ export interface LocalEvidenceData {
       : never
   ) => ReturnType<typeof readDailyReportSnapshot>;
   readonly readHealthContext?: HealthContextReader;
-  readonly acquireHeartRateSourceEpoch?: () => ReturnType<
-    typeof acquireIndependentReadEpoch
-  >;
   readonly resolveHealthContextWindow?: ResolveHealthContextWindow;
   /** Earliest exam date (or import time) of a current imported medical document. */
   readonly readMedicalDocumentAvailableFrom?: (
@@ -173,7 +169,6 @@ export function createLocalEvidenceData(
     // Keep its factory identity so history operations can share reports without
     // treating arbitrary wrappers as trusted owners or caching source validity.
     readHealthContext,
-    acquireHeartRateSourceEpoch: () => acquireIndependentReadEpoch(database),
     async readCandidates(query, signal, scope) {
       await prepare();
       return readEvidenceCandidates(database, query, signal, scope);

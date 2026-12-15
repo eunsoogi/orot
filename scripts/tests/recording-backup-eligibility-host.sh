@@ -10,8 +10,11 @@ trap 'chmod -R u+w "$orot_test_root"; rm -rf "$orot_test_root"' EXIT
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingBackupEligibility.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \
   "$repository_root/scripts/tests/HostProtectedFiles.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
+  "$repository_root/scripts/tests/RecordingCaptureFilesHostRegression.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostRegression.swift" \
   -o "$orot_test_root/RecordingBackupEligibilityHostRegression"
 
@@ -21,6 +24,8 @@ swiftc -parse-as-library \
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
   "$orot_test_root/RecordingBackupEligibilityStuck.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \
   "$repository_root/scripts/tests/HostProtectedFiles.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityStuckHostRegression.swift" \
@@ -31,3 +36,9 @@ for regression in RecordingBackupEligibilityHostRegression RecordingBackupEligib
   env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home-$regression" \
     "$orot_test_root/$regression"
 done
+
+# A captured file changes its backup flag as it moves into Recordings. Keep this process
+# and its filesystem separate from the pre-existing backup readback controls.
+mkdir "$orot_test_root/home-capture"
+env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home-capture" \
+  "$orot_test_root/RecordingBackupEligibilityHostRegression" --capture

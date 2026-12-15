@@ -1,10 +1,5 @@
 import { bindScopedAppReads } from './scopedAppReads';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import { guardTypedHeartRateProvider } from './typedHeartRateProviderGuard';
-import {
-  hasTypedHeartRateSource,
-  type TypedHeartRateDispatch,
-} from './typedHeartRateReusePolicy';
 import type { createExternalConversationEvidence } from './externalConversationEvidence';
 import {
   analysisWorkflowBudget,
@@ -113,7 +108,6 @@ export function executionOptions(input: {
   readonly consent: MultiAgentWorkflowOptions['consent'];
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly tools: readonly EvidenceSearchTool[];
-  readonly typedHeartRateDispatch?: TypedHeartRateDispatch;
   readonly external?: Pick<
     ReturnType<typeof createExternalConversationEvidence>,
     'validates'
@@ -154,12 +148,7 @@ export function executionOptions(input: {
           ? EVIDENCE_WORKFLOW_BUDGET
           : analysisWorkflowBudget(input.selected.option),
     },
-    provider: input.typedHeartRateDispatch
-      ? guardTypedHeartRateProvider(
-          input.selected.provider,
-          input.typedHeartRateDispatch,
-        )
-      : input.selected.provider,
+    provider: input.selected.provider,
     // This is the guided text workflow; Live consumes the original raw tool bundle.
     tools:
       input.consentPurpose !== 'symptom_summary' &&
@@ -172,12 +161,9 @@ export function executionOptions(input: {
   return { ...options, tools: bindScopedAppReads(options) };
 }
 
-/** Reprove source ownership with the same registry and turn-scoped evidence grant. */
+/** Reprove source ownership with the same registry and external validator. */
 export function bindFeatureEvidenceRevalidation(
-  input: Pick<
-    Parameters<typeof executionOptions>[0],
-    'registry' | 'external' | 'typedHeartRateDispatch'
-  >,
+  input: Pick<Parameters<typeof executionOptions>[0], 'registry' | 'external'>,
 ) {
   return (
     references: readonly EvidenceReference[],
@@ -195,17 +181,6 @@ export function bindFeatureEvidenceRevalidation(
     const local = references.filter(
       reference => reference.sourceKind !== 'external_medical',
     );
-    if (hasTypedHeartRateSource(local, input.registry)) {
-      const dispatch = input.typedHeartRateDispatch;
-      if (!dispatch) return Promise.resolve(false);
-      const current = () => dispatch.revalidate(input.registry, local, signal);
-      return current().then(
-        async active =>
-          active &&
-          (await input.registry.revalidateEvidence(local, signal)) &&
-          (await current()),
-      );
-    }
     return local.length
       ? input.registry.revalidateEvidence(local, signal)
       : Promise.resolve(true);

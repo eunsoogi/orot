@@ -167,6 +167,8 @@ export function createArchivedCitationService(
           registry,
           entry.data,
           { saved: 'omit' },
+          undefined,
+          { signal, scope: 'heart-rate' },
         );
         const alias = result.mapping.get(stableJson(entry.source.reference));
         if (!alias || result.sourceChanged || signal.aborted) return;

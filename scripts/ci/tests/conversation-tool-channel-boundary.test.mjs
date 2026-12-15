@@ -149,22 +149,30 @@ test('the dependency guard follows an intermediate runtime re-export but ignores
   assert.equal(check(), undefined);
 });
 
-test('the typed-read tool contribution does not depend on the Text execution facade', () => {
-  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-  const src = join(repo, 'apps/mobile/src');
-  const entry = join(src, 'conversationTools/conversationTypedReadContribution.ts');
-  const facade = join(src, 'ragConversation/conversationExecutionNative.ts');
-  const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, allowJs: true };
-  const path = findRuntimePath(
-    entry,
-    facade,
-    (file) => readFileSync(file, 'utf8'),
-    (name, file) => {
-      if (!name.startsWith('.')) return;
-      const dependency = ts.resolveModuleName(name, file, options, ts.sys).resolvedModule
-        ?.resolvedFileName;
-      if (dependency?.startsWith(src + sep) && !dependency.endsWith('.d.ts')) return dependency;
-    },
-  );
-  assert.equal(path, undefined, path?.map((file) => relative(src, file)).join(' -> '));
-});
+// Heart rate is read by the health-context tool that Text and Live share, and
+// the Overview heart-rate views wrap that tool. Neither may pull the Text
+// native execution facade into a Live run at runtime.
+for (const entryPath of [
+  'conversationTools/healthContextTool.ts',
+  'conversationTools/overviewHeartRateView.ts',
+]) {
+  test(`${entryPath} does not depend on the Text execution facade`, () => {
+    const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    const src = join(repo, 'apps/mobile/src');
+    const entry = join(src, entryPath);
+    const facade = join(src, 'ragConversation/conversationExecutionNative.ts');
+    const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, allowJs: true };
+    const path = findRuntimePath(
+      entry,
+      facade,
+      (file) => readFileSync(file, 'utf8'),
+      (name, file) => {
+        if (!name.startsWith('.')) return;
+        const dependency = ts.resolveModuleName(name, file, options, ts.sys).resolvedModule
+          ?.resolvedFileName;
+        if (dependency?.startsWith(src + sep) && !dependency.endsWith('.d.ts')) return dependency;
+      },
+    );
+    assert.equal(path, undefined, path?.map((file) => relative(src, file)).join(' -> '));
+  });
+}

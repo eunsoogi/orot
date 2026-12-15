@@ -69,6 +69,30 @@ test('a single guided period keeps the reader, canonical schema and exact scope'
   expect(guided.search).not.toHaveBeenCalled();
 });
 
+test('guided fixed dates retain the offered heart-rate category and its measurement scope', () => {
+  const window = { ...dates, heartRate: 'workout_heart_rate' };
+  const period = { ...exact, fixedDates: window };
+  const read = guided.parseInput({ period })!;
+  expect(read).toEqual({ window, topics: ['measurements'], detail: 'summary' });
+  expect(guided.parseInput({ period, topics: ['sleep'] })).toBeUndefined();
+  const correct = guided.nativeArgumentCorrection!({
+    period,
+    detail: 'invalid',
+  })!;
+  expect(correct(read)).toBe(true);
+  expect(
+    correct({ ...read, window: { ...dates, heartRate: 'ordinary_average' } }),
+  ).toBe(false);
+  expect(guided.description).toContain('period.fixedDates.heartRate');
+  expect(guided.description).toContain('proven workout');
+  expect(guided.description).toContain('same count');
+  const limited = guidedConversationPeriod({
+    ...apple,
+    inputSchema: healthContextToolDefinition('rag', false).inputSchema,
+  });
+  expect(limited.description).not.toContain('.heartRate');
+});
+
 test.each([
   { ...relative, days: 14 },
   { ...relative, window: dates },

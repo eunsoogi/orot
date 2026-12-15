@@ -1,4 +1,7 @@
-import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import type {
+  EvidenceSearchTool,
+  MultiAgentWorkflowOptions,
+} from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
@@ -81,28 +84,23 @@ function rule(raw: unknown, flat: unknown): Rule {
 /** An invalid argument is never a reason to widen a request to all records.
  * Keep every identifiable scope boundary. Conflicting or unrecognizable
  * periods cannot be repaired by guessing which part the user intended. */
-export function healthArgumentCorrection(raw: unknown, flat: unknown) {
+export function healthArgumentCorrection(
+  raw: unknown,
+  flat: unknown,
+  tool: Pick<EvidenceSearchTool, 'parseInput'>,
+) {
   const reason = rule(raw, flat);
   reportReadRejection(reason);
-  const numeric = object(flat)
-    ? parseHealthNumericRequests(flat.numeric)
-    : undefined;
+  // Only presentation detail may change. Let the offered reader resolve its
+  // own defaults, including measurement-only heart rate and medication history.
+  const scope =
+    object(flat) && reason !== 'unknown_field'
+      ? tool.parseInput({ ...flat, detail: 'summary' })
+      : undefined;
   return (parsed: JsonObject) => {
     const same =
-      object(flat) &&
-      reason !== 'unknown_field' &&
-      (flat.numeric === undefined || numeric !== undefined) &&
-      stableJson(parsed.numeric) === stableJson(numeric) &&
-      (flat.topics === undefined || Array.isArray(flat.topics)) &&
-      parsed.days === flat.days &&
-      stableJson(parsed.window) === stableJson(flat.window) &&
-      stableJson(parsed.topics) ===
-        stableJson(
-          flat.topics ??
-            (object(flat.window) && flat.window.doseHistory
-              ? ['medications']
-              : HEALTH_CONTEXT_TOPICS),
-        );
+      scope !== undefined &&
+      stableJson(parsed) === stableJson({ ...scope, detail: parsed.detail });
     if (!same) reportReadRejection('scope_changed');
     return same;
   };

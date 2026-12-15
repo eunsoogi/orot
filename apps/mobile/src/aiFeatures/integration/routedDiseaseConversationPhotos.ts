@@ -1,3 +1,4 @@
+import { rememberRoutedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import { conversationWorkflowContext } from '../../ragConversation/conversationWorkflowContext';
@@ -57,6 +58,7 @@ export function routedDiseaseConversationPhotos(
             ].reduce(appendConversationAppNotice, outcome)
           : outcome;
       },
+      withOwnedPhotoSources: rememberRoutedPossibilityPhotos,
       stale: outcome =>
         outcome.status === 'answer'
           ? {

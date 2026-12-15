@@ -1,38 +1,25 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
-import { providerSuccess } from '@orot/model-runtime';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
-import { acquireProtectedReadEpoch } from '../../../storage/protectedReadEpoch';
 import { captureConversationSources } from '../captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { apple, consent, localData } from '../featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { overviewHeartRateComparisonFixture } from '../testSupport/overviewHeartRateComparisonFixture';
-import { hasTypedHeartRateSource } from '../typedHeartRateReusePolicy';
-
-const mockLoadChoice = jest.fn();
-jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
-  ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
-  providerSelectionStore: {
-    load: () => mockLoadChoice(),
-    liveWitness: () => () => true,
-  },
-}));
+import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
 jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: () => ({ bridgeAvailable: true }),
 }));
 
 test.each([
-  'approved',
-  'denied',
+  'current',
   'narrow-period',
-  'generation-during-approval',
+  'generation-during-read',
   'same-display-source-change',
-  'generation-during-recipient-recheck',
 ] as const)(
-  'public ordinary heart-rate comparison honors its exact approval and source (%s)',
+  'local-health-context reads the ordinary heart-rate comparison from its exact source (%s)',
   async scenario => {
     const fixture = overviewHeartRateComparisonFixture();
     const { database, now, put, retireGeneration } = fixture;
@@ -49,6 +36,7 @@ test.each([
           NonNullable<Parameters<typeof createProtectedOverviewStepSource>[3]>
         >
       >(async (asOf, signal, publish, metric) => {
+        if (scenario === 'generation-during-read') retireGeneration();
         await database.transaction(async tx => {
           publish(
             await readSelectedOverviewStepChange(tx, asOf, signal, metric),
@@ -67,53 +55,21 @@ test.each([
           async () => 'unavailable',
           read,
         ),
-        acquireHeartRateSourceEpoch: () => acquireProtectedReadEpoch(database),
         readHealthContext: genericRead,
       };
-      const selection = {
-        providerId: apple.provider.id,
-        modelId: apple.modelId,
-      };
-      mockLoadChoice.mockResolvedValue(selection);
-      const generate = jest.fn(async () =>
-        providerSuccess({
-          text: 'synthetic answer',
-          toolCalls: [],
-          finishReason: 'complete' as const,
-        }),
-      );
-      const selected = {
-        status: 'ready' as const,
-        selection,
-        option: apple,
-        provider: { ...apple.provider, generate },
-        modelId: apple.modelId,
-        recipient: 'Synthetic device',
-        remoteProcessing: false,
-      };
-      const approve = jest.fn(async () => {
-        if (scenario === 'generation-during-approval') retireGeneration();
-        // An approval can finish after the calendar rolls over. The result uses
-        // the chart instant that defined the approved lookup.
-        if (scenario === 'approved')
-          jest.setSystemTime(new Date(2035, 0, 22, 1));
-        return scenario !== 'denied';
-      });
       const registry = new LocalEvidenceReferenceRegistry();
       const signal = new AbortController().signal;
       const owner = { operationRunId: 'ordinary-heart-comparison', signal };
       const bundle = createConversationToolBundle({
         data,
         registry,
-        selected,
         preparationOwner: owner,
-        protectedDataAvailable: async () => true,
-        observer: { inputOrigin: 'composer', confirmTypedHeartRate: approve },
+        observer: { inputOrigin: 'composer' },
         researchInputs: createResearchInputTracker(registry),
         publicSearchSucceeded: false,
       });
-      const typed = bundle.tools.find(
-        tool => tool.id === 'local-typed-heart-rate',
+      const health = bundle.tools.find(
+        tool => tool.id === 'local-health-context',
       )!;
       const general = bundle.tools.find(
         tool => tool.id === 'local-personal-records',
@@ -122,21 +78,26 @@ test.each([
       expect(
         general.parseInput({ query: 'Heart rate change', view }),
       ).toBeUndefined();
-      const scope = {
-        category: 'ordinary_average',
+      const window = {
         fromInclusive: new Date(2035, 0, 7).toISOString(),
         toExclusive:
           scenario === 'narrow-period'
             ? now.toISOString()
             : new Date(2035, 0, 22).toISOString(),
+        timeZone: 'UTC',
+        heartRate: 'ordinary_average',
       };
+      // Only the ordinary average has a Recent Changes comparison.
       expect(
-        typed.parseInput({ ...scope, view, category: 'resting_heart_rate' }),
+        health.parseInput({
+          window: { ...window, heartRate: 'resting_heart_rate' },
+          view,
+        }),
       ).toBeUndefined();
-      const input = typed.parseInput({ ...scope, view });
-      if (!input) throw new Error('Expected the distinct typed tool view.');
+      const input = health.parseInput({ window, view });
+      if (!input) throw new Error('Expected the health-context view.');
       jest.setSystemTime(new Date(now.getTime() + 5_000));
-      const result = await typed.search({
+      const result = await health.search({
         input,
         ...owner,
         operationKey: 'heart-rate-change',
@@ -147,24 +108,21 @@ test.each([
       expect(genericRead).not.toHaveBeenCalled();
 
       if (
-        scenario === 'denied' ||
         scenario === 'narrow-period' ||
-        scenario === 'generation-during-approval'
+        scenario === 'generation-during-read'
       ) {
-        if (scenario === 'narrow-period')
-          expect(approve).not.toHaveBeenCalled();
-        else expect(approve).toHaveBeenCalledTimes(1);
-        expect(read).not.toHaveBeenCalled();
-        expect(registry.snapshot().entries).toHaveLength(0);
-        expect(result).toMatchObject(
-          scenario === 'denied'
-            ? { status: 'consent_required' }
-            : { items: [] },
+        // A window short of both weeks is refused before any read.
+        expect(read).toHaveBeenCalledTimes(
+          scenario === 'narrow-period' ? 0 : 1,
         );
+        expect(registry.snapshot().entries).toHaveLength(0);
+        expect(result).toMatchObject({
+          items: [],
+          coverage: [{ gaps: ['overview_heart_rate_comparison_unavailable'] }],
+        });
         return;
       }
 
-      expect(approve).toHaveBeenCalledWith(scope, expect.any(Object), signal);
       if (!('items' in result)) throw new Error('Expected a bounded result.');
       expect(result.items).toHaveLength(1);
       const content = result.items[0]!.content;
@@ -192,9 +150,17 @@ test.each([
       expect(JSON.stringify(result)).not.toMatch(
         /synthetic-tracker|older-first|partial-first/,
       );
-      expect(hasTypedHeartRateSource(result.items, registry)).toBe(true);
+      expect(hasHeartRateAnswerSource(result.items, registry)).toBe(true);
       const execution = bundle.prepareExecution({
-        selected,
+        selected: {
+          status: 'ready',
+          selection: { providerId: apple.provider.id, modelId: apple.modelId },
+          option: apple,
+          provider: apple.provider,
+          modelId: apple.modelId,
+          recipient: 'Synthetic device',
+          remoteProcessing: false,
+        },
         operationRunId: owner.operationRunId,
         consent,
       });
@@ -225,22 +191,6 @@ test.each([
           execution.revalidateEvidence(result.items, signal),
         ).resolves.toBe(false);
       }
-      if (scenario === 'generation-during-recipient-recheck') {
-        mockLoadChoice.mockImplementationOnce(async () => {
-          retireGeneration();
-          return selection;
-        });
-      }
-      const request = {
-        messages: [{ role: 'user' as const, content }],
-        modelId: apple.modelId,
-      };
-      await expect(
-        execution.provider.generate(request, { signal }),
-      ).resolves.toMatchObject({
-        ok: scenario === 'approved',
-      });
-      expect(generate).toHaveBeenCalledTimes(scenario === 'approved' ? 1 : 0);
     } finally {
       fixture.close();
     }

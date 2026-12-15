@@ -86,6 +86,7 @@ export function DiseaseHypothesesScreenOutput({
             </Text>
           ) : null}
           <ConversationPhotosUsed
+            analysis={state.value}
             lines={state.value.conversationPhotos}
             labelStyle={styles.label}
           />

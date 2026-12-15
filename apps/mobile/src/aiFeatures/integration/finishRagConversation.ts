@@ -1,3 +1,7 @@
+import {
+  rememberRoutedPossibilityPhotos,
+  routedPossibilityPhotos,
+} from './routedPossibilityPhotoAttestation';
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import { t } from '../../i18n';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
@@ -33,6 +37,11 @@ export async function finishRagConversation(input: {
             : publicSearchNotice(input.publicSearch.status),
         )
       : input.outcome;
+  // A deliberate app-written notice may clone the already accepted answer.
+  // Only the exact pre-annotation object can transfer its local receipt.
+  const photos = routedPossibilityPhotos(input.outcome);
+  if (photos && annotated !== input.outcome)
+    rememberRoutedPossibilityPhotos(annotated, photos);
   const finished = await input.retention.finish(annotated);
   // Retention can await a transaction after the workflow's last report check.
   const reportCurrent = !input.signal.aborted

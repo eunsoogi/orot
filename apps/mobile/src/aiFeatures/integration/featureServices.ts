@@ -37,7 +37,7 @@ import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
-import { createDailyReportSourceResolver } from './dailyReportSources';
+import { createDailyReportSourceRouting } from './dailyReportSources';
 import { createHealthPatternFeatures } from './healthPatternFeatures';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
@@ -184,7 +184,7 @@ export function createAiFeatureServices(
     );
   }
   const dailyReport = createDailyReportFeature(consent, dependencies);
-  const dailyReportSources = createDailyReportSourceResolver({
+  const { dailyReportSources, readSource } = createDailyReportSourceRouting({
     data: privateLocalData,
     registry,
     report: dailyReport,
@@ -244,7 +244,6 @@ export function createAiFeatureServices(
     summarizeSymptoms: (signal, observer) => analyze(true, signal, observer),
     resolveSource: reference => registry.resolve(reference),
     ...createBoundToolSourceRoutes(registry),
-    readSource: (reference, signal) =>
-      registry.readSource(reference, signal, 'saved-source'),
+    readSource,
   };
 }

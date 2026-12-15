@@ -76,9 +76,14 @@ export function guidedConversationPeriod(
     return tool;
   return {
     ...tool,
-    description: healthContextToolDescription('rag', 'duration'),
+    description: healthContextToolDescription(
+      'rag',
+      'duration',
+      record(window.properties) &&
+        Object.hasOwn(window.properties, 'heartRate'),
+    ),
     nativeArgumentCorrection: rejected =>
-      healthArgumentCorrection(rejected, unpack(rejected)),
+      healthArgumentCorrection(rejected, unpack(rejected), tool),
     nativeToolInputSchema: {
       ...tool.inputSchema,
       properties: {
