@@ -19,6 +19,11 @@ export function diseaseHypothesisMessages(
           effectiveTime: item.effectiveTime,
           reviewState: item.reviewState,
         })),
+        // Dated Conversation photo descriptions: supporting context that is
+        // never cited, never a diagnosis and never an exam date.
+        ...(contextPhotos(input.context)
+          ? { conversationPhotoContext: contextPhotos(input.context) }
+          : {}),
         coverage: input.evidence.coverage,
         conflicts: input.evidence.conflicts,
         ...(includeOutputInstructions
@@ -30,4 +35,12 @@ export function diseaseHypothesisMessages(
       }),
     },
   ];
+}
+
+function contextPhotos(context: TaskResponderInput['context']) {
+  if (typeof context !== 'object' || context === null || Array.isArray(context))
+    return undefined;
+  const value = (context as { readonly [key: string]: unknown })
+    .conversationPhotoContext;
+  return Array.isArray(value) && value.length ? value : undefined;
 }

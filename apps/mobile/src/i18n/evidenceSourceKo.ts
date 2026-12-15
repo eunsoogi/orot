@@ -3,6 +3,8 @@ export const evidenceSourceKo = {
   'evidenceSource.meal': '식단 기록 · {time} · {slot}',
   'evidenceSource.mealPermission':
     '식단 기록 {count}건은 전송 동의가 없어 반영하지 않았어요. 설정의 모델 설정에서 대화 모델을 선택하고 식단 기록 전송을 허용할 수 있어요.',
+  'evidenceSource.mealNotUsed':
+    '식단 기록 {count}건은 질환 가능성 검토에 사용하지 않았어요.',
   'evidenceSource.excludedMeals':
     '식단 기록 {count}건을 반영하지 못했어요. {items}',
   'evidenceSource.mealReason': '{time} {slot}({reason})',

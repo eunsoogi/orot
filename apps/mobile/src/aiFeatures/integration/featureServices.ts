@@ -32,6 +32,10 @@ import {
   runDefaultPublicSearch,
 } from './defaultPublicSearch';
 import { diseasePublicContextTaskForBudget } from './diseaseTaskWithPublicContext';
+import {
+  DISEASE_REQUEST,
+  diseaseRunnerWithConversation,
+} from './diseaseConversationEvidence';
 import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
@@ -39,8 +43,6 @@ import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceResolver } from './dailyReportSources';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
-const DISEASE_REQUEST =
-  '현재 앱 기록에서 검토할 수 있는 질환 가능성을 찾아 주세요. 확진하지 말고, 지지·반대 근거와 불확실성 및 더 필요한 자료를 모두 밝혀 주세요.';
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
 export function createAiFeatureServices(
   consent: MultiAgentWorkflowOptions['consent'],
@@ -171,13 +173,11 @@ export function createAiFeatureServices(
           authorizedPublicContext: publicSearch.status === 'success',
         })
       : diseasePublicContextTaskForBudget(budget);
-    const outcome = await diseaseRunner(
-      workflow,
-      undefined,
-      invocation,
-      resolver,
-      task,
-    );
+    // A new possibility run reads the period's Conversation photos as context.
+    const run = summary
+      ? diseaseRunner
+      : diseaseRunnerWithConversation(diseaseRunner, selected, operationSignal);
+    const outcome = await run(workflow, undefined, invocation, resolver, task);
     // Keep saved interpretations so reopening possibilities cannot turn them into facts.
     return summaryPersistence.save(
       annotatePublicSearchLimit(outcome, publicSearch),
