@@ -104,9 +104,12 @@ export async function prepareConversationContext(
       const outcome = await ports.summarize(plan.input, signal);
       if (signal.aborted) return { result: cancelled };
       if (outcome.status !== 'summary') return { result: await settle(outcome.status) };
-      // A summary that cannot carry the exact tail within budget is not used,
-      // unless it is a bounded step that the next request extends.
-      if (!plan.partial && !ports.fits({ summary: outcome.text, turns: plan.tail }))
+      // A summary that cannot carry the exact tail within budget is not used.
+      // A bounded step is saved for the next request, but only when it could
+      // still travel with the latest four turns once complete: a longer one
+      // would block every later step and is discarded like any unusable reply.
+      const carried = plan.partial ? plan.tail.slice(-MIN_VERBATIM_TAIL_TURNS) : plan.tail;
+      if (!ports.fits({ summary: outcome.text, turns: carried }))
         return { result: await settle('over_budget') };
       return { summary: outcome.text };
     })

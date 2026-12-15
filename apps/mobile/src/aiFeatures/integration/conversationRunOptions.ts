@@ -27,7 +27,7 @@ import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
-import type { FreshConversationHistory } from './freshConversationDialogue';
+import { admittedDialogueSummary } from './freshConversationDialogue';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 /** Preserve source fences and the actual preflight budget for this invocation. */
@@ -103,7 +103,7 @@ export function conversationRunRequest(input: {
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
   readonly dailyReportEvidence?: Rag.RagConversationRunOptions['dailyReportEvidence'];
-  readonly history: FreshConversationHistory;
+  readonly history: Parameters<typeof admittedDialogueSummary>[0];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
   readonly search: DefaultPublicSearchResult;
@@ -128,7 +128,7 @@ export function conversationRunRequest(input: {
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,
       validatedPriorTurns: input.history.priorTurns,
-      priorDialogueSummary: input.history.priorDialogueSummary,
+      ...admittedDialogueSummary(input.history),
       priorDialogueOmitted: input.history.omitted,
       onValidatedEvidence: references =>
         input.retention.onValidatedEvidence([

@@ -20,6 +20,16 @@ export type FreshConversationHistory = LegacyHistory & {
   dialogueOwnerIsCurrent?: () => Promise<boolean>;
 };
 
+/** The summary run option, and whether the context workflow admitted this
+ * dialogue under the route's history budget (it then carries a dialogue
+ * proof), so later serializers must not trim it again. */
+export function admittedDialogueSummary(history: FreshConversationHistory) {
+  return {
+    priorDialogueSummary: history.priorDialogueSummary,
+    ...(history.remoteDialogue ? { priorDialogueBudgeted: true } : {}),
+  };
+}
+
 /** Old committed text is dialogue, not an evidence registration. The current
  * request still validates its own inputs as they are actually selected. */
 export async function loadFreshConversationDialogue(

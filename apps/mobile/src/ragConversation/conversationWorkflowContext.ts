@@ -74,6 +74,8 @@ export function conversationWorkflowContext(
       ? { priorDialogueSummary: options.priorDialogueSummary }
       : {}),
     ...(options.priorDialogueOmitted ? { priorDialogueOmitted: true } : {}),
+    // Local marker only; the task projection never sends it to the model.
+    ...(options.priorDialogueBudgeted ? { priorDialogueBudgeted: true } : {}),
     ...(options.targetVisitEvidence
       ? { targetEvidenceId: options.targetVisitEvidence.evidenceId }
       : {}),
