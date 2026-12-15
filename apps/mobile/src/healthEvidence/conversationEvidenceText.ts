@@ -17,3 +17,19 @@ export function mealRecordModelText(meal: {
 }) {
   return `식사 기록 ${meal.time} ${meal.slot}: 기록된 메뉴 이름 ${meal.menuNames.join(', ')}. 영양값은 기록되지 않았으며 추정하지 마세요.`;
 }
+
+/** The dated photo lines an app run placed in its task context, if any. They
+ * carry no evidence ID, so a model can read but never cite them. */
+export function conversationPhotoContextLines(
+  context: unknown,
+): readonly string[] | undefined {
+  if (typeof context !== 'object' || context === null || Array.isArray(context))
+    return undefined;
+  const value = (context as { readonly [key: string]: unknown })
+    .conversationPhotoContext;
+  return Array.isArray(value) &&
+    value.length &&
+    value.every(line => typeof line === 'string')
+    ? (value as string[])
+    : undefined;
+}

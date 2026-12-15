@@ -170,3 +170,28 @@ test('a missing file and the image budget only omit their own photos', async () 
     f.close();
   }
 });
+
+test('a used photo that changes during the run makes the result stale and unsaved', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    await f.add('1', [firstJPEG]);
+    const runner = jest.fn(async () => {
+      f.state.loseProtection();
+      return result;
+    });
+    const outcome = await diseaseRunnerWithConversation(
+      runner as never,
+      f.selected,
+      f.photo.controller.signal,
+      () => period.toExclusive,
+    )({ request: '질환 가능성' } as unknown as Workflow, undefined);
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({
+      status: 'workflow',
+      result: { status: 'stale_evidence' },
+    });
+  } finally {
+    f.close();
+  }
+});

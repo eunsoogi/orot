@@ -10,10 +10,10 @@ import type {
 import { countMealsInPeriod } from '@orot/storage';
 import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
 
-/** Images and characters of photo observations inside the #3804 budget. */
-export const visitPhotoBudget = { images: 4, characters: 400 };
-/** The reviewed period for Conversation photos: the last 90 days. */
-export const visitPhotoReviewDays = 90;
+import {
+  CONVERSATION_REVIEW_PHOTO_BUDGET,
+  conversationReviewPeriod,
+} from '../../healthEvidence/conversationReviewLimits';
 
 export type VisitConversationEvidence = {
   /** Period tool for photo observations and meals, when either can be read. */
@@ -97,14 +97,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
   const { selected, signal, run } = input;
   const now = input.now ?? (() => new Date().toISOString());
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const end = Date.parse(now());
-  const period = {
-    fromInclusive: new Date(
-      end - visitPhotoReviewDays * 86_400_000,
-    ).toISOString(),
-    toExclusive: new Date(end).toISOString(),
-    timeZone,
-  };
+  const period = { ...conversationReviewPeriod(now()), timeZone };
   const meals = await prepareVisitMeals(
     selected,
     input.artifacts,
@@ -148,7 +141,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
   await runWithConversationPhotos<T>({
     target: { kind: 'visit_questions', mode: 'new' },
     period,
-    budget: visitPhotoBudget,
+    budget: CONVERSATION_REVIEW_PHOTO_BUDGET,
     selected,
     signal,
     isCurrent: () => !signal.aborted,

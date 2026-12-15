@@ -1,4 +1,5 @@
 import { routedPossibilityAnalysisBaseVersion } from '../../ragConversation/compactRoutedPossibilityPrompt';
+import { conversationPhotoContextLines } from '../../healthEvidence/conversationEvidenceText';
 import { coldActionContracts } from './restoreColdConversationActions';
 import type {
   EvidenceBatch,
@@ -30,6 +31,12 @@ export async function captureColdRagConversationState(input: {
   researchPaging?: import('./researchPagingState').ResearchPagingSnapshot;
   signal: AbortSignal;
 }): Promise<JsonObject> {
+  // Earlier Conversation photos were read under a live image lease that a cold
+  // restore cannot prove again, so their observations are never written here.
+  if (conversationPhotoContextLines(input.options.context))
+    throw new Error(
+      'Conversation photo context requires a fresh protected lookup.',
+    );
   const registry = input.registry.snapshot();
   if (
     registry.entries.some(
