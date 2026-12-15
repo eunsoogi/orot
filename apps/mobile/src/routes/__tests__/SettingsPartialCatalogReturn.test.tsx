@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockSettingsCatalog';
 import {
   fireEvent,
   render,
@@ -9,33 +10,6 @@ import {
   within,
 } from '@testing-library/react-native';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: () => undefined,
-}));
-jest.mock('../../providers/chatGPTConsentIdentity', () => ({
-  chatGPTCredentialMutation: { subscribe: jest.fn(), capture: jest.fn() },
-  readChatGPTConsentCredential: jest.fn(),
-}));
-
-jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
-  loadLiveResponsesSettings: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    accountRevisionMatches: jest.fn(),
-    discoverModels: jest.fn(),
-    consentAccountEpoch: jest.fn(),
-    subscribe: jest.fn(),
-    loadDisplayModelCatalog: jest.fn(),
-  },
-}));
-jest.mock('../../calendarModelSettings/calendarModelStore', () => ({
-  calendarModelStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
-}));
 
 test('returns from Schedule with an exact saved Conversation row beside a partial same-owner cache', async () => {
   const { files, listModels, selectionStore, route } = settingsCatalogFixture();
