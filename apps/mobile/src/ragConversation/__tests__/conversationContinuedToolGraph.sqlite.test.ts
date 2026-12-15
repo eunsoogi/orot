@@ -1,3 +1,4 @@
+import { deferred } from '../../../test-support/deferred';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import {
@@ -10,14 +11,6 @@ import type { ConversationSender } from '../conversationSessionTypes';
 import { runRagConversationTurn } from '../service';
 import { fixture as envelope } from '../testSupport/conversationEnvelopeFixtures';
 import { setup } from '../testSupport/continuousSessionFixture';
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test.each([
   'admitted',

@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import type {
   HealthKitBatchAuthorizationResult,
   HealthKitFeature,
@@ -63,14 +64,6 @@ function healthKit(
       return next;
     }),
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
 }
 
 describe('batched common observation imports', () => {

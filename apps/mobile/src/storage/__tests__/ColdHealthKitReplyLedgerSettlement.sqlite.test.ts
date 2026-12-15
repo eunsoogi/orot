@@ -1,3 +1,4 @@
+import { gate } from '../../../test-support/deferred';
 import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
@@ -9,14 +10,6 @@ import {
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test('a cold notification ledger can initialize alongside the stock typed HealthKit writer', async () => {
   const file = openOpSqliteFileQueue();

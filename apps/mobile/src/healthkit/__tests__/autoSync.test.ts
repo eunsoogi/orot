@@ -1,3 +1,4 @@
+import { deferred } from '../../../test-support/deferred';
 import { runHealthKitAutoSync } from '../autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
@@ -8,14 +9,6 @@ import {
 } from '../commonObservations/testSyncSupport';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { syncHealthKitBloodPressure } from '../bloodPressure/sync';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 describe('HealthKit automatic sync', () => {
   it('remembers a common-observation import request after authorization completes', async () => {

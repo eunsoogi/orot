@@ -1,16 +1,9 @@
+import { deferred } from '../../../../test-support/deferred';
 import type { HealthKitSampleChangesResult } from '../../types';
 import { healthKitSampleChangesCheckpointKey } from '../../sampleChangesCheckpoint';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample, MemoryObservationRepository } from '../testSupport';
 import { healthKit, observedAt, page } from '../testSyncSupport';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 describe('common observation import concurrency', () => {
   it('waits for an older page before applying a reopened import deletion', async () => {
