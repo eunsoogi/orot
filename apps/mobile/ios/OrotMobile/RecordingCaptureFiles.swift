@@ -7,7 +7,16 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     static let shared = RecordingCaptureFiles()
 
     private let lock = NSLock()
-    private var live = Set<URL>()
+    private let schedule: (@escaping @Sendable () -> Void) -> Void
+
+    init(schedule: @escaping (@escaping @Sendable () -> Void) -> Void = { work in
+        DispatchQueue.global(qos: .utility).async(execute: work)
+    }) {
+        self.schedule = schedule
+    }
+
+    private var live = Set<String>()
+    private var moved = Set<String>()
     private var available = false
     private var waiting: [() -> Void] = []
 
@@ -21,7 +30,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         lock.unlock()
         guard value else { return }
         pending.forEach { $0() }
-        DispatchQueue.global(qos: .utility).async { self.recover() }
+        schedule { self.recover() }
     }
 
     /// Only an explicit Stop waits for unlock. Locking never changes a recorder's state.
@@ -61,7 +70,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         }
         lock.lock()
         defer { lock.unlock() }
-        guard available, live.insert(url.standardizedFileURL).inserted else {
+        guard available, live.insert(url.lastPathComponent).inserted else {
             throw RecordingFileSecurityError.directoryUnavailable
         }
         return url
@@ -82,10 +91,16 @@ final class RecordingCaptureFiles: @unchecked Sendable {
             extension: url.pathExtension,
             allowUnverifiedProtectionForSimulator: synthetic,
         )
-        // Keep all fallible metadata changes inside the excluded folder. Only a
-        // verified, closed recording can appear in the permanent backup set.
-        let result = try RecordingFileSecurity.protect(url, allowUnverifiedProtectionForSimulator: synthetic)
-        try FileManager.default.moveItem(at: url, to: destination)
+        // The staging directory is excluded as a whole. Re-enable backup only
+        // after moving the closed, fully protected file out of that directory.
+        if !hasMoved(url) {
+            try apply(.complete, to: url, synthetic: synthetic)
+            try FileManager.default.moveItem(at: url, to: destination)
+            lock.lock()
+            moved.insert(url.lastPathComponent)
+            lock.unlock()
+        }
+        let result = try RecordingFileSecurity.protect(destination, allowUnverifiedProtectionForSimulator: synthetic)
         release(url)
         return (destination, result.protection)
     }
@@ -93,12 +108,13 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     func abandon(_ url: URL) {
         guard owns(url) else { return }
         release(url)
-        whenAvailable { DispatchQueue.global(qos: .utility).async { self.recover() } }
+        whenAvailable { self.schedule { self.recover() } }
     }
 
     private func release(_ url: URL) {
         lock.lock()
-        live.remove(url.standardizedFileURL)
+        live.remove(url.lastPathComponent)
+        moved.remove(url.lastPathComponent)
         lock.unlock()
     }
 
@@ -129,10 +145,17 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         return support.appendingPathComponent("RecordingCaptures", isDirectory: true)
     }
 
-    private func owns(_ url: URL) -> Bool {
+    private func hasMoved(_ url: URL) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        return live.contains(url.standardizedFileURL)
+        return moved.contains(url.lastPathComponent)
+    }
+
+    private func owns(_ url: URL) -> Bool {
+        guard url.deletingLastPathComponent().lastPathComponent == "RecordingCaptures" else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        return live.contains(url.lastPathComponent)
     }
 
     private func exclude(_ url: URL) throws {

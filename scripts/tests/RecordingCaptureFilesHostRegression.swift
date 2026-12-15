@@ -8,7 +8,7 @@ enum RecordingCaptureFilesHostRegression {
 
     static func register(_ cases: inout HostRegressionCases) {
         cases.run("Stop waits for unlock once and does not start a capture") {
-            let files = RecordingCaptureFiles()
+            let files = RecordingCaptureFiles { $0() }
             var stops = 0
             files.setAvailable(false)
             files.whenAvailable { stops += 1 }
@@ -55,7 +55,7 @@ enum RecordingCaptureFilesHostRegression {
 
     private static func captureAcrossTransitions() throws {
         try Host.reset()
-        let files = RecordingCaptureFiles()
+        let files = RecordingCaptureFiles { $0() }
         let otherID = Host.newID()
         let saved = try RecordingFileSecurity.fileURL(id: otherID, extension: "caf")
         try Host.prepareExcluded([saved])
@@ -67,7 +67,6 @@ enum RecordingCaptureFilesHostRegression {
             try writer.write(contentsOf: pcm)
             samples.append(pcm)
             if packet % 2 == 0 {
-                files.recover()
                 _ = try RecordingFileSecurity.existingFileURL(id: otherID)
                 guard try RecordingFileSecurity.prepareForDeviceBackup() == 1 else { throw Failure.setupFailed }
                 try checkCloud([saved])
@@ -88,12 +87,11 @@ enum RecordingCaptureFilesHostRegression {
 
     private static func pausedCapture() throws {
         try Host.reset()
-        let files = RecordingCaptureFiles()
+        let files = RecordingCaptureFiles { $0() }
         let (url, writer) = try open(files)
         try writer.write(contentsOf: Data([1, 2]))
         files.setAvailable(false)
         files.setAvailable(true)
-        files.recover()
         let other = try RecordingFileSecurity.fileURL(id: Host.newID(), extension: "m4a")
         try Host.prepareExcluded([other])
         try FileManager.default.removeItem(at: RecordingFileSecurity.directory().appendingPathComponent(other.lastPathComponent))
@@ -110,16 +108,15 @@ enum RecordingCaptureFilesHostRegression {
 
     private static func recoverAfterExit() throws {
         try Host.reset()
-        let old = RecordingCaptureFiles()
+        let old = RecordingCaptureFiles { $0() }
         let (orphan, writer) = try open(old)
         try writer.write(contentsOf: Data([5, 6]))
         old.setAvailable(false)
         try writer.close()
         let saved = try RecordingFileSecurity.fileURL(id: Host.newID(), extension: "caf")
         try Host.prepareExcluded([saved])
-        let launch = RecordingCaptureFiles()
+        let launch = RecordingCaptureFiles { $0() }
         launch.setAvailable(true)
-        launch.recover()
         try check(orphan, .complete)
         try checkCloud([saved])
         guard try Data(contentsOf: orphan) == Data([5, 6]),
