@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -11,7 +12,6 @@ import {
   harness,
   recordingId,
 } from '../__fixtures__/longReviewHarness';
-
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
@@ -22,9 +22,6 @@ import { openEncounterReviewSessions } from '../openSessions';
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 
 test.each(['save', 'edit', 'lock', 'dispose'] as const)(

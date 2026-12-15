@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import { openLocalStorage } from '../../storage/secureDatabase';
@@ -7,9 +8,6 @@ import { fixture, harness } from '../__fixtures__/longReviewHarness';
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 
 function gate() {

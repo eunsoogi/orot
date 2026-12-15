@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -16,9 +17,6 @@ import {
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({

@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
@@ -7,9 +8,6 @@ import { fixture, harness } from '../__fixtures__/longReviewHarness';
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 
 const unrelated = 'synthetic-malformed-unrelated-assertion';

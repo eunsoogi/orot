@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -36,9 +38,6 @@ jest.mock('react-native-safe-area-context', () => {
       ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
   };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {
@@ -73,9 +72,6 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');

@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -5,10 +6,6 @@ import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider
 import { syntheticEncounterModel } from '../../agent/encounter/syntheticFixture';
 import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
 import { createEncounterReviewService } from '../service';
-
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
 
 const fixture = sqliteReviewFixture();
 

@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
@@ -10,9 +11,6 @@ import {
 } from '../__fixtures__/sqliteReview';
 import { createEncounterReviewService } from '../service';
 
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
 jest.mock('../../providers/diagnostics', () => ({
   ...jest.requireActual('../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),

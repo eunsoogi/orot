@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
@@ -39,9 +40,6 @@ jest.mock('react-native-safe-area-context', () => {
       ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
   };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {

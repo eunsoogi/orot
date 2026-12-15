@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { consent } from '../__fixtures__/sqliteReview';
 import { fixture, harness } from '../__fixtures__/longReviewHarness';
@@ -5,9 +6,6 @@ import { fixture, harness } from '../__fixtures__/longReviewHarness';
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
 }));
 
 test.each([
