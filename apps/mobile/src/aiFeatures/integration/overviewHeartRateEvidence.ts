@@ -1,6 +1,6 @@
 import { localQueryTimestampKey } from '@orot/storage';
 import type { AiFeatureLocalData } from './localData';
-import type { ConversationHeartRateRequest } from './conversationHeartRateRequest';
+import type { HealthContextHeartRatePeriod } from '../../conversationTools/healthContextHeartRate';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   boundedOverviewObservations,
@@ -36,10 +36,10 @@ export const overviewHeartRateContent = evidence.content;
 export const registerOverviewHeartRateEvidence = evidence.register;
 export const restoreOverviewHeartRateEvidence = evidence.restore;
 
-/** The approved interval must contain the complete displayed civil day. */
+/** The requested window must contain the complete displayed civil day. */
 export async function prepareOverviewHeartRateRegistration(
   read: AiFeatureLocalData['readOverviewHeartRateSource'],
-  scope: ConversationHeartRateRequest,
+  scope: HealthContextHeartRatePeriod,
   signal: AbortSignal,
   current: () => boolean,
 ) {
