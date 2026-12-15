@@ -80,6 +80,9 @@ export async function generateInlineVisitReview<
     outcome.caveats,
     input.createId,
     outcome.caveats,
+    'localNotices' in outcome && Array.isArray(outcome.localNotices)
+      ? (outcome.localNotices as readonly string[])
+      : [],
   );
   // Each generation owns a new message; existing reviews remain untouched.
   return {

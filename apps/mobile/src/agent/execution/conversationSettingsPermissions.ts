@@ -1,4 +1,5 @@
 import type { SettingsConsentPermission } from './settingsConsentGrant';
+import { settingsPermissionKey } from './settingsConsentKeys';
 
 /** The ordinary Conversation transmission catalog. Voice derives a closed subset
  * of the same operation rows, without adopting the text recipient or its grant. */
@@ -27,7 +28,7 @@ const evidenceKinds = [
   'reviewed_memory',
   'external_medical',
 ];
-export const conversationSettingsPermissions: readonly SettingsConsentPermission[] =
+export const baseConversationPermissions: readonly SettingsConsentPermission[] =
   [
     ...['record_conversation', 'symptom_summary', 'disease_hypotheses'].flatMap(
       purpose => [
@@ -87,6 +88,92 @@ export const conversationSettingsPermissions: readonly SettingsConsentPermission
       ['personal_record'],
     ),
   ];
+
+// Only these four scopes may opt into menu text. In particular, a future
+// Conversation purpose must not inherit meals, and an older grant keeps every
+// original policy version and category exactly as saved.
+const mealPolicies = [
+  [
+    'daily_report',
+    'daily-report-analysis-v2',
+    'daily-report-meals-analysis-v2',
+  ],
+  [
+    'daily_report',
+    'daily-report-calendar-analysis-v2',
+    'daily-report-calendar-meals-analysis-v2',
+  ],
+  ['visit_questions', 'local-records-v1', 'local-records-meals-v1'],
+  ['visit_questions', 'local-artifacts-v1', 'local-artifacts-meals-v1'],
+] as const;
+
+export const mealRecordPermissions = mealPolicies.map(
+  ([purpose, baseVersion, version]) => {
+    const base = baseConversationPermissions.find(
+      row => row.purpose === purpose && row.policyVersion === baseVersion,
+    )!;
+    return permission(
+      purpose,
+      version,
+      [...base.dataCategories, 'meal_records'],
+      base.sourceKinds,
+    );
+  },
+);
+
+/** Add only the meal category to the exact original feature scope. */
+export function mealRecordPermissionFor(
+  scope: Omit<SettingsConsentPermission, 'sourceKinds'>,
+) {
+  const index = mealPolicies.findIndex(
+    ([purpose, base]) =>
+      purpose === scope.purpose && base === scope.policyVersion,
+  );
+  const row = mealRecordPermissions[index];
+  if (
+    !row ||
+    scope.dataCategories.length !== row.dataCategories.length - 1 ||
+    !row.dataCategories.every(
+      category =>
+        category === 'meal_records' || scope.dataCategories.includes(category),
+    )
+  )
+    return undefined;
+  return row;
+}
+
+/** A request that sends meal text moves to the exact meal row of its scope. */
+export function withMealRecordScope(
+  base: Omit<SettingsConsentPermission, 'sourceKinds'>,
+  includesMeals: boolean,
+) {
+  if (!includesMeals) return base;
+  const meal = mealRecordPermissionFor(base);
+  if (!meal) throw new Error('Unknown meal scope.');
+  return {
+    purpose: meal.purpose,
+    dataCategories: [...meal.dataCategories],
+    policyVersion: meal.policyVersion,
+  };
+}
+
+/** All known rows bound local tool eligibility. Saving a grant separately
+ * requires the explicit model-settings choices for the current recipient. */
+/** Exact meal row check; undefined when the purpose and version name no meal row. */
+export function exactMealRecordPermission(value: SettingsConsentPermission) {
+  const meal = mealRecordPermissions.find(
+    row =>
+      row.purpose === value.purpose &&
+      row.policyVersion === value.policyVersion,
+  );
+  return meal && settingsPermissionKey(meal) === settingsPermissionKey(value);
+}
+
+export const conversationSettingsPermissions = [
+  ...baseConversationPermissions,
+  ...mealRecordPermissions,
+];
+
 // An allowlist keeps future text categories from silently widening Live.
 export const liveConversationSettingsPermissions =
   conversationSettingsPermissions

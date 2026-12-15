@@ -1,6 +1,9 @@
 import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
-import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
+import {
+  SettingsConsentSwitch,
+  SettingsSearchConsentChoices,
+} from '../../agent/execution/SettingsSearchConsentChoices';
 import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
@@ -31,6 +34,7 @@ export function ProviderSelectionFooter({
   onConfirm,
   onCancel,
   searchChoices,
+  mealChoice,
   searchReviewStatus = 'ready',
   inlineConsent = true,
   showSummary = true,
@@ -44,6 +48,7 @@ export function ProviderSelectionFooter({
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
   readonly searchChoices?: SettingsSearchChoices;
+  readonly mealChoice?: { value: boolean; onChange(checked: boolean): void };
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
@@ -111,7 +116,16 @@ export function ProviderSelectionFooter({
           summaryAbove={!showSummary}
           consentChoices={
             <>
-              {searchChoices && onSearchChoices ? (
+              {mealChoice &&
+              option.privacyBoundary === 'selected-context-remote' ? (
+                <SettingsConsentSwitch
+                  name="mealRecords"
+                  copy={t('modelSettings.consentMealRecords')}
+                  value={mealChoice.value}
+                  onChange={mealChoice.onChange}
+                  disabled={saving || searchReviewStatus !== 'ready'}
+                />
+              ) : searchChoices && onSearchChoices ? (
                 <SettingsSearchConsentChoices
                   value={searchChoices}
                   onChange={onSearchChoices}

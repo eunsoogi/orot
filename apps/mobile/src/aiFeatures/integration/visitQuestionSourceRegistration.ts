@@ -7,6 +7,8 @@ import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskC
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type { AiFeatureLocalData } from './localData';
 import { readImportedVisitSource } from './visitImportedSourceReader';
+import { parseConversationLocator } from '../../agent/visitQuestions/conversationEvidence';
+import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
 import type {
   EvidenceSourceReadResult,
   LocalEvidenceReferenceRegistry,
@@ -103,6 +105,10 @@ export function createVisitQuestionSourceService(
         async readSource(signal): Promise<EvidenceSourceReadResult> {
           if (signal.aborted || !(await validate(signal)))
             return { status: 'changed' };
+          // A Conversation photo or meal has no record row to query.
+          const conversation = parseConversationLocator(reference.locator);
+          if (conversation)
+            return readConversationEvidenceSource(conversation, signal);
           const data = await loadLocalData();
           if (reference.sourceKind === 'personal_record') {
             const scope = parseHealthContextScope(reference.locator);
