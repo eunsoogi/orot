@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { readMeal } from '@orot/storage';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
@@ -202,3 +202,43 @@ test.each(['onDevice', 'privateCloud'] as const)(
     await view.unmount();
   },
 );
+
+test('local consent opens without scrolling and permits only concealed overflow when it no longer fits', async () => {
+  const gate = await check(appleImageInputFixture().onDevice);
+  if (!('input' in gate)) throw new Error(gate.status);
+  const onAgree = jest.fn();
+  const onSkip = jest.fn();
+  const view = await render(
+    <DietMenuAnalysisConsent
+      input={gate.input}
+      agreeing={false}
+      failed={false}
+      onAgree={onAgree}
+      onSkip={onSkip}
+    />,
+  );
+  const scroll = () => view.getByTestId('diet-analysis-consent-scroll');
+  const page = view.getByTestId('diet-analysis-consent-page');
+  const layout = (height: number) => ({
+    nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+  });
+  await fireEvent(scroll(), 'layout', layout(640));
+  await fireEvent(page, 'layout', layout(620));
+  expect(scroll().props.scrollEnabled).toBe(false);
+  expect(scroll().props.showsVerticalScrollIndicator).toBe(false);
+  expect(view.getByText(t('diet.consent.titleOnDevice'))).toBeTruthy();
+  expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
+  expect(view.getByText(t('diet.consent.futureOnDevice'))).toBeTruthy();
+
+  // Growth models larger text or error disclosure; a larger window fits again.
+  await fireEvent(page, 'layout', layout(710));
+  expect(scroll().props.scrollEnabled).toBe(true);
+  expect(scroll().props.showsVerticalScrollIndicator).toBe(false);
+  await fireEvent.press(view.getByTestId('diet-analysis-consent-accept'));
+  await fireEvent.press(view.getByTestId('diet-analysis-consent-skip'));
+  expect(onAgree).toHaveBeenCalledTimes(1);
+  expect(onSkip).toHaveBeenCalledTimes(1);
+  await fireEvent(scroll(), 'layout', layout(730));
+  expect(scroll().props.scrollEnabled).toBe(false);
+  await view.unmount();
+});

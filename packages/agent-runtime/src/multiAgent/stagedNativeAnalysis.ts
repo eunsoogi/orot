@@ -45,6 +45,7 @@ export async function runStagedNativeAnalysis<TResult>(
   state: WorkflowState,
   request: LanguageModelRequest,
   input: TaskResponderInput,
+  recovery?: { failedLookupTools: NonNullable<LanguageModelRequest['tools']> },
 ) {
   const { options } = context;
   const fail = (
@@ -64,7 +65,17 @@ export async function runStagedNativeAnalysis<TResult>(
     context.pendingNativeToolCallId
   )
     return fail('invalid_output', 'Staged analysis is unavailable for this request.');
-  const offered = withNativeTools(context, state, request).tools ?? [];
+  const freshOffers = withNativeTools(context, state, request).tools ?? [];
+  // A retry may narrow the failed wire, but must never add or alter a tool.
+  const offered = recovery
+    ? freshOffers.filter((tool) =>
+        recovery.failedLookupTools.some(
+          (previous) => canonicalJson(previous) === canonicalJson(tool),
+        ),
+      )
+    : freshOffers;
+  if (recovery && !offered.length)
+    return fail('invalid_output', 'No prior approved read is still available.');
   const base = { ...request };
   Reflect.deleteProperty(base, 'responseFormat');
   const data = options.task.createMessages(input);
@@ -75,6 +86,9 @@ export async function runStagedNativeAnalysis<TResult>(
       {
         role: 'system',
         content:
+          (recovery
+            ? 'The previous tool call failed before any data was read. Choose an available read again. '
+            : '') +
           'Pick one available read using only its exact name as {"tool":"name"} when essential evidence is missing. Otherwise {"decision":"ready_to_finalize"} only if supplied evidence supports a bounded answer, or {"decision":"needs_another_read"} if it does not. Do not answer, call tools, include arguments or widen scope.',
       },
       ...data,

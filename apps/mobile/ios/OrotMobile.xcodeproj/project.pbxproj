@@ -305,6 +305,8 @@
 		AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */; };
 		AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */; };
 		AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */; };
+		AC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */; };
+		AC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m in Sources */ = {isa = PBXBuildFile; fileRef = BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */; };
 		A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000002 /* MedicalDocumentFileStore.swift */; };
 		4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001001 /* MealPhotoFileStore.swift */; };
 		4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */; };
@@ -953,6 +955,8 @@
 		BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFilePicker.swift; path = OrotMobile/ConversationFilePicker.swift; sourceTree = "<group>"; };
 		BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFileValidation.swift; path = OrotMobile/ConversationFileValidation.swift; sourceTree = "<group>"; };
 		BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationLocalFile.swift; path = OrotMobile/ConversationLocalFile.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationFilePickerModule.swift; path = OrotMobile/ConversationFilePickerModule.swift; sourceTree = "<group>"; };
+		BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationFilePickerModule.m; path = OrotMobile/ConversationFilePickerModule.m; sourceTree = "<group>"; };
 		B37000000000000000000002 /* MedicalDocumentFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStore.swift; path = OrotMobile/MedicalDocumentFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001001 /* MealPhotoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStore.swift; path = OrotMobile/MealPhotoFileStore.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStoreFailure.swift; path = OrotMobile/MealPhotoFileStoreFailure.swift; sourceTree = "<group>"; };
@@ -1451,6 +1455,8 @@
 				BC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift */,
 				BC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift */,
 				BC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift */,
+				BC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift */,
+				BC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m */,
 				B37000000000000000000002 /* MedicalDocumentFileStore.swift */,
 				4D3A1F000000000000001001 /* MealPhotoFileStore.swift */,
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
@@ -2482,6 +2488,8 @@
 				AC72F893A41E2B38CDAE7091 /* ConversationFilePicker.swift in Sources */,
 				AC72F893A41E2B38CDAE7092 /* ConversationFileValidation.swift in Sources */,
 				AC72F893A41E2B38CDAE7093 /* ConversationLocalFile.swift in Sources */,
+				AC72F893A41E2B38CDAE7094 /* ConversationFilePickerModule.swift in Sources */,
+				AC72F893A41E2B38CDAE7095 /* ConversationFilePickerModule.m in Sources */,
 				A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */,
 				4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */,
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,

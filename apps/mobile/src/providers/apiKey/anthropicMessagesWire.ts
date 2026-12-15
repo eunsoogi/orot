@@ -4,6 +4,7 @@ import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
+import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
 import { anthropicRequestBody } from './anthropicRequestBody';
 import {
   classifyHttpStatus,
@@ -123,6 +124,15 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         ],
       }),
     };
+  },
+  documentRequest(key, model, text, document) {
+    return buildAnthropicDocumentRequest(
+      baseUrl + '/messages',
+      headers(key),
+      model,
+      text,
+      document,
+    );
   },
   search: {
     request(key, model, query) {

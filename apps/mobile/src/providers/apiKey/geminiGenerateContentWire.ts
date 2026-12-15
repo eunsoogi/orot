@@ -1,10 +1,10 @@
 import { declaredContextWindow } from '../selection/contextWindow';
-import type { ToolCall } from '@orot/model-runtime';
+import { providerFailure, type ToolCall } from '@orot/model-runtime';
 import {
   nextLocalCallSuffix,
   rememberThoughtSignature,
 } from './geminiThoughtSignatures';
-import { providerFailure } from '@orot/model-runtime';
+import { buildGeminiDocumentRequest } from './apiKeyDocumentRequest';
 import { createGeminiStreamDecoder } from './geminiStreamDecoder';
 import type {
   ApiConnectionErrorKind,
@@ -129,26 +129,25 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
     };
   },
   photoRequest(key, model, text, photos) {
+    const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+    const parts = [
+      ...photos.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } })),
+      ...(text ? [{ text }] : []),
+    ];
     return {
-      url:
-        baseUrl + '/models/' + encodeURIComponent(model) + ':generateContent',
+      url,
       method: 'POST',
       headers: headers(key),
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              ...photos.map(data => ({
-                inlineData: { mimeType: 'image/jpeg', data },
-              })),
-              ...(text ? [{ text }] : []),
-            ],
-          },
-        ],
-      }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
     };
   },
+  documentRequest: (key, model, text, document) =>
+    buildGeminiDocumentRequest(
+      `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
+      headers(key),
+      text,
+      document,
+    ),
   stream: {
     request(apiKey, modelId, request) {
       return {

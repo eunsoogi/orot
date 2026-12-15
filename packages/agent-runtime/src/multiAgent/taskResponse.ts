@@ -160,6 +160,7 @@ export async function consumeTaskModelResponse<TResult>(
     context.midTurnSteeringBudget = undefined;
   }
 
+  if (response.recovered) return response.recovered;
   // Count the bounded mandatory-search retry in the same checkpoint as ordinary calls.
   const result = await consumeInitialOutcome(
     context,
