@@ -3,7 +3,9 @@ import {
   isCatalogDomainPermission,
   publicSearchSettingsPermissions,
   settingsPermissionsForFeature,
+  type ReviewedModelInputs,
 } from '../settingsConsentCatalog';
+import { selectedFilePermission } from '../selectedFileConsentScope';
 
 test('settings catalogs keep feature and external-search recipient permissions separate', () => {
   for (const feature of ['conversation', 'calendar', 'voice'] as const) {
@@ -84,11 +86,12 @@ test('a known permission cannot cross recipient domains or feature slots', () =>
   ).toBe(false);
 });
 
-test('reviewed model inputs are named, so a meal choice cannot stand in for a file or image choice', () => {
+test('reviewed model inputs are named, so meal, file and image choices never stand in for each other', () => {
   const providerId = 'chatgpt-plan:synthetic';
+  const fileProvider = 'anthropic-api';
   const categories = (
     value: ReturnType<typeof settingsPermissionsForFeature>,
-  ) => value.flatMap(row => row.dataCategories);
+  ) => value.flatMap(row => row.purpose + ':' + row.dataCategories.join('+'));
   const base = settingsPermissionsForFeature('conversation', providerId);
   const positional = settingsPermissionsForFeature(
     'conversation',
@@ -97,25 +100,44 @@ test('reviewed model inputs are named, so a meal choice cannot stand in for a fi
     true,
   );
   expect(positional).toEqual(base);
-  const unknown = settingsPermissionsForFeature('conversation', providerId, {
-    // @ts-expect-error An undeclared data kind (such as a selected file) needs its own key.
-    selectedFile: true,
+  const fileBase = settingsPermissionsForFeature('conversation', fileProvider);
+  const positionalFile = settingsPermissionsForFeature(
+    'conversation',
+    fileProvider,
+    // @ts-expect-error The former photo/file positional pair is not accepted.
+    true,
+    true,
+  );
+  expect(positionalFile).toEqual(fileBase);
+  const unknown = settingsPermissionsForFeature('conversation', fileProvider, {
+    // @ts-expect-error A new data kind must declare its own named key first.
+    documents: true,
   });
-  expect(unknown).toEqual(base);
-  const meals = categories(
-    settingsPermissionsForFeature('conversation', providerId, {
-      mealRecords: true,
-    }),
+  expect(unknown).toEqual(fileBase);
+  const only = (provider: string, reviewed: ReviewedModelInputs) =>
+    categories(
+      settingsPermissionsForFeature('conversation', provider, reviewed),
+    ).filter(
+      row =>
+        !categories(
+          settingsPermissionsForFeature('conversation', provider),
+        ).includes(row),
+    );
+  const meal = only(fileProvider, { mealRecords: true });
+  const file = only(fileProvider, { selectedFile: true });
+  const image = only(providerId, { analysisPhotos: true });
+  expect(meal.length).toBeGreaterThan(0);
+  expect(meal.every(row => row.includes('meal_records'))).toBe(true);
+  expect(file).toEqual([
+    selectedFilePermission.purpose +
+      ':' +
+      selectedFilePermission.dataCategories.join('+'),
+  ]);
+  expect(image.length).toBeGreaterThan(0);
+  expect(image.every(row => row.includes('sent_conversation_image'))).toBe(
+    true,
   );
-  expect(meals).toContain('meal_records');
-  expect(meals).not.toContain('sent_conversation_image');
-  const images = categories(
-    settingsPermissionsForFeature('conversation', providerId, {
-      analysisPhotos: true,
-    }),
-  );
-  expect(images).toContain('sent_conversation_image');
-  expect(images).not.toContain('meal_records');
-  expect(categories(base)).not.toContain('meal_records');
-  expect(categories(base)).not.toContain('sent_conversation_image');
+  expect(
+    only(fileProvider, { mealRecords: true, selectedFile: true }).sort(),
+  ).toEqual([...meal, ...file].sort());
 });
