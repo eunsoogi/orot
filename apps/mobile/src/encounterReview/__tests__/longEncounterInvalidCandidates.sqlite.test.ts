@@ -1,12 +1,8 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { consent } from '../testSupport/sqliteReview';
 import { fixture, harness } from '../testSupport/longReviewHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each([
   ['wrong-quote', 'invalid-candidates'],

@@ -1,14 +1,10 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { providerSuccess } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { consent } from '../testSupport/sqliteReview';
 import { fixture, harness } from '../testSupport/longReviewHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const unrelated = 'synthetic-malformed-unrelated-assertion';
 

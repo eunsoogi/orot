@@ -1,10 +1,12 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
   rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
 };
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   openLocalStorage,
@@ -23,10 +25,7 @@ jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (text: string) =>
     require('node:crypto').createHash('sha256').update(text).digest('hex'),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
@@ -90,7 +89,7 @@ export function sqliteReviewFixture() {
   beforeEach(async () => {
     directory = mkdtempSync(join(tmpdir(), 'orot-review-'));
     handle = openSecondConnection();
-    await runMigrations(handle.database);
+    await prepareBorrowedDatabase(handle.database);
     jest.mocked(openLocalStorage).mockImplementation(async () => repository());
     jest
       .mocked(openLocalAgentMemoryDatabase)

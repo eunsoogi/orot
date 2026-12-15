@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, within } from '@testing-library/react-native';
@@ -14,10 +15,7 @@ import {
   sourceId,
   sqliteReviewFixture,
 } from '../testSupport/sqliteReview';
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
     consent: { authorize: jest.fn() },

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
@@ -56,10 +57,7 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     disclosureSheet: null,
   }),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');
   const resolver = jest.mocked(resolveSelectedAiProvider);

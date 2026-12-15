@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
@@ -18,11 +19,6 @@ import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createEncounterReviewService } from '../service';
 import { EncounterReviewController } from '../controller';
 import { openEncounterReviewSessions } from '../openSessions';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each(['save', 'edit', 'lock', 'dispose'] as const)(
   'production long route reaches only a complete exact review and handles %s',

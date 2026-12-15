@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -22,10 +23,6 @@ jest.mock('../EncounterReviewActions', () => {
 });
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test('retired candidate callbacks cannot edit or approve the same ID in a replaced long review', async () => {

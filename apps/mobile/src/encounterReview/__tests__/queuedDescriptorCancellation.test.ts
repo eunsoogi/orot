@@ -1,11 +1,7 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const fixture = sqliteReviewFixture();
 type Boundary = 'queued' | 'bound' | 'live';

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -29,11 +30,6 @@ jest.mock('../../agent/execution/settingsConsentCredential', () => ({
 }));
 jest.mock('../../agent/execution/settingsConsentOwner', () => ({
   resolveSettingsConsentTarget: jest.fn(),
-}));
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 describe.each(['pcc', 'plan', 'api-0', 'api-1'] as const)('%s', lane => {

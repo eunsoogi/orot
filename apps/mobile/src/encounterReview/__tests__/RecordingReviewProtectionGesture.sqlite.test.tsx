@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
@@ -49,11 +50,6 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     consent: { authorize: jest.fn(async () => 'authorized') },
     disclosureSheet: null,
   }),
-}));
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test.each(['current', 'retired'] as const)(
