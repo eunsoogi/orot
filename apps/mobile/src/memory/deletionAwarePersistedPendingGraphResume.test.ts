@@ -1,8 +1,8 @@
 import '../../test-support/mocks/localAndMemoryStorage';
+import { deletionEvidenceReference } from './testSupport/deletionEvidenceReference';
 import {
   runMultiAgentWorkflow,
   SqliteCheckpointSaver,
-  type EvidenceReference,
 } from '@orot/agent-runtime';
 import {
   createLangGraphCheckpointStorage,
@@ -56,16 +56,7 @@ describe('deletion-aware pending graph resume', () => {
           endMs: 1800,
         }),
       );
-      const reference: EvidenceReference = {
-        sourceKind: 'personal_record',
-        sourceId: source.id,
-        sourceRevision: source.ingestedAt,
-        evidenceId: span.id,
-        evidenceRevision: span.ingestedAt,
-        locator: { kind: 'structured_record', recordId: span.id },
-        effectiveTime: span.effectiveAt ?? null,
-        reviewState: 'unreviewed',
-      };
+      const reference = deletionEvidenceReference(source, span);
       jest.mocked(openLocalStorage).mockResolvedValue(repository);
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
 
@@ -128,16 +119,7 @@ describe('deletion-aware pending graph resume', () => {
           endMs: 1800,
         }),
       );
-      const reference: EvidenceReference = {
-        sourceKind: 'personal_record',
-        sourceId: source.id,
-        sourceRevision: source.ingestedAt,
-        evidenceId: span.id,
-        evidenceRevision: span.ingestedAt,
-        locator: { kind: 'structured_record', recordId: span.id },
-        effectiveTime: span.effectiveAt ?? null,
-        reviewState: 'unreviewed',
-      };
+      const reference = deletionEvidenceReference(source, span);
       const threadId = 'checkpoint-replay-run';
       jest.mocked(openLocalStorage).mockResolvedValue(repository);
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
