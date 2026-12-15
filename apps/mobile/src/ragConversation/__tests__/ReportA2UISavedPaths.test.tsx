@@ -4,7 +4,7 @@ import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyRepor
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { projectGeneratedSummaryDetail } from '../../generatedReports/summaryDetail';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { t } from '../../i18n';
 import { OverviewRetainedDailyWidget } from '../../routes/overview/OverviewRetainedDailyWidget';
 import { HealthSummaryCard } from '../HealthSummaryCard';

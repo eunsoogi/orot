@@ -1,13 +1,13 @@
 import {
   appointment,
   candidate,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../../agent/visitQuestions/testing/workflowFixtures';
-import { suggestionOutput } from '../../agent/visitQuestions/testing/responseCorrectionFixtures';
+} from '../../agent/visitQuestions/testSupport/workflowFixtures';
+import { suggestionOutput } from '../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
 import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { createConversationSessions } from '../conversationSessions';

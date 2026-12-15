@@ -26,7 +26,7 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';

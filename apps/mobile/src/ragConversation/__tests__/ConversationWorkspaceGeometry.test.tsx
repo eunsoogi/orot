@@ -5,7 +5,7 @@ import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryP
 import {
   openGeometry,
   dividedGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 import { ConversationScreen } from '../ConversationScreen';
 
 // Replay geometry-only native evidence. This does not claim actual UIKit rendering.

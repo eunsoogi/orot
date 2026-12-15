@@ -12,7 +12,7 @@ import {
   type LanguageModelProvider,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureStatementMemoryJobs } from '../../storage/userStatementMemoryJobs';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';

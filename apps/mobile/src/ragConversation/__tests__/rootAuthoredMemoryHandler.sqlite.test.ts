@@ -9,7 +9,7 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { authoredPlanModel } from '../../aiFeatures/integration/testSupport/syntheticAuthoredPlan';

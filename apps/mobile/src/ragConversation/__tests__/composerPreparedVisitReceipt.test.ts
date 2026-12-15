@@ -4,7 +4,7 @@ import type { Appointment } from '@orot/domain';
 import {
   appointment,
   candidate,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { createComposerPreparedVisitReceipt } from '../composerPreparedVisitReceipt';
 
