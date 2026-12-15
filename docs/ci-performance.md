@@ -2,6 +2,17 @@
 
 Current execution procedures are in [development.md](development.md), and replacement coverage is mapped in [ios-validation.md](ios-validation.md). Each measurement below belongs to its stated revision and workload. Historical Detox commands and workflow names remain as evidence of those runs. A focused historical run or a smaller inventory does not establish a current speedup.
 
+## Required iOS app compile
+
+The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` target in Release for `generic/platform=iOS` with pinned Xcode 27.2 build 27B52, without signing, Simulator, tests or JavaScript bundle. Both measured runs were on pull request #3845 and selected the Mac compile because the change touched `scripts/ci/**` and the workflow.
+
+| Hosted run | Source | pnpm store and lockfile verification | ONNX archives | Mac job | Toolchain and Pods | Compile step | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [49426794848](https://github.com/eunsoogi/orot/actions/runs/49426794848) | `136aa9a1` | Missed, saved after the job | Hit | 15m30s | 49s and 1m51s | 11m30s | Passed |
+| [49429876827](https://github.com/eunsoogi/orot/actions/runs/49429876827) | `3cbec079`, temporary restore of the `fa0ab3e3` `MealPhotoDayPreview.swift` | Hit | Hit | 14m41s | 52s and 1m41s | 11m27s | Failed with `MealPhotoDayPreview.swift:75:47: error: generic parameter 'Output' could not be inferred` |
+
+The cold dependency cache cost about 50s; the warm Mac job stayed under the 15-minute target by 19s. Xcode compilation dominates and has no cross-run cache: CocoaPods targets and the app are rebuilt on every selected run, and the failing run reached the app's Swift error only after compiling the Pods. The Ubuntu selection and aggregate jobs took 10s and 3s; a pull request without native inputs allocates no Mac. Queue time before each job is not included. A later Xcode compilation cache would need its own hosted cold and warm measurements.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.
