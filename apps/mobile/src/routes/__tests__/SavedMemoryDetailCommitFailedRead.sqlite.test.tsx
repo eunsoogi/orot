@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
@@ -29,7 +30,6 @@ beforeEach(() => {
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
 });
 
-import { runMigrations } from '@orot/storage';
 import { cleanup } from '@testing-library/react-native';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
@@ -68,7 +68,7 @@ test.each(['append', 'tombstone'])(
         },
       });
     try {
-      await runMigrations(db);
+      await prepareBorrowedDatabase(db);
       await append('review-first');
       await append('review-other');
       jest.mocked(loadUnifiedLocalMemories).mockImplementation(read);

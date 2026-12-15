@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   cleanup,
@@ -8,7 +9,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -69,7 +69,7 @@ test.each(['append', 'tombstone'] as const)(
         },
       });
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await append('first');
       await append('second');
       jest.mocked(loadUnifiedLocalMemories).mockImplementation(read);

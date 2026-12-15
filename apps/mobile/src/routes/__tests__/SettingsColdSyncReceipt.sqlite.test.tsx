@@ -1,7 +1,8 @@
 import '../testSupport/activeSettingsSyncProtection';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { AppState } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
@@ -34,7 +35,7 @@ test('a full automatic run settling in one render batch replaces the prior durab
   const requestAccess = jest.fn(async () => null);
   const refresh = jest.fn(async () => undefined);
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const repository = createRecordRepository(f.database);
     await saveHealthKitAutoSyncSelection(repository, selected, () => oldTime);
     await saveHealthKitAutoSyncStatus(repository, 'complete', () => oldTime);

@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createNavigationController } from '../../navigation/navigationController';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -39,7 +40,7 @@ test.each([true, false])(
         protectedDataAvailable: async () => allowed,
       });
       jest.mocked(loadRecentMaterial).mockResolvedValue([]);
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       await createRecordRepository(f.database).put('source_record', {
         id: 'diagnostic-fallback-document',
         sourceKind: 'medical_document',

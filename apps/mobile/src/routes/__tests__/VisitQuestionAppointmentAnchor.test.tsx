@@ -1,13 +1,12 @@
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/localAndMemoryStorage';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { render } from '@testing-library/react-native';
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import type { Appointment } from '@orot/domain';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -70,8 +69,7 @@ const dental = visit('early-dental', '2035-06-06T11:00:00+09:00', '합성 치과
 const later = visit('later-test', '2035-06-05T23:00:00-04:00', '합성 검사');
 
 async function fixture() {
-  const lane = openSqliteTestDatabase(':memory:');
-  await runMigrations(lane.database);
+  const lane = await openMigratedMemoryDatabase();
   const records = createRecordRepository(lane.database);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(lane.database);
   jest.mocked(openLocalStorage).mockResolvedValue(records);

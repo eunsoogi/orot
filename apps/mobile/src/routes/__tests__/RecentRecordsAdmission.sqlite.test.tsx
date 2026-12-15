@@ -1,9 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -69,7 +69,7 @@ test.each(['settles', 'native-lock'] as const)(
     let write: Promise<unknown> | undefined;
     let mounted: Awaited<ReturnType<typeof renderRecords>> | undefined;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       await f.database.execute(
         'CREATE TABLE records_admission_fixture(occupied INTEGER)',
       );

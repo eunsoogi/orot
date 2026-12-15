@@ -1,9 +1,10 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -116,7 +117,7 @@ test.each([
         return rows.map(row => ({ ...row, key: row.id }));
       });
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await database.execute(
         'CREATE TABLE synthetic_foreground_contention(value INTEGER)',
       );
