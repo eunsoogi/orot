@@ -14,17 +14,17 @@ const coveringArtifact = (id: string) =>
   `DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id IN (
     SELECT session_id FROM conversation_artifacts WHERE id=${id}) AND EXISTS (
     SELECT 1 FROM json_each(covered_json) c WHERE json_extract(c.value,'$.id')=${id})`;
-/** A row placed at or before a cutoff changes the covered ordered prefix. */
-const reaching = (session: string, createdAt: string, id: string) =>
-  `DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=${session}
-    AND (${createdAt} < cutoff_created_at OR (${createdAt} = cutoff_created_at AND ${id} <= cutoff_id))`;
-
+/**
+ * Triggers clean up only real changes to covered turns or their eligibility.
+ * A same-value rewrite keeps the checkpoint. An insertion or move into the
+ * covered range needs no trigger: every read and publication compares the
+ * exact ordered eligible prefix, so an eligible newcomer makes the checkpoint
+ * stale and an ineligible one (for example a partial answer) changes nothing.
+ */
 const triggers = [
-  `CREATE TRIGGER conversation_prompt_checkpoint_turn_added AFTER INSERT ON conversation_artifacts BEGIN
-    ${reaching('NEW.session_id', 'NEW.created_at', 'NEW.id')}; END`,
-  `CREATE TRIGGER conversation_prompt_checkpoint_turn_changed AFTER UPDATE ON conversation_artifacts BEGIN
-    ${covering('OLD.session_id', 'OLD.id')};
-    ${reaching('NEW.session_id', 'NEW.created_at', 'NEW.id')}; END`,
+  `CREATE TRIGGER conversation_prompt_checkpoint_turn_changed AFTER UPDATE ON conversation_artifacts
+    WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json BEGIN
+    ${covering('OLD.session_id', 'OLD.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_turn_removed AFTER DELETE ON conversation_artifacts BEGIN
     ${covering('OLD.session_id', 'OLD.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_turn_deleted AFTER INSERT ON conversation_deleted_artifacts BEGIN
@@ -33,13 +33,15 @@ const triggers = [
     ${coveringArtifact('NEW.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_source_withdrawn AFTER INSERT ON conversation_artifact_withdrawn_sources BEGIN
     ${coveringArtifact('NEW.artifact_id')}; END`,
-  `CREATE TRIGGER conversation_prompt_checkpoint_request_added AFTER INSERT ON conversation_requests BEGIN
+  // A covered turn's request row can only make it ineligible by being
+  // unfinished or by carrying submitted input; deleting it cannot.
+  `CREATE TRIGGER conversation_prompt_checkpoint_request_added AFTER INSERT ON conversation_requests
+    WHEN NEW.status <> 'completed' OR NEW.input_json IS NOT NULL BEGIN
     ${covering('NEW.session_id', 'NEW.id')}; END`,
-  `CREATE TRIGGER conversation_prompt_checkpoint_request_changed AFTER UPDATE ON conversation_requests BEGIN
+  `CREATE TRIGGER conversation_prompt_checkpoint_request_changed AFTER UPDATE ON conversation_requests
+    WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.status IS NOT NEW.status OR OLD.input_json IS NOT NEW.input_json BEGIN
     ${covering('OLD.session_id', 'OLD.id')};
     ${covering('NEW.session_id', 'NEW.id')}; END`,
-  `CREATE TRIGGER conversation_prompt_checkpoint_request_removed AFTER DELETE ON conversation_requests BEGIN
-    ${covering('OLD.session_id', 'OLD.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_changed AFTER UPDATE ON conversation_artifact_sessions
     WHEN OLD.id IS NOT NEW.id OR OLD.version IS NOT NEW.version OR OLD.generation IS NOT NEW.generation OR OLD.hidden IS NOT NEW.hidden BEGIN
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id IN (OLD.id, NEW.id); END`,
@@ -47,7 +49,8 @@ const triggers = [
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=OLD.id; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_retired AFTER INSERT ON conversation_artifact_removed_sessions BEGIN
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=NEW.id; END`,
-  `CREATE TRIGGER conversation_prompt_checkpoint_generation_changed AFTER UPDATE ON conversation_artifact_generation BEGIN
+  `CREATE TRIGGER conversation_prompt_checkpoint_generation_changed AFTER UPDATE ON conversation_artifact_generation
+    WHEN OLD.generation IS NOT NEW.generation BEGIN
     DELETE FROM ${PROMPT_CHECKPOINT_TABLE}; END`,
 ];
 

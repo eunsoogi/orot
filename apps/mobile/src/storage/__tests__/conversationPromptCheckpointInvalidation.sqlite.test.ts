@@ -140,12 +140,16 @@ test('removes a stale row on read and keeps original turns on discard', async ()
   }
 });
 
-test('removes a checkpoint when a backdated turn lands inside its prefix', async () => {
+test('does not reuse a checkpoint after an eligible backdated turn lands inside its prefix', async () => {
   const { fixture, storage, session, append } = await sessionFixture();
   try {
     for (let n = 2; n <= 5; n++) await append(`turn-${n}`, n);
     expect(await publishPrefix(storage, session, 3)).toBe('published');
     await append('backdated', 1);
+    // The exact ordered prefix no longer matches, so the row is not reused.
+    expect(
+      await storage.readPromptCheckpoint(session.id, 0, route, signal),
+    ).toMatchObject({ status: 'stale' });
     expect(await checkpointCount(fixture.database)).toBe(0);
   } finally {
     fixture.close();

@@ -36,6 +36,9 @@ function validInput(input: PromptCheckpointInput) {
   );
 }
 
+/** Thrown only to roll back an interrupted checkpoint write. */
+const interrupted = new Error('Prompt checkpoint write interrupted.');
+
 /** Full-session prompt reader and the derived checkpoint store. Nothing here
  * activates a model route or rewrites the original transcript. */
 export function createConversationPromptCheckpoints(
@@ -70,40 +73,50 @@ export function createConversationPromptCheckpoints(
       if (signal.aborted) return 'cancelled';
       await ensure();
       let result: PromptCheckpointPublication = 'cancelled';
-      await database.transaction(async tx => {
-        if (signal.aborted) return;
-        const turns = await readEligiblePromptTurns(
-          tx,
-          input.sessionId,
-          input.version,
-        );
-        if (!turns || !isCurrent()) {
-          result = 'owner_changed';
-          return;
-        }
-        if (!promptPrefixMatches(turns, input.prefix.entries)) {
-          result = 'prefix_changed';
-          return;
-        }
-        if (signal.aborted) return;
-        const cutoff = input.prefix.entries[input.prefix.count - 1]!;
-        await tx.execute(
-          `INSERT OR REPLACE INTO ${table} (session_id, session_version, route_key, covered_count, cutoff_created_at, cutoff_id, covered_json, payload_kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
+      await database
+        .transaction(async tx => {
+          if (signal.aborted) return;
+          const turns = await readEligiblePromptTurns(
+            tx,
             input.sessionId,
             input.version,
-            input.routeKey,
-            input.prefix.count,
-            cutoff.createdAt,
-            cutoff.id,
-            JSON.stringify(input.prefix.entries),
-            input.payloadKind,
-            input.payload,
-            input.createdAt,
-          ],
-        );
-        result = 'published';
-      });
+          );
+          if (!turns || !isCurrent()) {
+            result = 'owner_changed';
+            return;
+          }
+          if (!promptPrefixMatches(turns, input.prefix.entries)) {
+            result = 'prefix_changed';
+            return;
+          }
+          if (signal.aborted) return;
+          const cutoff = input.prefix.entries[input.prefix.count - 1]!;
+          await tx.execute(
+            `INSERT OR REPLACE INTO ${table} (session_id, session_version, route_key, covered_count, cutoff_created_at, cutoff_id, covered_json, payload_kind, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              input.sessionId,
+              input.version,
+              input.routeKey,
+              input.prefix.count,
+              cutoff.createdAt,
+              cutoff.id,
+              JSON.stringify(input.prefix.entries),
+              input.payloadKind,
+              input.payload,
+              input.createdAt,
+            ],
+          );
+          // Retirement or cancellation before commit must leave no new row:
+          // throwing rolls the write back and keeps any earlier checkpoint.
+          if (signal.aborted || !isCurrent()) {
+            result = signal.aborted ? 'cancelled' : 'owner_changed';
+            throw interrupted;
+          }
+          result = 'published';
+        })
+        .catch(error => {
+          if (error !== interrupted) throw error;
+        });
       return result;
     },
 
