@@ -10,6 +10,22 @@ import type { installOverviewNativeSceneFixture } from './overviewNativeSceneFix
 type Phase = 'active' | 'inactive' | 'background';
 const hidden = { includeHiddenElements: true };
 
+export function captureOverviewCreate(id: string) {
+  const checkButton = captureEnabledButton(() => screen.getByTestId(id));
+  const blocked =
+    id === 'overview-create-possibility'
+      ? 'overview-possibility-create-blocked'
+      : id + '-blocked';
+  return () => {
+    checkButton();
+    expect(screen.queryByTestId(blocked, hidden)).toBeNull();
+    expect(screen.queryByTestId(id + '-progress', hidden)).toBeNull();
+    expect(
+      screen.queryAllByText(/준비\s*((하는|하고)?\s*중|하고\s*있)/u, hidden),
+    ).toHaveLength(0);
+  };
+}
+
 /** The app and scene can return in separate commits. Observe each one,
  * including a caption added and removed inside a single act(). */
 export function monitorOverviewCreate(
@@ -21,22 +37,10 @@ export function monitorOverviewCreate(
   return {
     wrapper: commits.wrapper,
     async check(id: string, checkContent?: () => void) {
-      const checkButton = captureEnabledButton(() => screen.getByTestId(id));
-      const blocked =
-        id === 'overview-create-possibility'
-          ? 'overview-possibility-create-blocked'
-          : id + '-blocked';
+      const checkCreate = captureOverviewCreate(id);
       const check = () => {
-        checkButton();
+        checkCreate();
         checkContent?.();
-        expect(screen.queryByTestId(blocked, hidden)).toBeNull();
-        expect(screen.queryByTestId(id + '-progress', hidden)).toBeNull();
-        expect(
-          screen.queryAllByText(
-            /준비\s*((하는|하고)?\s*중|하고\s*있)/u,
-            hidden,
-          ),
-        ).toHaveLength(0);
       };
       check();
       commits.watch(check);

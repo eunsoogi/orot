@@ -1,13 +1,17 @@
 import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+  captureEnabledButton,
+  monitorDisplayCommits,
+} from '../../../test-support/displayTransitions';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   dailyArtifactFixture,
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
@@ -29,9 +33,8 @@ test.each(['sql', 'decode'] as const)(
   'a failed saved daily report read (%s) shows a failure and reads again',
   async mode => {
     const fixture = await dailyArtifactFixture();
-    const originalPhase = AppState.currentState;
-    AppState.currentState = 'active';
-    const app = captureOverviewAppState();
+    const app = captureDisplayTransitions();
+    const commits = monitorDisplayCommits();
     const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
@@ -54,6 +57,7 @@ test.each(['sql', 'decode'] as const)(
       expect(await screen.findByTestId(body)).toBeVisible();
       await first.unmount();
       const { database } = fixture;
+      const lookup = jest.spyOn(fixture.services.dailyReport, 'lookup');
       let restore: () => Promise<void>;
       if (mode === 'sql') {
         let failing = true;
@@ -92,22 +96,35 @@ test.each(['sql', 'decode'] as const)(
           );
         };
       }
-      reopened = await render(dashboard());
+      reopened = await render(dashboard(), { wrapper: commits.wrapper });
       expect(await screen.findByText(failed)).toBeVisible();
       expect(screen.queryByText(empty)).toBeNull();
       expect(screen.queryByTestId(body)).toBeNull();
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
       await restore();
+      const message = screen.getByText(failed);
+      const checkRetry = captureEnabledButton(() => screen.getByTestId(retry));
+      const reads = lookup.mock.calls.length;
+      expect(reads).toBeGreaterThan(0);
+      const stable = () => {
+        expect(screen.getByText(failed)).toBe(message);
+        expect(screen.queryByTestId(body)).toBeNull();
+        checkRetry();
+        expect(lookup).toHaveBeenCalledTimes(reads);
+      };
+      commits.watch(stable);
+      await exerciseDisplayTransitions(app, stable);
+      commits.stop();
       await fireEvent.press(screen.getByTestId(retry));
       expect(await screen.findByTestId(body)).toBeVisible();
       expect(screen.queryByText(failed)).toBeNull();
       expect(screen.queryByTestId(retry)).toBeNull();
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
     } finally {
+      commits.stop();
       await reopened?.unmount();
       app.restore();
       clock.mockRestore();
-      AppState.currentState = originalPhase;
       fixture.close();
     }
   },

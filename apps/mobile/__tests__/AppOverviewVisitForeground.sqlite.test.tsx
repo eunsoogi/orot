@@ -8,7 +8,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { DeviceEventEmitter } from 'react-native';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+  monitorDisplayCommits,
+} from '../test-support/displayTransitions';
+import { installNativeModule } from '../test-support/installNativeModule';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import App from '../App';
 import { createAppointmentStore } from '../test-support/appointmentStore';
@@ -21,7 +27,7 @@ import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/ev
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
 import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
-import { captureOverviewAppState } from '../src/routes/overview/testSupport/overviewHeartForegroundFixture';
+import { captureOverviewCreate } from '../src/routes/overview/testSupport/overviewCreateContinuity';
 import {
   create,
   fixture,
@@ -31,13 +37,11 @@ import {
 test.each(['saved', 'generated'] as const)(
   'stock App preserves the mounted %s Visit through foreground return and file-access notifications',
   async mode => {
-    const originalPhase = AppState.currentState;
-    AppState.currentState = 'active';
     jest.useFakeTimers({ now: new Date(now) });
-    const app = captureOverviewAppState();
+    const app = captureDisplayTransitions();
+    const commits = monitorDisplayCommits();
     const generated = await fixture();
     const saved = await visitHealthFixture();
-    const oldModule = NativeModules.ConversationExecutionModule;
     const execution = jest.requireActual<
       typeof import('../src/ragConversation/conversationExecutionNative')
     >('../src/ragConversation/conversationExecutionNative');
@@ -49,7 +53,7 @@ test.each(['saved', 'generated'] as const)(
     const window = '00000000-0000-4000-8000-000000000222';
     let activeEpoch = 1;
     const overviewSceneReadiness = jest.fn(async () => scene);
-    NativeModules.ConversationExecutionModule = {
+    const restoreModule = installNativeModule('ConversationExecutionModule', {
       begin: async () => true,
       end: jest.fn(),
       isActive: async () => true,
@@ -59,7 +63,7 @@ test.each(['saved', 'generated'] as const)(
         scene === 'ready' ? { lock, window, active: activeEpoch } : null,
       addListener: jest.fn(),
       removeListeners: jest.fn(),
-    };
+    });
     const appointment =
       mode === 'saved' ? saved.prepared.appointment : upcoming;
     const appointments = createAppointmentStore([appointment]);
@@ -124,6 +128,7 @@ test.each(['saved', 'generated'] as const)(
           loadAppointments={loadAppointments}
           loadRecordings={async () => []}
         />,
+        { wrapper: commits.wrapper },
       );
       if (mode === 'generated') {
         await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -138,6 +143,16 @@ test.each(['saved', 'generated'] as const)(
       expect(savedReads).toBeGreaterThan(0);
       if (mode === 'generated') expect(generatedReads).toBeGreaterThan(0);
       const prepared = generated.prepare.mock.calls.length;
+      const daily = captureOverviewCreate(
+        'overview-artifact-daily-report-create',
+      );
+      const stable = () => {
+        daily();
+        expect(privateBody({ includeHiddenElements: false })).toBe(displayed);
+      };
+      stable();
+      commits.watch(stable);
+      await exerciseDisplayTransitions(app, stable);
       const sceneReads = overviewSceneReadiness.mock.calls.length;
 
       await act(async () => {
@@ -173,6 +188,7 @@ test.each(['saved', 'generated'] as const)(
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
       expect(loadAppointments).toHaveBeenCalledTimes(appReads);
       expect(generated.prepare).toHaveBeenCalledTimes(prepared);
+      expect(commits.stop()).toBeGreaterThan(0);
       await fireEvent.press(screen.getByTestId('navigation-tab-records'));
       await screen.findByTestId('records-title');
       await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
@@ -203,15 +219,15 @@ test.each(['saved', 'generated'] as const)(
       expect(readSaved).toHaveBeenCalledTimes(savedReads);
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
     } finally {
+      commits.stop();
       await act(async () => release?.(false));
       await view?.unmount();
-      NativeModules.ConversationExecutionModule = oldModule;
+      restoreModule();
       supplyServices.mockRestore();
       readGeneratedAppointment.mockRestore();
       generated.close();
       saved.close();
       app.restore();
-      AppState.currentState = originalPhase;
       jest.useRealTimers();
     }
   },

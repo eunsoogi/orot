@@ -98,3 +98,50 @@ test('unmount and a real foreground error are terminal', async () => {
   });
   dispose();
 });
+
+test('a late positive answer cannot authorize a newer attempt or an unmounted reader', async () => {
+  let stale!: (value: boolean) => void;
+  let current!: (value: boolean) => void;
+  available
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        stale = resolve;
+      }),
+    )
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        current = resolve;
+      }),
+    );
+  const read = jest.fn(async () => {});
+  const failed = jest.fn();
+  const dispose = pendingPresentationRead(read, failed, true);
+  await act(() => app.unlock());
+  expect(available).toHaveBeenCalledTimes(2);
+  await act(() => stale(true));
+  expect(read).not.toHaveBeenCalled();
+  dispose();
+  await act(() => current(true));
+  expect(read).not.toHaveBeenCalled();
+  expect(failed).not.toHaveBeenCalled();
+});
+
+test('an availability notification leaves an admitted file read running', async () => {
+  let resolve!: () => void;
+  const read = jest.fn(
+    (_signal: AbortSignal) =>
+      new Promise<void>(done => {
+        resolve = done;
+      }),
+  );
+  const failed = jest.fn();
+  const dispose = pendingPresentationRead(read, failed, true);
+  await act(async () => {});
+  await act(() => app.unlock());
+  expect(available).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0]![0].aborted).toBe(false);
+  await act(resolve);
+  expect(failed).not.toHaveBeenCalled();
+  dispose();
+});

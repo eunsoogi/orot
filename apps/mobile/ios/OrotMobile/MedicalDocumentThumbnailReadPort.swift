@@ -157,17 +157,18 @@ enum MedicalDocumentThumbnailReadPort {
         _ window: UIWindow, lost: @escaping @MainActor () -> Void,
         phase: @escaping @MainActor (Bool) -> Void,
         becameReadable: @escaping @MainActor () -> Void, lostRead: @escaping @MainActor () -> Void,
-        capacityChanged: @escaping @MainActor () -> Void,
+        retryPending: @escaping @MainActor () -> Void,
     ) -> [NSObjectProtocol] {
         let windowLoss = observePresentationLoss(in: window, lost)
         let presentation = observePresentationPhase(in: window.windowScene, phase)
-        let events: [(Notification.Name, @MainActor () -> Void)] = [
-            (capacityAvailable, capacityChanged),
-            (UIApplication.protectedDataDidBecomeAvailableNotification, becameReadable),
-            (UIApplication.protectedDataWillBecomeUnavailableNotification, lostRead),
+        let events: [(Notification.Name, UIWindow?, @MainActor () -> Void)] = [
+            (capacityAvailable, nil, retryPending),
+            (UIWindow.didBecomeKeyNotification, window, retryPending),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, nil, becameReadable),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, nil, lostRead),
         ]
-        let protection = events.map { event, changed in
-            NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
+        let protection = events.map { event, owner, changed in
+            NotificationCenter.default.addObserver(forName: event, object: owner, queue: .main) { _ in
                 MainActor.assumeIsolated { changed() }
             }
         }

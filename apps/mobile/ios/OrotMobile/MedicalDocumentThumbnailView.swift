@@ -32,6 +32,8 @@ final class MedicalDocumentThumbnailView: UIView {
                 evaluate()
             } else if displayed == nil {
                 retire()
+            } else {
+                viewer.cancelPending()
             }
         }
     }
@@ -123,8 +125,8 @@ final class MedicalDocumentThumbnailView: UIView {
                 self?.retire()
             }, phase: { [weak self] in self?.presentationPhaseChanged($0) },
             becameReadable: { [weak self] in self?.viewer.redrawOnReturn(); self?.evaluate() },
-            lostRead: { [weak self] in self?.cancelUnpaintedThumbnail(); self?.viewer.cancelPending() },
-            capacityChanged: { [weak self] in self?.evaluate() },
+            lostRead: { [weak self] in self?.cancelUnpaintedThumbnail(); self?.viewer.suspendPending() },
+            retryPending: { [weak self] in self?.evaluate() },
         )
     }
 
@@ -136,7 +138,7 @@ final class MedicalDocumentThumbnailView: UIView {
             return
         }
         cancelUnpaintedThumbnail()
-        viewer.cancelPending()
+        viewer.suspendPending()
     }
 
     private func cancelUnpaintedThumbnail() {
@@ -181,10 +183,11 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func evaluate() {
-        guard displayed == nil, !parked, UIApplication.shared.applicationState == .active,
+        guard !parked, UIApplication.shared.applicationState == .active,
               UIApplication.shared.isProtectedDataAvailable,
-              window?.windowScene?.activationState == .foregroundActive
+              window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive
         else { return }
+        guard displayed == nil else { return viewer.resumePending() }
         guard let exact = selected, owns(exact) else { retire(); return }
         guard allowRead, !attempted, MedicalDocumentThumbnailReadPort.canAccept else { return }
         attempted = true
@@ -237,7 +240,8 @@ final class MedicalDocumentThumbnailView: UIView {
     private func openViewer() {
         guard let exact = selected, let displayed, allowRead, owns(exact), displayed.current() else { return }
         viewer.open(from: self, sourceID: exact.id, hash: exact.hash, owner: exact.owner, current: { [weak self] in
-            self?.parked == false && self?.owns(exact) == true && self?.displayed === displayed && displayed.current()
+            self?.allowRead == true && self?.parked == false && self?.owns(exact) == true &&
+                self?.displayed === displayed && displayed.current()
         }, unavailable: { [weak self] in
             self?.onPreviewState?(["available": false])
         })

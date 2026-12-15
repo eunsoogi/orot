@@ -28,16 +28,67 @@ const candidate = new RegExp(
   [...hooks.keys(), 'AppState', 'appStateDidChange', execution.source].join('|'),
 );
 
+const property = (node) => node.name?.text ?? node.argumentExpression?.text ?? node.text;
+
+// A local variable can carry the adapter, its factory or its subscriber.
+// Only the subscription is an observer. Asking the adapter for access is not.
+function executionBindings() {
+  const factories = new Set(['conversationExecutionNative']);
+  const adapters = new Set();
+  const subscribers = new Set();
+  const isAdapter = (value) => {
+    const node = ts.skipOuterExpressions(value);
+    if (ts.isConditionalExpression(node))
+      return isAdapter(node.whenTrue) || isAdapter(node.whenFalse);
+    if (
+      ts.isBinaryExpression(node) &&
+      [
+        ts.SyntaxKind.QuestionQuestionToken,
+        ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.AmpersandAmpersandToken,
+      ].includes(node.operatorToken.kind)
+    )
+      return isAdapter(node.left) || isAdapter(node.right);
+    if (!ts.isCallExpression(node)) return ts.isIdentifier(node) && adapters.has(node.text);
+    const method = property(ts.skipOuterExpressions(node.expression));
+    if (factories.has(method)) return true;
+    if (method !== 'useMemo' || !node.arguments.length) return false;
+    const make = ts.skipOuterExpressions(node.arguments[0]);
+    return factories.has(property(make)) || (ts.isArrowFunction(make) && isAdapter(make.body));
+  };
+  const isSubscriber = (value) => {
+    const node = ts.skipOuterExpressions(value);
+    if (ts.isIdentifier(node)) return subscribers.has(node.text);
+    return property(node) === 'subscribe' && !!node.expression && isAdapter(node.expression);
+  };
+  const bind = (name, value) => {
+    const source = ts.skipOuterExpressions(value);
+    if (ts.isObjectBindingPattern(name)) {
+      for (const part of name.elements) {
+        const key = (part.propertyName ?? part.name).text;
+        if (factories.has(key)) factories.add(part.name.text);
+        if (key === 'subscribe' && isAdapter(source)) subscribers.add(part.name.text);
+      }
+    } else if (ts.isIdentifier(name)) {
+      if (factories.has(property(source))) factories.add(name.text);
+      if (isAdapter(source)) adapters.add(name.text);
+      if (isSubscriber(source)) subscribers.add(name.text);
+    }
+  };
+  return { bind, isSubscriber };
+}
+
 function mobileSignals(path, source) {
   if (!candidate.test(source)) return [];
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const tags = [];
   const names = new Map(hooks);
   names.set('AppState', 'AppState');
-  const property = (node) => node.name?.text ?? node.argumentExpression?.text ?? node.text;
+  const bindings = executionBindings();
   const visit = (node) => {
     if (ts.isImportSpecifier(node)) {
       const original = node.propertyName?.text;
+      if (node.propertyName) bindings.bind(node.name, node.propertyName);
       if (original === 'AppState') names.set(node.name.text, 'AppState');
       if (hooks.has(original)) names.set(node.name.text, hooks.get(original));
       return;
@@ -46,9 +97,14 @@ function mobileSignals(path, source) {
       names.set(node.name.text, names.get(node.propertyName.text));
     }
     if (ts.isTypeNode(node)) return;
-    if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      bindings.bind(node.name, node.initializer);
       const original = property(node.initializer);
-      if (names.has(original)) names.set(node.name.text, names.get(original));
+      if (ts.isIdentifier(node.name) && names.has(original))
+        names.set(node.name.text, names.get(original));
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      bindings.bind(node.left, node.right);
     }
     if (ts.isCallExpression(node)) {
       const method = property(node.expression);
@@ -58,6 +114,10 @@ function mobileSignals(path, source) {
       if (['bind', 'call', 'apply'].includes(method) && node.expression.expression)
         references.push(node.expression.expression);
       for (const ref of references) {
+        if (bindings.isSubscriber(ref)) {
+          tags.push('execution');
+          continue;
+        }
         if (
           !ts.isIdentifier(ref) &&
           !ts.isPropertyAccessExpression(ref) &&
@@ -67,7 +127,12 @@ function mobileSignals(path, source) {
         const kind = names.get(property(ref));
         if (kind && kind !== 'AppState') tags.push(kind);
       }
-      if (method === 'subscribe' && node.arguments.length === 1 && execution.test(source)) {
+      if (
+        method === 'subscribe' &&
+        !bindings.isSubscriber(node.expression) &&
+        node.arguments.length === 1 &&
+        execution.test(source)
+      ) {
         const target = node.expression.expression?.getText(tree) ?? '';
         if (
           /native|execution|protection|adapter|^port$|^bridge$/i.test(target) ||

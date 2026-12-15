@@ -70,16 +70,13 @@ export function useOverviewDailyReportArtifact(
     ownership,
     invalidate,
     retire,
-    // An in-flight read has its own wake listener. A changed owner, or a
-    // route that lost an unfinished read, still needs a fresh lookup.
+    // Pending reads own their wake listener. A displayed read failure waits
+    // for Retry. Only an owner change or a discarded read needs a new lookup.
     () =>
       ownerCurrent.current?.() !== false &&
       (settled.current ||
         Boolean(
-          displaying.current &&
-          !readFailed.current &&
-          active &&
-          ownership?.isCurrent() !== false,
+          displaying.current && active && ownership?.isCurrent() !== false,
         )),
     actionsCurrent,
   );

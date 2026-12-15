@@ -60,6 +60,31 @@ test('new screens, hooks and native observers cannot clear a settled presentatio
   }
 });
 
+test('execution subscriptions stay visible through local adapter bindings', () => {
+  const factory = 'const events = conversationExecutionNative();';
+  for (const code of [
+    `useEffect(() => { ${factory} return events?.subscribe(() => setItems([])); }, []);`,
+    `${factory} const other = events; other?.['subscribe'](hide);`,
+    `${factory} const {subscribe: listen} = events!; listen(hide);`,
+    `${factory} const {subscribe: listen} = events ?? {}; listen?.(hide);`,
+    'const events = useMemo(() => conversationExecutionNative(), []); events?.subscribe(clear);',
+    'const events = React.useMemo(conversationExecutionNative, []); events?.subscribe(clear);',
+    'const {conversationExecutionNative: make} = require("./bridge"); make()?.subscribe(clear);',
+    'const events = enabled ? conversationExecutionNative() : null; events?.subscribe(clear);',
+    `${factory} const listen = events?.subscribe; useSyncExternalStore(listen, read);`,
+    `${factory} useSyncExternalStore(events!.subscribe, read);`,
+    `${factory} const subscribe = events!.subscribe.bind(events);`,
+    'import {conversationExecutionNative as connect} from "./bridge"; const events = connect(); events?.subscribe(clear);',
+    'const connect = conversationExecutionNative; let events; events = connect(); events?.subscribe(clear);',
+  ]) {
+    assert.equal(observerSignature(screen, code), 'execution', code);
+  }
+  assert.equal(observerSignature(screen, `${factory} unrelatedStore.subscribe(refresh)`), '');
+  assert.equal(observerSignature(screen, `${factory} events?.protectedDataAvailable()`), '');
+  const listener = 'events?.subscribe(clear);';
+  assert.equal(observerSignature(screen, factory + listener.repeat(2)), 'execution execution');
+});
+
 test('reading the phase on tap is fine; adding another handler to a known screen is not', () => {
   assert.equal(observerSignature(screen, 'if (AppState.currentState === "active") submit()'), '');
   assert.equal(observerSignature(screen, '// AppState.addEventListener("change", hide)'), '');

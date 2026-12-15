@@ -15,11 +15,13 @@ export function pendingPresentationRead(
 ) {
   const protection = createNativeProtectedDataWitness();
   let operation: AbortController | undefined;
+  let checkingAccess = false;
   let locked = false;
   let disposed = false;
   const pause = () => {
     const stale = operation;
     operation = undefined;
+    checkingAccess = false;
     stale?.abort();
   };
   const wake = async () => {
@@ -34,14 +36,15 @@ export function pendingPresentationRead(
     const work = new AbortController();
     operation = work;
     try {
-      if (
-        requireAvailableFile &&
-        protection &&
-        !(await protection.confirmAvailable())
-      ) {
-        // A component can mount after the loss was already delivered.
-        if (operation === work) operation = undefined;
-        return;
+      if (requireAvailableFile && protection) {
+        checkingAccess = true;
+        const available = await protection.confirmAvailable();
+        if (operation !== work) return;
+        checkingAccess = false;
+        if (!available) {
+          operation = undefined;
+          return;
+        }
       }
       if (operation === work) await read(work.signal);
     } catch {
@@ -65,6 +68,9 @@ export function pendingPresentationRead(
     },
     () => {
       locked = false;
+      // A reader mounted after lock can still be waiting for a pre-unlock
+      // answer. Supersede that probe, never a read already admitted.
+      if (checkingAccess) pause();
       wake();
     },
   );

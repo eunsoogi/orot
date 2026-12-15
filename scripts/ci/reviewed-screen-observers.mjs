@@ -17,9 +17,9 @@ export const reviewedScreenObservers = {
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.
   'ios/OrotMobile/ConfirmedConversationPhotoCleanup.swift': 'lock scene',
   'ios/OrotMobile/ConversationStoredPhotoModule.swift': 'lock scene',
-  // Lock cancels only unpainted work. Unlock resumes reads and redraws retained pages.
+  // Resume unpainted work on unlock or when the exact window regains focus.
   'ios/OrotMobile/MedicalDocumentThumbnailReadPort.swift':
-    'lock lock lock scene scene scene scene scene scene scene',
+    'lock lock lock scene scene scene scene scene scene scene scene',
   'ios/OrotMobile/SelectedEncounterPageModule.swift': 'lock scene',
   'src/ragConversation/conversationStoredPhotos.ts': 'lock',
   // Recheck ownership on return. Resume an unfinished photo only after unlock.
@@ -98,7 +98,7 @@ export const reviewedScreenObservers = {
   'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
   // Cancel pending analysis, deletion, undo or export. Retain staged selections and consent.
-  'src/diet/DietMenuAnalysisRoute.tsx': 'phase',
+  'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
   'src/diet/useDayLifecycle.ts': 'phase',
