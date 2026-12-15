@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import {
@@ -17,6 +18,15 @@ import { ConversationSessionsProvider } from '../../ragConversation/Conversation
 import { healthPatternQuestion } from './healthPatternQuestionLabels';
 import type { HealthPatternReadOwner } from './healthPatternScreenTypes';
 import { OverviewOwnedAnalysisRoute } from './OverviewOwnedAnalysisRoute';
+
+let previousPhase: typeof AppState.currentState;
+beforeEach(() => {
+  previousPhase = AppState.currentState;
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = previousPhase;
+});
 
 function weekpart(metric: HealthPatternMetric) {
   return healthPatternPlanFor(

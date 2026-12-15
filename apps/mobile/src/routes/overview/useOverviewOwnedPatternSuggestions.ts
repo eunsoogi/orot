@@ -37,11 +37,13 @@ export function useOverviewOwnedPatternSuggestions({
   services,
   window,
   actionsCurrent,
+  retainOnInactive = false,
   subscribe,
 }: {
   readonly services: SuggestionServices;
   readonly window?: HealthContextWindow;
   readonly actionsCurrent: () => boolean;
+  readonly retainOnInactive?: boolean;
   readonly subscribe: RouteSubscription;
 }) {
   const admission = useMemo(
@@ -58,7 +60,8 @@ export function useOverviewOwnedPatternSuggestions({
     [admission, owner],
   );
   return useCommittedHealthPatternRecommendations({
-    window: owner.active ? window : undefined,
+    window: owner.active || retainOnInactive ? window : undefined,
+    retainOnInactive,
     isCurrent: current,
     readCommitted: services.readCommittedHealthPatternSummary,
     recommend: services.recommendHealthPatterns,

@@ -22,11 +22,16 @@ export function openOwnedPatternSource(
     read: (signal: AbortSignal) =>
       owned.readSource(result, reference, current, signal),
   };
+  let stopAuthorization: (() => void) | undefined;
   const retire = () => {
     controller.abort();
     owned.signal.removeEventListener('abort', retire);
+    stopAuthorization?.();
   };
   owned.signal.addEventListener('abort', retire, { once: true });
+  stopAuthorization = owned.subscribeAuthorization?.(() => {
+    if (!active()) retire();
+  });
   if (
     owned.signal.aborted ||
     !open({
