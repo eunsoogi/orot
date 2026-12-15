@@ -40,7 +40,7 @@ export function createDefaultPossibilityRollback(
         owns,
       );
       if (!exact) return;
-      const { storage, original, turn, operation } = exact;
+      const { storage, original, turn } = exact;
       let split = false;
       let offered = false;
       let withdraw: (() => void) | undefined;

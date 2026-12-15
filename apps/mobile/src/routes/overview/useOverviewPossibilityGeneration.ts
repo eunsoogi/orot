@@ -61,12 +61,23 @@ export function useOverviewPossibilityGeneration({
     lease &&
     store.possibilityRollback?.has(session.id, lease),
   );
+  const sessionId = session?.id;
+  const leaseId = lease?.id;
+  const leaseVersion = lease?.version;
   useLayoutEffect(() => {
     const rollback = store.possibilityRollback;
-    if (!surfaceAvailable || !ownership || !session || !lease || !rollback)
+    if (
+      !surfaceAvailable ||
+      !ownership ||
+      sessionId === undefined ||
+      leaseId === undefined ||
+      leaseVersion === undefined ||
+      !rollback
+    )
       return;
+    const retainedLease = { id: leaseId, version: leaseVersion };
     const retire = () => {
-      rollback.retireOverviewRetry(session.id, lease).catch(() => {});
+      rollback.retireOverviewRetry(sessionId, retainedLease).catch(() => {});
     };
     const route = ownership.subscribe(() => {
       if (!ownership.isCurrent()) retire();
@@ -79,14 +90,7 @@ export function useOverviewPossibilityGeneration({
       phase.remove();
       retire();
     };
-  }, [
-    surfaceAvailable,
-    ownership,
-    session?.id,
-    lease?.id,
-    lease?.version,
-    store,
-  ]);
+  }, [surfaceAvailable, ownership, sessionId, leaseId, leaseVersion, store]);
   const retryRollback =
     surfaceAvailable && ownership && session && lease
       ? () => {
