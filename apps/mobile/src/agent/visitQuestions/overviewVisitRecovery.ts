@@ -8,7 +8,7 @@ const retryReason =
 /** One existing workflow recovery, with its original evidence and budgets.
  * Never interpret a provider question as proof that records are absent. */
 export function createOverviewVisitRecovery(enabled: boolean) {
-  let emptyRead = false;
+  let admittedEmptyClarification: string | undefined;
   let readFailed = false;
   return {
     observe(event: ConversationToolEvent) {
@@ -21,14 +21,18 @@ export function createOverviewVisitRecovery(enabled: boolean) {
     },
     empty(result: {
       readonly status: string;
-      readonly value?: { readonly status: string };
+      readonly message?: string;
+      readonly value?: { readonly status: string; readonly message?: string };
     }) {
       if (
         enabled &&
-        emptyRead &&
+        admittedEmptyClarification &&
         !readFailed &&
-        result.status === 'result' &&
-        result.value?.status === 'needs_clarification'
+        ((result.status === 'result' &&
+          result.value?.status === 'needs_clarification' &&
+          result.value.message === admittedEmptyClarification) ||
+          (result.status === 'needs_clarification' &&
+            result.message === admittedEmptyClarification))
       )
         return {
           status: 'no_evidence',
@@ -40,7 +44,7 @@ export function createOverviewVisitRecovery(enabled: boolean) {
       return {
         ...task,
         validateResult(...args: Parameters<typeof task.validateResult>) {
-          emptyRead = false;
+          admittedEmptyClarification = undefined;
           const result = task.validateResult(...args);
           if (
             result.status !== 'valid' ||
@@ -57,7 +61,7 @@ export function createOverviewVisitRecovery(enabled: boolean) {
             )
           )
             return { status: 'invalid', reason: retryReason } as const;
-          emptyRead =
+          const emptyRead =
             !items.length &&
             !conflicts.length &&
             coverage.some(row => row.sourceKind === 'personal_record') &&
@@ -69,6 +73,7 @@ export function createOverviewVisitRecovery(enabled: boolean) {
                 !row.unavailable &&
                 !row.nextCursor,
             );
+          if (emptyRead) admittedEmptyClarification = result.value.message;
           return result;
         },
         correctionInstructionForInvalidResult(reason: string) {
