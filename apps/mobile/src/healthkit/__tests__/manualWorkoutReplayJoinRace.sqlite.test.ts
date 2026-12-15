@@ -1,7 +1,7 @@
 import type { RecordRepository } from '@orot/storage';
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { workoutHistoryReplayCheckpointKey } from '../workoutHistoryReplayWindow';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { deferred } from '../unifiedImport/testSupport';
 import {
   withWorkoutReplayRepository,

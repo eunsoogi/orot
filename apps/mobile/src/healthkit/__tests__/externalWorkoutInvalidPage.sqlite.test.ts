@@ -7,7 +7,7 @@ import {
   healthKit,
   observedAt,
   page,
-} from '../commonObservations/testSyncSupport';
+} from '../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 
 // Jest provides these Node helpers without adding Node types to the iOS app.

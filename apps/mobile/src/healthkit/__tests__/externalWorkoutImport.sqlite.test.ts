@@ -4,7 +4,7 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { page } from '../commonObservations/testSyncSupport';
+import { page } from '../commonObservations/testSupport/sync';
 import { listLocalHealthObservationPage } from '../healthObservationLibrary';
 import type { HealthKitNativeModule } from '../types';
 
