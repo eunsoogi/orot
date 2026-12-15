@@ -38,7 +38,11 @@ function remoteSelection(providerId: string): Ready {
       inputTypes: ['text'],
     },
     generate: jest.fn(async () =>
-      providerSuccess({ text: '', toolCalls: [], finishReason: 'complete' }),
+      providerSuccess({
+        text: '',
+        toolCalls: [],
+        finishReason: 'complete' as const,
+      }),
     ),
   };
   return {
