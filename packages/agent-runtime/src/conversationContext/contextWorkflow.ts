@@ -1,6 +1,7 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';
 import { PrivateGraphCallbacks } from '../langchain/privateCallbacks';
 import {
+  MIN_VERBATIM_TAIL_TURNS,
   planConversationContext,
   verbatimTailFallback,
   type ConversationContextPlan,
@@ -51,19 +52,28 @@ export async function prepareConversationContext(
       : read.status === 'owner_changed'
         ? ({ status: 'unavailable', reason: 'owner_changed' } as const)
         : null;
+  /** A checkpoint stays current when only an uncovered tail turn is deleted,
+   * but then its tail is shorter than the latest four turns and its summary
+   * covers a turn that must now be sent verbatim. Such a checkpoint is not
+   * used: the whole session is read instead, so the latest four remaining
+   * turns are recomputed and a new summary covers exactly the turns before. */
+  const usable = async (read: ConversationCheckpointRead): Promise<ConversationCheckpointRead> =>
+    read.status === 'current' && read.tail.length < MIN_VERBATIM_TAIL_TURNS
+      ? ports.readSession(signal)
+      : read;
   /** After a summary attempt the first read may be out of date: a turn could
    * have been deleted, withdrawn or invalidated meanwhile. Every result after
    * that point is built from a fresh read so removed text never returns. */
   const settle = async (
     reason: ConversationContextFallbackReason,
   ): Promise<ConversationContextResult> => {
-    const fresh = await ports.read(signal);
+    const fresh = await usable(await ports.read(signal));
     return unavailable(fresh) ?? fallback(fresh as Loaded, reason, 1);
   };
   const graph = new StateGraph(State)
     .addNode('read_session', async () => {
       if (signal.aborted) return { result: cancelled };
-      const read = await ports.read(signal);
+      const read = await usable(await ports.read(signal));
       if (signal.aborted || read.status === 'cancelled') return { result: cancelled };
       if (read.status === 'owner_changed')
         return { result: { status: 'unavailable', reason: 'owner_changed' } as const };
@@ -104,12 +114,22 @@ export async function prepareConversationContext(
       // removed text, so it is discarded rather than sent.
       if (published !== 'published') return { result: await settle('prefix_changed') };
       // Send the tail from a fresh read of the published checkpoint, so a
-      // tail turn removed while summarizing is not sent either.
+      // tail turn removed while summarizing is not sent either. The summary is
+      // used only while it covers exactly the turns before the latest four:
+      // after a tail deletion it would cover a turn that must stay verbatim,
+      // so the honest fallback is built from the whole session instead.
       const fresh = await ports.read(signal);
       const stop = unavailable(fresh);
       if (stop) return { result: stop };
-      if (fresh.status !== 'current' || fresh.payload !== state.summary)
-        return { result: fallback(fresh as Loaded, 'prefix_changed', 1) };
+      if (
+        fresh.status !== 'current' ||
+        fresh.payload !== state.summary ||
+        fresh.prefix.count !== plan.prefix.count ||
+        fresh.tail.length < MIN_VERBATIM_TAIL_TURNS
+      ) {
+        const latest = await usable(fresh);
+        return { result: unavailable(latest) ?? fallback(latest as Loaded, 'prefix_changed', 1) };
+      }
       const context = { summary: state.summary!, turns: fresh.tail };
       if (!ports.fits(context)) return { result: fallback(fresh, 'over_budget', 1) };
       return {
