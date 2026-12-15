@@ -4,6 +4,7 @@ import type {
   EvidenceSourceReadResult,
   LocalEvidenceReferenceRegistry,
 } from './evidenceRegistry';
+import { selectedPatternSleepSourceFence } from './selectedPatternMemberEvidence';
 import { decodeSavedHealthPattern } from '../../storage/savedHealthPattern';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { PatternResult, Selection } from './selectedHealthPatternTypes';
@@ -34,6 +35,14 @@ export function createHealthPatternResultReceipts() {
       const receipt = issued.get(result);
       if (!receipt || !result.references.includes(reference) || !current(input))
         return { status: 'changed' };
+      // The route checks protection again after the registry returns. Hold
+      // the sleep epoch through that final await so a mutation cannot expose
+      // a stale episode between validation and display.
+      const fence = selectedPatternSleepSourceFence(
+        receipt.registry,
+        reference,
+      );
+      if (fence && !fence.proof) return { status: 'unavailable' };
       try {
         if (
           !(await receipt.reproveSourceOwner(input.signal)) ||
@@ -46,11 +55,14 @@ export function createHealthPatternResultReceipts() {
         );
         return current(input) &&
           (await receipt.reproveSourceOwner(input.signal)) &&
-          current(input)
+          current(input) &&
+          (!fence || fence.proof?.current())
           ? source
           : { status: 'changed' };
       } catch {
         return { status: 'unavailable' };
+      } finally {
+        fence?.proof?.dispose();
       }
     },
     /** Only a live app-owned conversation request may supply its existing retention callback.

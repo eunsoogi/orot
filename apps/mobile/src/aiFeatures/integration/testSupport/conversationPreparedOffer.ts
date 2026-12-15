@@ -1,0 +1,201 @@
+import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
+import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
+import {
+  freshGuidedLookup,
+  guidedReadOptions,
+} from '../../../ragConversation/guidedLookupTask';
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
+import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
+import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
+import { photo as boundPhoto } from '../conversationBackgroundProvider';
+import { conversationMutationExecution } from '../conversationMutationExecution';
+import { prepareConversationPhoto } from '../conversationPhotoService';
+import { conversationRunWorkflow } from '../conversationRunOptions';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { createResearchInputTracker } from '../researchInputTracker';
+import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
+import {
+  noIO,
+  onDevice,
+  prior,
+  remote,
+  textData,
+  type textRequests,
+  yes,
+} from './conversationToolOfferRequests';
+
+type Input = Parameters<typeof conversationMutationExecution>[0];
+export type TextOfferInput = (typeof textRequests)[string] &
+  Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
+    withoutToolCalling?: boolean;
+    readers?: Partial<
+      Pick<
+        ReturnType<typeof textData>,
+        | 'readHealthContext'
+        | 'summaryArtifactDiscovery'
+        | 'conversationArtifactDiscovery'
+        | 'researchArtifactDiscovery'
+      >
+    >;
+  };
+
+/** Inspect the workflow handed to the first turn, after photo and history
+ * binding. No provider, search or save is executed by this probe. */
+export async function prepareTextOffer(request: TextOfferInput) {
+  const data = {
+    ...textData(),
+    ...request.readers,
+    confirmAuthoredMemoryTerminal: noIO,
+  };
+  const registry = new LocalEvidenceReferenceRegistry();
+  const target = request.remote ? remote() : onDevice;
+  const provider = target.provider;
+  const selected = (
+    request.withoutToolCalling
+      ? {
+          ...target,
+          provider: {
+            ...provider,
+            capabilities: { ...provider.capabilities, toolCalling: false },
+          },
+        }
+      : target
+  ) as Input['selected'];
+  const question = request.question ?? '오늘 걸음 수 알려 줘.';
+  const { observer } = request;
+  const photo = boundPhoto(observer);
+  const photoEvidence = photo
+    ? await prepareConversationPhoto({
+        photo,
+        question,
+        selected,
+        registry,
+        sessionId: observer.retentionSession?.id,
+        signal: new AbortController().signal,
+        data: {
+          ...data,
+          validateConversationPhotoInput: async submitted =>
+            submitted === photo.submitted,
+        },
+      })
+    : undefined;
+  const researchInputs = createResearchInputTracker(
+    registry,
+    data,
+    'synthetic',
+  );
+  const { consent } = publicEvidenceFixture();
+  const external = request.search
+    ? conversationExternalEvidence({
+        selected: remote(),
+        consent,
+        observer,
+        queryConsent: { authorize: noIO },
+        externalEvidence: { search: noIO },
+        loadLocalData: noIO,
+        researchInputs,
+      } as never).tools
+    : [];
+  const bundle = createConversationToolBundle({
+    data,
+    registry,
+    observer,
+    researchInputs,
+    selected,
+    externalTools: external,
+    publicSearchSucceeded: true,
+    literatureOnly: request.literatureOnly,
+  });
+  const baseExecution = bundle.prepareExecution({
+    selected,
+    operationRunId: 'synthetic-run',
+    consent,
+  });
+  const mutation = conversationMutationExecution({
+    baseExecution,
+    photo,
+    photoEvidence,
+    selected,
+    data,
+    registry,
+    observer,
+    question,
+    readFacts: bundle.readFacts,
+    remoteMemory: request.remoteMemory,
+    standingAuthoredNote: request.standingAuthoredNote,
+    history: {
+      priorTurns: [],
+      references: [],
+      historicalDialogueParents: request.priorAnswer ? [{ id: 'answer' }] : [],
+      protectedAuthoredSources: request.priorStatement
+        ? [{ id: 'prior', createdAt: '2026-01-01T00:00:00Z', question: prior }]
+        : [],
+    } as never,
+    ...(request.visitAdmission
+      ? {
+          visitQuestionsLinkAdmission: {
+            scope: 'visit-questions-link',
+            isCurrent: yes,
+          } as never,
+        }
+      : {}),
+  });
+  try {
+    const prepared = conversationRunWorkflow(
+      mutation.execution,
+      async () => true,
+      Boolean(request.priorAnswer),
+      {
+        eager: { status: 'consent_required' },
+        chargeEagerSearch: false,
+      },
+    );
+    const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
+    const task = freshGuidedLookup({
+      workflow: prepared,
+      question,
+      entryIntent: 'conversation',
+      authoredCurrentRequest: observer.inputOrigin === 'composer',
+      photoEvidence,
+      previousMessages: [],
+      rag: { search: noIO },
+      loadCurrentEvidence: noIO,
+    });
+    const options = {
+      ...prepared,
+      ...guidedReadOptions(task, prepared),
+      task,
+      request: question,
+      context: { previousConversation: [] },
+      initialEvidence: {
+        items: photoEvidence ?? [],
+        coverage: [],
+        conflicts: [],
+      },
+    };
+    // Use the production serializer before any tool runs. A provider without
+    // native calls receives no native declarations, even with a guided catalog.
+    const first = withNativeTools(
+      {
+        options,
+        signal: new AbortController().signal,
+        timedOut: () => false,
+        currentEvidence: options.initialEvidence,
+      },
+      initialState(options),
+      { messages: [] },
+    );
+    return {
+      nativeHealthSchema: first.tools?.find(
+        tool => tool.name === conversationToolIds.health,
+      )?.inputSchema,
+      nativeIds: first.tools?.map(tool => tool.name) ?? [],
+      ids: [...options.tools, ...actions].map(tool => tool.id),
+      actions: actions.map(tool => tool.id),
+      offer: mutation.toolOffer,
+      photoBound: 'photoInput' in prepared,
+    };
+  } finally {
+    mutation.disposeAnswerMemory();
+  }
+}

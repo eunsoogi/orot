@@ -2,7 +2,14 @@ import { savedMemoryDatabaseOwner } from './savedMemoryReturn';
 import { supportsPhysicalSavedMemoryDeletion } from './savedMemoryRemovalCommand';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useAppForegroundTransitions } from '../appEntry/appForeground';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
@@ -33,6 +40,16 @@ export function SavedMemoryBrowser({
     useSavedMemories(load, active, ownership, 'list');
   const [visible, setVisible] = useState(20);
   const position = useNavigationRouteScrollPosition();
+  const viewport = useRef({ active, ownership, read: readyRead });
+  useLayoutEffect(() => {
+    // A new loader can retire the displayed read before its passive cleanup.
+    viewport.current = { active, ownership, read: readyRead };
+  }, [active, ownership, readyRead]);
+  const pendingViewport = useRef<{
+    read: NonNullable<typeof readyRead>;
+    restore: ReturnType<NonNullable<typeof position>['capture']>;
+    frame?: symbol;
+  }>(null);
   const [revealed, setRevealed] = useState<string>();
   const { busy, error, requestDelete } = useSavedMemorySwipeActions({
     read: readyRead,
@@ -40,10 +57,45 @@ export function SavedMemoryBrowser({
     refresh: refreshReadOnly,
   });
   useEffect(() => setRevealed(undefined), [readyRead]);
-  // Restore after Back once the same retained list is ready.
+  // An admitted row owns its checkpoint, not the component or a future
+  // route. Check native focus and the current read again inside the frame:
+  // Back can be followed by a new detail, a deleted source, or a device lock.
+  const restoreViewport = useCallback(() => {
+    const saved = pendingViewport.current;
+    if (!saved) return;
+    const ownsViewport = () =>
+      saved.read === viewport.current.read &&
+      saved.read.ownership === viewport.current.ownership &&
+      saved.read.canDisplay();
+    if (!ownsViewport()) {
+      pendingViewport.current = null;
+      return;
+    }
+    const canScroll = () => viewport.current.active && saved.read.isCurrent();
+    if (saved.frame || !canScroll()) return;
+    const frame = Symbol();
+    saved.frame = frame;
+    saved.restore(() => {
+      if (pendingViewport.current !== saved || saved.frame !== frame)
+        return false;
+      saved.frame = undefined;
+      if (!ownsViewport()) {
+        pendingViewport.current = null;
+        return false;
+      }
+      if (!canScroll()) return false;
+      pendingViewport.current = null;
+      return true;
+    });
+  }, []);
   useEffect(() => {
-    if (active && state === 'ready') position?.restore();
-  }, [active, state, position]);
+    restoreViewport();
+    return ownership?.subscribe(restoreViewport);
+  }, [active, ownership, restoreViewport, state]);
+  useAppForegroundTransitions(restoreViewport, () => {
+    // Process visibility retires a queued scroll only, never the rows.
+    if (pendingViewport.current) pendingViewport.current.frame = undefined;
+  });
   // Retain the page bound while a native detail owns focus, so Back restores the same list position.
   return (
     <MaterialLibraryScreen testID="saved-memory-browser">
@@ -118,7 +170,11 @@ export function SavedMemoryBrowser({
                     (() => {
                       if (!readyRead?.isCurrent()) return;
                       setRevealed(undefined);
-                      position?.preserve();
+                      if (position)
+                        pendingViewport.current = {
+                          read: readyRead,
+                          restore: position.capture(true),
+                        };
                       const owner = savedMemoryDatabaseOwner(readyRead.rows);
                       if (owner) onOpenMemory(row.id, owner);
                       else onOpenMemory(row.id);
