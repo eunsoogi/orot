@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { AppState, DeviceEventEmitter, Text } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { ReminderGate } from '../../assistantAppearance/GatedReminderDeliveryHost';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';

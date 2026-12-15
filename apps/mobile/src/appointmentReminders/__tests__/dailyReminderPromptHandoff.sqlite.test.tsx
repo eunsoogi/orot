@@ -8,7 +8,7 @@ import {
 import { useEffect } from 'react';
 import { setGenericPassword } from 'react-native-keychain';
 import { AppState, DeviceEventEmitter } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { ReminderGate } from '../../assistantAppearance/GatedReminderDeliveryHost';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
