@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import {
@@ -11,7 +12,7 @@ import type { AiFeatureLocalData } from './localData';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationIntentRequests } from './conversationIntent';
 
-const id = 'remember-prior-user-statement';
+const id = conversationToolIds.priorStatement;
 const version = '1';
 type Operation = NonNullable<Parameters<LocalActionTool['authorize']>[2]>;
 
