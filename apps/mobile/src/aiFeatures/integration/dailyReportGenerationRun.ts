@@ -138,10 +138,16 @@ export async function generateDailyReportWithCalendar(
     const { sourceSnapshot } = prepared;
     let proven = currentSelection.proven;
     if (refresh) {
-      const latest = await reportData.postProviderProof(
-        request.signal,
-        refresh.inspect,
-      );
+      // An unavailable optional freshness read is not a new authorization.
+      // Keep the dispatched proof; the atomic save still checks retained
+      // records, epochs, Calendar, cancellation and the current owner.
+      const latest = await reportData
+        .postProviderProof(request.signal, refresh.inspect)
+        .catch(() => ({
+          status: request.signal.aborted
+            ? ('retired' as const)
+            : ('unavailable' as const),
+        }));
       if (
         latest.status === 'mismatch' ||
         latest.status === 'retired' ||
