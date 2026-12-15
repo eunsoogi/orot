@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AppState, Platform, Text } from 'react-native';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
@@ -10,7 +11,6 @@ import {
   sheetID,
 } from '../testSupport/savedDailyReportSourceSheetFixture';
 
-jest.mock('../../../ragConversation/conversationExecutionNative');
 const phase = AppState.currentState;
 const platform = Platform.OS;
 afterEach(() => {

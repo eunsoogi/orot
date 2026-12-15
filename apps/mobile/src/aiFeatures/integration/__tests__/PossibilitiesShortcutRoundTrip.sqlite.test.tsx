@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
@@ -18,11 +19,6 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each(['local', 'pcc-denied'] as const)(
   'real Possibilities shortcut uses exact chosen Apple route: %s',

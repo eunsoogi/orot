@@ -1,3 +1,6 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
 import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
@@ -31,17 +34,7 @@ import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwne
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 // The widget reads saved Summaries through the protected archive owner.
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 

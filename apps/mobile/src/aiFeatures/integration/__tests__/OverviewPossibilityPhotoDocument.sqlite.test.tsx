@@ -2,6 +2,9 @@
 // with imported photo documents (HEIC, JPG) whose generic titles and OCR
 // words the request does not contain. Deterministic synthetic model responses;
 // real model wording is not verified. Synthetic data only.
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -36,16 +39,6 @@ import {
 } from '../testSupport/stockConversationTemplateTransport';
 import { syntheticDocumentPossibilityModel } from '../testSupport/syntheticDocumentPossibilityModel';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 // The request names no test, value or document title.

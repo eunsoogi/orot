@@ -1,3 +1,6 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
 import { NativeModules } from 'react-native';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { applyDefinitionSnapshot } from '../../../healthkit/medications/definitions';
@@ -31,16 +34,6 @@ import { reportObservation } from '../testSupport/dailyReportFailureStageFixture
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';

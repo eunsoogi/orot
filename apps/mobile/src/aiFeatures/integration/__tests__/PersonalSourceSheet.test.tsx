@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, Dimensions } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -12,10 +13,6 @@ import type { AiFeatureFlowScreenProps } from '../AiFeatureFlowScreenTypes';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
 import { navigationText } from '../../../i18n/navigation';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../featureServices', () => ({
   createAiFeatureServices: () => mockServices,
 }));

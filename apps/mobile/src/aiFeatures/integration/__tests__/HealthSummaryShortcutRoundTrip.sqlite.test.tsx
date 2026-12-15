@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   providerSuccess,
@@ -14,11 +15,6 @@ import { createHealthContextReader } from '../../../healthEvidence/healthContext
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { t } from '../../../i18n';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('real Health Summary shortcut makes one validated answer and retains the template after reopen', async () => {
   let finalCalls = 0;

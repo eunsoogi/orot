@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -26,11 +28,6 @@ import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwne
 import type { AiFeatureLocalData } from '../localData';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 // The Daily widget and generator open the protected report store lazily.
 jest.mock('../openDailyReportDatabase');
 jest.setTimeout(60_000);

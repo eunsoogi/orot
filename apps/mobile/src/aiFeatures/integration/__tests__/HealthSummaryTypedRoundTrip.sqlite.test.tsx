@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   providerSuccess,
@@ -19,12 +21,6 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { t } from '../../../i18n';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.mock('../conversationNativeSelectionWitness', () => ({
   captureNativeConversationSelectionWitness: () => () => () => true,
 }));
