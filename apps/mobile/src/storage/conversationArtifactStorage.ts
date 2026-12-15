@@ -30,6 +30,7 @@ import { createConversationSessionVisibility } from './conversationSessionVisibi
 import { createConversationToolEventStorage } from './conversationToolEventStorage';
 import { createFilteredToolPeriodStorage } from './conversationToolFilteredStorage';
 import { createConversationPreviewStorage } from './conversationPreviewStorage';
+import { createConversationPromptCheckpoints } from './conversationPromptSession';
 import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
@@ -130,6 +131,7 @@ export function createConversationArtifactStorage(
     readSteeringHistory: conversationSteeringHistory(database, ensure),
     openWorkflowContinuation: conversationWorkflowContinuationOpener(database),
     ...createConversationPreviewStorage(database, ensure),
+    ...createConversationPromptCheckpoints(database, ensure),
     ...createConversationRequestStorage(database, ensure),
     ...createConversationTaskCardStorage(database, ensure),
     ...tools,
