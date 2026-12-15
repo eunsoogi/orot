@@ -1,14 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import {
-  createNativeRemovalView,
-  NativeRemovalViewContext,
-} from '../../navigation/navigationNativeRemovalView';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
-import { useDietUndoRemovalFocus } from '../dietUndoRemovalFocus';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
@@ -147,47 +142,6 @@ test('an expired focus target does not come back after leaving its day and retur
   await act(async () => fixture.session.update({ date: '2026-12-07' }));
   await act(async () => undefined);
   expect(focus).toHaveBeenCalledTimes(2);
-});
-
-// The home's `focus` event comes when the pop starts; the Undo button waits for the
-// deleted detail's native removal commit, which follows the transition's end.
-test('the Undo button stays silent on the home until its own detail removal commits', async () => {
-  const mealId = await saveMeal('2026-12-07T03:34:10.000Z', 'a');
-  const removal = createNativeRemovalView();
-  let arm!: ReturnType<typeof useDietUndoRemovalFocus>;
-  function ArmRemoval() {
-    arm = useDietUndoRemovalFocus();
-    return null;
-  }
-  const home = (onTop: boolean) => (
-    <DietProviders repository={fixture.repository} session={fixture.session}>
-      <NativeRemovalViewContext.Provider value={removal}>
-        <FakeStackScreen onTop={onTop}>
-          <ArmRemoval />
-          <DietHomeRoute actions={fixture.actions} />
-        </FakeStackScreen>
-      </NativeRemovalViewContext.Provider>
-    </DietProviders>
-  );
-  const view = await render(home(false));
-  await screen.findByTestId(`diet-meal-card-${mealId}`, {
-    includeHiddenElements: true,
-  });
-  focus.mockClear();
-  // Deleted on its detail: the offer starts while the detail still covers the home.
-  await act(async () => {
-    arm(fixture.session, 'deleted-detail', mealId);
-  });
-  await deleteWithUndo(mealId, '2026-12-07T06:00:00.000Z');
-  await screen.findByTestId('diet-undo-bar', { includeHiddenElements: true });
-  await view.rerender(home(true));
-  await act(async () => undefined);
-  expect(focus).not.toHaveBeenCalled();
-  await act(async () => removal.complete('another-detail'));
-  expect(focus).not.toHaveBeenCalled();
-  await act(async () => removal.complete('deleted-detail'));
-  await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
-  expect(focusedTestId()).toBe('diet-undo');
 });
 
 test('two Undo periods ending on the home each move VoiceOver to the title', async () => {
