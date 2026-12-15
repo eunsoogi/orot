@@ -3,15 +3,14 @@ import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import '../test-support/mocks/availableAppleOption';
+import { pressAlertButton } from '../test-support/pressAlertButton';
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import type { AlertButton } from 'react-native';
 import { navigationText } from '../src/i18n/navigation';
 import {
   apple,
@@ -193,14 +192,4 @@ function providerDependencies(
     },
     loadLocalData: async () => localData([memoryRecord(1)]).data,
   };
-}
-
-async function pressAlertButton(alert: jest.SpyInstance, index: number) {
-  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
-  const press = buttons?.[index]?.onPress;
-  if (!press) throw new Error(`Alert button ${index} was not registered.`);
-  await act(async () => {
-    press();
-    await Promise.resolve();
-  });
 }

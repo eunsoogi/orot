@@ -2,15 +2,14 @@ import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
+import { pressAlertButton } from '../test-support/pressAlertButton';
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import type { AlertButton } from 'react-native';
 import App from '../App';
 import type { CalendarBridge, CalendarEvent } from '../src/calendar/types';
 import { navigationText } from '../src/i18n/navigation';
@@ -103,13 +102,3 @@ test('guards a calendar draft and allows navigation after explicit save', async 
   );
   expect(alert).toHaveBeenCalledTimes(2);
 });
-
-async function pressAlertButton(alert: jest.SpyInstance, index: number) {
-  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
-  const press = buttons?.[index]?.onPress;
-  if (!press) throw new Error(`Alert button ${index} was not registered.`);
-  await act(async () => {
-    press();
-    await Promise.resolve();
-  });
-}

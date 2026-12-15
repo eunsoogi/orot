@@ -1,3 +1,4 @@
+import { pressAlertButton } from '../test-support/pressAlertButton';
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
@@ -10,7 +11,6 @@ jest.mock('../src/storage/settingsConsentAuthority', () =>
   ),
 );
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -20,7 +20,6 @@ import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqli
 import { createSettingsConsentStorage } from '../src/storage/settingsConsentStorage';
 import { settingsConsentRepository } from '../src/storage/settingsConsentRepository';
 import { Alert } from 'react-native';
-import type { AlertButton } from 'react-native';
 import type { ComponentProps } from 'react';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { nativeChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
@@ -193,14 +192,4 @@ function persistedSelectionStore(
       current = null;
     },
   };
-}
-
-async function pressAlertButton(alert: jest.SpyInstance, index: number) {
-  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
-  const press = buttons?.[index]?.onPress;
-  if (!press) throw new Error(`Alert button ${index} was not registered.`);
-  await act(async () => {
-    press();
-    await Promise.resolve();
-  });
 }
