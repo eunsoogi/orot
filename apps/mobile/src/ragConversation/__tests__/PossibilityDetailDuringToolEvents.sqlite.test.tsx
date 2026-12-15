@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../testSupport/mockPossibilityReader';
 import { render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -17,27 +18,7 @@ import {
 import { initializePossibilityBookmarkStorage } from '../testSupport/legacyPossibilityBookmarkObserver';
 import { answer } from '../testSupport/structuredPossibilityReportFixture';
 const possibilitiesPrompt = '가능성과 추가 확인할 점을 정리해 주세요.';
-jest.mock('../../generatedReports/readers', () => {
-  const actual = jest.requireActual<
-    typeof import('../../generatedReports/readers')
-  >('../../generatedReports/readers');
-  return {
-    ...actual,
-    openGeneratedReportReader: async () => {
-      const {
-        openLocalAgentMemoryDatabase,
-        isCurrentLocalAgentMemoryDatabase,
-      } = jest.requireMock<typeof import('../../storage/secureDatabase')>(
-        '../../storage/secureDatabase',
-      );
-      return actual.createGeneratedReportReader(
-        await openLocalAgentMemoryDatabase(),
-        undefined,
-        isCurrentLocalAgentMemoryDatabase,
-      );
-    },
-  };
-});
+
 jest.mock('../../memory/openSavedGeneratedReportReferences');
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').retainedSourceDatabaseMock(),

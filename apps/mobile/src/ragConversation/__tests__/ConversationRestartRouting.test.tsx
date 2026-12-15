@@ -1,3 +1,4 @@
+import '../testSupport/mockSessionsContext';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -15,11 +16,6 @@ import { ConversationScreen } from '../ConversationScreen';
 import { createConversationSessions } from '../conversationSessions';
 import { useConversationSessions } from '../ConversationSessionsContext';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-
-jest.mock('../ConversationSessionsContext', () => ({
-  ...jest.requireActual('../ConversationSessionsContext'),
-  useConversationSessions: jest.fn(),
-}));
 
 // No entry metadata exists for ordinary chat. The retry wrapper must not invent any.
 test('ordinary chat confirms one new request without introducing feature context', async () => {

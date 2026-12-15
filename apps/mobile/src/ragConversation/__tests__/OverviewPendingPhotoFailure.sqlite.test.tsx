@@ -1,5 +1,6 @@
 import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
+import '../testSupport/mockSessionsContext';
 import {
   act,
   fireEvent,
@@ -15,11 +16,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
-
-jest.mock('../ConversationSessionsContext', () => ({
-  ...jest.requireActual('../ConversationSessionsContext'),
-  useConversationSessions: jest.fn(),
-}));
 
 test('a native photo send failure while Overview is away clears the pending turn without consuming the next draft', async () => {
   const previousPhase = AppState.currentState;
