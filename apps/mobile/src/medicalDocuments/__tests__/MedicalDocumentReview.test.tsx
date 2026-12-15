@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -19,10 +20,6 @@ import {
   medicalDocumentReviewDuoGeometry,
   medicalDocumentReviewInsets,
 } from '../testSupport/medicalDocumentReviewGeometryFixtures';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

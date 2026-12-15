@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button } from 'react-native';
@@ -8,10 +9,6 @@ import {
 } from '../../navigation/useNavigationPrimaryAction';
 import { RecordsRoute } from '../../routes/RecordsRoute';
 import type { MedicalDocumentImportService } from '../medicalDocumentImportService';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('moves review actions without retaining the discarded photo after a save failure', async () => {
   const photo = (id: string) => ({

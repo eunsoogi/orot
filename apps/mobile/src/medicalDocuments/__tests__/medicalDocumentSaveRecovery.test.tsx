@@ -1,12 +1,9 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, renderHook } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { MedicalDocumentImportError } from '../medicalDocumentNativeBridge';
 import type { MedicalDocumentImportService } from '../medicalDocumentImportService';
 import { useMedicalDocumentImport } from '../useMedicalDocumentImport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const photo = {
   id: 'synthetic-photo',
