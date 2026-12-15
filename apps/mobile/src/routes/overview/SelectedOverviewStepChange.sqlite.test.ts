@@ -1,9 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import {
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
 } from '../../aiFeatures/integration/overviewStepChangeFact';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { saveOverviewMetricSelection } from './metricSelection';
@@ -18,7 +19,7 @@ test('reads only the selected comparison of complete Overview days from the cano
   };
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date(2035, 0, 21, 17);

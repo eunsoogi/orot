@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/focusedRoute';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { renderHook } from '@testing-library/react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -54,7 +55,7 @@ test('discarded overview scenes do not run queued aggregate snapshots after a to
     },
   };
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     await ensureHealthContextGeneration(f.database);
     for (let batch = 0; batch < 30; batch++) {
       const rows = Array.from({ length: 1000 }, (_, offset) => {

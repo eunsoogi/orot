@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../../aiFeatures/integration/overviewStepEvidence';
@@ -11,7 +12,7 @@ import {
   restoreOverviewStepFact,
 } from '../../aiFeatures/integration/overviewStepFact';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readSelectedOverviewStepEvidence } from './selectedOverviewStepEvidence';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
@@ -25,7 +26,7 @@ test('the authoritative steps series agrees with the selected widget without poo
   };
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date('2035-01-13T12:00:00.000Z');
