@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   act,
   fireEvent,
@@ -33,14 +35,6 @@ jest.mock('../dietPrompts', () => ({
   explainCameraDenied: jest.fn(async () => false),
   confirmMealDeletion: jest.fn(async () => true),
   askToRetrySave: jest.fn(async () => false),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

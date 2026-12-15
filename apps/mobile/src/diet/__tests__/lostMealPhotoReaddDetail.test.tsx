@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { mealIdsFor } from '../dietRegistration';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -15,19 +17,12 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
  * the real save path and migrations; only the file store loses the files, as on the affected
  * devices. Synthetic ids and hashes only.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
   askForAnotherShot: jest.fn(async () => false),
   explainCameraDenied: jest.fn(async () => false),
   confirmMealDeletion: jest.fn(async () => true),
   askToRetrySave: jest.fn(async () => false),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

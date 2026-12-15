@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
@@ -18,17 +21,6 @@ import { useDietUndoFocus } from '../useDietUndoFocus';
  * subscription it keeps its first `isFocused()` answer and moves VoiceOver under the
  * detail on a second deletion or when the bar expires there. Synthetic meals only.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let focus: jest.SpyInstance;

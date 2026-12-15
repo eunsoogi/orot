@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import {
   act,
   fireEvent,
@@ -24,19 +26,12 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
  * title, and Back returns to meal B. Like the native stack, screens below the top stay
  * mounted and hidden. Real save path and migrations; synthetic ids and hashes only.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
   askForAnotherShot: jest.fn(async () => false),
   explainCameraDenied: jest.fn(async () => false),
   confirmMealDeletion: jest.fn(async () => true),
   askToRetrySave: jest.fn(async () => false),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
