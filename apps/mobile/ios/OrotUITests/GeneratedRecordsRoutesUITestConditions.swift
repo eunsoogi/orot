@@ -62,7 +62,7 @@ enum GeneratedRecordsRoutesUITestConditions {
         }
         // Overview is the single Conversation home (#2752); the standalone conversation tab no longer exists.
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists, app.debugDescription)
+        NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
     }
 

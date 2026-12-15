@@ -108,7 +108,7 @@ extension RootNavigationUITests {
         ]
         app.launch()
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         tap(app, "ai-feature-select-provider")
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
         try verifyProviderSelectionLayout(app)
@@ -126,7 +126,7 @@ extension RootNavigationUITests {
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation").control.isSelected)
+        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
     }
 
     /// Keeps both provider groups and the disabled action inside the native content region.

@@ -239,9 +239,9 @@ export function SettingsDailyReportMemorySection({
       onValueChange={change}
       onRecover={retryable ? scope.current?.refresh : undefined}
       status={
-        state.kind === 'loading' && !ownership
-          ? undefined
-          : dailyMemorySettingsStatus(state)
+        ownership
+          ? dailyMemorySettingsStatus(state)
+          : t('settings.automaticMemory.unavailable')
       }
       unverified={state.kind === 'unverified-disable'}
       error={error}
