@@ -133,6 +133,7 @@ export async function selectCurrentDailyReportFacts(
         generationCutoff: calendar.context.generationCutoff,
       },
       includesSystemCalendar: !!external?.facts.length,
+      includesMeals: input.conversationSupplement?.includesMeals,
       signal: request.signal,
       timeoutMs: input.timeoutMs ?? null,
       deadlineContext: input.deadlineContext,
@@ -150,7 +151,10 @@ export async function selectCurrentDailyReportFacts(
         prepared,
         refresh,
         proven,
-        currentOwner: () => currentOwner() && sourceCurrent?.() !== false,
+        currentOwner: () =>
+          currentOwner() &&
+          sourceCurrent?.() !== false &&
+          input.conversationSupplement?.current() !== false,
       };
     // This exact result is emitted only before invokeProductionRequest. All
     // provider/stream failures return directly, without an automatic second send.

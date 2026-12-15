@@ -4,6 +4,8 @@ import { observeInitialDailyReportSnapshot } from './dailyReportDataDiagnostics'
 import { stableJson } from './evidenceUtils';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
 import { generateDailyReportWithCalendar } from './dailyReportGenerationRun';
+import type { DailyReportSupplement } from './dailyReportSupplement';
+import { runDailyReportWithSupplement } from './dailyReportSupplementRun';
 import type {
   DailyReportRunInput,
   DailyReportServiceRequest,
@@ -90,14 +92,33 @@ export async function generateDailyReport(
         /* Missing permission or incomplete native coverage is not proof of no schedules. */
       }
     }
-    return await generateDailyReportWithCalendar(
-      { ...input, dispatchAuthority },
-      request,
-      calendar,
-      external,
-      selection,
-      readInitial,
-    );
+    // One resolution serves the image step and the report it feeds.
+    let chosen: ReturnType<typeof selection> | undefined;
+    const selectOnce = () => (chosen ??= selection());
+    const run = (conversationSupplement?: DailyReportSupplement) =>
+      generateDailyReportWithCalendar(
+        {
+          ...input,
+          dispatchAuthority,
+          ...(conversationSupplement ? { conversationSupplement } : {}),
+        },
+        request,
+        calendar,
+        external,
+        selectOnce,
+        readInitial,
+      );
+    // An explicit source scope never widens to images or meals.
+    if (request.scope.sourceIds || request.signal.aborted) return await run();
+    const selected = await selectOnce();
+    if (selected.status !== 'ready') return await run();
+    return await runDailyReportWithSupplement({
+      selected,
+      day: calendar.context,
+      includesSystemCalendar: !!external?.facts.length,
+      signal: request.signal,
+      run,
+    });
   } finally {
     dispatchAuthority.dispose();
     external?.snapshot.dispose();

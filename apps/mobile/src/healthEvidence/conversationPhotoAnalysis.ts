@@ -28,11 +28,14 @@ type PhotoAnalysis<T> = {
   /** A reviewed feature may narrow the period by owned attachment identity.
    * The model never supplies a path, opens a file or chooses a destination. */
   readonly includes: (reply: string, date: string) => boolean;
-  /** Do not publish in generate. Only bounded, untrusted visual evidence is
-   * available here. The caller authorizes its own remaining text inputs. */
+  /** Only bounded, untrusted visual evidence, its app-side sources and the
+   * local omission line are available here. The caller authorizes its own
+   * remaining text inputs and gates any save on the live image lease. */
   readonly generate: (
     observations: readonly PhotoObservation[],
     signal: AbortSignal,
+    presentation: PhotoPresentation,
+    current: () => boolean,
   ) => Promise<T>;
   /** Synchronous handoff to the feature's publication owner after reproof. */
   readonly publish: (result: T, presentation: PhotoPresentation) => boolean;
@@ -143,7 +146,13 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     }
     const presentation = await collected.presentation(target);
     if (!(await verify())?.current() || !active()) return false;
-    const value = await generate(collected.observations, controller.signal);
+    const live = () => current() && active();
+    const value = await generate(
+      collected.observations,
+      controller.signal,
+      presentation,
+      live,
+    );
     if (!(await verify())?.current() || !active()) return false;
     return publish(value, presentation);
   } finally {

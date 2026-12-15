@@ -49,6 +49,7 @@ test.each(['daily_report', 'visit_questions', 'possibilities'] as const)(
             replyId: photoId('1'),
             position,
             label: '대화 사진 · 첨부일 2026-12-07',
+            submittedAt: period.fromInclusive,
           })),
         },
       );

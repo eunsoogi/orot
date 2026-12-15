@@ -44,6 +44,7 @@ export async function selectDailyReportFacts(input: {
   allowAnalysis?: boolean;
   reportContext?: ReportModelContext;
   includesSystemCalendar?: boolean;
+  includesMeals?: boolean;
   signal: AbortSignal;
   timeoutMs: number | null;
   deadlineContext: DailyReportDeadlineContext;
@@ -106,7 +107,7 @@ export async function selectDailyReportFacts(input: {
   const outbound = dailyReportConsentRequest(
     input.selected,
     input.runId,
-    input.includesSystemCalendar === true,
+    input,
     request,
     controller.signal,
   );

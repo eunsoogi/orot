@@ -192,6 +192,7 @@ test.each(['local', 'remote'])(
         {
           id: 'recorded',
           label: expect.stringMatching(/식단 기록.*2026.*점심/),
+          occurredAt: expect.any(String),
         },
       ]);
       expect(result?.exclusion).toMatch(/1건.*2026.*저녁.*인터넷 연결 안 됨/);

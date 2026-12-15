@@ -60,6 +60,7 @@ export type PhotoSource = Readonly<{
   replyId: string;
   position: number;
   label: string;
+  submittedAt: string;
 }>;
 export type PhotoPresentation = {
   readonly sources: readonly PhotoSource[];
@@ -117,6 +118,7 @@ export function collectConversationImages(budget: PhotoBudget) {
             replyId: group.direct.reply,
             position: i + 1,
             label: t('evidenceSource.conversationImage', { date: group.date }),
+            submittedAt: group.submittedAt,
           });
         }
       }

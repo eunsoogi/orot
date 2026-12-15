@@ -1,0 +1,142 @@
+import {
+  decoded,
+  firstJPEG,
+  openPhotoAnalysis,
+  period,
+  photoId,
+  secondJPEG,
+} from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
+import type { DailyReportSupplement } from '../dailyReportSupplement';
+import {
+  dailyReportPhotoBudget,
+  runDailyReportWithSupplement,
+} from '../dailyReportSupplementRun';
+
+const day = {
+  identity: { timeZone: period.timeZone },
+  interval: {
+    fromInclusive: period.fromInclusive,
+    toExclusive: period.toExclusive,
+  },
+  generationCutoff: period.toExclusive,
+  effectiveCutoff: period.toExclusive,
+};
+type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
+
+async function daily(f: Fixture) {
+  const run = jest.fn(async (value?: DailyReportSupplement) => value);
+  const supplement = await runDailyReportWithSupplement({
+    selected: f.selected,
+    day,
+    includesSystemCalendar: false,
+    signal: f.photo.controller.signal,
+    run,
+  });
+  expect(run).toHaveBeenCalledTimes(1);
+  return supplement;
+}
+const sentImages = (f: Fixture) =>
+  f.photo.startPhotoResponse.mock.calls.map(([, , { directPhoto }]) =>
+    'jpegBase64s' in directPhoto ? directPhoto.jpegBase64s.map(decoded) : [],
+  );
+
+test.each([
+  [firstJPEG, '손등의 붉은 부위'],
+  [secondJPEG, '팔의 푸른 자국'],
+])(
+  'a new daily report gets the sent JPEG bytes and an image-dependent, dated fact without a prompt',
+  async (jpeg, observation) => {
+    const f = await openPhotoAnalysis();
+    try {
+      await f.approve();
+      await f.add('1', [jpeg]);
+      const supplement = await daily(f);
+      expect(sentImages(f)).toEqual([[decoded(jpeg)]]);
+      expect(supplement?.facts).toEqual([
+        {
+          text: `대화 사진 · 첨부일 2026-12-07: ${observation}`,
+          modelText: expect.stringContaining(observation),
+          sourceReferences: [
+            { source: 'conversation_image', recordId: `${photoId('1')}#1` },
+          ],
+        },
+      ]);
+      expect(supplement?.facts[0]?.modelText).toMatch(/검사일이 아님.*진단/);
+      expect(supplement?.records[0]).toEqual({
+        source: 'conversation_image',
+        recordId: `${photoId('1')}#1`,
+        revision: 'sent-jpeg-v1',
+        occurrence: { startInclusive: period.fromInclusive },
+        ingestedAt: period.fromInclusive,
+      });
+      expect(supplement?.notices).toEqual([]);
+      expect(supplement?.includesMeals).toBe(false);
+      expect(JSON.stringify(supplement)).not.toContain(jpeg.slice(0, 40));
+      expect(f.photo.input.confirm).not.toHaveBeenCalled();
+      expect(f.photo.ordinaryStart).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test.each(['text', 'direct', 'meal'] as const)(
+  'without an image permission (%s) the report continues with a local notice and zero image dispatch',
+  async mode => {
+    const f = await openPhotoAnalysis();
+    try {
+      await f.approve(mode);
+      await f.add('1', [firstJPEG]);
+      const supplement = await daily(f);
+      expect(f.read).not.toHaveBeenCalled();
+      expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
+      expect(supplement?.facts).toEqual([]);
+      expect(supplement?.notices.map(n => n.text)).toEqual([
+        expect.stringMatching(/^사진 1장.*권한이 없음/),
+      ]);
+      expect(supplement?.notices[0]?.sourceReferences[0]?.source).toBe(
+        'daily_notice',
+      );
+      expect(f.photo.input.confirm).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('a missing file and the image budget only omit their own photos', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    const many = Array.from(
+      { length: dailyReportPhotoBudget.images + 1 },
+      () => firstJPEG,
+    );
+    await f.add('1', many);
+    await f.add('2', undefined, 2);
+    const supplement = await daily(f);
+    expect(sentImages(f)).toEqual([
+      many.slice(0, dailyReportPhotoBudget.images).map(decoded),
+    ]);
+    expect(supplement?.facts).toHaveLength(dailyReportPhotoBudget.images);
+    expect(supplement?.notices).toHaveLength(1);
+    expect(supplement?.notices[0]?.text).toMatch(/^사진 3장/);
+    expect(f.photo.input.confirm).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+});
+
+test('nothing in the day sends no image and adds no supplement', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    await f.add('1', [firstJPEG], 1, period.toExclusive);
+    await f.add('2', [firstJPEG]);
+    await f.remove('2');
+    expect(await daily(f)).toBeUndefined();
+    expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+});

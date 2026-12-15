@@ -130,8 +130,12 @@ export async function openPhotoAnalysis(
       isCurrent: () => true,
     });
   const generate = jest.fn(
-    async (observations: readonly PhotoObservation[], _signal: AbortSignal) =>
-      observations.map(i => i.visualObservation).join(', ') || '나머지 자료',
+    async (
+      observations: readonly PhotoObservation[],
+      _signal: AbortSignal,
+      _presentation?: PhotoPresentation,
+      _current?: () => boolean,
+    ) => observations.map(i => i.visualObservation).join(', ') || '나머지 자료',
   );
   const publish = jest.fn(
     (_value: string, _presentation: PhotoPresentation) => true,

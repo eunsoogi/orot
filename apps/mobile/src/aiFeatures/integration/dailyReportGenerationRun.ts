@@ -13,7 +13,8 @@ import { providerDiagnostic } from '../../providers/diagnostics';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import { dailyReportFacts } from './dailyReportFacts';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
-import { fingerprint, stableJson } from './evidenceUtils';
+import { settleCalendarAfterSave as settle } from './dailyReportCalendarSettle';
+import * as supplement from './dailyReportSupplement';
 import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
@@ -102,7 +103,9 @@ export async function generateDailyReportWithCalendar(
   const day = calendar.context;
   if (gate) {
     const resumed = await gate(request, selected, snapshot, day, runId);
-    if (!resumed) return fail('cancelled');
+    // Image observations belong to the model they were sent to.
+    if (!resumed || (resumed !== true && input.conversationSupplement))
+      return fail('cancelled');
     if (resumed !== true) selected = resumed;
   }
   const currentSelection = await openingFor(
@@ -167,12 +170,11 @@ export async function generateDailyReportWithCalendar(
     {
       ...sourceSnapshot,
       mutationGeneration: proven.sourceSnapshot.mutationGeneration,
-      revision: external
-        ? fingerprint({
-            local: proven.sourceSnapshot.revision,
-            systemCalendar: external.binding,
-          })
-        : proven.sourceSnapshot.revision,
+      revision: supplement.dailyReportRevision(
+        proven.sourceSnapshot.revision,
+        external,
+        input.conversationSupplement,
+      ),
     },
     context.provider,
     external?.binding,
@@ -182,15 +184,18 @@ export async function generateDailyReportWithCalendar(
     identity: context.identity,
     generatedAt: input.now(),
     observations: reportObservations(facts, required, selection.indexes),
-    supportedContext: dailyReportAnalysis(
-      snapshot.values,
-      snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
-      selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
-      baselineFacts,
-      external?.facts ?? [],
-      reportModelClaims(selection.analysis, facts),
-      sleepFacts,
-      calendar.context,
+    supportedContext: supplement.withDailyReportSupplement(
+      dailyReportAnalysis(
+        snapshot.values,
+        snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
+        selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
+        baselineFacts,
+        external?.facts ?? [],
+        reportModelClaims(selection.analysis, facts),
+        sleepFacts,
+        calendar.context,
+      ),
+      input.conversationSupplement,
     ),
     coverage: context.sourceSnapshot.coverage,
     focusedPresentation: true as const,
@@ -232,17 +237,8 @@ export async function generateDailyReportWithCalendar(
   );
   if (saved.status === 'failed') return fail(saved.code);
   if (!saved.publicationCurrent()) return fail('cancelled');
-  if (external && !(await external.snapshot.revalidate(signal))) {
-    if (!saved.publicationCurrent()) return fail('cancelled');
-    const reread = await input.storage.lookup(saved.context.identity, signal);
-    if (!saved.publicationCurrent()) return fail('cancelled');
-    if (
-      reread.status !== 'saved' ||
-      reread.runId !== runId ||
-      stableJson(reread.context) !== stableJson(saved.context)
-    )
-      return fail('source_unconfirmed_after_dispatch'); // Route rechecks it.
-  }
+  const settled = await settle(external, saved, input, runId, signal);
+  if (settled) return fail(settled);
   if (!saved.publicationCurrent()) return fail('cancelled');
   providerDiagnostic('daily_report', 'persistence', 'completed');
   providerDiagnostic('daily_report', 'workflow', 'result');

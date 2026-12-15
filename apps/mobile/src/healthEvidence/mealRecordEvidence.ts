@@ -22,7 +22,11 @@ type MealFact = {
 type MealScope = NonNullable<OutboundProcessingRequest['consentScope']>;
 type MealEvidence = {
   readonly modelFacts: readonly MealFact[];
-  readonly sources: readonly { readonly id: string; readonly label: string }[];
+  readonly sources: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly occurredAt: string;
+  }[];
   readonly omittedCount: number;
   readonly exclusion?: string;
   readonly consentScope?: MealScope;
@@ -103,7 +107,7 @@ export async function prepareMealRecordReader(input: {
     const { records, omittedCount } = await readMealPeriod(tx, period);
     if (!isCurrent()) return undefined;
     const modelFacts: MealFact[] = [];
-    const sources: { id: string; label: string }[] = [];
+    const sources: { id: string; label: string; occurredAt: string }[] = [];
     for (const meal of records) {
       // A manual correction survives a failed or interrupted recognition retry.
       if (!meal.menuNames.length) continue;
@@ -113,6 +117,7 @@ export async function prepareMealRecordReader(input: {
       sources.push({
         id: meal.id,
         label: t('evidenceSource.meal', { time, slot }),
+        occurredAt: meal.occurredAt,
       });
     }
     return {

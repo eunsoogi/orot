@@ -1,0 +1,106 @@
+import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
+import { productionSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
+import { runWithConversationPhotos } from '../../healthEvidence/conversationPhotoAnalysis';
+import type { PhotoPresentation } from '../../healthEvidence/conversationImageObservations';
+import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
+import { dailyReportBaseScope } from './dailyReportConsentRequest';
+import {
+  dailyReportSupplement,
+  type DailyReportSupplement,
+} from './dailyReportSupplement';
+
+/** Images and characters for photo observations inside the #3804 budget. */
+export const dailyReportPhotoBudget = { images: 6, characters: 480 };
+/** Recorded meals of one local day. Later ones use the omission line. */
+export const dailyReportMealLimit = 12;
+
+type Day = Readonly<{
+  identity: { timeZone: string };
+  interval: { fromInclusive: string; toExclusive: string };
+  generationCutoff: string;
+  effectiveCutoff: string;
+}>;
+
+async function readDailyMeals(
+  selected: PhotoSelection,
+  calendar: boolean,
+  period: { fromInclusive: string; toExclusive: string },
+  signal: AbortSignal,
+) {
+  try {
+    const reader = await prepareMealRecordReader({
+      selected,
+      scope: dailyReportBaseScope(calendar),
+      services: productionSettingsConsentReadServices,
+      signal,
+    });
+    if (!reader || signal.aborted) return undefined;
+    const { openLocalAgentMemoryDatabase } =
+      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+    const database = await openLocalAgentMemoryDatabase();
+    if (signal.aborted) return undefined;
+    return await reader(database, { ...period, limit: dailyReportMealLimit });
+  } catch {
+    // Optional meal text never blocks the report. Nothing is guessed.
+    return undefined;
+  }
+}
+
+/**
+ * Run a new daily report with the day's eligible Conversation images and
+ * recorded meals. No extra consent prompt is shown. When images cannot be
+ * used, the report continues with its other inputs and the app explains
+ * the omission locally. The report's own save is gated on the live lease.
+ */
+export async function runDailyReportWithSupplement<T>(input: {
+  selected: PhotoSelection;
+  day: Day;
+  includesSystemCalendar: boolean;
+  signal: AbortSignal;
+  run: (supplement: DailyReportSupplement | undefined) => Promise<T>;
+}): Promise<T> {
+  const { selected, day, signal, run } = input;
+  const period = {
+    fromInclusive: day.interval.fromInclusive,
+    toExclusive: day.effectiveCutoff,
+  };
+  if (Date.parse(period.fromInclusive) >= Date.parse(period.toExclusive))
+    return run(undefined);
+  const meals = await readDailyMeals(
+    selected,
+    input.includesSystemCalendar,
+    period,
+    signal,
+  );
+  const build = (
+    presentation: PhotoPresentation,
+    observations: Parameters<typeof dailyReportSupplement>[0]['observations'],
+    live: () => boolean,
+  ) =>
+    dailyReportSupplement({
+      observations,
+      presentation,
+      meals,
+      day,
+      current: () => live() && (meals?.isCurrent?.() ?? true),
+    });
+  let outcome: { value: T } | undefined;
+  await runWithConversationPhotos<T>({
+    target: { kind: 'daily_report', mode: 'new' },
+    period: { ...period, timeZone: day.identity.timeZone },
+    budget: dailyReportPhotoBudget,
+    selected,
+    signal,
+    isCurrent: () => !signal.aborted,
+    includes: () => true,
+    generate: async (observations, _signal, presentation, live) => {
+      const value = await run(build(presentation, observations, live));
+      outcome = { value };
+      return value;
+    },
+    publish: () => true,
+  });
+  if (outcome) return outcome.value;
+  // The image step retired before generation: continue without images.
+  return run(build({ sources: [] }, [], () => !signal.aborted));
+}

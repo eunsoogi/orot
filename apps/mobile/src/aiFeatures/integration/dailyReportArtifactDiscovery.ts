@@ -127,10 +127,14 @@ export async function readDailyReportArtifact(input: {
             ...claims.map(claim => claim.text),
             ...saved.report.followUpQuestions,
           ].join('\n'),
+          // Images, meals and notices have no local history row to cite.
           supportingEvidence: claims.flatMap(claim =>
-            claim.sourceReferences.map(ref =>
-              bySource.get(stableJson([ref.source, ref.recordId]))!,
-            ),
+            claim.sourceReferences.flatMap(ref => {
+              const found = bySource.get(
+                stableJson([ref.source, ref.recordId]),
+              );
+              return found ? [found] : [];
+            }),
           ),
           contraryEvidence: [] as EvidenceReference[],
           uncertainty: `${compareTimestamps(saved.context.effectiveCutoff, saved.context.interval.toExclusive) < 0 ? 'Partial day. ' : ''}Report cutoff: ${saved.context.effectiveCutoff}. Coverage: ${JSON.stringify(saved.report.coverage)}`,
