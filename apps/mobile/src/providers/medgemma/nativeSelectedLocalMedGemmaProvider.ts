@@ -95,7 +95,8 @@ export function createNativeSelectedLocalMedGemmaProvider(
     },
     async generate(request, options) {
       const prepared = prepareNativeMedGemmaTextRequest(request);
-      const toolRequest = !prepared && toolCalling ? toolWire.prepare(request) : undefined;
+      const toolRequest =
+        !prepared && toolCalling ? toolWire.prepare(request) : undefined;
       const input = prepared?.legacyText ?? prepared?.json ?? toolRequest?.json;
       if (!input || options?.midTurnSteering)
         return providerFailure({

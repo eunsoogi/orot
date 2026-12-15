@@ -81,7 +81,9 @@ test('accepts only a complete fresh batch of matched IDs and replays the origina
       { role: 'tool', toolCallId: second!.id, result: { sample: 2 } },
     ],
   };
-  expect(wire.prepare({ messages: reply.messages.slice(0, -1) })).toBeUndefined();
+  expect(
+    wire.prepare({ messages: reply.messages.slice(0, -1) }),
+  ).toBeUndefined();
   expect(
     wire.prepare({
       messages: [
@@ -103,8 +105,18 @@ test('accepts only a complete fresh batch of matched IDs and replays the origina
     {
       role: 'tool',
       content: [
-        { type: 'tool_response', name: tool.name, id: first!.id, response: { sample: 1 } },
-        { type: 'tool_response', name: tool.name, id: second!.id, response: { sample: 2 } },
+        {
+          type: 'tool_response',
+          name: tool.name,
+          id: first!.id,
+          response: { sample: 1 },
+        },
+        {
+          type: 'tool_response',
+          name: tool.name,
+          id: second!.id,
+          response: { sample: 2 },
+        },
       ],
     },
   ]);
@@ -117,11 +129,19 @@ test('refuses unknown tool names and withholds complete text on a required looku
   const wire = createNativeMedGemmaToolWire();
   const outgoing = wire.prepare(request)!;
   expect(
-    wire.receive({ status: 'complete', text: 'Not publishable' }, 'mock-1', outgoing),
+    wire.receive(
+      { status: 'complete', text: 'Not publishable' },
+      'mock-1',
+      outgoing,
+    ),
   ).toBe('required_tool_missing');
   expect(
     wire.receive(
-      { status: 'tool_calls', text: '', toolCalls: [{ name: 'unoffered', arguments: {} }] },
+      {
+        status: 'tool_calls',
+        text: '',
+        toolCalls: [{ name: 'unoffered', arguments: {} }],
+      },
       'mock-2',
       outgoing,
     ),

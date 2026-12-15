@@ -35,7 +35,10 @@ export function jsonObject(value: unknown): value is JsonObject {
 export type TextPart = { type: 'text'; text: string };
 
 export function textParts(
-  input: Exclude<LanguageModelRequest['messages'][number], { role: 'tool' }>['content'],
+  input: Exclude<
+    LanguageModelRequest['messages'][number],
+    { role: 'tool' }
+  >['content'],
 ) {
   const parts =
     typeof input === 'string'
@@ -81,4 +84,3 @@ export function nativeDeclarations(tools: LanguageModelRequest['tools']) {
   }
   return declarations;
 }
-

@@ -90,8 +90,12 @@ export function createNativeMedGemmaToolWire() {
       if (active.size || fresh.length) return;
       results = undefined;
       const content = textParts(message.content);
-      const calls = message.role === 'assistant' ? message.toolCalls : undefined;
-      if (!content || (!content.some(part => part.text.trim()) && !calls?.length))
+      const calls =
+        message.role === 'assistant' ? message.toolCalls : undefined;
+      if (
+        !content ||
+        (!content.some(part => part.text.trim()) && !calls?.length)
+      )
         return;
       if (!calls?.length) {
         messages.push({ role: message.role, content });
@@ -139,7 +143,9 @@ export function createNativeMedGemmaToolWire() {
           ? [{ role: 'system', content: system }, ...messages]
           : messages,
         ...(declarations.size ? { tools: [...declarations.values()] } : {}),
-        ...(requestedLimit !== undefined ? { maxOutputTokens: requestedLimit } : {}),
+        ...(requestedLimit !== undefined
+          ? { maxOutputTokens: requestedLimit }
+          : {}),
         ...(required ? { requireTool: true } : {}),
       }),
       claim() {

@@ -149,9 +149,10 @@ export async function resolveSavedMedGemma(
     subscribe: (listener: () => void) =>
       providerSelectionStore.subscribeChanges(listener),
   };
-  const ordinaryTools = owner && !display && owner.current()
-    ? await nativeOrdinaryToolCallsAvailable()
-    : false;
+  const ordinaryTools =
+    owner && !display && owner.current()
+      ? await nativeOrdinaryToolCallsAvailable()
+      : false;
   const ready = resolveLocalMedGemmaSelection(
     selection,
     owner || undefined,
