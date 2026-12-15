@@ -15,7 +15,7 @@ let platformPortsBound = false;
 /**
  * The one adapter lookup behind feature photo flows. Every shipped image route is
  * found by provider instance, never by vendor or model name:
- * - ChatGPT Plan and API-key (Claude, Gemini) ports through `directPhotoPort`;
+ * - ChatGPT Plan and registered API-key vendor ports through `directPhotoPort`;
  * - Apple on-device and Private Cloud Compute ports bound in `apple/imageInput`.
  * A provider without a port has no app image integration and is never offered one.
  */

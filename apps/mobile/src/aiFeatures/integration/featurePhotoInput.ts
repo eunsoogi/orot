@@ -10,8 +10,8 @@ import type { SelectedAiResolution } from './provider';
 
 /**
  * Resolves photo input for app features (meal menu lookup) on the exact selected
- * provider, model, OS and transport. Remote account ports (ChatGPT Plan, Claude API,
- * Gemini API) keep the established conversation eligibility unchanged. Platform
+ * provider, model, OS and transport. Remote account ports (ChatGPT Plan and registered
+ * API-key vendors) keep the established conversation eligibility unchanged. Platform
  * ports (Apple on-device, Apple Private Cloud Compute) are asked at runtime whether
  * the exact SDK model on this OS advertises vision:
  * - `unsupported` means the model cannot see photos;
