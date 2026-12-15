@@ -1,5 +1,5 @@
 import '../testSupport/remoteConversationKeychain';
-import { estimatedTextTokens } from '@orot/agent-runtime';
+import { estimatedMessagesTokens } from '@orot/agent-runtime';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import {
   withPromptSessionConnections,
@@ -34,8 +34,10 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
           const cost = turns.reduce(
             (total, t) =>
               total +
-              estimatedTextTokens(t.question) +
-              estimatedTextTokens(t.answer),
+              estimatedMessagesTokens([
+                { role: 'user', content: t.question },
+                { role: 'assistant', content: t.answer },
+              ]),
             0,
           );
           await connectTextVendor(vendor, 2 * (cost - difference));

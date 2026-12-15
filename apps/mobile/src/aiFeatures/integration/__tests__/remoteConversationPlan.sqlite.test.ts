@@ -1,6 +1,7 @@
 import '../testSupport/remoteConversationKeychain';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import {
+  estimatedMessagesTokens,
   estimatedTextTokens,
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
@@ -39,9 +40,15 @@ test.each([49999, 50000, 50001])(
       const existing = turns.reduce(
         (sum, turn) =>
           sum +
-          estimatedTextTokens(turn.question) +
-          estimatedTextTokens(turn.answer),
-        estimatedTextTokens(question),
+          estimatedMessagesTokens([
+            { role: 'user', content: turn.question },
+            { role: 'assistant', content: turn.answer },
+          ]),
+        // The new turn's question and per-message cost; its answer adds text only.
+        estimatedMessagesTokens([
+          { role: 'user', content: question },
+          { role: 'assistant', content: '' },
+        ]),
       );
       const padding = cost - existing;
       const answer =

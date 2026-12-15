@@ -1,5 +1,5 @@
 import '../testSupport/remoteConversationKeychain';
-import { estimatedTextTokens } from '@orot/agent-runtime';
+import { estimatedMessagesTokens } from '@orot/agent-runtime';
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { loadApiKeyCatalogOptions } from '../../../providers/apiKey/apiKeySelectionOptions';
@@ -136,10 +136,11 @@ test('Plan always uses its own fallback, and only history counts toward the exac
       answer,
     },
   ];
-  const cost = [summary, question, answer].reduce(
-    (sum, item) => sum + estimatedTextTokens(item),
-    0,
-  );
+  const cost = estimatedMessagesTokens([
+    { role: 'user', content: summary },
+    { role: 'user', content: question },
+    { role: 'assistant', content: answer },
+  ]);
   expect(fits({ summary, turns }, cost)).toBe(true);
   expect(fits({ summary, turns }, cost - 1)).toBe(false);
   expect(fits({ turns }, cost - 1)).toBe(true);

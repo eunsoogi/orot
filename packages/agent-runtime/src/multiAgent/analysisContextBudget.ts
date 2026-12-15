@@ -43,6 +43,13 @@ function messageTokens(message: LanguageModelMessage): number {
   return content + (message.role === 'assistant' ? estimatedJsonTokens(message.toolCalls) : 0);
 }
 
+/** Shared per-message estimate: body text, any structured parts, and a fixed
+ * per-message reserve. Applies no window, envelope, or output reserve, so a
+ * caller can charge only the messages it owns, such as conversation history. */
+export function estimatedMessagesTokens(messages: readonly LanguageModelMessage[]): number {
+  return messages.reduce((total, message) => total + MESSAGE_RESERVE + messageTokens(message), 0);
+}
+
 /** Charge the whole current request again, including assistant calls and tool
  * results in continuation history. Never trim evidence, tools, or schema here. */
 export function fitsAnalysisContext(
@@ -56,10 +63,7 @@ export function fitsAnalysisContext(
   if (!Number.isSafeInteger(selectedWindowTokens) || selectedWindowTokens <= 0) return false;
   const window = Math.min(ANALYSIS_CONTEXT_TOKENS, contextWindowTokens, selectedWindowTokens);
   const reserve = Math.max(ANALYSIS_RESPONSE_RESERVE, configured);
-  const messages = request.messages.reduce(
-    (total, message) => total + MESSAGE_RESERVE + messageTokens(message),
-    0,
-  );
+  const messages = estimatedMessagesTokens(request.messages);
   const contract = { ...request };
   Reflect.deleteProperty(contract, 'messages');
   return messages + estimatedJsonTokens(contract) + ENVELOPE_RESERVE + reserve <= window;

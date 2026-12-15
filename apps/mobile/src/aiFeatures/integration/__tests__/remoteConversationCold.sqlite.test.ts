@@ -35,7 +35,7 @@ test.each([
   'cold continuation restores only its original remote input (%s)',
   async mode => {
     const full = mode === 'verbatim';
-    await connectTextVendor(vendor, full ? 32768 : 400);
+    await connectTextVendor(vendor, full ? 32768 : 640);
     await withPromptSessionConnections(
       async (_, target, db) => {
         await target.storage.startRequest({

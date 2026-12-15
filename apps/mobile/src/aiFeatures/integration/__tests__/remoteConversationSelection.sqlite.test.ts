@@ -16,7 +16,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
     test.each(['same selection', 'switch back', 'joint replacement', 'clear'])(
       'reopens after %s without an intervening model request',
       async mode => {
-        const store = await connectTextVendor(vendor, 400);
+        const store = await connectTextVendor(vendor, 640);
         const changed = mode !== 'same selection';
         const saved = (await store.load())!;
         const other = { ...saved, modelId: 'synthetic-b' };
@@ -29,7 +29,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
             expect((await first.send()).status).toBe('answer');
             expect(first.requests).toHaveLength(2);
             if (mode === 'switch back')
-              await chooseApiModel(vendor, 400, other.modelId);
+              await chooseApiModel(vendor, 640, other.modelId);
             if (mode === 'clear') await store.clear();
             if (mode === 'joint replacement') {
               const witness = await store.replaceOwned(
@@ -45,7 +45,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
                 )?.(),
               ).toBe(true);
             }
-            await chooseApiModel(vendor, 400);
+            await chooseApiModel(vendor, 640);
             expect(
               await new KeychainProviderSelectionStore().load(),
             ).toStrictEqual(saved);

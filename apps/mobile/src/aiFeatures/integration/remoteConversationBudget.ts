@@ -1,5 +1,5 @@
 import {
-  estimatedTextTokens,
+  estimatedMessagesTokens,
   type ConversationPromptContext,
 } from '@orot/agent-runtime';
 import { declaredContextWindow } from '../../providers/selection/contextWindow';
@@ -22,15 +22,21 @@ export function remoteConversationHistoryBudget(
     : Math.min(Math.floor(contextWindowTokens / 2), MAX_REMOTE_HISTORY_TOKENS);
 }
 
-/** Count each redacted piece of dialogue once. Local identifiers, the new
+/** Charge each redacted piece of dialogue once as a message through the shared
+ * estimator (text plus its per-message cost). Local identifiers, the new
  * request, instruction text, tools, evidence and JSON framing are not history. */
 export function fitsRemoteConversationHistory(
   { summary, turns }: ConversationPromptContext,
   limit: number,
 ) {
-  let tokens = summary ? estimatedTextTokens(summary) : 0;
+  let tokens = summary
+    ? estimatedMessagesTokens([{ role: 'user', content: summary }])
+    : 0;
   for (const { question, answer } of turns) {
-    tokens += estimatedTextTokens(question) + estimatedTextTokens(answer);
+    tokens += estimatedMessagesTokens([
+      { role: 'user', content: question },
+      { role: 'assistant', content: answer },
+    ]);
     if (tokens > limit) return false;
   }
   return tokens <= limit;
