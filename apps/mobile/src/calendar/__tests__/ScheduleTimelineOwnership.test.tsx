@@ -1,38 +1,11 @@
+import { phases } from '../testSupport/schedulePhases';
 import { act, render, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
 import {
   date,
   deferred,
   fixture,
   syntheticOwner,
 } from '../scheduleTimelineWindowTestFixture';
-
-const previousPhase = AppState.currentState;
-beforeEach(() => {
-  AppState.currentState = 'active';
-});
-afterEach(() => {
-  AppState.currentState = previousPhase;
-  jest.restoreAllMocks();
-});
-
-function phases() {
-  const listeners = new Set<(state: AppStateStatus) => void>();
-  jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((kind, listener) => {
-      if (kind === 'change') listeners.add(listener);
-      return {
-        remove: () => {
-          listeners.delete(listener);
-        },
-      };
-    });
-  return (phase: AppStateStatus) => {
-    AppState.currentState = phase;
-    for (const notify of [...listeners]) notify(phase);
-  };
-}
 
 async function started(f: ReturnType<typeof fixture>) {
   await act(f.owner.start);
