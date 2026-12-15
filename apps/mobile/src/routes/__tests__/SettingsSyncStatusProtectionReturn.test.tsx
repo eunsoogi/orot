@@ -5,7 +5,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { HealthKitAutoSyncFeature } from '../../healthkit/autoSyncCheckpoint';
@@ -13,6 +14,11 @@ import type { HealthKitAutoSyncFeature } from '../../healthkit/autoSyncCheckpoin
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+const calendarSync = {
+  ...emptyCalendarAutoSyncState,
+  refresh: jest.fn(async () => {}),
+  requestAccess: jest.fn(async () => 'fullAccess' as const),
+};
 let mockBridgeAvailable = true;
 const mockNative = {
   isForeground: () => AppState.currentState === 'active',
@@ -28,12 +34,16 @@ jest.mock('../../storage/nativeProtectedData', () => ({
 }));
 
 test('ordinary return retains the checkpoint; only native lock and positive reproof replace it', async () => {
-  let phase!: (state: typeof AppState.currentState) => void;
+  const phases = new Set<(state: AppStateStatus) => void>();
   const events = jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_event, handler) => {
-      phase = handler;
-      return { remove: jest.fn() };
+      phases.add(handler);
+      return {
+        remove: () => {
+          phases.delete(handler);
+        },
+      };
     });
   const original = AppState.currentState;
   AppState.currentState = 'active';
@@ -56,14 +66,14 @@ test('ordinary return retains the checkpoint; only native lock and positive repr
   }));
   const view = await render(
     <SettingsSyncStatusRoute
-      calendarSync={emptyCalendarAutoSyncState}
+      calendarSync={calendarSync}
       loadSelection={loadSelection}
       loadStatus={loadStatus}
     />,
   );
-  const setPhase = (next: typeof AppState.currentState) => {
+  const setPhase = (next: AppStateStatus) => {
     AppState.currentState = next;
-    phase(next);
+    phases.forEach(handler => handler(next));
   };
   try {
     const first = await screen.findByTestId('settings-sync-selected-features');
@@ -113,12 +123,15 @@ test('missing iOS bridge cannot open either Sync checkpoint reader', async () =>
   try {
     await render(
       <SettingsSyncStatusRoute
-        calendarSync={emptyCalendarAutoSyncState}
+        calendarSync={calendarSync}
         loadSelection={loadSelection}
         loadStatus={loadStatus}
       />,
     );
     expect(screen.getByTestId('settings-sync-status-protection')).toBeVisible();
+    expect(useNavigationLeaveStateRegistration).toHaveBeenLastCalledWith(
+      expect.objectContaining({ canLeave: true, hasOngoingOperation: false }),
+    );
     expect(loadSelection).not.toHaveBeenCalled();
     expect(loadStatus).not.toHaveBeenCalled();
   } finally {
@@ -159,7 +172,7 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
   }));
   const view = await render(
     <SettingsSyncStatusRoute
-      calendarSync={emptyCalendarAutoSyncState}
+      calendarSync={calendarSync}
       ownership={ownership}
       loadSelection={loadSelection}
       loadStatus={loadStatus}

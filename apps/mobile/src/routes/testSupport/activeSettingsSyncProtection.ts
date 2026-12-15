@@ -13,8 +13,7 @@ beforeEach(() => {
       addListener: jest.fn(),
       removeListeners: jest.fn(),
     };
-  if (!previousPhase || previousPhase === 'unknown')
-    AppState.currentState = 'active';
+  AppState.currentState = 'active';
 });
 
 afterEach(() => {

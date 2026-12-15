@@ -125,6 +125,7 @@ test('Sync Status retains its explicit retry and one loaded scroll page at the n
       />,
     ),
   );
+  await screen.findByTestId('settings-sync-status-scroll');
   expectRightEdge('settings-sync-status-scroll', 0);
   // The same gutter is applied inside the measured region, not outside it.
   expect(screen.getByTestId('settings-sync-status-page')).toHaveStyle({
