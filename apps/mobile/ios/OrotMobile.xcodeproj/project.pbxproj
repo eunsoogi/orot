@@ -269,6 +269,7 @@
 		E3C71A4D0BDB468A9C3F6217 /* ManualHistoryDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18E52C6342445A2AE89D337 /* ManualHistoryDuoUITests.swift */; };
 		A11600000000000000000001 /* BackupMigrationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000001 /* BackupMigrationModule.swift */; };
 		A11600000000000000000002 /* BackupMigrationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000002 /* BackupMigrationModule.m */; };
+		A11600000000000000000003 /* RecordingBackupEligibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000003 /* RecordingBackupEligibility.swift */; };
 		A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000001 /* BackupEnvelopeFormat.swift */; };
 		A11700000000000000000002 /* BackupEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000002 /* BackupEnvelope.swift */; };
 		A11700000000000000000003 /* BackupKeyRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000003 /* BackupKeyRing.swift */; };
@@ -916,6 +917,7 @@
 		B18E52C6342445A2AE89D337 /* ManualHistoryDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManualHistoryDuoUITests.swift; sourceTree = "<group>"; };
 		B11600000000000000000001 /* BackupMigrationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupMigrationModule.swift; path = OrotMobile/BackupMigrationModule.swift; sourceTree = "<group>"; };
 		B11600000000000000000002 /* BackupMigrationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BackupMigrationModule.m; path = OrotMobile/BackupMigrationModule.m; sourceTree = "<group>"; };
+		B11600000000000000000003 /* RecordingBackupEligibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordingBackupEligibility.swift; path = OrotMobile/RecordingBackupEligibility.swift; sourceTree = "<group>"; };
 		B11700000000000000000001 /* BackupEnvelopeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelopeFormat.swift; path = OrotMobile/BackupEnvelopeFormat.swift; sourceTree = "<group>"; };
 		B11700000000000000000002 /* BackupEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelope.swift; path = OrotMobile/BackupEnvelope.swift; sourceTree = "<group>"; };
 		B11700000000000000000003 /* BackupKeyRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupKeyRing.swift; path = OrotMobile/BackupKeyRing.swift; sourceTree = "<group>"; };
@@ -1413,6 +1415,7 @@
 				B64F0000000000000000000C /* RecordingDeletionPaths.swift */,
 				B11600000000000000000001 /* BackupMigrationModule.swift */,
 				B11600000000000000000002 /* BackupMigrationModule.m */,
+				B11600000000000000000003 /* RecordingBackupEligibility.swift */,
 				B11700000000000000000001 /* BackupEnvelopeFormat.swift */,
 				B11700000000000000000002 /* BackupEnvelope.swift */,
 				B11700000000000000000003 /* BackupKeyRing.swift */,
@@ -2443,6 +2446,7 @@
 				A64F0000000000000000000C /* RecordingDeletionPaths.swift in Sources */,
 				A11600000000000000000001 /* BackupMigrationModule.swift in Sources */,
 				A11600000000000000000002 /* BackupMigrationModule.m in Sources */,
+				A11600000000000000000003 /* RecordingBackupEligibility.swift in Sources */,
 				A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */,
 				A11700000000000000000002 /* BackupEnvelope.swift in Sources */,
 				A11700000000000000000003 /* BackupKeyRing.swift in Sources */,
