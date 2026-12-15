@@ -26,9 +26,10 @@ final class AssistantAppearanceUITests: OrotFailFastTestCase {
         guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil else { return }
         XCTAssertTrue(save.isHittable && save.isEnabled)
         save.tap()
-        let ai = UITestConditions.element(app, "navigation-tab-conversation")
+        let ai = UITestConditions.element(app, "rag-conversation-screen")
         FirstRunOnboardingUITestConditions.skipRecordSync(app, before: ai)
         XCTAssertTrue(UITestConditions.exists(ai), app.debugDescription)
+        NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
         app.terminate()
         app.launch()
         XCTAssertTrue(UITestConditions.exists(ai), app.debugDescription)
