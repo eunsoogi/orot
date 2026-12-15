@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedRepositories';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -21,24 +24,11 @@ import {
   recentTestExecution,
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../recentSourceStorage', () => ({
   loadRecentSourceStorage: async () => require('../../storage/secureDatabase'),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../medicalDocuments/medicalDocumentImportService', () => {
   const actual = jest.requireActual(

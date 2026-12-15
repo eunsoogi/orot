@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   ownedPossibilityFixture,
   savedAnswer,
@@ -52,13 +54,6 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 describe.each(['Summary', 'Possibility'])('%s', kind => {
   test.each([

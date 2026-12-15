@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -24,14 +26,6 @@ import {
   recentRouteProps,
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('catalog re-entry cannot revive an old tap or a genuinely deleted source', async () => {
   const prior = AppState.currentState;

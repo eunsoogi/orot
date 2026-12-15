@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
@@ -18,11 +19,6 @@ import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 import { t } from '../../i18n';
 import { withAppointmentChangeEvents } from '../../appointments/appointmentChangeEvents';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../appointments/localRepository', () => ({
   openLocalAppointmentRepository: jest.fn(),

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
@@ -23,13 +25,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
   MedicalDocumentThumbnailHost: jest.fn((props: Record<string, string>) => {
     const { View } = require('react-native');

@@ -1,10 +1,10 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import '../testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

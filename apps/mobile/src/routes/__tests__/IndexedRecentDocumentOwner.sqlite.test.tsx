@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedRepositories';
+import '../../../test-support/mocks/safeArea';
 import { bindIndexedRecentDocumentOwner } from '../indexedRecentDocumentOwner';
 import { loadRecentSourceMaterial } from '../recentSourceReader';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -33,21 +36,8 @@ import {
 } from '../testSupport/recentRecordsRouteTestSupport';
 import { useAppRootTab } from '../useAppRootTab';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 jest.mock('../recentSourceReader', () => ({

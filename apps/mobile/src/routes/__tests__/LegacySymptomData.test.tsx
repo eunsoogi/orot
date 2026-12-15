@@ -22,7 +22,9 @@ import {
   removeLegacySymptom,
 } from '../legacySymptomDeletion';
 
-jest.mock('../../storage/secureDatabase', () => ({}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 
 const entry = {
   id: 'legacy-symptom',

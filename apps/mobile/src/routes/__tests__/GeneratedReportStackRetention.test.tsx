@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -25,10 +26,6 @@ jest.mock('../../navigation/NavigationGeometryProvider', () => ({
 jest.mock('../../generatedReports/readers', () => ({
   openGeneratedReportReader: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const row = (i: number): GeneratedReportRow => ({
   id: `entry-${i}`,

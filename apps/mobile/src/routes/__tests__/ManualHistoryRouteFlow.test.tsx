@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/ownedRepositories';
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -18,12 +19,6 @@ beforeEach(() => {
   AppState.currentState = 'active';
   jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() });
 });
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(() => ({ deleteChunks: jest.fn() })),
 }));

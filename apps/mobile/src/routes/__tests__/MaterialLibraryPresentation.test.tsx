@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -28,9 +29,6 @@ jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
     cancel: jest.fn(),
     state: null,
   }),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 const originalWindow = Dimensions.get('window');
