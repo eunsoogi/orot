@@ -5,6 +5,7 @@ import {
 } from '@orot/agent-runtime';
 import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { appDataReads } from '../conversationTools/appDataReads';
+import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 import { priorDialogue } from './priorDialogue';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
@@ -134,7 +135,7 @@ function withStreamedEvidenceLookup(
       const guidance = [
         'Choose one offered read-only tool for the question.',
         health &&
-          `Prefer ${appDataReads.health} for medication, measurement, activity, sleep and symptom summaries or trends. Select only relevant topics. Omit days and window by default. For a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both. Do not invent dates.`,
+          `Prefer ${appDataReads.health} for imported health summaries or trends. The default arguments are topics and detail=summary. Choose relevant topics from ${HEALTH_CONTEXT_TOPICS.join(', ')}. Omit days and window by default. Only for a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both.`,
         health &&
           toolNames.includes(appDataReads.personal) &&
           'Use raw record search for individual entries. Skip view=health_overview when the health tool is available.',

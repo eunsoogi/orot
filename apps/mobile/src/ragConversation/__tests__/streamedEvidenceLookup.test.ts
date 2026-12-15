@@ -22,9 +22,8 @@ test.each([undefined, 'conversation'] as const)(
       { onTaskStreamEvent },
     );
     expect(events).toEqual(['kind', 'cancel', 'required']);
-    expect(JSON.stringify(onTaskStreamEvent.mock.calls)).not.toContain(
-      'grounded',
-    );
+    const published = JSON.stringify(onTaskStreamEvent.mock.calls);
+    expect(published).not.toContain('grounded');
     expect(native.cancelled).toHaveLength(1);
     expect(search).toHaveBeenCalledTimes(1);
     expect(result.status).toBe('result');
@@ -167,6 +166,7 @@ test('scopes the health overview fallback to the actual read contract', () => {
   const health = 'local-health-context';
   const overview = 'view=health_overview';
   expect(hint(health)).toContain(health);
+  expect(hint(health)).toContain('topics and detail=summary');
   expect(hint(health)).toContain('Omit days and window by default');
   expect(hint(health)).not.toContain(overview);
   expect(hint(health, 'local-personal-records')).toContain(overview);
