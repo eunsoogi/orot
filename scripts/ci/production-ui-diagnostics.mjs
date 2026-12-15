@@ -4,6 +4,8 @@ const events = new Set([
   'sdk_tools_registered',
   'sdk_callback_entered',
   'sdk_callback_returned',
+  'sdk_generation_stopped_after_result',
+  'sdk_session_continued',
   'sdk_generation_completed',
   'sdk_generation_failed',
   'generation_cancelled',
