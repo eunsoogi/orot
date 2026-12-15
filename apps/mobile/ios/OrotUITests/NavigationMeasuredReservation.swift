@@ -119,16 +119,13 @@ extension NavigationGeometryUITestConditions {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.exists && !keyboard.frame.isEmpty, app.debugDescription)
         XCTAssertLessThanOrEqual(returned.maxY, keyboard.frame.minY + 0.5, "The bottom navigation must clear the actual keyboard")
-        for id in ["navigation-tab-conversation", "navigation-tab-overview"] {
-            let target = try NavigationUITestConditions.navigationAction(app, id).control
-            XCTAssertTrue(target.exists && target.isHittable && target.isEnabled, app.debugDescription)
-            XCTAssertGreaterThanOrEqual(target.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(target.frame.height, 44)
-            XCTAssertTrue(returned.insetBy(dx: -1, dy: -1).contains(target.frame))
-            if id == "navigation-tab-conversation" {
-                XCTAssertTrue(target.isSelected)
-            }
-        }
+        // Overview hosts Conversation (#2752), so its root action is the selected target beside the keyboard.
+        let target = try NavigationUITestConditions.overviewConversationAction(app).control
+        XCTAssertTrue(target.exists && target.isHittable && target.isEnabled, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(target.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(target.frame.height, 44)
+        XCTAssertTrue(returned.insetBy(dx: -1, dy: -1).contains(target.frame))
+        XCTAssertTrue(target.isSelected)
         let input = UITestConditions.element(app, "rag-conversation-input")
         let composer = UITestConditions.element(app, "rag-conversation-composer")
         let send = app.buttons["rag-conversation-send"]

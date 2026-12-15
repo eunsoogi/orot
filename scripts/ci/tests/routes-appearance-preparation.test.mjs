@@ -116,7 +116,7 @@ test('the Settings return uses the visible root row, selected tab and dismissed 
     root,
   );
   const conversation = body.indexOf(
-    'try NavigationUITestConditions.openTab(app, "conversation"',
+    'try NavigationUITestConditions.openOverviewConversation(app)',
     root,
   );
   assert.ok(back >= 0 && root > back && conversation > root);

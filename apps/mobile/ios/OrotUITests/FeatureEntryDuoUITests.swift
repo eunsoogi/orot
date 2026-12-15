@@ -48,7 +48,7 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
             testCase: self,
             captureOriginal: { originalAppearance = $0 },
         )
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         try assertConversationFitsContentLane(app)
         NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
@@ -88,21 +88,21 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
     @MainActor
     private func assertConversationFitsContentLane(_ app: XCUIApplication) throws {
         let viewport = node(app, "navigation-content-region")
-        let rail = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation").toolbar
+        let rail = try NavigationUITestConditions.overviewConversationAction(app).toolbar
         let screen = node(app, "rag-conversation-screen")
         let input = node(app, "rag-conversation-input")
         for element in [viewport, rail, screen, input] {
             XCTAssertTrue(UITestConditions.exists(element), app.debugDescription)
             XCTAssertFalse(element.frame.isEmpty, element.debugDescription)
         }
-        let ai = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation").control
+        let ai = try NavigationUITestConditions.overviewConversationAction(app).control
         XCTAssertTrue(rail.isHittable && ai.exists && ai.isHittable && ai.isSelected)
         XCTAssertGreaterThanOrEqual(ai.frame.width, 44)
         XCTAssertGreaterThanOrEqual(ai.frame.height, 44)
         XCTAssertTrue(rail.frame.insetBy(dx: -1, dy: -1).contains(ai.frame))
         let activeBars = app.descendants(matching: .any).matching(identifier: "navigation-root-tabs-glass-backdrop")
             .allElementsBoundByIndex.filter { $0.exists && $0.isHittable && $0.frame.insetBy(dx: -1, dy: -1).contains(ai.frame) }
-        XCTAssertEqual(activeBars.count, 1, "The selected AI control must belong to one active root bar")
+        XCTAssertEqual(activeBars.count, 1, "The selected Overview control must belong to one active root bar")
         try assertRightRailGeometry(app, viewport: viewport.frame, bar: rail.frame)
         XCTAssertLessThanOrEqual(viewport.frame.maxX, rail.frame.minX + 0.5, app.debugDescription)
         XCTAssertGreaterThanOrEqual(screen.frame.width, viewport.frame.width * 0.75, screen.debugDescription)
@@ -137,7 +137,7 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "The portrait journey requires an observed portrait window")
         try assertConversationFitsContentLane(app)
         let input = node(app, "rag-conversation-input")
@@ -150,7 +150,7 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
         }
         if ProcessInfo.processInfo.environment["OROT_TEST_DUO_KEYBOARD_DIAGNOSTIC"] == "1" {
             // Capture the real keyboard and controls before entering an action query that may have no target.
-            let ids = ["navigation-tab-overview", "navigation-tab-conversation", "navigation-page-action-overflow", "rag-conversation-sessions-toggle", "rag-conversation-new-session"]
+            let ids = ["navigation-tab-overview", "navigation-page-action-overflow", "rag-conversation-sessions-toggle", "rag-conversation-new-session"]
             let states = ids.map { id in
                 let matches = app.descendants(matching: .any).matching(identifier: id)
                 let item = matches.firstMatch

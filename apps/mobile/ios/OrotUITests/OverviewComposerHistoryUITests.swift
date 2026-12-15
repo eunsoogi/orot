@@ -20,11 +20,10 @@ import XCTest
             let heading = UITestConditions.element(app, "overview-title")
             let overviewBody = UITestConditions.element(app, "overview-overview-sections")
             let composer = UITestConditions.element(app, "rag-conversation-input")
-            let removedTab = UITestConditions.element(app, "navigation-tab-conversation")
             XCTAssertTrue(heading.waitForExistence(timeout: 15), "Stock App must start on Overview without a tab tap")
             XCTAssertTrue(overviewBody.exists, "Overview must retain its normal content beside the composer")
             XCTAssertTrue(composer.waitForExistence(timeout: 10) && composer.isHittable)
-            XCTAssertFalse(removedTab.exists, "Conversation is no longer a standalone root tab")
+            XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists, "Conversation is no longer a standalone root tab")
             let draft = "Synthetic overview draft"
             composer.tap()
             composer.typeText(draft)
@@ -47,7 +46,7 @@ import XCTest
             try visitTab("overview", marker: heading)
             verifyDraft()
             XCTAssertTrue(overviewBody.exists)
-            XCTAssertFalse(removedTab.exists)
+            NavigationUITestConditions.assertNoConversationTab(app)
 
             let command = UITestConditions.element(app, "conversation-composer-history")
             XCTAssertTrue(command.waitForExistence(timeout: 8) && command.isHittable)

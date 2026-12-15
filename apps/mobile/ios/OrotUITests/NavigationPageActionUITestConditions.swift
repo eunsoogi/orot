@@ -31,7 +31,7 @@ enum NavigationPageActionUITestConditions {
         guard more.exists else { throw NSError(domain: "NavigationUITests", code: 4, userInfo: [NSLocalizedDescriptionKey: "Neither tab nor More exists: \(tab)"]) }
         XCTAssertTrue(more.isHittable, app.debugDescription)
         more.tap()
-        let labels = ["overview": "한눈에 탭", "records": "기록 탭", "schedule": "일정 탭", "conversation": "대화 탭", "settings": "설정 탭"]
+        let labels = ["overview": "한눈에 탭", "records": "기록 탭", "schedule": "일정 탭", "settings": "설정 탭"]
         let item = try app.buttons[XCTUnwrap(labels[tab])]
         XCTAssertTrue(item.exists && item.isHittable, app.debugDescription)
         item.tap()
