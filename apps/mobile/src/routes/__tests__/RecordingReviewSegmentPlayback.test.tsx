@@ -1,6 +1,7 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { t } from '../../i18n';
 import type { RecordingPlaybackRange } from '../../recording/recordingTypes';
 import {
@@ -32,9 +33,11 @@ const segments = [
     text: 'Synthetic second audio excerpt.',
   },
 ];
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
@@ -74,22 +77,14 @@ jest.mock('../../transcription/transcriptEvidenceService', () => ({
   transcriptEvidenceService: { load: jest.fn() },
 }));
 let measuredWidth = 360;
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow(
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ): void;
-  };
-};
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    if (this.props.testID === 'recording-review-layout-frame-host')
-      callback(20, 0, measuredWidth, 800);
-  });
+
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  if (this.props.testID === 'recording-review-layout-frame-host')
+    callback(20, 0, measuredWidth, 800);
+});
 
 beforeEach(() => {
   mockFocused = true;

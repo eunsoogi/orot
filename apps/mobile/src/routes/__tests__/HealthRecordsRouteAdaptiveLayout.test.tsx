@@ -1,7 +1,7 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { HealthRecordsRoute } from '../HealthRecordsRoute';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -11,33 +11,11 @@ import type { NavigationGeometryPayload } from '../../navigation/navigationGeome
 import type { HealthRecordsDetailSelection } from '../../healthkit/healthRecordsLibraryModel';
 import { expectHealthRecordPageInsideNativeRegion } from '../testSupport/healthRecordsDuoLayoutAssertions';
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(() => {});
+mockMeasureInWindow();
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(34),
+);
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   fireEvent,
   render,
@@ -5,7 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { pending } from '../../encounterReview/__fixtures__/pending';
 import { encounterReviewService } from '../../encounterReview/service';
@@ -36,7 +38,6 @@ const transcriptView: TranscriptRecordingView = {
   staleArtifacts: [],
 };
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
@@ -109,23 +110,14 @@ const measuredBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = measuredBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 800);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = measuredBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 800);
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
