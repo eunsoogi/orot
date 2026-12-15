@@ -119,19 +119,17 @@ test.each(['visit', 'conversation'] as const)(
       rationale: 'Synthetic reason',
       priority: 'routine',
     };
-    const read = jest
-      .fn()
-      .mockResolvedValue(
-        visit
-          ? {
-              paragraphs: [],
-              visitQuestions: [
-                { ...question, id: 'question-1', questionText: 'Other text' },
-                question,
-              ],
-            }
-          : { paragraphs: [article] },
-      );
+    const read = jest.fn().mockResolvedValue(
+      visit
+        ? {
+            paragraphs: [],
+            visitQuestions: [
+              { ...question, id: 'question-1', questionText: 'Other text' },
+              question,
+            ],
+          }
+        : { paragraphs: [article] },
+    );
     const open = jest
       .mocked(openGeneratedReportReader)
       .mockClear()
