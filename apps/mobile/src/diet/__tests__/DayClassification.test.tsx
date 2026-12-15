@@ -153,11 +153,8 @@ test('distinct previews of the same downloaded original create just one draft ph
       hash ? storedResult('f', null) : cloudPreview(id),
   ) as unknown as typeof f.native.dayPhoto;
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await screen.findByText('음식 사진 2장 · 등록 검토');
-  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await waitFor(() =>
-    expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
-  );
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(f.session.getState().review).toMatchObject({
     registered: 1,
     failures: [],
