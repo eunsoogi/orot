@@ -80,6 +80,7 @@ pnpm --filter @orot/mobile run bench:apple-turns
 - 보고서 `apple-conversation-turns.json`과 `.md` 표는 기본적으로 `.cache/apple-conversation-turns/reports/` 아래 실행별 폴더에 저장합니다. `OROT_APPLE_TURN_OUT`으로 출력 폴더를 지정할 수 있습니다. 측정 원자료는 저장소에 커밋하지 않습니다.
 - 후속 턴은 측정 시작 전에 같은 합성 대화의 앞선 1회 또는 5회 문답을 별도 세션에 저장합니다. 앱이 저장된 대화를 읽고 입력 분량을 정할 때 호출한 `countTokens` 횟수와 실패 수는 `nativeCounting.packing`에 기록합니다. 앞서 센 문답은 앱이 캐시하므로 다음 라운드의 호출 수는 0일 수 있습니다.
 - 턴 시간 측정이 끝나면 원래 요청을 `appleContextTokenCounter`로 다시 세어 SDK가 받은 각 부분의 토큰 수와 대조합니다. 두 계수 작업 모두 모델 요청 수와 `usage` 합계에서 제외합니다.
+- JSON의 `requests[].generations[]`에는 SDK 호출 순서(`index`)와 측정용 세션 식별자(`sessionId`)가 있습니다. 세션을 재사용할 때도 호출마다 시작 직전과 종료 시점의 누적 사용량 차이만 기록합니다. 조회와 후속 답변의 세션이 같은지, 사이에 다른 호출이 있었는지 두 값으로 확인합니다.
 - 표의 Tools 열은 해당 요청에 등록된 도구만 셉니다. 전체 도구 목록을 재려면 모든 정의를 포함한 합성 요청을 `appleRequestPieces`에 전달하고, 반환된 `kind: 'tools'` 항목 하나를 배열로 묶어 호스트의 `countTokens`에 전달합니다. 정의 일부를 빼거나 도구별 토큰 수를 더하지 않습니다.
 - 종료 코드: 0 보고서 작성, 3 시스템 모델 사용 불가, 1 그 밖의 실패. 필수 CI에는 포함하지 않습니다. 결과는 호스트 수치이며 기기 시간을 뜻하지 않습니다.
 

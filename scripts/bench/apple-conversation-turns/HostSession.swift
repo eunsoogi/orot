@@ -4,9 +4,8 @@ import FoundationModels
 typealias SDKSession = FoundationModels.LanguageModelSession
 
 /// Shadows the SDK session for the unchanged shipping bridge sources compiled into this
-/// host. Every model request still opens a real `SystemLanguageModel` session with the
-/// bridge's instructions, tools, prompt, schema and options; this proxy only records time,
-/// `usage` and the four inputs so they can be counted after the turn.
+/// host. The bridge owns the real session's lifetime, including reuse after a lookup.
+/// The proxy records time, usage and the four inputs at each invocation.
 /// One-shot `respond` runs through the SDK stream so time to first token is observable.
 @available(macOS 27.0, *)
 final class LanguageModelSession: @unchecked Sendable {
@@ -16,21 +15,29 @@ final class LanguageModelSession: @unchecked Sendable {
     typealias ToolCallError = SDKSession.ToolCallError
 
     private let base: SDKSession
-    private let record: HostRequestRecord
+    private let inputs: HostSessionInputs
+
+    var isResponding: Bool {
+        base.isResponding
+    }
+
+    var transcript: Transcript {
+        base.transcript
+    }
 
     init(instructions: String) {
         base = SDKSession(instructions: instructions)
-        record = HostProbe.open(instructions: instructions, tools: [], route: "plain")
+        inputs = HostSessionInputs(instructions: instructions, tools: [], route: "plain")
     }
 
     init(model: some LanguageModel, instructions: String) {
         base = SDKSession(model: model, instructions: instructions)
-        record = HostProbe.open(instructions: instructions, tools: [], route: "plain")
+        inputs = HostSessionInputs(instructions: instructions, tools: [], route: "plain")
     }
 
     init(tools: [any Tool], instructions: String) {
         base = SDKSession(tools: tools, instructions: instructions)
-        record = HostProbe.open(instructions: instructions, tools: tools, route: "native_tools")
+        inputs = HostSessionInputs(instructions: instructions, tools: tools, route: "native_tools")
     }
 
     /// The bridge's private callback profile keeps its instructions and tools as stored
@@ -40,7 +47,7 @@ final class LanguageModelSession: @unchecked Sendable {
             child.label.map { ($0, child.value) }
         }, uniquingKeysWith: { first, _ in first })
         base = SDKSession(profile: profile)
-        record = HostProbe.open(
+        inputs = HostSessionInputs(
             instructions: fields["instructions"] as? String,
             tools: fields["tools"] as? [any Tool] ?? [],
             route: (fields["required"] as? Bool) == true ? "native_required" : "native_tools",
@@ -68,21 +75,20 @@ final class LanguageModelSession: @unchecked Sendable {
     func streamResponse(to prompt: String, options: GenerationOptions)
         -> AsyncThrowingStream<SDKSession.ResponseStream<String>.Snapshot, Error>
     {
-        record.begin(prompt: prompt, schema: nil)
-        return relay(base.streamResponse(to: prompt, options: options))
+        let record = HostProbe.open(session: inputs, prompt: prompt, schema: nil, prior: base.usage)
+        return relay(base.streamResponse(to: prompt, options: options), record: record)
     }
 
     func streamResponse(to prompt: String, schema: GenerationSchema, options: GenerationOptions)
         -> AsyncThrowingStream<SDKSession.ResponseStream<GeneratedContent>.Snapshot, Error>
     {
-        record.begin(prompt: prompt, schema: schema)
-        return relay(base.streamResponse(to: prompt, schema: schema, options: options))
+        let record = HostProbe.open(session: inputs, prompt: prompt, schema: schema, prior: base.usage)
+        return relay(base.streamResponse(to: prompt, schema: schema, options: options), record: record)
     }
 
-    private func relay<Content: Generable>(_ stream: sending SDKSession.ResponseStream<Content>)
+    private func relay<Content: Generable>(_ stream: sending SDKSession.ResponseStream<Content>, record: HostRequestRecord)
         -> AsyncThrowingStream<SDKSession.ResponseStream<Content>.Snapshot, Error>
     {
-        let record = record
         let session = base
         let box = HostStreamBox(stream)
         return AsyncThrowingStream { continuation in

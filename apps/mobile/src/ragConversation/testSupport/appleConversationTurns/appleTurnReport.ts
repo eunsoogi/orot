@@ -4,7 +4,7 @@ import type {
   AppleTurnStage,
   BridgeRequestRecord,
 } from './appleTurnNativeModule';
-import type { HostGeneration } from './appleTurnTransport';
+import type { HostGeneration, MeasuredGeneration } from './appleTurnTransport';
 import { median } from './appleTurnMedian';
 
 export interface MachineLoad {
@@ -26,14 +26,7 @@ export interface MeasuredRequest {
   /** Bridge call time: from the app's native call to its reply or last packet. */
   readonly bridgeMs?: number;
   /** One per SDK generation the request started (a tool request's drain included). */
-  readonly generations: readonly {
-    readonly route: HostGeneration['route'];
-    readonly nativeTokens: HostGeneration['nativeTokens'];
-    readonly usage?: HostGeneration['usage'];
-    readonly firstTokenMs?: number;
-    readonly totalMs?: number;
-    readonly failure?: string;
-  }[];
+  readonly generations: readonly MeasuredGeneration[];
 }
 
 export interface MeasuredTurn {
@@ -85,6 +78,8 @@ export function measureTurn(input: {
     generations: generations
       .filter(generation => generation.bridgeRequestId === record.requestId)
       .map(generation => ({
+        index: generation.index,
+        sessionId: generation.sessionId,
         route: generation.route,
         nativeTokens: generation.nativeTokens,
         usage: generation.usage,

@@ -188,6 +188,7 @@ test('the report gives per-turn medians and per-request token parts', () => {
       generations: [
         {
           index: round,
+          sessionId: 'synthetic-session',
           bridgeRequestId: `r${round}`,
           route: 'plain',
           toolCount: 0,
@@ -209,6 +210,9 @@ test('the report gives per-turn medians and per-request token parts', () => {
       diagnostics: [],
     });
   const turns = [turn(1, 1000), turn(2, 3000), turn(3, 2000)];
+  expect(turns.map(t => t.requests[0]?.generations[0])).toMatchObject(
+    [1, 2, 3].map(index => ({ index, sessionId: 'synthetic-session' })),
+  );
   const [summary] = summarize(turns, { ordinary: 'Ordinary' });
   expect(summary?.median).toMatchObject({
     modelRequests: 1,

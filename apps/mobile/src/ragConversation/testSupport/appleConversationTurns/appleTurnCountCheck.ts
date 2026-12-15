@@ -12,6 +12,16 @@ export async function checkAppleTurnCounts(
 ) {
   const packing = native.counting();
   for (const generation of generations) {
+    const { usage } = generation;
+    if (
+      !generation.sessionId ||
+      generation.endedAt === undefined ||
+      !usage ||
+      !Object.values(usage).every(n => Number.isSafeInteger(n) && n >= 0) ||
+      usage.cached > usage.input ||
+      usage.reasoning > usage.output
+    )
+      throw new Error(`Invalid SDK usage for generation ${generation.index}.`);
     const source = generation.bridgeRequestId
       ? native.source(generation.bridgeRequestId)
       : undefined;

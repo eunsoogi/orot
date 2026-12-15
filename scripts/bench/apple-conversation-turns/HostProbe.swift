@@ -1,37 +1,39 @@
 import Foundation
 import FoundationModels
 
+/// Local correlation only. A session may serve more than one invocation.
+@available(macOS 27.0, *)
+struct HostSessionInputs {
+    let id = UUID().uuidString
+    let instructions: String?
+    let tools: [any Tool]
+    let route: String
+}
+
 /// One SDK generation. Text and tools are held only in memory to count native tokens
 /// after the turn; they are never written to the report.
 @available(macOS 27.0, *)
 final class HostRequestRecord: @unchecked Sendable {
     let index: Int
     let bridgeRequestId: String?
-    let route: String
-    let instructions: String?
-    let tools: [any Tool]
+    let session: HostSessionInputs
+    let prompt: String
+    let schema: GenerationSchema?
+    let startedAt = HostProbe.now()
+    private let prior: SDKSession.Usage
     private let lock = NSLock()
-    private(set) var prompt: String?
-    private(set) var schema: GenerationSchema?
-    private(set) var startedAt: Double?
     private(set) var firstAt: Double?
     private(set) var endedAt: Double?
     private(set) var usage: SDKSession.Usage?
     private(set) var failure: String?
 
-    init(index: Int, bridgeRequestId: String?, route: String, instructions: String?, tools: [any Tool]) {
+    init(index: Int, bridgeRequestId: String?, session: HostSessionInputs, prompt: String, schema: GenerationSchema?, prior: SDKSession.Usage) {
         self.index = index
         self.bridgeRequestId = bridgeRequestId
-        self.route = route
-        self.instructions = instructions
-        self.tools = tools
-    }
-
-    func begin(prompt: String, schema: GenerationSchema?) {
-        lock.lock(); defer { lock.unlock() }
+        self.session = session
         self.prompt = prompt
         self.schema = schema
-        startedAt = HostProbe.now()
+        self.prior = prior
     }
 
     func snapshot(_ usage: SDKSession.Usage) {
@@ -54,21 +56,21 @@ final class HostRequestRecord: @unchecked Sendable {
 
     var finished: Bool {
         lock.lock(); defer { lock.unlock() }
-        return endedAt != nil || startedAt == nil
+        return endedAt != nil
     }
 
     /// Count the values actually passed to the SDK, independently of the
     /// app's serialized pieces. Both paths use the shipping SDK helpers.
     func report() async -> [String: Any] {
-        var value: [String: Any] = ["index": index, "route": route, "toolCount": tools.count]
-        let (prompt, schema, startedAt, firstAt, endedAt, usage, failure) = lock.withLock {
-            (self.prompt, self.schema, self.startedAt, self.firstAt, self.endedAt, self.usage, self.failure)
+        var value: [String: Any] = [
+            "index": index, "sessionId": session.id, "route": session.route,
+            "toolCount": session.tools.count, "startedAt": startedAt,
+        ]
+        let (firstAt, endedAt, usage, failure) = lock.withLock {
+            (self.firstAt, self.endedAt, self.usage, self.failure)
         }
         if let bridgeRequestId {
             value["bridgeRequestId"] = bridgeRequestId
-        }
-        if let startedAt {
-            value["startedAt"] = startedAt
         }
         if let firstAt {
             value["firstTokenAt"] = firstAt
@@ -80,19 +82,20 @@ final class HostRequestRecord: @unchecked Sendable {
             value["failure"] = failure
         }
         if let usage {
+            // SDK usage accumulates on the session, even after transcript rollback.
             value["usage"] = [
-                "input": usage.input.totalTokenCount, "cached": usage.input.cachedTokenCount,
-                "output": usage.output.totalTokenCount, "reasoning": usage.output.reasoningTokenCount,
+                "input": usage.input.totalTokenCount - prior.input.totalTokenCount,
+                "cached": usage.input.cachedTokenCount - prior.input.cachedTokenCount,
+                "output": usage.output.totalTokenCount - prior.output.totalTokenCount,
+                "reasoning": usage.output.reasoningTokenCount - prior.output.reasoningTokenCount,
             ]
         }
         var native: [String: Any] = [:]
-        if let instructions {
+        if let instructions = session.instructions {
             native["instructions"] = try? await AppleNativeTokenCount.instructions(instructions)
         }
-        if let prompt {
-            native["prompt"] = try? await AppleNativeTokenCount.prompt(prompt)
-        }
-        native["tools"] = try? await AppleNativeTokenCount.tools(tools)
+        native["prompt"] = try? await AppleNativeTokenCount.prompt(prompt)
+        native["tools"] = try? await AppleNativeTokenCount.tools(session.tools)
         native["schema"] = try? await AppleNativeTokenCount.schema(schema)
         value["nativeTokens"] = native
         value["hasSchema"] = schema != nil
@@ -113,11 +116,11 @@ enum HostProbe {
         Date().timeIntervalSince1970 * 1000
     }
 
-    static func open(instructions: String?, tools: [any Tool], route: String) -> HostRequestRecord {
+    static func open(session: HostSessionInputs, prompt: String, schema: GenerationSchema?, prior: SDKSession.Usage) -> HostRequestRecord {
         lock.lock(); defer { lock.unlock() }
         opened += 1
-        let record = HostRequestRecord(index: opened, bridgeRequestId: bridgeRequestId, route: route,
-                                       instructions: instructions, tools: tools)
+        let record = HostRequestRecord(index: opened, bridgeRequestId: bridgeRequestId, session: session,
+                                       prompt: prompt, schema: schema, prior: prior)
         records.append(record)
         return record
     }
@@ -138,7 +141,7 @@ enum HostProbe {
             return records
         }
         var reports: [[String: Any]] = []
-        for record in taken where record.startedAt != nil {
+        for record in taken {
             await reports.append(record.report())
         }
         return reports

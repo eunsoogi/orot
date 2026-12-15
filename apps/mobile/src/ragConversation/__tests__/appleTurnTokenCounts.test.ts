@@ -141,6 +141,13 @@ test('verifies the SDK inputs after timing without charging a second generation'
     verifiedGenerations: 1,
   });
   expect(count).toHaveBeenLastCalledWith(pieces);
+  const invalid = {
+    ...generations[0]!,
+    usage: { input: 6, cached: 7, output: 1, reasoning: 0 },
+  };
+  await expect(
+    checkAppleTurnCounts(native, counter, [invalid]),
+  ).rejects.toThrow('Invalid SDK usage');
   count.mockResolvedValueOnce([5, 3, 1]);
   await expect(
     checkAppleTurnCounts(native, counter, generations),

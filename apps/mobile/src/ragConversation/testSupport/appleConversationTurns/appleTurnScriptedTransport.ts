@@ -15,6 +15,7 @@ export function scriptedTransport() {
   const generation = (requestId: string, route: HostGeneration['route']) =>
     generations.push({
       index: generations.length + 1,
+      sessionId: `synthetic-${requestId}`,
       bridgeRequestId: requestId,
       route,
       toolCount: 0,

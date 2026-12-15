@@ -11,6 +11,8 @@ import type { AppleNativeRequest } from '../../../providers/apple/schema';
 /** One SDK generation as the host measured it. Times are epoch milliseconds. */
 export interface HostGeneration {
   readonly index: number;
+  /** Host-local identity. Multiple requests can share one SDK session. */
+  readonly sessionId: string;
   readonly bridgeRequestId?: string;
   readonly route: 'plain' | 'native_tools' | 'native_required';
   readonly toolCount: number;
@@ -32,6 +34,14 @@ export interface HostGeneration {
     readonly schema?: number;
   };
 }
+
+export type MeasuredGeneration = Pick<
+  HostGeneration,
+  'index' | 'sessionId' | 'route' | 'nativeTokens' | 'usage' | 'failure'
+> & {
+  readonly firstTokenMs?: number;
+  readonly totalMs?: number;
+};
 
 /** The calls `AppleFoundationModelsModule` receives, served by a host process. */
 export interface AppleTurnTransport {
