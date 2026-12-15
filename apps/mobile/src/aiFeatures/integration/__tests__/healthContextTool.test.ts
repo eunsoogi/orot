@@ -112,3 +112,85 @@ test('does not widen a source/time restriction and rejects invalid or malformed 
   ).toBe(false);
   expect(validate).not.toHaveBeenCalled();
 });
+
+test.each(['disease', 'rag', 'visit'] as const)(
+  'the shared %s tool calculates the requested facts and retains source scope',
+  async feature => {
+    const f = fixture();
+    const read: HealthContextReader = async (...args) => {
+      const report = await f.read(...args);
+      return {
+        ...report,
+        quantities: [
+          {
+            concept: 'body_mass',
+            unit: 'kg',
+            source: 'private-mock-device',
+            days: report.days.map((day, i) => ({
+              date: day.date,
+              samples: 1,
+              minimum: i + 1,
+              maximum: i + 1,
+              mean: i + 1,
+              sum: i + 1,
+              latest: i + 1,
+              firstAt: day.fromInclusive,
+              lastAt: day.fromInclusive,
+            })),
+          },
+        ],
+      };
+    };
+    const tool = createHealthContextTool(
+      read,
+      f.registry,
+      feature,
+      false,
+      async () => ({
+        fromInclusive: '2025-01-01T00:00:00Z',
+        toExclusive: '2026-01-01T00:00:00Z',
+        timeZone: 'UTC',
+      }),
+    );
+    const input = {
+      topics: ['measurements'],
+      detail: 'daily',
+      numeric: {
+        comparison: {
+          before: { fromDate: '2025-01-01', toDateExclusive: '2025-01-08' },
+          after: { fromDate: '2025-01-08', toDateExclusive: '2025-01-15' },
+        },
+        threshold: {
+          concept: 'body_mass',
+          unit: 'kg',
+          operator: 'gt',
+          value: 10,
+        },
+      },
+    };
+    expect(tool.parseInput(input)).toMatchObject({ numeric: input.numeric });
+    const result = await tool.search({ ...request, input });
+    if ('status' in result) throw new Error('Expected period evidence');
+    const item = result.items[0]!;
+    expect(
+      JSON.parse(item.content.replace(/^health_context: /u, '')),
+    ).toMatchObject({
+      calendarDays: 365,
+      detailRowsOmitted: { requested: 'daily' },
+      quantities: [
+        {
+          recordedDays: 365,
+          minimumSampleDate: '2025-01-01',
+          maximumSampleDate: '2025-12-31',
+          requestedComparison: { difference: 7 },
+          thresholdDays: { matchingDays: 355 },
+        },
+      ],
+    });
+    expect(item.content).not.toContain('private-mock-device');
+    expect(f.registry.resolve(item)?.locator).toMatchObject({
+      kind: 'health_context_period',
+      topic: 'measurements',
+    });
+  },
+);

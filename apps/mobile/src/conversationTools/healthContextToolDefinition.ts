@@ -1,5 +1,6 @@
 import { appDataReads } from './appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { healthNumericToolSchema } from '../healthEvidence/healthContext/numericRequest';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 
 // Keep the wire hint consistent with TimestampSchema without changing admission.
@@ -60,6 +61,7 @@ export function healthContextToolDefinition(
           maxItems: 5,
           items: { type: 'string', enum: [...HEALTH_CONTEXT_TOPICS] },
         },
+        numeric: healthNumericToolSchema(),
         detail: { type: 'string', enum: ['summary', 'weekly', 'daily'] },
         ...{
           window: {
