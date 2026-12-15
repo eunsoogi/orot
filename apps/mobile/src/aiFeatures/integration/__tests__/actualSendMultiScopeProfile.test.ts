@@ -1,4 +1,4 @@
-import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
+import { installSendProfile } from '../testSupport/actualSendProfile';
 import * as authority from '../boundCaptureAuthority';
 import { traceCaptureOwners } from '../testSupport/traceCaptureOwners';
 import { createAiFeatureServices } from '../featureServices';
@@ -31,24 +31,16 @@ test.each(['nested-topics-three', 'nested-topics-six'] as const)(
     const queryIds = new Map<string, number>();
     const ownerQueries = new Map<string, Map<string, number>>();
     const counts = new Map<string, Map<string, number>>();
-    const phaseDiagnostics: Record<string, Record<string, number>> = {};
-
-    const report = jest.fn((_provider, stage, outcome) => {
-      if (stage.startsWith('conversation_'))
-        marks[`${stage}:${outcome}`] = performance.now() - started;
-      if (
-        stage === 'conversation_final_history_validation' &&
-        outcome === 'started'
-      )
-        phase = 'final-history';
-      if (stage === 'conversation_retention_capture' && outcome === 'started')
-        phase = 'retention';
-      if (outcome === 'completed' && stage.startsWith('report_sql_')) {
-        const group = (phaseDiagnostics[phase] ??= {});
-        group[stage] = (group[stage] ?? 0) + 1;
-      }
-    });
-    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
+    const { report, restoreDiagnostics, phaseDiagnostics, save } =
+      installSendProfile({
+        f,
+        started,
+        marks,
+        currentPhase: () => phase,
+        setPhase: next => {
+          phase = next;
+        },
+      });
     const transaction = f.database.transaction.bind(f.database);
     f.database.transaction = work =>
       transaction(async tx => {
@@ -71,21 +63,7 @@ test.each(['nested-topics-three', 'nested-topics-six'] as const)(
         };
         await work(tx);
       });
-    const save = jest.fn(
-      async (
-        candidate: import('../../../ragConversation/conversationRetention').ConversationRetentionCandidate,
-      ) => {
-        marks.save = performance.now() - started;
-        phase = 'save';
-        await f.storage.append({
-          ...candidate,
-          id: 'saved-answer',
-          sessionId: 'session',
-          createdAt: '2026-11-02T00:00:00.000Z',
-          status: 'complete',
-        });
-      },
-    );
+
     const failure = jest.fn();
     const runner: typeof import('../../../ragConversation/service').runRagConversationTurn =
       async options => {
