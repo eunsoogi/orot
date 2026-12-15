@@ -1,4 +1,10 @@
 import '../../../../test-support/mocks/localStorage';
+import {
+  coldHistorySession,
+  startColdHistory,
+  coldHistoryTurn,
+  historyActionReply,
+} from '../testSupport/coldHistoryActionFixture';
 import { mockProcessIdentity } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { committedActionCrashSnapshot } from '../testSupport/committedActionCrashSnapshot';
@@ -8,16 +14,9 @@ import {
   recoverConversationHealthHistory,
   recoverConversationHealthHistoryResult,
 } from '../../../storage/recoverConversationHealthHistory';
-import { openLocalStorage } from '../../../storage/secureDatabase';
-import { providerSuccess } from '@orot/model-runtime';
-import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
-import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
-import { conversationHistoryAction } from '../conversationHistoryAction';
-import { captureColdRagConversationState } from '../coldRagConversationState';
 import { restoreColdRagConversationFactory } from '../restoreColdRagConversationFactory';
 
 // Real protected SQLite and LangGraph; all model output and history are synthetic.
@@ -31,34 +30,9 @@ test.each([true, false])(
     const db = openSqliteTestDatabase(':memory:');
     try {
       await prepareBorrowedDatabase(db.database);
-      jest
-        .mocked(openLocalStorage)
-        .mockResolvedValue(createRecordRepository(db.database));
-      const storage = createConversationArtifactStorage(db.database);
-      await storage.createSession('session', await storage.currentGeneration());
-      const owner = {
-        requestId: 'request',
-        sessionId: 'session',
-        sessionVersion: 0,
-      };
-      const question = '작년에 수술을 받은 것 같아요.';
-      await storage.startRequest({
-        id: 'request',
-        sessionId: 'session',
-        sessionVersion: 0,
-        question,
-        createdAt: '2026-11-15T00:00:00.000Z',
-      });
-      const f = await coldRagFactoryFixture({
-        version: 1,
-        status: 'consent_required',
-        charged: true,
-      });
-      const signal = new AbortController().signal;
-      f.local.data.openConversationArtifactStorage = async () => storage;
-      Object.assign(f.local.data, {
-        manualHistory: createRecordRepository(db.database).manualHistory,
-      });
+      const session = await coldHistorySession(db.database);
+      const { storage, owner, question } = session;
+      const { f, signal } = await startColdHistory(db.database, session);
       let restoreCrashCut: (() => Promise<void>) | undefined;
       const save = jest.fn(async (input, current) => {
         restoreCrashCut = await committedActionCrashSnapshot(db.database);
@@ -75,71 +49,16 @@ test.each([true, false])(
         confirmHistorySave: jest.fn(async () => true),
       };
       let calls = 0;
-      const generate = jest.fn(async () => {
-        calls++;
-        return calls === 1
-          ? providerSuccess({
-              text: '',
-              finishReason: 'tool_calls' as const,
-              toolCalls: [
-                {
-                  id: 'action-call',
-                  name: 'save-past-health-history',
-                  arguments: { userMessage: question },
-                },
-              ],
-            })
-          : providerSuccess({
-              text: JSON.stringify({
-                type: 'result',
-                value: { answerKind: 'conversation', answer: '확인했습니다.' },
-                citations: [],
-              }),
-              finishReason: 'complete' as const,
-              toolCalls: [],
-            });
-      });
+      const generate = jest.fn(async () =>
+        historyActionReply(++calls, question),
+      );
       const provider = { ...f.selected.provider, generate, stream: undefined };
-      f.dependencies.selectedAi.mockResolvedValue({ ...f.selected, provider });
-      const options = {
-        ...f.options,
+      const { options, capture, completion } = coldHistoryTurn({
+        f,
         provider,
-        request: question,
-        initialSearch: undefined,
-        actions: conversationHistoryAction({
-          data: f.local.data,
-          registry: f.registry,
-          observer,
-          question,
-          admittedQuestions: [],
-        }),
-      };
-      const completion = {
-        version: 1,
-        entryContext: null,
-        priorDialogue: [],
-        priorUserReports: [],
-        historySources: [],
-        reportReferences: [],
-        localRetrievalFailed: false,
-      };
-      const capture = async (input: {
-        knownCallIds: readonly string[];
-        evidenceBatches?: readonly import('@orot/agent-runtime').EvidenceBatch[];
-      }) => ({
-        publicSearch: { version: 1, status: 'consent_required', charged: true },
-        completion,
-        ...(await captureColdRagConversationState({
-          registry: f.registry,
-          tracker: f.tracker,
-          external: f.external,
-          sessionId: 'session',
-          operationRunId: 'run',
-          knownCallIds: input.knownCallIds,
-          batches: input.evidenceBatches!,
-          options,
-          signal,
-        })),
+        observer,
+        question,
+        signal,
       });
       const persisted = await storage.openWorkflowContinuation(owner, capture);
       const live = await runContinuableConversationWorkflow(
