@@ -1,8 +1,8 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createAiFeatureServices } from '../featureServices';
@@ -11,16 +11,14 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { fingerprint } from '../evidenceUtils';
 import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
 
 test('continues empty pages in the same conversation without sharing its handle or calling the provider again', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
       kind: 'note',
@@ -225,7 +223,5 @@ test('continues empty pages in the same conversation without sharing its handle 
     );
     expect(JSON.stringify(providerRequest)).not.toContain('Synthetic record');
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

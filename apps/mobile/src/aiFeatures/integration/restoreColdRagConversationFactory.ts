@@ -1,3 +1,4 @@
+import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
@@ -128,6 +129,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
   let options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
     ...guardHistory(execution, historyIsCurrent, true),
+    tools: guidedLookupTools(task, execution.tools),
     ...(publicSearch
       ? {
           execution: {

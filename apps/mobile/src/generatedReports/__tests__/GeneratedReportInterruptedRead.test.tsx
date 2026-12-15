@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import {
   act,
   fireEvent,
@@ -20,7 +21,7 @@ import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestin
 import { openGeneratedReportReader } from '../readers';
 import { generatedReportCopy as copy } from '../text';
 import type { GeneratedReportRow } from '../types';
-jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
+
 const row: GeneratedReportRow = {
   key: 'conversation:pending',
   id: 'pending',

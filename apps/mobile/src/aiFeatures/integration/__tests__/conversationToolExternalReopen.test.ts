@@ -1,11 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -14,7 +7,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createResearchInputTracker } from '../researchInputTracker';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { expectUnavailableConversationToolSource } from '../testSupport/conversationToolSourceFailureAssertion';
 
 const at = '2026-11-06T00:00:00.000Z';
@@ -47,11 +40,7 @@ test.each([
 ] as const)(
   'reopened %s source stops after %s',
   async (kind, external, action) => {
-    const directory = mkdtempSync(join(tmpdir(), 'orot-tool-external-'));
-    const path = join(directory, 'data.sqlite');
-    let connection = openSqliteTestDatabase(path);
-    try {
-      await runMigrations(connection.database);
+    await withReopenableDatabase(async connection => {
       let storage = createConversationArtifactStorage(connection.database);
       let research = createResearchArtifactStorage(connection.database);
       await storage.createSession('session', await storage.currentGeneration());
@@ -134,8 +123,7 @@ test.each([
         kind === 'web' ? url : paperUrl,
       );
       expect(JSON.stringify(rows)).not.toMatch(/SECRET_/);
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       storage = createConversationArtifactStorage(connection.database);
       research = createResearchArtifactStorage(connection.database);
       const fresh = new LocalEvidenceReferenceRegistry();
@@ -228,9 +216,6 @@ test.each([
           sessionId: 'session',
         }),
       ).toBeUndefined();
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );

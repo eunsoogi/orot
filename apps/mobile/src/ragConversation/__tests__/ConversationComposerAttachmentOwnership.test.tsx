@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
@@ -9,15 +10,6 @@ import {
   onPickOCR,
   onSendText,
 } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 jest.mock('../useConversationRecordingAttachment', () => {
   const { useState } = jest.requireActual<typeof React>('react');

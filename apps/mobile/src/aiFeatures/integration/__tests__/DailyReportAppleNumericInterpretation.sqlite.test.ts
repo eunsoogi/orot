@@ -17,7 +17,7 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { readDailyReportArtifact } from '../dailyReportArtifactDiscovery';
 import { createDailyReportService } from '../dailyReportService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import {
   prepareReportDatabase,
   reportObservation,

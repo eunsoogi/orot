@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   isSyntheticRecordingProbeAvailable,
@@ -6,13 +7,6 @@ import {
 } from '../nativeRecordingBridge';
 import RecordingScreen from '../RecordingScreen';
 import { completed, createService } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 test('shows the matching debug interruption action for each probe phase', async () => {
   jest.mocked(isSyntheticRecordingProbeAvailable).mockReturnValue(true);

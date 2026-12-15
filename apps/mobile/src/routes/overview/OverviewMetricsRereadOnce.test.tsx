@@ -1,18 +1,11 @@
+import '../testSupport/mockChartKit';
+import '../../../test-support/mocks/unfocusedNavigator';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';
 import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 
 function read(state: 'loading' | 'failed', retry: () => void) {

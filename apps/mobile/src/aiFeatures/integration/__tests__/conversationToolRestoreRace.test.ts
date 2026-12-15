@@ -1,17 +1,14 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test.each([1, 2, 3, 'abort-final'])(
   'tool read boundary %s fences session removal or cancellation',
   async hideAt => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const storage = createConversationArtifactStorage(connection.database);
       await storage.createSession('session', await storage.currentGeneration());
       await storage.append({
@@ -55,8 +52,6 @@ test.each([1, 2, 3, 'abort-final'])(
       await expect(
         options.restoreSession!('session', controller.signal),
       ).rejects.toThrow();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

@@ -15,7 +15,7 @@ import {
   candidate,
   input,
   repository as makeStore,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 const correction = createTranscriptCorrection(
   original,

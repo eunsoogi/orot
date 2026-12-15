@@ -3,6 +3,7 @@
 // that saved copy, so later imports and failing document reads never change
 // or hide it. Deterministic synthetic model responses; real model wording is
 // not verified. Synthetic data only.
+import '../../../test-support/mocks/conversationExecution';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -21,13 +22,11 @@ import {
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
-import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
+import { overviewHealthSummaryDocumentFixture } from './testSupport/overviewHealthSummaryDocumentFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;

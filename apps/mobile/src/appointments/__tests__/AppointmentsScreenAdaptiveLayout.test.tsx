@@ -1,17 +1,11 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import type { NavigationRoute } from '../../navigation/navigationController';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const windowBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
@@ -19,15 +13,13 @@ const windowBounds = new Map<
 
 beforeEach(() => windowBounds.clear());
 
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = windowBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = windowBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
+});
 
 function axis(testID: string): string | undefined {
   return StyleSheet.flatten(screen.getByTestId(testID).props.style)

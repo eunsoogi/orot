@@ -9,7 +9,7 @@ import {
   sample,
   sleepRecordId,
   storedSample,
-} from '../sleepImporterFixtures';
+} from '../testSupport/sleepImporterFixtures';
 import type { HealthKitNativeModule } from '../../types';
 
 const total = 401;

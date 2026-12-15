@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/memoryDatabase';
+import { vectorReuseBackend } from '../testSupport/vectorReuseBackend';
 import {
   join,
   mkdtempSync,
@@ -5,7 +7,6 @@ import {
   tmpdir,
 } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { NativeModules } from 'react-native';
-import type { LocalEmbeddingBackend } from '@orot/rag';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
 import { SqlCipherVectorStore } from '../../../storage/sqlCipherVectorStore';
 import {
@@ -19,22 +20,11 @@ import type { VisitQuestionEvidenceRepository } from '../evidenceRevalidation';
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},
 }));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('warm Visit personal-record search reuses only an entirely verified candidate window', async () => {
   installFingerprint();
   const db = await openDatabase();
-  const backend: LocalEmbeddingBackend = {
-    prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-    embedBatch: jest.fn(async texts =>
-      texts.map(() =>
-        Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-      ),
-    ),
-    cancel: jest.fn(),
-  };
+  const backend = vectorReuseBackend();
   const rag = createLocalE5RagService(db.database, backend);
   const stored = jest.spyOn(SqlCipherVectorStore.prototype, 'addVectors');
   const page = Array.from({ length: 24 }, (_, i) => chunk('selected-' + i));
@@ -101,15 +91,7 @@ it.each(['deletion', 'abort'] as const)(
   async boundary => {
     installFingerprint();
     const db = await openDatabase();
-    const backend: LocalEmbeddingBackend = {
-      prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-      embedBatch: jest.fn(async texts =>
-        texts.map(() =>
-          Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-        ),
-      ),
-      cancel: jest.fn(),
-    };
+    const backend = vectorReuseBackend();
     const writer = createLocalE5RagService(db.database, backend);
     const same = chunk('race', 'source-a');
     const controller = new AbortController();
@@ -152,15 +134,7 @@ test('cold adapter reuses only a valid persisted identity and rejects duplicate 
   const directory = mkdtempSync(join(tmpdir(), 'orot-visit-vector-reuse-'));
   const path = join(directory, 'index.sqlite');
   let db = await openDatabase(path);
-  const backend: LocalEmbeddingBackend = {
-    prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-    embedBatch: jest.fn(async texts =>
-      texts.map(() =>
-        Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-      ),
-    ),
-    cancel: jest.fn(),
-  };
+  const backend = vectorReuseBackend();
   const entry = chunk('cold-proof');
   try {
     await createLocalE5RagService(db.database, backend).index([entry]);

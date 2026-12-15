@@ -1,9 +1,12 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -17,7 +20,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { listSavedTreatment } from '../../treatmentContext/treatmentSavedLibrary';
 import { savedManualHistorySource } from '../../aiFeatures/integration/manualHistoryEvidence';
 import { ConversationScreen } from '../ConversationScreen';
@@ -27,10 +30,6 @@ import {
 } from '../ConversationSessionsContext';
 import type { ConversationSessions } from '../conversationSessions';
 import type { EvidenceReference } from '@orot/agent-runtime';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 
@@ -68,7 +67,7 @@ test('saves selected record provenance, reopens and follows up locally, then wit
   let connection = openSqliteTestDatabase(path);
   try {
     let { database } = connection;
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     let history = createManualHistoryRepository(database);
     const entry = await history.create({
       kind: 'diagnosis_history',

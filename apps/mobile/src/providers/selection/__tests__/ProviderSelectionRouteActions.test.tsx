@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
 import {
@@ -6,8 +7,6 @@ import {
 } from '../../../navigation/useNavigationPrimaryAction';
 import { ProviderSelectionFooter } from '../ProviderSelectionFooter';
 import { createAppleSelectionOption } from '../options';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 test('keeps disclosure and summary while routing confirm and cancel through one owner', async () => {
   const confirm = jest.fn();

@@ -1,9 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createLocalQueryProbeFixtures } from '../../../../e2e/localRecordQueryProbeFixtures';
 import type { SqlDatabase } from '@orot/storage';
 import { openInterleavableRecentSourceDatabase } from '../../../storage/testSupport/interleavableRecentSourceDatabase';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { AiFeatureLocalData } from '../localData';
@@ -25,7 +26,7 @@ export async function withRecordings(
     ? openInterleavableRecentSourceDatabase()
     : createHealthEvidenceTestDatabase();
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const writer = createRecordRepository(database);
     const f = createLocalQueryProbeFixtures();
     for (const id of [chosen, other])

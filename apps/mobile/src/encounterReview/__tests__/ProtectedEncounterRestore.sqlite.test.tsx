@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -11,17 +14,8 @@ import {
   consent,
   sourceId,
   sqliteReviewFixture,
-} from '../__fixtures__/sqliteReview';
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
+} from '../testSupport/sqliteReview';
+
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
     consent: { authorize: jest.fn() },

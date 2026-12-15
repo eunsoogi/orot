@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
@@ -105,9 +105,11 @@ test('restored v60 does not advertise or issue the new public-source receipt', (
 test.each([true, false])(
   'reports only the opted-in exact citation mismatch, enabled=%s',
   enabled => {
-    const previous = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled, report };
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      enabled,
+      report,
+    });
     try {
       const outcome = ragConversationTask.validateResult(value, input);
       if (outcome.status !== 'valid')
@@ -132,7 +134,7 @@ test.each([true, false])(
           : [],
       );
     } finally {
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
     }
   },
 );

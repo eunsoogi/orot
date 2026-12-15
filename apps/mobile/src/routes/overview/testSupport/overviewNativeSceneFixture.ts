@@ -1,3 +1,4 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { DeviceEventEmitter, NativeModules } from 'react-native';
 
 type Readiness = 'ready' | 'pending' | 'denied';
@@ -36,7 +37,10 @@ export function installOverviewNativeSceneFixture({
     addListener: jest.fn(),
     removeListeners,
   };
-  NativeModules.ConversationExecutionModule = bridge;
+  const restoreExecution = installNativeModule(
+    'ConversationExecutionModule',
+    bridge,
+  );
   return {
     removeListeners,
     dailyReportProbe(probe: () => Promise<unknown>) {
@@ -56,7 +60,7 @@ export function installOverviewNativeSceneFixture({
       emit({ kind: 'protectedData', available: true });
     },
     restore() {
-      NativeModules.ConversationExecutionModule = old;
+      restoreExecution();
     },
   };
 }

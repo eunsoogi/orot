@@ -19,7 +19,7 @@ import { conversationChoiceActions } from '../../../ragConversation/selectConver
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 
 function gate<T>() {

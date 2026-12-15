@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockFeatureConsent';
 import {
   act,
   fireEvent,
@@ -8,7 +11,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -22,36 +25,21 @@ import {
   startedToolEvent,
   syntheticTurn,
 } from '../../storage/testSupport/toolAppendAttributionFixture';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import * as reportReader from './overviewHealthSummaryRead';
 import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
+);
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
 );
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
-    disclosureSheet: null,
-  }),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const detail = 'overview-artifact-health-summary';
 function protection() {

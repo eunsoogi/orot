@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   captureDisplayTransitions,
   exerciseDisplayTransitions,
@@ -17,10 +18,6 @@ import { holdPersonalSourceAdmission } from '../testSupport/holdPersonalSourceAd
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
 import { navigationText } from '../../../i18n/navigation';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../featureServices', () => ({
   createAiFeatureServices: () => mockServices,
 }));

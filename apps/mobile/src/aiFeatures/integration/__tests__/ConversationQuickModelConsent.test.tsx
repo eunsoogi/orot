@@ -5,7 +5,7 @@ import App from '../../../../App';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import * as accounts from '../../../providers/selection/useProviderSelectionAccounts';
-import { apple } from '../featureServiceFixtures';
+import { apple } from '../testSupport/featureServiceFixtures';
 
 jest.mock('../../../healthkit/commonObservations/importLocal', () => ({
   importLocalCommonObservations: jest.fn(),

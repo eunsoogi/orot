@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
@@ -6,11 +7,11 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 import {
   createComparedMetric,
   createMetric,
-} from './overviewMetricLayoutFixtures';
+} from './testSupport/overviewMetricLayoutFixtures';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import {
   mountRecentChanges,
@@ -18,10 +19,6 @@ import {
   weeklySleep,
 } from './testSupport/recentChangesFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 registerRecentChangesScene();
 
 const detail = () =>

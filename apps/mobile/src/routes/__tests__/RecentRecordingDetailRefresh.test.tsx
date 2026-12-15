@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AppState } from 'react-native';
@@ -16,10 +18,6 @@ import {
 } from '../testSupport/recentRecordsRouteTestSupport';
 
 jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock(
   'react-native/Libraries/Components/RefreshControl/RefreshControl',
   () => {
     const React = jest.requireActual('react');
@@ -27,9 +25,6 @@ jest.mock(
     return { default: (props: object) => React.createElement(View, props) };
   },
 );
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));

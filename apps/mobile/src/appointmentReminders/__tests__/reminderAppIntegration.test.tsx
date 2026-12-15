@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
   fireEvent,
@@ -6,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
@@ -33,13 +35,6 @@ jest.mock('../nativeReminderBridge', () => ({
   },
   consumeAppointmentReminderTarget: jest.fn(async () => null),
   subscribeAppointmentReminderOpened: jest.fn(() => () => {}),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: require('react-native').ScrollView,

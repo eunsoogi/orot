@@ -2,10 +2,11 @@
 // report day reach the model, with their name and exam date, and which are left
 // out with the reason. Deterministic fake model; real model wording is not
 // verified. Synthetic data only.
+import { createDailyReportSelection as selected } from '../testSupport/dailyReportSelection';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema, type SourceRecord } from '@orot/domain';
-import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+
+import { createRecordRepository } from '@orot/storage';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -13,7 +14,6 @@ import {
 import { makeMedicalDocumentSourceRecord } from '../../../medicalDocuments/medicalDocumentImportRecords';
 import { createDailyReportService } from '../dailyReportService';
 import { isDailyReportCoverageWarning } from '../dailyReportCoverageMeaning';
-import type { SelectedAiResolution } from '../provider';
 
 const NOW = '2035-01-01T12:00:00Z';
 const TODAY = '2035-01-01T00:00:00+00:00';
@@ -35,33 +35,6 @@ const heartRate = HealthObservationSchema.parse({
   value: { kind: 'quantity', amount: 72, unit: 'count/min' },
 });
 
-function selected() {
-  const provider = new InMemoryFakeLanguageModelProvider({
-    capabilities: { streaming: false },
-    response: {
-      text: '{"indexes":[0]}',
-      toolCalls: [],
-      finishReason: 'complete',
-    },
-  });
-  const selection: SelectedAiResolution = {
-    status: 'ready',
-    provider,
-    modelId: 'synthetic',
-    recipient: 'test recipient',
-    remoteProcessing: false,
-    selection: { providerId: provider.id, modelId: 'synthetic' },
-    option: {
-      provider,
-      modelId: 'synthetic',
-      displayName: 'synthetic',
-      privacyBoundary: 'on-device',
-      availability: { status: 'available' },
-    },
-  };
-  return { selection, provider };
-}
-
 type Case = {
   heartRate?: boolean;
   examDate?: string;
@@ -73,9 +46,7 @@ type Case = {
 };
 
 async function run(options: Case) {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  return withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     if (options.heartRate !== false)
       await repository.put('health_observation', heartRate);
@@ -143,9 +114,7 @@ async function run(options: Case) {
           )
         : undefined;
     return { result, input, calls: requests.length, coverage };
-  } finally {
-    connection.close();
-  }
+  });
 }
 
 test('a checkup with today’s exam date reaches the model with its name and exam date', async () => {

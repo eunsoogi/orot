@@ -9,7 +9,7 @@ import {
 import { AppState, type AppStateStatus } from 'react-native';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { t } from '../src/i18n';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { startupSplashCeilingMs } from '../src/appEntry/StartupOverviewCanonicalEntry';

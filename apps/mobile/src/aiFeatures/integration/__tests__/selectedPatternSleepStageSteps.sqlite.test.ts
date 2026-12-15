@@ -1,3 +1,4 @@
+import { patternStepWriter } from '../testSupport/selectedPatternObservations';
 import { createRecordRepository } from '@orot/storage';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
@@ -24,36 +25,7 @@ test('complete stages use next-day Steps only while exact same-source scoring re
     await prepareReportDatabase(f.database);
     await initializeMemoryOnlyTempStore(f.database);
     const repository = createRecordRepository(f.database);
-    const putSteps = async (
-      day: number,
-      id: string,
-      amount: number,
-      from: string,
-      to: string,
-    ) => {
-      const start = at(day, from);
-      const end = at(day, to);
-      await repository.put('health_observation', {
-        ...reportObservation,
-        id,
-        concept: 'step_count',
-        effectiveAt: start,
-        recordedAt: start,
-        endedAt: end,
-        ingestedAt: end,
-        value: { kind: 'quantity', amount, unit: 'count' },
-        provenance: {
-          ...reportObservation.provenance,
-          origin: 'imported',
-          source: {
-            system: 'healthkit',
-            sourceIdentifier: 'steps.sensor',
-            productType: 'phone',
-          },
-          sourceRecordIds: [id],
-        },
-      });
-    };
+    const putSteps = patternStepWriter(repository, at);
     const putSleep = async (
       id: string,
       stage: string,

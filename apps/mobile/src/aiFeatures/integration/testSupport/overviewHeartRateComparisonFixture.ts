@@ -1,12 +1,12 @@
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 
 /** Synthetic selected and alternate trackers around both local week boundaries. */
 export function overviewHeartRateComparisonFixture() {
-  const oldBridge = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
   jest.useFakeTimers({
     now,
@@ -17,13 +17,10 @@ export function overviewHeartRateComparisonFixture() {
     '00000000-0000-4000-8000-000000000002',
   ];
   let generation = generations[0];
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     encounterProtectedDataGeneration: async () => generation,
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  });
+  const restoreFingerprint = installConsentFingerprint();
   const { database: raw, close } = openSqliteTestDatabase(':memory:');
   const database = guardedNativeDatabase(raw);
   const records = createRecordRepository(database);
@@ -60,7 +57,7 @@ export function overviewHeartRateComparisonFixture() {
       generation = generations[1];
     },
     async seed() {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await put('older-first', 7, 0, 65.8);
       await put('older-second', 7, 13, 66);
       await put('recent-first', 14, 0, 73.8);
@@ -79,8 +76,8 @@ export function overviewHeartRateComparisonFixture() {
     },
     close() {
       close();
-      NativeModules.ConversationExecutionModule = oldBridge;
-      NativeModules.OrotConsentFingerprint = oldFingerprint;
+      restoreExecution();
+      restoreFingerprint();
       jest.useRealTimers();
     },
   };

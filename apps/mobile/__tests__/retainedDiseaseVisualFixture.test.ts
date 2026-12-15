@@ -1,11 +1,8 @@
+import '../test-support/mocks/memoryDatabase';
 import {
   retainedDiseaseVisualResult,
   syntheticSummary,
 } from '../e2e/summaryVisualFixtures';
-
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('the retained disease fixture preserves the synthetic source reference without dispatching a model', () => {
   const result = retainedDiseaseVisualResult();

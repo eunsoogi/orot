@@ -5,7 +5,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { appointmentFor, event } from '../calendarTestUtils';
+import { appointmentFor, event } from '../testSupport/calendarTestUtils';
 import { CalendarMonthView } from '../CalendarMonthView';
 import { calendarEventDayRange } from '../calendarMonth';
 import { appColors } from '../../layout/appColors';

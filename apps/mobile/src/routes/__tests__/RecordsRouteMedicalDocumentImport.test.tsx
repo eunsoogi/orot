@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../testSupport/mockStackedColumns';
 import {
   act,
   fireEvent,
@@ -5,31 +8,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import { RecordsRoute } from '../RecordsRoute';
 import type { MedicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 
 // This test isolates the real route state; native Simulator coverage owns measured reachability.
-jest.mock('../../layout/AdaptiveColumns', () => {
-  const ReactRuntime = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    AdaptiveColumns: ({
-      primary,
-      secondary,
-      testID,
-    }: {
-      primary: ReactNode;
-      secondary?: ReactNode;
-      testID?: string;
-    }) => ReactRuntime.createElement(View, { testID }, primary, secondary),
-  };
-});
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function document(id: string) {
   return {

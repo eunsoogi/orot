@@ -6,7 +6,7 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
   fireEvent,
@@ -22,7 +23,6 @@ import { appearanceStore } from '../appearanceStore';
 /* Which settings load failures may wait for the next protected foreground
  * and which must reach the recovery screen. Synthetic values only. */
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () =>

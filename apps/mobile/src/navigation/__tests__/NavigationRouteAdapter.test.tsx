@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
-import type { ReactNode } from 'react';
+
 import type { NavigationSurfaceProps } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
@@ -12,39 +11,9 @@ import type {
   NavigationRouteActions,
 } from '../index';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
-      children,
-      edges,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      style?: StyleProp<ViewStyle>;
-      testID?: string;
-    }) =>
-      React.createElement(
-        NativeView,
-        { accessibilityHint: edges?.join(','), style, testID },
-        children,
-      ),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').edgeSafeAreaMock(34),
+);
 
 type TestRoute = 'home' | 'editor';
 

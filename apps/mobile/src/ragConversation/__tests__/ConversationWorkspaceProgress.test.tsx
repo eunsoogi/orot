@@ -1,4 +1,5 @@
-import { AccessibilityInfo, Dimensions, View } from 'react-native';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
+import { AccessibilityInfo, Dimensions } from 'react-native';
 import {
   fireEvent,
   render,
@@ -32,13 +33,7 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   activityLabel: () => '답변을 작성하고 있어요.',
 }));
 let hostWidth = 390;
-const measurable = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
+
 const originalWindow = Dimensions.get('window');
 const transitions = installDisplayTransitions();
 beforeEach(() => {
@@ -47,9 +42,7 @@ beforeEach(() => {
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
   Dimensions.set({ window: { ...originalWindow, fontScale: 1 } });
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, hostWidth, 800));
+  mockMeasureInWindow(callback => callback(0, 0, hostWidth, 800));
 });
 afterEach(() => {
   jest.restoreAllMocks();

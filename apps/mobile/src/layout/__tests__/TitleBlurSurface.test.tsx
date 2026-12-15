@@ -1,30 +1,18 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenAssistantHeader';
+import { titleSession } from '../testSupport/titleSession';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { MedicalDocumentLibraryHeader } from '../../medicalDocuments/MedicalDocumentLibraryHeader';
 import { OverviewConversationSurface } from '../../routes/overview/OverviewConversationSurface';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
-import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ ready: true }),
 }));
-jest.mock('../../assistantAppearance/AssistantHeader', () => ({
-  AssistantHeader: () => null,
-  activityLabel: () => '',
-}));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 
 const hidden = { includeHiddenElements: true };
-const session: ConversationSession = {
-  id: 1,
-  title: 'Synthetic conversation',
-  createdAt: '2035-01-01T00:00:00Z',
-  draft: '',
-  busy: false,
-  error: '',
-  messages: [],
-  pendingMessage: null,
-};
+const session = titleSession();
 
 function expectPassiveMaterial(frameTestID: string, materialTestID: string) {
   const frame = screen.getByTestId(frameTestID, hidden);

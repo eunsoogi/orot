@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/activeMemorySettings';
 import {
   fireEvent,
@@ -22,16 +24,6 @@ import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
 
 jest.mock('../SettingsDailyReportMemorySection', () => ({
   SettingsDailyReportMemorySection: () => null,
-}));
-
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 const consentService = 'com.orot.mobile.authored-routine-memory-authority.v1';

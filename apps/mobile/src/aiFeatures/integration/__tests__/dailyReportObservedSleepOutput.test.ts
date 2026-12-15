@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { t } from '../../../i18n';
 import { dailyReportEmptyActivity } from '../dailyReportEmptyActivity';
@@ -61,12 +61,11 @@ describe.each(['generated', 'stored'] as const)('%s report', surface => {
   test.each(cases)(
     'preserves observed sleep and checked-empty workouts with %s',
     async (_case, interpretation, expected) => {
-      const connection = openSqliteTestDatabase(':memory:');
       const native = calendarFixture();
       native.revoke();
-      try {
+      return withMigratedDatabase(async connection => {
         const { database } = connection;
-        await runMigrations(database);
+
         const records = createRecordRepository(database);
         // Core and deep intervals overlap for one hour on the same source.
         for (const [id, stage, from, to] of [
@@ -226,9 +225,7 @@ describe.each(['generated', 'stored'] as const)('%s report', surface => {
           text: expected,
         });
         expect(modelClaims[0]!.text).toBe(expectedText);
-      } finally {
-        connection.close();
-      }
+      });
     },
   );
 });

@@ -62,7 +62,9 @@ jest.mock('../src/recording/recordingPersistence', () => ({
     sourceKind: 'audio_recording',
   }),
 }));
-jest.mock('../src/storage/secureDatabase', () => ({}));
+jest.mock('../src/storage/secureDatabase', () =>
+  require('../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 jest.mock('../e2e/backupProbeConfig', () => ({}));
 jest.mock('../e2e/backupProbeSnapshot', () => ({}));
 jest.mock('../e2e/backupProbeRecording', () => ({}));

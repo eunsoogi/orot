@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -12,13 +13,9 @@ import {
   apple,
   localData,
   selectionStore,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const originalWindow = Dimensions.get('window');
 afterEach(() => Dimensions.set({ window: originalWindow }));
 

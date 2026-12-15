@@ -1,3 +1,7 @@
+import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../testSupport/mockSessionsContext';
 import {
   act,
   fireEvent,
@@ -14,20 +18,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
-
-jest.mock('../ConversationSessionsContext', () => ({
-  ...jest.requireActual('../ConversationSessionsContext'),
-  useConversationSessions: jest.fn(),
-}));
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
-jest.mock('../conversationExecutionNative');
 
 function Tab({ overview }: { overview: boolean }) {
   const route = () => overview;
@@ -47,11 +37,6 @@ function Tab({ overview }: { overview: boolean }) {
     <Text>Records fixture</Text>
   );
 }
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({

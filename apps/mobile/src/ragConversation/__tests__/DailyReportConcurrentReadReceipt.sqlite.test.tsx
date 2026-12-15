@@ -1,3 +1,4 @@
+import { gate } from '../../../test-support/deferred';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
@@ -14,14 +15,6 @@ import {
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { ConversationHistory } from '../ConversationHistory';
 import { createConversationSessions } from '../conversationSessions';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['current', 'replaced', 'stopped'] as const)(
   'only real Daily Report provider start changes the mounted shortcut receipt: %s',

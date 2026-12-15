@@ -3,7 +3,7 @@ import { Dimensions } from 'react-native';
 import type { AppointmentRepository } from '@orot/storage';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
 import { ScheduleContinuousCalendar } from '../ScheduleContinuousCalendar';
-import { event } from '../calendarLinkingTestFixtures';
+import { event } from '../testSupport/calendarLinkingTestFixtures';
 import type { CalendarBridge } from '../types';
 import { useScheduleVisibleEvents } from '../useScheduleVisibleEvents';
 import {

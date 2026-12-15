@@ -1,7 +1,9 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import '../../../test-support/mocks/hiddenSymbols';
 import '../testSupport/activeSettingsSyncProtection';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { AppState, Dimensions, StyleSheet, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet } from 'react-native';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppRouteContentProps } from '../AppProps';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -11,35 +13,8 @@ import type { NavigationGeometryPayload } from '../../navigation/navigationGeome
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(() => {});
+mockMeasureInWindow();
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../healthkit/autoSyncLocal', () => ({
   saveLocalHealthKitAutoSyncSelection: jest.fn(async () => ({
     status: 'complete',

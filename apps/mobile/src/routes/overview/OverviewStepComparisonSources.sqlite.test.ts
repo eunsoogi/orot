@@ -1,7 +1,8 @@
 // The At a Glance Walking comparison must survive ordinary iPhone and Apple
 // Watch step data while still never counting one walk twice. All records are
 // synthetic and stored in a real file-backed SQLite database.
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
@@ -44,7 +45,7 @@ async function projectSteps(packets: (day: number) => Packet[]) {
   const time = (day: number, hour: number) =>
     new Date(2035, 0, 13 - day, hour).toISOString();
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     for (let day = 0; day <= 14; day++) {

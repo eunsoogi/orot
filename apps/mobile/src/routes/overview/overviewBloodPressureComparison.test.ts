@@ -2,7 +2,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport as report,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 
 // Synthetic values only. 12-01..12-07 is the previous week, 12-08..12-14 the
 // recent week and 12-15 the partial today.

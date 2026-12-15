@@ -7,7 +7,7 @@ import { providerSettingsStyles } from '../../../layout/providerSettingsPresenta
 import {
   expectNoProviderArtwork,
   expectOnlyKeyTiles,
-} from '../../../../test-helpers/providerKeyTiles';
+} from '../../../../test-support/providerKeyTiles';
 
 const SyntheticSvg = requireNativeComponent('RNSVGSvgView');
 const SyntheticSource = requireNativeComponent<{

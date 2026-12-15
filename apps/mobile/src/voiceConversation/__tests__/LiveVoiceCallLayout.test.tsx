@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   AccessibilityInfo,
@@ -13,10 +14,6 @@ import { t } from '../../i18n';
 import { liveModel } from '../../voiceSettings/liveVoicePreferences';
 import type { RealtimeTranscript } from '../nativeRealtimeVoiceTypes';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({
     ready: true,

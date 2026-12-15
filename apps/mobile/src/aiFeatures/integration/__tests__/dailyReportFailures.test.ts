@@ -1,12 +1,12 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
 } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
 
@@ -65,9 +65,7 @@ test.each([
   'cancelled',
   'unavailable',
 ] as const)('does not persist a %s result', async scenario => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     if (scenario !== 'empty')
       await createRecordRepository(connection.database).put(
         'health_observation',
@@ -124,15 +122,11 @@ test.each([
           )
         ).rows,
       ).toHaveLength(0);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('rolls back an in-flight SQLite save when cancellation arrives after insertion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -175,17 +169,13 @@ test('rolls back an in-flight SQLite save when cancellation arrives after insert
         )
       ).rows,
     ).toHaveLength(0);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test.each(['timeout', 'cancelled'] as const)(
   'stops a pending provider selection on %s',
   async code => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const controller = new AbortController();
       const service = createDailyReportService({
         database: connection.database,
@@ -207,8 +197,6 @@ test.each(['timeout', 'cancelled'] as const)(
           )
         ).rows,
       ).toHaveLength(0);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

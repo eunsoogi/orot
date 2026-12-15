@@ -1,29 +1,21 @@
-import { NativeModules } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import '../../../../test-support/mocks/safeArea';
 import {
-  createRecordRepository,
-  createManualHistoryRepository,
-} from '@orot/storage';
+  reportRoundTripData,
+  seedReportObservation,
+  reportRoundTripDependencies,
+} from '../testSupport/dailyReportRoundTripData';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import {
   providerSuccess,
   type LanguageModelExecutionOptions,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import type { AiFeatureLocalData } from '../localData';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
 
 function held() {
@@ -96,41 +88,10 @@ test.each(['opening', 'report'] as const)(
     const provider = { ...apple.provider, generate, stream: undefined };
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     const feature = await createMountedShortcutRoundTrip(async database => {
-      const repository = createRecordRepository(database);
-      const now = new Date(Date.now() - 1000).toISOString();
-      if (!(await repository.get('health_observation', reportObservation.id)))
-        await repository.put('health_observation', {
-          ...reportObservation,
-          effectiveAt: now,
-          recordedAt: now,
-          ingestedAt: now,
-        });
+      const repository = await seedReportObservation(database);
       jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
-      const selection = { providerId: provider.id, modelId: apple.modelId };
-      const data: AiFeatureLocalData = {
-        ...localData([]).data,
-        repository: {
-          ...localData([]).data.repository,
-          readRecord: repository.get.bind(repository),
-        },
-        manualHistory: createManualHistoryRepository(database),
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-        summaryArtifactDiscovery: async registry =>
-          createSummaryArtifactDiscovery({
-            database,
-            storage: createSymptomSummaryStorage(database),
-            registry,
-            data,
-          }),
-      };
-      const dependencies = {
-        selectedAi: {
-          selectionStore: selectionStore(selection),
-          loadAppleOption: async () => ({ ...apple, provider }),
-        },
-        loadLocalData: async () => data,
-      };
+      const data = reportRoundTripData(database, repository);
+      const dependencies = reportRoundTripDependencies(provider, data);
       return {
         services: createAiFeatureServices(consent, dependencies),
         dependencies,
@@ -138,12 +99,8 @@ test.each(['opening', 'report'] as const)(
       };
     });
 
-    const previous = NativeModules.OrotProviderDiagnostics;
     const diagnostic = jest.fn();
-    NativeModules.OrotProviderDiagnostics = {
-      enabled: true,
-      report: diagnostic,
-    };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(diagnostic);
     const readMarker = () =>
       diagnostic.mock.calls.filter(
         ([diagnosticFeature, stage]) =>
@@ -191,7 +148,7 @@ test.each(['opening', 'report'] as const)(
       review.release();
       report.release();
       await feature.close();
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
     }
   },
 );

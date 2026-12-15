@@ -1,6 +1,9 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
 import {
@@ -19,13 +22,7 @@ import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { one, resultFor } from './testSupport/overviewWorkoutCardHarness';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
+const setHealthKit = mockNativeModulePerTest('HealthKitModule');
 
 const display = 'overview-workout-heart-rate-result';
 
@@ -38,7 +35,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
       new Date(),
       new AbortController().signal,
     );
-  const old = NativeModules.HealthKitModule;
+
   let enter!: () => void;
   let release!: () => void;
   const entered = new Promise<void>(resolve => {
@@ -57,7 +54,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
   });
   let ui: Awaited<ReturnType<typeof render>> | undefined;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const startDate = new Date(Date.now() - 3600000).toISOString();
     const endDate = new Date(Date.now() - 3540000).toISOString();
     const mapped = mapCommonObservationSample(
@@ -77,10 +74,10 @@ test('a concurrent warm parent projection preserves the first valid native worko
     jest
       .mocked(conversationExecutionNative)
       .mockReturnValue(recentTestExecution);
-    NativeModules.HealthKitModule = {
+    setHealthKit({
       queryWorkoutPeriodHeartRate: native,
       cancelWorkoutPeriodHeartRate: jest.fn(),
-    };
+    });
     await readParent();
     ui = await render(<OverviewWorkoutHeartRateCard active width={302} />);
     await entered;
@@ -102,7 +99,7 @@ test('a concurrent warm parent projection preserves the first valid native worko
   } finally {
     release();
     await ui?.unmount();
-    NativeModules.HealthKitModule = old;
+    setHealthKit.restore();
     await f.close();
   }
 });

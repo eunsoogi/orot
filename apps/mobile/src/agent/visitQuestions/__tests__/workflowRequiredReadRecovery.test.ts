@@ -5,7 +5,10 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
-import { preparedContext, selectedOption } from '../testing/workflowFixtures';
+import {
+  preparedContext,
+  selectedOption,
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 const localRead = 'visit-question-personal-record-search';

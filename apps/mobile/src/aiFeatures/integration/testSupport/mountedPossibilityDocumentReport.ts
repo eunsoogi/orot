@@ -11,7 +11,7 @@ import {
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import type { AiFeatureServices } from '../featureServiceTypes';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ColdConversationSourceOwner } from '../coldConversationSourceResolvers';

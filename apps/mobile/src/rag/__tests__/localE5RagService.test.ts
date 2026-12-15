@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/localE5Backend';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import type { SqlDatabase, SqlTransaction } from '@orot/storage';
 import { localE5NativeBackend } from '../localE5NativeBackend';
@@ -11,17 +13,6 @@ import {
   installFingerprint,
   openDatabase,
 } from '../../storage/testSupport/vectorStore';
-
-jest.mock('../localE5NativeBackend', () => ({
-  localE5NativeBackend: {
-    prepare: jest.fn(),
-    embedBatch: jest.fn(),
-    cancel: jest.fn(),
-  },
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 describe('production RAG standard adapters', () => {
   let database: SqlDatabase;

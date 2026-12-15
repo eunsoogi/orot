@@ -1,13 +1,13 @@
+import '../../../test-support/mocks/deviceKeychain';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { dailyReportDeviceAuthorityFixture } from '../../storage/testSupport/dailyReportDeviceAuthorityFixture';
-import { runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AppState } from 'react-native';
 import { installOverviewNativeSceneFixture } from '../overview/testSupport/overviewNativeSceneFixture';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
@@ -16,11 +16,6 @@ import { SettingsDailyReportMemorySection } from '../SettingsDailyReportMemorySe
 
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   bindLocalProtectedDataGeneration: jest.fn(() => async () => true),
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
 }));
 jest.mock('../../agent/execution/consentGeneration', () => {
   let sequence = 0;
@@ -45,8 +40,7 @@ test.each([true, false])('final proof gates handoff (%s)', async proof => {
   dailyReportDeviceAuthorityFixture();
   const before = AppState.currentState;
   AppState.currentState = 'active';
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedMemoryDatabase();
   const repository = createConversationArtifactStorage(connection.database);
   if (!proof) {
     await repository.changeAutomaticDailyReportMemory(false, () => true);
@@ -116,8 +110,7 @@ test('retains a settled toggle through plain background and opens only for an ex
       appChanged = callback as typeof appChanged;
       return { remove: jest.fn() };
     });
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedMemoryDatabase();
   const repository = createConversationArtifactStorage(connection.database);
   await repository.changeAutomaticDailyReportMemory(false, () => true);
   const open = jest.mocked(openSavedGeneratedReportReferences);
@@ -214,8 +207,7 @@ test('malformed device authority cannot authorize enabling Daily Memory', async 
   } as never);
   const setter = jest.mocked(setGenericPassword);
   setter.mockClear();
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedMemoryDatabase();
   const repository = createConversationArtifactStorage(connection.database);
   jest
     .mocked(openSavedGeneratedReportReferences)

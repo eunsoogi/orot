@@ -10,6 +10,7 @@ import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
+import { deferred as hold } from '../../../test-support/deferred';
 import type { GeneratedReportDetail, GeneratedReportRow } from '../types';
 import {
   notifyLocalDataCleared,
@@ -77,16 +78,6 @@ function harness(list: () => Promise<GeneratedReportRow[]> = jest.fn()) {
       AppState.currentState = previous;
       jest.restoreAllMocks();
     },
-  };
-}
-
-function hold<T>() {
-  let resolve!: (value: T) => void;
-  return {
-    promise: new Promise<T>(done => {
-      resolve = done;
-    }),
-    resolve: (value: T) => resolve(value),
   };
 }
 

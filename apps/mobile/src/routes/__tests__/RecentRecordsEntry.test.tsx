@@ -1,7 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockDocumentReader';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { rewindBeforeMemoryMetadata } from '../../../../../packages/storage/__tests__/historicalMigrationSupport';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -16,24 +20,11 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
 jest.mock('../recentSourceReader', () => ({
   loadRecentSourceMaterial: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
-  medicalDocumentImportService: {
-    listDocuments: jest.fn(),
-    getDocument: jest.fn(),
-  },
 }));
 
 beforeEach(() => {
@@ -55,7 +46,7 @@ beforeEach(() => {
 async function seedFile(
   f: ReturnType<typeof openInterleavableRecentSourceDatabase>,
 ) {
-  await runMigrations(f.database);
+  await prepareBorrowedDatabase(f.database);
   await createRecordRepository(f.database).put('source_record', {
     id: 'previous-file',
     sourceKind: 'medical_document',
@@ -101,7 +92,7 @@ test('first Records entry after v17 upgrade shows both committed first pages wit
     // Model the installed v17 artifact's storage state without removing retained data.
     await f.database.execute('DROP INDEX source_records_recent_page_idx');
     await rewindBeforeMemoryMetadata(f.database, 17);
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     operation = f.database.execute('PRAGMA temp_store = MEMORY');
     await entered.promise;
     mounted = await mountRecords();

@@ -1,10 +1,9 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import {
   createRecordRepository,
   createManualHistoryRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
@@ -17,10 +16,8 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
 
 test('groups only proven retained observations and preserves every backing revision', async () => {
-  const db = openSqliteTestDatabase(':memory:');
   const signal = new AbortController().signal;
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const store = createDailyReportStorage(db.database);
     const day = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -169,7 +166,5 @@ test('groups only proven retained observations and preserves every backing revis
     expect(
       await resolve(context.identity, 'report', 1, signal, 'presentation'),
     ).toEqual({ status: 'deleted' });
-  } finally {
-    db.close();
-  }
+  });
 });

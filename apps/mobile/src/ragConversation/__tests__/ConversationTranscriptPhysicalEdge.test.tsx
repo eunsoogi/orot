@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import {
@@ -45,13 +46,6 @@ const session: ConversationSession = {
   pendingMessage: null,
 };
 const actions = { onOpenSource: jest.fn(), onLinkError: jest.fn() };
-const measurable = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 function scene(contentFrame: NavigationContentFrame, hinge: boolean) {
   mockGeometry = createNavigationGeometrySnapshot({
@@ -90,9 +84,9 @@ test('the real rightmost transcript scrolls outside the rail without expanding i
       fontScale: 1,
     },
   });
-  const measurement = jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, route.width, route.height));
+  const measurement = mockMeasureInWindow(callback =>
+    callback(0, 0, route.width, route.height),
+  );
   try {
     const ui = await render(scene(frame, true));
     try {

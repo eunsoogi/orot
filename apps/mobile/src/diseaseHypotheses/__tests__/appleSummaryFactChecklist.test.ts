@@ -1,7 +1,7 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import { partitionedSymptomSummaryTask } from '../partitionedSymptomSummaryTask';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { hypothesis, reference } from '../taskTestSupport';
+import { hypothesis, reference } from '../testSupport/taskTestSupport';
 
 const quantities = [
   {

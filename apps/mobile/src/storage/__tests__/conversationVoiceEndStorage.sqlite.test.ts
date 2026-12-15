@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { conversationPreviewSchemaSnapshot } from '../conversationPreviewSchema';
 import { setupConversationVoiceEndMarkers } from '../conversationVoiceEndStorage';
@@ -17,9 +17,7 @@ const marker = {
 };
 
 test('a voice-end marker is an immutable protected task on the existing bounded mixed timeline', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     const storage = createConversationArtifactStorage(f.database);
     const generation = await storage.currentGeneration();
     await storage.createSession(owner, generation);
@@ -76,15 +74,11 @@ test('a voice-end marker is an immutable protected task on the existing bounded 
     ]);
     expect(await reopened.readTaskCards('next-conversation', 0)).toEqual([]);
     expect(await reopened.readToolTurns(owner, 0, [marker.id])).toEqual([]);
-  } finally {
-    f.close();
-  }
+  });
 });
 
 test('invalid receipt content and superseded leases cannot write voice-end history', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     const storage = createConversationArtifactStorage(f.database);
     const generation = await storage.currentGeneration();
     await storage.createSession(owner, generation);
@@ -127,15 +121,11 @@ test('invalid receipt content and superseded leases cannot write voice-end histo
       ).rows,
     ).toEqual([]);
     await expect(storage.listTimeline('another-voice', 0)).rejects.toThrow();
-  } finally {
-    f.close();
-  }
+  });
 });
 
 test('an unrelated protected preview schema fingerprint stays compatible when only the voice sidecar is installed', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     const storage = createConversationArtifactStorage(f.database);
     await storage.currentGeneration();
     await f.database.execute(
@@ -153,7 +143,5 @@ test('an unrelated protected preview schema fingerprint stays compatible when on
     expect(plan.rows.map(row => row.detail).join(' ')).toMatch(
       /SEARCH.*voice_end.*INDEX/,
     );
-  } finally {
-    f.close();
-  }
+  });
 });

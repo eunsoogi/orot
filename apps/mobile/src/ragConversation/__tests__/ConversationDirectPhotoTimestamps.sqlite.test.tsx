@@ -1,12 +1,5 @@
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
@@ -20,11 +13,7 @@ const legacyId = 'photo-reply:' + '2'.repeat(32);
 const oldWriterId = 'photo-reply:' + '3'.repeat(32);
 
 test('photo timestamps survive SQLite reopen and old writer leaves submission unknown', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'orot-photo-time-'));
-  const path = join(root, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     // Start with the pre-migration photo table to exercise the additive upgrade.
     await connection.database
       .execute(`CREATE TABLE conversation_direct_photo_replies (
@@ -47,8 +36,7 @@ test('photo timestamps survive SQLite reopen and old writer leaves submission un
       'INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text) VALUES (?, ?, ?, ?)',
       [oldWriterId, 'owned', answerAt, 'Old writer synthetic answer'],
     );
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const stored = await connection.database.execute(
       'SELECT id, submitted_at FROM conversation_direct_photo_replies ORDER BY id',
@@ -89,8 +77,5 @@ test('photo timestamps survive SQLite reopen and old writer leaves submission un
       screen.getByTestId('conversation-answer-timestamp').props
         .accessibilityLabel,
     ).toBe(conversationMessageTimestamp(answerAt));
-  } finally {
-    connection.close();
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });

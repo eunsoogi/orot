@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { bindSavedBookmarkRemoval } from '../savedBookmarkRemovalTarget';
@@ -8,7 +11,7 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import {
@@ -29,13 +32,6 @@ import {
 } from '../../storage/secureDatabase';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { readSavedBookmarkRemovalCatalog } from '../savedBookmarkRemoval';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each([
   ['answer', 'prepared'],

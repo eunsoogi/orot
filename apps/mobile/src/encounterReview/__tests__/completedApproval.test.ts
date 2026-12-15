@@ -2,7 +2,7 @@ import {
   sqliteReviewFixture,
   sourceId,
   consent,
-} from '../__fixtures__/sqliteReview';
+} from '../testSupport/sqliteReview';
 import type { EncounterApproval, EncounterPending } from '@orot/agent-runtime';
 
 const { controllerFor, rows } = sqliteReviewFixture();

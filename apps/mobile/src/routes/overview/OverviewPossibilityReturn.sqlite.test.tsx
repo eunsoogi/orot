@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -10,7 +11,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 const nativeScene = registerOverviewNativeSceneFixture();
 
 test.each(['ordinary return', 'with lock events'] as const)(

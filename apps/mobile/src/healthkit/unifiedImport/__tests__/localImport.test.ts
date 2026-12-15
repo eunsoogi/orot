@@ -12,7 +12,7 @@ import {
   healthKitSample,
   MemoryObservationRepository,
 } from '../../commonObservations/testSupport';
-import { page } from '../../commonObservations/testSyncSupport';
+import { page } from '../../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../../sampleChangesCheckpoint';
 import { healthKitAutoSyncCheckpointKey } from '../../autoSyncCheckpoint';
 import { createUnifiedFeatureImporter } from '../featureImporter';

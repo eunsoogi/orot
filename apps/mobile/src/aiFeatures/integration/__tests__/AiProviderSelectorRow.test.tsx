@@ -5,12 +5,9 @@ import { AiProviderSelectorRow } from '../AiProviderSelectorRow';
 import type { SelectedAiResolution } from '../provider';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 
-jest.mock('../../../layout/AppSymbol', () => ({
-  AppSymbol: ({ name }: { name: string }) =>
-    require('react').createElement(require('react-native').View, {
-      testID: `symbol-${name}`,
-    }),
-}));
+jest.mock('../../../layout/AppSymbol', () =>
+  require('../../../../test-support/appSymbolMock').appSymbolMock('symbol-'),
+);
 
 function readySelection(displayName: string): SelectedAiResolution {
   return {

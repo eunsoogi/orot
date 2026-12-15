@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   act,
@@ -14,14 +15,13 @@ import {
 } from 'react-native';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationHistory } from '../ConversationHistory';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { openConversationReadingPosition } from '../openConversationReadingPosition';
 import { trackJumpLatestMotion } from '../testSupport/jumpLatestMotion';
 
-jest.mock('../conversationExecutionNative');
 jest.mock('../openConversationReadingPosition');
 
 // The native glass control has no button view in the host renderer.

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -21,10 +22,6 @@ import {
   weeklySleep,
 } from './testSupport/recentChangesFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const scene = registerRecentChangesScene();
 afterEach(() => jest.restoreAllMocks());
 

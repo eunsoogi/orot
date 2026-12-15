@@ -1,9 +1,5 @@
-import {
-  AppState,
-  NativeEventEmitter,
-  NativeModules,
-  Platform,
-} from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { AppState, NativeEventEmitter, Platform } from 'react-native';
 import { createNativeProtectedDataWitness } from '../nativeProtectedData';
 
 jest.mock('react-native', () => ({
@@ -12,6 +8,8 @@ jest.mock('react-native', () => ({
   NativeModules: {},
   Platform: { OS: 'ios' },
 }));
+
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const protectionModule = {
   protectedDataAvailable: jest.fn(),
@@ -28,7 +26,7 @@ const addListener = jest.fn(
 
 beforeEach(() => {
   jest.clearAllMocks();
-  NativeModules.ConversationExecutionModule = protectionModule;
+  setExecution(protectionModule);
   Object.assign(Platform, { OS: 'ios' });
   Object.assign(AppState, { currentState: 'active' });
   Object.assign(NativeEventEmitter.prototype, { addListener });
@@ -41,9 +39,9 @@ test('requires the iOS bridge and an explicit positive protection read', async (
   Object.assign(Platform, { OS: 'android' });
   expect(createNativeProtectedDataWitness()).toBeNull();
   Object.assign(Platform, { OS: 'ios' });
-  delete NativeModules.ConversationExecutionModule;
+  setExecution.restore();
   expect(createNativeProtectedDataWitness()).toBeNull();
-  NativeModules.ConversationExecutionModule = protectionModule;
+  setExecution(protectionModule);
   const witness = createNativeProtectedDataWitness()!;
   protectionModule.protectedDataAvailable
     .mockResolvedValueOnce(true)

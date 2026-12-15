@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,10 +21,6 @@ import { createTestServices, deferred } from '../testSupport';
 jest.mock('../../../navigation/navigationLeaveConfirmation', () => ({
   confirmNavigationLeave: jest.fn(async () => true),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('keeps the run when leaving is declined and cancels only after confirmed shared navigation', async () => {
   const base = createTestServices();

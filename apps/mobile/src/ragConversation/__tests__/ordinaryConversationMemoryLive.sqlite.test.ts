@@ -1,4 +1,5 @@
-import { readManualHistoryEntry, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { readManualHistoryEntry } from '@orot/storage';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -44,7 +45,7 @@ test.each(syntheticAuthoredMemoryCases)(
     let completed: Promise<boolean> | undefined;
     let sessions: ReturnType<typeof createConversationSessions> | undefined;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       let sequence = 0;
       const retention = createConversationSessionRetention({

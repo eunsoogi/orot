@@ -1,6 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createRecordRepository,
-  runMigrations,
   type SqlDatabase,
   type SqlValue,
 } from '@orot/storage';
@@ -64,7 +64,7 @@ test.each([
     const releaseProof = gate();
     let readDone = false;
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await createSymptomSummaryStorage(owner).list();
       if (mode === 'WAL control')
         await owner.execute('PRAGMA journal_mode = WAL');

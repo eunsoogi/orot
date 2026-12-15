@@ -16,7 +16,7 @@ import {
   input,
   makeProvider,
   workflowResponse,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 test('classification saves the selected occurrence once across repeat imports', async () => {
   // SQLite and the shipping repository exercise writes; Calendar and model responses remain synthetic.

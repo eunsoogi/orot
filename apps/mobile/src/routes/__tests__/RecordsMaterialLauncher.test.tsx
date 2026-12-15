@@ -7,12 +7,9 @@ import {
 import { Dimensions, StyleSheet } from 'react-native';
 import { RecordsRouteEntries } from '../RecordsRouteEntries';
 
-jest.mock('../../layout/AppSymbol', () => ({
-  AppSymbol: ({ name }: { name: string }) => {
-    const { View } = jest.requireActual('react-native');
-    return <View testID={name} />;
-  },
-}));
+jest.mock('../../layout/AppSymbol', () =>
+  require('../../../test-support/appSymbolMock').appSymbolMock(''),
+);
 
 const originalDimensions = {
   window: Dimensions.get('window'),

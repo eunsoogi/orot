@@ -1,5 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   join,
   mkdtempSync,
@@ -8,7 +8,7 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { promptPrefixWitness } from '../conversationPromptSession';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 
 /** Synthetic Conversation sessions for prompt checkpoint storage tests. */

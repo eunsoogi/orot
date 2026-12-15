@@ -14,12 +14,12 @@ import {
   OverviewOwnedArtifacts,
   OverviewVisitArtifactBoundary,
 } from '../OverviewOwnedArtifacts';
-import type { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import type { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
-import { consent } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { noteOverviewSchemaVersion } from '../../../storage/overviewReadTrace';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { aliasProtectedReadEpoch } from '../../../storage/protectedReadEpoch';

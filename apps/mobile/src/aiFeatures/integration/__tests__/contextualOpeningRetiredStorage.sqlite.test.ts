@@ -1,14 +1,11 @@
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { conversationOpeningDelivery } from '../../../ragConversation/conversationOpeningDelivery';
 import type { ConversationSession } from '../../../ragConversation/conversationSessionTypes';
 
 test('late journal adapter that ignores AbortSignal cannot commit or reopen this opening', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession(
       'synthetic-session',
@@ -70,7 +67,5 @@ test('late journal adapter that ignores AbortSignal cannot commit or reopen this
     expect(JSON.stringify(rows)).not.toContain(value.text);
     expect(await reopened.read(turnId)).toBeNull();
     expect(await reopened.listCompletionIdentities()).toEqual([]);
-  } finally {
-    db.close();
-  }
+  });
 });

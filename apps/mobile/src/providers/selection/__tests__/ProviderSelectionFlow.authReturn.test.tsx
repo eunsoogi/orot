@@ -1,35 +1,19 @@
+import '../../../../test-support/mocks/safeArea';
+import '../testSupport/mockOpenAIAccounts';
+import '../testSupport/mockAppleOption';
+import { makeAppleOption } from '../testSupport/appleOption';
 import {
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { providerSuccess } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
 import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { loadAppleSelectionOption } from '../options';
 import { providerSelectionText } from '../text';
-import type { ProviderSelectionOption } from '../types';
 
 // Keep this boundary synthetic: the native auth session and real provider account stay outside this component test.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../openai', () => ({
-  cancelOpenAISignIn: jest.fn(),
-  listOpenAIAccounts: jest.fn(),
-  listOpenAIPlanModels: jest.fn(),
-  signOutFromOpenAI: jest.fn(),
-  signInToOpenAI: jest.fn(),
-}));
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 it('refreshes the Settings account route after a synthetic auth return', async () => {
   const account = {
@@ -74,26 +58,3 @@ it('refreshes the Settings account route after a synthetic auth return', async (
   expect(onBack).not.toHaveBeenCalled();
   expect(services.listModels).not.toHaveBeenCalled();
 });
-
-function makeAppleOption(): ProviderSelectionOption {
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: 'apple-foundation-models',
-    displayName: 'Apple Intelligence',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: true,
-      structuredOutput: true,
-      toolCalling: true,
-    },
-    generate: async () =>
-      providerSuccess({ text: '', toolCalls: [], finishReason: 'complete' }),
-  };
-  return {
-    provider,
-    modelId: 'system-default',
-    displayName: 'Apple Intelligence',
-    privacyBoundary: 'on-device',
-    availability: { status: 'available' },
-  };
-}

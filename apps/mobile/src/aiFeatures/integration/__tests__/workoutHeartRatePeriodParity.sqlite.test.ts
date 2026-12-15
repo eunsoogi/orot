@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { withOverviewHeartRateView } from '../../../conversationTools/overviewHeartRateView';
 import { formatHeartRateBpm } from '../../../i18n/heartRateDisplay';
@@ -17,14 +19,6 @@ import { installFingerprint } from '../../../storage/testSupport/vectorStore';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const period = {
   fromInclusive: '2035-01-02T10:00:15.000Z',

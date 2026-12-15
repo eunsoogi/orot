@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import {
   appRecordsForegroundFixture,
   observeRecordsForegroundSql,
@@ -15,7 +18,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
 import { expectCoveredRecordsInvalidation } from '../test-support/appRecordsCoveredInvalidation';
@@ -23,7 +26,7 @@ import { conversationExecutionNative } from '../src/ragConversation/conversation
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
 import { notifyWorkoutObservationSelectionCommitted } from '../src/healthkit/foregroundWorkoutObservation';
 import { healthKit as nativeHealthKit } from '../src/healthkit/nativeBridge';
-import { page } from '../src/healthkit/commonObservations/testSyncSupport';
+import { page } from '../src/healthkit/commonObservations/testSupport/sync';
 import {
   healthKitAutoSyncCheckpointKey,
   healthKitAutoSyncStatusCheckpointKey,
@@ -40,14 +43,9 @@ jest.mock('../src/storage/secureDatabase', () => ({
   openLocalStorage: async () => mockRepository,
 }));
 // The installed package is ESM; mock its normal resolved entry, not a virtual ID.
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
-jest.mock('../src/ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
+);
 const mockEnableWorkoutObserver = jest.fn();
 jest.mock('../src/healthkit/nativeBridge', () => ({
   ...jest.requireActual('../src/healthkit/nativeBridge'),
@@ -64,9 +62,6 @@ jest.mock('../src/healthkit/workoutAnchoredObservation', () => ({
   ...jest.requireActual('../src/healthkit/workoutAnchoredObservation'),
   loadWorkoutObservationStorage: async () =>
     require('../src/storage/secureDatabase'),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 // Keep lazy-import wiring out of this Jest VM; the adapters delegate to the
 // stock SQLite readers and sync engine, with an explicit synthetic owner lease.
@@ -89,10 +84,6 @@ jest.mock('../src/generatedReports/recentMaterialReader', () => ({
       options,
     ),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 /** Observe the stock App callback and source readers; only native inputs are fake. */
 test.each([false, true])(

@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -15,14 +17,6 @@ import {
 } from '../src/aiFeatures/integration/provider';
 import type { ConversationHistoryPage } from '../src/ragConversation/conversationHistoryPage';
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('the Overview History fail/retry restores the same local conversation without dispatch', async () => {
   const originalPhase = AppState.currentState;

@@ -4,7 +4,7 @@ import {
 } from '@orot/model-runtime';
 import { t } from '../../../i18n';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, selectionStore } from '../featureServiceFixtures';
+import { localData, selectionStore } from './featureServiceFixtures';
 import { onDeviceModel, type longSession } from './onDeviceConversationFixture';
 
 /**

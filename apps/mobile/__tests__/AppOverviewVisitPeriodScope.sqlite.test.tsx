@@ -1,7 +1,10 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
-import { periodWindow } from '../src/agent/visitQuestions/testing/healthContextFixture';
+import { now } from '../src/agent/visitQuestions/testSupport/persistenceFixtures';
+import { periodWindow } from '../src/agent/visitQuestions/testSupport/healthContextFixture';
 import { healthContextRevision } from '../src/healthEvidence/healthContext/scope';
 import { commitHealthKitChanges } from '../src/healthkit/commitHealthKitChanges';
 import { commitObservedCommonPage } from '../src/healthkit/commonObservations/commitObservedCommonPage';
@@ -16,14 +19,6 @@ import {
 jest.mock(
   '../src/appointmentReminders/appointmentReminderDefaultLoader',
   () => ({ defaultReminderAppointmentLoader: jest.fn() }),
-);
-jest.mock('../src/ragConversation/conversationExecutionNative');
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
 );
 
 let originalPhase = AppState.currentState;

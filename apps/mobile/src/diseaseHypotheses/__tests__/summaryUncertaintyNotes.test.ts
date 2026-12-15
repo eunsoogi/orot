@@ -1,6 +1,10 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import { createSymptomSummarySchema } from '../symptomSummarySchema';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 function validate(notes: unknown, extra = {}) {
   const section = Object.fromEntries(

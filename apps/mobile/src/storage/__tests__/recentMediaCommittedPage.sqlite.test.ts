@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { openInterleavableRecentSourceDatabase } from '../testSupport/interleavableRecentSourceDatabase';
@@ -16,8 +13,7 @@ test.each(['unguarded owner', 'writer after native settlement'] as const)(
   'publishes the committed media page with %s',
   async mode => {
     const f = openInterleavableRecentSourceDatabase();
-    try {
-      await runMigrations(f.database);
+    await withMigratedConnection(f, async () => {
       await f.database.execute(
         'CREATE TABLE synthetic_media_epoch(revision INTEGER)',
       );
@@ -42,9 +38,7 @@ test.each(['unguarded owner', 'writer after native settlement'] as const)(
           : { ...f.database };
       const rows = await readCommittedRecentSourcePage(database);
       expect(rows.map(row => row.id)).toEqual(['synthetic-private-id']);
-    } finally {
-      f.close();
-    }
+    });
   },
 );
 

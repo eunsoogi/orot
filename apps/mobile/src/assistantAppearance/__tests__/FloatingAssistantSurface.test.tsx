@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { useFloatingIdentityInset } from '../FloatingIdentityInset';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
@@ -19,7 +20,6 @@ jest.mock('../AssistantAppearanceProvider', () => ({
   }),
 }));
 jest.mock('../AppearanceEditor', () => ({ AvatarSymbol: () => null }));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 function Transcript() {
   const inset = useFloatingIdentityInset();
   return <View testID="transcript" style={{ paddingTop: inset }} />;

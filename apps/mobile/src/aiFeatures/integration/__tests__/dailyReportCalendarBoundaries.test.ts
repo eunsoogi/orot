@@ -1,8 +1,8 @@
 import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   calendarFixture,
@@ -10,7 +10,6 @@ import {
   calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -41,7 +40,7 @@ test('native change during SQLite save rolls back the unpublished report', async
       ),
   };
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await createRecordRepository(database).put(
       'health_observation',
       calendarTestObservation,
@@ -84,7 +83,7 @@ test('a Stop prevents retired reads; an independent fresh lookup still invalidat
   if (calendar.status !== 'ready') throw new Error('Expected calendar');
   let external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await createRecordRepository(database).put(
       'health_observation',
       calendarTestObservation,
@@ -154,7 +153,6 @@ test('a Stop prevents retired reads; an independent fresh lookup still invalidat
 });
 
 test('cancelling a pending native read clears its listener and never calls the provider', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   const controller = new AbortController();
   let markStarted!: () => void;
@@ -165,8 +163,7 @@ test('cancelling a pending native read clears its listener and never calls the p
     markStarted();
     return new Promise(() => {});
   };
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       calendarTestObservation,
@@ -184,21 +181,17 @@ test('cancelling a pending native read clears its listener and never calls the p
     expect(await pending).toEqual({ status: 'failed', code: 'cancelled' });
     expect(native.listeners.size).toBe(0);
     expect(generate).not.toHaveBeenCalled();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('reopening aborts a pending native lookup without invalidating an unchanged report', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   const controller = new AbortController();
   let started!: () => void;
   const start = new Promise<void>(resolve => {
     started = resolve;
   });
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       calendarTestObservation,
@@ -220,7 +213,5 @@ test('reopening aborts a pending native lookup without invalidating an unchanged
     expect(native.listeners.size).toBe(0);
     native.bridge.listEventsInRange = list;
     expect((await store.lookup(result.context.identity)).status).toBe('saved');
-  } finally {
-    connection.close();
-  }
+  });
 });

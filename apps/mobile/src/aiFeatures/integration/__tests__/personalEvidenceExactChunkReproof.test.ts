@@ -1,12 +1,11 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';
 import { preparePersonalSourceByResolver } from '../../../ragConversation/personalToolSourceRoute';
 import {
   createRecordRepository,
-  runMigrations,
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readCurrentEvidenceChunks } from '../../../healthEvidence/currentEvidenceChunks';
 import type { EvidenceRecordIdentity } from '../../../healthEvidence/currentEvidenceChunks';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
@@ -19,10 +18,9 @@ import {
 } from '../testSupport/personalEvidenceTestSupport';
 
 test('freshness reads grouped cited identities, never uncited candidates or a prior pass', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
+  await withMigratedDatabase(async connection => {
     const database = connection.database;
-    await runMigrations(database);
+
     const writer = createRecordRepository(database);
     const repository = createLocalHealthEvidenceRepository(database);
     const observations = Array.from({ length: 40 }, (_, i) =>
@@ -203,7 +201,5 @@ test('freshness reads grouped cited identities, never uncited candidates or a pr
     expect(
       await optimized.registry.revalidateEvidence(optimized.refs, signal),
     ).toBe(false);
-  } finally {
-    connection.close();
-  }
+  });
 });

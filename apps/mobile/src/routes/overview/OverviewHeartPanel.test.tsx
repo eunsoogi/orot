@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import { expectUnifiedHeartLoading } from './testSupport/overviewHeartForegroundFixture';
 import {
   fireEvent,
@@ -8,15 +9,11 @@ import {
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHeartRate';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import type { OverviewMetricChoice } from './metricSelection';
 
 jest.mock('./useOverviewMetrics');
 jest.mock('./useOverviewWorkoutPeriodHeartRate');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 const selected = ['sleep', 'heartRate', 'steps'] as const;
 const state = () => ({

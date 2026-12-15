@@ -1,18 +1,15 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 
 test('conversation workflow carries previous research into a free-form result and binds its session', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createResearchArtifactStorage(db.database);
     await storage.append(
       [
@@ -110,15 +107,11 @@ test('conversation workflow carries previous research into a free-form result an
           ),
       ),
     ).toBe(true);
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('conversation literature snapshots retain their real origin and session without abstract text', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createResearchArtifactStorage(db.database);
     const conversations = createConversationArtifactStorage(db.database);
     await conversations.createSession(
@@ -221,7 +214,5 @@ test('conversation literature snapshots retain their real origin and session wit
           ),
       ),
     ).toBe(true);
-  } finally {
-    db.close();
-  }
+  });
 });

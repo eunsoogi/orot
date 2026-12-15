@@ -1,23 +1,21 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { providerSuccess } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { buildManualHistoryEvidence } from '../manualHistoryEvidence';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { createPublicWebEvidence } from '../publicWebEvidence';
 import { retainPublicWebResults } from '../researchRetention';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   publicEvidenceFixture,
   publicResponse,
 } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('a source deleted during a free-form web request cannot be saved in its result', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
       kind: 'note',
@@ -82,15 +80,11 @@ test('a source deleted during a free-form web request cannot be saved in its res
     expect(
       (await db.database.execute('SELECT id FROM research_artifacts')).rows,
     ).toHaveLength(0);
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('a source removed during query consent prevents dispatch to the public provider', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
       kind: 'note',
@@ -147,7 +141,5 @@ test('a source removed during query consent prevents dispatch to the public prov
     );
     expect(run.search).not.toHaveBeenCalled();
     expect((await storage.search('', null, 10)).items).toEqual([]);
-  } finally {
-    db.close();
-  }
+  });
 });

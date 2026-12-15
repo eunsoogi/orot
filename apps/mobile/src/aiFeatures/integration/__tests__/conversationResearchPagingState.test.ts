@@ -1,6 +1,6 @@
 import { conversationGeneratedTools } from '../conversationGeneratedTools';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 
 // Synthetic empty pages isolate the tool's private token ownership, without provider calls.

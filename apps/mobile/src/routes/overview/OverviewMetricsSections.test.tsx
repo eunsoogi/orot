@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { appColorPalettes } from '../../layout/appColors';
@@ -6,10 +7,6 @@ import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 
 test('keeps compact section and grid spacing around cardless sleep and heart widgets', async () => {
   jest.mocked(useOverviewMetrics).mockReturnValue({

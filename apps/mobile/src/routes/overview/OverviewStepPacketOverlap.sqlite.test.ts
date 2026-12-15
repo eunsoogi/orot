@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextCoveringIndexes } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
@@ -15,10 +15,9 @@ test.each([
   'selects packets from one admitted tracker (%s)',
   async scenario => {
     const boundary = scenario === 'midnight';
-    const { database, close } = openSqliteTestDatabase(':memory:');
+
     const time = (hour: number) => new Date(2035, 0, 13, hour).toISOString();
-    try {
-      await runMigrations(database);
+    return withMigratedDatabase(async ({ database }) => {
       await ensureHealthContextGeneration(database);
       if (scenario === 'overlap' || scenario === 'no-activity-index')
         await ensureHealthContextCoveringIndexes(database);
@@ -93,8 +92,6 @@ test.each([
       expect(await repository.list('health_observation')).toHaveLength(
         boundary ? 2 : 3,
       );
-    } finally {
-      close();
-    }
+    });
   },
 );

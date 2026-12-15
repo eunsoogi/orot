@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -10,8 +7,8 @@ import { loadOverviewMetrics } from './metricLoader';
 const now = new Date('2026-01-15T12:00:00Z');
 
 async function fixture() {
-  const f = openOpSqliteFileQueue();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(openOpSqliteFileQueue());
+
   await ensureHealthContextGeneration(f.database);
   const records = createRecordRepository(f.database);
   await records.put(

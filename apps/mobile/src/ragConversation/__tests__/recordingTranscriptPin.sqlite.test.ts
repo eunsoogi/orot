@@ -20,12 +20,11 @@ jest.mock('../../routes/recentSourceStorage', () => ({
       owner === mockOwner,
   }),
 }));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => mockUnlocked,
-  }),
-}));
+jest.mock('../conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => mockUnlocked,
+  ),
+);
 
 it.each([
   'correction',

@@ -3,7 +3,7 @@ import {
   evidenceSourceDuoVisitQuestionCitation,
   seedEvidenceSourceDuoRecords,
 } from '../../../../e2e/evidenceSourceDuoProbeFixture';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import type { AiFeatureLocalData } from '../localData';

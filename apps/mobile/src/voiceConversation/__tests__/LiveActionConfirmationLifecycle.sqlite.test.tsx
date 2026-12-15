@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -21,11 +22,6 @@ import {
 import { RealtimeVoiceSurface } from '../RealtimeVoiceSurface';
 import { liveHistoryTurnFixture } from '../testSupport/liveHistoryTurnFixture';
 import { initialVoiceState } from '../voiceTurn';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 type Accept = Parameters<LiveCommonConversationPort['subscribe']>[1];
 

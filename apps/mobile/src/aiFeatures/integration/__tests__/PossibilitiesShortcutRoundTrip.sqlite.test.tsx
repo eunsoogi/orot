@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
@@ -11,18 +12,17 @@ import { createRecordRepository } from '@orot/storage';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each(['local', 'pcc-denied'] as const)(
   'real Possibilities shortcut uses exact chosen Apple route: %s',

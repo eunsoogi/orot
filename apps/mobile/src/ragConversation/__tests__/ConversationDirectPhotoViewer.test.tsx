@@ -1,3 +1,5 @@
+import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -7,20 +9,6 @@ import {
 import { StyleSheet } from 'react-native';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test('a selected draft opens full-screen without sending and closes back to its thumbnail', async () => {
   const f = await directPhotoComposerFixture();

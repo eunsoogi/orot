@@ -1,18 +1,18 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen, within } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import type { OpenAIAccountSummary } from '../../providers/openai';
 import { Text, View } from 'react-native';
 import { useSettingsRouteSummaries } from '../SettingsRouteAccountSummaries';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
 
 function SummaryProbe({
   options,

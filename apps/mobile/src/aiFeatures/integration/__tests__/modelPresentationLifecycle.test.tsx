@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/hiddenSymbols';
+import { deferred } from '../../../../test-support/deferred';
 import { act, render, screen } from '@testing-library/react-native';
 import { t } from '../../../i18n';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
@@ -16,8 +18,6 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-
 const option = createAppleSelectionOption('available');
 const local = { providerId: option.provider.id, modelId: option.modelId };
 const pcc = { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID };
@@ -27,13 +27,7 @@ const remote = {
 };
 const control = () => screen.getByTestId('ai-feature-select-provider');
 const shownName = () => screen.queryByText(option.displayName);
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(finish => {
-    resolve = finish;
-  });
-  return { promise, resolve };
-}
+
 function fixture() {
   let listener: (event: ConversationExecutionEvent) => void = () => {};
   let selectChanged = () => {};

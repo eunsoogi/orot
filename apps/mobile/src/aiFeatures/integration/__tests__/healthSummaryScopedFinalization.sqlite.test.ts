@@ -1,17 +1,9 @@
+import '../testSupport/mockHealthSummaryStorage';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 // Bounded private Summary runs through the production graph and only a synthetic model/SQLite fixture.
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 const env: Record<string, string | undefined> =
   jest.requireActual('node:process').env;

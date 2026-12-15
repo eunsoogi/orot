@@ -1,9 +1,11 @@
+import '../../../test-support/mocks/ownedRepositories';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { mockManualHistoryScreenOwner } from '../../memory/testSupport/manualHistoryScreenOwner';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { selectTestRoute } from '../../../e2e/testRoute';
 import { SavedMemoryBrowser } from '../../memory/SavedMemoryBrowser';
@@ -15,12 +17,6 @@ import {
 import { AppButton } from '../../layout/AppButton';
 
 const transitions = installDisplayTransitions();
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(() => ({ deleteChunks: jest.fn() })),
 }));
@@ -49,8 +45,10 @@ function MemoryRoutes({ load }: { load: () => Promise<SavedMemory[]> }) {
 }
 
 async function setupDatabase() {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  await runMigrations(database);
+  const { database, close } = await openMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+  );
+
   const storage = createRecordRepository(database);
   mockManualHistoryScreenOwner(database, storage);
   const repository = await openLocalManualHistoryRepository();

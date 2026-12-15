@@ -1,9 +1,12 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { now } from './testSupport/overviewPossibilityFixture';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { createRecordRepository, type RecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
@@ -12,15 +15,8 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 
@@ -75,20 +71,20 @@ const enrichResting = (repository: RecordRepository) =>
 
 async function withScene(work: () => Promise<void>) {
   const appState = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   try {
     await work();
   } finally {
     AppState.currentState = appState;
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 }
 

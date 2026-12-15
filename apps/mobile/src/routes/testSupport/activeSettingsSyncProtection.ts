@@ -1,22 +1,21 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { AppState, NativeModules } from 'react-native';
 
 /** These Settings action tests start in an unlocked synthetic iOS scene. */
 let previousPhase: typeof AppState.currentState;
-let previousBridge: unknown;
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 beforeEach(() => {
   previousPhase = AppState.currentState;
-  previousBridge = NativeModules.ConversationExecutionModule;
-  if (!previousBridge)
-    NativeModules.ConversationExecutionModule = {
+  if (!NativeModules.ConversationExecutionModule)
+    setExecution({
       protectedDataAvailable: jest.fn(async () => true),
       addListener: jest.fn(),
       removeListeners: jest.fn(),
-    };
+    });
   AppState.currentState = 'active';
 });
 
 afterEach(() => {
-  NativeModules.ConversationExecutionModule = previousBridge;
   AppState.currentState = previousPhase;
 });

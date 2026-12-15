@@ -1,3 +1,4 @@
+import { importedPatternProvenance as provenance } from '../testSupport/selectedPatternObservations';
 import { createRecordRepository } from '@orot/storage';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { matchHealthPatternPairs } from '../../../healthEvidence/healthContext/healthPatternPairing';
@@ -25,16 +26,7 @@ test('first and last workout clocks each group exact next-day paired pressure by
     await prepareReportDatabase(f.database);
     await initializeMemoryOnlyTempStore(f.database);
     const repository = createRecordRepository(f.database);
-    const provenance = (sensor: string, id: string) => ({
-      ...reportObservation.provenance,
-      origin: 'imported' as const,
-      source: {
-        system: 'healthkit',
-        sourceIdentifier: sensor,
-        productType: 'test',
-      },
-      sourceRecordIds: [id],
-    });
+
     async function workout(id: string, from: string, to: string) {
       await repository.put('health_observation', {
         ...reportObservation,

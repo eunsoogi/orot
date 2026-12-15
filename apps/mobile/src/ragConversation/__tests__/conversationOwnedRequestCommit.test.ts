@@ -1,12 +1,17 @@
-import { runMigrations } from '@orot/storage';
+import {
+  openMigratedConnection,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
 async function setup() {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(
+    openSqliteTestDatabase(':memory:'),
+  );
+
   const storage = createConversationArtifactStorage(connection.database);
   let sequence = 0;
   const retention = createConversationSessionRetention({
@@ -128,9 +133,7 @@ test('a completed protected commit wins when cancellation arrives afterward', as
 });
 
 test('cancellation during commit acknowledgement still returns the committed answer', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let committed!: () => void;
     let release!: () => void;
@@ -184,7 +187,5 @@ test('cancellation during commit acknowledgement still returns the committed ans
     });
     expect(await handle.readCurrentCompletion()).toBe('committed');
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

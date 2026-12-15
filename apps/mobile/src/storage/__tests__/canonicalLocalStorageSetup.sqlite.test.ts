@@ -1,8 +1,8 @@
 import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
@@ -17,8 +17,8 @@ test('finishes canonical app setup only for the exact migrated facade', async ()
   const first = openSqliteTestDatabase(':memory:');
   const second = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(first.database);
-    await runMigrations(second.database);
+    await prepareBorrowedDatabase(first.database);
+    await prepareBorrowedDatabase(second.database);
     const records = createRecordRepository(first.database);
     await expect(
       completeCanonicalLocalStorageSetup(second.database, records, () => true),
@@ -36,9 +36,7 @@ test('finishes canonical app setup only for the exact migrated facade', async ()
 });
 
 test('rolls back held Visit setup if the original owner retires before commit', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     let current = true;
     const exact: SqlDatabase = {
       execute: database.execute,
@@ -64,7 +62,5 @@ test('rolls back held Visit setup if the original owner retires before commit', 
       completeCanonicalLocalStorageSetup(exact, records, () => current),
     ).rejects.toThrow('owner retired');
     expect(await hasVisitPeriods(database)).toBe(false);
-  } finally {
-    close();
-  }
+  });
 });

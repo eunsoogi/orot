@@ -1,3 +1,5 @@
+import '../testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
 import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { protectedDatabaseOwnerIdentity } from '../../storage/protectedReadLease';
@@ -15,14 +17,6 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 import { mountedSavedReport } from '../testSupport/mountedSavedReportDetail';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 beforeEach(() => {
   nativeProtection();

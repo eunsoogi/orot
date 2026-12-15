@@ -1,24 +1,28 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import {
   audioSource,
   transcriptSegment,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
 import {
   pendingSymptomDeletions,
   removeLegacySymptom,
 } from '../legacySymptomDeletion';
-
 import { subscribeLocalSourceDeletion } from '../../storage/localDataClearEvents';
 
-jest.mock('../../storage/secureDatabase', () => ({}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(),
+);
 
 const symptom = {
   id: 'synthetic-symptom',
@@ -41,7 +45,7 @@ test('a source-side failure leaves durable recovery and a later retry finishes d
   const unsubscribe = subscribeLocalSourceDeletion(invalidated);
   let memory: Awaited<ReturnType<typeof createAgentMemory>> | undefined;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const records = createRecordRepository(database);
     await records.put('symptom_entry', symptom);
     const rag = createLocalE5RagService(database);
@@ -89,61 +93,61 @@ test('a source-side failure leaves durable recovery and a later retry finishes d
 });
 
 test('deletes the symptom while retaining a transcript family with the same ID', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const records = createRecordRepository(database);
-    const source = audioSource('audio');
-    await records.sourceRecords.create({
-      ...source,
-      contentHash: `sha256:${'a'.repeat(64)}`,
-    });
-    const segment = transcriptSegment(source.id);
-    await records.transcripts.append([segment]);
-    await records.put('symptom_entry', {
-      ...symptom,
-      id: segment.transcriptId,
-    });
-    const rag = createLocalE5RagService(database);
-    await rag.prepare();
-    await expect(
-      removeLegacySymptom(records, rag, segment.transcriptId),
-    ).resolves.toBe(true);
-    expect(await records.transcripts.listForRecording(source.id)).toHaveLength(
-      1,
-    );
-    expect(await records.get('symptom_entry', segment.transcriptId)).toBeNull();
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const records = createRecordRepository(database);
+      const source = audioSource('audio');
+      await records.sourceRecords.create({
+        ...source,
+        contentHash: `sha256:${'a'.repeat(64)}`,
+      });
+      const segment = transcriptSegment(source.id);
+      await records.transcripts.append([segment]);
+      await records.put('symptom_entry', {
+        ...symptom,
+        id: segment.transcriptId,
+      });
+      const rag = createLocalE5RagService(database);
+      await rag.prepare();
+      await expect(
+        removeLegacySymptom(records, rag, segment.transcriptId),
+      ).resolves.toBe(true);
+      expect(
+        await records.transcripts.listForRecording(source.id),
+      ).toHaveLength(1);
+      expect(
+        await records.get('symptom_entry', segment.transcriptId),
+      ).toBeNull();
+    },
+  );
 });
 
 test('preserves manual-history evidence when its ID matches the legacy source', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const records = createRecordRepository(database);
-    const history = createManualHistoryRepository(database, {
-      createId: () => symptom.id,
-    });
-    await history.create({
-      kind: 'note',
-      title: 'Synthetic history',
-      details: 'Retained evidence',
-      effectiveDate: { status: 'unknown' },
-    });
-    await records.put('symptom_entry', symptom);
-    const rag = createLocalE5RagService(database);
-    await rag.prepare();
-    await expect(removeLegacySymptom(records, rag, symptom.id)).resolves.toBe(
-      true,
-    );
-    expect(await history.getEvidence(symptom.id)).toMatchObject({
-      sourceEntryId: symptom.id,
-      text: 'Synthetic history\nRetained evidence',
-    });
-    expect(await records.get('symptom_entry', symptom.id)).toBeNull();
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const records = createRecordRepository(database);
+      const history = createManualHistoryRepository(database, {
+        createId: () => symptom.id,
+      });
+      await history.create({
+        kind: 'note',
+        title: 'Synthetic history',
+        details: 'Retained evidence',
+        effectiveDate: { status: 'unknown' },
+      });
+      await records.put('symptom_entry', symptom);
+      const rag = createLocalE5RagService(database);
+      await rag.prepare();
+      await expect(removeLegacySymptom(records, rag, symptom.id)).resolves.toBe(
+        true,
+      );
+      expect(await history.getEvidence(symptom.id)).toMatchObject({
+        sourceEntryId: symptom.id,
+        text: 'Synthetic history\nRetained evidence',
+      });
+      expect(await records.get('symptom_entry', symptom.id)).toBeNull();
+    },
+  );
 });

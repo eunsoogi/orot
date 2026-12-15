@@ -6,7 +6,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import type { ApiHttpResponse } from '../../providers/apiKey/apiKeyProviderTypes';
 import { photoSelection } from '../../providers/apiKey/testSupport/apiKeyPhotoSelection';
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { MEAL_MENU_RECOGNITION_PROMPT } from '../mealMenuRecognitionResponse';
 import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';

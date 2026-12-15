@@ -1,7 +1,6 @@
-import type {
-  TaskResponderContract,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import '../../../test-support/mocks/conversationExecution';
+import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { conversationA2UICatalog } from '../conversationA2UI';
@@ -15,11 +14,6 @@ import {
 } from '../conversationA2UIArchive';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
-import type { GroundedRagAnswer } from '../task';
-
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const summary = '두 가지 관점으로 보여드릴게요.';
 const evidence = '첫 번째 비교 예시';
@@ -62,16 +56,7 @@ function frame(overrides: Record<string, unknown> = {}) {
   });
 }
 
-const base = {
-  createResultSchema: () => ({
-    properties: { answer: {} },
-    required: ['answer'],
-  }),
-  validateResult: (raw: Record<string, unknown>) => ({
-    status: 'valid',
-    value: { answerKind: 'conversation', ...raw },
-  }),
-} as unknown as TaskResponderContract<GroundedRagAnswer>;
+const base = a2uiAnswerContract();
 const oldTask = withConversationA2UIFrameSequence(base, () => true, '31');
 const previous = withConversationA2UIModal(oldTask);
 const task = withConversationA2UIModalPair(previous);

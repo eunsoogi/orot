@@ -9,7 +9,7 @@ import { refreshHold } from './testSupport/overviewRefreshHold';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import { createOverviewDailyPublication } from './overviewDailyPublication';
 import {
   useOverviewDailyReportArtifact,

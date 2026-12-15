@@ -1,7 +1,7 @@
 import { runHealthKitAutoSync } from '../autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { sample, page } from '../sleep/sleepImporterFixtures';
+import { sample, page } from '../sleep/testSupport/sleepImporterFixtures';
 import { sleepObservationRecordId } from '../sleep/recordMapper';
 
 const now = '2026-10-18T12:00:00.000Z';

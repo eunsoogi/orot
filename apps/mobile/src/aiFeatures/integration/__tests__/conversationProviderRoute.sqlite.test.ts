@@ -3,8 +3,7 @@ import type {
   OutboundProcessingRequest,
 } from '@orot/agent-runtime';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import {
   runRagConversationTurn,
@@ -14,7 +13,7 @@ import { observeConversationGraph } from '../../../ragConversation/testSupport/o
 import { resolveProviderSelection } from '../../../providers/selection/providerSelection';
 import { visitRecommendationRequirements } from '../../../providers/selection/options';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicSearchNotice } from '../defaultPublicSearch';
 import { readySelection } from '../selectedAiProviderResolution';
 import { requireSelectedAi } from '../provider';
@@ -99,9 +98,7 @@ test.each(scenarios)(
         return scenario === 'denied' ? 'renewal_required' : 'authorized';
       },
     );
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession(sessionId, await storage.currentGeneration());
       await storage.startRequest({
@@ -214,8 +211,6 @@ test.each(scenarios)(
         expect(write).not.toHaveBeenCalled();
         expect(await storage.read(id)).toBeNull();
       }
-    } finally {
-      db.close();
-    }
+    });
   },
 );

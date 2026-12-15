@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { buildHealthRecordsMonthChart } from '../../healthkit/healthRecordsMonthChart';
 import { OverviewMetricCard } from './OverviewMetricCard';
@@ -11,9 +11,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 jest.mock('../../ui/charts', () => ({ ChartPlot: () => null }));
 
 test('one original selected body mass observation reproduces the mounted headline even with source and latest ties', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date(2035, 0, 21, 18);
@@ -89,15 +87,11 @@ test('one original selected body mass observation reproduces the mounted headlin
     expect(
       await readSelectedOverviewBodyMass(database, now, stopped.signal),
     ).toBeUndefined();
-  } finally {
-    close();
-  }
+  });
 });
 
 test('Records and the overview select the same actual body-mass reading on sensor and time ties', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date(2035, 0, 21, 18);
@@ -171,7 +165,5 @@ test('Records and the overview select the same actual body-mass reading on senso
       'SELECT COUNT(*) AS count FROM health_observations',
     );
     expect(originals.rows[0]?.count).toBe(4);
-  } finally {
-    close();
-  }
+  });
 });

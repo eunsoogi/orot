@@ -1,4 +1,6 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
+import '../../../../test-support/mocks/availableAppleOption';
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../../../agent/execution/testSupport/syntheticConsentAuthority',
@@ -22,21 +24,6 @@ import {
   type VisitQuestionRenderInput,
 } from '../testSupport/VisitQuestionRouteHarness';
 import { AiFeatureRoute } from '../AiFeatureRoute';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 test('preserves saved-question source, draft and provider state through retained overlays', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

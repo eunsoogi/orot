@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import App from '../App';
@@ -7,7 +9,7 @@ import { observeForegroundWorkoutChanges } from '../src/healthkit/foregroundWork
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
 import { createConversationSessions } from '../src/ragConversation/conversationSessions';
 import { subscribeRecapRetry } from '../src/transcription/recapUpdates';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({
@@ -17,9 +19,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
 }));
 jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
   observeForegroundWorkoutChanges: jest.fn(() => () => {}),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 jest.mock('../src/ragConversation/conversationSessions', () => {
   const actual = jest.requireActual(
@@ -34,10 +33,6 @@ jest.mock('../src/transcription/recapUpdates', () => ({
   ...jest.requireActual('../src/transcription/recapUpdates'),
   subscribeRecapRetry: jest.fn(() => () => {}),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('the real Overview reads its saved visit before auxiliary launch work is admitted', async () => {
   const previous = AppState.currentState;

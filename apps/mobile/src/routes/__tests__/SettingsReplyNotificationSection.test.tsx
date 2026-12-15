@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import React from 'react';
 import {
   act,
@@ -7,16 +8,18 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { SettingsReplyNotificationSection } from '../SettingsReplyNotificationSection';
+
+const setReplyNotification = mockNativeModulePerTest('ReplyNotificationModule');
 
 test('explains sensitive previews before explicit opt-in and supports suppression', async () => {
   const save = jest.fn().mockResolvedValue('authorized');
-  NativeModules.ReplyNotificationModule = {
+  setReplyNotification({
     read: jest.fn().mockResolvedValue({ enabled: false, preview: true }),
     authorized: jest.fn().mockResolvedValue(true),
     save,
-  };
+  });
   await render(<SettingsReplyNotificationSection />);
   const risk = t('settings.replyNotification.previewRisk');
   expect(screen.getByText(risk)).toBeTruthy();
@@ -41,11 +44,11 @@ test('explains sensitive previews before explicit opt-in and supports suppressio
 
 test('keeps a blocked permission status visible without saving or prompting', async () => {
   const save = jest.fn();
-  NativeModules.ReplyNotificationModule = {
+  setReplyNotification({
     read: jest.fn().mockResolvedValue({ enabled: true, preview: false }),
     authorized: jest.fn().mockResolvedValue(false),
     save,
-  };
+  });
   await render(<SettingsReplyNotificationSection />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     t('settings.replyNotification.denied'),
@@ -54,7 +57,6 @@ test('keeps a blocked permission status visible without saving or prompting', as
 });
 
 test('retains app preferences while reconciling actual OS notification access', async () => {
-  const before = NativeModules.ReplyNotificationModule;
   const read = jest.fn().mockResolvedValue({ enabled: true, preview: false });
   const authorized = jest
     .fn()
@@ -62,7 +64,7 @@ test('retains app preferences while reconciling actual OS notification access', 
     .mockRejectedValueOnce(new Error('locked'))
     .mockResolvedValue(false);
   const save = jest.fn();
-  NativeModules.ReplyNotificationModule = { read, authorized, save };
+  setReplyNotification({ read, authorized, save });
   let changed: Parameters<typeof AppState.addEventListener>[1] | undefined;
   const app = jest
     .spyOn(AppState, 'addEventListener')
@@ -92,6 +94,6 @@ test('retains app preferences while reconciling actual OS notification access', 
     await view.unmount();
   } finally {
     app.mockRestore();
-    NativeModules.ReplyNotificationModule = before;
+    setReplyNotification.restore();
   }
 });

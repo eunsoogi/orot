@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../../../test-support/mocks/memoryDatabase';
 import {
   render,
   screen,
@@ -20,14 +22,6 @@ import {
 import { hashOf, storedResult } from '../testSupport/dietTestSupport';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 const transitions = installDisplayTransitions();
 

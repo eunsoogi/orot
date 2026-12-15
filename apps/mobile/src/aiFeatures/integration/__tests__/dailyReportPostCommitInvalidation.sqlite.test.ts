@@ -1,15 +1,12 @@
 // Register the synthetic native fingerprint before loading production Calendar consumers.
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
   calendarReportService,
   calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -79,7 +76,7 @@ test.each([
       },
     };
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await createRecordRepository(database).put(
         'health_observation',
         calendarTestObservation,

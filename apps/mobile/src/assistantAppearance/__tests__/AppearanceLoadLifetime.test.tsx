@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import {
   AppState,
@@ -19,7 +20,6 @@ import { startupMigrationProgress } from '../../storage/startupMigrationProgress
  * unreadable protected-data state never holds the loading screen forever.
  * Synthetic values only. */
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () =>

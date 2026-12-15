@@ -1,6 +1,10 @@
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { resolveSelectedAiProvider } from '../provider';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import {
   healthContextFixture,
   signal,
@@ -8,7 +12,7 @@ import {
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
-import { workflowOptions } from '../../../diseaseHypotheses/taskTestSupport';
+import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { DiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/types';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';

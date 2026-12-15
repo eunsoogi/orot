@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { NavigationRouteActions } from '../../navigation/NavigationRouteAdapter';
 import { t } from '../../i18n';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { SavedMemoryBrowser } from '../../memory/SavedMemoryBrowser';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { HealthRecordsRoute } from '../HealthRecordsRoute';

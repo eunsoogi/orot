@@ -1,9 +1,9 @@
 // Host SQLite coverage: imported checkup documents reach Health Record Summary
 // and Disease Possibility tool inputs with title and exam-date context.
 // The RAG ranker is a pass-through stub; on-device E5 ranking is not exercised.
-import { runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../../healthEvidence/medicalDocumentGuidance';
@@ -42,29 +42,28 @@ async function withData(
     database: ReturnType<typeof createHealthEvidenceTestDatabase>['database'],
   ) => Promise<void>,
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const data: AiFeatureLocalData = {
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      memoryStorage: { listRecords: async () => [] },
-      loadMemoryRecords: async () => [],
-      rag: {
-        index: async () => {},
-        search: async (_query, chunks) =>
-          chunks.map(chunk => ({
-            chunk,
-            score: 1,
-            lexicalRank: 1,
-            vectorRank: 1,
-          })),
-      },
-    };
-    await run(data, database);
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const data: AiFeatureLocalData = {
+        ...createLocalEvidenceData(database),
+        repository: createLocalHealthEvidenceRepository(database),
+        memoryStorage: { listRecords: async () => [] },
+        loadMemoryRecords: async () => [],
+        rag: {
+          index: async () => {},
+          search: async (_query, chunks) =>
+            chunks.map(chunk => ({
+              chunk,
+              score: 1,
+              lexicalRank: 1,
+              vectorRank: 1,
+            })),
+        },
+      };
+      await run(data, database);
+    },
+  );
 }
 
 test('the summary document tool returns in-period and date-unknown checkups and explains the excluded one', async () => {

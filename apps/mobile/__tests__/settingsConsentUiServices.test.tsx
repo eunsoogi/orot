@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createSettingsConsentUiServices } from '../e2e/settingsConsentUiServices';
@@ -10,11 +11,6 @@ import {
   createSettingsConsentStorage,
   type SettingsConsentSlot,
 } from '../src/storage/settingsConsentStorage';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../src/voiceSettings/voiceRuntimeCapability', () => ({
   ...jest.requireActual('../src/voiceSettings/voiceRuntimeCapability'),

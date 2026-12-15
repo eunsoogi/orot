@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useContext } from 'react';
 import { AppState, Text, type AppStateStatus } from 'react-native';
@@ -20,11 +21,6 @@ import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOv
 // may appear or stick because the app resigned active, went to the background,
 // or came back; the same mounted screen stays; a failed database open stays
 // recoverable.
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 type Phase = Extract<AppStateStatus, 'active' | 'inactive' | 'background'>;
 const orders: Record<string, readonly Phase[]> = {

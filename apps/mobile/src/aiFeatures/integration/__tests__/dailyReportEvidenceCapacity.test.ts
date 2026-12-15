@@ -3,7 +3,7 @@ import type { RagConversationRunOptions } from '../../../ragConversation/service
 import { createDailyReportIdentity } from '@orot/domain';
 import { prepareDailyReportConversationEvidence } from '../dailyReportConversationEvidence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 /** Synthetic selected-report references exercise admission without reading user records. */
 function fixture(count = 25) {

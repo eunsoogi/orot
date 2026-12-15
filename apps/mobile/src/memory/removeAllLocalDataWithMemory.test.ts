@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository, SqlExecutor } from '@orot/storage';
 import { createLocalE5RagService } from '../rag/localE5RagService';
@@ -7,11 +8,6 @@ import {
 } from '../storage/secureDatabase';
 import { removeAllLocalDataWithMemory } from './removeAllLocalDataWithMemory';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),

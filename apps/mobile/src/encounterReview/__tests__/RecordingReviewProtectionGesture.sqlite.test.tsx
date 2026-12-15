@@ -1,83 +1,20 @@
+import '../testSupport/mockRecordingReviewPorts';
+import '../testSupport/mockLongRecordingSelection';
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
 import { AppState } from 'react-native';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
-import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
+import { startStockSavedRecordingAnalysis } from '../testSupport/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import { t } from '../../i18n';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
-import { harness, fixture } from '../__fixtures__/longReviewHarness';
-import { encounterReviewService } from '../service';
-// Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
-jest.mock('react-native-safe-area-context', () => {
-  const ReactRuntime = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: ReactRuntime.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-  };
-});
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../../recording/RecordingSelectionContext', () => ({
-  useRecordingSelection: () => ({
-    selection: {
-      summary: {
-        source: {
-          id: (
-            require('../__fixtures__/longReviewHarness') as typeof import('../__fixtures__/longReviewHarness')
-          ).recordingId,
-        },
-        durationMs: 3000,
-      },
-      autoPlay: false,
-    },
-  }),
-}));
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({}),
-}));
-jest.mock('../../recording/recordingService', () => ({ recordingService: {} }));
-jest.mock('../../transcription/transcriptEvidenceService', () => ({
-  transcriptEvidenceService: {},
-}));
-jest.mock('../../recording/RecordingPlaybackControls', () => () => null);
-jest.mock('../../recording/RecordingExportPanel', () => () => null);
-jest.mock('../../transcription/TranscriptEvidencePanel', () => () => null);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: { authorize: jest.fn(async () => 'authorized') },
-    disclosureSheet: null,
-  }),
-}));
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
+import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
+import { harness, fixture } from '../testSupport/longReviewHarness';
+import { encounterReviewService } from '../service';
 
 test.each(['current', 'retired'] as const)(
   'stock saved recording admits the first Save gesture only for its current Apple protection receipt: %s',

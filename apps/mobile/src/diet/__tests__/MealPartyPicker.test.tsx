@@ -1,14 +1,10 @@
+import '../../../test-support/mocks/safeArea';
 import { MEAL_LIMITS, newMealFromPhotos } from '@orot/domain';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { MealPartyPicker } from '../MealPartyPicker';
 import { MealSlotPartySection } from '../MealSlotPartySection';
 import { partyLabel } from '../dietFormat';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 const wheel = () => screen.findByTestId('diet-meal-party-picker');
 const confirmation = async (index: number) =>

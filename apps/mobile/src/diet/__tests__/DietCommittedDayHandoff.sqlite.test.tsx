@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   act,
   fireEvent,
@@ -38,14 +40,6 @@ import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 test.each([

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -13,11 +14,6 @@ import {
   PersonalSourceSheet,
   PersonalSourceSheetStatus,
 } from '../PersonalSourceSheet';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({

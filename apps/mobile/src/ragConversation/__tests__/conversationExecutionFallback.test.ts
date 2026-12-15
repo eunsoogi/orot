@@ -1,3 +1,4 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { beginConversationExecutionLease } from '../conversationExecutionLease';
@@ -32,10 +33,10 @@ test('a missing iOS bridge interrupts on background instead of claiming an exten
 });
 
 test('native execution events are forwarded only when their payload is valid', () => {
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     addListener: jest.fn(),
     removeListeners: jest.fn(),
-  };
+  });
   let emit: ((value: object) => void) | undefined;
   const subscription = jest
     .spyOn(NativeEventEmitter.prototype, 'addListener')
@@ -78,6 +79,6 @@ test('native execution events are forwarded only when their payload is valid', (
   } finally {
     subscription.mockRestore();
     state.mockRestore();
-    delete NativeModules.ConversationExecutionModule;
+    restoreExecution();
   }
 });

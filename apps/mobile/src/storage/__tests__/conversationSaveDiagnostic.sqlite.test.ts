@@ -1,5 +1,7 @@
-import { NativeModules } from 'react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { beginConversationSave } from '../conversationSaveDiagnostic';
@@ -54,7 +56,7 @@ test.each(['success', 'rollback', 'off'] as const)(
   'separates a real answer commit from admission and driver settlement: %s',
   async mode => {
     const sqlite = openSqliteTestDatabase(':memory:');
-    const prior = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
     const admission = gate();
     const settlement = gate();
@@ -71,9 +73,13 @@ test.each(['success', 'rollback', 'off'] as const)(
         });
       },
     };
-    NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+    const sink = { enabled: false, report };
+    const restoreDiagnostics = installNativeModule(
+      'OrotProviderDiagnostics',
+      sink,
+    );
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const store = createConversationArtifactStorage(database);
       await store.createSession(
         checkpoint.sessionId,
@@ -81,7 +87,7 @@ test.each(['success', 'rollback', 'off'] as const)(
       );
       await store.startRequest(checkpoint);
       hold = true;
-      NativeModules.OrotProviderDiagnostics.enabled = mode !== 'off';
+      sink.enabled = mode !== 'off';
       const save = store.append(artifact);
       // Attach the failure handler before releasing the real driver transaction.
       const settled = save.then(
@@ -132,7 +138,7 @@ test.each(['success', 'rollback', 'off'] as const)(
     } finally {
       admission.release();
       settlement.release();
-      NativeModules.OrotProviderDiagnostics = prior;
+      restoreDiagnostics();
       sqlite.close();
     }
   },
@@ -144,9 +150,8 @@ test.each([
 ] as const)(
   'classifies nested periods once without making overlapping spans: %d',
   (period, classification) => {
-    const prior = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     let clock = 0;
     const mock = jest.spyOn(performance, 'now').mockImplementation(() => clock);
     try {
@@ -169,7 +174,7 @@ test.each([
       ]);
     } finally {
       mock.mockRestore();
-      NativeModules.OrotProviderDiagnostics = prior;
+      restoreDiagnostics();
     }
   },
 );

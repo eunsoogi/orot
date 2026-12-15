@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../../../test-support/mocks/memoryDatabase';
 import {
   commitMealDeletion,
   commitMealDeletionsMarkedBefore,
@@ -14,14 +16,6 @@ import {
   lookupFixture,
   lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 test('scanDay pre-filters registered and excluded asset IDs before native decoding', async () => {
   const f = await lookupFixture();

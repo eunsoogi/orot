@@ -6,7 +6,7 @@ import {
   evidence,
   hypothesis,
   reference,
-} from '../../../diseaseHypotheses/taskTestSupport';
+} from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('requires local support for a personal possibility and suppresses an unsupported preview', () => {
   const external = {

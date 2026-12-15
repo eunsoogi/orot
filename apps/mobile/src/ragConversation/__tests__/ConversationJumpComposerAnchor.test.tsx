@@ -1,45 +1,17 @@
+import {
+  props,
+  jump,
+  history,
+  scroll,
+  layout,
+  end,
+} from '../testSupport/jumpHistoryFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView, Text } from 'react-native';
 import { ConversationComposer } from '../ConversationComposer';
 import { ConversationHistory } from '../ConversationHistory';
-import { trackJumpLatestMotion } from '../testSupport/jumpLatestMotion';
+
 import { FloatingComposerSurface } from '../FloatingComposerSurface';
-
-// Keep native button props visible; actual UIKit geometry is validated separately.
-jest.mock('../../layout/GlassIconButton', () => {
-  const { Pressable } = require('react-native');
-  return { GlassIconButton: (props: object) => <Pressable {...props} /> };
-});
-const props = {
-  messages: [{ id: 1, role: 'user' as const, content: 'Synthetic question' }],
-  pendingMessage: null,
-  error: '',
-  onOpenSource: jest.fn(),
-  onLinkError: jest.fn(),
-};
-const jump = () => screen.queryByTestId('conversation-jump-latest');
-const history = () => screen.getByTestId('rag-conversation-history');
-const scroll = (offset: number, height = 400, contentHeight = 1000) =>
-  fireEvent.scroll(history(), {
-    nativeEvent: {
-      contentOffset: { x: 0, y: offset },
-      contentSize: { width: 300, height: contentHeight },
-      layoutMeasurement: { width: 300, height },
-    },
-  });
-const layout = (height: number) =>
-  fireEvent(history(), 'layout', {
-    nativeEvent: { layout: { height } },
-  });
-const end = (y: number) =>
-  fireEvent(screen.getByTestId('rag-conversation-message-end'), 'layout', {
-    nativeEvent: { layout: { y } },
-  });
-
-beforeEach(() => {
-  trackJumpLatestMotion(true);
-});
-afterEach(() => jest.restoreAllMocks());
 
 test('targets the message end before footer and tracks measured composer growth', async () => {
   const move = jest.spyOn(ScrollView.prototype, 'scrollTo');

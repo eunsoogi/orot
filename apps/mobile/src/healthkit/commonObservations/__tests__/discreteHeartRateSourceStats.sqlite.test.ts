@@ -9,7 +9,7 @@ import {
 } from '../mapper';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample } from '../testSupport';
-import { healthKit, page } from '../testSyncSupport';
+import { healthKit, page } from '../testSupport/sync';
 import { heartRatePreviewSeries } from '../../heartRatePreviewSeries';
 import { discreteHeartRateRangeOnLocalDay } from '../../discreteHeartRateRangeOnLocalDay';
 

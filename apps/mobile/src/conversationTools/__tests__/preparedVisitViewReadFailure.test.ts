@@ -5,7 +5,7 @@ import { createConversationToolBundle } from '../conversationToolBundle';
 import { readPreparedVisitToolSource } from '../preparedVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import {
   fixture,

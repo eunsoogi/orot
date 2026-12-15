@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -6,8 +7,6 @@ import {
   create,
   fixture,
 } from './testSupport/overviewVisitContinuityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('generated Visit keeps the same card without protection probes or reads on return', async () => {
   const callbacks = new Set<(phase: AppStateStatus) => void>();

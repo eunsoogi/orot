@@ -7,7 +7,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 jest.mock('../../../healthkit/autoSyncLocal', () => ({
   loadLocalHealthKitAutoSyncStatus: jest.fn(),

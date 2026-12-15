@@ -1,10 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { t } from '../../i18n';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   installProtection,
   now,
@@ -15,8 +16,6 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const phase = AppState.currentState;
 beforeEach(() => {

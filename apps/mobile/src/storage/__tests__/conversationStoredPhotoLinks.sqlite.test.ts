@@ -1,4 +1,7 @@
-import { runMigrations } from '@orot/storage';
+import {
+  prepareBorrowedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -9,7 +12,6 @@ import {
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import * as nativeProtection from '../nativeProtectedData';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
-
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 
 const createdAt = '2026-10-05T00:00:00.000Z';
@@ -18,11 +20,7 @@ const legacy = 'photo-reply:' + '2'.repeat(32);
 const images = ['/9j/4P/Z', '/9j/4f/Z'];
 
 test('reopens only the ordered bundle of the exact current committed reply', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'orot-stored-photo-links-'));
-  const path = join(root, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('owned', generation);
@@ -34,8 +32,7 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
         { id, createdAt, text: 'Synthetic reply' },
         () => true,
       );
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const native = {
       save: jest.fn(),
@@ -86,10 +83,7 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
     expect(
       await photo.read({ id: 'owned', version: 0 }, exact, () => true),
     ).toBeUndefined();
-  } finally {
-    connection.close();
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test('keeps hidden files through restart and only reaps them after exact finalization', async () => {
@@ -120,7 +114,7 @@ test('keeps hidden files through restart and only reaps them after exact finaliz
     reconcileStoredPhotos: photo.reconcile,
   });
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const generation = await storage.currentGeneration();
     const active = 'photo-reply:' + '3'.repeat(32);
     for (const [session, reply] of [
@@ -216,7 +210,7 @@ test('passes the exact saved reply version to the native background write bounda
     });
   const connection = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('owned', await storage.currentGeneration());
     await storage.writeDirectPhotoReply(

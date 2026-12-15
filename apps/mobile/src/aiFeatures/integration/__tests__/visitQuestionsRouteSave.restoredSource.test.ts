@@ -4,7 +4,7 @@ import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/taskContract';
 import { mapRagHitToVisitQuestionEvidence } from '../../../agent/visitQuestions/evidence';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import type { NextVisitQuestion } from '../../../nextVisitQuestions/types';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';

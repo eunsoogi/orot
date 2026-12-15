@@ -9,7 +9,7 @@ import ProviderSelectionConfirmation from '../ProviderSelectionConfirmation';
 import {
   expectNoProviderArtwork,
   expectOnlyKeyTiles,
-} from '../../../../test-helpers/providerKeyTiles';
+} from '../../../../test-support/providerKeyTiles';
 
 // #3385: the real call sites of the compact API-key header, so a logo passed
 // in by one of them (for example through a revived `icon` prop) fails here.

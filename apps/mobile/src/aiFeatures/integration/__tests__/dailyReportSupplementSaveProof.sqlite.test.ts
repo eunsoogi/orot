@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
 import { calendarTestRequest } from '../testSupport/dailyReportCalendarTestFixture';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -22,8 +22,6 @@ test.each([
 ] as const)(
   'daily text dispatch and save with supplemental evidence %s → %s',
   async (state, status) => {
-    const connection = openSqliteTestDatabase(':memory:');
-    const database = connection.database;
     const now = () => '2035-01-01T12:00:00Z';
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -31,8 +29,7 @@ test.each([
       requestedAt: now(),
     });
     if (calendar.status !== 'ready') throw new Error('Expected calendar');
-    try {
-      await runMigrations(database);
+    await withMigratedDatabase(async ({ database }) => {
       await createRecordRepository(database).put(
         'health_observation',
         calendarTestObservation,
@@ -98,8 +95,6 @@ test.each([
       expect(
         (await storage.lookup(calendar.context.identity)).status === 'saved',
       ).toBe(status === 'completed');
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

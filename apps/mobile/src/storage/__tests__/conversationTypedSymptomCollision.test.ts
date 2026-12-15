@@ -1,6 +1,6 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('a symptom tombstone does not hide a conversation sourced from a different kind with the same ID', async () => {

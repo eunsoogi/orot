@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/modelSettingsSave';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, Text, View } from 'react-native';
 import { ModelSelectionTabs } from '../../providers/selection/ModelSelectionTabs';
@@ -9,12 +10,7 @@ import {
 import { calendarModelStore } from '../calendarModelStore';
 
 // View-only boundary: SQLite grant activation and credential races have dedicated service tests.
-jest.mock('../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+
 jest.mock('../calendarModelStore', () => ({
   calendarModelStore: {
     ...jest

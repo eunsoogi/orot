@@ -1,11 +1,10 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import type {
   EvidenceSearchTool,
   EuropePmcAdapterPublication,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createExternalConversationEvidence } from '../../aiFeatures/integration/externalConversationEvidence';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationWorkflowContinuationStore } from '../../storage/conversationWorkflowContinuationStore';
@@ -28,9 +27,7 @@ const { makeProvider, publication, scriptedOutputs, workflowOptions } =
 
 /** Real SQLite, LangGraph and app topic/lineage wrapper; synthetic model and literature service only. */
 test('external query approval resumes prepared topics without rerunning the planner or dropping source lineage', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const requests = createConversationArtifactStorage(connection.database);
     await requests.createSession('session', await requests.currentGeneration());
     let pause = () => {};
@@ -102,7 +99,5 @@ test('external query approval resumes prepared topics without rerunning the plan
       expect(result.citations.every(external.validates)).toBe(true);
     expect(JSON.stringify(result.checkpoint)).not.toContain('"topics"');
     expect(JSON.stringify(result.checkpoint)).not.toContain('"query"');
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -4,7 +4,7 @@ import { localSummaryOption } from '../../providers/testSupport/summaryOptions';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { healthSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 const task = healthSummaryTaskForProvider(localSummaryOption);
 

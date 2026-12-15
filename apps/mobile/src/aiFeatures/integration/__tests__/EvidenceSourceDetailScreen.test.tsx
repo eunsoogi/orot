@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceRepository';
 import { EvidenceSourceDetailScreen } from '../EvidenceSourceDetailScreen';
@@ -70,13 +71,6 @@ const savedRecords: readonly LocalHealthEvidenceRecord[] = [
   },
 ];
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const windowBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
@@ -90,15 +84,13 @@ afterEach(() =>
 );
 
 // AdaptiveColumns uses native window coordinates, so the test injects its measured host frame.
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = windowBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = windowBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
+});
 
 describe('EvidenceSourceDetailScreen', () => {
   it('shows current saved values, units, times, and source provenance', async () => {

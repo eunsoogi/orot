@@ -13,7 +13,7 @@ import {
   withPromptSessionConnections,
   signal,
 } from '../../../storage/testSupport/promptCheckpointSessions';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 import { summaryText } from '../testSupport/remoteConversationHttp';
 

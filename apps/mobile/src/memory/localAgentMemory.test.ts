@@ -1,3 +1,4 @@
+import '../../test-support/mocks/memoryDatabase';
 import type { AgentMemoryService, EmbeddingProvider } from '@orot/agent-memory';
 import {
   createAgentMemory,
@@ -21,9 +22,6 @@ jest.mock('@orot/agent-memory', () => ({
 }));
 jest.mock('../storage/agentMemoryStorage', () => ({
   SqlCipherAgentMemoryStorage: jest.fn(),
-}));
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test('reuses the open memory service when deletion creates an equivalent embedder', async () => {

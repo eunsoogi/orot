@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { useNavigationRouteScrollSuspension } from '../../navigation/NavigationRouteScrollView';
 import { ScheduleMonthGrid } from '../ScheduleMonthGrid';
-import { event } from '../calendarTestUtils';
+import { event } from '../testSupport/calendarTestUtils';
 import { scheduleWeekDays, scheduleWeekIndex } from '../scheduleWeekLayout';
 
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({

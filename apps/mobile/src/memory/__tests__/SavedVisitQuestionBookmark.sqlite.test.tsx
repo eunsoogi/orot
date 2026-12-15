@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { expectMaterialArchive } from '../../ragConversation/testSupport/expectMaterialArchive';
 import {
   savedVisitQuestionFixture,
@@ -17,7 +18,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   GeneratedReportBookmark,
@@ -32,7 +33,6 @@ import type { SavedMemory } from '../unifiedSavedMemories';
 
 jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/ConversationSessionsContext');
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const current = () => true;
 

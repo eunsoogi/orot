@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import {
   fireEvent,
   render,
@@ -6,15 +7,6 @@ import {
 } from '@testing-library/react-native';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { Transcript } from '../testSupport/savedHistoryDisplayFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 const photoRows = () => screen.getAllByTestId('conversation-sent-photo-image');
 async function sendPhoto() {

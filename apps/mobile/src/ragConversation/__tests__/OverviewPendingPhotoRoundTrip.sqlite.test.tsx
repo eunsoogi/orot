@@ -1,3 +1,6 @@
+import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/conversationExecution';
+import '../testSupport/mockSessionsContext';
 import {
   act,
   fireEvent,
@@ -14,20 +17,6 @@ import { DirectPhotoHistoryFixtureTab as Tab } from '../testSupport/DirectPhotoH
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
-
-jest.mock('../ConversationSessionsContext', () => ({
-  ...jest.requireActual('../ConversationSessionsContext'),
-  useConversationSessions: jest.fn(),
-}));
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
-jest.mock('../conversationExecutionNative');
 
 test.each([
   { count: 1, terminal: 'reply' },

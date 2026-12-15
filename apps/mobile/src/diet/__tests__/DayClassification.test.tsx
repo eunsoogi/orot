@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../../../test-support/mocks/memoryDatabase';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -7,16 +9,8 @@ import {
 } from '../testSupport/dayClassificationSupport';
 import { storedResult } from '../testSupport/dietTestSupport';
 import { cleanJpeg } from '../testSupport/mealMenuRecognitionTestSupport';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 jest.mock('../mealMenuRecognitionConsent', () => ({
   ...jest.requireActual('../mealMenuRecognitionConsent'),
   localMealMenuRecognitionConsent: jest.fn(),

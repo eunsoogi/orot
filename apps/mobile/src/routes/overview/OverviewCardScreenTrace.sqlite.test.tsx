@@ -1,7 +1,10 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { AppState } from 'react-native';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   overviewTraceDatabase,
   renderOverviewVisitCard,
@@ -10,22 +13,14 @@ import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { withScene } from './testSupport/savedReportDisplayScene';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const nativeShape =
   /^t=[0-9a-f]{8} path=(startup|live)( (p|q|r|c|e|s|v)=[a-z0-9_.]{1,48})+$/;
 const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {
   sink.report.mockReset();
-  NativeModules.OrotProviderDiagnostics = sink;
-});
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics(sink);
 });
 
 async function traced(card: string) {

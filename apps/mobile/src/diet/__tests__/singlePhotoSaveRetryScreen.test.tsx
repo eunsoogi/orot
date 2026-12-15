@@ -1,3 +1,6 @@
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
+import '../testSupport/mockRetryableMealPrompts';
 import {
   act,
   fireEvent,
@@ -26,21 +29,6 @@ jest.mock('../../navigation', () => ({
 }));
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'header'),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-  askToRetrySave: jest.fn(async () => false),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

@@ -1,5 +1,5 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { readEvidenceCandidates } from '../evidenceCandidates';
 
 test('loads only the selected dose’s exact medication dependency even when registration predates the selected window', async () => {

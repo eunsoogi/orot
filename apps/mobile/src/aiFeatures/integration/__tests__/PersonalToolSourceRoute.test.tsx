@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   expectSourceListenerRelease,
   sourceResult,
@@ -21,10 +22,6 @@ import { guardPersonalToolSource } from '../../../ragConversation/guardPersonalT
 import type { ResolveConversationToolSource } from '../../../ragConversation/ConversationToolEventSources';
 import type { ConversationSession } from '../../../ragConversation/conversationSessionTypes';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../featureServices', () => ({
   createAiFeatureServices: () => mockServices,
 }));

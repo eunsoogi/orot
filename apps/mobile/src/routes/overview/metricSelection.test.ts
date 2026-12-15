@@ -1,6 +1,10 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
 import { MemoryObservationRepository } from '../../healthkit/commonObservations/testSupport';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   overviewMetricChoices,
   snapshotOverviewMetricSelection,
@@ -64,21 +68,23 @@ test('restores ordered choices after closing and reopening SQLite', async () => 
   const path = join(directory, 'records.sqlite');
   try {
     const first = createHealthEvidenceTestDatabase(path);
-    await runMigrations(first.database);
+    await prepareBorrowedDatabase(first.database);
     await saveOverviewMetricSelection(
       createRecordRepository(first.database),
       overviewMetricChoices,
     );
     first.close();
-    const reopened = createHealthEvidenceTestDatabase(path);
-    try {
-      await runMigrations(reopened.database);
-      await expect(
-        loadOverviewMetricSelection(createRecordRepository(reopened.database)),
-      ).resolves.toEqual(overviewMetricChoices);
-    } finally {
-      reopened.close();
-    }
+
+    await withMigratedConnection(
+      createHealthEvidenceTestDatabase(path),
+      async reopened => {
+        await expect(
+          loadOverviewMetricSelection(
+            createRecordRepository(reopened.database),
+          ),
+        ).resolves.toEqual(overviewMetricChoices);
+      },
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

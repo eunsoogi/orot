@@ -3,7 +3,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { bindLiveConversationToolSources } from '../../../aiFeatures/integration/bindLiveConversationToolSources';
 import { captureConversationToolSources } from '../../../aiFeatures/integration/captureConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createResearchArtifactDiscovery } from '../../../aiFeatures/integration/researchArtifactDiscovery';
 import { createResearchInputTracker } from '../../../aiFeatures/integration/researchInputTracker';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

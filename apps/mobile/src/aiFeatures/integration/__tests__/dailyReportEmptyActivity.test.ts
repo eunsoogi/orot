@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { conversationDailyReportText } from '../conversationDailyReportText';
 import { dailyReportEmptyActivity } from '../dailyReportEmptyActivity';
@@ -14,12 +14,11 @@ import {
 test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
   'protected local %s coverage changes only authorized observations',
   async state => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
+    return withMigratedDatabase(async connection => {
       const { database } = connection;
-      await runMigrations(database);
+
       const repo = createRecordRepository(database);
       await repo.put('health_observation', calendarTestObservation);
       await repo.put(
@@ -129,9 +128,7 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
       );
       expect(text).not.toContain('않았다는 뜻');
       expect(text).not.toContain('완전한 기록이나 정상 범위');
-    } finally {
-      connection.close();
-    }
+    });
   },
 );
 

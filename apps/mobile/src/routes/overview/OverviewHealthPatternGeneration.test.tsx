@@ -18,7 +18,7 @@ import {
   setup,
   question,
   answer,
-} from './overviewHealthPatternAppStateFixtures';
+} from './testSupport/overviewHealthPatternAppStateFixtures';
 
 test.each([
   'inactive',

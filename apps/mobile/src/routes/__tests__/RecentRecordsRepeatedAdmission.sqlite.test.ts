@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -57,7 +54,7 @@ test.each(['agent', 'media'] as const)(
       },
     });
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       await f.database.execute(
         'CREATE TABLE synthetic_recent_contention(value INTEGER)',
       );
@@ -136,7 +133,7 @@ test.each(['active', 'background and resume'] as const)(
     let writer: Promise<void> | undefined;
     const retired = new AbortController();
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await database.execute(
         'CREATE TABLE synthetic_recent_contention(value INTEGER)',
       );

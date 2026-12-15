@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { styles } from '../ConversationScreen.styles';
 import { HealthSummaryCard } from '../HealthSummaryCard';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 
 test('shows the admitted period, sections, source and retry without claiming a save', async () => {

@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/overviewDatabase';
 import {
   act,
   fireEvent,
@@ -10,23 +13,10 @@ import { t } from '../../i18n';
 import { notifyOverviewHeartRateImportCommitted } from '../../healthkit/workoutImportEvents';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
-import { createMetric } from './overviewMetricLayoutFixtures';
+import { createMetric } from './testSupport/overviewMetricLayoutFixtures';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const retry = 'overview-metric-load-retry';
 const retiredRowAction = 'overview-metric-workoutHeartRate-retry';

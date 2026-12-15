@@ -1,9 +1,7 @@
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock('device'),
+);
 let persisted: string | null;
 let identity: typeof import('../chatGPTConsentIdentity');
 beforeEach(() => {

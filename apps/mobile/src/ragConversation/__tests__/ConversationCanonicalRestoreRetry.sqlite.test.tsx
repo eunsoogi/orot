@@ -1,3 +1,4 @@
+import { RecoveryHistory as History } from '../testSupport/RecoveryHistory';
 import {
   act,
   fireEvent,
@@ -5,30 +6,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { useSyncExternalStore } from 'react';
-import { t } from '../../i18n';
-import { ConversationHistory } from '../ConversationHistory';
-import { conversationHistoryRecoveryProps } from '../conversationHistoryRecoveryProps';
-import {
-  createConversationSessions,
-  type ConversationSessions,
-} from '../conversationSessions';
-import { setup } from '../testSupport/continuousSessionFixture';
 
-function History({ store }: { store: ConversationSessions }) {
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const session = state.sessions.find(row => row.id === state.activeId)!;
-  return (
-    <ConversationHistory
-      {...conversationHistoryRecoveryProps(session, store)}
-      messages={session.messages}
-      pendingMessage={null}
-      error={session.error}
-      onOpenSource={jest.fn()}
-      onLinkError={jest.fn()}
-    />
-  );
-}
+import { t } from '../../i18n';
+
+import { createConversationSessions } from '../conversationSessions';
+import { setup } from '../testSupport/continuousSessionFixture';
 
 test('acknowledges a canonical history retry while the protected lookup is still pending', async () => {
   const fixture = await setup();

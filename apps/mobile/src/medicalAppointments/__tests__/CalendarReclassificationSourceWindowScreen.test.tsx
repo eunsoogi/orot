@@ -7,7 +7,7 @@ import {
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import { createCalendarBridge } from '../../calendar/calendarBridge';
-import { selectedProvider } from '../MedicalAppointmentClassificationScreenTestFixtures';
+import { selectedProvider } from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentClassificationScreen from '../MedicalAppointmentClassificationScreen';
 import {
   native,

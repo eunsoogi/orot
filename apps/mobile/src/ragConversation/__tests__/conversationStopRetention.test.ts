@@ -1,13 +1,10 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
 test('explicit Stop retains submitted text and partial output without resending or completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -51,15 +48,11 @@ test('explicit Stop retains submitted text and partial output without resending 
     expect(await storage.listCompletionIdentities()).toEqual([]);
     expect(sender).toHaveBeenCalledTimes(1);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('Stop while the checkpoint is being written fences it after the write settles', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let release!: () => void;
     let writing!: () => void;
@@ -98,7 +91,5 @@ test('Stop while the checkpoint is being written fences it after the write settl
     ]);
     expect(await storage.listCompletionIdentities()).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

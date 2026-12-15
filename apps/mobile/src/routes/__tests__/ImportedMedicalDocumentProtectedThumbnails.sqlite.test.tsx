@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
@@ -6,8 +10,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, Dimensions, NativeModules, Pressable } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { AppState, Dimensions, Pressable } from 'react-native';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { medicalDocumentNativeBridge } from '../../medicalDocuments/medicalDocumentNativeBridge';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -23,13 +27,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
   MedicalDocumentThumbnailHost: jest.fn((props: Record<string, string>) => {
     const { View } = require('react-native');
@@ -40,9 +37,11 @@ jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
 import { MedicalDocumentThumbnailHost } from '../../medicalDocuments/MedicalDocumentThumbnailHost';
 import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const window = Dimensions.get('window');
 const display = Dimensions.get('screen');
-const priorBridge = NativeModules.ConversationExecutionModule;
+
 const phase = AppState.currentState;
 const firstGeneration = '11223344-0000-4000-8000-000000000001';
 const fartherPhoto = '33553355-0000-4000-8000-000000000001';
@@ -60,7 +59,7 @@ function NativeDetailBack() {
 
 afterEach(() => {
   AppState.currentState = phase;
-  NativeModules.ConversationExecutionModule = priorBridge;
+  setExecution.restore();
   Dimensions.set({ window, screen: display });
   jest.restoreAllMocks();
   jest.clearAllMocks();
@@ -75,15 +74,14 @@ test('only exact visible saved originals issue native views and Back retains the
   let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     encounterProtectedDataGeneration: witness,
-  };
+  });
   const originalRead = jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
     .mockRejectedValue(new Error('Fixture has metadata only.'));
-  const db = openOpSqliteFileQueue();
-  try {
-    await runMigrations(db.database);
+
+  await withMigratedConnection(openOpSqliteFileQueue(), async db => {
     const { service } = await seedImportedMedicalDocuments(db.database);
     const records = createRecordRepository(db.database);
     const old = await records.sourceRecords.get(photoId);
@@ -216,7 +214,5 @@ test('only exact visible saved originals issue native views and Back retains the
     // No app-side protection generation is ever asked for thumbnails.
     expect(witness).not.toHaveBeenCalled();
     await view.unmount();
-  } finally {
-    await db.close();
-  }
+  });
 });

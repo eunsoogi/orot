@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
@@ -10,12 +11,10 @@ import type { AppNavigationRoute } from '../appNavigationRoute';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
 );
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,

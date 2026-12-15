@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
@@ -7,11 +8,6 @@ import {
 } from '../readers';
 import { quarantinedHistoryFixture } from '../../aiFeatures/integration/testSupport/quarantinedHistoryFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 test('a validated saved Health Summary opens through Records with shared section headings, without live source actions', async () => {
   const f = await quarantinedHistoryFixture();

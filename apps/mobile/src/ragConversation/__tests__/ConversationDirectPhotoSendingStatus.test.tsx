@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import {
   act,
   fireEvent,
@@ -8,15 +9,6 @@ import {
 import { t } from '../../i18n';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test('a mounted photo in flight does not report preparation failure when its preview moves to history', async () => {
   const f = await directPhotoComposerFixture({ hold: true });

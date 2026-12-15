@@ -17,7 +17,7 @@ import {
   appointment,
   now,
   repository as createMemoryRecordRepository,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 /** Lets the real writer and the restore adapter read the same synthetic records. */
 function sharedRecordRepository(

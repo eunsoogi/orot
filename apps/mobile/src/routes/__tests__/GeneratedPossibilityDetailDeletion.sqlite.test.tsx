@@ -1,3 +1,5 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/safeArea';
 import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
@@ -13,15 +15,6 @@ import {
 } from '../../generatedReports/readers';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
-
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const question = 'Synthetic authored symptom question';
 const answer = 'Synthetic saved Possibility answer';

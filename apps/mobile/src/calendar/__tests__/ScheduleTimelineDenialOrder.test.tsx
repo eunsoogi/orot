@@ -1,11 +1,11 @@
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import {
+  startSettledTimeline as started,
   date,
   deferred,
   fixture,
-  syntheticOwner,
-} from '../scheduleTimelineWindowTestFixture';
+} from '../testSupport/scheduleTimelineWindowTestFixture';
 
 const previousPhase = AppState.currentState;
 beforeEach(() => {
@@ -15,17 +15,6 @@ afterEach(() => {
   AppState.currentState = previousPhase;
   jest.restoreAllMocks();
 });
-
-async function started(f: ReturnType<typeof fixture>) {
-  await act(f.owner.start);
-  await act(() => {
-    const host = f.native();
-    host.onSourceReady({
-      sessionRevision: host.sessionRevision,
-      sourceOwner: syntheticOwner('settled-source'),
-    });
-  });
-}
 
 it.each([
   'bridge rejects',

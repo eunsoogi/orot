@@ -1,112 +1,27 @@
 import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
-import {
-  Appearance,
-  DeviceEventEmitter,
-  Settings,
-  StyleSheet,
-  useColorScheme,
-} from 'react-native';
-import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+  key,
+  mockNotifyAppearance,
+  mountDisplayMode,
+  resetDisplayMode,
+} from '../test-support/appDisplayModeFixture';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Appearance, Settings, StyleSheet } from 'react-native';
 import { appColorPalettes } from '../src/layout/appColors';
-import { AppText } from '../src/layout/AppText';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('react-native/Libraries/Settings/NativeSettingsManager', () => ({
-  getConstants: () => ({ settings: {} }),
-  setValues: jest.fn(),
-}));
-
-jest.mock('react-native/Libraries/Utilities/useColorScheme', () =>
-  jest.requireActual('react-native/Libraries/Utilities/useColorScheme'),
-);
-
-jest.mock('react-native/Libraries/Utilities/NativeAppearance', () => ({
-  __esModule: true,
-  default: {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    getColorScheme: () => mockEffectiveScheme(),
-    setColorScheme: (style: 'auto' | 'light' | 'dark') => {
-      mockAppearance = style;
-      mockNotifyAppearance();
-    },
-  },
-}));
-
-const key = 'orot.app.display-mode.v1';
 let stored: unknown;
 let system: 'light' | 'dark';
-let mockAppearance: 'light' | 'dark' | 'auto';
-
-function mockEffectiveScheme() {
-  return mockAppearance === 'auto' ? system : mockAppearance;
-}
-
-function mockNotifyAppearance() {
-  DeviceEventEmitter.emit('appearanceChanged', {
-    colorScheme: mockEffectiveScheme(),
-  });
-}
-
-function ThemeObserver() {
-  return (
-    <AppText testID="current-app-color-scheme">{useColorScheme()}</AppText>
-  );
-}
-
 beforeEach(() => {
   stored = undefined;
   system = 'light';
-  mockAppearance = 'auto';
-  mockNotifyAppearance();
-  jest
-    .spyOn(require('react-native'), 'useWindowDimensions')
-    .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
-  jest
-    .spyOn(Settings, 'get')
-    .mockImplementation(name => (name === key ? stored : undefined));
-  jest.spyOn(Settings, 'set').mockImplementation(values => {
-    stored = key in values ? values[key] : undefined;
+  resetDisplayMode({
+    system: () => system,
+    read: () => stored,
+    store: value => {
+      stored = value;
+    },
   });
-  jest.spyOn(Appearance, 'setColorScheme');
 });
-
-afterEach(() => jest.restoreAllMocks());
-
 async function openDisplayMode() {
-  const appointments = createAppointmentStore();
-  const mounted = await render(
-    <>
-      <ThemeObserver />
-      <App
-        loadAppointments={async () => appointments.repository}
-        loadRecordings={async () => []}
-      />
-    </>,
-  );
-  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  await fireEvent.press(screen.getByRole('button', { name: '화면 모드' }));
+  const mounted = await mountDisplayMode();
   expect(screen.getByRole('header', { name: '화면 모드' })).toBeVisible();
   return mounted;
 }

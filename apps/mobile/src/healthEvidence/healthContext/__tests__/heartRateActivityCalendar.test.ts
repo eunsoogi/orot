@@ -3,7 +3,7 @@ import { previousHeartCalendarSweep } from '../testSupport/heartRateActivityLega
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { SqlExecutor } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { addHeartRateActivityContext } from '../heartRateActivity';
 import { healthContextDays } from '../window';
 import type { HealthContextDay, HealthQuantitySeries } from '../types';

@@ -5,7 +5,7 @@ import {
   bridge,
   repository,
   syncedCalendar,
-} from '../calendarLinkingTestFixtures';
+} from '../testSupport/calendarLinkingTestFixtures';
 
 // The route header must belong to the calendar's single scroll owner, never a fixed sibling.
 test('includes the supplied hub header in calendar scroll content', async () => {

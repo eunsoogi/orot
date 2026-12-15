@@ -1,6 +1,6 @@
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { enqueueManualHistoryMemory } from '../../storage/userStatementMemoryJobs';
 import {

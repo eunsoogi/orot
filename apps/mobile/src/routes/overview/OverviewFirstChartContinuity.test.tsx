@@ -1,27 +1,19 @@
+import '../testSupport/mockEmptyMetrics';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(async () => 'unavailable'),
-  openLocalStorage: async () => ({
-    getSyncCheckpoint: async () => null,
-    transaction: async (operation: (writer: unknown) => Promise<void>) =>
-      operation({ putSyncCheckpoint: async () => undefined }),
-  }),
-  openLocalAgentMemoryDatabase: async () => ({}),
-}));
-jest.mock('./metricLoader', () => ({
-  loadOverviewMetrics: jest.fn(async () => ({
-    metrics: {},
-    quantityTruncated: false,
-  })),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').unavailableOverviewMock(),
+);
+
 jest.mock('./selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );

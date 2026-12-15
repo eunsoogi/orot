@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react-native';
-import { appointment } from '../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../agent/visitQuestions/testSupport/persistenceFixtures';
 import type { RestoredSavedVisitQuestions } from '../aiFeatures/integration/savedVisitQuestionTypes';
 import { VisitDayQuestionsContent } from './VisitDayQuestionsContent';
 

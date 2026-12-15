@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarTestObservation,
   calendarFixture,
@@ -6,8 +7,7 @@ import {
 } from '../testSupport/dailyReportCalendarTestFixture';
 import { dailyReportCoverageCounts } from '../dailyReportCoverageCounts';
 import { dailyReportPersonalBaseline } from '../dailyReportPersonalBaseline';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
@@ -107,11 +107,9 @@ test('does not compare sparse, conflicting, incompatible-unit or unknown importe
 });
 
 test('real SQLite history stays historical, consent-bound and invalidates retained prose when deleted', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     for (const item of [...today, ...history])
       await repository.put('health_observation', item.record);
@@ -171,7 +169,5 @@ test('real SQLite history stays historical, consent-bound and invalidates retain
     expect((await store.lookup(result.context.identity)).status).toBe(
       'deleted',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });

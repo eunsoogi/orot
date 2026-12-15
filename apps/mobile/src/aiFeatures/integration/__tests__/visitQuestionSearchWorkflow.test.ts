@@ -5,7 +5,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { providerFailure } from '@orot/model-runtime';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';

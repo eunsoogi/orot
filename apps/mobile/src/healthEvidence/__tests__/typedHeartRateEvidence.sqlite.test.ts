@@ -1,42 +1,17 @@
-import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import {
+  window,
+  fromInclusive,
+  toExclusive,
+  kind,
+  observation,
+} from '../testSupport/typedHeartRateObservation';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createLocalEvidenceData } from '../localEvidenceData';
 
-const fromInclusive = '2035-01-01T09:00:00Z';
-const toExclusive = '2035-01-01T10:00:00Z';
-const window = { fromInclusive, toExclusive };
-const kind = 'health_observation' as const;
-
-/** Parent IDs are synthetic. Ordinary/manual and Apple namespaces must remain distinct. */
-function observation(
-  id: string,
-  concept: string,
-  amount: number,
-  at = fromInclusive,
-  imported = true,
-) {
-  return HealthObservationSchema.parse({
-    id,
-    effectiveAt: at,
-    recordedAt: at,
-    ingestedAt: toExclusive,
-    provenance: {
-      origin: imported ? 'imported' : 'user_reported',
-      sourceRecordIds: [id.split(':').at(-1)],
-      ...(imported ? { source: { system: 'healthkit' } } : {}),
-    },
-    reviewState: { status: 'unreviewed' },
-    observationKind: 'measurement',
-    concept,
-    value: { kind: 'quantity', amount, unit: 'count/min' },
-  });
-}
-
 test('reads only the explicitly selected category and exact local period', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
+  const connection = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(connection.database);
     const repository = createRecordRepository(connection.database);
     const data = createLocalEvidenceData(connection.database);
     const read = data.readTypedHeartRateEvidence!;
@@ -130,9 +105,8 @@ test('reads only the explicitly selected category and exact local period', async
 });
 
 test('invalidates exact membership on revision/deletion and refuses a retired owner', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
+  const connection = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(connection.database);
     const repository = createRecordRepository(connection.database);
     const read = createLocalEvidenceData(
       connection.database,
@@ -176,9 +150,8 @@ test('invalidates exact membership on revision/deletion and refuses a retired ow
 });
 
 test('keeps tied heart-rate membership ordered and complete across a native page', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
+  const connection = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(connection.database);
     const repository = createRecordRepository(connection.database);
     const ids = Array.from(
       { length: 103 },

@@ -1,6 +1,8 @@
-import { AppState, NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
@@ -14,12 +16,12 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'synthetic-unlocked',
+    true,
+  ),
+);
 
 const firstModel = { providerId: 'synthetic-apple', modelId: 'first' };
 const currentModel = { providerId: 'synthetic-plan', modelId: 'current' };
@@ -29,14 +31,14 @@ test('startup recovery retains the approved opening and final answer once in ord
   const f = openOpSqliteFileQueue();
   const db = guardedNativeDatabase(f.database);
   const previousPhase = AppState.currentState;
-  const previousNative = NativeModules.ConversationExecutionModule;
+
   const signal = new AbortController().signal;
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   jest.mocked(getGenericPassword).mockResolvedValue({
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
@@ -44,7 +46,7 @@ test('startup recovery retains the approved opening and final answer once in ord
     storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
   });
   try {
-    await runMigrations(db);
+    await prepareBorrowedDatabase(db);
     await completeCanonicalLocalStorageSetup(
       db,
       createRecordRepository(db),
@@ -156,7 +158,7 @@ test('startup recovery retains the approved opening and final answer once in ord
     });
   } finally {
     AppState.currentState = previousPhase;
-    NativeModules.ConversationExecutionModule = previousNative;
+    restoreExecution();
     f.close();
     jest.clearAllMocks();
   }

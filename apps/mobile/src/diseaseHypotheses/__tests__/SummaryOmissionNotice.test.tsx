@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { DiseaseHypothesesScreenOutput } from '../DiseaseHypothesesScreenOutput';
-import { hypothesis } from '../taskTestSupport';
+import { hypothesis } from '../testSupport/taskTestSupport';
 
 test('shows a separate omission notice without changing retained uncertainty', async () => {
   await render(

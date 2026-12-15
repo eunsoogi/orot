@@ -7,7 +7,7 @@ import {
   sqliteReviewFixture,
   sourceId,
   consent,
-} from '../__fixtures__/sqliteReview';
+} from '../testSupport/sqliteReview';
 const {
   controllerFor,
   repository,

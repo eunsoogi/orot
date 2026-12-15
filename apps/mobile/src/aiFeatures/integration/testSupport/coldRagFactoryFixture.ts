@@ -1,7 +1,7 @@
 import { initialConversationLookup } from '../../../conversationTools/conversationToolContribution';
 import { budgetAfterPublicSearch } from '../defaultPublicSearch';
 import type { ColdConversationSearch } from '../coldConversationSearch';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createResearchInputTracker } from '../researchInputTracker';

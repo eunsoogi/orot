@@ -13,7 +13,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { createResearchInputTracker } from '../researchInputTracker';

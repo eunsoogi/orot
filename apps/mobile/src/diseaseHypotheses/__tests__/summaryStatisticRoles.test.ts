@@ -1,7 +1,7 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import { structuredSummaryFacts } from '../summaryFactValidation';
-import { hypothesis, reference } from '../taskTestSupport';
+import { hypothesis, reference } from '../testSupport/taskTestSupport';
 
 const quantities = [
   {

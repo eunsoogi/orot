@@ -1,17 +1,20 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   countVisitFixtureCompletions,
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { captureNativeConversationSelectionWitness } from '../../aiFeatures/integration/conversationNativeSelectionWitness';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
@@ -42,10 +45,6 @@ jest.mock('../../aiFeatures/integration/conversationDailyReport', () => ({
 }));
 jest.mock('../../aiFeatures/integration/conversationHealthSummary', () => ({
   createConversationHealthSummary: () => mockSummary,
-}));
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
 }));
 
 test.each([
@@ -89,15 +88,7 @@ test.each([
     const local = jest.spyOn(appleFoundationModelsNativeBridge, 'generate');
     const select = async () =>
       requireSelectedAi(await resolveSelectedAiProvider());
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const finish: ConversationScreenProps['onSend'] = async (
       question,
       _history,
