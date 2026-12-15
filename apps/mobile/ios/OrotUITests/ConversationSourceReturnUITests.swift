@@ -79,7 +79,7 @@ extension EvidenceSourceDuoUITests {
             seedError.exists || (input.exists && input.isHittable)
         }
         XCTAssertFalse(seedError.exists, "Synthetic appearance preparation failed")
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         try submitSourceReturnQuestion("source", in: app)
         let citations = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기"))
         let citation = citations.firstMatch

@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+import { openLinkedMeal, useOpenMealDetail } from '../dietMealNavigation';
 import { mealIdsFor } from '../dietRegistration';
 import type { DietRouteActions } from '../dietRouteActions';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -193,4 +194,35 @@ test('a link to the meal right below goes back instead of stacking it again', as
     ),
   ).toBeVisible();
   expect(fixture.session.getState().openMealId).toBe(b.mealId);
+});
+
+test('a closed detail leaves the open list, so a link to the meal below it goes back', async () => {
+  const { session } = fixture;
+  function OpenDetail({ mealId }: { readonly mealId: string }) {
+    useOpenMealDetail(session, mealId);
+    return null;
+  }
+  const view = await render(
+    <>
+      <OpenDetail mealId="meal-a" />
+      <OpenDetail mealId="meal-b" />
+      <OpenDetail mealId="meal-c" />
+    </>,
+  );
+  // Back from C to B: C unmounts and must leave the list.
+  await view.rerender(
+    <>
+      <OpenDetail mealId="meal-a" />
+      <OpenDetail mealId="meal-b" />
+    </>,
+  );
+  const actions = {
+    push: jest.fn<null, [string]>(() => null),
+    onBack: jest.fn(async () => true),
+  };
+  openLinkedMeal(session, actions, 'meal-a');
+  expect(actions.onBack).toHaveBeenCalledTimes(1);
+  expect(actions.push).not.toHaveBeenCalled();
+  expect(session.getState().openMealId).toBe('meal-a');
+  await view.unmount();
 });
