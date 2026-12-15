@@ -33,7 +33,11 @@ function interruptAfterInsertWithReader(
       const result = await tx.execute(query, parameters);
       if (!inserted && query.includes('INTO conversation_prompt_checkpoints')) {
         inserted = true;
-        if (!afterCallback) queueMicrotask(() => queueMicrotask(interrupt));
+        // Two microtask hops, as before, without the host-only queueMicrotask global.
+        if (!afterCallback)
+          Promise.resolve().then(() => {
+            Promise.resolve().then(interrupt);
+          });
       }
       return result;
     },

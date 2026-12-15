@@ -45,7 +45,9 @@ test('sends only eligible turn text and the route summary, with no tools or sour
     turns: input.turns,
   });
   expect(request.tools).toBeUndefined();
-  const data = JSON.parse(request.messages[1]!.content as string);
+  const message = request.messages[1]!;
+  expect(message.role).toBe('user');
+  const data = JSON.parse('content' in message ? (message.content as string) : '');
   expect(Object.keys(data)).toEqual(['previousSummary', 'turns']);
   expect(data.turns[0]).toEqual({
     createdAt: input.turns[0]!.createdAt,

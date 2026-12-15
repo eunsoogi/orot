@@ -5,6 +5,7 @@ import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentia
 import { loadApiKeyCatalogOptions } from '../../../providers/apiKey/apiKeySelectionOptions';
 import { syntheticApiHttp } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
+import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 import { refreshSavedTextModel } from '../../../providers/selection/savedTextModel';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import {
@@ -52,7 +53,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         expect(selected.option.contextWindowTokens).toBe(
           expected === 50000 ? undefined : limit,
         );
-        expect(budget(id, selected.option)).toBe(expected);
+        expect(budget(selected.option)).toBe(expected);
         expect(list).not.toHaveBeenCalled();
       },
     );
@@ -76,7 +77,7 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
           'conversation-text',
         ),
       );
-      expect(budget(id, selection.option)).toBe(16384);
+      expect(budget(selection.option)).toBe(16384);
       expect(requests.map(request => request.method)).toEqual(['GET']);
     });
 
@@ -102,28 +103,33 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         return options;
       };
       await refresh('synthetic-other', 128);
-      expect(budget(id, await load())).toBe(16384);
+      expect(budget(await load())).toBe(16384);
       await refresh('synthetic-a', 'unknown');
-      expect(budget(id, await load())).toBe(50000);
+      expect(budget(await load())).toBe(50000);
       const stale = await refresh('synthetic-a', 200000);
-      expect(budget(id, await load())).toBe(100000);
+      expect(budget(await load())).toBe(100000);
       await apiKeyCredentialStore(vendor).saveKey('another-synthetic-key');
       await refreshSavedTextModel(store, stale, () => true);
-      expect(budget(id, await load())).toBe(50000);
+      expect(budget(await load())).toBe(50000);
       await store.save({ providerId: id, modelId: 'synthetic-500k' });
-      expect(budget(id, await load())).toBe(50000);
+      expect(budget(await load())).toBe(50000);
       jest
         .spyOn(store, 'loadTextModel')
         .mockRejectedValueOnce(new Error('Unavailable metadata'));
-      expect(budget(id, await load())).toBe(50000);
+      expect(budget(await load())).toBe(50000);
     });
   },
 );
 
 test('Plan always uses its own fallback, and only history counts toward the exact boundary', () => {
-  expect(
-    budget('chatgpt-plan:abc:synthetic-900k', { contextWindowTokens: 1048576 }),
-  ).toBe(50000);
+  // The Plan adapter marks its options; the budget never reads a provider id.
+  const [plan] = createChatGPTSelectionOptions('abc', [
+    { slug: 'synthetic-900k', displayName: 'ChatGPT' },
+  ]);
+  expect(plan!.defaultConversationHistoryBudget).toBe(true);
+  expect(budget(plan!)).toBe(50000);
+  expect(budget({ ...plan!, contextWindowTokens: 1048576 })).toBe(50000);
+  expect(budget({ contextWindowTokens: 1048576 })).toBe(100000);
   const summary = '앞선 대화';
   const question = '요청';
   const answer = 'Reply';

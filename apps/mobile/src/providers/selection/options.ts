@@ -92,6 +92,7 @@ export function createChatGPTSelectionOptions(
     displayName: model.displayName,
     privacyBoundary: 'selected-context-remote',
     availability: { status: 'available' },
+    defaultConversationHistoryBudget: true,
   }));
 }
 

@@ -25,6 +25,10 @@ export interface ProviderSelectionOption {
   /** Declared by the exact catalog model, or by the live Apple availability result. */
   readonly contextWindowTokens?: number;
   readonly nativeContextAdmission?: true;
+  /** Set by adapters whose account plan declares no input window that can size
+   * remote dialogue history, so history uses the default budget even if a
+   * window is present. Feature code reads this instead of a provider id. */
+  readonly defaultConversationHistoryBudget?: true;
   /** Exact data recipient named in consent. Options without it keep the established
    * Apple, PCC or ChatGPT recipient resolution. */
   readonly recipient?: string;

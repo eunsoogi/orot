@@ -11,13 +11,15 @@ const MAX_REMOTE_HISTORY_TOKENS = 100_000;
 const DEFAULT_REMOTE_HISTORY_TOKENS = 50_000;
 
 export function remoteConversationHistoryBudget(
-  providerId: string,
-  option: Pick<ProviderSelectionOption, 'contextWindowTokens'>,
+  option: Pick<
+    ProviderSelectionOption,
+    'contextWindowTokens' | 'defaultConversationHistoryBudget'
+  >,
 ) {
   const { contextWindowTokens } = declaredContextWindow(
     option.contextWindowTokens,
   );
-  return !contextWindowTokens || providerId.startsWith('chatgpt-plan:')
+  return !contextWindowTokens || option.defaultConversationHistoryBudget
     ? DEFAULT_REMOTE_HISTORY_TOKENS
     : Math.min(Math.floor(contextWindowTokens / 2), MAX_REMOTE_HISTORY_TOKENS);
 }

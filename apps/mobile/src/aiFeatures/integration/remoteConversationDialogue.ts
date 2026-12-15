@@ -51,10 +51,7 @@ export async function remoteConversationDialogue(
   if (!storage?.readPromptCheckpoint) return previous;
   if (!owner.isCurrent())
     throw new ConversationHistoryFailure('history_session_changed');
-  const limit = remoteConversationHistoryBudget(
-    selected.provider.id,
-    selected.option,
-  );
+  const limit = remoteConversationHistoryBudget(selected.option);
   let snapshot: Snapshot | undefined;
   const summarize = createConversationSummarizer({
     ...execution,
