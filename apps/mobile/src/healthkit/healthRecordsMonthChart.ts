@@ -40,7 +40,7 @@ function recordSource(source: string) {
       typeof product === 'string' ? product : undefined,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(' ');
   } catch {
     return t('healthRecords.sourceUnavailable');
   }
@@ -164,7 +164,7 @@ export function buildHealthRecordsMonthChart(
       series: disambiguateHeartUnits
         ? series.map(item => ({
             ...item,
-            label: item.label + ' · ' + item.unit,
+            label: item.label + ' ' + item.unit,
           }))
         : series,
     },

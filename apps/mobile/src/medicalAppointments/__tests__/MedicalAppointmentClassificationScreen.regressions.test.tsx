@@ -86,12 +86,12 @@ test('automatically saves both same-title recurring occurrences with their exact
   const rows = screen.getAllByTestId('classification-result-row');
   await fireEvent.press(rows[0]);
   expect(screen.getByTestId('classification-detail-fields')).toHaveTextContent(
-    /2035년 6월 2일 09:00–10:00 · Asia\/Seoul/,
+    /2035년 6월 2일 09:00–10:00 Asia\/Seoul/,
   );
   await fireEvent.press(screen.getByTestId('classification-detail-back'));
   await fireEvent.press(screen.getAllByTestId('classification-result-row')[1]);
   expect(screen.getByTestId('classification-detail-fields')).toHaveTextContent(
-    /2035년 6월 3일 09:00–10:00 · Asia\/Seoul/,
+    /2035년 6월 3일 09:00–10:00 Asia\/Seoul/,
   );
   expect(bridge.findEvent).toHaveBeenCalledWith(
     'recurring-event',
@@ -148,7 +148,7 @@ test('uses the latest synced events when the user starts another classification'
   await fireEvent.press(importAction());
   await waitFor(() => expect(importAction()).not.toBeDisabled());
   expect(
-    screen.getByRole('button', { name: /일정 1건 · 분류 완료/ }),
+    screen.getByRole('button', { name: /일정 1건 분류 완료/ }),
   ).toBeTruthy();
   expect(screen.getByText('기존 진료')).toBeTruthy();
   await updateCalendarSync(calendarSyncState([next]));

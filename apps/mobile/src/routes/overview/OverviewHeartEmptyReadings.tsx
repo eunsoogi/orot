@@ -19,7 +19,7 @@ export function OverviewHeartEmptyReadings() {
   return (
     <View style={styles.readings} testID="overview-heart-empty-readings">
       <Text
-        accessibilityLabel={`${title('heartRate')} · ${empty}`}
+        accessibilityLabel={`${title('heartRate')} ${empty}`}
         style={[overview.heartNumber, styles.missing]}
       >
         –<OverviewReadingValue formatted=" BPM" />
@@ -28,7 +28,7 @@ export function OverviewHeartEmptyReadings() {
         <View
           key={metric}
           accessible
-          accessibilityLabel={`${title(metric)} · ${empty}`}
+          accessibilityLabel={`${title(metric)} ${empty}`}
           style={styles.row}
         >
           <Text style={overview.widgetRowTitle}>{title(metric)}</Text>

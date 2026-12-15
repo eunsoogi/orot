@@ -21,13 +21,23 @@ jest.mock('../../../storage/secureDatabase', () => ({
 
 const observed = '합성 복용약';
 const registration = '합성 등록약';
-const legacyMedication = [
-  '집계 기간 2026-11-20 ~ 2026-12-05 (UTC) · 일부 날짜는 하루 중 일부만 포함.',
-  registration +
-    ': 건강 앱에 등록된 약 · 복용 완료 0건 · 건너뜀 0건 · 기타 복약 기록 0건 · 복약 기록 0일.',
-  observed +
-    ': 건강 앱에 등록된 약 · 복용 완료 1건 · 건너뜀 0건 · 기타 복약 기록 0건 · 복약 기록 1일.',
-].join('\n');
+function deterministicMedication(separator: string) {
+  return [
+    `집계 기간 2026-11-20 ~ 2026-12-05 (UTC)${separator}일부 날짜는 하루 중 일부만 포함.`,
+    ...[registration, observed].map(
+      (name, count) =>
+        name +
+        ': ' +
+        [
+          '건강 앱에 등록된 약',
+          `복용 완료 ${count}건`,
+          '건너뜀 0건',
+          '기타 복약 기록 0건',
+          `복약 기록 ${count}일.`,
+        ].join(separator),
+    ),
+  ].join('\n');
+}
 
 async function seedMedication(database: Parameters<typeof runMigrations>[0]) {
   await createRecordRepository(database).transaction(async writer => {
@@ -48,10 +58,17 @@ async function seedMedication(database: Parameters<typeof runMigrations>[0]) {
   });
 }
 
-test.each([false, true])(
-  'legacy deterministic medication-only section is omitted only when exact (custom=%s)',
-  async custom => {
-    const body = legacyMedication + (custom ? '\n합성 사용자 문장.' : '');
+test.each([
+  { version: 'legacy', separator: ' · ', custom: false },
+  { version: 'legacy', separator: ' · ', custom: true },
+  { version: 'current', separator: ', ', custom: false },
+  { version: 'current', separator: ', ', custom: true },
+])(
+  '$version deterministic medication-only section is omitted only when exact (custom=$custom)',
+  async ({ separator, custom }) => {
+    const body =
+      deterministicMedication(separator) +
+      (custom ? '\n합성 사용자·문장.' : '');
     const run = await runHealthSummaryGeneration({
       reply: healthSummarySelections,
       withDocument: false,

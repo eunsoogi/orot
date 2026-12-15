@@ -132,7 +132,7 @@ test('re-resolves each selected public source before opening its URL', async () 
     screen.getByRole('button', { name: /원문 출처 확인/u }),
   );
   const firstLink = await screen.findByRole('link', {
-    name: '웹 출처 열기 · First article',
+    name: '웹 출처 열기 First article',
   });
   await fireEvent.press(firstLink);
   await waitFor(() =>

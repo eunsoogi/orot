@@ -97,10 +97,10 @@ test('a wrapped web source shows its whole title and opens the same URL', async 
     />,
   );
   const link = screen.getByRole('link', {
-    name: `웹 출처 열기 · ${longWebTitle}`,
+    name: `웹 출처 열기 ${longWebTitle}`,
   });
   expect(
-    within(link).getByText(`웹 · ${longWebTitle}`).props.numberOfLines,
+    within(link).getByText(`웹 ${longWebTitle}`).props.numberOfLines,
   ).toBeUndefined();
   await fireEvent.press(link);
   expect(openURL).toHaveBeenCalledWith('https://example.org/synthetic/page');
@@ -150,7 +150,7 @@ describe('other reports keep the shared look', () => {
     expect(flat(pill).maxWidth).toBe(210);
     expect(within(pill).getByText(/건강 기록/).props.numberOfLines).toBe(1);
     const link = screen.getByRole('link', { name: /웹 출처 열기/ });
-    expect(within(link).getByText(/웹 · /).props.numberOfLines).toBe(1);
+    expect(within(link).getByText(/웹 /).props.numberOfLines).toBe(1);
     expect(within(link).getByText(/…$/)).toBeVisible();
   });
 });

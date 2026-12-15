@@ -91,7 +91,7 @@ function pageLabels(pages: readonly number[]) {
 /**
  * Imported documents have no event time: their only date is the exam date the
  * person confirmed, and the import time is never shown as one. The event-time
- * line becomes `검사일 … · N쪽` (pages omitted when unknown) and moves above the
+ * line becomes `검사일 … N쪽` (pages omitted when unknown) and moves above the
  * excerpt. Every other record kind is returned unchanged.
  */
 function withMedicalDocumentDetails(
@@ -114,7 +114,7 @@ function withMedicalDocumentDetails(
       ...section.hero,
       at: undefined,
       atLabel: undefined,
-      leadingLine: pages ? `${dateLabel} · ${pages.visible}` : dateLabel,
+      leadingLine: pages ? `${dateLabel} ${pages.visible}` : dateLabel,
       ...(pages && pages.spoken !== pages.visible
         ? { leadingLineAccessibilityLabel: `${dateLabel}, ${pages.spoken}` }
         : {}),

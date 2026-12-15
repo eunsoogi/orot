@@ -196,7 +196,7 @@ export function ConversationToolEventSources({
               {canOpen ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${t('ragConversation.tool.openSource')} · ${sourceKindLabel(source.sourceKind, event.toolName)}`}
+                  accessibilityLabel={`${t('ragConversation.tool.openSource')} ${sourceKindLabel(source.sourceKind, event.toolName)}`}
                   accessibilityState={{ busy, disabled: busy }}
                   disabled={busy}
                   onPress={() => {
@@ -205,7 +205,7 @@ export function ConversationToolEventSources({
                   style={sourceStyle}
                 >
                   <Text style={styles.sourceText}>
-                    {sourceKindLabel(source.sourceKind, event.toolName)} ·{' '}
+                    {sourceKindLabel(source.sourceKind, event.toolName)}{' '}
                     {busy
                       ? t('ragConversation.tool.verifyingSource')
                       : t('ragConversation.tool.openSource')}

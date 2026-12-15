@@ -75,7 +75,7 @@ test('shows the first-use state before any meal is recorded', async () => {
   ).toBeVisible();
   // iOS prints the weekday as "(월)"; Node's ICU data may leave out the parentheses.
   expect(screen.getByTestId('diet-date-heading')).toHaveTextContent(
-    /^2026년 12월 7일 \(?월\)? · 오늘$/,
+    /^2026년 12월 7일 \(?월\)? 오늘$/,
   );
   expect(screen.queryByTestId('diet-date-today')).toBeNull();
 });

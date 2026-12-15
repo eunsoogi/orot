@@ -109,7 +109,7 @@ export function OverviewReportLauncher({
     ? t('overview.analysis.savedReportDate', { date })
     : undefined;
   const supporting =
-    [period, saved].filter(Boolean).join(' · ') ||
+    [period, saved].filter(Boolean).join(' ') ||
     t(
       needsRecords
         ? 'overview.analysis.needsRecords'

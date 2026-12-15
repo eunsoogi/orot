@@ -222,7 +222,7 @@ test.each([false, true])(
       await store.attachExisting('saved', 0, '2026-10-05T00:00:00.000Z');
     });
     expect(
-      screen.getAllByText(/선택한 보고서: 2026-11-10 · Asia\/Seoul/).length,
+      screen.getAllByText(/선택한 보고서: 2026-11-10 Asia\/Seoul/).length,
     ).toBeGreaterThan(0);
     expect(screen.getByText('답변')).toBeTruthy();
     await fireEvent.changeText(

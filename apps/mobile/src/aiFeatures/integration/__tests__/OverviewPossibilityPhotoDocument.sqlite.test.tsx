@@ -66,14 +66,14 @@ test.each([
     name: 'HEIC photo without a confirmed exam date',
     title: '사진.heic',
     examAt: undefined,
-    label: '사진.heic · 검사일 미확인 · 1쪽',
+    label: '사진.heic 검사일 미확인 1쪽',
     examDate: null,
   },
   {
     name: 'JPG photo with a user-confirmed exam date',
     title: '사진.jpg',
     examAt: '2035-02-20T00:00:00+09:00',
-    label: '사진.jpg · 검사일 2035-02-20 · 1쪽',
+    label: '사진.jpg 검사일 2035-02-20 1쪽',
     examDate: '2035-02-20',
   },
 ])(

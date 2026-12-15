@@ -78,7 +78,7 @@ export function ChartBarTooltip({
         : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
   }
   useLayoutEffect(() => () => tooltip?.close(owner), [owner, tooltip]);
   const move = (direction: number) => {

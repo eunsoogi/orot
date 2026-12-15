@@ -199,7 +199,7 @@ test('restores saved analysis and source across expanded and narrow production r
   expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
   expect(screen.queryByTestId('symptom-summary-generate')).toBeNull();
   expect(screen.queryByTestId('disease-hypotheses-generate')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 · 건강 기록'));
+  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledWith(source);
 
   activeGeometry = geometry(640, false);
@@ -212,7 +212,7 @@ test('restores saved analysis and source across expanded and narrow production r
   expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
   expect(screen.queryByTestId('symptom-summary-generate')).toBeNull();
   expect(screen.queryByTestId('disease-hypotheses-generate')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 · 건강 기록'));
+  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledTimes(2);
 
   expect(summary).not.toHaveBeenCalled();

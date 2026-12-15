@@ -15,7 +15,7 @@ export const appointmentActionsKo = {
   'appointments.preparation.changed':
     '예약을 확인하지 못했거나 예약이 바뀌었어요. 일정에서 최신 내용을 확인해 주세요.',
   'appointments.preparation.oneReminder':
-    '진료 준비 알림 · 한 예약에만 설정할 수 있어요.',
+    '진료 준비 알림은 한 예약에만 설정할 수 있어요.',
   'appointments.preparation.lockScreenPrivacy':
     '잠금 화면에는 예약 내용 없이 준비 안내만 표시해요.',
   'appointments.preparation.hourBefore': '1시간 전 알림',

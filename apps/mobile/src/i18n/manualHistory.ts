@@ -117,7 +117,7 @@ export const manualHistoryKo = {
   'manualHistory.kind.procedure': '시술 또는 수술',
   'manualHistory.kind.medication_context': '복용약 관련 내용',
   'manualHistory.kind.note': '자유 메모',
-  'manualHistory.status': '직접 입력 · {review}',
+  'manualHistory.status': '직접 입력 {review}',
   'manualHistory.review.unreviewed': '미확인',
   'manualHistory.review.needs_review': '확인 필요',
   'manualHistory.review.reviewed': '확인됨',

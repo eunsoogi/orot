@@ -51,8 +51,8 @@ test('comparison labels retain signs, decimal units and missing-data behavior', 
         recentRecordedDays: 3,
       },
     }) as Parameters<typeof comparisonText>[0];
-  expect(comparisonText(series(1.5))).toBe('+1.5 mmHg · 기록 2일 / 3일');
-  expect(comparisonText(series(-1.5))).toBe('-1.5 mmHg · 기록 2일 / 3일');
-  expect(comparisonText(series(0))).toBe('0 mmHg · 기록 2일 / 3일');
+  expect(comparisonText(series(1.5))).toBe('+1.5 mmHg 기록 2일 / 3일');
+  expect(comparisonText(series(-1.5))).toBe('-1.5 mmHg 기록 2일 / 3일');
+  expect(comparisonText(series(0))).toBe('0 mmHg 기록 2일 / 3일');
   expect(comparisonText(series(null))).toBe('');
 });

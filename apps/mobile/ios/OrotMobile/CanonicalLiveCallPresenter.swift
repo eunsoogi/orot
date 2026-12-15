@@ -91,7 +91,7 @@ import UIKit
             let alert = UIAlertController(
                 title: "이번 통화에서 건강 기록 도구를 사용할까요?",
                 message: """
-                OpenAI Responses (Live) · \(scope.capability.backendModel)
+                OpenAI Responses (Live), \(scope.capability.backendModel)
                 사용할 때마다 조회 범위와 전송 결과를 따로 확인해요.
                 """,
                 preferredStyle: .alert,

@@ -45,7 +45,7 @@ export function DayClassificationSheet({
       <ScrollView style={styles.page} contentContainerStyle={styles.list}>
         <View accessible ref={focus} accessibilityRole="header">
           <Text>
-            {day} ·{' '}
+            {day}{' '}
             {phase === 'consent'
               ? t('diet.day.title')
               : t('diet.day.downloadFailed')}

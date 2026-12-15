@@ -4,7 +4,7 @@ import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 export const generatedReportCopy = {
   title: '대화에서 생성한 자료',
   evidenceCounts: (title: string, supporting: number, contrary: number) =>
-    `${title}: 뒷받침 근거 ${supporting}개 · 반대 근거 ${contrary}개`,
+    `${title}: 뒷받침 근거 ${supporting}개 반대 근거 ${contrary}개`,
   sourceNavigationUnavailable:
     '이 화면은 저장된 결과를 열람하는 화면이에요. 근거의 원문 링크는 제공하지 않아요.',
   open: '생성한 자료 보기',
@@ -27,7 +27,7 @@ export const generatedReportCopy = {
   catalogRemoveFailed: '자료를 삭제하지 못했어요.',
   catalogRemoveCancel: '취소',
   unavailable:
-    '이전 버전이거나 출처의 변경·삭제로 현재 열람할 수 없는 저장 결과예요. 다른 버전으로 대신 열지 않아요.',
+    '이전 버전이거나 출처의 변경 또는 삭제로 현재 열람할 수 없는 저장 결과예요. 다른 버전으로 대신 열지 않아요.',
   changed:
     '생성 당시와 원본 자료가 달라졌어요. 저장된 결과의 주의사항을 확인해 주세요.',
   historicalHealthSummary:

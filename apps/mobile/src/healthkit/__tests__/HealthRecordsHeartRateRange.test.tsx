@@ -101,7 +101,7 @@ test('keeps preview line measurements opt-in and adjustable', async () => {
   await fireEvent.press(
     screen.getByTestId('health-record-chart-values-steps-details'),
   );
-  expect(screen.queryByText(/ · count$/u)).toBeNull();
+  expect(screen.queryByText(/ \(count\)$/u)).toBeNull();
   expect(screen.getByTestId(selectedId).props.accessibilityLabel).toContain(
     '72',
   );

@@ -161,6 +161,6 @@ test('keeps consent, separate actions, and selected evidence across measured ref
   await setWindowSize(1400, 1);
   expect(columnsAxis()).toBe('column');
   expect(screen.getByText('선택한 기록에서 검토할 가능성')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 · 건강 기록'));
+  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledWith(reference);
 });

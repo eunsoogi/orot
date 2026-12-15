@@ -18,13 +18,13 @@ export const backupStatusKo = {
     '첫 백업을 하면 이 iPhone을 잃어버리거나 앱을 다시 설치해도 기록을 되찾을 수 있어요.',
   'backup.state.firstInProgress.title': '첫 백업을 하고 있어요',
   'backup.state.firstInProgress.body':
-    '파일 {total}개 중 {done}개 올림 · 아직 복원할 수 있는 백업이 없어요.',
+    '파일 {total}개 중 {done}개를 올렸어요. 아직 복원할 수 있는 백업이 없어요.',
   'backup.state.firstInProgress.bodyNoProgress':
     '아직 복원할 수 있는 백업이 없어요.',
   'backup.state.preparing.title': '백업을 준비하고 있어요',
   'backup.state.uploading.title': '백업하고 있어요',
   'backup.state.uploading.body':
-    '파일 {total}개 중 {done}개 올림 · 화면을 닫아도 이어서 진행해요.',
+    '파일 {total}개 중 {done}개를 올렸어요. 화면을 닫아도 이어서 진행해요.',
   'backup.state.success.title': '백업됨',
   'backup.state.pendingChanges.title': '백업할 변경 사항이 있어요',
   'backup.state.pendingChanges.body': 'Wi-Fi에 연결되면 자동으로 백업해요.',
@@ -63,7 +63,7 @@ export const backupStatusKo = {
     'iPhone 잠금을 해제한 상태에서 다시 시도해 주세요. 계속 안 되면 iCloud 키체인이 켜져 있는지 확인해 주세요.',
   'backup.state.failed.title': '백업을 마치지 못했어요',
   'backup.state.failed.body':
-    '이 iPhone의 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요. · 오류 코드: {code}',
+    '이 iPhone의 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요. 오류 코드: {code}',
   // Native failures carry no diagnostic number yet, so the code part is left
   // out rather than showing the word "failed" (copy review P2-1).
   'backup.state.failed.bodyNoCode':

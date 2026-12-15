@@ -63,7 +63,7 @@ describe('ManualHistoryScreen', () => {
 
     expect(await view.findByText('Synthetic dated history')).toBeTruthy();
     expect(view.getByText('기준일: 2024-02-09')).toBeTruthy();
-    expect(view.getByText('직접 입력 · 미확인')).toBeTruthy();
+    expect(view.getByText('직접 입력 미확인')).toBeTruthy();
   });
 
   it('requires explicit date knowledge and presents corrected history', async () => {
@@ -95,7 +95,7 @@ describe('ManualHistoryScreen', () => {
       await view.findByTestId('manual-history-entry-synthetic-entry-1'),
     ).toBeTruthy();
     expect(view.getByText('기준일을 모름')).toBeTruthy();
-    expect(view.getByText('직접 입력 · 미확인')).toBeTruthy();
+    expect(view.getByText('직접 입력 미확인')).toBeTruthy();
 
     await fireEvent.press(
       view.getByTestId('manual-history-details-synthetic-entry-1'),
@@ -144,7 +144,7 @@ describe('ManualHistoryScreen', () => {
     expect(
       within(
         view.getByTestId('manual-history-version-synthetic-entry-1'),
-      ).getByText('직접 입력 · 미확인'),
+      ).getByText('직접 입력 미확인'),
     ).toBeTruthy();
     expect(
       within(
@@ -161,7 +161,7 @@ describe('ManualHistoryScreen', () => {
     expect(
       within(
         view.getByTestId('manual-history-version-synthetic-entry-2'),
-      ).getByText('직접 입력 · 미확인'),
+      ).getByText('직접 입력 미확인'),
     ).toBeTruthy();
     expect(
       within(

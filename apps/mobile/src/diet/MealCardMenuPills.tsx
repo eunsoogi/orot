@@ -33,7 +33,7 @@ export function MealCardMenuPills({
     >
       {item.nameSource === 'ai' ? <MealMenuAiBadge label={false} /> : null}
       <Text style={mealCardStyles.chipText}>
-        {item.name} · {t('diet.food.portionCount', { portion: item.portion })}
+        {item.name} {t('diet.food.portionCount', { portion: item.portion })}
       </Text>
     </View>
   ));

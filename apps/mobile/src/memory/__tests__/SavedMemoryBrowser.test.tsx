@@ -41,7 +41,7 @@ it('loads concise rows on entry and opens details by ID without refresh or close
   expect(load).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('새로고침')).toBeNull();
   expect(screen.queryByRole('button', { name: '기억 닫기' })).toBeNull();
-  expect(screen.queryByText('사용자 확인 · 출처 1개')).toBeNull();
+  expect(screen.queryByText('사용자 확인 출처 1개')).toBeNull();
   expect(screen.getByTestId(`saved-memory-entry-${memory.id}`)).toBeTruthy();
   await fireEvent.press(screen.getByTestId(`saved-memory-entry-${memory.id}`));
   expect(open).toHaveBeenCalledWith(memory.id);

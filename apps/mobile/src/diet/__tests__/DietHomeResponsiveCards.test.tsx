@@ -108,7 +108,7 @@ test('wide card order, opening and share selection follow the same saved day ord
     width: 392,
   });
   expect(screen.getByTestId('diet-date-heading')).toHaveTextContent(
-    /^2026년 12월 7일 \(?월\)? · 오늘$/,
+    /^2026년 12월 7일 \(?월\)? 오늘$/,
   );
 
   await fireEvent.press(screen.getByTestId('diet-date-previous'));

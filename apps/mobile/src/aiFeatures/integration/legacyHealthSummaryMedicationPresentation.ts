@@ -23,43 +23,56 @@ function exactOrderedLines(
   );
 }
 
+function exactMedicationPresentation(
+  summary: string,
+  source: Record<string, unknown>,
+  legacyPunctuation: boolean,
+): boolean {
+  const choices = computedTopicChoices(
+    source,
+    legacyPunctuation ? ' · ' : undefined,
+  );
+  const period = statisticSourcePeriod(
+    source,
+    legacyPunctuation ? ' · 일부 날짜는 하루 중 일부만 포함' : undefined,
+  );
+  if (!period || !summary.startsWith(period + '\n') || !choices.length)
+    return false;
+  const lines = summary.slice(period.length + 1).split('\n');
+  // The original deterministic formatter wrote one exact row in source order.
+  if (exactOrderedLines(lines, choices)) return true;
+  // Later drafts grouped source-only rows after observed rows. Require the
+  // entire known tail AND an exact complete match of all individual rows.
+  const observed = choices.filter(choice => !choice.displayGroup);
+  const grouped = choices.filter(choice => choice.displayGroup);
+  if (
+    !grouped.length ||
+    !exactOrderedLines(lines.slice(0, observed.length), observed)
+  )
+    return false;
+  const selected = Object.fromEntries(
+    grouped.map(choice => [choice.key, Object.keys(choice.texts)[0]]),
+  );
+  const used = lines.slice(0, observed.length).join('\n').length;
+  const tail = renderStatisticChoices(
+    selected,
+    grouped,
+    maxSummaryCharacters - period.length - 1 - used - (observed.length ? 1 : 0),
+  );
+  return Boolean(tail) && lines.slice(observed.length).join('\n') === tail;
+}
+
 function exactLegacyMedicationBlock(summary: string, content: string): boolean {
   const prefix = 'health_context: ';
   if (!content.startsWith(prefix)) return false;
   try {
     const source: unknown = JSON.parse(content.slice(prefix.length));
     if (!factObject(source) || source.topic !== 'medications') return false;
-    const choices = computedTopicChoices(source);
-    const period = statisticSourcePeriod(source);
-    if (!period || !summary.startsWith(period + '\n') || !choices.length)
-      return false;
-    const body = summary.slice(period.length + 1);
-    const lines = body.split('\n');
-    // The original deterministic formatter wrote one exact row in source order.
-    if (exactOrderedLines(lines, choices)) return true;
-    // Later drafts grouped source-only rows after observed rows. Require the
-    // entire known tail AND an exact complete match of all individual rows.
-    const observed = choices.filter(choice => !choice.displayGroup);
-    const grouped = choices.filter(choice => choice.displayGroup);
-    if (
-      !grouped.length ||
-      !exactOrderedLines(lines.slice(0, observed.length), observed)
-    )
-      return false;
-    const selected = Object.fromEntries(
-      grouped.map(choice => [choice.key, Object.keys(choice.texts)[0]]),
+    // Match a complete formatter version. Never rewrite stored or user-authored prose.
+    return (
+      exactMedicationPresentation(summary, source, false) ||
+      exactMedicationPresentation(summary, source, true)
     );
-    const used = lines.slice(0, observed.length).join('\n').length;
-    const tail = renderStatisticChoices(
-      selected,
-      grouped,
-      maxSummaryCharacters -
-        period.length -
-        1 -
-        used -
-        (observed.length ? 1 : 0),
-    );
-    return Boolean(tail) && lines.slice(observed.length).join('\n') === tail;
   } catch {
     return false;
   }

@@ -23,14 +23,14 @@ function documentCitationParts(
 }
 
 /**
- * Names a fresh imported-document citation as `title · exam date · page`.
+ * Names a fresh imported-document citation as `title exam date page`.
  * Any other evidence, and saved citations (whose content is not kept), return
  * undefined so callers keep their existing generic copy.
  */
 export function documentCitationLabel(
   reference: NextVisitEvidenceReference,
 ): string | undefined {
-  return documentCitationParts(reference)?.join(' · ');
+  return documentCitationParts(reference)?.join(' ');
 }
 
 /** A document citation's parts, with its position added only when another
@@ -42,7 +42,7 @@ function distinctDocumentParts(
   const reference = citations[citationIndex];
   const parts = reference && documentCitationParts(reference);
   if (!parts) return;
-  const label = parts.join(' · ');
+  const label = parts.join(' ');
   const repeated = citations.some(
     (other, index) =>
       index !== citationIndex && documentCitationLabel(other) === label,
@@ -67,7 +67,7 @@ export function citationButtonLabel(
   citationIndex: number,
 ): string {
   return (
-    distinctDocumentParts(citations, citationIndex)?.join(' · ') ??
+    distinctDocumentParts(citations, citationIndex)?.join(' ') ??
     (citations.length === 1
       ? t('visitCard.singleSource')
       : `${copy.evidence.open} ${citationIndex + 1}`)

@@ -168,7 +168,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                 if mode == "period" {
                     // Sections are horizontal tabs. Select the actual tab before checking its rendered facts.
                     let tabs = try XCTUnwrap(node(app, "ai-feature-source-detail").scrollViews.allElementsBoundByIndex.first { $0.frame.height > 0 && $0.frame.height < 100 })
-                    let weight = app.otherElements["체중 · 측정 출처 2 3"].firstMatch
+                    let weight = app.otherElements["체중 측정 출처 2 3"].firstMatch
                     for _ in 0 ..< 4 {
                         if weight.exists, tabs.frame.contains(weight.frame), weight.isHittable {
                             break

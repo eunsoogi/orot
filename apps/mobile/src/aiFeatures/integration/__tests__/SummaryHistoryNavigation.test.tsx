@@ -152,7 +152,7 @@ test('keeps history in a measured region and restores saved content and provenan
     /Synthetic/u,
   );
   expect(
-    screen.getByLabelText('원문 근거 열기 · 건강 기록 · 2035-01-01'),
+    screen.getByLabelText('원문 근거 열기 건강 기록 2035-01-01'),
   ).toBeTruthy();
   expect(screen.getByTestId('summary-history-screen')).toBeTruthy();
   expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
