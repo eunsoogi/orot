@@ -65,7 +65,7 @@ test.each(['registration', 'manual'] as const)(
         },
       }));
       const ports = createDietMenuAnalysisPorts({
-        resolveSelected: async () => ({ status: 'unselected' }),
+        resolveSelected: async () => ({ status: 'unavailable' }),
         setting: f.setting,
         consent: f.consent,
         store: f.store,
