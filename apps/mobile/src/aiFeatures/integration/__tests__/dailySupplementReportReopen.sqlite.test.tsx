@@ -8,7 +8,6 @@ import { createDailyReportFeature } from '../dailyReportFeature';
 import { DailyReportSourceLinks } from '../DailyReportSourceLinks';
 import { calendarCitationData } from '../../../storage/testSupport/savedCalendarCitations';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { isCurrentLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 
 jest.mock('../../../storage/nativeProtectedData', () => ({
   ...jest.requireActual('../../../storage/nativeProtectedData'),
@@ -28,7 +27,11 @@ test('reopens the exact claimed Daily supplemental source from the real revision
   const f = await openPhotoAnalysis();
   const signal = new AbortController().signal;
   try {
-    const { candidate } = await dailyReportRecoveryFixture(f.archive);
+    // The photo fixture owns this guarded database and installs its native test port.
+    const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
+      require('../../../storage/secureDatabase') as typeof import('../../../storage/secureDatabase');
+    const database = await openLocalAgentMemoryDatabase();
+    const { candidate } = await dailyReportRecoveryFixture(database);
     const submittedAt = '2035-01-01T03:00:00.000Z';
     await f.add('3', [firstJPEG, secondJPEG], 2, submittedAt);
     const photo = {
@@ -57,7 +60,7 @@ test('reopens the exact claimed Daily supplemental source from the real revision
         },
       ],
     };
-    const save = await createDailyReportStorage(f.archive).save(
+    const save = await createDailyReportStorage(database).save(
       {
         ...candidate,
         context,
@@ -68,7 +71,9 @@ test('reopens the exact claimed Daily supplemental source from the real revision
     expect(save.status).toBe('saved');
     const authorize = jest.fn(async () => 'authorized' as const);
     const feature = createDailyReportFeature({ authorize }, {});
-    const data = calendarCitationData(f.archive);
+    const data = Object.assign(calendarCitationData(database), {
+      isCurrentDatabase: () => isCurrentLocalAgentMemoryDatabase(database),
+    });
     const routing = createDailyReportSourceRouting({
       data: async () => data,
       report: feature,

@@ -175,6 +175,7 @@ test('a supplemental-only prose claim does not reveal a source launcher or alert
     status: 'current' as const,
     sources: [],
     presentation: { statistics: [], directSources: [], otherSources: [] },
+    presentationOwnerCurrent: undefined,
   }));
   const view = await render(
     <DailyReportSourceLinks

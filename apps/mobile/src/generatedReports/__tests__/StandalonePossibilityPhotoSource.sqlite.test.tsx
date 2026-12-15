@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { HealthObservation } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { bindPossibilityPhotoDisplay } from '../../aiFeatures/integration/ownedPossibilityPhotoDisplay';
+import {
+  bindPossibilityPhotoDisplay,
+  possibilityPhotoDisplay,
+} from '../../aiFeatures/integration/ownedPossibilityPhotoDisplay';
 import { ConversationPhotosUsed } from '../../diseaseHypotheses/ConversationPhotosUsed';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -88,7 +91,12 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
       },
     },
   };
-  const current = () => owned;
+  const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
+    require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+  const database = await openLocalAgentMemoryDatabase();
+  const current = () => owned && isCurrentLocalAgentMemoryDatabase(database);
+  expect(isCurrentLocalAgentMemoryDatabase(f.archive)).toBe(false);
+  expect(current()).toBe(true);
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     isForeground: () => true,
     confirmAvailable: async () => true,
@@ -97,11 +105,11 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
   });
   try {
     await f.add('2', [firstJPEG, secondJPEG], 2, date);
-    await createRecordRepository(f.archive).put(
+    await createRecordRepository(database).put(
       'health_observation',
       observation,
     );
-    const store = createSymptomSummaryStorage(f.archive);
+    const store = createSymptomSummaryStorage(database);
     await store.append(original);
     const stored = await store.read(original.id);
     if (!stored) throw new Error('Missing persisted standalone original');
@@ -119,14 +127,20 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
       store,
       current,
     );
+    // Reuse the catalog's actual guarded handle, not the fixture's raw SQL writer.
+    const raw = await readSavedPossibilityDisplay(f.archive, original.id);
+    if (!raw || !('analysis' in raw)) throw new Error('Missing raw stored row');
+    expect(possibilityPhotoDisplay(raw.analysis)).toBeUndefined();
     const reopened = await readSavedPossibilityDisplay(
-      f.archive,
+      database,
       original.id,
       current,
     );
     if (!reopened || !('analysis' in reopened))
       throw new Error('Missing cold standalone original');
     const cold = reopened.analysis;
+    expect(possibilityPhotoDisplay(active)).toBeDefined();
+    expect(possibilityPhotoDisplay(cold)).toBeDefined();
 
     const button = 'disease-conversation-photo-open-0';
     const photo = 'ai-feature-source-conversation-photo';
@@ -160,7 +174,7 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
     const legacy = { ...original.analysis, possibilityPhotoSources: undefined };
     await store.append({ ...original, id: 'legacy', analysis: legacy });
     const legacyDisplay = await readSavedPossibilityDisplay(
-      f.archive,
+      database,
       'legacy',
       current,
     );
