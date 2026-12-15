@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localStorage';
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
   rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
@@ -26,9 +27,6 @@ jest.mock('../../polyfills', () => ({}));
 jest.mock('../../execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (text: string) =>
     require('node:crypto').createHash('sha256').update(text).digest('hex'),
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
 }));
 jest.mock('../../localCheckpointSaver', () => ({
   openLocalWorkflowCheckpointSaver: jest.fn(),

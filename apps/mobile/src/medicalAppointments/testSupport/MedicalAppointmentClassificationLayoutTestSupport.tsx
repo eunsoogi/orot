@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import {
@@ -22,14 +23,6 @@ export const windowBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 const candidate = result([event('synthetic-event', '정기 진료', '2035-06-02')])
   .candidates[0]!;
@@ -58,15 +51,13 @@ const viewProps = {
 beforeEach(() => {
   windowBounds.clear();
   // AdaptiveColumns depends on native host bounds; tests provide deterministic values here.
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      const bounds = windowBounds.get(this.props.testID ?? '');
-      if (bounds) callback(bounds.x, 0, bounds.width, 800);
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    const bounds = windowBounds.get(this.props.testID ?? '');
+    if (bounds) callback(bounds.x, 0, bounds.width, 800);
+  });
 });
 
 afterEach(() => {

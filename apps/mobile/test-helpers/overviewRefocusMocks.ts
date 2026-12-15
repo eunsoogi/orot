@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import type { fixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
@@ -30,10 +31,6 @@ jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 export function setOverviewRefocusReader(reader: typeof mockReader) {
   mockReader = reader;

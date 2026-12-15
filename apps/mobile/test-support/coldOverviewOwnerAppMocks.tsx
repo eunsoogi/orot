@@ -1,3 +1,4 @@
+import './mocks/safeArea';
 import type { SqlDatabase } from '@orot/storage';
 import type { fixture as realOverviewFixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 
@@ -54,10 +55,6 @@ jest.mock('../src/routes/overview/useOverviewDailyReportArtifact', () => ({
     );
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({
     status: 'skipped',

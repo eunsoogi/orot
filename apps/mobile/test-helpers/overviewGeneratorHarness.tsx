@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -38,10 +39,6 @@ jest.mock('../src/aiFeatures/integration/featureServices', () => {
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 export function futureOverviewVisit(
   id: string,
