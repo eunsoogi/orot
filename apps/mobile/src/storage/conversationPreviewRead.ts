@@ -1,14 +1,76 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { conversationPreviewSchemaSnapshot } from './conversationPreviewSchema';
 import type { Lease, Template } from './conversationPreviewStorage';
 import { eligibleConversationPreviewSources } from './conversationPreviewSources';
 
-/** Restore only a source-checked, interrupted preview. */
+/** Remove an invalid or stale preview row for one conversation request. */
+export async function deleteConversationPreview(
+  tx: SqlExecutor,
+  requestId: string,
+) {
+  await tx.execute(
+    'DELETE FROM conversation_request_previews WHERE request_id = ?',
+    [requestId],
+  );
+}
+
+type PreviewInput = {
+  readonly createdAt: unknown;
+  readonly question: unknown;
+  readonly template: Template;
+  readonly body: string;
+};
+
+function decodePreview(lease: Lease, preview: PreviewInput) {
+  const decoded = decodeConversationArtifact(
+    JSON.stringify({
+      id: lease.requestId,
+      sessionId: lease.sessionId,
+      createdAt: preview.createdAt,
+      question: preview.question,
+      status: 'partial',
+      answer: preview.body,
+      ...preview.template,
+      citations: [],
+    }),
+  );
+  return decoded && eligibleConversationPreviewSources(decoded.sources)
+    ? decoded
+    : undefined;
+}
+
+/** Write boundary: validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
+export async function verifyConversationPreviewBody(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  lease: Lease,
+  preview: PreviewInput,
+): Promise<boolean> {
+  const decoded = decodePreview(lease, preview);
+  if (!decoded) {
+    await deleteConversationPreview(tx, lease.requestId);
+    return false;
+  }
+  try {
+    await assertConversationArtifactCurrent(tx, database, decoded, true);
+  } catch {
+    await deleteConversationPreview(tx, lease.requestId);
+    return false;
+  }
+  return true;
+}
+
+/** Restore an interrupted preview as it was written (#3144). The preview was
+ * validated when it was written, and any write to a source or deletion-marker
+ * table removes every stored preview in the same transaction
+ * (`setupConversationPreviewSchema`). Showing it again reads only the preview,
+ * its request and session rows: no source, evidence or period table. */
 export function createConversationPreviewReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent: () => boolean = () => true,
 ) {
   return {
     /** Recovered prose remains an incomplete preview and is never a validated answer. */
@@ -30,53 +92,31 @@ export function createConversationPreviewReader(
           typeof row.body !== 'string' ||
           !row.body
         ) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
         let template: Template;
         try {
           template = JSON.parse(row.template_json) as Template;
         } catch {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
-        const decoded = decodeConversationArtifact(
-          JSON.stringify({
-            id: lease.requestId,
-            sessionId: lease.sessionId,
+        if (
+          !decodePreview(lease, {
             createdAt: row.created_at,
             question: row.question,
-            status: 'partial',
-            answer: row.body,
-            ...template,
-            citations: [],
-          }),
-        );
-        if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
-          return;
-        }
-        try {
-          await assertConversationArtifactCurrent(tx, database, decoded, true);
-        } catch {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+            template,
+            body: row.body,
+          })
+        ) {
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
         body = row.body;
       });
-      return body;
+      // A database owner retired after the read never receives its preview.
+      return isCurrent() ? body : null;
     },
   };
 }

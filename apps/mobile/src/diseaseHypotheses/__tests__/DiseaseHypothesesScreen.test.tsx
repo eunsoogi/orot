@@ -230,11 +230,11 @@ test('restored summaries keep clinical brackets and exact source actions without
   ).toBeTruthy();
   expect(screen.getByText('일반 문헌의 설명이에요.')).toBeTruthy();
   expect(screen.getByText('• 기록 구간을 확인해요.')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 · 건강 기록'));
+  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledWith(reference);
   expect(
     screen.getByLabelText(
-      '원문 근거 열기 · Europe PMC 문헌 · Europe PMC · 공개 의학 문헌',
+      '원문 근거 열기 Europe PMC 문헌 Europe PMC 공개 의학 문헌',
     ),
   ).toBeTruthy();
   expect(restored.hypotheses[0].summary).toContain('[e20, e18, e19]');

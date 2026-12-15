@@ -34,6 +34,15 @@ function installSyntheticAppleTranscriptPages(
     }) =>
       attempts.get(operation) === protection &&
       currentProtection() === protection,
+    isProtectionCurrent: ({
+      operation,
+      protection,
+    }: {
+      operation: string;
+      protection: string;
+    }) =>
+      attempts.get(operation) === protection &&
+      currentProtection() === protection,
     async readPage(receipt: { operation: string }, index: number) {
       if (!attempts.has(receipt.operation)) return null;
       return {

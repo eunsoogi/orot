@@ -58,7 +58,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll",
                                                       requireHittable: false))
         XCTAssertNotNil(schedule.label.range(of: #"\d{4}년 \d{1,2}월 \d{1,2}일.*10:15.*11:15"#, options: .regularExpression), schedule.label)
-        let removedBanner = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d{4}년 .* · 현지 시간 .+$"#))
+        let removedBanner = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d{4}년 .* 현지 시간 .+$"#))
         XCTAssertEqual(removedBanner.count, 0)
         XCTAssertFalse(UITestConditions.element(app, "overview-quick-actions").exists, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists, app.debugDescription)

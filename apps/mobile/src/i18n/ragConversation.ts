@@ -103,7 +103,7 @@ export const ragConversationKo = {
   'ragConversation.availability.category.manualHistory':
     '수기로 작성한 건강 이력',
   'ragConversation.speakerUser': '나',
-  'ragConversation.source': '원문 근거 열기 · {sourceId}',
+  'ragConversation.source': '원문 근거 열기 {sourceId}',
   'ragConversation.tool.status.started': '진행 중',
   'ragConversation.tool.status.completed': '완료',
   'ragConversation.tool.status.failed': '실패',
@@ -119,7 +119,7 @@ export const ragConversationKo = {
   'ragConversation.tool.sourcesUnavailable': '연결된 출처가 없어요.',
   'ragConversation.tool.openSource': '원문 출처 확인',
   'ragConversation.tool.verifyingSource': '출처를 확인하고 있어요.',
-  'ragConversation.tool.openWebSource': '웹 출처 열기 · {title}',
+  'ragConversation.tool.openWebSource': '웹 출처 열기 {title}',
   'ragConversation.tool.sourceUnavailable':
     '저장된 출처를 다시 확인할 수 없어 열지 않았어요.',
   'ragConversation.tool.sourceKind.personalRecord': '개인 기록',
@@ -148,7 +148,7 @@ export const ragConversationKo = {
   'ragConversation.history.deleted': '대화를 삭제했어요.',
   'ragConversation.history.undoDelete': '실행 취소',
   'ragConversation.history.confirmDelete': '영구 삭제',
-  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 · {time}',
+  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 {time}',
   'ragConversation.history.confirmDeleteMessage':
     '{target}\n\n이 대화와 앱에서 이 대화에만 보관된 첨부 파일을 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
   'ragConversation.history.confirmDeleteLocalMessage':
@@ -193,17 +193,17 @@ export const ragConversationKo = {
   'ragConversation.conversation.passageSourceLabel':
     '{number}번째 문단의 기록 출처 열기',
   'ragConversation.conversation.linkEvidenceSource':
-    '원문 근거 열기 · {title}{provenance}{date}',
+    '원문 근거 열기 {title}{provenance}{date}',
   'ragConversation.conversation.moreEvidence': '근거 {count}개 더 보기',
   'ragConversation.conversation.healthSummary.title': '건강 기록 요약',
   'ragConversation.conversation.healthSummary.dateRange':
-    '{from} 이상 · {to} 미만 ({timeZone})',
+    '{from} 이상 {to} 미만 ({timeZone})',
   'ragConversation.conversation.healthSummary.prescriptionReview':
     '이 요약의 처방 여부 표현은 다시 확인이 필요해요. 약의 일정 등록만으로 처방 여부를 알 수는 없어요.',
   'ragConversation.conversation.healthSummary.sleepCountReview':
     '이 요약의 수면 횟수 표현은 다시 확인이 필요해요. 수면 단계 값은 횟수가 아니에요.',
   'ragConversation.conversation.healthSummary.sleepDurationReview':
-    '이 요약의 수면 구간 길이는 원문과 맞지 않을 수 있어요. 원문의 시작·종료 시각을 확인해 주세요.',
+    '이 요약의 수면 구간 길이는 원문과 맞지 않을 수 있어요. 원문의 시작과 종료 시각을 확인해 주세요.',
   'ragConversation.conversation.healthSummary.stepCountReview':
     '이 요약의 걸음 수 단위는 다시 확인이 필요해요. 걸음 수를 횟수로 읽지 않도록 원문을 확인해 주세요.',
   'ragConversation.conversation.healthSummary.sourceChanged':

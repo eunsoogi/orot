@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../conversationTools/conversationToolDeclarations';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import type { LocalConversationMemoryScope } from '../storage/ordinaryConversationMemoryEnrollment';
 import {
@@ -34,7 +35,7 @@ export function createOrdinaryMemorySidecar(input: {
   stage(witness: Authored, signal: AbortSignal): Promise<boolean>;
 }): LocalActionTool {
   return {
-    id: 'save-ordinary-conversation-memory',
+    id: conversationToolIds.ordinaryMemory,
     version: '1',
     completion: 'host_sidecar',
     description:

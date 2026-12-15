@@ -1,16 +1,11 @@
 {
+  "extends": "../../tsconfig.package.base.json",
   "compilerOptions": {
     "paths": {
       "@orot/domain": ["../domain/src/index.ts"],
       "@orot/model-runtime": ["../model-runtime/src/index.ts"]
     },
-    "forceConsistentCasingInFileNames": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022"
+    "tsBuildInfoFile": "../../.cache/tsbuildinfo/provider-openai.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "__tests__"]

@@ -107,6 +107,12 @@ test.each([
   ],
   ['settings-memory', 'settings-open-memory', 'settings-memory-title', false],
   [
+    'settings-ai-tools',
+    'settings-open-ai-tools',
+    'settings-ai-tools-title',
+    false,
+  ],
+  [
     'settings-notifications',
     'settings-open-notifications',
     'settings-notifications-title',

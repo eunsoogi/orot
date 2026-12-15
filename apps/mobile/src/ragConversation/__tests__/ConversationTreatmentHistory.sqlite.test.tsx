@@ -128,7 +128,7 @@ test('a saved treatment task is selected from restored history and reopened afte
       { nativeEvent: { id: row.id } },
     );
     await fireEvent.press(
-      await screen.findByRole('button', { name: /^저장한 치료 설명 ·/ }),
+      await screen.findByRole('button', { name: /^저장한 치료 설명:/ }),
     );
     expect(screen.queryByText(t('treatmentSafety.generalOptions'))).toBeNull();
     await fireEvent.press(

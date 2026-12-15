@@ -89,7 +89,7 @@ test.each([
     expect(summary.props.accessibilityLabel).not.toContain('Asia/Seoul');
     expect(screen.getByText(formattedValue)).toBeTruthy();
     expect(screen.queryByText('최근 날짜별 기록')).toBeNull();
-    expect(screen.queryByText(`일별 집계 · ${unit}`)).toBeNull();
+    expect(screen.queryByText(`일별 집계 ${unit}`)).toBeNull();
     expect(
       screen.queryByTestId(`overview-metric-chart-${metric}-details`),
     ).toBeNull();

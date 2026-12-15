@@ -1,0 +1,119 @@
+import {
+  conversationToolDeclarations,
+  conversationToolGroups,
+  type ConversationToolDeclarations,
+  type ConversationToolGroup,
+} from '../../conversationTools/conversationToolDeclarations';
+import { liveToolPolicyFrom } from '../../voiceConversation/liveConversationToolPolicy';
+import { liveCommonCatalog } from '../../voiceConversation/liveConversationReadCatalog';
+import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
+
+/** Purpose groups shown in Settings, in display order. */
+export const conversationToolCatalogGroups = conversationToolGroups;
+export type ConversationToolCatalogGroup = ConversationToolGroup;
+
+/** Whether a route can call a tool. These are registration facts, not a
+ * permission check: consent, scope and confirmation still apply per request. */
+export type ConversationToolRouteState =
+  | 'available'
+  | 'with-search-consent'
+  /** Not registered on Live; it needs the typed composer or a text model. */
+  | 'text-only'
+  /** Not registered on Live until a finalized Live request owner exists. */
+  | 'pending';
+
+type Declared = typeof conversationToolDeclarations;
+
+export interface ConversationToolCatalogEntry<
+  D extends ConversationToolDeclarations = Declared,
+> {
+  /** Canonical ID for keys and tests only; the screen never renders it. */
+  readonly id: D[keyof D]['id'];
+  /** Names only localized copy; the declaration key. */
+  readonly copyKey: keyof D & string;
+  readonly kind: 'read' | 'action';
+  readonly text: ConversationToolRouteState;
+  readonly live: ConversationToolRouteState;
+}
+
+export interface ConversationToolCatalog<
+  D extends ConversationToolDeclarations = Declared,
+> {
+  readonly groups: readonly {
+    readonly group: ConversationToolCatalogGroup;
+    readonly tools: readonly ConversationToolCatalogEntry<D>[];
+  }[];
+  /** Tools that Live does not register, counted from the rows above. */
+  readonly liveUnavailable: number;
+  /** The subset of `liveUnavailable` whose Live owner is still being built;
+   * only these may be described as coming to Live. */
+  readonly livePending: number;
+}
+
+/** Projects a declaration set onto the Settings rows. Row order inside a
+ * group is the declaration order; empty groups are left out. */
+export function projectConversationToolCatalog<
+  D extends ConversationToolDeclarations,
+>(
+  declarations: D,
+  liveRegistered: readonly string[],
+): ConversationToolCatalog<D> {
+  const live = new Set(liveRegistered);
+  const searchGated = new Set<string>(
+    liveToolPolicyFrom(declarations).searchGated,
+  );
+  const entries = Object.entries(declarations).map(([copyKey, tool]) => {
+    const gated = searchGated.has(tool.id);
+    const liveState: ConversationToolRouteState = !live.has(tool.id)
+      ? tool.live === 'write-action-pending'
+        ? 'pending'
+        : 'text-only'
+      : gated
+        ? 'with-search-consent'
+        : 'available';
+    return {
+      group: tool.group,
+      entry: {
+        id: tool.id,
+        copyKey,
+        kind: tool.kind,
+        // Text Conversation asks the same Conversation-tab consent first.
+        text: gated ? 'with-search-consent' : 'available',
+        live: liveState,
+      } as ConversationToolCatalogEntry<D>,
+    };
+  });
+  return {
+    groups: conversationToolCatalogGroups
+      .map(group => ({
+        group,
+        tools: entries
+          .filter(item => item.group === group)
+          .map(item => item.entry),
+      }))
+      .filter(item => item.tools.length > 0),
+    liveUnavailable: entries.filter(
+      ({ entry }) => entry.live === 'pending' || entry.live === 'text-only',
+    ).length,
+    livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
+  };
+}
+
+/**
+ * The read-only Settings catalog, projected from `conversationToolDeclarations`
+ * (#3895), whose tests pin it to the text tool builders and to the Live
+ * registration. Live availability is read from the widest catalog the app can
+ * register (`widestLiveCommonPolicy`), so a tool the Live manifest does not
+ * carry is never shown as available there, whatever its declaration says.
+ * Internal IDs, schemas and provider details stay out of the result.
+ */
+export function conversationToolCatalog(
+  liveRegistered: readonly string[] = liveCommonCatalog(
+    widestLiveCommonPolicy,
+  ).manifest.tools.map(tool => tool.name),
+): ConversationToolCatalog {
+  return projectConversationToolCatalog(
+    conversationToolDeclarations,
+    liveRegistered,
+  );
+}

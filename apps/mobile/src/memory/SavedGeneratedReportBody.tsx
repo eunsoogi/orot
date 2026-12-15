@@ -42,6 +42,19 @@ export function SavedGeneratedReportBody({
   reportKind?: SavedGeneratedReportKind;
   result: SavedGeneratedReportProjection;
 }) {
+  const origin = (grouped: boolean) => (
+    <AppText
+      style={[styles.origin, !grouped && styles.separateOrigin]}
+      testID="saved-generated-report-origin"
+    >
+      {t('savedMemory.generatedReportOrigin')}
+    </AppText>
+  );
+  const healthSummary =
+    !!result &&
+    typeof result !== 'string' &&
+    !('bookmarkedVisitQuestions' in result) &&
+    !('paragraphs' in result);
   return (
     <View
       style={reportReadingLayout.sections}
@@ -89,12 +102,11 @@ export function SavedGeneratedReportBody({
             showCitations={false}
             onOpenSource={() => {}}
             onLinkError={() => {}}
+            readerFooter={origin(true)}
           />
         </>
       )}
-      <AppText style={styles.origin} testID="saved-generated-report-origin">
-        {t('savedMemory.generatedReportOrigin')}
-      </AppText>
+      {healthSummary ? null : origin(false)}
     </View>
   );
 }
@@ -106,10 +118,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: appColors.text,
   },
-  origin: {
+  separateOrigin: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: appColors.border,
     paddingTop: appSpacing.md,
+  },
+  origin: {
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.callout,
     color: appColors.secondary,

@@ -75,12 +75,12 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
     return appleFoundationModelsFailure("GENERATION_FAILED", value.localizedDescription, nil)
 }
 
-#if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
-    /// Share one closed failure without retaining SDK debug data or token counts.
-    private func appleContextLimitFailure() -> NSError {
-        appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
-    }
+/// Share one closed failure without retaining SDK debug data or token counts.
+func appleContextLimitFailure() -> NSError {
+    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
+}
 
+#if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
     /// Preflight is not durable: local assets can disappear during generation.
     /// Do not guess whether this was a download, disablement or storage condition.
     private func appleModelAssetsUnavailable() -> NSError {

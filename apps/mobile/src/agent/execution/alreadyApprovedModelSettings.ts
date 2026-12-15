@@ -2,6 +2,10 @@ import {
   canDiscloseDirectPhoto,
   directPhotoPermission,
 } from './directPhotoConsentScope';
+import {
+  canDiscloseSelectedFile,
+  selectedFilePermission,
+} from './selectedFileConsentScope';
 import { t } from '../../i18n';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsConsentDomain } from '../../storage/settingsConsentStorage';
@@ -52,11 +56,20 @@ export async function alreadyApprovedModelSettings(input: {
   option: ProviderSelectionOption;
   search?: SettingsSearchChoices;
   photoDisclosed?: boolean;
+  selectedFileDisclosed?: boolean;
   signal: AbortSignal;
   isCurrent: () => boolean;
 }): Promise<boolean> {
-  const { services, slot, option, search, photoDisclosed, signal, isCurrent } =
-    input;
+  const {
+    services,
+    slot,
+    option,
+    search,
+    photoDisclosed,
+    selectedFileDisclosed,
+    signal,
+    isCurrent,
+  } = input;
   if (
     !services.resolveTarget ||
     signal.aborted ||
@@ -78,6 +91,10 @@ export async function alreadyApprovedModelSettings(input: {
   const photoCapable =
     slot === 'conversation' && canDiscloseDirectPhoto(option);
   const requiresPhoto = photoCapable && photoDisclosed === true;
+  const selectedFileCapable =
+    slot === 'conversation' && canDiscloseSelectedFile(option);
+  const requiresSelectedFile =
+    selectedFileCapable && selectedFileDisclosed === true;
   const domains: ReadonlyArray<
     readonly [
       SettingsConsentDomain,
@@ -100,6 +117,7 @@ export async function alreadyApprovedModelSettings(input: {
               slot,
               selected.providerId,
               requiresPhoto,
+              requiresSelectedFile,
             ),
           ] as const,
         ]
@@ -177,13 +195,31 @@ export async function alreadyApprovedModelSettings(input: {
             isCatalogDomainPermission(slot, domain, permission, providerId),
           ) ||
           (!exactSet(row.permissions, expected) &&
-            // Same-owner quick reopen may reuse an existing photo grant from Settings.
-            // It never creates or refreshes that permission.
+            // Same-owner quick reopen may reuse an existing photo or file grant
+            // when the caller did not explicitly revoke that scope.
             !(
               domain === 'model' &&
-              photoCapable &&
-              !requiresPhoto &&
-              exactSet(row.permissions, [...expected, directPhotoPermission])
+              ((photoCapable &&
+                !requiresPhoto &&
+                exactSet(row.permissions, [
+                  ...expected,
+                  directPhotoPermission,
+                ])) ||
+                (selectedFileCapable &&
+                  selectedFileDisclosed === undefined &&
+                  exactSet(row.permissions, [
+                    ...expected,
+                    selectedFilePermission,
+                  ])) ||
+                (photoCapable &&
+                  !requiresPhoto &&
+                  selectedFileCapable &&
+                  selectedFileDisclosed === undefined &&
+                  exactSet(row.permissions, [
+                    ...expected,
+                    directPhotoPermission,
+                    selectedFilePermission,
+                  ])))
             ))
         )
           return false;

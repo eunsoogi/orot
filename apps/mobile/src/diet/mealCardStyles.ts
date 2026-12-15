@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
+import { appFontSizes, appTypography } from '../layout/appTypography';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 
 export const dietMealCardMaximumWidth = 440;
@@ -76,21 +76,14 @@ export const mealCardStyles = StyleSheet.create({
     fontSize: appFontSizes.headline,
     fontWeight: '700',
   },
-  party: {
-    backgroundColor: appColors.primarySoft,
-    borderRadius: appRadii.full,
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.micro,
-    maxWidth: '100%',
-  },
-  partyText: {
-    color: appColors.primaryText,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-  },
+  partyChip: { backgroundColor: appColors.primarySoft },
+  partyChipText: { color: appColors.primaryText },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
   chip: {
+    alignItems: 'center',
+    flexDirection: 'row',
     flexShrink: 1,
+    gap: appSpacing.xs,
     minWidth: 0,
     backgroundColor: appColors.background,
     borderRadius: appRadii.full,
@@ -98,10 +91,9 @@ export const mealCardStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.compact,
     paddingVertical: appSpacing.xs,
   },
-  aiChip: { alignItems: 'center', flexDirection: 'row', paddingLeft: 0 },
   chipText: {
     flexShrink: 1,
     color: appColors.text,
-    fontSize: appFontSizes.subhead,
+    ...appTypography.subhead,
   },
 });

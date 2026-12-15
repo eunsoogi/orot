@@ -66,7 +66,7 @@ test('duration bars retain gaps but only measured marks are available to touch o
   ).toBeNull();
   await pick('2026-01-01');
   expect(
-    screen.getByText('2026-01-01 · 운동 기록 · 35분', {
+    screen.getByText('2026-01-01, 운동 기록, 35분', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();

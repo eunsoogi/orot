@@ -16,6 +16,7 @@ import {
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
 import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
+import * as pages from '../__fixtures__/remotePageAssertions';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),
@@ -39,7 +40,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-describe.each(['pcc', 'plan'] as const)('%s', lane => {
+describe.each(['pcc', 'plan', 'api-0', 'api-1'] as const)('%s', lane => {
   test.each([
     'save',
     'far',
@@ -215,6 +216,8 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
           expect(screen.queryByTestId('encounter-save')).toBeNull();
         }
         expect(await fixture.rows()).toHaveLength(shouldSave ? 1 : 0);
+        if (shouldSave)
+          await pages.expectSavedFinalEvidence(fixtureRun, evidenceBefore);
         if (mode === 'late-owner') {
           expect(receiptWasTentative).toBe(true);
           expect(await repository.list('evidence_span')).toEqual(
@@ -232,6 +235,8 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
         }
         if (lane === 'plan')
           assertPlanPages(fixtureRun, mode === 'denied' ? [8] : widths);
+        else if (mode !== 'denied')
+          pages.assertOrderedPages(fixtureRun, widths);
         expect(calls()).toBe(mode === 'denied' ? 1 : widths.length);
         expect(authorize).toHaveBeenCalledTimes(widths.length);
       } finally {

@@ -9,10 +9,10 @@ import Foundation
 /// device backup, like recordings, so a restored device keeps the user's meal history; the
 /// stamped copy is excluded because it is always rebuilt from the display copy. Every file
 /// still requires `FileProtectionType.complete`, verified by reading the attribute back.
-/// Deletion is two-phase (stage, then commit or restore) so the app can offer undo, and
-/// `reconcile` removes files left without a database row after an interrupted save. All
-/// variants follow every phase, and only the files of the given identifier are ever
-/// touched. Paths and file names are never logged.
+/// Directory, protection and the two-phase deletion (stage, then commit or restore, plus
+/// `reconcile` after an interrupted save) come from the shared `ProtectedFileDirectory` and
+/// `StagedProtectedFiles`. All variants follow every phase, and only the files of the given
+/// identifier are ever touched. Paths and file names are never logged.
 struct MealPhotoFileStore {
     enum Variant: CaseIterable {
         case display
@@ -34,16 +34,29 @@ struct MealPhotoFileStore {
         var isExcludedFromBackup: Bool {
             self == .stamped || self == .legacyStamp
         }
+
+        var file: ProtectedFileVariant {
+            ProtectedFileVariant(suffix: suffix, excludedFromBackup: isExcludedFromBackup, derived: isExcludedFromBackup)
+        }
     }
 
-    static let pendingPrefix = ".pending-delete-"
-    static let recoveryPrefix = ".recovery-"
+    static let pendingPrefix = ProtectedFileNames.pendingPrefix
+    static let recoveryPrefix = ProtectedFileNames.recoveryPrefix
     let fileManager: FileManager
-    private let rootOverride: URL?
+    private let files: StagedProtectedFiles<MealPhotoFileStoreFailure>
 
     init(fileManager: FileManager = .default, rootDirectory: URL? = nil) {
         self.fileManager = fileManager
-        rootOverride = rootDirectory
+        files = StagedProtectedFiles(
+            storage: ProtectedFileDirectory(
+                fileManager: fileManager,
+                name: "MealPhotos",
+                excludedFromBackup: false,
+                logLabel: "meal-photo-protection",
+                rootOverride: rootDirectory,
+            ),
+            variants: Variant.allCases.map(\.file),
+        )
     }
 
     /// Writes the display copy and thumbnail or neither; the stamped copy comes later. An existing identifier is never overwritten,
@@ -71,97 +84,31 @@ struct MealPhotoFileStore {
 
     /// Hides all variants behind the pending prefix while a deletion can still be undone.
     func stage(_ identifier: String) throws {
-        let id = try normalizedIdentifier(identifier)
-        var moved: [(pending: URL, original: URL)] = []
-        do {
-            for variant in Variant.allCases {
-                let original = try fileURL(id, variant)
-                guard fileManager.fileExists(atPath: original.path) else { continue }
-                let pending = try pendingURL(id, variant)
-                guard !fileManager.fileExists(atPath: pending.path) else {
-                    throw MealPhotoFileStoreFailure.cleanupFailed
-                }
-                try fileManager.moveItem(at: original, to: pending)
-                moved.append((pending, original))
-                try protect(pending, excludedFromBackup: variant.isExcludedFromBackup)
-            }
-        } catch {
-            for item in moved.reversed() {
-                try? fileManager.moveItem(at: item.pending, to: item.original)
-                try? protect(item.original, excludedFromBackup: Variant.allCases.contains { $0.isExcludedFromBackup && item.original.lastPathComponent.hasSuffix($0.suffix) })
-            }
-            throw error is MealPhotoFileStoreFailure ? error : MealPhotoFileStoreFailure.cleanupFailed
-        }
+        try files.stage(identifier)
     }
 
     /// Undo: returns staged variants to their permanent names without replacing any file.
     /// A staged stamped copy that meets a newer one is dropped, since both derive from the display copy.
     func restore(_ identifier: String) throws {
-        let id = try normalizedIdentifier(identifier)
-        for variant in Variant.allCases {
-            let pending = try pendingURL(id, variant)
-            guard fileManager.fileExists(atPath: pending.path) else { continue }
-            let original = try fileURL(id, variant)
-            if variant.isExcludedFromBackup, fileManager.fileExists(atPath: original.path) {
-                try removeIfPresent(pending)
-                continue
-            }
-            guard !fileManager.fileExists(atPath: original.path) else {
-                throw MealPhotoFileStoreFailure.cleanupFailed
-            }
-            do {
-                try fileManager.moveItem(at: pending, to: original)
-            } catch {
-                throw MealPhotoFileStoreFailure.cleanupFailed
-            }
-            try protect(original, excludedFromBackup: variant.isExcludedFromBackup)
-        }
+        try files.restore(identifier)
     }
 
     /// Confirms a staged deletion after its database rows were removed.
     func commit(_ identifier: String) throws {
-        let id = try normalizedIdentifier(identifier)
-        try Variant.allCases.map { try pendingURL(id, $0) }.forEach(removeIfPresent)
+        try files.commit(identifier)
     }
 
     /// Removes every permanent and staged file of an identifier, for example after a failed save.
     func discard(_ identifier: String) throws {
-        let id = try normalizedIdentifier(identifier)
-        for variant in Variant.allCases {
-            try removeIfPresent(fileURL(id, variant))
-            try removeIfPresent(pendingURL(id, variant))
-        }
+        try files.discard(identifier)
     }
 
     /// Startup recovery. Staged files of retained rows are restored (an unfinished
     /// deletion never committed its rows), while staged or permanent files without a
-    /// retained row and interrupted recovery copies are removed. Unrecognized names are left alone.
+    /// retained row and interrupted recovery copies are removed. Only `<uuid>` plus a variant
+    /// suffix is recognized, longest suffix first; other names are left alone.
     func reconcile(retainedIDs: [String]) throws {
-        let retained = try Set(retainedIDs.map(normalizedIdentifier))
-        let entries = try fileManager.contentsOfDirectory(
-            at: directory(),
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [],
-        )
-        var restoreIDs = Set<String>()
-        for entry in entries {
-            let name = entry.lastPathComponent
-            if name.hasPrefix(Self.recoveryPrefix) {
-                try removeIfPresent(entry)
-            } else if name.hasPrefix(Self.pendingPrefix) {
-                guard let id = Self.identity(String(name.dropFirst(Self.pendingPrefix.count))) else { continue }
-                if retained.contains(id) {
-                    restoreIDs.insert(id)
-                } else {
-                    try removeIfPresent(entry)
-                }
-            } else if let id = Self.identity(name), !retained.contains(id) {
-                try removeIfPresent(entry)
-            }
-        }
-        for id in restoreIDs.sorted() {
-            try restore(id)
-        }
+        try files.reconcile(retainedIDs: retainedIDs)
     }
 
     /// Read-only lookup for display. It never creates or re-protects the compartment.
@@ -173,58 +120,29 @@ struct MealPhotoFileStore {
     }
 
     func fileURL(_ identifier: String, _ variant: Variant) throws -> URL {
-        try directory().appendingPathComponent(identifier + variant.suffix)
-    }
-
-    private func pendingURL(_ identifier: String, _ variant: Variant) throws -> URL {
-        try directory().appendingPathComponent(Self.pendingPrefix + identifier + variant.suffix)
+        try files.fileURL(identifier, variant.file)
     }
 
     func originalDirectoryLocation() throws -> URL {
-        if let rootOverride {
-            return rootOverride
-        }
-        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        else { throw MealPhotoFileStoreFailure.directoryUnavailable }
-        return support.appendingPathComponent("MealPhotos", isDirectory: true)
+        try files.storage.location()
     }
 
     func directory() throws -> URL {
-        let url = try originalDirectoryLocation()
-        do {
-            try fileManager.createDirectory(
-                at: url,
-                withIntermediateDirectories: true,
-                attributes: [.protectionKey: FileProtectionType.complete],
-            )
-        } catch {
-            throw MealPhotoFileStoreFailure.directoryUnavailable
-        }
-        try protect(url)
-        return url
+        try files.storage.prepared()
+    }
+
+    /// Applies complete protection and the requested backup setting, then reads both back.
+    /// The display copy, thumbnail, and directory stay in device backup; only the stamped
+    /// copy, rebuilt from the display copy on demand, is excluded.
+    func protect(_ url: URL, excludedFromBackup: Bool = false) throws {
+        try files.storage.protect(url, excludedFromBackup: excludedFromBackup)
     }
 
     func normalizedIdentifier(_ value: String) throws -> String {
-        guard let id = UUID(uuidString: value) else { throw MealPhotoFileStoreFailure.invalidIdentifier }
-        return id.uuidString.lowercased()
-    }
-
-    /// Recognizes only `<uuid>.capture-v2.jpg`, `<uuid>.stamped.jpg`, `<uuid>.thumb.jpg`, and
-    /// `<uuid>.jpg`. The longer suffixes are checked first, so derived and thumbnail variants
-    /// never read as an unknown `.jpg` name.
-    static func identity(_ name: String) -> String? {
-        for variant in [Variant.stamped, .legacyStamp, .thumbnail, .display] where name.hasSuffix(variant.suffix) {
-            return UUID(uuidString: String(name.dropLast(variant.suffix.count)))?.uuidString.lowercased()
-        }
-        return nil
+        try files.storage.normalizedIdentifier(value)
     }
 
     func removeIfPresent(_ url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else { return }
-        do {
-            try fileManager.removeItem(at: url)
-        } catch {
-            throw MealPhotoFileStoreFailure.cleanupFailed
-        }
+        try files.storage.removeIfPresent(url)
     }
 }

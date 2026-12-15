@@ -10,12 +10,16 @@ import type { SqlExecutor } from '@orot/storage';
  * difference, including whitespace or an older guard, still replaces the
  * trigger in the same transaction. Never normalize bodies or cache readiness
  * here: only the exact stored SQL proves the installed guard is current. */
-export async function replaceTriggerDefinition(tx: SqlExecutor, sql: string) {
+export async function replaceTriggerDefinition(
+  tx: SqlExecutor,
+  sql: string,
+  invalidMessage = 'Invalid app trigger definition.',
+) {
   const name =
     /^CREATE TRIGGER(?: IF NOT EXISTS)? ([a-zA-Z_][a-zA-Z0-9_]*)\s/u.exec(
       sql,
     )?.[1];
-  if (!name) throw new Error('Invalid app trigger definition.');
+  if (!name) throw new Error(invalidMessage);
   // SQLite omits this optional header clause from sqlite_master.sql.
   // Preserve all body whitespace and string literals, including meaningful spaces.
   const expected = sql.replace(

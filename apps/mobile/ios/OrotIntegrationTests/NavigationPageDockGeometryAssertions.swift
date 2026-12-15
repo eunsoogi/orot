@@ -76,7 +76,7 @@ func verifyWindowTopBack(in window: UIWindow, controller: UIViewController) thro
     surface.railBackTopInset = safeTop
     portal.layoutIfNeeded()
 
-    let tabs: [[String: Any]] = ["conversation", "overview", "records", "settings"].map { tab in
+    let tabs: [[String: Any]] = ["overview", "diet", "records", "settings"].map { tab in
         ["id": "tab-\(tab)", "label": tab, "accessibilityLabel": tab, "testID": "navigation-tab-\(tab)", "rootTab": true]
     }
     surface.actions = ([back] + tabs) as NSArray

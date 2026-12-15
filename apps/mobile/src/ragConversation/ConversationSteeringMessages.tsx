@@ -54,7 +54,7 @@ export function ConversationSteeringMessages({
             : undefined,
         ]
           .filter(Boolean)
-          .join(' · ');
+          .join(' ');
         const tracked = !restored && steeringLatencyTracked(row.id);
         return (
           <View

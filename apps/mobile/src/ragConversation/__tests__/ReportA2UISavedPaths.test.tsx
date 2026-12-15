@@ -68,7 +68,7 @@ test('a saved structured Disease Possibility analysis opens in Records as A2UI, 
       <GeneratedReportContent detail={detail} savedReader />,
     );
     expect(inside('card', '합성 구조형 가능성 본문')).toBe(true);
-    expect(inside('row', /뒷받침 근거 1개 · 반대 근거 0개/)).toBe(false);
+    expect(inside('row', /뒷받침 근거 1개.*반대 근거 0개/)).toBe(false);
     expect(inside('list', '합성 가능성 불확실성')).toBe(true);
     expect(inside('list', '합성 가능성 부족 자료')).toBe(true);
     await view.unmount();

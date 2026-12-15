@@ -182,8 +182,8 @@ test('keeps the native plot and exact selected values at large text', async () =
     { nativeEvent: { layout: { width: 320, height: 200 } } },
   );
   expect(screen.queryByText(/큰 글자에서는/)).toBeNull();
-  expect(screen.getByText(/수축기 \(실선\) · mmHg/)).toBeTruthy();
-  expect(screen.getByText(/이완기 \(점선\) · mmHg/)).toBeTruthy();
+  expect(screen.getByText(/수축기 \(실선\) \(mmHg\)/)).toBeTruthy();
+  expect(screen.getByText(/이완기 \(점선\) \(mmHg\)/)).toBeTruthy();
   const chart = screen.getByTestId('line-renderer', {
     includeHiddenElements: true,
   });

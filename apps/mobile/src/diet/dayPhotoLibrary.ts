@@ -51,25 +51,108 @@ export async function filterDay(
   }
   return { fresh, skipped, registered: photos.length - fresh.length - skipped };
 }
+const DAY_PREVIEW_CHUNK_SIZE = 12;
+const DAY_PREVIEW_FALLBACK_CONCURRENCY = 4;
+
+/** Skips registered and (unless rescanning) excluded asset IDs before native decoding. */
+export async function preFilterDayIds(
+  ids: readonly string[],
+  again: boolean,
+  db = database,
+) {
+  if (!ids.length)
+    return { candidates: [] as string[], registered: 0, skipped: 0 };
+  const store = await db();
+  const keys = { assetLocalIds: ids };
+  const registered = await findRegisteredMealPhotos(store, keys);
+  const excluded = again
+    ? { assetLocalIds: new Set<string>() }
+    : await findExcludedMealPhotos(store, keys);
+  const seen = new Set<string>();
+  const candidates: string[] = [];
+  let registeredCount = 0;
+  let skippedCount = 0;
+  for (const id of ids) {
+    if (registered.assetLocalIds.has(id) || seen.has(id)) {
+      registeredCount++;
+      continue;
+    }
+    seen.add(id);
+    if (!again && excluded.assetLocalIds.has(id)) skippedCount++;
+    else candidates.push(id);
+  }
+  return { candidates, registered: registeredCount, skipped: skippedCount };
+}
+
+/** Loads 512px previews via batched native calls when available, or bounded `dayPhoto` fallback. */
+async function loadDayPreviews(
+  ids: readonly string[],
+  day: string,
+  signal: AbortSignal,
+): Promise<DayPhoto[]> {
+  if (signal.aborted) throw new Error('Cancelled');
+  const native = mealPhotoNative();
+  if (typeof native.dayPhotoPreviews === 'function') {
+    const photos: DayPhoto[] = [];
+    const onAbort = () => {
+      native.cancelDayPhotoPreviews?.().catch(() => {});
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      for (let i = 0; i < ids.length; i += DAY_PREVIEW_CHUNK_SIZE) {
+        if (signal.aborted) throw new Error('Cancelled');
+        const batch = await native
+          .dayPhotoPreviews(ids.slice(i, i + DAY_PREVIEW_CHUNK_SIZE), day)
+          .catch(() => []);
+        if (signal.aborted) throw new Error('Cancelled');
+        photos.push(...batch.filter(Boolean));
+      }
+      return photos;
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+  const ordered: Array<DayPhoto | null> = Array(ids.length).fill(null);
+  let nextIndex = 0;
+  const workers = Math.min(DAY_PREVIEW_FALLBACK_CONCURRENCY, ids.length);
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (!signal.aborted) {
+        const index = nextIndex++;
+        if (index >= ids.length) return;
+        const photo = await native
+          .dayPhoto(ids[index]!, day, null)
+          .catch(() => null);
+        if (!signal.aborted) ordered[index] = photo;
+      }
+    }),
+  );
+  if (signal.aborted) throw new Error('Cancelled');
+  return ordered.filter((photo): photo is DayPhoto => photo !== null);
+}
+
 export async function scanDay(
   day: string,
   again: boolean,
   signal: AbortSignal,
+  db = database,
 ) {
-  const native = mealPhotoNative();
-  const info = await native.dayPhotos(day);
-  const photos: DayPhoto[] = [];
-  for (const id of info.ids ?? []) {
-    if (signal.aborted) throw new Error('Cancelled');
-    const photo = await native.dayPhoto(id, day, null).catch(() => null);
-    if (photo) photos.push(photo);
-  }
+  const info = await mealPhotoNative().dayPhotos(day);
+  if (signal.aborted) throw new Error('Cancelled');
+  const pre = await preFilterDayIds(info.ids ?? [], again, db);
+  if (signal.aborted) throw new Error('Cancelled');
+  const photos = pre.candidates.length
+    ? await loadDayPreviews(pre.candidates, day, signal)
+    : [];
+  const filtered = photos.length
+    ? await filterDay(photos, again, db)
+    : { fresh: [], registered: 0, skipped: 0 };
   return {
     ...info,
-    ...(photos.length
-      ? await filterDay(photos, again)
-      : { fresh: [], registered: 0, skipped: 0 }),
-    failed: (info.ids?.length ?? 0) - photos.length,
+    fresh: filtered.fresh,
+    registered: pre.registered + filtered.registered,
+    skipped: pre.skipped + filtered.skipped,
+    failed: pre.candidates.length - photos.length,
   };
 }
 

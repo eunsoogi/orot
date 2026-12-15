@@ -47,6 +47,7 @@ export async function callPartitionedTaskResponse<TResult>(
   state: WorkflowState,
   input: TaskResponderInput,
   groups: readonly TaskResponderInput[],
+  scopedMerge?: (values: readonly JsonValue[]) => JsonValue,
 ): Promise<PartitionOutcome> {
   let modelCalls = state.modelCalls;
   if (modelCalls + groups.length - 1 > executionLimit(state.budget, 'maxModelCalls')) {
@@ -94,11 +95,17 @@ export async function callPartitionedTaskResponse<TResult>(
           // The first group must return the last verified Tool result so the
           // provider can drain its suspended callback. Later groups start fresh
           // and must not consume that completed callback a second time.
-          ...(index === 0 ? nativeToolMessagesForRequest(context.nativeToolMessages) : []),
-          {
-            role: 'system',
-            content: `This is final source group ${index + 1} of ${groups.length}: ${group.resultPartition!.sourceKind}. Summarize only its supplied sources. Other source kinds are handled separately; do not report them as missing or request another search. Return the normal task result and exact citations.`,
-          },
+          ...(!scopedMerge && index === 0
+            ? nativeToolMessagesForRequest(context.nativeToolMessages)
+            : []),
+          ...(!scopedMerge
+            ? [
+                {
+                  role: 'system' as const,
+                  content: `This is final source group ${index + 1} of ${groups.length}: ${group.resultPartition!.sourceKind}. Summarize only its supplied sources. Other source kinds are handled separately; do not report them as missing or request another search. Return the normal task result and exact citations.`,
+                },
+              ]
+            : []),
         ],
       },
       createTaskTextObserver(context, activeInput, prefix),
@@ -164,7 +171,9 @@ export async function callPartitionedTaskResponse<TResult>(
     }
   }
   try {
-    const value = context.options.task.finalResultPartition!.mergeValues(values, input);
+    const value = scopedMerge
+      ? scopedMerge(values)
+      : context.options.task.finalResultPartition!.mergeValues(values, input);
     const envelope = { type: 'result', value, citations: [...new Set(citationIds)] };
     return {
       modelCalls,

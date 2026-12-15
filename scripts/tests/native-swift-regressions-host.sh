@@ -42,11 +42,11 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
-for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtection MealPhotoStampStore MealPhotoStamper \
+for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
   MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -68,6 +68,10 @@ xcrun swift test --jobs 1 --package-path "$orot_host_root"
 # Recording export copies with the shared protected-file guard: on a host that cannot
 # create or read protected files those cases are skipped with a reason; the rest still run.
 TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
+
+# Recording backup eligibility: a recording excluded moments earlier reads as included,
+# in this process and in a second one, once the recording store returns. Same skip guard.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
@@ -166,5 +170,27 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
   "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
   "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
+  "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
+
+# Shipping Conversation file validation, local scoped read, and draft isolation.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/scripts/tests/ConversationFileValidationHostRegression.swift" \
+  -o "$orot_host_root/conversation-file-validation"
+"$orot_host_root/conversation-file-validation"
+
+# Shipping ConversationFilePicker delegate lifecycle with real UIKit through Mac Catalyst.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
+  "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
+  -o "$orot_host_root/conversation-file-picker"
+"$orot_host_root/conversation-file-picker"

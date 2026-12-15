@@ -85,7 +85,7 @@ test('classifies schedule-window events that the default upcoming read omits', a
     await fireEvent.press(screen.getByTestId('medical-appointment-import'));
 
     await waitFor(() =>
-      expect(screen.getByText(/일정 9건 · 분류 완료/)).toBeTruthy(),
+      expect(screen.getByText(/일정 9건 분류 완료/)).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(2);
     expect(listScheduleUpcomingEvents).toHaveBeenCalledWith(

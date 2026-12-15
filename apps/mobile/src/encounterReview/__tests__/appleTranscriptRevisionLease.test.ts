@@ -27,21 +27,23 @@ function fixture() {
     revision,
     protection: generation,
   });
+  const matches = (claim: AppleTranscriptReceipt, checkRevision: boolean) => {
+    const exact = receipt(claim.operation);
+    return (
+      active.has(claim.operation) &&
+      claim.owner === exact.owner &&
+      claim.protection === exact.protection &&
+      (!checkRevision || claim.revision === exact.revision)
+    );
+  };
   const native: jest.Mocked<AppleTranscriptRevisionPort<string>> = {
     open: jest.fn(async (operation, requestedSource) => {
       if (requestedSource !== source) return null;
       active.add(operation);
       return receipt(operation);
     }),
-    isCurrent: jest.fn(claim => {
-      const exact = receipt(claim.operation);
-      return (
-        active.has(claim.operation) &&
-        claim.owner === exact.owner &&
-        claim.revision === exact.revision &&
-        claim.protection === exact.protection
-      );
-    }),
+    isCurrent: jest.fn(claim => matches(claim, true)),
+    isProtectionCurrent: jest.fn(claim => matches(claim, false)),
     readPage: jest.fn(async (claim, index) =>
       index < 0
         ? null

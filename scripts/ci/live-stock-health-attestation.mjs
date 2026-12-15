@@ -11,6 +11,7 @@ const start = '    // BEGIN GENERATED CHAT HEALTH DESCRIPTOR';
 const end = '    // END GENERATED CHAT HEALTH DESCRIPTOR';
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
 const catalog = 'apps/mobile/src/conversationTools/appDataReads.ts';
+const declarations = 'apps/mobile/src/conversationTools/conversationToolDeclarations.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
@@ -87,7 +88,9 @@ export const liveNativeCatalog = Object.freeze([
     execution: 'local_read_only',
     definition: (rootPath) =>
       load(rootPath, stock, {
-        './appDataReads': load(rootPath, catalog),
+        './appDataReads': load(rootPath, catalog, {
+          './conversationToolDeclarations': load(rootPath, declarations),
+        }),
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),
   }),
@@ -144,7 +147,10 @@ export function liveSearchCatalogBytes(rootPath) {
   const definitions = load(
     rootPath,
     'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts',
-    { '../../agent/execution/publicWebQuery': load(rootPath, queryPath) },
+    {
+      '../../conversationTools/conversationToolDeclarations': load(rootPath, declarations),
+      '../../agent/execution/publicWebQuery': load(rootPath, queryPath),
+    },
   ).publicSearchToolDefinitions;
   const { guidedSchema } = load(rootPath, guide);
   return Buffer.from(

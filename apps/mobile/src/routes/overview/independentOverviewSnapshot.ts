@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { beginDatabaseTrace } from '../../storage/databaseContentionTrace';
+import { classifyOverviewReadError } from '../../storage/overviewReadDiagnostics';
 
 export type OverviewReadOutcome = 'published' | 'discarded' | 'unavailable';
 
@@ -14,6 +15,7 @@ export async function readIndependentOverviewSnapshot<T>(
   project: (tx: SqlExecutor) => Promise<T>,
   publish: (value: T) => void,
   finishPhysicalReader?: (closed: boolean) => void,
+  retryInitialContention = false,
 ): Promise<OverviewReadOutcome> {
   if (!current()) {
     finishPhysicalReader?.(true);
@@ -22,6 +24,7 @@ export async function readIndependentOverviewSnapshot<T>(
   let reader: OverviewReadOnlyHandle | undefined;
   let result: { value: T } | undefined;
   let outcome: OverviewReadOutcome = 'unavailable';
+  let canRetryContention = false;
   const check = () => {
     if (!current()) throw new Error('Overview read owner changed.');
   };
@@ -56,8 +59,13 @@ export async function readIndependentOverviewSnapshot<T>(
     });
     check();
     if (result) outcome = 'published';
-  } catch {
+  } catch (error) {
     outcome = current() && !result ? 'unavailable' : 'discarded';
+    if (retryInitialContention && outcome === 'unavailable') {
+      const failure = classifyOverviewReadError(error);
+      canRetryContention =
+        failure === 'sqlite_busy' || failure === 'sqlite_locked';
+    }
   }
   try {
     await reader?.close();
@@ -82,5 +90,9 @@ export async function readIndependentOverviewSnapshot<T>(
   // projection to the route.
   if (!current()) return 'discarded';
   if (outcome === 'published' && result) publish(result.value);
-  return outcome;
+  // After physical close and owner recheck, let the initial chart's existing
+  // finite retries take a fresh snapshot. Other errors remain unavailable.
+  return outcome === 'unavailable' && canRetryContention
+    ? 'discarded'
+    : outcome;
 }

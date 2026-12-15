@@ -115,14 +115,14 @@ test('shows publication provenance and opens only its validated canonical articl
   expect(screen.getByTestId('rag-conversation-answer-body')).toHaveTextContent(
     '답변',
   );
-  expect(screen.getByText('Europe PMC · 조회 2026-10-11')).toBeTruthy();
+  expect(screen.getByText('Europe PMC 조회 2026-10-11')).toBeTruthy();
   expect(
     screen.getByTestId('rag-conversation-sources').props
       .keyboardShouldPersistTaps,
   ).toBe('handled');
   await fireEvent.press(
     screen.getByLabelText(
-      /원문 근거 열기 · Synthetic literature title · Europe PMC · 공개 의학 문헌/u,
+      /원문 근거 열기 Synthetic literature title Europe PMC 공개 의학 문헌/u,
     ),
   );
   expect(open).toHaveBeenCalledWith('https://europepmc.org/article/MED/123');

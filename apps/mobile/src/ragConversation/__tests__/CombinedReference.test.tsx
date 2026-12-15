@@ -204,7 +204,7 @@ it.each([1, 2, 3])(
       const name = names[index]!;
       const summary = name.slice('Synthetic recording, '.length);
       expect(summary).toContain(
-        index === 3 ? ':00 · 4번' : ':37 · ' + (index + 1) + '번',
+        index === 3 ? ':00 4번' : ':37 ' + (index + 1) + '번',
       );
       expect(screen.getByText(summary)).toBeTruthy();
       await fireEvent.press(rows[index]!);

@@ -57,7 +57,7 @@ test('menu grants cannot send day photos, cancellation keeps only returned resul
   try {
     const { input, send } = fakePhotoInput(() => ({
       status: 'text',
-      text: '["food","other","bad"]',
+      text: '["food","other","unsure"]',
     }));
     const consent = createMealMenuRecognitionConsent({
       receipts: f.receipts,
@@ -73,6 +73,8 @@ test('menu grants cannot send day photos, cancellation keeps only returned resul
         () => job.abort(),
         async () => input,
         consent,
+        undefined,
+        1,
       );
     await f.consent.grant(input);
     expect((await run()).results.size).toBe(0);
@@ -80,6 +82,7 @@ test('menu grants cannot send day photos, cancellation keeps only returned resul
     await consent.grant(input);
     const result = await run();
     expect([...result.results.values()]).toEqual(['food', 'other', 'unsure']);
+    expect(result.reason).toBe('cancelled');
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0].jpegBase64s).toEqual(
       photos.slice(0, 3).map(p => p.jpeg),
@@ -120,6 +123,8 @@ test('a revoked receipt or a different model cannot send the next batch', async 
       () => f.receipts.digests.clear(),
       async () => input,
       consent,
+      undefined,
+      1,
     );
     expect(partial.results.size).toBe(3);
     expect(partial.reason).toBe('unavailable');

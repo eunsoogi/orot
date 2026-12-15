@@ -68,9 +68,9 @@ test('completed, skipped and unknown historical days remain explicit and are not
     dose('unknown', '2034-12-29', 'unknown'),
   ];
   const text = summarize(today, history)[0]!.text;
-  expect(text).toContain('실제 복용·투여를 완료');
-  expect(text).toContain('1일에는 누락·건너뜀');
-  expect(text).toContain('미기록·상태 불명');
+  expect(text).toContain('실제 복용 또는 투여를 완료');
+  expect(text).toContain('1일에는 누락이나 건너뜀');
+  expect(text).toContain('미기록과 상태 불명');
   expect(text).toContain('과거 누락분을 지금 보충');
   expect(text).toContain('복약 이행률은 계산하지');
   expect(text).not.toContain('오늘 누락');
@@ -91,7 +91,7 @@ test('history reports only observed workout days and retains actual urgent guida
     }),
   };
   const result = summarize([severe], history)[0]!;
-  expect(result.text).toContain('응급·재확인 안내를 먼저');
+  expect(result.text).toContain('응급 대응 및 재확인 안내를 먼저');
   expect(result.text).not.toContain('가벼운 움직임부터');
   expect(result.sourceReferences).toContainEqual({
     source: 'health_observation',

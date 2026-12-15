@@ -3,6 +3,7 @@ import {
   guardedNativeDatabase,
 } from '../../storage/protectedReadEpoch';
 import { runMigrations } from '@orot/storage';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { readIndependentOverviewSnapshot } from './independentOverviewSnapshot';
 import { loadOverviewMetrics } from './metricLoader';
@@ -145,3 +146,54 @@ test('a missing readiness singleton falls back without setup or projection on th
     await f.close();
   }
 });
+
+test.each([true, false])(
+  'reports a real short schema lock only as scoped startup contention (%s)',
+  async initial => {
+    const uri = `file:overview-startup-lock-${initial}?mode=memory&cache=shared`;
+    const writer = openSqliteTestDatabase(uri);
+    let held = false;
+    const open = () => {
+      const reader = openSqliteTestDatabase(uri, 'deferred');
+      return { ...reader.database, close: reader.close };
+    };
+    const publish = jest.fn();
+    const read = () =>
+      readIndependentOverviewSnapshot(
+        open,
+        () => true,
+        async () => true,
+        async tx =>
+          (await tx.execute('SELECT count FROM synthetic_chart')).rows[0]
+            ?.count,
+        publish,
+        undefined,
+        initial,
+      );
+    try {
+      await writer.database.execute(
+        'CREATE TABLE health_context_generation (singleton INTEGER)',
+      );
+      await writer.database.execute(
+        'INSERT INTO health_context_generation VALUES (1)',
+      );
+      await writer.database.execute(
+        'CREATE TABLE synthetic_chart (count INTEGER)',
+      );
+      await writer.database.execute('INSERT INTO synthetic_chart VALUES (65)');
+      await writer.database.execute('BEGIN EXCLUSIVE');
+      held = true;
+      await writer.database.execute('UPDATE synthetic_chart SET count = 66');
+      await expect(read()).resolves.toBe(initial ? 'discarded' : 'unavailable');
+      expect(publish).not.toHaveBeenCalled();
+      await writer.database.execute('COMMIT');
+      held = false;
+      await expect(read()).resolves.toBe('published');
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect(publish).toHaveBeenCalledWith(66);
+    } finally {
+      if (held) await writer.database.execute('ROLLBACK');
+      writer.close();
+    }
+  },
+);

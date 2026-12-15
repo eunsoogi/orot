@@ -84,7 +84,7 @@ test('a saved summary keeps title, prose and notes in the card and sources in th
   );
   expect(flat(pill)).toMatchObject({ minHeight: 44, maxWidth: '100%' });
   expect(
-    within(pill).getByText('건강 기록 · 2026-10-01').props.numberOfLines,
+    within(pill).getByText('건강 기록 2026-10-01').props.numberOfLines,
   ).toBeUndefined();
   // The pill keeps its role, full name and press target.
   expect(pill.props.accessibilityRole).toBe('button');

@@ -116,7 +116,7 @@ test.each(['succeeds', 'fails'] as const)(
       await ready();
       await fireEvent.press(screen.getByTestId('medical-appointment-import'));
       await waitFor(() =>
-        expect(screen.getByText(/일정 17건 · 분류 완료/)).toBeTruthy(),
+        expect(screen.getByText(/일정 17건 분류 완료/)).toBeTruthy(),
       );
       await first.unmount();
 

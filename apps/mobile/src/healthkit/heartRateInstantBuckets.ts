@@ -68,7 +68,7 @@ function combineHeartRateBuckets(
   return ordered.map(bucket => ({
     x: bucket.x,
     value: bucket.mean,
-    source: [...bucket.sources].join(' · '),
+    source: [...bucket.sources].join(', '),
     range: {
       minimum: bucket.minimum,
       maximum: bucket.maximum,

@@ -33,7 +33,7 @@ test.each(['light', 'dark'] as const)(
     expect(screen.getAllByRole('link')).toHaveLength(2);
     for (const source of publicResponse.citations) {
       await fireEvent.press(
-        screen.getByLabelText(`웹 출처 열기 · ${source.title}`),
+        screen.getByLabelText(`웹 출처 열기 ${source.title}`),
       );
       expect(open).toHaveBeenCalledWith(source.url);
     }
@@ -56,9 +56,7 @@ test('summary citations retain all source links after JSON serialization', async
   for (const link of links)
     expect(link).toHaveStyle({ borderRadius: appRadii.xxl, minHeight: 44 });
   await fireEvent.press(
-    screen.getByLabelText(
-      `웹 출처 열기 · ${publicResponse.citations[1]!.title}`,
-    ),
+    screen.getByLabelText(`웹 출처 열기 ${publicResponse.citations[1]!.title}`),
   );
   expect(open).toHaveBeenCalledWith(publicResponse.citations[1]!.url);
 });

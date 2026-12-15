@@ -29,9 +29,8 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         for tab in ["records", "settings"] {
             XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-\(tab)").control.exists)
         }
-        for tab in ["conversation", "home"] {
-            XCTAssertFalse(UITestConditions.element(app, "navigation-tab-\(tab)").exists)
-        }
+        NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
+        XCTAssertFalse(UITestConditions.element(app, "navigation-tab-home").exists)
         XCTAssertTrue(UITestConditions.element(app, "conversation-composer-history").exists)
         let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
         XCTAssertTrue(dock.waitForAppearance())

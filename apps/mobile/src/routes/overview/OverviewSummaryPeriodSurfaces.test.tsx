@@ -30,7 +30,7 @@ test('the look-up period stays on summary surfaces outside At a Glance', async (
       />,
     );
     expect(screen.getByTestId('health-summary-period')).toHaveTextContent(
-      '2026-10-01 이상 · 2026-10-02 미만 (UTC)',
+      '2026-10-01 이상 2026-10-02 미만 (UTC)',
     );
     await view.unmount();
   }

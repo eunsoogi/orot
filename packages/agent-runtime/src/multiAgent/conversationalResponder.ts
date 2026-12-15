@@ -1,3 +1,6 @@
+import { recoverInitialNativeRead } from './recoverInitialNativeRead';
+import { buildOverflowPortableResult } from './overflowPortableResult';
+import { compactRequiredEvidenceLookup } from './requiredEvidenceLookup';
 import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
@@ -42,16 +45,32 @@ export async function callConversationalResponder<TResult>(
           return 'repair_citation_envelope';
       }
     : undefined;
+  const offered = withNativeTools(context, state, request);
+  const lookup = compactRequiredEvidenceLookup(context, state, offered, input);
+  const compact = lookup
+    ? undefined
+    : await buildOverflowPortableResult(context, state, offered, input);
   const outcome = await callModelWithEvidenceFreshness(
     context,
-    withNativeTools(context, state, request),
-    onTaskText,
-    replay,
+    lookup ?? compact ?? offered,
+    lookup ? undefined : onTaskText,
+    lookup ? undefined : replay,
   );
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   // Mandatory lookup retries are separate calls, not additional live-steering reservations.
   context.midTurnSteeringBudget = undefined;
-  if (outcome?.status !== 'response') return { outcome, state };
+  if (outcome?.status !== 'response') {
+    const recovered =
+      outcome?.status === 'unavailable' && outcome.errorCode === 'internal_error'
+        ? await recoverInitialNativeRead(context, state, request, input, lookup)
+        : undefined;
+    return { outcome, state, recovered };
+  }
+  if (lookup && !outcome.response.toolCalls.length)
+    return {
+      outcome: { status: 'unavailable', errorCode: 'required_tool_missing' } as const,
+      state,
+    };
   const requireEvidence = outcome.resumeWithRequiredEvidence
     ? canRequireEvidence(context, state, input)
     : await checkRequiredEvidence(outcome.response);

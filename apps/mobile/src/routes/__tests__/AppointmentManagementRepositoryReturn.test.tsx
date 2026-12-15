@@ -16,6 +16,7 @@ import { RecordSourceNavigationProvider } from '../RecordSourceNavigation';
 import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 import { t } from '../../i18n';
+import { withAppointmentChangeEvents } from '../../appointments/appointmentChangeEvents';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock(
@@ -58,7 +59,7 @@ test.each(['list', 'editor'] as const)(
     const owner = {};
     const bindA = (repository: AppointmentRepository) =>
       bindAppointmentRepositoryOwner(repository, owner, () => aCurrent);
-    const rawA = bindA(a.repository);
+    const rawA = bindA(withAppointmentChangeEvents(a.repository));
     const runtime = createAppointmentReminderRuntime(
       defaultReminderAppointmentLoader,
     );
@@ -130,6 +131,12 @@ test.each(['list', 'editor'] as const)(
         'Unsaved A note',
       );
     else expect(screen.getByTestId('appointment-select-A-clinic')).toBe(aRow);
+    expect(a.list).toHaveBeenCalledTimes(1);
+    // An actual same-owner commit starts the read that will finish after retirement.
+    await act(async () => {
+      await rawA.update(original.id, { note: 'External A edit' });
+    });
+    expect(a.list).toHaveBeenCalledTimes(2);
     await move('background');
     aCurrent = false;
     await move('active');

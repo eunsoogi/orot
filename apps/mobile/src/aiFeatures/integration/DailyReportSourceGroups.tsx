@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import { DailyReportCitationControl } from './DailyReportCitationControl';
 import type { DailyReportCitationPresentation } from './dailyReportCitationPresentation';
 
-/** Display only: a document link shows its name parts joined by "·" and is
+/** Display only: a document link shows its name parts joined with spaces and is
  * announced as "출처 열기, …" without the separator. A repeated name gets the
  * same on-screen number that a numbered link uses. */
 function sourceLinkCopy(
@@ -14,14 +14,14 @@ function sourceLinkCopy(
   const number = position + 1;
   const parts = labels[position];
   if (!parts) return { title: t('dailyReport.sourceLink', { number }) };
-  const name = parts.join(' · ');
+  const name = parts.join(' ');
   const shown = labels.some(
-    (other, at) => at !== position && other?.join(' · ') === name,
+    (other, at) => at !== position && other?.join(' ') === name,
   )
     ? [...parts, t('dailyReport.documentSourceOrdinal', { number })]
     : parts;
   return {
-    title: shown.join(' · '),
+    title: shown.join(' '),
     accessibilityLabel: t('dailyReport.documentSourceOpen', {
       label: shown.join(', '),
     }),

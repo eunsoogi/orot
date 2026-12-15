@@ -16,6 +16,10 @@ import {
 } from './autoSyncFeatureAdmission';
 import { autoSyncSelectionRevision } from './autoSyncSelectionRevision';
 import type { HealthKitAutoSyncResult } from './autoSync';
+import {
+  manualWorkoutHistoryReplayDue,
+  recordWorkoutHistoryReplay,
+} from './workoutHistoryReplayWindow';
 
 export type AutoSyncOutcome = {
   readonly attempted: boolean;
@@ -28,6 +32,9 @@ export interface AutoSyncPassState {
   /** Categories whose turn in the current pass has already begun. */
   readonly reached: Set<HealthKitAutoSyncFeature>;
   readonly demand: HealthKitAutoSyncDemand;
+  /** Set when a pass of this run reached workouts with a replay or a manual
+   * replay request. A manual tap joining later is already answered by it. */
+  workoutReplayHandled?: boolean;
 }
 
 /** Reads the selection once, then each requested category in order, publishing
@@ -97,6 +104,11 @@ export async function runAutoSyncPass(
       });
       continue;
     }
+    const replayRequested =
+      feature === 'workouts' &&
+      (demand.replayWorkouts || demand.replayWorkoutsIfDue === true);
+    // Set synchronously so a manual tap joining during this read is not queued again.
+    if (replayRequested) run.workoutReplayHandled = true;
     const admission = autoSyncFeatureAdmission(
       options,
       feature,
@@ -108,6 +120,11 @@ export async function runAutoSyncPass(
     try {
       const confirming = admission.recheck();
       if (confirming) await confirming;
+      if (replayRequested && !demand.replayWorkouts)
+        demand.replayWorkouts = await manualWorkoutHistoryReplayDue(
+          options.repository,
+          options.now(),
+        );
       run.publish({ type: 'featureStarted', feature });
       attempted = true;
       try {
@@ -117,6 +134,10 @@ export async function runAutoSyncPass(
           admission.options,
           demand,
         );
+        // Only a completed replay starts the manual window; a retryable one
+        // leaves the next manual tap free to replay again.
+        if (replayRequested && demand.replayWorkouts && !retryable)
+          await recordWorkoutHistoryReplay(options.repository, options.now());
       } finally {
         // A dispatched read keeps its own cursor/commit. Its row can still
         // retire when the same repository confirms the feature is disabled.

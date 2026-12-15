@@ -114,6 +114,21 @@ export function MealPhotoView(props: MealPhotoViewProps) {
   return <MealPhotoDecodeAttempt key={key} {...props} uri={uri} />;
 }
 
+/** Shared spoken and visible placeholder wording; never derive a replacement image. */
+export function mealPhotoPlaceholder(
+  files: MealPhotoViewProps['files'],
+  stamp: MealPhotoDisplayStamp | undefined,
+  failed: boolean,
+) {
+  if (stamp?.status === 'preparing') return t('diet.photoStampLoading');
+  if (!stamp && files === null) return undefined;
+  return t(
+    stamp?.status === 'failed' || (stamp !== undefined && failed)
+      ? 'diet.photoStampDisplayFailed'
+      : 'diet.photoMissing',
+  );
+}
+
 function MealPhotoDecodeAttempt({
   files,
   stamp,
@@ -159,13 +174,9 @@ function MealPhotoDecodeAttempt({
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
-        {stamp || files !== null ? (
+        {mealPhotoPlaceholder(files, stamp, failed) ? (
           <Text style={styles.missingText}>
-            {t(
-              stamp?.status === 'failed' || (stamp && failed)
-                ? 'diet.photoStampDisplayFailed'
-                : 'diet.photoMissing',
-            )}
+            {mealPhotoPlaceholder(files, stamp, failed)}
           </Text>
         ) : null}
       </View>
@@ -173,6 +184,7 @@ function MealPhotoDecodeAttempt({
   return (
     <View style={[styles.frame, style]} testID={testID}>
       <Image
+        testID={testID ? `${testID}-image` : undefined}
         accessibilityIgnoresInvertColors
         onError={() => {
           if (!active.current) return;

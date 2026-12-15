@@ -68,7 +68,7 @@ test('actual bridge forwards exact witness into durable rerun: checks prior resu
     const first = await renderScreen();
     await start();
     await waitFor(() =>
-      expect(screen.getByText(/일정 2건 · 분류 완료/)).toBeTruthy(),
+      expect(screen.getByText(/일정 2건 분류 완료/)).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);
     let release!: (value: typeof snapshot) => void;
@@ -94,7 +94,7 @@ test('actual bridge forwards exact witness into durable rerun: checks prior resu
     release(snapshot);
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 2건 재사용 · 새로 분류 0건/),
+        screen.getByText(/기존 분류 2건 재사용 새로 분류 0건/),
       ).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);
@@ -105,7 +105,7 @@ test('actual bridge forwards exact witness into durable rerun: checks prior resu
     await start();
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 2건 재사용 · 새로 분류 0건/),
+        screen.getByText(/기존 분류 2건 재사용 새로 분류 0건/),
       ).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);
@@ -200,7 +200,7 @@ test('retains an earlier completed outbound batch after a rate limit and does no
     await start();
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 9건 재사용 · 새로 분류 0건/),
+        screen.getByText(/기존 분류 9건 재사용 새로 분류 0건/),
       ).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(3);
@@ -219,7 +219,7 @@ test('retains an earlier completed outbound batch after a rate limit and does no
     await start();
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 7건 재사용 · 새로 분류 2건/),
+        screen.getByText(/기존 분류 7건 재사용 새로 분류 2건/),
       ).toBeTruthy(),
     );
     expect(outboundTimes(3)).toEqual([edited.effectiveAt, added.effectiveAt]);

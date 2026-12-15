@@ -161,7 +161,7 @@ test('an out-of-period document is named with its reason at save, and a later im
     expect(first.notices).toEqual([OUTSIDE]);
     expect(again.notices).toEqual([OUTSIDE]);
     expect(again.chip).toHaveTextContent(
-      'synthetic-checkup.pdf · 검사일 2026-10-02 · 1쪽',
+      'synthetic-checkup.pdf 검사일 2026-10-02 1쪽',
     );
   } finally {
     f.close();

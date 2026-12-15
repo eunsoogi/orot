@@ -8,6 +8,14 @@ import { consumeDailyPrompt, interactiveDailyMode } from '../dailyLinkConsent';
 import type { DailyLinkName } from '../dailyLinkedSource';
 import { linkCalls, prepareLinkedRows } from '../testSupport/dailyLinkedRows';
 
+const linkedAt = '2035-01-01T04:00:00.000Z';
+const receipt = (name: DailyLinkName) =>
+  name === r.personalSource
+    ? [r.conversation]
+    : name === r.memorySource
+      ? [r.generated]
+      : [linkedAt, name === r.generated ? 'm' : 'o'];
+
 test('a request can ask once and cannot recover prompt rights from storage', () => {
   const mode = interactiveDailyMode({ kind: 'generate' });
   expect(consumeDailyPrompt(JSON.parse(JSON.stringify(mode)))).toBe(false);
@@ -59,14 +67,14 @@ test.each(linkCalls)(
       const ready = async () => {
         const session = start();
         if (name === r.generated || name === r.memorySource)
-          expect((await call(session, r.memory))?.text).toContain(r.memory);
+          expect(await call(session, r.memory)).toEqual(receipt(r.memory));
         if (name === r.memorySource)
-          expect((await call(session, r.generated))?.text).toContain(
-            r.generated,
+          expect(await call(session, r.generated)).toEqual(
+            receipt(r.generated),
           );
         if (name === r.personalSource)
-          expect((await call(session, r.conversation))?.text).toContain(
-            r.conversation,
+          expect(await call(session, r.conversation)).toEqual(
+            receipt(r.conversation),
           );
         expect(session.definitions().map(x => x.name)).toContain(name);
         return session;
@@ -74,7 +82,7 @@ test.each(linkCalls)(
       const denied = await ready();
       allowed = false;
       transaction.mockClear();
-      expect((await call(denied, name))?.text).toContain('Unavailable');
+      expect(await call(denied, name)).toEqual([]);
       expect(transaction).not.toHaveBeenCalled();
       allowed = true;
       expect(await call(denied, name)).toBeUndefined();
@@ -87,10 +95,7 @@ test.each(linkCalls)(
       stale.close();
       renewed = true;
       const active = await ready();
-      expect(JSON.parse((await call(active, name))!.text)).toMatchObject({
-        source: name,
-        originalIndex: 0,
-      });
+      expect(await call(active, name)).toEqual(receipt(name));
       expect(await active.recheck()).toBe(true);
       current = false;
       expect(await active.recheck()).toBe(false);
@@ -101,7 +106,7 @@ test.each(linkCalls)(
       const restored = await ready();
       ask.mockClear();
       allowed = false;
-      expect((await call(restored, name))?.text).toContain('Unavailable');
+      expect(await call(restored, name)).toEqual([]);
       expect(ask).toHaveBeenCalledWith(
         name,
         controller.signal,
@@ -111,7 +116,7 @@ test.each(linkCalls)(
       restored.close();
       allowed = true;
       const refreshed = await ready();
-      expect((await call(refreshed, name))?.text).toContain(name);
+      expect(await call(refreshed, name)).toEqual(receipt(name));
       if (name === r.memory || name === r.memorySource) {
         await memories.tombstone(memory.id);
       } else controller.abort();
@@ -148,16 +153,14 @@ test('skipping or throwing inside access.ask keeps consulted false and suppresse
       new Map([[0, row]]),
     );
     expect(
-      (
-        await declined.lookup(
-          r.memory,
-          0,
-          controller.signal,
-          () => true,
-          async () => true,
-        )
-      )?.text,
-    ).toContain('Unavailable');
+      await declined.lookup(
+        r.memory,
+        0,
+        controller.signal,
+        () => true,
+        async () => true,
+      ),
+    ).toEqual([]);
     expect(declined.consulted()).toBe(false);
     expect(declined.definitions()).toEqual([]);
     declined.close();
@@ -174,16 +177,14 @@ test('skipping or throwing inside access.ask keeps consulted false and suppresse
       new Map([[0, row]]),
     );
     expect(
-      (
-        await failing.lookup(
-          r.memory,
-          0,
-          controller.signal,
-          () => true,
-          async () => true,
-        )
-      )?.text,
-    ).toContain('Unavailable');
+      await failing.lookup(
+        r.memory,
+        0,
+        controller.signal,
+        () => true,
+        async () => true,
+      ),
+    ).toEqual([]);
     expect(failing.consulted()).toBe(false);
     expect(failing.definitions()).toEqual([]);
     failing.close();

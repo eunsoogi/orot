@@ -4,7 +4,9 @@ import type { PublicWebSearch } from './publicWebSearch';
 
 export type ProviderId = string;
 
-export type ProviderInputType = 'audio' | 'image' | 'text';
+// Binary parts carry their original bytes. Transfer still requires recipient-specific consent.
+type BinaryInputType = 'audio' | 'document' | 'image';
+export type ProviderInputType = BinaryInputType | 'text';
 
 export type JsonValue =
   boolean | null | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -51,6 +53,8 @@ export interface ProviderCapabilities {
 }
 
 export interface LanguageModelCapabilities extends ProviderCapabilities {
+  /** Optional trusted capacity of this exact selected model, including input and output. */
+  readonly contextWindowTokens?: number;
   /** True only when this selected transport/model can receive input during an active response. */
   readonly midTurnSteering?: boolean;
   readonly streaming: boolean;
@@ -72,7 +76,7 @@ export type EmbeddingCapabilities = ProviderCapabilities;
 
 export type LanguageModelInputPart =
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'image' | 'audio'; readonly data: Uint8Array; readonly mediaType: string };
+  | { readonly type: BinaryInputType; readonly data: Uint8Array; readonly mediaType: string };
 
 export interface ToolDefinition {
   readonly name: string;

@@ -14,6 +14,44 @@ export function mealCardMenuAccessibilityLabel(item: MealMenuItem) {
   ].join(', ');
 }
 
+const pillTestIds = {
+  party: 'diet-card-party',
+  manual: 'diet-card-menu',
+  ai: 'diet-card-menu-ai',
+} as const;
+
+/** Inline metadata shares one size; only emphasis colors and the AI marker vary. */
+export function MealCardPill({
+  children,
+  kind,
+}: {
+  readonly children: string;
+  readonly kind: 'party' | 'manual' | 'ai';
+}) {
+  return (
+    <View
+      style={[
+        mealCardStyles.chip,
+        kind === 'party' && mealCardStyles.partyChip,
+        kind === 'ai' && mealMenuAiChip,
+      ]}
+      testID={pillTestIds[kind]}
+    >
+      {kind === 'ai' ? (
+        <MealMenuAiBadge label={false} testID="diet-card-menu-ai-badge" />
+      ) : null}
+      <Text
+        style={[
+          mealCardStyles.chipText,
+          kind === 'party' && mealCardStyles.partyChipText,
+        ]}
+      >
+        {children}
+      </Text>
+    </View>
+  );
+}
+
 /** Keep the menu and eaten portion together as pills in the card metadata row. */
 export function MealCardMenuPills({
   items,
@@ -21,20 +59,11 @@ export function MealCardMenuPills({
   readonly items: readonly MealMenuItem[];
 }) {
   return items.map((item, index) => (
-    <View
+    <MealCardPill
       key={`${item.name}-${index}`}
-      style={[
-        mealCardStyles.chip,
-        item.nameSource === 'ai'
-          ? [mealCardStyles.aiChip, mealMenuAiChip]
-          : null,
-      ]}
-      testID={item.nameSource === 'ai' ? 'diet-card-menu-ai' : undefined}
+      kind={item.nameSource === 'ai' ? 'ai' : 'manual'}
     >
-      {item.nameSource === 'ai' ? <MealMenuAiBadge label={false} /> : null}
-      <Text style={mealCardStyles.chipText}>
-        {item.name} · {t('diet.food.portionCount', { portion: item.portion })}
-      </Text>
-    </View>
+      {`${item.name} ${t('diet.food.portionCount', { portion: item.portion })}`}
+    </MealCardPill>
   ));
 }

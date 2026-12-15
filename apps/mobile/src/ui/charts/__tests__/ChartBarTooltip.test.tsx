@@ -69,7 +69,7 @@ test('bar callback shows exact dated duration, deselects, and never restores det
     }),
   );
   expect(
-    screen.getByText('2026-01-01 · 수면 · 1시간 30분', {
+    screen.getByText('2026-01-01, 수면, 1시간 30분', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();
@@ -139,7 +139,7 @@ test('multi-series selection uses the selected series unit and preserves decimal
     }),
   );
   expect(
-    screen.getByText('2026-01-01 · 다른 단위 · 143.5 lb', {
+    screen.getByText('2026-01-01, 다른 단위, 143.5 lb', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();
@@ -151,7 +151,7 @@ test('multi-series selection uses the selected series unit and preserves decimal
     }),
   );
   expect(
-    screen.getByText('2026-01-01 · 체중 · 65.125 kg', {
+    screen.getByText('2026-01-01, 체중, 65.125 kg', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();

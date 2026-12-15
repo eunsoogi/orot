@@ -1,4 +1,5 @@
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
+import { canDiscloseSelectedFile } from './selectedFileConsentScope';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { useEffect, useRef } from 'react';
 import { t } from '../../i18n';
@@ -24,6 +25,7 @@ export function disclosureFor(
   search: SettingsSearchChoices | undefined,
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
+  selectedFileDisclosed = false,
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -41,6 +43,13 @@ export function disclosureFor(
   if (photoDisclosed)
     copy.push(
       t('ragConversation.photo.imageSettingsConsent', {
+        recipient,
+        model: option.displayName,
+      }),
+    );
+  if (selectedFileDisclosed)
+    copy.push(
+      t('ragConversation.file.settingsConsentDisclosure', {
         recipient,
         model: option.displayName,
       }),
@@ -116,7 +125,12 @@ export function useModelSettingsReview(
   const review = async (
     option: ProviderSelectionOption,
     search: SettingsSearchChoices | undefined,
-    commit: (isCurrent: () => boolean, reviewedPhoto?: true) => Promise<void>,
+    commit: (
+      isCurrent: () => boolean,
+      reviewedPhoto?: true,
+      reviewedSelectedFile?: true,
+    ) => Promise<void>,
+    selectedFileRequested?: boolean,
   ) => {
     if (
       pending.current ||
@@ -159,6 +173,15 @@ export function useModelSettingsReview(
         settingsPhotoReview &&
         slot === 'conversation' &&
         canDiscloseDirectPhoto(option);
+      const selectedFileDisclosed =
+        selectedFileRequested === undefined
+          ? undefined
+          : Boolean(
+              enabled &&
+              selectedFileRequested &&
+              slot === 'conversation' &&
+              canDiscloseSelectedFile(option),
+            );
       const disclosure =
         enabled &&
         disclosureFor(
@@ -167,6 +190,7 @@ export function useModelSettingsReview(
           search,
           calendar ?? undefined,
           photoDisclosed,
+          selectedFileDisclosed === true,
         );
       if (
         disclosure &&
@@ -176,6 +200,7 @@ export function useModelSettingsReview(
             option,
             search,
             photoDisclosed,
+            selectedFileDisclosed,
             signal: controller.signal,
             isCurrent: current,
           },
@@ -190,14 +215,18 @@ export function useModelSettingsReview(
       )
         return false;
       if (!current() || (calendar && !calendar.isCurrent())) return false;
-      const reviewedPhoto = Boolean(
-        disclosure && photoDisclosed && canDiscloseDirectPhoto(option),
-      );
-      if (calendar) {
-        if (reviewedPhoto) await calendar.commit(true);
-        else await calendar.commit();
-      } else if (reviewedPhoto) await commit(current, true);
-      else await commit(current);
+      const reviewedPhoto =
+        disclosure && photoDisclosed && canDiscloseDirectPhoto(option)
+          ? true
+          : undefined;
+      const reviewedFile =
+        disclosure &&
+        selectedFileDisclosed === true &&
+        canDiscloseSelectedFile(option)
+          ? true
+          : undefined;
+      if (calendar) await calendar.commit(reviewedPhoto, reviewedFile);
+      else await commit(current, reviewedPhoto, reviewedFile);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

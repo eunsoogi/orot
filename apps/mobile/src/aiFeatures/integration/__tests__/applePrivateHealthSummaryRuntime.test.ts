@@ -4,6 +4,7 @@ import {
 } from '@orot/model-runtime';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { t } from '../../../i18n';
+import { selectedSummaryFixtureReply } from '../testSupport/healthSummarySelectionReply';
 import {
   seedLongComputedSymptoms,
   expectBoundedSymptomPresentation,
@@ -24,24 +25,6 @@ import {
   symptomSummaryTaskForProvider,
 } from '../../../diseaseHypotheses/partitionedSymptomSummaryTask';
 
-function privateSourceId(request: LanguageModelRequest): string | undefined {
-  for (const message of request.messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    try {
-      const payload = JSON.parse(message.content) as {
-        records?: { evidenceId?: string; content?: string }[];
-      };
-      const record = payload.records?.find(value =>
-        value.content?.startsWith('health_context: '),
-      );
-      if (record?.evidenceId) return record.evidenceId;
-    } catch {
-      // Opening/research messages are not all JSON; no record is implied.
-    }
-  }
-}
-
 test.each(['valid', 'foreign', 'long-symptoms'] as const)(
   'keeps app-owned selector validation through the real local summary turn, fixture=%s',
   async scenario => {
@@ -50,7 +33,7 @@ test.each(['valid', 'foreign', 'long-symptoms'] as const)(
     const fixture = await healthContextFixture();
     try {
       if (longSymptoms) await seedLongComputedSymptoms(fixture.repository);
-      const calls = { lookup: 0, final: 0 };
+      const calls = { lookup: 0, readiness: 0, final: 0 };
       const wire: string[] = [];
       const nativeFinalSchemas: unknown[] = [];
       const option = {
@@ -63,26 +46,37 @@ test.each(['valid', 'foreign', 'long-symptoms'] as const)(
             structuredOutput: true,
           },
           generate: async (request: LanguageModelRequest) => {
-            const source = privateSourceId(request);
-            if (source) {
+            const selected =
+              !request.tools?.length && selectedSummaryFixtureReply(request);
+            if (selected) {
               calls.final++;
               const native = serializeAppleRequest(request);
               nativeFinalSchemas.push(native.nativeResponseSchema);
               wire.push(JSON.stringify(request.responseFormat?.schema ?? {}));
-              const response = {
-                type: 'result',
-                value: {
-                  recordSummaries: {
-                    [source]: longSymptoms
-                      ? { symptoms: 'recent_entries' }
-                      : { q0: 'mean' },
-                  },
-                },
-                citations: [badCitation ? 'foreign-test-source' : source],
-              };
+              const response = badCitation
+                ? { ...selected, citations: ['foreign-test-source'] }
+                : selected;
               return providerSuccess({
                 text: JSON.stringify(response),
                 structuredOutput: response,
+                toolCalls: [],
+                finishReason: 'complete' as const,
+              });
+            }
+            if (
+              request.responseFormat?.name === 'revision_finalization_decision'
+            ) {
+              calls.readiness++;
+              expect(
+                request.messages.some(
+                  message =>
+                    message.role === 'tool' &&
+                    message.toolCallId === 'health-context-call',
+                ),
+              ).toBe(true);
+              return providerSuccess({
+                text: '{"decision":"ready_to_finalize"}',
+                structuredOutput: { decision: 'ready_to_finalize' },
                 toolCalls: [],
                 finishReason: 'complete' as const,
               });
@@ -139,6 +133,7 @@ test.each(['valid', 'foreign', 'long-symptoms'] as const)(
       );
 
       expect(calls.lookup).toBe(1);
+      expect(calls.readiness).toBe(1);
       expect(calls.final).toBeGreaterThan(0);
       // RED on original production service: runtime never passed a partition
       // for this real single-kind result. Do not construct one in this test.

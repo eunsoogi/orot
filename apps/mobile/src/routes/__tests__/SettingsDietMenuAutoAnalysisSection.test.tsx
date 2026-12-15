@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { DietMenuAnalysisPorts } from '../../diet/dietMenuAnalysisPorts';
 import { DietMenuAnalysisContext } from '../../diet/dietMenuAnalysisPorts';
 import { createDietSession, DietSessionContext } from '../../diet/dietSession';
@@ -13,6 +14,9 @@ import {
   fakeDietMenuAnalysis,
   passedGate,
 } from '../../diet/testSupport/dietMenuAnalysisSupport';
+import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
+import { t } from '../../i18n';
+import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
 import { SettingsDietMenuAutoAnalysisSection } from '../SettingsDietMenuAutoAnalysisSection';
 
 const session = createDietSession('2026-12-07');
@@ -32,7 +36,7 @@ async function renderSection(
       </DietMenuAnalysisContext.Provider>
     </DietSessionContext.Provider>,
   );
-  await screen.findByTestId('settings-diet-menu-auto-status');
+  await screen.findByTestId('settings-diet-menu-auto-toggle');
   return { ports, onOpenConsent };
 }
 
@@ -48,7 +52,7 @@ test('on names the recipient and model; turning it off never asks', async () => 
   );
   expect(toggle().props.value).toBe(true);
   expect(status()).toHaveTextContent(
-    '켜짐 · 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
+    '켜짐. 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
   );
   ports.automatic.mockResolvedValue(false);
   await fireEvent(toggle(), 'valueChange', false);
@@ -113,5 +117,65 @@ test('an old receipt does not label a new recipient as enabled and can be switch
   await fireEvent.press(screen.getByTestId('settings-diet-menu-disable'));
   await waitFor(() => expect(status()).toHaveTextContent(/^꺼짐/));
   expect(ports.decline).toHaveBeenCalledTimes(1);
+  expect(ports.agree).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['supported', 'settings.dietMenuAuto.offOnDevice'],
+  ['unsupportedOS', 'settings.dietMenuAuto.unavailable'],
+  ['modelUnsupported', 'settings.dietMenuAuto.unsupported'],
+] as const)(
+  'Apple on-device %s shows its own reason without transfer wording',
+  async (support, copy) => {
+    const apple = appleImageInputFixture({ support: { 'on-device': support } });
+    const input = await resolveFeaturePhotoInput(apple.onDevice);
+    await renderSection(
+      input.status === 'supported'
+        ? { status: 'consent_required', input }
+        : (input as MealMenuRecognitionGate),
+      false,
+    );
+    expect(status()).toHaveTextContent(t(copy));
+    expect(status()).not.toHaveTextContent(/외부 전송/);
+    if (support === 'unsupportedOS')
+      expect(status()).not.toHaveTextContent(/모델로 바꿀/);
+    if (support === 'supported') {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+      expect(alert).toHaveBeenCalledWith(
+        t('settings.dietMenuAuto.title'),
+        t('settings.dietMenuAuto.infoOnDevice'),
+      );
+      alert.mockRestore();
+    }
+  },
+);
+
+test('while checking, the row keeps a disabled neutral control and a checking status', async () => {
+  const ports = fakeDietMenuAnalysis({
+    gate: passedGate('ready'),
+    automatic: true,
+  });
+  ports.check.mockImplementation(() => new Promise(() => {}));
+  await render(
+    <DietSessionContext.Provider value={session}>
+      <DietMenuAnalysisContext.Provider
+        value={() => ports as DietMenuAnalysisPorts}
+      >
+        <SettingsDietMenuAutoAnalysisSection />
+      </DietMenuAnalysisContext.Provider>
+    </DietSessionContext.Provider>,
+  );
+  const checking = t('settings.dietMenuAuto.checking');
+  expect(status()).toHaveTextContent(checking);
+  expect(screen.queryByTestId('settings-diet-menu-auto-toggle')).toBeNull();
+  const control = screen.getByTestId('settings-diet-menu-auto-recover');
+  expect(control).toBeDisabled();
+  expect(control.props.accessibilityLabel).toBe(
+    `${t('settings.dietMenuAuto.title')}, ${checking}`,
+  );
+  expect(control.props.accessibilityValue?.text).toBeUndefined();
+  await fireEvent.press(control);
+  expect(ports.decline).not.toHaveBeenCalled();
   expect(ports.agree).not.toHaveBeenCalled();
 });

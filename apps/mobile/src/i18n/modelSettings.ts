@@ -54,6 +54,8 @@ export const modelSettingsKo = {
   'modelSettings.liveToolsSearchConsent':
     '음성 대화는 지금처럼 쓸 수 있어요. 통화 중 검색 결과도 쓰려면 보내는 정보를 확인하고 동의해 주세요.',
   'modelSettings.liveToolsReviewAction': '보내는 정보 확인',
+  'modelSettings.liveToolsReviewRefreshRequired':
+    '모델을 새로고침한 뒤 보내는 정보를 확인할 수 있어요.',
   'modelSettings.liveToolsReviewHint':
     '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
   'modelSettings.liveResponsesDisableHint':
@@ -96,8 +98,8 @@ export const modelSettingsKo = {
     'GPT-Live-1.1로 연결할 수 없어요. 기존 음성 모델로 자동 전환하지 않아요.',
   'modelSettings.liveVoiceLanguageAutomatic': '자동',
   'modelSettings.liveVoiceDefaultVoice': '기본값 (Marin)',
-  'modelSettings.liveVoiceNoeul': '노을 · 한국어',
-  'modelSettings.liveVoiceQuartz': 'Quartz · 영어(호주)',
+  'modelSettings.liveVoiceNoeul': '노을 (한국어)',
+  'modelSettings.liveVoiceQuartz': 'Quartz (호주 영어)',
   'modelSettings.liveVoiceLegacyTitle': '음성 모델 변경 필요',
   'modelSettings.liveVoiceLegacyAction':
     '음성 설정에서 GPT-Live-1.1을 선택해 주세요.',
@@ -109,7 +111,7 @@ export const modelSettingsKo = {
   'modelSettings.liveVoiceLanguageHindi': '힌디어',
   'modelSettings.liveVoiceLanguageJapanese': '일본어',
   'modelSettings.consentContinuing':
-    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅마다 다시 묻지 않습니다. 모델 설정에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
+    '모델 선택을 확인하면 이 계정과 모델의 위 전송 범위에 계속 동의합니다. 같은 범위의 새 기록도 포함하며 채팅이나 통화마다 다시 묻지 않습니다. 모델 설정에서 철회할 수 있고 계정, 모델 또는 전송 범위가 바뀌면 다시 동의해야 합니다. 공개 검색의 별도 수신자에게는 이 동의가 적용되지 않습니다.',
 
   'modelSettings.decisionsUnavailable':
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',
@@ -204,7 +206,7 @@ export const modelSettingsKo = {
     '목록 조회는 음성이나 대화 내용을 보내지 않으며 통화를 시작하지 않습니다.',
   'modelSettings.apiPrivacy':
     'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다. 이용 가능한 크레딧은 API 계정에서 확인하세요.',
-  'modelSettings.selectedAiPrefix': '선택한 AI ·',
+  'modelSettings.selectedAiPrefix': '선택한 AI',
   'modelSettings.savedModelUnavailable':
     '저장된 모델 {model}의 현재 사용 가능 여부를 확인하지 못했습니다. 선택은 유지되며 다른 모델로 자동 전환하지 않습니다.',
 } as const;

@@ -12,11 +12,9 @@ import {
   planMealMenuRecognitionPhotos,
   type MealMenuRecognitionPhotoSource,
 } from './mealMenuRecognitionPhotos';
-import { sendUntilAborted } from './mealMenuRecognitionSend';
-import {
-  MEAL_MENU_RECOGNITION_PROMPT,
-  parseMealMenuRecognitionReply,
-} from './mealMenuRecognitionResponse';
+import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
+import { analyzeMealPhotos } from './mealMenuRecognitionSend';
+import { completeMealMenuReply } from './mealMenuRecognitionResult';
 import type {
   MealMenuRecognitionFailure,
   MealMenuRecognitionStore,
@@ -60,6 +58,7 @@ export interface MealMenuRecognitionInput {
   readonly photoInput: SupportedPhotoInput;
   readonly consent: MealMenuRecognitionConsent;
   readonly store: MealMenuRecognitionStore;
+  readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
   /** Aborted by "건너뛰기", back, app lock or background. */
   readonly signal: AbortSignal;
@@ -112,34 +111,19 @@ async function recognizeMeal(
     timedOut = true;
     attempt.abort();
   }, run.timeoutMs);
-  let jpegs: readonly string[] | null = null;
+  // Assigned by the prepare step; widened so TypeScript keeps the closure write.
+  let jpegs = null as readonly string[] | null;
   let reply: ConversationPhotoReply | 'not_consented';
   try {
-    jpegs = boundRecognitionPhotos(
-      await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
+    reply = await analyzeMealPhotos(
+      input,
+      run,
+      attempt.signal,
+      async () =>
+        (jpegs = boundRecognitionPhotos(
+          await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
+        )),
     );
-    if (attempt.signal.aborted || !run.live()) reply = { status: 'cancelled' };
-    else if (!jpegs) reply = { status: 'failed', reason: 'unavailable' };
-    // Recheck consent after preparing photos and before starting the send.
-    else if (
-      !run.consentValid() ||
-      !(await input.consent.has(recognitionTarget(input.photoInput))) ||
-      !run.consentValid()
-    )
-      reply = 'not_consented';
-    else if (!run.live()) reply = { status: 'cancelled' };
-    else
-      reply = await sendUntilAborted(
-        () =>
-          input.photoInput.send({
-            jpegBase64s: jpegs!,
-            prompt: MEAL_MENU_RECOGNITION_PROMPT,
-            signal: attempt.signal,
-            // The provider samples this again immediately before the native bridge.
-            isCurrent: () => input.isCurrent() && run.consentValid(),
-          }),
-        attempt.signal,
-      );
   } finally {
     clearTimeout(timer);
     input.signal.removeEventListener('abort', follow);
@@ -160,23 +144,29 @@ async function recognizeMeal(
   if (timedOut) {
     outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
   } else if (reply.status === 'text') {
-    const parsed = parseMealMenuRecognitionReply(reply.text);
-    if (parsed.status === 'names') {
-      const fill = await input.store.complete(mealId, parsed.names, now());
-      outcome = fill
-        ? {
-            mealId,
-            status: 'found',
-            added: fill.added.length,
-            overflow: fill.overflow,
-            ...sent,
-          }
+    const current = () => run.live() && run.consentValid();
+    const parsed = await completeMealMenuReply(
+      input,
+      stored,
+      reply.text,
+      current,
+      now,
+    );
+    if (!parsed.fill && !current()) {
+      await input.store.clear(mealId);
+      return run.consentValid() ? 'skipped' : 'not_consented';
+    }
+    outcome = parsed.fill
+      ? {
+          mealId,
+          status: 'found',
+          added: parsed.fill.added.length,
+          overflow: parsed.fill.overflow,
+          ...sent,
+        }
+      : parsed.status === 'invalid_response'
+        ? { mealId, status: 'failed', reason: 'invalid_response', ...sent }
         : { mealId, status: 'not_found', ...sent };
-    } else
-      outcome =
-        parsed.status === 'not_found'
-          ? { mealId, status: 'not_found', ...sent }
-          : { mealId, status: 'failed', reason: 'invalid_response', ...sent };
   } else {
     const reason = reply.status === 'failed' ? reply.reason : 'unavailable';
     outcome =

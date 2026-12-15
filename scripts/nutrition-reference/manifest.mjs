@@ -12,7 +12,7 @@ import { USE_CONDITION, USE_CONDITION_LABEL } from './sources.mjs';
 const ATTRIBUTION_PARTS = {
   dish: ['식품의약품안전처', '음식'],
   processed: ['식품의약품안전처', '가공식품'],
-  raw: ['농촌진흥청·해양수산부', '원재료성식품'],
+  raw: ['농촌진흥청 및 해양수산부', '원재료성식품'],
 };
 
 /** Credits exactly the datasets a build includes, so a partial `--include` build never credits extra sources. */
@@ -24,7 +24,7 @@ export function attributionFor(datasetIds) {
     const title = `「전국통합식품영양성분정보(${label})표준데이터」`;
     groups.set(agency, [...(groups.get(agency) ?? []), title]);
   }
-  const credits = [...groups].map(([agency, titles]) => `${agency} ${titles.join('·')}`);
+  const credits = [...groups].map(([agency, titles]) => `${agency} ${titles.join(', ')}`);
   return `${credits.join(', ')}를 이용했어요.`;
 }
 

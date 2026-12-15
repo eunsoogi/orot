@@ -104,7 +104,10 @@ enum ManualHistoryUITestSupport {
             + (observeGeometry ? ["-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"] : [])
             + (initialDate.map { ["-OROT_TEST_MANUAL_HISTORY_DATE", $0] } ?? [])
         app.launch()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        // Seeding appearance can leave sync onboarding ahead of Overview. Choose Later without requesting Health access.
+        let conversationID = "rag-conversation-screen"
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: UITestConditions.element(app, conversationID))
+        NavigationUITestConditions.route(app, markers: [conversationID])
     }
 
     /// Records only exposes a static entry; protected Memory reads belong to the child.
@@ -137,7 +140,7 @@ enum ManualHistoryUITestSupport {
         // Both originals and the independent memory are listed, while the retained projection stays hidden.
         XCTAssertEqual(rows.count, 3)
         XCTAssertTrue(original.label.hasSuffix(label), original.label)
-        XCTAssertTrue(retained.label.hasSuffix("기준일: 2024-01-07 · 직접 입력 · 미확인"), retained.label)
+        XCTAssertTrue(retained.label.hasSuffix("기준일: 2024-01-07 직접 입력 미확인"), retained.label)
     }
 
     @MainActor

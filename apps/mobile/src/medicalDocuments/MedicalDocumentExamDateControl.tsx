@@ -84,8 +84,7 @@ export function MedicalDocumentExamDateControl({
   return (
     <View style={styles.field} testID="medical-document-exam-date">
       <Text style={styles.label}>
-        {t('medicalDocument.examDate.label')}
-        {' · '}
+        {t('medicalDocument.examDate.label')}{' '}
         <Text testID="medical-document-exam-date-value">
           {examDate ?? t('medicalDocument.examDate.unknown')}
         </Text>

@@ -10,6 +10,8 @@ import type { ConversationArtifactSource } from '../../conversationTools/convers
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureEvidenceSources } from './captureEvidenceSources';
 import { RetainedSourceInvalidError } from './retainedSourceError';
+import { attachDocumentExcerptCoverage } from './retainDocumentExcerptCoverage';
+import type { AdmittedDocumentExcerpt } from '../../generatedReports/documentExcerptCoverage';
 import { fingerprint, stableJson } from './evidenceUtils';
 
 /** Capture generated parents as generated artifacts, never as clinical facts. */
@@ -17,6 +19,7 @@ export async function captureConversationSources(
   references: readonly EvidenceReference[],
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
+  documentExcerpt?: AdmittedDocumentExcerpt,
 ) {
   const reads = createConversationCaptureReadScope(signal);
   try {
@@ -139,11 +142,14 @@ export async function captureConversationSources(
     // Multiple dialogue turns can share the same original input; retain it once.
     return {
       mapping,
-      sources: [
-        ...new Map(
-          sources.map(source => [stableJson(source), source]),
-        ).values(),
-      ],
+      sources: attachDocumentExcerptCoverage(
+        [
+          ...new Map(
+            sources.map(source => [stableJson(source), source]),
+          ).values(),
+        ],
+        documentExcerpt,
+      ),
     };
   } finally {
     reads.dispose();

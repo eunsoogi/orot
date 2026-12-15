@@ -53,7 +53,7 @@ export function presentHealthQuantities(
                 ? 'healthContextCopy.noWorkoutOverlap'
                 : 'healthContextCopy.activityUnknown',
           ),
-          value: `${group.minimum} ~ ${group.maximum} ${series.unit} · ${t('healthContextCopy.countValue', { count: group.samples })}`,
+          value: `${group.minimum} ~ ${group.maximum} ${series.unit} ${t('healthContextCopy.countValue', { count: group.samples })}`,
         })) ?? []),
         ...(series.activityContext
           ? [
@@ -67,7 +67,7 @@ export function presentHealthQuantities(
           ? [
               {
                 label: t('healthContextCopy.latestMeasurement'),
-                value: `${series.latest.amount} ${series.unit} · ${formatLocaleDateTime(new Date(series.latest.occurredAt), 'ko-KR', { timeZone: scope.window.timeZone })}`,
+                value: `${series.latest.amount} ${series.unit} ${formatLocaleDateTime(new Date(series.latest.occurredAt), 'ko-KR', { timeZone: scope.window.timeZone })}`,
               },
             ]
           : []),

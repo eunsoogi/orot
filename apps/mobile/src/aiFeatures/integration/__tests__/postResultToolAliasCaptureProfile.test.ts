@@ -197,6 +197,9 @@ test.each(['one', 'same-six', 'distinct-six'] as const)(
         }),
       );
       const repeats = [...queries.values()];
+      const storedReads = [...queries]
+        .filter(([args]) => args.includes('health_quantity_day_totals'))
+        .map(([, calls]) => calls);
       // Publication must still fail after a real contributor deletion, even when
       // the exact alias was successfully retained immediately beforehand.
       await f.repository.delete('health_observation', f.inside.id);
@@ -208,15 +211,17 @@ test.each(['one', 'same-six', 'distinct-six'] as const)(
       expect(rejected.retained).toBe(false);
       expect(save).toHaveBeenCalledTimes(1);
       expect(failure).toHaveBeenCalledTimes(1);
-      // Two full strict outer fences remain. Inner live readers still validate
-      // independently; this patch removes quadratic outer scans, not all repeats.
-      expect(repeats).toEqual(
-        variant === 'one'
-          ? [3, 3]
-          : variant === 'same-six'
-            ? [13, 13]
-            : Array(12).fill(3),
-      );
+      // Each outer fence keeps its raw quantity and overlap reads. Only the
+      // live reader checks stored days once per distinct window, in its
+      // quantity and in its overlap statement, so the total number of reads
+      // is unchanged.
+      const windows = variant === 'distinct-six' ? count : 1;
+      const fences = (2 * count) / windows;
+      expect(storedReads).toEqual(Array(2 * windows).fill(1));
+      expect(repeats).toEqual([
+        ...Array.from({ length: windows }, () => [fences, fences]).flat(),
+        ...Array(2 * windows).fill(1),
+      ]);
     } finally {
       spy.mockRestore();
       NativeModules.OrotProviderDiagnostics = previousDiagnostic;

@@ -1,3 +1,4 @@
+import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
@@ -206,6 +207,18 @@ test.each([
       expect(JSON.stringify(requests)).not.toContain('private-turn');
       expect(JSON.stringify(requests)).not.toContain('other-turn');
       expect(requests).toHaveLength(3);
+      if (mode === 'summary') {
+        const writer = requests[2]!;
+        expect(fitsAnalysisContext(writer, 8192, 8192)).toBe(true);
+        expect(
+          writer.messages
+            .filter(message => message.role === 'tool')
+            .map(message => message.role === 'tool' && message.toolCallId),
+        ).toEqual(['records', 'search']);
+        expect(writer.tools?.map(tool => tool.name)).toContain(
+          'local-conversation-artifacts',
+        );
+      }
       if (isApple) {
         expect(
           requests.some(request =>

@@ -1,9 +1,11 @@
+import type { DocumentExcerptCoverage } from '../generatedReports/documentExcerptCoverage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RecordKind } from '@orot/storage';
 import type { DiseaseHypothesisAnalysis } from './types';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 
 export interface SavedRecordSummarySource {
+  readonly documentExcerptCoverage?: DocumentExcerptCoverage;
   readonly reference: EvidenceReference;
   readonly records: readonly {
     readonly kind: RecordKind | 'reviewed_memory' | 'manual_history';
@@ -65,6 +67,50 @@ export interface SavedSymptomSummary {
 /** Citations alone cannot account for uncited model inputs in older summaries. */
 export function hasCompleteSummaryLineage(saved: SavedSymptomSummary): boolean {
   return saved.inputLineage === 'complete';
+}
+
+/** Project a saved summary's committed analysis shape, optionally stripping live evidence arrays for archived views. */
+export function projectSavedSymptomSummaryAnalysis(
+  saved: SavedSymptomSummary,
+  options: {
+    readonly includeEvidence: boolean;
+    readonly savedSummaryExtras?: Pick<
+      Extract<
+        NonNullable<DiseaseHypothesisAnalysis['savedSummary']>,
+        { readonly status: 'saved' }
+      >,
+      'sourceChanged' | 'documentNotices'
+    >;
+  },
+): DiseaseHypothesisAnalysis {
+  const { analysis } = saved;
+  return {
+    presentation: 'symptom_summary',
+    ...(analysis.omittedUnsupportedContent === true
+      ? { omittedUnsupportedContent: true }
+      : {}),
+    ...(analysis.incompleteEvidence === true
+      ? { incompleteEvidence: true }
+      : {}),
+    hypotheses: analysis.hypotheses.map(section => ({
+      title: section.title,
+      summary: section.summary,
+      missingData: section.missingData,
+      uncertainty: section.uncertainty,
+      // Stored references as saved: counted, never restored or re-read when stripped.
+      supportingEvidence: options.includeEvidence
+        ? section.supportingEvidence
+        : [],
+      contraryEvidence: options.includeEvidence ? section.contraryEvidence : [],
+    })),
+    savedSummary: {
+      status: 'saved',
+      id: saved.id,
+      createdAt: saved.createdAt,
+      modelName: saved.modelName,
+      ...options.savedSummaryExtras,
+    },
+  };
 }
 export type SavedSummaryListItem = Pick<
   SavedSymptomSummary,

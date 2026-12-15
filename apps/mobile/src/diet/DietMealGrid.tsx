@@ -9,7 +9,7 @@ const gap = appSpacing.lg;
 /** Reflows the same keyed cards in reading order, within one usable body region. */
 export function DietMealGrid({ children }: { children: ReactElement[] }) {
   const { setMeasuredWidth, width, leadingInset, cardWidth } =
-    useDietMealGridPlan(children.length);
+    useDietMealGridPlan();
 
   return (
     <View

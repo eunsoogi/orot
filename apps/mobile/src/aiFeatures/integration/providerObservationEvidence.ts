@@ -8,6 +8,7 @@ import {
   isBulkSensorObservation,
   summarizeProviderObservations,
 } from './providerObservationProjection';
+import { registerCanonicalSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { healthOverviewFacts } from './healthOverviewFacts';
 import { fingerprint } from './evidenceUtils';
 
@@ -112,30 +113,34 @@ export function providerObservationEvidence(
         },
       };
     };
-    retained.push(
-      addProviderJsonEvidence(registry, {
-        reference: {
-          sourceKind: 'personal_record',
-          sourceId: id,
-          evidenceId: id,
-          sourceRevision: revision,
-          evidenceRevision: revision,
-          locator: {
-            kind: 'health_overview',
-            topic: 'sensor_summary',
-            references: references.map(reference => ({ ...reference! })),
-          },
-          effectiveTime: null,
-          reviewState: members.every(item => item.reviewState === 'reviewed')
-            ? 'reviewed'
-            : 'unknown',
+    const item = addProviderJsonEvidence(registry, {
+      reference: {
+        sourceKind: 'personal_record',
+        sourceId: id,
+        evidenceId: id,
+        sourceRevision: revision,
+        evidenceRevision: revision,
+        locator: {
+          kind: 'health_overview',
+          topic: 'sensor_summary',
+          references: references.map(reference => ({ ...reference! })),
         },
-        prefix: 'sensor_period_summary: ',
-        value: group.content,
-        readSource,
-        validate: signal => registry.revalidateEvidence(members, signal),
-      }),
+        effectiveTime: null,
+        reviewState: members.every(member => member.reviewState === 'reviewed')
+          ? 'reviewed'
+          : 'unknown',
+      },
+      prefix: 'sensor_period_summary: ',
+      value: group.content,
+      readSource,
+      validate: signal => registry.revalidateEvidence(members, signal),
+    });
+    registerCanonicalSensorPromptEvidence(
+      registry,
+      item,
+      providerJsonContent(registry, group.content, 'sensor_period_summary: '),
     );
+    retained.push(item);
   }
   return retained;
 }

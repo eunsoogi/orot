@@ -137,7 +137,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   );
   expect(screen.getByTestId('live-voice-voice')).toHaveProp(
     'accessibilityValue',
-    { text: '노을 · 한국어' },
+    { text: '노을 (한국어)' },
   );
   expect(screen.getByTestId('live-voice-language')).toBeDisabled();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();

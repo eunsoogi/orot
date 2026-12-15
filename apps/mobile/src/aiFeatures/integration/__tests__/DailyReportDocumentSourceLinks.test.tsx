@@ -58,7 +58,7 @@ test('document links show the label, are announced as an open action, and open t
     { onOpen },
   );
   await fireEvent.press(screen.getByTestId('report-sources'));
-  expect(screen.getByText(`${NAME} · 검사일 미확인 · 1쪽`)).toBeTruthy();
+  expect(screen.getByText(`${NAME} 검사일 미확인 1쪽`)).toBeTruthy();
   // The separator is not read aloud, and the button names its action.
   expect(
     screen.getByRole('button', { name: `출처 열기, ${NAME}, 검사일 미확인` }),
@@ -110,9 +110,7 @@ test('a label follows its source, not its place on screen, and repeats use the o
     `출처 열기, ${NAME}, 검사일 2034-12-20`,
     '기록 출처 4 열기',
   ]);
-  expect(
-    screen.getByText(`${NAME} · 검사일 2034-12-20 · 1쪽 · 출처 2`),
-  ).toBeTruthy();
+  expect(screen.getByText(`${NAME} 검사일 2034-12-20 1쪽 출처 2`)).toBeTruthy();
 });
 
 test('in a conversation, a long document label wraps so its exam date and page stay visible', async () => {
@@ -131,7 +129,7 @@ test('in a conversation, a long document label wraps so its exam date and page s
     true,
   );
   await fireEvent.press(screen.getByTestId('report-sources'));
-  const caption = screen.getByText(`${title} · 검사일 2035-01-01 · 12쪽`);
+  const caption = screen.getByText(`${title} 검사일 2035-01-01 12쪽`);
   expect(caption.props.numberOfLines).toBeUndefined();
   // The pills wrap onto further lines rather than scroll sideways.
   expect(

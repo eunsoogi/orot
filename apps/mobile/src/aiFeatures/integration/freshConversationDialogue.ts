@@ -106,3 +106,15 @@ export function historyHasDurableContext(history: FreshConversationHistory) {
     history.references.length || history.historicalDialogueParents?.length,
   );
 }
+
+/** Pass the app-owned historical dialogue separately from live evidence. */
+export function conversationRetentionHistoryOptions(
+  history: FreshConversationHistory,
+) {
+  return {
+    priorDialogue: history.priorTurns,
+    historicalDialogueParents: history.historicalDialogueParents,
+    priorUserReports: history.reports,
+    ...(history.omitted ? { priorDialogueOmitted: true as const } : {}),
+  };
+}

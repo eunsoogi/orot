@@ -66,9 +66,9 @@ it('shows original dates and review labels without duplicating or retargeting co
     unifySavedMemories([agent, projected], [undated, corrected]),
   );
   await render(<SavedMemoryBrowser load={load} onOpenMemory={open} />);
-  expect(screen.getByText('기준일을 모름 · 직접 입력 · 미확인')).toBeTruthy();
+  expect(screen.getByText('기준일을 모름 직접 입력 미확인')).toBeTruthy();
   expect(
-    screen.getByText('기준일: 2025-12-30 · 직접 입력 · 확인 필요'),
+    screen.getByText('기준일: 2025-12-30 직접 입력 확인 필요'),
   ).toBeTruthy();
   expect(screen.getByText(/^저장:/u)).toBeTruthy();
   expect(screen.queryByText(projected.text)).toBeNull();

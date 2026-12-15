@@ -153,7 +153,7 @@ export function VisitQuestionReviewCard({
             {citation.sourceKind === 'reviewed_memory'
               ? t('visitQuestions.review.evidence.source.reviewedMemory')
               : t('visitQuestions.review.evidence.source.personalRecord')}
-            {citation.effectiveTime ? ` · ${citation.effectiveTime}` : ''}
+            {citation.effectiveTime ? ` ${citation.effectiveTime}` : ''}
           </Text>
           <Text
             style={styles.evidenceContent}

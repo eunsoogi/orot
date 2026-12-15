@@ -108,9 +108,9 @@ test('selects and reads one day at a time with both components', async () => {
   await render(overview(rangeData(128, 82)));
   const plot = screen.getByTestId('pressure-plot');
   expect(plot.props.accessibilityLabel).toContain(
-    '12월 10일 · 수축기 평균 125 (120–130) · 이완기 평균 85 (80–90) mmHg · 측정 2회',
+    '12월 10일, 수축기 평균 125 (120–130), 이완기 평균 85 (80–90) mmHg, 측정 2회',
   );
-  expect(plot.props.accessibilityLabel).toContain('12월 11일 · 기록 없음');
+  expect(plot.props.accessibilityLabel).toContain('12월 11일 기록 없음');
   const labels = [];
   for (let step = 0; step < 4; step += 1) {
     await fireEvent(
@@ -123,10 +123,10 @@ test('selects and reads one day at a time with both components', async () => {
     labels.push(screen.getByTestId('pressure-plot').props.accessibilityLabel);
   }
   expect(labels).toEqual([
-    '12월 10일 · 수축기 평균 125 (120–130) · 이완기 평균 85 (80–90) mmHg · 측정 2회',
-    '12월 11일 · 기록 없음',
-    '12월 12일 · 수축기 평균 128 · 이완기 평균 82 mmHg · 측정 1회',
-    '12월 12일 · 수축기 평균 128 · 이완기 평균 82 mmHg · 측정 1회',
+    '12월 10일, 수축기 평균 125 (120–130), 이완기 평균 85 (80–90) mmHg, 측정 2회',
+    '12월 11일 기록 없음',
+    '12월 12일, 수축기 평균 128, 이완기 평균 82 mmHg, 측정 1회',
+    '12월 12일, 수축기 평균 128, 이완기 평균 82 mmHg, 측정 1회',
   ]);
 });
 
@@ -217,7 +217,7 @@ test('Overview joins measured days for both components and never selects a gap',
   ]);
 
   const plot = () => screen.getByTestId('pressure-plot');
-  expect(plot().props.accessibilityLabel).toContain('12월 11일 · 기록 없음');
+  expect(plot().props.accessibilityLabel).toContain('12월 11일 기록 없음');
   const labels = [];
   for (let index = 0; index < 4; index += 1) {
     await fireEvent(plot(), 'accessibilityAction', {
@@ -227,7 +227,7 @@ test('Overview joins measured days for both components and never selects a gap',
   }
   expect(labels[0]).toContain('12월 9일');
   expect(labels[1]).toContain(
-    '12월 10일 · 수축기 평균 125 (120–130) · 이완기 평균 85 (80–90) mmHg · 측정 2회',
+    '12월 10일, 수축기 평균 125 (120–130), 이완기 평균 85 (80–90) mmHg, 측정 2회',
   );
   expect(labels[2]).toContain('12월 12일');
   expect(labels[3]).toContain('12월 13일');

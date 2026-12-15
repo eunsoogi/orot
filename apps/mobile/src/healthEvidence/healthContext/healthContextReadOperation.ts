@@ -13,6 +13,10 @@ import {
   type CommittedReportScope,
 } from './committedReportScope';
 import type { HealthContextReader } from './reader';
+import {
+  readHealthContextTopics,
+  registerHealthContextTopicReader,
+} from './topicReader';
 import type { HealthContextReport } from './types';
 
 type Operation = { readonly read: HealthContextReader; dispose(): void };
@@ -45,27 +49,48 @@ export function registerHealthContextReadOwner(
     if (operationSignal?.aborted) clearDiagnostic();
     operationSignal?.addEventListener('abort', clearDiagnostic, { once: true });
     let disposed = false;
+    // Both forms keep the same caller and operation cancellation and fall back
+    // to the base reader after disposal.
+    const guarded = async <T>(
+      callerSignal: AbortSignal | undefined,
+      released: () => Promise<T>,
+      run: (signal: AbortSignal) => Promise<T>,
+    ): Promise<T> => {
+      if (disposed) return released();
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      const signals = [callerSignal, operationSignal].filter(
+        (value): value is AbortSignal => value !== undefined,
+      );
+      for (const signal of signals) {
+        if (signal.aborted) cancel();
+        signal.addEventListener('abort', cancel, { once: true });
+      }
+      try {
+        return await run(controller.signal);
+      } finally {
+        for (const signal of signals)
+          signal.removeEventListener('abort', cancel);
+        // Disposal can overlap a queued transaction. Never retain its late result.
+        if (disposed && !sharedCache) cache.clear();
+      }
+    };
+    const read: HealthContextReader = (...args) =>
+      guarded(
+        args[2],
+        () => reader(...args),
+        signal => scoped(args[0], args[1], signal, args[3]),
+      );
+    registerHealthContextTopicReader(read, (window, topics, signal, trace) =>
+      guarded(
+        signal,
+        () => readHealthContextTopics(reader, window, topics, signal, trace),
+        scopedSignal =>
+          readHealthContextTopics(scoped, window, topics, scopedSignal, trace),
+      ),
+    );
     return {
-      read: async (...args) => {
-        if (disposed) return reader(...args);
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        const signals = [args[2], operationSignal].filter(
-          (value): value is AbortSignal => value !== undefined,
-        );
-        for (const signal of signals) {
-          if (signal.aborted) cancel();
-          signal.addEventListener('abort', cancel, { once: true });
-        }
-        try {
-          return await scoped(args[0], args[1], controller.signal, args[3]);
-        } finally {
-          for (const signal of signals)
-            signal.removeEventListener('abort', cancel);
-          // Disposal can overlap a queued transaction. Never retain its late result.
-          if (disposed && !sharedCache) cache.clear();
-        }
-      },
+      read,
       dispose() {
         disposed = true;
         clearDiagnostic();
