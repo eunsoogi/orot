@@ -139,19 +139,37 @@ test('missing iOS bridge cannot open either Sync checkpoint reader', async () =>
   }
 });
 
+async function actWithSyncErrors(work: () => void | Promise<void>) {
+  try {
+    await act(work);
+  } catch (error) {
+    if (!(error instanceof AggregateError)) throw error;
+    throw new Error(
+      error.errors
+        .map(reason =>
+          reason instanceof Error ? reason.stack : String(reason),
+        )
+        .join('\n'),
+    );
+  }
+}
+
 test('a held manual checkpoint cannot republish after actual lock or exact route retirement', async () => {
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   mockNative.confirmAvailable.mockResolvedValue(true);
   mockNative.subscribeToLoss.mockClear();
   let retained = true;
-  let notify!: () => void;
+  const routeListeners = new Set<() => void>();
+  const notify = () => routeListeners.forEach(listener => listener());
   const ownership = {
     isCurrent: () => retained,
     isRetained: () => retained,
     subscribe(listener: () => void) {
-      notify = listener;
-      return () => {};
+      routeListeners.add(listener);
+      return () => {
+        routeListeners.delete(listener);
+      };
     },
   };
   const loadSelection = jest.fn(async () => ['sleep'] as const);
@@ -185,7 +203,7 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
     await pressing;
     await waitFor(() => expect(loadStatus).toHaveBeenCalledTimes(2));
     const [lock, , unlock] = mockNative.subscribeToLoss.mock.calls[0]!;
-    await act(async () => {
+    await actWithSyncErrors(async () => {
       lock();
       unlock();
       unlock();
@@ -193,16 +211,16 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
     await screen.findByTestId('settings-sync-selected-features');
     expect(loadStatus).toHaveBeenCalledTimes(3);
     expect(loadSelection).toHaveBeenCalledTimes(2);
-    await act(async () =>
+    await actWithSyncErrors(async () =>
       release({ status: 'complete', updatedAt: '2038-12-16T05:00:00.000Z' }),
     );
     expect(screen.queryByTestId('settings-sync-attempted-features')).toBeNull();
-    await act(async () => {
+    await actWithSyncErrors(async () => {
       retained = false;
       notify();
     });
     expect(screen.queryByTestId('settings-sync-selected-features')).toBeNull();
-    await act(async () => {
+    await actWithSyncErrors(async () => {
       retained = true;
       notify();
       unlock();
