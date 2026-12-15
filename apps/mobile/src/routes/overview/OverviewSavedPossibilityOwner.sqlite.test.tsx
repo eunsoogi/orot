@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -36,12 +38,6 @@ import {
   legacyObservation,
   seedMixedOverviewPossibilityReports,
 } from './testSupport/overviewSavedPossibilityFixtures';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const empty =
   '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';

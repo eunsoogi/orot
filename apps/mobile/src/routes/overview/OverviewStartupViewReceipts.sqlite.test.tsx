@@ -12,10 +12,12 @@ import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(() => false),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    jest.fn(() => false),
+    true,
+  ),
+);
 
 test('committed stock presenters report only exact sampled selection and visible outcomes', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');

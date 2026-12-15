@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { detail } from './testSupport/overviewRemovalHost';
 import {
   act,
@@ -40,11 +42,6 @@ jest.mock('../../generatedReports/readers', () => ({
   openGeneratedReportReader: jest.fn(),
 }));
 jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 registerOverviewNativeSceneFixture();
 const phase = AppState.currentState;
 afterEach(async () => {

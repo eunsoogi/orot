@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import type { Appointment } from '@orot/domain';
@@ -14,8 +15,6 @@ import {
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const cases = [
   'saved',

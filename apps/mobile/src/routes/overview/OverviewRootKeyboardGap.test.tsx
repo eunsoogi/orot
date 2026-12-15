@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { AiFeatureSharedNavigationStateProvider } from '../../aiFeatures/integration/AiFeatureSharedNavigationState';
@@ -18,11 +19,6 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { AppConversationScene } from '../AppConversationScene';
 import type { AppNavigationRoute } from '../appNavigationRoute';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(installKeyboardReturnHarness);
 afterEach(() => jest.restoreAllMocks());

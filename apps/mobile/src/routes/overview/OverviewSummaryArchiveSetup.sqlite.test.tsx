@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import * as possibilityReader from '../../generatedReports/readLatestOwnedPossibility';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
@@ -36,11 +38,6 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 const currentScreen = () => true;
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;

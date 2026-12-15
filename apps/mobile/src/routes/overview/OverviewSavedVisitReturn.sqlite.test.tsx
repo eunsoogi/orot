@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { formatDateTime } from '../../i18n';
 import { useContext } from 'react';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
@@ -27,8 +28,6 @@ import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedV
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test.each([
   'tab round trip',

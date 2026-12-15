@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import '../../../test-support/mocks/readOnlyKeychain';
 import {
   act,
   fireEvent,
@@ -36,17 +39,6 @@ import {
   withScene,
 } from './testSupport/savedReportDisplayScene';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 const current = () => true;
 const routeOwner = { isCurrent: current, subscribe: () => () => {} };

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
@@ -31,7 +32,6 @@ import {
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 function Summary(props: OverviewHealthSummaryOwner) {

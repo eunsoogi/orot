@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
@@ -19,8 +20,6 @@ import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { t } from '../../i18n';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 
