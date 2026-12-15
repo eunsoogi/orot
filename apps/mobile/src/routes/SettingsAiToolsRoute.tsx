@@ -15,7 +15,7 @@ import {
   conversationToolCatalog,
   type ConversationToolCatalogEntry,
   type ConversationToolRouteState,
-} from '../conversationTools/conversationToolCatalog';
+} from '../aiFeatures/integration/conversationToolCatalog';
 import { SettingsListRowFrame } from './SettingsListRowFrame';
 import {
   SettingsSubsection,

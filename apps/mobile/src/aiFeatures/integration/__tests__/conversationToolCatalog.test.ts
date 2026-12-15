@@ -1,12 +1,12 @@
-import { ko } from '../../i18n/ko';
+import { ko } from '../../../i18n/ko';
 import { conversationToolCatalog } from '../conversationToolCatalog';
-import { canonicalLiveCommonRegistration } from '../../voiceConversation/ownedLiveConversationDeclarations';
+import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
 import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
   searchGatedLiveConversationTools,
-} from '../../voiceConversation/liveConversationToolPolicy';
-import { conversationActionCatalog } from '../../voiceConversation/testSupport/conversationActionCatalogFixture';
+} from '../../../voiceConversation/liveConversationToolPolicy';
+import { conversationActionCatalog } from '../../../voiceConversation/testSupport/conversationActionCatalogFixture';
 
 const entries = (catalog = conversationToolCatalog()) =>
   catalog.groups.flatMap(group => group.tools);

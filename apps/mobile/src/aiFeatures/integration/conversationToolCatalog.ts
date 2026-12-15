@@ -2,8 +2,8 @@ import {
   liveConversationToolPolicy,
   searchGatedLiveConversationTools,
   type LiveConversationToolId,
-} from '../voiceConversation/liveConversationToolPolicy';
-import { liveCommonCatalog } from '../voiceConversation/liveConversationReadCatalog';
+} from '../../voiceConversation/liveConversationToolPolicy';
+import { liveCommonCatalog } from '../../voiceConversation/liveConversationReadCatalog';
 
 /** Purpose groups shown in Settings, in display order. */
 export const conversationToolCatalogGroups = [
