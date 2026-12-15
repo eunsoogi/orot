@@ -8,43 +8,102 @@ const fs = require('node:fs') as {
 const { join } = require('node:path') as { join(...parts: string[]): string };
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 
-/** A callback owns one migrated connection for its full lifetime. By default
- * it uses the existing in-memory scheduler; an optional file lives only in
- * a fresh helper-owned directory and can never alias another test's database.
- * Keep the callback's SQL/transactions awaited before returning. */
-export async function withMigratedDatabase<T>(
-  runFixture: (fixture: {
-    database: SqlDatabase;
-    filename: string;
-  }) => Promise<T>,
-  options: {
-    file?: boolean;
-    transaction?: 'immediate' | 'deferred';
-  } = {},
-): Promise<T> {
-  const directory = options.file
-    ? fs.mkdtempSync(join(tmpdir(), 'orot-migrated-sqlite-'))
-    : undefined;
-  const filename = directory ? join(directory, 'fixture.sqlite') : ':memory:';
+type Connection = { database: SqlDatabase; close(): unknown };
+type Fixture = { database: SqlDatabase; filename: string };
+type Options = { file?: boolean; transaction?: 'immediate' | 'deferred' };
+
+/** Only the owner of a temporary directory removes it. Even an open failure
+ * must leave no SQLite file, journal, or WAL behind. */
+async function withDatabasePath<T>(
+  file: boolean,
+  run: (filename: string) => Promise<T>,
+) {
+  if (!file) return run(':memory:');
+  const directory = fs.mkdtempSync(join(tmpdir(), 'orot-migrated-sqlite-'));
   try {
-    const opened = openSqliteTestDatabase(filename, options.transaction);
-    return await withMigratedConnection(opened, ({ database }) =>
-      runFixture({ database, filename }),
-    );
+    return await run(join(directory, 'fixture.sqlite'));
   } finally {
-    if (directory) fs.rmSync(directory, { recursive: true, force: true });
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/** A callback owns one migrated connection for its full lifetime. Keep all
+ * SQL and transactions awaited before returning, including on a file queue. */
+export function withMigratedDatabase<T>(
+  runFixture: (fixture: Fixture) => Promise<T>,
+  options: Options = {},
+): Promise<T> {
+  return withDatabasePath(options.file ?? false, filename =>
+    withMigratedConnection(
+      openSqliteTestDatabase(filename, options.transaction),
+      ({ database }) => runFixture({ database, filename }),
+    ),
+  );
+}
+
+/** Reopen the same file without migrating again. Consumers can retain the
+ * old handle to prove that a restarted reader observes committed data. */
+export function withReopenableDatabase<T>(
+  runFixture: (fixture: Fixture & { reopen(): void }) => Promise<T>,
+) {
+  return withDatabasePath(true, async filename => {
+    let current: ReturnType<typeof openSqliteTestDatabase> | undefined;
+    const close = () => {
+      const previous = current;
+      current = undefined;
+      previous?.close();
+    };
+    function reopen() {
+      close();
+      current = openSqliteTestDatabase(filename);
+    }
+    reopen();
+    return withMigratedConnection(
+      {
+        filename,
+        get database() {
+          if (!current) throw new Error('The fixture has been closed.');
+          return current.database;
+        },
+        reopen,
+        close,
+      },
+      runFixture,
+    );
+  });
+}
+
+/** For a borrowed writer (an instrumented transaction, a second connection,
+ * or an existing test host), leave teardown to the owning fixture. */
+export async function prepareBorrowedDatabase(database: SqlDatabase) {
+  await runMigrations(database);
+  return database;
+}
+
+/** Some setups return a live fixture to a test that controls its lifetime.
+ * Transfer ownership only after a successful migration. */
+export async function openMigratedConnection<C extends Connection>(
+  connection: C,
+  database = connection.database,
+): Promise<C> {
+  try {
+    await prepareBorrowedDatabase(database);
+    return connection;
+  } catch (error) {
+    await connection.close();
+    throw error;
   }
 }
 
 /** Keep the caller's SQLite scheduler, instrumentation and extra handles.
  * File queues drain asynchronously, including on migration or callback failure.
  * The connection is owned by this scope and must not escape its callback. */
-export async function withMigratedConnection<
-  C extends { database: SqlDatabase; close(): unknown },
-  T,
->(connection: C, runFixture: (fixture: C) => Promise<T>): Promise<T> {
+export async function withMigratedConnection<C extends Connection, T>(
+  connection: C,
+  runFixture: (fixture: C) => Promise<T>,
+): Promise<T> {
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     return await runFixture(connection);
   } finally {
     await connection.close();
