@@ -1,0 +1,148 @@
+import { markMealDeleted, readMeal, updateMeal } from '@orot/storage';
+import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
+import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
+import { mealFoodSnapshot } from '../mealFoodSnapshot';
+import { mealPhotoNative } from '../mealPhotoNative';
+import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
+import { readMealMenuExamples } from '../mealMenuExamples';
+import { runMealMenuRecognition } from '../mealMenuRecognition';
+import { recognitionTarget } from '../mealMenuRecognitionGate';
+import { fakeNative } from '../testSupport/dietTestSupport';
+import {
+  fakePhotoInput,
+  lookupFixture,
+  lookupNow,
+} from '../testSupport/mealMenuRecognitionTestSupport';
+
+jest.mock('../mealPhotoNative', () => ({
+  ...jest.requireActual('../mealPhotoNative'),
+  mealPhotoNative: jest.fn(),
+}));
+
+const food = (name: string, code: string) =>
+  nutritionReferenceFoodFromRow(
+    {
+      name,
+      code,
+      kind: 0,
+      tier: 0,
+      serving_reference: '100g',
+      nutrient_basis: '100g',
+      energy_kcal: 8300,
+    },
+    'kr-food-2099-01-01',
+  );
+
+async function fixture() {
+  const f = await lookupFixture();
+  const known = food('계란김밥류', 'example-b');
+  const ordinary = food('참치김밥류', 'example-a');
+  const menu = {
+    ...mealFoodSnapshot({ kind: 'public', food: known }),
+    portion: 2,
+  };
+  const first = await f.addMeal('example-1', { menu: [menu] });
+  const second = await f.addMeal('example-2', { menu: [menu] });
+  await f.addMeal('ai', { menu: [{ ...menu, nameSource: 'ai' }] });
+  await f.addMeal('multiple-photos', { menu: [menu], photos: 2 });
+  await f.addMeal('multiple-menus', { menu: [menu, menu] });
+  const target = await f.addMeal('target');
+  const ids = [first.photos[0]!.id, second.photos[0]!.id];
+  const match = jest.fn(async () => ids.map(id => ({ id, distance: 0.1 })));
+  jest
+    .mocked(mealPhotoNative)
+    .mockReturnValue(fakeNative({ matchMealPhotoExamples: match }).native);
+  const search = jest.fn(async () => [ordinary, known]);
+  const resolveCatalog = createMealMenuCatalogResolver(async () => ({
+    search,
+  }));
+  async function run(reply: ConversationPhotoReply) {
+    const model = fakePhotoInput(() => reply);
+    await f.consent.grant(recognitionTarget(model.input));
+    await runMealMenuRecognition({
+      mealIds: ['target'],
+      photoInput: model.input,
+      consent: f.consent,
+      store: f.store,
+      photos: f.photoSource,
+      resolveCatalog,
+      signal: new AbortController().signal,
+      isCurrent: () => true,
+      now: () => lookupNow,
+    });
+    return model;
+  }
+  return { ...f, known, ordinary, first, target, ids, match, run };
+}
+
+test.each(['없음', '김밥류'])(
+  'uses two manual visual examples only after the normal responder (%s)',
+  async text => {
+    const f = await fixture();
+    try {
+      const model = await f.run({ status: 'text', text });
+      expect(f.match.mock.calls).toEqual([
+        [f.target.photos[0]!.id, expect.arrayContaining(f.ids)],
+      ]);
+      expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
+        expect.objectContaining({
+          name: f.known.name,
+          nameSource: 'ai',
+          foodRef: expect.objectContaining({ code: f.known.code }),
+          portion: 1,
+        }),
+      ]);
+      expect(model.send).toHaveBeenCalledTimes(1);
+      const [request] = model.send.mock.calls[0]!;
+      expect(request.jpegBase64s).toHaveLength(1);
+      expect(request.prompt).not.toContain(f.known.name);
+      expect(request.prompt).not.toContain(f.ids[0]);
+      expect(
+        await readMealMenuExamples(f.database, 'other-meal', 'unused'),
+      ).toHaveLength(2);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('a correction or deletion while matching removes stale history at the write boundary', async () => {
+  const f = await fixture();
+  try {
+    f.match.mockImplementationOnce(async () => {
+      await updateMeal(f.database, { ...f.first.meal, menuItems: [] });
+      await markMealDeleted(f.database, 'example-2', lookupNow);
+      return f.ids.map(id => ({ id, distance: 0.1 }));
+    });
+    await f.run({ status: 'text', text: '김밥류' });
+    expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
+      expect.objectContaining({
+        name: '김밥류',
+        foodRef: expect.objectContaining({ code: f.ordinary.code }),
+      }),
+    ]);
+    expect(
+      await readMealMenuExamples(f.database, 'other-meal', 'unused'),
+    ).toHaveLength(0);
+  } finally {
+    f.close();
+  }
+});
+
+test('never overrides an exact distinct result or rescues a provider refusal', async () => {
+  const f = await fixture();
+  try {
+    await f.run({ status: 'failed', reason: 'refused' });
+    expect(f.match).not.toHaveBeenCalled();
+    const exact = f.ordinary.name;
+    await f.run({ status: 'text', text: exact });
+    expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
+      expect.objectContaining({
+        name: exact,
+        foodRef: expect.objectContaining({ code: f.ordinary.code }),
+      }),
+    ]);
+  } finally {
+    f.close();
+  }
+});
