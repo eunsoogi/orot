@@ -1,6 +1,6 @@
 import { applySleepChanges } from '../sync';
 import type { SleepImportState, SleepSyncChanges } from '../types';
-import { healthKitSleepSample } from '../testFixtures';
+import { healthKitSleepSample } from '../testSupport/sleepFixtures';
 
 describe('sleep incremental import state', () => {
   const empty: SleepImportState = { samples: [], anchor: null };

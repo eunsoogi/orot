@@ -1,9 +1,8 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { DailyReportSourceCoverage } from '@orot/domain';
 import { DailyReportCoverage } from '../DailyReportCoverage';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const coverage: DailyReportSourceCoverage[] = [
   {

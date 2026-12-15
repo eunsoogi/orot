@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
   fireEvent,
@@ -42,7 +43,6 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
   isDatabaseKeyBackupEligible: jest.fn(async () => true),
   migrateDatabaseKeyForBackup: jest.fn(async () => 'alreadyEligible'),
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../layout/SafeAreaLayout', () => {
   const { createElement } = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');

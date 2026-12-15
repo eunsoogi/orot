@@ -10,7 +10,7 @@ import {
   createServices,
   original,
   source,
-} from '../recordingExportTestFixtures';
+} from '../testSupport/recordingExportTestFixtures';
 test('separates the two share options and explains their destination', async () => {
   const { transcriptService, exportService } = createServices([original]);
   await render(

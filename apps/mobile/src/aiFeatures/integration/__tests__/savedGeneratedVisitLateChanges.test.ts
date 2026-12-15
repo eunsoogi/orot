@@ -1,11 +1,11 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
 import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { notifyReviewedQuestionCommit } from '../../../agent/visitQuestions/reviewedQuestionCommits';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
@@ -13,9 +13,7 @@ import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents'
 test.each(['delete', 'add', 'move', 'other-visit'] as const)(
   'fails a saved read that a committed %s overlaps; the generated source is not read',
   async change => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const untrack = await trackVisitQuestionRemovals(connection.database);
       const { conversations } = await createRecursiveArtifactChain(
         connection.database,
@@ -123,8 +121,6 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
           message: '저장된 질문 목록이 바뀌었어요. 다시 불러와 주세요.',
         });
       }
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

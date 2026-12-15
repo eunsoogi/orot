@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { DiseaseHypothesesScreenOutput } from '../DiseaseHypothesesScreenOutput';
 import { getDiseaseHypothesisCopy } from '../copy';
-import { hypothesis, reference } from '../taskTestSupport';
+import { hypothesis, reference } from '../testSupport/taskTestSupport';
 
 test('a historical result keeps each clinical source group outside its card and opens the exact reference', async () => {
   const contrary = { ...reference, evidenceId: 'synthetic-contrary' };

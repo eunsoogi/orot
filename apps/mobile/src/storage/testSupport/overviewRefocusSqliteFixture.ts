@@ -1,6 +1,8 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { createRecordRepository } from '@orot/storage';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -24,7 +26,7 @@ export async function fixture() {
   const writer = openSqliteTestDatabase(file);
   await writer.database.execute('PRAGMA journal_mode = WAL');
   const db = guardedNativeDatabase(writer.database);
-  await runMigrations(db);
+  await prepareBorrowedDatabase(db);
   await ensureHealthContextGeneration(db);
   const repository = createRecordRepository(db);
   for (const [id, effective] of [
@@ -63,13 +65,13 @@ export async function fixture() {
       closeOwnedPhysical: async () => reader.close(),
     } as unknown as DB;
   });
-  const oldNative = NativeModules.ConversationExecutionModule;
+
   const oldAppState = AppState.currentState;
   AppState.currentState = 'active';
   let available = true;
   let epoch = firstEpoch;
   let pendingGeneration: Promise<void> | undefined;
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     addListener() {},
     removeListeners() {},
     protectedDataAvailable: async () => available,
@@ -77,7 +79,7 @@ export async function fixture() {
       await pendingGeneration;
       return epoch;
     },
-  };
+  });
   let owner: DB | null = db as unknown as DB;
   return {
     queries,
@@ -126,7 +128,7 @@ export async function fixture() {
       owner = null;
     },
     close() {
-      NativeModules.ConversationExecutionModule = oldNative;
+      restoreExecution();
       AppState.currentState = oldAppState;
       writer.close();
       rmSync(path, { recursive: true, force: true });

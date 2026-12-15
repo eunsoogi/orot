@@ -1,7 +1,7 @@
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { configureHealthKitAutoSync } from '../autoSyncSettings';
 import { manualWorkoutHistoryReplayWindowMs } from '../workoutHistoryReplayWindow';
-import { page } from '../commonObservations/testSyncSupport';
+import { page } from '../commonObservations/testSupport/sync';
 import { deferred } from '../unifiedImport/testSupport';
 import {
   replayWindowClock as clock,

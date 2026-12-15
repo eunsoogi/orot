@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import type { EncounterPending } from '@orot/agent-runtime';
@@ -9,7 +10,6 @@ import { captureIndependentReadRevision } from '../../storage/protectedReadRevis
 import { settleEncounterDisplay } from '../settledEncounterDisplay';
 import { EncounterReviewController } from '../controller';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../storage/protectedReadRevision');
 
 const originalPhase = AppState.currentState;

@@ -1,11 +1,10 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
 import { createConversationArtifactTool } from '../conversationArtifactTool';
 import {
@@ -55,9 +54,7 @@ test('retains only validated public links and exposes nested web source titles',
 });
 
 test('discovers retained publication titles through their saved summary and conversation', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const reference = {
       sourceKind: 'external_medical' as const,
       sourceId: 'europe-pmc',
@@ -229,7 +226,5 @@ test('discovers retained publication titles through their saved summary and conv
         })
       ).items,
     ).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

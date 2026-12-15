@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -22,11 +23,6 @@ import {
   sourceReference,
   windowSize,
 } from '../testSupport/conversationHistoryDuoRoute';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(() => {
   clearHistoryMeasurements();

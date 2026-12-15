@@ -1,11 +1,11 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
   calendarReportService,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReportSleepContext } from '../dailyReportSleepContext';
@@ -135,11 +135,9 @@ test('DST elapsed intervals are clipped by civil-day bounds and conflicting or u
 test.each(['quiet', 'conflict'] as const)(
   'sleep remains cited through consent, save and restore: %s',
   async mode => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repo = createRecordRepository(connection.database);
       const value = sample(
         'sleep',
@@ -205,9 +203,7 @@ test.each(['quiet', 'conflict'] as const)(
       expect((await storage.lookup(result.context.identity)).status).toBe(
         'deleted',
       );
-    } finally {
-      connection.close();
-    }
+    });
   },
 );
 

@@ -1,9 +1,10 @@
+import { deferred } from '../../../../test-support/deferred';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { startContextualConversationOpening } from '../contextualConversationOpening';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
-import { preparedContext } from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { preparedContext } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 jest.mock('../contextualConversationOpening', () => ({
@@ -15,14 +16,6 @@ jest.mock('../visitQuestionsContextLoader', () => ({
 jest.mock('../../../agent/visitQuestions/workflow', () => ({
   runVisitQuestionWorkflow: jest.fn(),
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 function setup(openingConsent = false) {
   jest.clearAllMocks();

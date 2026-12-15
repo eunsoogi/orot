@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   expectPreparedVisitDisplayParity,
   generatedVisitFixtureResult,
@@ -6,7 +7,7 @@ import {
 } from '../testSupport/expectPreparedVisitDisplayParity';
 import { selectOverviewVisitDisplayReceipt } from '../../../routes/overview/overviewVisitDisplayReceipt';
 import { prepareOwnedVisitQuestionFact } from '../prepareOwnedVisitQuestionFact';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -22,11 +23,11 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreConversationVisitQuestions } from '../restoreConversationVisitQuestions';
 import { prepareConversationVisitRetention } from '../prepareConversationVisitRetention';
@@ -41,7 +42,7 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     .spyOn(Date, 'now')
     .mockReturnValue(Date.parse('2026-10-07T04:00:00.000Z'));
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let records = createRecordRepository(connection.database);
     await records.put('appointment', appointment);
     await records.put('source_record', sourceRecord as never);

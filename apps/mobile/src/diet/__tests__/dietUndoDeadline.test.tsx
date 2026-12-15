@@ -1,18 +1,11 @@
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { act } from '@testing-library/react-native';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo, undoMealDelete } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
-
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 

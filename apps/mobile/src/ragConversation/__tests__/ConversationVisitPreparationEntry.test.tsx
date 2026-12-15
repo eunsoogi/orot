@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -15,9 +16,6 @@ import { conversationIntentRequests } from '../../aiFeatures/integration/convers
 import type { ConversationEntryContext } from '../../aiFeatures/integration/conversationIntent';
 import { conversationEntryForSession } from '../useConversationEntryIntent';
 
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 jest.mock('../manualVisitRecordService', () => ({
   openManualVisitRecords: jest.fn(async () => ({ load: async () => [] })),
 }));

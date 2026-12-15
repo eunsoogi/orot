@@ -1,7 +1,7 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { ConversationArtifactSource } from '../../conversationTools/conversationArtifactSources';
 
 /** Real SQLite preserves all admitted references and still revokes every dependency. */

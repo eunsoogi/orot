@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { announceMealsSaved } from '../dietPrompts';
 import {
@@ -6,9 +7,6 @@ import {
 } from '../testSupport/dietMenuAnalysisSupport';
 import { dietMenuAnalysisScreenFixture } from '../testSupport/dietMenuAnalysisScreen';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietPrompts', () => ({
   announceMealsSaved: jest.fn(async () => undefined),
 }));

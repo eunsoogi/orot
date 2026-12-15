@@ -1,6 +1,6 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { partitionedSymptomSummaryTask } from '../partitionedSymptomSummaryTask';
-import { hypothesis, reference } from '../taskTestSupport';
+import { hypothesis, reference } from '../testSupport/taskTestSupport';
 
 const topics = [
   {

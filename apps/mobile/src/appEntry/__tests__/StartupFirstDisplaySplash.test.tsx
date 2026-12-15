@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { startupMigrationProgress } from '../../storage/startupMigrationProgress';
@@ -18,11 +19,6 @@ import type {
   StartupOverviewFrame,
 } from '../startupOverviewSettlement';
 import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOverviewReportPreparation';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const reportOwner = {} as StartupOverviewReportOwner;
 const selected: StartupOverviewFrame['selection'] = {

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -11,10 +12,6 @@ import { installReportAppState } from '../../routes/testSupport/generatedReportP
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import type { GeneratedReportReader, GeneratedReportRow } from '../types';
-
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const row: GeneratedReportRow = {
   id: 'synthetic',

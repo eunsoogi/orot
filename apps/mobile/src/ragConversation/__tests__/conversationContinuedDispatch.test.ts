@@ -1,15 +1,8 @@
+import { deferred } from '../../../test-support/deferred';
 import { createConversationSessions } from '../conversationSessions';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationSender } from '../conversationSessionTypes';
 import { setup } from '../testSupport/continuousSessionFixture';
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test.each(['granted', 'refused', 'stopped'] as const)(
   'one protected local-to-provider dispatch across background: %s',

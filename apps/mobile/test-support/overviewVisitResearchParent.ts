@@ -1,9 +1,9 @@
 import {
   periodWindow,
   type visitHealthFixture,
-} from '../src/agent/visitQuestions/testing/healthContextFixture';
+} from '../src/agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
-import { localData } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { registerHealthContextEvidence } from '../src/aiFeatures/integration/healthContextEvidence';
 import { createResearchArtifactDiscovery } from '../src/aiFeatures/integration/researchArtifactDiscovery';
 import { captureSymptomSummarySources } from '../src/aiFeatures/integration/symptomSummarySources';

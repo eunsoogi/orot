@@ -1,6 +1,10 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 test('a generated interpretation remains separate from personal record facts', () => {
   const generated = {

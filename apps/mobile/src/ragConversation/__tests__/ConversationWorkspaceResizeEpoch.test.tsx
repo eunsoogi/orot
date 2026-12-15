@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { useState } from 'react';
 import {
   AppState,
@@ -5,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
-  View,
   type AppStateStatus,
 } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -18,11 +18,7 @@ jest.mock('../../navigation/NavigationGeometryProvider', () => ({
 }));
 
 type Measurement = (x: number, y: number, w: number, h: number) => void;
-const nativeView = View as unknown as {
-  prototype: {
-    measureInWindow(callback: Measurement): void;
-  };
-};
+
 const session: ConversationSession = {
   id: 1,
   title: 'Synthetic conversation',
@@ -70,12 +66,10 @@ test('bounds an existing transcript during compact resize and preserves its read
   const pending: Measurement[] = [];
   const listeners = new Set<(phase: AppStateStatus) => void>();
   let measureNow = true;
-  const measure = jest
-    .spyOn(nativeView.prototype, 'measureInWindow')
-    .mockImplementation(callback => {
-      if (measureNow) callback(0, 0, 842, 540);
-      else pending.push(callback);
-    });
+  const measure = mockMeasureInWindow(callback => {
+    if (measureNow) callback(0, 0, 842, 540);
+    else pending.push(callback);
+  });
   const subscribe = jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((type, listener) => {

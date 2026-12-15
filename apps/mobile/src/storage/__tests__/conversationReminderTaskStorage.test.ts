@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
@@ -23,7 +23,7 @@ test('a reminder card survives reopening without a health payload or date substi
     task,
   };
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.writeTaskCard({

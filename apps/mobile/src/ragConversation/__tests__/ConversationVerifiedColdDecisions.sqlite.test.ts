@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -42,7 +42,7 @@ test.each(
       | ReturnType<typeof runContinuableConversationWorkflow<GroundedRagAnswer>>
       | undefined;
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       const requests = createConversationArtifactStorage(connection.database);
       await requests.createSession(
         identity.sessionId,

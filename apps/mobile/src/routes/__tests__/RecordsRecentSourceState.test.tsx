@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   act,
   fireEvent,
@@ -18,13 +21,6 @@ import type { MedicalDocumentImportService } from '../../medicalDocuments/medica
 
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
 function routeProps(

@@ -13,7 +13,7 @@ import {
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { DOSE_EVENT_CHECKPOINT_KEY } from '../medications/syncTypes';
 import { medication } from '../medications/testSupport';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { deferred } from '../unifiedImport/testSupport';
 import type {
   HealthKitNativeModule,

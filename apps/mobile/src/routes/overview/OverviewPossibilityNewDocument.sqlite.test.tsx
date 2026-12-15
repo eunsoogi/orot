@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
@@ -16,7 +17,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const notice = '새 문서를 반영하려면 다시 만들어 주세요';

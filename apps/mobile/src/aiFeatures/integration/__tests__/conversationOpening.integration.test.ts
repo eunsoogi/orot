@@ -3,7 +3,7 @@ import { standardSearchFixture } from '../../../../../../packages/agent-runtime/
 import {
   appointment,
   candidate,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
 import type { SelectedAiResolution } from '../provider';
 import type {

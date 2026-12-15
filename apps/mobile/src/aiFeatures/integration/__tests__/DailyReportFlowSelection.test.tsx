@@ -4,7 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { createAppointmentStore } from '../../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../../test-support/appointmentStore';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,

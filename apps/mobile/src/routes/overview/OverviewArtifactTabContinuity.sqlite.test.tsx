@@ -1,10 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   openDailyReportDatabase,
   openDailyReportPresentationOwner,
@@ -19,9 +20,8 @@ import { useOverviewOwnedTemplates } from './OverviewOwnedArtifacts';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../aiFeatures/integration/openDailyReportDatabase');
 
 function Templates() {

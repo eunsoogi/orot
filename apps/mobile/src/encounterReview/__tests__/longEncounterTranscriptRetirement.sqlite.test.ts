@@ -1,21 +1,13 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindTranscriptCorrectionVisibility } from '../../storage/transcriptCorrectionVisibility';
-import { consent, sourceId } from '../__fixtures__/sqliteReview';
-import { fixture, harness } from '../__fixtures__/longReviewHarness';
+import { consent, sourceId } from '../testSupport/sqliteReview';
+import { fixture, harness } from '../testSupport/longReviewHarness';
 import { createRecordRepository } from '@orot/storage';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('a same-owner committed correction retires the exact published review without another read', async () => {
   const f = await harness();

@@ -5,8 +5,8 @@ import {
   preparedContext,
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import {
   healthObservation,
   medicationDefinition,

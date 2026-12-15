@@ -5,7 +5,7 @@ import {
   preparedContext,
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
 jest.mock('../visitQuestionsContextLoader', () => ({
   loadVisitQuestionsContext: jest.fn(),

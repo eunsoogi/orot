@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { SettingsConsentBoundaryEntry } from '../e2e/SettingsConsentBoundaryEntry';
@@ -12,10 +13,6 @@ jest.mock('../src/voiceConversation/nativeRealtimeVoice', () => ({
   nativeLiveVoice: jest.fn(),
   nativeLiveManagedTools: () => null,
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const original = {
   settings: NativeModules.SettingsManager,
   test: NativeModules.OrotTestControl,

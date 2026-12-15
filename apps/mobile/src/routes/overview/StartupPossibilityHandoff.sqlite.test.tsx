@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   act,
@@ -38,17 +42,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
-
 function Preview(_: { differentSession?: boolean }) {
   return useStartupOverviewReportViews().possibility ?? null;
 }
@@ -66,10 +59,13 @@ test.each([
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
-    const native = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-    };
+
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     const protection = installProtection();
     const f = await healthContextFixture();
@@ -237,7 +233,7 @@ test.each([
       controller.abort();
       store.dispose();
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
       f.close();

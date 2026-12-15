@@ -1,18 +1,20 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   classifyOverviewReadError,
   reportOverviewRead,
   reportedAs,
 } from '../overviewReadDiagnostics';
 
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 const sink = { enabled: false, report: jest.fn() };
 beforeEach(() => {
   sink.enabled = false;
   sink.report.mockReset();
-  NativeModules.OrotProviderDiagnostics = sink;
+  setDiagnostics(sink);
 });
 afterAll(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics.restore();
 });
 
 test.each([

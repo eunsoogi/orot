@@ -1,11 +1,10 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createMultiAgentPauseController,
   type EvidenceSearchTool,
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { JsonObject, LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationWorkflowContinuationStore } from '../../storage/conversationWorkflowContinuationStore';
 import { createConversationColdResumeStorage } from '../../storage/conversationColdResumeStorage';
@@ -80,9 +79,7 @@ function adapters(pauseSearch = () => {}, pauseModel = () => {}) {
 test.each([false, true])(
   'cold unavailable search preserves failure coverage and ownership (corrupt checkpoint: %s)',
   async malformed => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    return withMigratedDatabase(async connection => {
       const requests = createConversationArtifactStorage(connection.database);
       await requests.createSession(
         'session',
@@ -225,8 +222,6 @@ test.each([false, true])(
       expect(JSON.stringify(third.generate.mock.calls)).toContain(
         'Public web search was unavailable',
       );
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

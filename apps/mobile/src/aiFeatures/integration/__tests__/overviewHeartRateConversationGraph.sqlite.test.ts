@@ -1,6 +1,7 @@
+import { mockLoadChoice } from '../testSupport/mockLiveSelection';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { NativeModules } from 'react-native';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
 import { prepareOverviewHeartRateFact } from '../overviewHeartRateFact';
 import { readSelectedOverviewHeartRate } from '../../../routes/overview/selectedOverviewHeartRate';
 import { HealthObservationSchema } from '@orot/domain';
@@ -14,28 +15,12 @@ import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFi
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 
-const mockLoadChoice = jest.fn();
-jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
-  ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
-  providerSelectionStore: {
-    load: () => mockLoadChoice(),
-    liveWitness: () => () => true,
-  },
-}));
-jest.mock('../../../providers/chatGPTConsentIdentity', () => ({
-  ...jest.requireActual('../../../providers/chatGPTConsentIdentity'),
-  readChatGPTConsentCredential: async () => ({
-    epoch: 'synthetic',
-    isCurrent: () => true,
-  }),
-}));
 const mockProtectedData = jest.fn(async () => true);
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtectedData,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => mockProtectedData,
+  ),
+);
 
 // This instant belongs to October 1 in Los Angeles and October 2 in Seoul.
 const at = '2026-10-02T06:55:00Z';
@@ -99,11 +84,7 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
     const database = guardedNativeDatabase(f.database);
     const local = createLocalEvidenceData(database);
     const operation = new AbortController();
-    const originalFingerprint = NativeModules.OrotConsentFingerprint;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
+    const restoreFingerprint = installConsentFingerprint();
     const registry = new LocalEvidenceReferenceRegistry();
     const fake = publicEvidenceFixture();
     mockLoadChoice.mockResolvedValue(fake.selected.selection);
@@ -243,7 +224,7 @@ test.each(['current', 'deleted', 'cancelled'] as const)(
       expect(JSON.stringify(next)).not.toContain(groundedAnswer);
       expect(readOverview).toHaveBeenCalledTimes(1);
     } finally {
-      NativeModules.OrotConsentFingerprint = originalFingerprint;
+      restoreFingerprint();
       f.close();
     }
   },

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
@@ -8,7 +9,6 @@ import {
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 const memory = {
   id: 'synthetic',
   text: '합성 삭제 대상 기억',

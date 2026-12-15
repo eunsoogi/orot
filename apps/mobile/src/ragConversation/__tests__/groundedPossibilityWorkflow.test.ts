@@ -2,13 +2,11 @@ import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 
 // The runtime and citation validator are real; only the synthetic local store is stubbed.
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async (id: string) => id === 'record-1',
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').sourcePresenceMock(
+    (id: string) => id === 'record-1',
+  ),
+);
 
 const record = {
   sourceKind: 'personal_record' as const,

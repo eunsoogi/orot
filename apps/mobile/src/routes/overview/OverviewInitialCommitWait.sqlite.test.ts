@@ -12,11 +12,9 @@ import {
   seedOverviewChartSamples,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-only',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
+);
 
 // These Node modules execute only in the host test. Keep their small port
 // separate from the mobile project's React Native type environment.

@@ -1,4 +1,4 @@
-import { createHash } from '../consentHashTestSupport';
+import { createHash } from '../testSupport/consentHashTestSupport';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { createRememberedInferenceConfirmation } from '../rememberedInferenceConsent';
 import { createExecutionConsentRegistry } from '../consentRegistry';

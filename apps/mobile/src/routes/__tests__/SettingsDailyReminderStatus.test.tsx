@@ -1,36 +1,10 @@
+import '../testSupport/dailyReminderPickerMock';
 import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import { Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import { SettingsDailyReminderSection } from '../SettingsDailyReminderSection';
-
-jest.mock('@react-native-community/datetimepicker', () => {
-  const React = jest.requireActual('react');
-  const { Pressable, Text } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: ({
-      onChange,
-      value,
-    }: {
-      onChange: (event: { type: string }, value?: Date) => void;
-      value: Date;
-    }) =>
-      React.createElement(
-        Pressable,
-        {
-          onPress: () => {
-            const selected = new Date(value);
-            selected.setHours(20, 15, 0, 0);
-            onChange({ type: 'set' }, selected);
-          },
-          testID: 'mock-daily-reminder-time-change',
-        },
-        React.createElement(Text, null, 'Choose time'),
-      ),
-  };
-});
 
 test('shows a saved local time and current denied permission state after reopening Settings', async () => {
   native.read.mockResolvedValue({ enabled: true, hour: 9, minute: 5 });

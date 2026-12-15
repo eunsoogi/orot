@@ -1,3 +1,4 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { DeviceEventEmitter, NativeModules } from 'react-native';
 
 type Readiness = 'ready' | 'pending' | 'denied';
@@ -15,7 +16,7 @@ export function installOverviewNativeSceneFixture({
   let active = 1;
   const emit = (event: { kind: string; available?: boolean }) =>
     DeviceEventEmitter.emit('ConversationExecutionChanged', event);
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     ...old,
     ...(encounterProtectedDataGeneration && {
       encounterProtectedDataGeneration,
@@ -31,7 +32,7 @@ export function installOverviewNativeSceneFixture({
         : null,
     addListener: jest.fn(),
     removeListeners: jest.fn(),
-  };
+  });
   return {
     status(next: Readiness) {
       if (status !== 'ready' && next === 'ready') active++;
@@ -44,7 +45,7 @@ export function installOverviewNativeSceneFixture({
       emit({ kind: 'protectedData', available: false });
     },
     restore() {
-      NativeModules.ConversationExecutionModule = old;
+      restoreExecution();
     },
   };
 }

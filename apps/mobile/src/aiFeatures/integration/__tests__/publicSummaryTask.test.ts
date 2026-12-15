@@ -1,6 +1,6 @@
 import { publicSummaryTask } from '../publicSummaryTask';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
-import { evidence } from '../../../diseaseHypotheses/taskTestSupport';
+import { evidence } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('preserves factual record instructions and distinguishes web explanations from papers', () => {
   const task = publicSummaryTask(symptomSummaryTask);

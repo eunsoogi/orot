@@ -1,8 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import {
   healthContextFixture,
   window,
@@ -10,13 +10,11 @@ import {
 } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { captureSymptomSummarySources } from '../../aiFeatures/integration/symptomSummarySources';
-import { memoryRecord } from '../../aiFeatures/integration/featureServiceFixtures';
+import { memoryRecord } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 
 test('pending symptom deletion withholds conversation text and rejects a delayed write without purging the source', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const symptom = {
       id: 'symptom',
@@ -67,9 +65,7 @@ test('pending symptom deletion withholds conversation text and rejects a delayed
       (await connection.database.execute('SELECT id FROM symptom_entries'))
         .rows,
     ).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('quarantines ambiguous memory while allowing typed unrelated provenance with the same symptom ID', async () => {

@@ -1,4 +1,4 @@
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { canonicalLiveCommonRegistration } from '../../voiceConversation/ownedLiveConversationDeclarations';

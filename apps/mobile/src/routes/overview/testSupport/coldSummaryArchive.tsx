@@ -9,7 +9,7 @@ import { createAiFeatureServices } from '../../../aiFeatures/integration/feature
 import {
   consent,
   localData,
-} from '../../../aiFeatures/integration/featureServiceFixtures';
+} from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   join,
   mkdtempSync,

@@ -3,7 +3,7 @@ import {
   sqliteEncounterFixture,
   sourceId,
   approvalFor,
-} from '../../agent/encounter/__fixtures__/sqliteFixture';
+} from '../../agent/encounter/testSupport/sqliteFixture';
 import {
   createEncounterReviewSessions,
   requireCurrentEncounterReviewSession,

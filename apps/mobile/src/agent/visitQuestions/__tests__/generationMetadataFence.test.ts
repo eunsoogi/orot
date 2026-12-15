@@ -6,7 +6,7 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {

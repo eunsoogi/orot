@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/ownedRepositories';
 import {
   createRecordRepository,
   localConversationMemoryIdPrefix,
@@ -13,13 +14,6 @@ import {
   openLocalStorage,
 } from '../../storage/secureDatabase';
 import { openLocalCurrentHistoryDeletion } from '../localRepository';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('deleting a Saved Memory note notifies source-deletion subscribers and removes it from Recent Records', async () => {
   const connection = openSqliteTestDatabase(':memory:');

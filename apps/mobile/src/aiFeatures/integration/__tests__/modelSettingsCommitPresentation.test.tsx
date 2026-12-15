@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/focusedRoute';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppButton } from '../../../layout/AppButton';
 import { SettingsProviderRoute } from '../../../routes/SettingsProviderRoute';
@@ -15,9 +16,6 @@ import {
 } from '../../../providers/selection/options';
 import type { ResolveConversationModelDisplay } from '../provider';
 
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => true,
-}));
 jest.mock('../../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
 }));

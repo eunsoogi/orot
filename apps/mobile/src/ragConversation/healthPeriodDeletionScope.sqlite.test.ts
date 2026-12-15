@@ -7,7 +7,7 @@ import {
 import {
   periodWindow,
   visitHealthFixture,
-} from '../agent/visitQuestions/testing/healthContextFixture';
+} from '../agent/visitQuestions/testSupport/healthContextFixture';
 import { healthPeriodDeletionGuards } from '../storage/healthPeriodDependencies';
 import { commitHealthKitChanges } from '../healthkit/commitHealthKitChanges';
 import { removedRecord } from '../storage/localDataClearEvents';

@@ -1,31 +1,28 @@
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../../aiFeatures/integration/overviewStepEvidence';
 import { restoreConversationArtifact } from '../../aiFeatures/integration/restoreConversationArtifact';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../storage/conversationArtifactCodec';
-import { NativeModules } from 'react-native';
 import {
   prepareOverviewStepFact,
   restoreOverviewStepFact,
 } from '../../aiFeatures/integration/overviewStepFact';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readSelectedOverviewStepEvidence } from './selectedOverviewStepEvidence';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { saveOverviewMetricSelection } from './metricSelection';
 
 test('the authoritative steps series agrees with the selected widget without pooling other trackers', async () => {
-  const previous = NativeModules.OrotConsentFingerprint;
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  const restoreFingerprint = installConsentFingerprint();
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const now = new Date('2035-01-13T12:00:00.000Z');
@@ -215,6 +212,6 @@ test('the authoritative steps series agrees with the selected widget without poo
     ).toBeUndefined();
   } finally {
     close();
-    NativeModules.OrotConsentFingerprint = previous;
+    restoreFingerprint();
   }
 });

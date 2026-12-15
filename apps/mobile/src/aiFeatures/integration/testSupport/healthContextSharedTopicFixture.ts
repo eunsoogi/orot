@@ -1,13 +1,14 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import {
   healthObservation,
   importedDoseEvent,
   medicationDefinition,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   createHealthContextReader,
   type HealthContextReader,
@@ -82,7 +83,7 @@ function counted(database: SqlDatabase) {
 }
 
 async function seed(database: SqlDatabase, sparse = false) {
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const records = createRecordRepository(database);
   const put = (id: string, concept: string, at: string, extra = {}) =>
     records.put('health_observation', {

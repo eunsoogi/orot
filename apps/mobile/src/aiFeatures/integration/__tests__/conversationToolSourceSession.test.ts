@@ -1,26 +1,18 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import {
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData, memoryRecord } from '../featureServiceFixtures';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 
 test('a tool-only conversation captures source lineage through the real session and restores a fresh alias', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-tool-session-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const record = memoryRecord(2);
     await new SqlCipherAgentMemoryStorage(connection.database).append(record);
     let storage = createConversationArtifactStorage(connection.database);
@@ -114,8 +106,7 @@ test('a tool-only conversation captures source lineage through the real session 
     );
     expect(JSON.stringify(rows)).not.toContain(record.text);
     sessions.dispose();
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const fresh = new LocalEvidenceReferenceRegistry();
     const restored = await createConversationSessionOptions({
@@ -133,16 +124,11 @@ test('a tool-only conversation captures source lineage through the real session 
     expect(
       (await fresh.readSource(toolAlias, new AbortController().signal)).status,
     ).toBe('unavailable');
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test('source capture failure removes the started event and rejects late callbacks', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const record = memoryRecord(3);
     await new SqlCipherAgentMemoryStorage(connection.database).append(record);
     const storage = createConversationArtifactStorage(connection.database);
@@ -218,7 +204,5 @@ test('source capture failure removes the started event and rejects late callback
       }),
     ).rejects.toThrow();
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

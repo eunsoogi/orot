@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -7,7 +9,6 @@ import {
 } from '@testing-library/react-native';
 import {
   createRecordRepository,
-  runMigrations,
   readVisitQuestionRevision,
 } from '@orot/storage';
 import { AppointmentSchema } from '@orot/domain';
@@ -25,7 +26,7 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -42,7 +43,6 @@ import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedV
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { RestoredVisitDestinations } from '../testSupport/RestoredVisitDestinations';
 import { AppState } from 'react-native';
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 import {
   ConversationSessionsProvider,
   useConversationSessions,
@@ -68,7 +68,7 @@ test('restores a source-validated visit and its official answer after reopening 
     .spyOn(Date, 'now')
     .mockReturnValue(Date.parse('2026-10-07T04:00:00.000Z'));
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let records = createRecordRepository(connection.database);
     await records.put('appointment', appointment);
     await records.put('source_record', sourceRecord as never);

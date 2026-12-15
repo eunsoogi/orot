@@ -1,5 +1,5 @@
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 
 test.each(['openai', 'apple-pcc'] as const)(

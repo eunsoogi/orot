@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { restoreVisitQuestionHealthContext } from '../../../aiFeatures/integration/savedVisitQuestionHealthContext';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { createVisitQuestionSourceService } from '../../../aiFeatures/integration/visitQuestionSourceRegistration';

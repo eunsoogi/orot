@@ -6,7 +6,7 @@ import {
   sample,
   sleepRecordId,
   storedSample,
-} from '../sleepImporterFixtures';
+} from '../testSupport/sleepImporterFixtures';
 
 describe('HealthKit sleep importer state', () => {
   it('keeps the last committed page when HealthKit becomes unavailable mid-sync', async () => {

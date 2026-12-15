@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { AccessibilityInfo } from 'react-native';
 import {
   fireEvent,
@@ -10,7 +11,7 @@ import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { AiFeatureFlow } from '../AiFeatureFlow';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';
@@ -21,10 +22,6 @@ import { createAiFeatureServices } from '../featureServices';
 import { loadVisitQuestionAppointment } from '../visitQuestionAppointment';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 // Measure actual cards with the production Reduced Motion path. A host
 // renderer cannot settle the native-driven bubble entrance.
 beforeEach(() => {

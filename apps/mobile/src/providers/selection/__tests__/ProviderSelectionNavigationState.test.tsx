@@ -1,32 +1,18 @@
+import { makeAppleOption } from '../testSupport/appleOption';
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+import '../../../../test-support/mocks/safeArea';
+import '../../../../test-support/mocks/modelSettingsSave';
+import '../testSupport/mockAppleOption';
 import {
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { providerSuccess } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
 import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import { loadAppleSelectionOption } from '../options';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
-import type { ProviderSelectionOption, ProviderSelectionStore } from '../types';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
+import type { ProviderSelectionStore } from '../types';
 
 describe('ProviderSelectionFlow navigation state', () => {
   it('reports sign-in progress before route leave can unmount the flow', async () => {
@@ -147,29 +133,6 @@ describe('ProviderSelectionFlow navigation state', () => {
     expect(onSelectionCommitted).toHaveBeenCalledTimes(1);
   });
 });
-
-function makeAppleOption(): ProviderSelectionOption {
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: 'apple-foundation-models',
-    displayName: 'Apple Intelligence',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: true,
-      structuredOutput: true,
-      toolCalling: true,
-    },
-    generate: async () =>
-      providerSuccess({ text: '', toolCalls: [], finishReason: 'complete' }),
-  };
-  return {
-    provider,
-    modelId: 'system-default',
-    displayName: 'Apple Intelligence',
-    privacyBoundary: 'on-device',
-    availability: { status: 'available' },
-  };
-}
 
 function makeSelectionStore(): ProviderSelectionStore {
   return {

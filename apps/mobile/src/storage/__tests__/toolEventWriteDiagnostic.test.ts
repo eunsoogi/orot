@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { gate } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import { observeToolEventTransaction } from '../toolEventWriteDiagnostic';
@@ -10,7 +10,7 @@ test('records distinct queue, callback and settlement phases around a real held 
   const body = gate();
   const releaseBody = gate();
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const running = f.database.transaction(async () => {
     holder.release();
     await releaseHolder.reached;
@@ -42,7 +42,7 @@ test('records distinct queue, callback and settlement phases around a real held 
     releaseHolder.release();
     releaseBody.release();
     await Promise.allSettled([running, selected]);
-    delete NativeModules.OrotProviderDiagnostics;
+    restoreDiagnostics();
     await f.close();
   }
 });
@@ -51,7 +51,7 @@ test('does not change rollback and does not leak exception text', async () => {
   const f = openOpSqliteFileQueue();
   const error = new Error('private synthetic exception');
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   try {
     await expect(
       observeToolEventTransaction(f.database, async tx => {
@@ -75,7 +75,7 @@ test('does not change rollback and does not leak exception text', async () => {
     ).toEqual([]);
     expect(JSON.stringify(report.mock.calls)).not.toContain(error.message);
   } finally {
-    delete NativeModules.OrotProviderDiagnostics;
+    restoreDiagnostics();
     await f.close();
   }
 });

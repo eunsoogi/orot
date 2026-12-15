@@ -1,12 +1,10 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { RetainedSourceInvalidError } from '../retainedSourceError';
 
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
-});
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 // These reproduce source rejection categories, not the cause of a device incident.
 test.each([
@@ -17,7 +15,7 @@ test.each([
   'unchanged source guards still reject a missing %s while emitting only kind/category',
   async kind => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    setDiagnostics({ report });
     const registry = new LocalEvidenceReferenceRegistry();
     const item = registry.add({
       reference: { ...reference, sourceKind: kind },

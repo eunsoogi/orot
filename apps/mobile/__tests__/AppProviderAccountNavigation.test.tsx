@@ -1,48 +1,28 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
+import '../test-support/mocks/availableAppleOption';
+import { pressAlertButton } from '../test-support/pressAlertButton';
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import type { AlertButton } from 'react-native';
 import { navigationText } from '../src/i18n/navigation';
 import {
   apple,
   localData,
   memoryRecord,
   selectionStore,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../src/providers/selection/options', () => {
-  const actual = jest.requireActual('../src/providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -212,14 +192,4 @@ function providerDependencies(
     },
     loadLocalData: async () => localData([memoryRecord(1)]).data,
   };
-}
-
-async function pressAlertButton(alert: jest.SpyInstance, index: number) {
-  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
-  const press = buttons?.[index]?.onPress;
-  if (!press) throw new Error(`Alert button ${index} was not registered.`);
-  await act(async () => {
-    press();
-    await Promise.resolve();
-  });
 }

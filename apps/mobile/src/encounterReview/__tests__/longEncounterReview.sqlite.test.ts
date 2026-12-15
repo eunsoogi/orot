@@ -1,33 +1,24 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
-import { consent } from '../__fixtures__/sqliteReview';
+import { consent } from '../testSupport/sqliteReview';
 import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
-
+} from '../testSupport/longReviewHarness';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createEncounterReviewService } from '../service';
 import { EncounterReviewController } from '../controller';
 import { openEncounterReviewSessions } from '../openSessions';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each(['save', 'edit', 'lock', 'dispose'] as const)(
   'production long route reaches only a complete exact review and handles %s',

@@ -1,3 +1,4 @@
+import { gate } from '../../../test-support/deferred';
 import { act, render, screen } from '@testing-library/react-native';
 import type {
   LanguageModelProvider,
@@ -9,14 +10,6 @@ import { AccessibilityInfo } from 'react-native';
 import { conversationReceiptProvider } from '../../aiFeatures/integration/conversationReceiptProvider';
 import { ConversationHistory } from '../ConversationHistory';
 import { createConversationSessions } from '../conversationSessions';
-
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { wait, release };
-}
 
 test.each(['verified', 'stopped'] as const)(
   'separates mounted Sending, verified Read and first transcript text: %s',

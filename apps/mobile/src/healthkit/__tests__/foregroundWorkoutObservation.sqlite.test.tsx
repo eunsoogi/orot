@@ -7,7 +7,7 @@ import { syncObservedWorkoutChanges } from '../workoutAnchoredObservation';
 import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import type { HealthKitNativeModule } from '../types';
 
 const partner = healthKitSample('workouts', {

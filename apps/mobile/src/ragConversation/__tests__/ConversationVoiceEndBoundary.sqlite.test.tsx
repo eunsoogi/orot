@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   assertObservedVoiceFixture,
   observedVoiceFixtureLines,
@@ -6,7 +7,6 @@ import { assertOrder } from '../testSupport/assertSyntheticTranscriptOrder';
 import { useSyncExternalStore } from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -110,7 +110,7 @@ test('same-owner voice receipt is current until a real storage reopen places it 
   const first = openConversation(path);
   let closed = false;
   try {
-    await runMigrations(first.connection.database);
+    await prepareBorrowedDatabase(first.connection.database);
     await first.storage.createSession(
       durableId,
       await first.storage.currentGeneration(),
@@ -194,7 +194,7 @@ test('the actual restored duration marker reads only its exact local captions af
   const previousAppState = AppState.currentState;
   AppState.currentState = 'active';
   try {
-    await runMigrations(first.connection.database);
+    await prepareBorrowedDatabase(first.connection.database);
     await first.storage.createSession(
       durableId,
       await first.storage.currentGeneration(),

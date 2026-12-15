@@ -1,6 +1,6 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import { compactClosedMedicationMessages } from '../healthSummaryClosedMedication';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('closed medication writer omits repeated name keys without changing a source row', () => {
   const observed = {

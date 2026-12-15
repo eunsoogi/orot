@@ -1,7 +1,7 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import {
   original,

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -18,7 +19,6 @@ import {
 } from '../../storage/localDataClearEvents';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 test('the actual Home action starts one typed request and displays the editable retained Visit without a duplicate action', async () => {
   const f = await fixture();
   const save = jest.spyOn(f.props.operations, 'save');

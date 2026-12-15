@@ -14,7 +14,7 @@ import {
   healthObservation,
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 const base = {
   onBack: jest.fn(),

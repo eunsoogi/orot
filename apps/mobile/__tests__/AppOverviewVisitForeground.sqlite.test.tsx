@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -8,12 +11,12 @@ import {
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import * as AppAi from '../src/routes/AppConversationScene';
-import { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../src/agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../src/agent/visitQuestions/testSupport/persistenceFixtures';
 import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
-import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
 import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
@@ -24,15 +27,6 @@ import {
   fixture,
   upcoming,
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
-
-jest.mock('../src/ragConversation/conversationExecutionNative');
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each(['saved', 'generated'] as const)(
   'stock App preserves the mounted %s Visit through foreground return and file-access notifications',

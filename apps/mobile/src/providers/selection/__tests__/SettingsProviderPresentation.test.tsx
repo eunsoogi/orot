@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -19,10 +20,6 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../types';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 // These in-memory services exercise presentation without live accounts or persistence.
 const requirements = { inputTypes: ['text'] as const, toolCalling: true };

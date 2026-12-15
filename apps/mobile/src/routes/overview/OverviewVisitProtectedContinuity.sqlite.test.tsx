@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -14,8 +15,6 @@ import {
   fixture,
   upcoming,
 } from './testSupport/overviewVisitContinuityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 for (const retire of [
   'route ABA',

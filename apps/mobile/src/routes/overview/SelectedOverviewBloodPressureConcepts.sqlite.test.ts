@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import {
   classifyHealthObservation,
@@ -24,8 +24,7 @@ const spellings = [
 ] as const;
 
 async function seed() {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  await runMigrations(database);
+  const { database, close } = await openMigratedMemoryDatabase();
   await ensureHealthContextGeneration(database);
   const repository = createRecordRepository(database);
   for (const [name, systolic, diastolic, hour] of spellings) {

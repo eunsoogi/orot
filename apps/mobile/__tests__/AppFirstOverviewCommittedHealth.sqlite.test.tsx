@@ -12,7 +12,7 @@ import App from '../App';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import {
   saveOverviewWidgetSelection,
   widgetSelectionKey,

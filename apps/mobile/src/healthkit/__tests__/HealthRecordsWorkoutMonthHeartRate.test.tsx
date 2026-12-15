@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { AppState } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ContextType } from 'react';
@@ -11,13 +13,6 @@ import {
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../ui/charts', () => ({
   ...jest.requireActual('../../ui/charts'),
   ChartPlot: jest.fn(() => null),

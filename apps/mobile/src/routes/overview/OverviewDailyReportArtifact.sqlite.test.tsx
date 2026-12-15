@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { formatDateTime } from '../../i18n';
 import {
   act,
@@ -30,8 +31,7 @@ import {
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
-jest.mock('../../ragConversation/conversationExecutionNative');
+} from './testSupport/overviewDailyArtifactTestFixture';
 jest.mock('../../calendar/calendarBridge', () => ({
   ...jest.requireActual('../../calendar/calendarBridge'),
   createCalendarBridge: jest.fn(),

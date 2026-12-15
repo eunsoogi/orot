@@ -9,7 +9,7 @@ import {
   event,
   floatingDateTime,
   repository,
-} from '../calendarTestUtils';
+} from '../testSupport/calendarTestUtils';
 
 describe('Calendar linked event revalidation', () => {
   it('uses the current time when linked appointments finish loading', async () => {

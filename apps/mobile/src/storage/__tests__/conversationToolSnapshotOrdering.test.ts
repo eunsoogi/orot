@@ -1,10 +1,9 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createConversationToolEventBuffer,
   mergeConversationToolEvents,
   type ConversationToolEvent,
 } from '@orot/agent-runtime';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 function event(order: number): ConversationToolEvent {
@@ -60,9 +59,7 @@ test('snapshot buffering keeps stable ties and first terminal replay semantics',
 });
 
 test('canonical SQLite strict snapshots keep exact event and lineage order for a long turn', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const storage = createConversationArtifactStorage(database);
     const sessionId = 'synthetic-session';
     const messageId = 'synthetic-message';
@@ -103,7 +100,5 @@ test('canonical SQLite strict snapshots keep exact event and lineage order for a
     expect(next).toEqual(first);
     await storage.hideSession(sessionId, 0);
     expect(await storage.readToolTurns(sessionId)).toEqual([]);
-  } finally {
-    close();
-  }
+  });
 });

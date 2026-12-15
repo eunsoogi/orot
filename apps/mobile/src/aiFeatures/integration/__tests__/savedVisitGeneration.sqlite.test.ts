@@ -1,5 +1,7 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -16,11 +18,13 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
 
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {
@@ -30,21 +34,18 @@ const { createHash } = require('node:crypto') as {
 };
 
 beforeEach(() => {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: jest.fn(async (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     ),
-  };
-});
-afterEach(() => {
-  delete NativeModules.OrotConsentFingerprint;
+  });
 });
 
 async function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'orot-question-generation-'));
   const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  await runMigrations(connection.database);
+  let connection = await openMigratedConnection(openSqliteTestDatabase(path));
+
   let records = createRecordRepository(connection.database);
   await records.put('appointment', appointment);
   await records.put('source_record', sourceRecord as never);

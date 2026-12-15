@@ -1,7 +1,6 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
@@ -9,31 +8,15 @@ import { readSelectedOverviewStepChange } from '../../../routes/overview/selecte
 import { captureConversationSources } from '../captureConversationSources';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 
 test('ordinary Workouts Recent Changes follows the displayed source total, complete weeks, and current protected contributors', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
-  jest.useFakeTimers({
-    now,
-    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-  });
   let generation = '00000000-0000-4000-8000-000000000001';
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () => generation,
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  const readGeneration = () => generation;
+  await withOverviewMetrics(now, readGeneration, async database => {
     const records = createRecordRepository(database);
     const put = (
       id: string,
@@ -218,10 +201,5 @@ test('ordinary Workouts Recent Changes follows the displayed source total, compl
     await expect(guarded(replacement.items)).resolves.toBe(true);
     generation = '00000000-0000-4000-8000-000000000002';
     await expect(guarded(replacement.items)).resolves.toBe(false);
-  } finally {
-    close();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
-    jest.useRealTimers();
-  }
+  });
 });

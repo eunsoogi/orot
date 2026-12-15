@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { restoreConversationTaskCards } from '../restoreConversationTaskCards';
 import { produceTreatmentRequest } from '../../../treatmentContext/treatmentRequestProducer';
@@ -7,9 +6,7 @@ import type { TreatmentExplanationRequest } from '../../../treatmentContext/inte
 import { fingerprint } from '../evidenceUtils';
 
 test('legacy treatment results acquire local reference cards and disappear with their artifact', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('legacy', await storage.currentGeneration());
     const request = {
@@ -67,15 +64,11 @@ test('legacy treatment results acquire local reference cards and disappear with 
     expect(
       await restoreConversationTaskCards(storage, 'legacy', signal),
     ).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('damaged legacy output cannot become a treatment task card', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('legacy', await storage.currentGeneration());
     await connection.database.execute(
@@ -94,15 +87,11 @@ test('damaged legacy output cannot become a treatment task card', async () => {
         new AbortController().signal,
       ),
     ).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a deletion during task restoration withholds the stale card', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('legacy', await storage.currentGeneration());
     await connection.database.execute(
@@ -136,7 +125,5 @@ test('a deletion during task restoration withholds the stale card', async () => 
         new AbortController().signal,
       ),
     ).rejects.toThrow('changed');
-  } finally {
-    connection.close();
-  }
+  });
 });

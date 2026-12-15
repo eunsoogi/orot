@@ -3,7 +3,7 @@ import {
   syntheticEncounterModel,
   syntheticEncounterTime,
 } from '../../agent/encounter/syntheticFixture';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 import { createEncounterReviewService } from '../service';
 
 const fixture = sqliteReviewFixture();

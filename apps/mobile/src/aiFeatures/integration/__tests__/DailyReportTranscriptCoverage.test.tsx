@@ -1,6 +1,7 @@
 // The recording transcript card of the Daily Summary (badge and reasons) and
 // the whole transcript observation line as shown to the person. Synthetic
 // data only.
+import '../../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render } from '@testing-library/react-native';
 import type {
   DailyReportSourceCoverage,
@@ -10,8 +11,6 @@ import type {
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import { DailyReportCoverage } from '../DailyReportCoverage';
 import { dailyReportFacts } from '../dailyReportFacts';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const transcriptCard = (limitationCodes: string[], count: number) =>
   render(

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { AppState } from 'react-native';
 import {
   act,
@@ -15,20 +17,12 @@ import {
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { healthKit, page } from '../commonObservations/testSupport/sync';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const empty = /이 기간에 표시할 운동 심박수 기록이 없어요/;
 const unavailable = /운동과 연결된 심박수를 확인할 수 없어요/;

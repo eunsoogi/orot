@@ -1,3 +1,6 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { detail } from './testSupport/overviewRemovalHost';
 import {
   act,
@@ -26,8 +29,8 @@ import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase'
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -35,16 +38,7 @@ import {
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 registerOverviewNativeSceneFixture();
 const phase = AppState.currentState;
 afterEach(async () => {

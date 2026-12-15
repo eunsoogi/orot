@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import {
@@ -17,7 +19,7 @@ import {
 } from '../testSupport/healthSummarySelectionReply';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
@@ -29,12 +31,7 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
-jest.mock('../../../ragConversation/conversationExecutionNative');
 
 const reports = [
   [

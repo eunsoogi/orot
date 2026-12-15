@@ -1,3 +1,6 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   screen,
@@ -15,15 +18,6 @@ import {
 } from '../testSupport/possibilityFollowUpRoutingFixture';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const syntheticPlain = '안녕하세요. 오늘도 좋은 하루 보내세요.';

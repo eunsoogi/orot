@@ -1,11 +1,8 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('another conversation tool event and answer do not remove an active preview', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('a', await storage.currentGeneration());
     await storage.startRequest({
@@ -45,7 +42,5 @@ test('another conversation tool event and answer do not remove an active preview
       ['request-a', 'a', '2026-11-13T00:00:00.000Z', '{}'],
     );
     expect(await storage.readInterruptedPreview(lease)).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });

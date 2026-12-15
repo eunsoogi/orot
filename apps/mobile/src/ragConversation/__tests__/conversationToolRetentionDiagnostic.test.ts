@@ -1,18 +1,18 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { observeToolRetention } from '../conversationToolRetentionDiagnostic';
 import { RetainedSourceInvalidError } from '../../aiFeatures/integration/retainedSourceError';
 
 // Only closed stage/result codes reach native; the original result or failure stays authoritative.
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
-});
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 test.each([
   'tool_event_capture',
   'tool_event_write',
   'tool_event_bind',
 ] as const)('observes %s without payload or identifiers', async stage => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const result = { privateFixture: 'synthetic private value' };
   await expect(observeToolRetention(stage, async () => result)).resolves.toBe(
     result,
@@ -29,7 +29,7 @@ test.each([
   'keeps the original failure while reporting only a closed category',
   async failure => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    setDiagnostics({ report });
     await expect(
       observeToolRetention('tool_event_capture', async () => {
         throw failure;
@@ -46,11 +46,11 @@ test.each([
   },
 );
 test('diagnostic sink throws cannot change either storage outcome', async () => {
-  NativeModules.OrotProviderDiagnostics = {
+  setDiagnostics({
     report: () => {
       throw new Error('sink');
     },
-  };
+  });
   await expect(
     observeToolRetention('tool_event_write', async () => 42),
   ).resolves.toBe(42);

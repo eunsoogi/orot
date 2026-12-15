@@ -1,24 +1,18 @@
+import '../../../../test-support/mocks/safeArea';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { VisitQuestionCreateSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
 import { SavedVisitQuestionsRoute } from '../SavedVisitQuestionsRoute';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
 test('shows a stored visit question and opens its revalidated source without generation', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const { conversations } = await createRecursiveArtifactChain(
       connection.database,
     );
@@ -124,7 +118,5 @@ test('shows a stored visit question and opens its revalidated source without gen
     expect(generate).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
     view.unmount();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -11,7 +11,7 @@ import { createCalendarBridge } from '../../calendar/calendarBridge';
 import {
   calendarSyncState,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentClassificationScreen from '../MedicalAppointmentClassificationScreen';
 import {
   native,

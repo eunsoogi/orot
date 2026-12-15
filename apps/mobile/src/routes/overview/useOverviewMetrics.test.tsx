@@ -1,3 +1,4 @@
+import '../testSupport/mockEmptyMetrics';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
@@ -11,28 +12,20 @@ let mockCheckpoint: { value: string } | null = null;
 beforeEach(() => {
   mockCheckpoint = null;
 });
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(async () => 'unavailable'),
-  openLocalStorage: async () => ({
-    getSyncCheckpoint: async () => mockCheckpoint,
-    transaction: async (operation: (writer: unknown) => Promise<void>) =>
-      operation({
-        putSyncCheckpoint: async (entry: { value: string }) => {
-          mockCheckpoint = entry;
-        },
-      }),
-  }),
-  openLocalAgentMemoryDatabase: async () => ({}),
-}));
-jest.mock('./metricLoader', () => ({
-  loadOverviewMetrics: jest.fn(async () => ({
-    metrics: {},
-    quantityTruncated: false,
-  })),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').unavailableOverviewMock(
+    () => mockCheckpoint,
+    (entry: { value: string }) => {
+      mockCheckpoint = entry;
+    },
+  ),
+);
+
 jest.mock('./selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );

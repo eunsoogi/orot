@@ -2,7 +2,7 @@ import { standaloneHealthSummaryFixture } from '../testSupport/standaloneHealthS
 import { readStandaloneSavedHealthSummary } from '../../storage/standaloneSavedHealthSummary';
 import { createAgentMemory } from '@orot/agent-memory';
 import { runMigrations, type SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { createGeneratedReportReader } from '../readers';

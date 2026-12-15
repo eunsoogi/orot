@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { t } from '../../i18n';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ConversationObservedVoiceQuote } from '../ConversationObservedVoiceQuote';
@@ -34,7 +34,7 @@ test.each(['stay', 'session-round-trip'] as const)(
     const reached = waitGate();
     const continueRead = waitGate();
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       const read = async (
         ...args: Parameters<typeof storage.readExplicitObservedVoiceQuote>

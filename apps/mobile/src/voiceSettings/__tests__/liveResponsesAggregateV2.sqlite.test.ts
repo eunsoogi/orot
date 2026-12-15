@@ -42,11 +42,9 @@ jest.mock('../voiceSettingsStore', () => ({
     loadCommittedVoicePair: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock('device'),
+);
 const epoch = 'a'.repeat(64);
 const old = 'b'.repeat(64);
 const voice = 'c'.repeat(64);

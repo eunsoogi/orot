@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { decodeConversationArtifact } from '../conversationArtifactCodec';
@@ -7,7 +6,6 @@ import type { ConversationArtifact } from '../conversationArtifactTypes';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 
 test('a photo citation is tied to its protected request and disappears on source deletion', async () => {
-  const db = openSqliteTestDatabase(':memory:');
   const sourceId = '12345678-1234-4234-8234-123456789abc';
   const contentHash = `sha256:${'a'.repeat(64)}` as const;
   const section = {
@@ -71,8 +69,7 @@ test('a photo citation is tied to its protected request and disappears on source
       },
     ],
   };
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.startRequest({
@@ -112,16 +109,12 @@ test('a photo citation is tied to its protected request and disappears on source
     });
     expect(await storage.read('request')).toBeNull();
     await expect(storage.append(value)).rejects.toThrow();
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('hidden photo ownership survives undo and finalization returns fenced originals', async () => {
-  const db = openSqliteTestDatabase(':memory:');
   const sourceId = '12345678-1234-4234-8234-123456789abc';
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     const submittedInput = {
@@ -181,7 +174,5 @@ test('hidden photo ownership survives undo and finalization returns fenced origi
       [sourceId],
     );
     expect(marker.rows).toHaveLength(1);
-  } finally {
-    db.close();
-  }
+  });
 });

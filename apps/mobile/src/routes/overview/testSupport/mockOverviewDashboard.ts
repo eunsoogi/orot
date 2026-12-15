@@ -1,8 +1,6 @@
-jest.mock('../../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/focusedNavigator';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
 jest.mock('../../../ragConversation/conversationDirectPhotoPorts', () => ({
   conversationDirectPhotoPorts: {
     hasPicker: () => false,
@@ -14,9 +12,5 @@ jest.mock('../../../ragConversation/conversationDirectPhotoPorts', () => ({
 jest.mock('../../../ragConversation/ConversationSessionsContext', () => ({
   ...jest.requireActual('../../../ragConversation/ConversationSessionsContext'),
   useConversationSessions: jest.fn(),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
 }));
 jest.mock('../OverviewMetrics', () => ({ OverviewMetrics: () => null }));

@@ -1,4 +1,5 @@
 // The control saves only a date the user picked; dates are synthetic.
+import '../../../test-support/mocks/hiddenSymbols';
 import { AccessibilityInfo, Alert } from 'react-native';
 import {
   act,
@@ -8,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createMedicalDocumentImportService } from '../medicalDocumentImportService';
 import { createMedicalDocumentExamDateService } from '../medicalDocumentExamDateService';
 import { MedicalDocumentExamDateControl } from '../MedicalDocumentExamDateControl';
@@ -17,8 +18,6 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../testSupport/syntheticCheckupDocument';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const deliver = (nativeEvent: { date?: string; error?: string }) =>
   fireEvent(

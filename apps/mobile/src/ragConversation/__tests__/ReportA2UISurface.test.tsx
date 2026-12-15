@@ -14,7 +14,7 @@ import { conversationDailyReportText } from '../../aiFeatures/integration/conver
 import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyReportSavedSection';
 import type { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 type Saved = Extract<
   Awaited<ReturnType<ReturnType<typeof createDailyReportFeature>['lookup']>>,
   { status: 'saved' }

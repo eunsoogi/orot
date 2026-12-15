@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -16,9 +17,6 @@ import { openGeneratedReportReader } from '../readers';
 import type { GeneratedReportDetail, GeneratedReportRow } from '../types';
 
 jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const row: GeneratedReportRow = {
   id: 'report',

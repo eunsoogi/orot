@@ -1,10 +1,10 @@
 import { runVisitQuestionWorkflow } from '../workflow';
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 const clarification = JSON.stringify({
   type: 'result',

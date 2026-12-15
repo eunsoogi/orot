@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
@@ -5,14 +6,12 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;

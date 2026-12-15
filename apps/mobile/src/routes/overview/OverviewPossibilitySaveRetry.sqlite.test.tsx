@@ -1,6 +1,7 @@
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { t } from '../../i18n';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -19,7 +20,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test.each([

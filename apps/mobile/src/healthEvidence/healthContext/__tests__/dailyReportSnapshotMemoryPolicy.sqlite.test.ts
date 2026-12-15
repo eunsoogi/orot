@@ -2,7 +2,7 @@ import { HealthObservationSchema } from '@orot/domain';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { createDailyReportService } from '../../../aiFeatures/integration/dailyReportService';
-import { apple } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   createRecordRepository,
   runMigrations,

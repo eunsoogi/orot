@@ -1,16 +1,9 @@
+import {
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 const id = 'photo-reply:' + '1'.repeat(32);
@@ -20,11 +13,7 @@ const authoredCaption = '  Synthetic authored caption.  ';
 const reply = { id, createdAt, text, authoredCaption };
 
 test('restart displays only the caption, photo marker and bounded reply under the exact lease, and Hide/Undo/permanent deletion is durable', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'orot-direct-photo-'));
-  const path = join(root, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let store = createConversationArtifactStorage(connection.database);
     const generation = await store.currentGeneration();
     await store.createSession('owned', generation);
@@ -40,8 +29,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
     expect((await store.listSessions()).items.map(row => row.id)).toEqual([
       'owned',
     ]);
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     // Native stores need not enable foreign_keys; deletion must still erase the reply.
     await connection.database.execute('PRAGMA foreign_keys = OFF');
     store = createConversationArtifactStorage(connection.database);
@@ -135,16 +123,11 @@ test('restart displays only the caption, photo marker and bounded reply under th
       ).rows,
     ).toEqual([]);
     await expect(read(2)).rejects.toThrow('Conversation is unavailable.');
-  } finally {
-    connection.close();
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test('revocation during INSERT rolls back; attachment-like output and previous local-data generation cannot write', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     let current = true;
     const database: SqlDatabase = {
       execute: (...args) => connection.database.execute(...args),
@@ -191,17 +174,13 @@ test('revocation during INSERT rolls back; attachment-like output and previous l
     await expect(
       store.writeDirectPhotoReply('owned', 0, reply, () => true),
     ).rejects.toThrow('Conversation is unavailable.');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test.each(['before', 'after'])(
   'a direct deletion %s the insert neither leaves private text nor rolls back the delete',
   async timing => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const database: SqlDatabase = {
         execute: (...args) => connection.database.execute(...args),
         transaction: work =>
@@ -241,8 +220,6 @@ test.each(['before', 'after'])(
           )
         ).rows,
       ).toEqual([]);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

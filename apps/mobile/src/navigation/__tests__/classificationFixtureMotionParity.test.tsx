@@ -1,13 +1,10 @@
+import '../../../test-support/mocks/safeArea';
 import { act, render, screen } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 import { AccessibilityInfo, AppRegistry, NativeModules } from 'react-native';
 
 jest.mock('../../agent/polyfills', () => ({}));
 jest.mock('react-native-get-random-values', () => ({}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const mockClose = jest.fn();
 jest.mock('../../../e2e/settingsConsentNativeStore', () => ({
   consentFixtureIdentity: (value: string) => value,

@@ -1,7 +1,7 @@
 // Host SQLite coverage for how imported checkup documents reach AI feature
 // inputs. All document names and values are synthetic.
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { readEvidenceCandidates } from '../evidenceCandidates';
 import { readCurrentEvidenceChunks } from '../currentEvidenceChunks';
 import {

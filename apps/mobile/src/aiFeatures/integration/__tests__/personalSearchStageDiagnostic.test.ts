@@ -1,77 +1,15 @@
-import { NativeModules } from 'react-native';
+import {
+  createPersonalSearchFixture as fixture,
+  personalSearchRequest,
+} from '../testSupport/personalSearchFixture';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import type { AiFeatureLocalData } from '../localData';
 import { personalSearchTiming } from '../personalSearchStageDiagnostic';
-import { toolsFor } from '../featureServiceExecution';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import {
-  localData,
-  memoryRecord,
-  completeInventory,
-  candidatesForInventory,
-} from '../featureServiceFixtures';
 
-const at = '2026-11-01T00:00:00Z';
-function fixture(feature: 'rag' | 'disease' = 'rag') {
-  const source = localData(
-    Array.from({ length: 100 }, (_, index) => memoryRecord(index)),
-  );
-  const record = {
-    kind: 'symptom_entry' as const,
-    record: {
-      id: 'synthetic-personal-note',
-      status: 'active' as const,
-      description:
-        'Synthetic note includes memory-private-0 and source-private-0.',
-      effectiveAt: at,
-      recordedAt: at,
-      ingestedAt: at,
-      provenance: { origin: 'user_reported' as const, sourceRecordIds: [] },
-      reviewState: { status: 'unreviewed' as const },
-    },
-  };
-  source.data.readCandidates = jest.fn(async () =>
-    candidatesForInventory({
-      ...completeInventory,
-      records: [record],
-      recordCount: 1,
-    }),
-  );
-  source.data.loadCurrentChunks = jest.fn(async () => [
-    {
-      id: 'synthetic-chunk',
-      text: record.record.description,
-      metadata: {
-        recordType: 'symptom_entry' as const,
-        sourceId: record.record.id,
-        evidenceId: record.record.id,
-        effectiveTime: at,
-        sourceRecordIds: [],
-        reviewState: { status: 'unreviewed' as const },
-        evidenceLocator: {
-          kind: 'structured_record' as const,
-          recordId: record.record.id,
-        },
-      },
-    },
-  ]);
-  const registry = new LocalEvidenceReferenceRegistry();
-  const tools = toolsFor(undefined, source.data, registry, 8, true, feature);
-  return { ...source, tools, registry };
-}
-const request = {
-  operationRunId: 'synthetic-index-measurement',
-  operationKey: 'local-tool',
-  input: { query: 'synthetic note' },
-  allowedScope: { sourceKinds: ['personal_record' as const] },
-  resultLimit: 8,
-  maxPayloadBytes: 65536,
-  signal: new AbortController().signal,
-};
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
-const original = NativeModules.OrotProviderDiagnostics;
-afterEach(() => {
-  NativeModules.OrotProviderDiagnostics = original;
-});
+const request = personalSearchRequest();
+
 const probe = (feature: 'rag' | 'disease' = 'rag') => {
   const source = fixture(feature);
   const tool = source.tools.find(
@@ -82,11 +20,12 @@ const probe = (feature: 'rag' | 'disease' = 'rag') => {
 
 test('opt-in ordinary search traces only its three actual waits without changing data or call counts', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+  const sink = { enabled: false, report };
+  setDiagnostics(sink);
   const normal = probe();
   const expected = await normal.tool.search(request);
   expect(report).not.toHaveBeenCalled();
-  NativeModules.OrotProviderDiagnostics.enabled = true;
+  sink.enabled = true;
   const instrumented = probe();
   expect(await instrumented.tool.search(request)).toEqual(expected);
   const stages = [
@@ -108,7 +47,7 @@ test('opt-in ordinary search traces only its three actual waits without changing
 
 test('a cancelled index does not create a rank span or alter the original cancellation', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const source = probe();
   const controller = new AbortController();
   const data: AiFeatureLocalData = source.source.data;
@@ -127,12 +66,12 @@ test('a cancelled index does not create a rank span or alter the original cancel
 test.each([false, true])(
   'never retries work after a synchronous throw (opt-in: %p)',
   async enabled => {
-    NativeModules.OrotProviderDiagnostics = {
+    setDiagnostics({
       enabled,
       report() {
         throw Error('test logger failure');
       },
-    };
+    });
     const expected = new Error('fixture-work-error');
     const work = jest.fn(() => {
       throw expected;
@@ -151,7 +90,7 @@ test.each([false, true])(
 
 test('late cancelled adapter cannot emit a sample among newer valid samples', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const { source, tool } = probe();
   const data: AiFeatureLocalData = source.data;
   const search = data.rag.search.bind(data.rag);
@@ -191,7 +130,7 @@ test('late cancelled adapter cannot emit a sample among newer valid samples', as
 
 test('ordinary and scoped overview requests take the existing paths without overview samples', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const { tool } = probe();
   const found = await tool.search(request);
   if ('status' in found || !found.items[0])
@@ -218,7 +157,7 @@ test.each([Number.NaN, -0.1, 300_000.1])(
   'suppresses a nonportable elapsed sample (%p)',
   async end => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    setDiagnostics({ enabled: true, report });
     const clock = jest
       .spyOn(performance, 'now')
       .mockReturnValueOnce(0)

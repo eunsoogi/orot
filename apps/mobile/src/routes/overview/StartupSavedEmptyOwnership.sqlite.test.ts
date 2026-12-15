@@ -1,4 +1,7 @@
-import { runMigrations } from '@orot/storage';
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
 import { openFinalSaveSqlite } from '../../storage/testSupport/finalSaveSqlite';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 
@@ -9,7 +12,7 @@ test.each(['retire', 'replaced'] as const)(
     const input = new AbortController();
     let owns = true;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const reports = await readStartupOverviewReports({
         selected: new Set(['summary', 'possibility']),
         database: f.database,
@@ -34,9 +37,7 @@ test.each(['retire', 'replaced'] as const)(
 );
 
 test('unavailable database is not represented as verified empty', async () => {
-  const f = openFinalSaveSqlite(true);
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openFinalSaveSqlite(true), async f => {
     const reports = await readStartupOverviewReports({
       selected: new Set(['summary', 'possibility']),
       database: f.database,
@@ -48,7 +49,5 @@ test('unavailable database is not represented as verified empty', async () => {
     expect(reports.current()).toBe(false);
     await expect(reports.confirm()).resolves.toBe(false);
     reports.retire();
-  } finally {
-    f.close();
-  }
+  });
 });

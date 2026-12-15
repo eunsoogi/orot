@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import {
@@ -7,12 +10,6 @@ import {
 import type { ConversationToolDeclarations } from '../../conversationTools/conversationToolDeclarations';
 import { appColors } from '../../layout/appColors';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const pillsOf = (copyKey: string) =>
   within(screen.getByTestId(`settings-ai-tool-${copyKey}-pills`))

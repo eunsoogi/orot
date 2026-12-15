@@ -1,8 +1,8 @@
 import {
-  createRecordRepository,
-  listRecentSourcePage,
-  runMigrations,
-} from '@orot/storage';
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, listRecentSourcePage } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { openInterleavableRecentSourceDatabase } from '../testSupport/interleavableRecentSourceDatabase';
 
@@ -28,7 +28,7 @@ test.each(['rollback', 'commit'] as const)(
       release = done;
     });
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const records = createRecordRepository(f.database);
       const aborted = new Error('Synthetic import rollback.');
       const writer = records
@@ -95,7 +95,7 @@ test('a held direct startup PRAGMA does not fail or defer the first media page',
   });
   let drainStartup: Promise<unknown> | undefined;
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     await createRecordRepository(f.database).put('source_record', fixture);
     const startup = f.database.execute('PRAGMA temp_store = MEMORY');
     drainStartup = startup;
@@ -122,14 +122,11 @@ test('a held direct startup PRAGMA does not fail or defer the first media page',
 test('a cancelled owner reads no media page', async () => {
   const f = openInterleavableRecentSourceDatabase();
   const owner = new AbortController();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(f, async () => {
     await createRecordRepository(f.database).put('source_record', fixture);
     owner.abort();
     await expect(
       readCommittedRecentSourcePage(f.database, undefined, owner.signal),
     ).resolves.toEqual([]);
-  } finally {
-    f.close();
-  }
+  });
 });

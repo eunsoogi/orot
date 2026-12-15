@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { t } from '../../../i18n';
@@ -8,10 +9,6 @@ import type { AiFeatureFlowScreenProps } from '../AiFeatureFlowScreenTypes';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 import { conversationToolEventFixtures } from '../../../ragConversation/testSupport/conversationToolEventFixtures';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../featureServices', () => ({
   createAiFeatureServices: () => mockServices,
 }));

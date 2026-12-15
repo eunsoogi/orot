@@ -1,3 +1,5 @@
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AppState, Dimensions, Text } from 'react-native';
@@ -32,14 +34,6 @@ import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: jest.fn(),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 test.each([

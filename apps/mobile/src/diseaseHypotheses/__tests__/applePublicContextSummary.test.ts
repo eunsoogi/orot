@@ -1,7 +1,7 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { partitionedSymptomSummaryTask as task } from '../partitionedSymptomSummaryTask';
-import { hypothesis, reference } from '../taskTestSupport';
+import { hypothesis, reference } from '../testSupport/taskTestSupport';
 
 const input: TaskResponderInput = {
   request: '기록과 관련된 공개 의학 정보를 한국어로 정리해 주세요.',

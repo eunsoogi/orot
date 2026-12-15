@@ -6,7 +6,7 @@ import {
   bridge,
   event,
   repository,
-} from '../../calendar/calendarLinkingTestFixtures';
+} from '../../calendar/testSupport/calendarLinkingTestFixtures';
 import {
   scheduleWeekHeight,
   scheduleWeekIndex,

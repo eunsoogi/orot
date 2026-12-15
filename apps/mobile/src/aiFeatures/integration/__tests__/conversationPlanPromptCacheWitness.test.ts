@@ -1,11 +1,11 @@
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
   type ChatGPTPlanRequest,
 } from '@orot/provider-openai';
-import { runMigrations } from '@orot/storage';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -13,14 +13,13 @@ import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('repeated compatible Conversation requests report only accepted Plan terminal cache usage separately from restore', async () => {
-  const prior = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
   const requests: ChatGPTPlanRequest[] = [];
   const cases = [
@@ -143,7 +142,7 @@ test('repeated compatible Conversation requests report only accepted Plan termin
   });
   const connection = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const storage = createConversationArtifactStorage(connection.database);
     for (const expected of cases) {
       report.mockClear();
@@ -239,6 +238,6 @@ test('repeated compatible Conversation requests report only accepted Plan termin
     expect(bridge.cancelResponse).not.toHaveBeenCalled();
   } finally {
     connection.close();
-    NativeModules.OrotProviderDiagnostics = prior;
+    restoreDiagnostics();
   }
 });

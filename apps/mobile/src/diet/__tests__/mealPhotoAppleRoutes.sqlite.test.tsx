@@ -7,7 +7,7 @@ import {
   syntheticDirectJPEG,
 } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { t } from '../../i18n';
-import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
+import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { DietMenuAnalysisConsent } from '../DietMenuAnalysisConsent';
 import { DietMenuAnalysisProgress } from '../DietMenuAnalysisProgress';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';

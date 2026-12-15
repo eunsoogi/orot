@@ -46,13 +46,13 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   ...jest.requireActual('../../voiceSettings/liveResponsesSettings'),
   loadLiveResponsesSettings: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+    undefined,
+    true,
+  ),
+);
 
 test('opens v5 audio once with its saved tools while the model catalog is pending', async () => {
   const v5 = {

@@ -3,7 +3,7 @@ import { decodeSavedSymptomSummary } from '../symptomSummaryStorageCodec';
 import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   join,
   mkdtempSync,

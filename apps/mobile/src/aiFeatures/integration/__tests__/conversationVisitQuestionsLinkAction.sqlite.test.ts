@@ -1,5 +1,5 @@
 import { createManualHistoryRepository } from '@orot/storage';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   artifactId,
   questionText,

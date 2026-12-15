@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -10,7 +11,7 @@ import type { Appointment } from '@orot/domain';
 import {
   appointment,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   StartupOverviewViewReceipts,
   StartupVisitPreviewReceipt,
@@ -21,8 +22,6 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const card = 'overview-artifact-visit-questions';
 const services = {

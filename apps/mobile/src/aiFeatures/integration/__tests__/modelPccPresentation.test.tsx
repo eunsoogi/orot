@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { act, render, screen } from '@testing-library/react-native';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { t } from '../../../i18n';
@@ -10,17 +11,9 @@ import type { ConversationExecutionEvent } from '../../../ragConversation/conver
 import { AiProviderSelectorRow } from '../AiProviderSelectorRow';
 import { resolveSelectedAiProvider } from '../provider';
 
-jest.mock('../../../layout/AppSymbol', () => ({
-  AppSymbol: jest.fn(() => null),
-}));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { resolve, promise };
-}
+jest.mock('../../../layout/AppSymbol', () =>
+  require('../../../../test-support/appSymbolMock').observedSymbolMock(),
+);
 
 const name = 'Apple Intelligence';
 const saved = {

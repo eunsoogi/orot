@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -10,11 +12,8 @@ import App from '../App';
 import { decodeRootURL } from '../src/appEntry/rootDestination';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import * as sessions from '../src/ragConversation/conversationSessions';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 jest.mock('../src/appEntry/rootURLBridge', () => ({
   rootURLBridge: {
     peek: jest.fn(),
@@ -22,10 +21,6 @@ jest.mock('../src/appEntry/rootURLBridge', () => ({
     subscribe: jest.fn(),
   },
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('a legacy conversation link returns to the existing session and draft', async () => {
   const phase = AppState.currentState;

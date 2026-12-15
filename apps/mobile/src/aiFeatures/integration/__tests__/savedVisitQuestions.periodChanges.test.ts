@@ -2,7 +2,7 @@ import { commitHealthKitChanges } from '../../../healthkit/commitHealthKitChange
 import {
   visitHealthFixture,
   periodWindow,
-} from '../../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';

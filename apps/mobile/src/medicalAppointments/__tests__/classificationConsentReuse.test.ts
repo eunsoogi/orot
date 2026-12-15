@@ -1,14 +1,14 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createExecutionConsentRegistry } from '../../agent/execution/consentRegistry';
 import { createRememberedInferenceConfirmation } from '../../agent/execution/rememberedInferenceConsent';
-import { createHash } from '../../agent/execution/consentHashTestSupport';
+import { createHash } from '../../agent/execution/testSupport/consentHashTestSupport';
 import { classifyCalendarEvents } from '../classificationWorkflow';
 import {
   event,
   input,
   makeProvider,
   workflowResponse,
-} from '../classificationWorkflowTestFixtures';
+} from '../testSupport/classificationWorkflowTestFixtures';
 
 test('one permission covers different calendar batches and a later classification run', async () => {
   const digests = new Set<string>();

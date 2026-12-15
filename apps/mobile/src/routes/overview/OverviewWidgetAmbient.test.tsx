@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import {
   fireEvent,
   render,
@@ -14,10 +15,6 @@ import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 
 const windowFrame = { x: 0, y: 0, width: 466, height: 678 };
 const railFrame: NavigationContentFrame = {

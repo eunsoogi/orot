@@ -1,11 +1,12 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
   rmSync(path: string, options: { recursive: boolean }): void;
 };
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...paths: string[]): string };
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 
 const input = {
@@ -16,8 +17,10 @@ const input = {
 };
 const signal = new AbortController().signal;
 async function setup(path: string) {
-  const db = createHealthEvidenceTestDatabase(path);
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(
+    createHealthEvidenceTestDatabase(path),
+  );
+
   await db.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );

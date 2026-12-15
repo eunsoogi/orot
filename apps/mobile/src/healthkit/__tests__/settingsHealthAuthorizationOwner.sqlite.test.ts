@@ -1,11 +1,11 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import {
   isCurrentLocalRecordRepository,
   openLocalStorage,
 } from '../../storage/secureDatabase';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import {
   healthKitAutoSyncCheckpointKey,
   loadHealthKitAutoSyncStatus,
