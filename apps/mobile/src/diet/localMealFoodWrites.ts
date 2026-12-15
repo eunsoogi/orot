@@ -9,10 +9,15 @@ import {
 } from '@orot/storage';
 import { fillSecureRandomBytes } from '../storage/canonicalDatabaseKeys';
 import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
+import {
+  canLinkMealFoodNutrition,
+  hasLinkableMealFoodNutrition,
+} from './mealFoodSnapshot';
 
 export type MealFoodDestination = {
   index: number;
   previous: MealMenuItem;
+  linkNutrition?: true;
 } | null;
 
 export function newCustomFoodId(): string {
@@ -56,6 +61,26 @@ export async function saveMealFood(
       throw new Error('The meal food limit has been reached.');
     }
 
+    if (destination?.linkNutrition) {
+      const previous = menuItems[destination.index]!;
+      if (
+        saveCustom ||
+        !canLinkMealFoodNutrition(previous) ||
+        !hasLinkableMealFoodNutrition(snapshot)
+      )
+        throw new Error('The selected menu cannot be linked to a food.');
+      // Choice supplies only the source serving and nutrition; amount and
+      // sharing belong to the saved row, rather than to the search result.
+      const { name, nameSource, portion, sharePeople, shareTotal } = previous;
+      snapshot = {
+        ...snapshot,
+        name,
+        nameSource,
+        portion,
+        sharePeople,
+        shareTotal,
+      };
+    }
     const now = new Date().toISOString();
     if (saveCustom) {
       const existing = saveCustom.replaceId
@@ -71,7 +96,10 @@ export async function saveMealFood(
       };
       await writeCustomFood(transaction, food, existing ? 'update' : 'create');
       snapshot = { ...snapshot, foodRef: { kind: 'custom_food', id: food.id } };
-    } else if (!destination && snapshot.foodRef?.kind === 'custom_food') {
+    } else if (
+      (!destination || destination.linkNutrition) &&
+      snapshot.foodRef?.kind === 'custom_food'
+    ) {
       await touchCustomFood(transaction, snapshot.foodRef.id, now);
     }
 
