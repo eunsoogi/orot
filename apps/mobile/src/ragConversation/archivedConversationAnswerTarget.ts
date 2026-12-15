@@ -27,6 +27,8 @@ function ownsOrdinaryPreviousAnswer(
     !tail.historyUnavailable &&
     !tail.dailyReport &&
     !tail.healthSummary &&
+    !tail.healthPattern &&
+    !tail.healthPatternResult &&
     !tail.visitQuestions &&
     !tail.visitQuestionsUnavailable &&
     !tail.submittedInput &&
@@ -82,6 +84,7 @@ export function archivedConversationAnswerTarget(input: {
     row.savedPossibilityNarrative ||
     row.interruptionReason ||
     row.healthSummary ||
+    row.healthPattern ||
     row.dailyReport ||
     row.archivedVisitBookmark
   )

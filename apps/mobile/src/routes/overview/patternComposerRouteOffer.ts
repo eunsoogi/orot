@@ -1,0 +1,75 @@
+import type {
+  HealthPatternComposerTurn,
+  PatternComposerOrigin,
+} from '../../ragConversation/healthPatternComposerTurn';
+import type {
+  HealthPatternScreenOutcome,
+  HealthPatternScreenOwner,
+  HealthPatternWindowWeeks,
+  PreparedHealthPatternQuestion,
+} from './healthPatternScreenTypes';
+
+/** Free-form can address only an already rendered question in the exact period.
+ * The same selected action publishes the protected result and retains its exact app-formatted text. */
+export function capturePatternComposerTurn(input: {
+  readonly window: HealthPatternScreenOwner['windows'][number];
+  readonly isCurrent: () => boolean;
+  readonly launch: (
+    question: PreparedHealthPatternQuestion,
+    weeks: HealthPatternWindowWeeks,
+    parent: {
+      signal: AbortSignal;
+      isCurrent: () => boolean;
+      origin: PatternComposerOrigin;
+    },
+  ) => Promise<HealthPatternScreenOutcome>;
+}): HealthPatternComposerTurn | undefined {
+  if (!input.isCurrent()) return;
+  const questions = input.window.questions.slice(0, 3);
+  if (
+    !questions.length ||
+    new Set(questions.map(q => q.plan.id)).size !== questions.length
+  )
+    return;
+  return {
+    isCurrent: input.isCurrent,
+    weeks: input.window.weeks,
+    planIds: Object.freeze(questions.map(q => q.plan.id)),
+    async select(id, signal, isCurrent, origin) {
+      const selected = questions.find(q => q.plan.id === id);
+      const active = () =>
+        !signal.aborted &&
+        input.isCurrent() &&
+        isCurrent() &&
+        !!selected &&
+        selected.plan.id === id &&
+        input.window.questions.includes(selected);
+      if (!selected || !active())
+        return { status: 'failure', kind: 'cancelled' };
+      const outcome = await input.launch(selected, input.window.weeks, {
+        signal,
+        isCurrent: active,
+        origin,
+      });
+      if (!active() || outcome.status === 'cancelled')
+        return { status: 'failure', kind: 'cancelled' };
+      if (outcome.status === 'denied')
+        return { status: 'failure', kind: 'consent_required' };
+      if (outcome.status === 'failed')
+        return { status: 'failure', kind: 'retrieval_failed' };
+      if (outcome.status === 'non-comparable') return { status: 'no_evidence' };
+      if (
+        (outcome.status === 'ready' ||
+          outcome.status === 'no-meaningful-difference') &&
+        outcome.retainedAnswer
+      )
+        return {
+          status: 'answer',
+          answer: outcome.retainedAnswer,
+          citations: [],
+          healthPatternResult: true,
+        };
+      return { status: 'failure', kind: 'retrieval_failed' };
+    },
+  };
+}

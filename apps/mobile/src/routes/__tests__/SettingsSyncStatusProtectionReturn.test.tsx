@@ -155,6 +155,10 @@ async function actWithSyncErrors(work: () => void | Promise<void>) {
 }
 
 test('a held manual checkpoint cannot republish after actual lock or exact route retirement', async () => {
+  const removeAppStateListener = jest.fn();
+  const stateListener = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: removeAppStateListener });
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   mockNative.confirmAvailable.mockResolvedValue(true);
@@ -209,6 +213,7 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
       unlock();
     });
     await screen.findByTestId('settings-sync-selected-features');
+    expect(removeAppStateListener).toHaveBeenCalled();
     expect(loadStatus).toHaveBeenCalledTimes(3);
     expect(loadSelection).toHaveBeenCalledTimes(2);
     await actWithSyncErrors(async () =>
@@ -229,6 +234,7 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
     expect(loadStatus).toHaveBeenCalledTimes(3);
   } finally {
     await view.unmount();
+    stateListener.mockRestore();
     AppState.currentState = previous;
   }
 });

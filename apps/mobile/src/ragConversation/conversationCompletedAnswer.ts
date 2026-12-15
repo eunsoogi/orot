@@ -179,6 +179,7 @@ export function conversationCompletedAnswer(input: {
               !outcome.dailyReport &&
               !outcome.visitQuestions &&
               !outcome.healthSummary &&
+              !outcome.healthPatternResult &&
               !outcome.retryHealthSummary &&
               !outcome.committedPossibilityOriginal &&
               !outcome.committedOverviewPossibilityOriginal &&
@@ -211,6 +212,9 @@ export function conversationCompletedAnswer(input: {
                     savedCitations:
                       outcome.committedRecordingCitations.citations,
                   }
+                : {}),
+              ...(outcome.healthPatternResult
+                ? { healthPatternResult: true as const }
                 : {}),
               healthSources: outcome.healthSources,
               healthSummary: outcome.healthSummary,

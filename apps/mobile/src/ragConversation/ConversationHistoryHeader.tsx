@@ -29,24 +29,6 @@ export function ConversationHistoryHeader({
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly showNewSession: boolean;
 }) {
-  const savedOutputs: SavedOutputAction[] = [];
-  if (onOpenSavedAnalysis) {
-    savedOutputs.push({
-      title: t('ragConversation.history.savedAnalysis'),
-      description: t('ragConversation.history.savedAnalysisDescription'),
-      onPress: onOpenSavedAnalysis,
-      testID: 'conversation-saved-analysis',
-    });
-  }
-  if (onOpenSavedVisitQuestions) {
-    savedOutputs.push({
-      title: t('ragConversation.history.savedVisitQuestions'),
-      description: t('ragConversation.history.savedVisitQuestionsDescription'),
-      onPress: onOpenSavedVisitQuestions,
-      testID: 'conversation-saved-visit-questions',
-    });
-  }
-
   return (
     <View style={styles.header} testID="conversation-history-header">
       <View style={styles.titleRow} testID="conversation-history-title-row">
@@ -71,44 +53,75 @@ export function ConversationHistoryHeader({
       <Text style={styles.count} testID="conversation-history-count">
         {t('ragConversation.history.count', { count: conversationCount })}
       </Text>
-      {savedOutputs.length > 0 ? (
-        <View
-          style={styles.savedOutputs}
-          testID="conversation-history-saved-outputs"
+      <ConversationSavedOutputActions
+        onOpenSavedAnalysis={onOpenSavedAnalysis}
+        onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
+      />
+    </View>
+  );
+}
+
+/** The same local archive actions are available from both history presentations. */
+export function ConversationSavedOutputActions({
+  onOpenSavedAnalysis,
+  onOpenSavedVisitQuestions,
+}: {
+  readonly onOpenSavedAnalysis?: () => void;
+  readonly onOpenSavedVisitQuestions?: () => void;
+}) {
+  const savedOutputs: SavedOutputAction[] = [];
+  if (onOpenSavedAnalysis) {
+    savedOutputs.push({
+      title: t('ragConversation.history.savedAnalysis'),
+      description: t('ragConversation.history.savedAnalysisDescription'),
+      onPress: onOpenSavedAnalysis,
+      testID: 'conversation-saved-analysis',
+    });
+  }
+  if (onOpenSavedVisitQuestions) {
+    savedOutputs.push({
+      title: t('ragConversation.history.savedVisitQuestions'),
+      description: t('ragConversation.history.savedVisitQuestionsDescription'),
+      onPress: onOpenSavedVisitQuestions,
+      testID: 'conversation-saved-visit-questions',
+    });
+  }
+
+  if (!savedOutputs.length) return null;
+  return (
+    <View
+      style={styles.savedOutputs}
+      testID="conversation-history-saved-outputs"
+    >
+      <Text
+        accessibilityRole="header"
+        style={styles.savedOutputsTitle}
+        testID="conversation-history-saved-outputs-title"
+      >
+        {t('ragConversation.history.savedOutputsTitle')}
+      </Text>
+      {savedOutputs.map(output => (
+        <Pressable
+          key={output.testID}
+          accessibilityRole="button"
+          accessibilityLabel={`${output.title}, ${output.description}`}
+          accessibilityHint={t('ragConversation.history.savedOutputOpenHint')}
+          style={({ pressed }) => [
+            styles.savedOutput,
+            pressed && styles.savedOutputPressed,
+          ]}
+          onPress={output.onPress}
+          testID={output.testID}
         >
-          <Text
-            accessibilityRole="header"
-            style={styles.savedOutputsTitle}
-            testID="conversation-history-saved-outputs-title"
-          >
-            {t('ragConversation.history.savedOutputsTitle')}
-          </Text>
-          {savedOutputs.map(output => (
-            <Pressable
-              key={output.testID}
-              accessibilityRole="button"
-              accessibilityLabel={`${output.title}, ${output.description}`}
-              accessibilityHint={t(
-                'ragConversation.history.savedOutputOpenHint',
-              )}
-              style={({ pressed }) => [
-                styles.savedOutput,
-                pressed && styles.savedOutputPressed,
-              ]}
-              onPress={output.onPress}
-              testID={output.testID}
-            >
-              <View style={styles.savedOutputText}>
-                <Text style={styles.savedOutputTitle}>{output.title}</Text>
-                <Text style={styles.savedOutputDescription}>
-                  {output.description}
-                </Text>
-              </View>
-              <AppSymbol name="chevron.right" color={appColors.secondary} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+          <View style={styles.savedOutputText}>
+            <Text style={styles.savedOutputTitle}>{output.title}</Text>
+            <Text style={styles.savedOutputDescription}>
+              {output.description}
+            </Text>
+          </View>
+          <AppSymbol name="chevron.right" color={appColors.secondary} />
+        </Pressable>
+      ))}
     </View>
   );
 }
