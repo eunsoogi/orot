@@ -1,7 +1,7 @@
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
-import * as selection from '../provider';
+import * as selection from '../../../providers/selection/resolveSelectedAiProvider';
 import { appleFoundationModelsNativeBridge as nativeBridge } from '../../../providers/apple/nativeBridge';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 // Only the provider response is synthetic. The service constructs and
