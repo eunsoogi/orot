@@ -55,7 +55,12 @@ const { spawn } = require('node:child_process') as {
     options: { stdio: readonly string[] },
   ): {
     stdin: { write(text: string): void; end(): void };
-    stdout: { on(event: 'data', listener: (chunk: Buffer) => void): void };
+    stdout: {
+      on(
+        event: 'data',
+        listener: (chunk: { toString(encoding: 'utf8'): string }) => void,
+      ): void;
+    };
     on(event: 'exit', listener: (code: number | null) => void): void;
     kill(): void;
   };

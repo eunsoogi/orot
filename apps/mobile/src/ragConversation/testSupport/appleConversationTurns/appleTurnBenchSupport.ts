@@ -101,12 +101,13 @@ export function writeAppleTurnReport(
       scenarios.map(scenario => [scenario.id, scenario.title]),
     ),
   );
+  const tenths = median(loads.map(value => Math.round(value * 10))) ?? 0;
   const context = {
     host,
     rounds,
     load: {
       min: Math.min(...loads),
-      median: median(loads.map(value => Math.round(value * 10)))! / 10,
+      median: tenths / 10,
       max: Math.max(...loads),
     },
     busiest: [...busy]
