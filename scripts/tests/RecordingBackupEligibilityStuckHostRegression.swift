@@ -46,9 +46,10 @@ struct RecordingBackupEligibilityStuckHostRegression {
             let support = url.deletingLastPathComponent().deletingLastPathComponent()
             let launch = RecordingCaptureFiles { $0() }
             launch.setAvailable(true)
-            guard let cloud = ICloudBackupFileSets.registered(applicationSupport: support).first(where: {
-                      $0.id == ICloudBackupFileSets.recordings
-                  }), try cloud.files().isEmpty, try RecordingFileSecurity.prepareForDeviceBackup() == 0,
+            let sets = ICloudBackupFileSets.registered(applicationSupport: support)
+            let recordings = sets.first { $0.id == ICloudBackupFileSets.recordings }
+            guard let cloud = recordings, try cloud.files().isEmpty,
+                  try RecordingFileSecurity.prepareForDeviceBackup() == 0,
                   let recovered = launch.takePendingStop(), recovered.url.lastPathComponent == url.lastPathComponent,
                   recovered.stop.durationMs == 625, try Data(contentsOf: recovered.url) == bytes
             else { throw RecordingBackupEligibilityHostFailure.setupFailed }
