@@ -1,5 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/memoryDatabase';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -20,11 +22,6 @@ import { readHistoricalSavedMemory } from '../readHistoricalSavedMemory';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { verifyReviewedMemoryRevisions } from '../testSupport/nonPeriodVisitAttestationBoundary';
 import { openLocalAgentMemoryDatabase } from '../secureDatabase';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each(['source deletion', 'revision changes'] as const)(
   'only an exact committed re-review survives benign quarantine (%s)',
@@ -182,60 +179,60 @@ test.each(['source deletion', 'revision changes'] as const)(
       );
       f.close();
       didClose = true;
-      const reopened = openSqliteTestDatabase(path);
-      try {
-        await runMigrations(reopened.database);
-        const owner = guardedNativeDatabase(reopened.database);
-        jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
-        jest.mocked(conversationExecutionNative).mockReturnValue({
-          bridgeAvailable: true,
-          begin: jest.fn(),
-          end: jest.fn(),
-          isActive: jest.fn(),
-          currentPhase: () => 'active',
-          protectedDataAvailable: async () => true,
-          subscribe: () => () => undefined,
-        });
-        expect(
-          await listSavedMemories(new SqlCipherAgentMemoryStorage(owner)),
-        ).toEqual([]);
-        expect(await readHistoricalSavedMemory(next.id)).toEqual({
-          id: next.id,
-          createdAt: next.createdAt,
-          text: next.text,
-        });
-        expect(await readHistoricalSavedMemory(old.id)).toBeNull();
-        const proof = (
+
+      return withMigratedConnection(
+        openSqliteTestDatabase(path),
+        async reopened => {
+          const owner = guardedNativeDatabase(reopened.database);
+          jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
+          jest.mocked(conversationExecutionNative).mockReturnValue({
+            bridgeAvailable: true,
+            begin: jest.fn(),
+            end: jest.fn(),
+            isActive: jest.fn(),
+            currentPhase: () => 'active',
+            protectedDataAvailable: async () => true,
+            subscribe: () => () => undefined,
+          });
+          expect(
+            await listSavedMemories(new SqlCipherAgentMemoryStorage(owner)),
+          ).toEqual([]);
+          expect(await readHistoricalSavedMemory(next.id)).toEqual({
+            id: next.id,
+            createdAt: next.createdAt,
+            text: next.text,
+          });
+          expect(await readHistoricalSavedMemory(old.id)).toBeNull();
+          const proof = (
+            await reopened.database.execute(
+              `SELECT parents_json FROM ${witnessTable} WHERE memory_id=?`,
+              [next.id],
+            )
+          ).rows[0]!.parents_json!;
+          const setProof = (value: string) =>
+            reopened.database.execute(
+              `UPDATE ${witnessTable} SET parents_json=? WHERE memory_id=?`,
+              [value, next.id],
+            );
+          await setProof('[]');
+          expect(await readHistoricalSavedMemory(next.id)).toBeNull();
+          await setProof(String(proof));
+          expect(await readHistoricalSavedMemory(next.id)).not.toBeNull();
+          if (boundary === 'revision changes') {
+            await verifyReviewedMemoryRevisions(
+              reopened.database,
+              next.id,
+              committed.questions[0]!.id,
+            );
+            return;
+          }
           await reopened.database.execute(
-            `SELECT parents_json FROM ${witnessTable} WHERE memory_id=?`,
-            [next.id],
-          )
-        ).rows[0]!.parents_json!;
-        const setProof = (value: string) =>
-          reopened.database.execute(
-            `UPDATE ${witnessTable} SET parents_json=? WHERE memory_id=?`,
-            [value, next.id],
+            'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
+            [`generated-artifact:generated_summary:${f.saved.id}`],
           );
-        await setProof('[]');
-        expect(await readHistoricalSavedMemory(next.id)).toBeNull();
-        await setProof(String(proof));
-        expect(await readHistoricalSavedMemory(next.id)).not.toBeNull();
-        if (boundary === 'revision changes') {
-          await verifyReviewedMemoryRevisions(
-            reopened.database,
-            next.id,
-            committed.questions[0]!.id,
-          );
-          return;
-        }
-        await reopened.database.execute(
-          'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
-          [`generated-artifact:generated_summary:${f.saved.id}`],
-        );
-        expect(await readHistoricalSavedMemory(next.id)).toBeNull();
-      } finally {
-        reopened.close();
-      }
+          expect(await readHistoricalSavedMemory(next.id)).toBeNull();
+        },
+      );
     } finally {
       clock.mockRestore();
       if (!didClose) f.close();

@@ -1,6 +1,6 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -20,9 +20,7 @@ const observation = HealthObservationSchema.parse({
   value: { kind: 'quantity', amount: 72, unit: 'count/min' },
 });
 test('daily-report parents remain usable until their individual source is deleted', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -120,7 +118,5 @@ test('daily-report parents remain usable until their individual source is delete
     expect(
       await directMemoryParentsAvailable(connection.database, memory),
     ).toBe(false);
-  } finally {
-    connection.close();
-  }
+  });
 });

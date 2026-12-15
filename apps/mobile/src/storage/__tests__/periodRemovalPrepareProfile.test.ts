@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase, type SqlValue } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase, type SqlValue } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
@@ -68,7 +69,7 @@ test('prepared period membership queries preserve empty and live invalidation se
     },
   };
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await createConversationArtifactStorage(database).currentGeneration();
     const queries: { sql: string; bindings: SqlValue[] }[] = [];
     await assertPeriodNotRemoved(

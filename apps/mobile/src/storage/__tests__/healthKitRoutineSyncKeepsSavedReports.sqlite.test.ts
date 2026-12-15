@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  localQueryTimestampKey,
-  runMigrations,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, localQueryTimestampKey } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { commonObservationRecordId } from '../../healthkit/commonObservations/mapper';
@@ -37,7 +34,7 @@ const rowId = (id: string) => commonObservationRecordId(feature, id);
 async function fixture() {
   const source = openSqliteTestDatabase(':memory:');
   const db = guardedNativeDatabase(source.database);
-  await runMigrations(db);
+  await prepareBorrowedDatabase(db);
   await completeCanonicalLocalStorageSetup(
     db,
     createRecordRepository(db),

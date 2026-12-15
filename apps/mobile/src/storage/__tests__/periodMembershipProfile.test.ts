@@ -1,8 +1,8 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 const { writeFileSync } = require('node:fs') as {
   writeFileSync(path: string, value: string): void;
 };
-import { runMigrations, type SqlExecutor } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { type SqlExecutor } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
@@ -12,10 +12,8 @@ import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
 /** Synthetic diagnostic only: report SQL work without timing assertions or real records. */
 test('profile membership empty gates, marker cardinality and absent topic tables', async () => {
-  const f = openSqliteTestDatabase(':memory:');
   const reports: unknown[] = [];
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     await createConversationArtifactStorage(f.database).currentGeneration();
     const source: SavedPeriodSummarySource = {
       kind: 'health_context_period',
@@ -193,7 +191,5 @@ test('profile membership empty gates, marker cardinality and absent topic tables
       JSON.stringify(reports),
     );
     expect(reports).toHaveLength(9);
-  } finally {
-    f.close();
-  }
+  });
 }, 120000);

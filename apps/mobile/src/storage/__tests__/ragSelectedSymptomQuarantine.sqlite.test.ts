@@ -1,5 +1,5 @@
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
-import { runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
@@ -14,15 +14,14 @@ async function withStorage(
     storage: SqlCipherRagEmbeddingStorage,
   ) => Promise<void>,
 ) {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const storage = new SqlCipherRagEmbeddingStorage(database);
-    await storage.prepare();
-    await testBody(database, storage);
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const storage = new SqlCipherRagEmbeddingStorage(database);
+      await storage.prepare();
+      await testBody(database, storage);
+    },
+  );
 }
 
 test('reads at most selected symptom IDs while retaining typed order and duplicates', () =>
