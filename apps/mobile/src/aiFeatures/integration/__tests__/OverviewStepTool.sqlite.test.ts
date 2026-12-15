@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installOverviewMetricBridges } from '../testSupport/overviewMetricBridges';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
@@ -10,23 +10,13 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
 test('the live ordinary registry reads one Steps fact after exact native admission', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date('2035-01-13T12:00:00.000Z');
   jest.useFakeTimers({
     now,
     doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
   });
   let generation = '00000000-0000-4000-8000-000000000001';
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () => generation,
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  const restoreBridges = installOverviewMetricBridges(() => generation);
   try {
     await withMigratedDatabase(async ({ database }) => {
       const records = createRecordRepository(database);
@@ -129,7 +119,6 @@ test('the live ordinary registry reads one Steps fact after exact native admissi
     });
   } finally {
     jest.useRealTimers();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
+    restoreBridges();
   }
 });

@@ -1,15 +1,14 @@
-import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 
 test('requires the real retained request and checks its exact protected original', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
   const ensureMedicalDocumentOriginal = jest.fn().mockResolvedValue(undefined);
-  NativeModules.MedicalDocumentImportModule = { ensureMedicalDocumentOriginal };
+  const restore = installNativeModule('MedicalDocumentImportModule', {
+    ensureMedicalDocumentOriginal,
+  });
   const input: ConversationSubmittedInput = {
     schemaVersion: 1,
     inputRevision: 1,
@@ -37,37 +36,37 @@ test('requires the real retained request and checks its exact protected original
     },
   };
   try {
-    await runMigrations(connection.database);
-    const storage = createConversationArtifactStorage(connection.database);
-    await storage.createSession('session', await storage.currentGeneration());
-    await storage.startRequest({
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: '',
-      createdAt: '2026-11-13T00:00:00.000Z',
-      submittedInput: input,
+    await withMigratedDatabase(async connection => {
+      const storage = createConversationArtifactStorage(connection.database);
+      await storage.createSession('session', await storage.currentGeneration());
+      await storage.startRequest({
+        id: 'request',
+        sessionId: 'session',
+        sessionVersion: 0,
+        question: '',
+        createdAt: '2026-11-13T00:00:00.000Z',
+        submittedInput: input,
+      });
+      const validate = createConversationPhotoInputValidator(storage);
+      const signal = new AbortController().signal;
+      expect(await validate(input, signal)).toBe(true);
+      expect(ensureMedicalDocumentOriginal).toHaveBeenCalledWith(
+        input.ocr!.source.id,
+        input.ocr!.source.id,
+        input.ocr!.source.contentHash,
+      );
+      expect(
+        await validate(
+          { ...input, ocr: { ...input.ocr!, deletionGeneration: 1 } },
+          signal,
+        ),
+      ).toBe(false);
+      ensureMedicalDocumentOriginal.mockRejectedValueOnce(new Error('missing'));
+      expect(await validate(input, signal)).toBe(false);
+      await storage.invalidateRequestSource(input.ocr!.source.id);
+      expect(await validate(input, signal)).toBe(false);
     });
-    const validate = createConversationPhotoInputValidator(storage);
-    const signal = new AbortController().signal;
-    expect(await validate(input, signal)).toBe(true);
-    expect(ensureMedicalDocumentOriginal).toHaveBeenCalledWith(
-      input.ocr!.source.id,
-      input.ocr!.source.id,
-      input.ocr!.source.contentHash,
-    );
-    expect(
-      await validate(
-        { ...input, ocr: { ...input.ocr!, deletionGeneration: 1 } },
-        signal,
-      ),
-    ).toBe(false);
-    ensureMedicalDocumentOriginal.mockRejectedValueOnce(new Error('missing'));
-    expect(await validate(input, signal)).toBe(false);
-    await storage.invalidateRequestSource(input.ocr!.source.id);
-    expect(await validate(input, signal)).toBe(false);
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
-    connection.close();
+    restore();
   }
 });

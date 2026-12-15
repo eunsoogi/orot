@@ -28,13 +28,25 @@ export async function withMigratedDatabase<T>(
   const filename = directory ? join(directory, 'fixture.sqlite') : ':memory:';
   try {
     const opened = openSqliteTestDatabase(filename, options.transaction);
-    try {
-      await runMigrations(opened.database);
-      return await runFixture({ database: opened.database, filename });
-    } finally {
-      opened.close();
-    }
+    return await withMigratedConnection(opened, ({ database }) =>
+      runFixture({ database, filename }),
+    );
   } finally {
     if (directory) fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/** Keep the caller's SQLite scheduler, instrumentation and extra handles.
+ * File queues drain asynchronously, including on migration or callback failure.
+ * The connection is owned by this scope and must not escape its callback. */
+export async function withMigratedConnection<
+  C extends { database: SqlDatabase; close(): unknown },
+  T,
+>(connection: C, runFixture: (fixture: C) => Promise<T>): Promise<T> {
+  try {
+    await runMigrations(connection.database);
+    return await runFixture(connection);
+  } finally {
+    await connection.close();
   }
 }
