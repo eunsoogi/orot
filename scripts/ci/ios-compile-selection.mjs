@@ -1,15 +1,19 @@
 import { appendFileSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, normalize, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  isBuildManifest,
+  isCodegenSpec,
+  loadCompileInputs as loadInputs,
+} from './ios-compile-inputs.mjs';
 import { resolveChangedPaths } from './select-changed-paths.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const IOS_COMPILE_WORKFLOW = '.github/workflows/ios-compile.yml';
 export const IOS_COMPILE_CHECK = 'iOS app compile';
-const PROJECT_FILE = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
-const MOBILE_PACKAGE = 'apps/mobile/package.json';
 
-// Native sources, the Xcode project, Pods and everything that installs or patches them.
+// Native sources and project, vendored native packages, and the CI tools and actions that prepare
+// the build. docs/code-quality.md lists why each group is an input.
 const NATIVE_PREFIXES = Object.freeze([
   'apps/mobile/ios/',
   'vendor/',
@@ -17,19 +21,7 @@ const NATIVE_PREFIXES = Object.freeze([
   'scripts/ci/',
   'scripts/nutrition-reference/',
 ]);
-const NATIVE_FILES = new Set([
-  IOS_COMPILE_WORKFLOW,
-  MOBILE_PACKAGE,
-  'apps/mobile/app.json',
-  'package.json',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  '.npmrc',
-  '.nvmrc',
-  '.node-version',
-  '.ruby-version',
-]);
-const CODEGEN_SPEC = /^(Native\w+|\w*NativeComponent)\.(js|jsx|ts|tsx)$/;
+const NATIVE_FILES = new Set([IOS_COMPILE_WORKFLOW, 'apps/mobile/app.json']);
 
 function normalizePath(value) {
   if (typeof value !== 'string' || !value || /[\0\r\n]/.test(value)) return null;
@@ -37,42 +29,14 @@ function normalizePath(value) {
   return path.startsWith('/') || path.split('/').includes('..') ? null : path;
 }
 
-/** Repository files read by the app target's own script phases, such as generated descriptor checks. */
-export function scriptPhaseInputs(projectText) {
-  const inputs = new Set();
-  const projectDir = dirname(dirname(PROJECT_FILE));
-  for (const list of projectText.matchAll(/inputPaths = \(([\s\S]*?)\n\s*\);/g)) {
-    for (const entry of list[1].matchAll(/"\$\(SRCROOT\)\/([^"]+)"/g)) {
-      const path = normalize(join(projectDir, entry[1])).replaceAll('\\', '/');
-      if (!path.startsWith('..')) inputs.add(path);
-    }
-  }
-  return inputs;
-}
-
-/** React Native Codegen turns these JavaScript specs into Objective-C++ compiled into the app. */
-export function codegenSourceDirectory(packageText) {
-  const directory = JSON.parse(packageText).codegenConfig?.jsSrcsDir;
-  if (typeof directory !== 'string' || !directory) return null;
-  return join(dirname(MOBILE_PACKAGE), directory).replaceAll('\\', '/') + '/';
-}
-
 export function loadCompileInputs(root = ROOT) {
-  return {
-    scriptInputs: scriptPhaseInputs(readFileSync(join(root, PROJECT_FILE), 'utf8')),
-    codegenDirectory: codegenSourceDirectory(readFileSync(join(root, MOBILE_PACKAGE), 'utf8')),
-  };
+  return loadInputs(root);
 }
 
 export function isIosCompileInput(path, inputs) {
-  if (NATIVE_FILES.has(path) || inputs.scriptInputs.has(path)) return true;
+  if (NATIVE_FILES.has(path) || isBuildManifest(path) || inputs.scriptInputs.has(path)) return true;
   if (NATIVE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
-  if (basename(path) === 'Gemfile' || basename(path) === 'Gemfile.lock') return true;
-  return Boolean(
-    inputs.codegenDirectory &&
-    path.startsWith(inputs.codegenDirectory) &&
-    CODEGEN_SPEC.test(basename(path)),
-  );
+  return isCodegenSpec(path, inputs.codegenDirectory);
 }
 
 /** Pull requests compile only for native inputs; main, manual and unknown comparisons always compile. */
