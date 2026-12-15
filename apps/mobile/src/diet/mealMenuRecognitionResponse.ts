@@ -18,7 +18,12 @@ export const MEAL_MENU_RECOGNITION_PROMPT = [
 export const MEAL_MENU_RECOGNITION_MAX_NAMES = 8;
 
 export type MealMenuRecognitionParse =
-  | { readonly status: 'names'; readonly names: readonly string[] }
+  | {
+      readonly status: 'names';
+      readonly names: readonly string[];
+      /** Optional exact subset when stripped descriptive words make matching unsafe. */
+      readonly catalogNames?: readonly string[];
+    }
   /** Empty answer, refusal, "none", or only prose. */
   | { readonly status: 'not_found' }
   /** Lines were present but none had the expected one-name shape. */
@@ -86,7 +91,10 @@ function jsonLines(reply: string): string[] | null {
 /** Classifies one line as a food name, prose, or neither. */
 function readLine(
   raw: string,
-): { kind: 'name'; name: string } | { kind: 'prose' } | { kind: 'other' } {
+):
+  | { kind: 'name'; name: string; catalogSafe: boolean }
+  | { kind: 'prose' }
+  | { kind: 'other' } {
   const line = stripQuotes(
     raw
       .replace(LIST_MARKER, '')
@@ -104,8 +112,18 @@ function readLine(
     (SENTENCE_PUNCTUATION.test(line) && words >= 3)
   )
     return { kind: 'prose' };
-  let name =
-    line.replace(/[.!。！]+$/u, '').split(DESCRIPTION_SEPARATOR)[0] ?? '';
+  const [first, ...descriptions] = line
+    .replace(/[.!。！]+$/u, '')
+    .split(DESCRIPTION_SEPARATOR);
+  let name = first ?? '';
+  const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
+    part.slice(1, -1),
+  );
+  // Discard reply prose as before, but don't silently equate a dropped recipe
+  // word (e.g. vanilla or tuna) with the unmodified catalog food.
+  const catalogSafe = [...descriptions, ...qualifiers].every(
+    part => !part.trim().replace(TRAILING_AMOUNT, '').trim(),
+  );
   for (let previous = ''; previous !== name;) {
     previous = name;
     name = name.replace(BRACKETED, ' ');
@@ -117,7 +135,7 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  return { kind: 'name', name };
+  return { kind: 'name', name, catalogSafe };
 }
 
 /** Name comparison ignores spacing and letter case only. */
@@ -141,18 +159,31 @@ export function parseMealMenuRecognitionReply(
   if (!lines.length) return { status: 'not_found' };
   const names: string[] = [];
   const seen = new Set<string>();
+  const excluded = new Set<string>();
   let prose = 0;
   for (const line of lines) {
     const read = readLine(line);
     if (read.kind === 'prose') prose += 1;
     if (read.kind !== 'name') continue;
     const key = menuNameKey(read.name);
+    if (!read.catalogSafe) excluded.add(key);
     if (seen.has(key)) continue;
     seen.add(key);
     names.push(read.name);
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
   }
-  if (names.length) return { status: 'names', names };
+  if (names.length)
+    return {
+      status: 'names',
+      names,
+      ...(excluded.size
+        ? {
+            catalogNames: names.filter(
+              name => !excluded.has(menuNameKey(name)),
+            ),
+          }
+        : {}),
+    };
   return prose === lines.length
     ? { status: 'not_found' }
     : { status: 'invalid_response' };
