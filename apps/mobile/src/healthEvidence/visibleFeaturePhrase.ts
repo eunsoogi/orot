@@ -8,7 +8,8 @@
  * Endings cover particles, the plural and common adnominal forms, so ordinary
  * inflections such as "반점들", "손등에도" or "팔에 보이는" are read without
  * listing every inflected word. Any word that does not parse, such as a
- * condition name nobody listed, a confirmation like "확정" or a cause, makes
+ * condition name nobody listed, a confirmation like "확정" or a cause link
+ * like "~로 생긴", makes
  * the whole phrase unreadable: an unknown word is rejected because it is not
  * a visible feature, not because it is known to be a diagnosis.
  */
@@ -62,11 +63,19 @@ const placement = words(
     '주변 안쪽 바깥쪽 근처 일부 전체 위 아래 옆 사이 끝 전반',
 );
 
-/** Word endings: plural, particles and joiners. */
+/** Word endings: plural, particles and joiners. The means or cause particle
+ * 로/으로 is deliberately absent: "각질로 생긴 흰 반점" or "긁힘으로 생긴
+ * 자국" names a cause the photo cannot show. Other cause links (때문에,
+ * 의한, 인한, 인해, 탓) and cause nouns (햇빛, 알레르기, 벌레) are not in any
+ * piece set, so a phrase that uses them never parses. */
 const ending = words(
-  '들 의 에 에서 에도 에는 도 과 와 및 이 가 을 를 로 으로 만 까지 처럼 쯤 은 는 ' +
-    '또는 이나 나 랑',
+  '들 의 에 에서 에도 에는 도 과 와 및 이 가 을 를 만 까지 처럼 쯤 은 는 또는 ' +
+    '이나 나 랑',
 );
+
+/** Joiners written as their own word between two observations, as in
+ * "손등 및 팔의 작은 점". A comma is already a word boundary. */
+const joiner = new Set(words('및 또는 그리고 혹은 과 와'));
 
 const visible = new Set([...colour, ...mark, ...form]);
 const prefixes = new Set(prefix);
@@ -129,10 +138,19 @@ export function isVisibleFeaturePhrase(value: string) {
   const note = (piece: string) => {
     if (visible.has(piece)) named = true;
   };
+  // A joiner word needs an observation on both sides of it.
+  const joined = (word: string, index: number) =>
+    joiner.has(word) &&
+    index > 0 &&
+    index < parts.length - 1 &&
+    !joiner.has(parts[index - 1]!) &&
+    !joiner.has(parts[index + 1]!);
   return (
     parts.length > 0 &&
     parts.length <= 12 &&
-    parts.every(word => parseWord(word, note)) &&
+    parts.every(
+      (word, index) => joined(word, index) || parseWord(word, note),
+    ) &&
     named
   );
 }

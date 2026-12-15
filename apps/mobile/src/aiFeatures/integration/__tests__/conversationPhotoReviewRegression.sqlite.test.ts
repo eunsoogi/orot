@@ -88,6 +88,11 @@ test.each([
     ['손등의 붉은 반점'],
   ],
   [['입술 헤르페스 확정'], []],
+  // A cause link is blocked while listed observations stay.
+  [
+    ['각질로 생긴 흰 반점', '손등 및 팔의 작은 점', '손등과 팔의 작은 점'],
+    ['손등 및 팔의 작은 점', '손등과 팔의 작은 점'],
+  ],
   // Ordinary shape words stay next to a blocked claim.
   [
     ['입술 헤르페스 확정', '팔의 원형 자국', '팔의 타원형 자국'],

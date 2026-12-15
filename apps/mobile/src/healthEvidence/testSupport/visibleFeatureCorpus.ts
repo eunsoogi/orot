@@ -30,6 +30,10 @@ export const visibleDescriptions = [
   '오른팔의 쌀알 크기 돌기 몇 개',
   '무릎 주변의 갈색 각질',
   '눈가의 옅은 갈색 얼룩',
+  // Listing joiners between two observations.
+  '손등 및 팔의 작은 점',
+  '손등, 팔의 작은 점',
+  '손등 또는 팔의 붉은 반점',
 ];
 
 /** Claims, causes and condition names, including ones no list names. */
@@ -53,4 +57,17 @@ export const clinicalClaims = [
   '피부의 붉은 부위 때문에 가려움',
   '손등', // a place alone describes nothing visible
   '팔의 3cm 자국',
+  // A cause the photo cannot show, linked by a particle or a cause word.
+  '손톱으로 생긴 팔의 상처',
+  '긁힘으로 생긴 붉은 자국',
+  '각질로 생긴 흰 반점',
+  '물집으로 생긴 흉터',
+  '상처로 생긴 흉터',
+  '손톱 때문에 생긴 상처',
+  '햇빛에 의한 갈색 반점',
+  '벌레에 물린 자국',
+  '알레르기로 생긴 부기',
+  '손등의 붉은 반점으로 인한 흉터',
+  // A joiner alone or at an edge joins nothing.
+  '및 손등의 작은 점',
 ];
