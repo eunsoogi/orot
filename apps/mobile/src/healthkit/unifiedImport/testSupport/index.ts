@@ -1,7 +1,7 @@
 import type { RecordRepository } from '@orot/storage';
-import type { CalendarEvent } from '../../calendar/types';
-import { healthKitFeatures } from '../types';
-import type { UnifiedImportServices } from './types';
+import type { CalendarEvent } from '../../../calendar/types';
+import { healthKitFeatures } from '../../types';
+import type { UnifiedImportServices } from '../types';
 
 export function createTestServices(
   overrides: Partial<UnifiedImportServices> = {},

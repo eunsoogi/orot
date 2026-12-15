@@ -4,12 +4,12 @@ import type {
   RecordWriter,
   SyncCheckpoint,
 } from '@orot/storage';
-import type { HealthKitSampleSnapshot } from '../types';
+import type { HealthKitSampleSnapshot } from '../../types';
 import {
   bloodPressureObservationId,
   bloodPressureSampleTypeIdentifiers as typeIds,
   type BloodPressureRepository,
-} from './types';
+} from '../types';
 
 const unavailableSourceRepresentation = {
   status: 'unavailable' as const,

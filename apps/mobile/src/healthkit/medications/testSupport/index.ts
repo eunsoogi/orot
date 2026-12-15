@@ -8,8 +8,8 @@ import type {
 import type {
   HealthKitSampleChangesResult,
   HealthKitSampleSnapshot,
-} from '../types';
-import type { MedicationSyncOptions } from './importer';
+} from '../../types';
+import type { MedicationSyncOptions } from '../importer';
 
 export const now = '2026-10-05T10:00:00.000Z';
 

@@ -1,8 +1,8 @@
-import type { HealthKitSampleSnapshot } from '../types';
+import type { HealthKitSampleSnapshot } from '../../types';
 import type { RecordWriter, SyncCheckpoint } from '@orot/storage';
 import type { RecordKind, RecordMap } from '@orot/storage';
-import type { CommonObservationFeature } from './types';
-import type { CommonObservationRepository } from './sync';
+import type { CommonObservationFeature } from '../types';
+import type { CommonObservationRepository } from '../sync';
 
 const sampleTypes: Record<CommonObservationFeature, string> = {
   heartRate: 'HKQuantityTypeIdentifierHeartRate',
