@@ -111,10 +111,11 @@ describe('app-data model allowlist', () => {
   it('requires the app instance for the local Daily document', () => {
     expect(isOnDeviceAppDataInstance(appleFoundationModelsProvider)).toBe(true);
     expect(
-      isOnDeviceAppDataInstance({
-        ...appleFoundationModelsProvider,
-        id: APPLE_PROVIDER_ID,
-      }),
+      isOnDeviceAppDataInstance(
+        Object.create(
+          appleFoundationModelsProvider,
+        ) as typeof appleFoundationModelsProvider,
+      ),
     ).toBe(false);
     expect(isOnDeviceAppDataInstance(testOnDeviceProvider())).toBe(false);
   });

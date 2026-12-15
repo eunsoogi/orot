@@ -43,6 +43,7 @@ export function conversationAuthoredMemoryAction(input: {
   const onDeviceOwner =
     observer?.protectedLocalInput === true &&
     isOnDeviceAppDataProvider(model?.providerId) &&
+    model &&
     nativeProof?.providerId === model.providerId &&
     nativeProof.modelId === model.modelId
       ? nativeProof

@@ -10,6 +10,7 @@ function archivedAnswerMemoryLocalOwner(observer?: RagConversationObserver) {
   const model = observer?.expectedConversationModel;
   const proof = observer?.templateProposalOwner;
   return isOnDeviceAppDataProvider(model?.providerId) &&
+    model &&
     proof?.providerId === model.providerId &&
     proof.modelId === model.modelId &&
     proof.current()

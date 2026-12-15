@@ -1,5 +1,17 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// The app's TS target is React Native; these narrow declarations describe Jest's host-only readback.
+declare const __dirname: string;
+type DirectoryEntry = { readonly name: string; isDirectory(): boolean };
+const { readdirSync, readFileSync } = require('node:fs') as {
+  readdirSync(
+    path: string,
+    options: { withFileTypes: true },
+  ): readonly DirectoryEntry[];
+  readFileSync(path: string, encoding: 'utf8'): string;
+};
+const { join, relative } = require('node:path') as {
+  join(...parts: string[]): string;
+  relative(from: string, to: string): string;
+};
 import { featureVendorAllowlist } from '../testSupport/featureVendorAllowlist';
 
 /**
