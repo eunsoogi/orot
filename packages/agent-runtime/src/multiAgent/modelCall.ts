@@ -143,13 +143,7 @@ export async function callModel(
   onTextEvent?: ModelTextObserver,
   onModelStage?: ModelStageObserver,
 ): Promise<ModelCallOutcome> {
-  const authorization = await authorizeModelCall(
-    request,
-    execution,
-    consent,
-    signal,
-    provider.capabilities.contextWindowTokens,
-  );
+  const authorization = await authorizeModelCall(request, execution, consent, signal, provider);
   if (authorization.status !== 'authorized') return authorization;
   return dispatchAuthorizedModelCall(
     provider,

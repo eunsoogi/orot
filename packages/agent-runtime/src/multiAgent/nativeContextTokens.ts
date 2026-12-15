@@ -25,53 +25,68 @@ function pieceKey(piece: ContextTokenPiece) {
 
 /** Counts each distinct piece once per provider, across turns. Pieces are
  * keyed by content, so unchanged instructions, tools and schema are read from
- * the cache and only new pieces reach the bridge, in one call per request. */
+ * the cache and only new pieces reach the bridge, in one call per request.
+ * A request sums the values it read or received itself, so a later eviction
+ * can never drop a piece it needs, and concurrent requests share one count of
+ * the same piece while it is in flight. */
 export class NativeContextTokenMeter {
   private readonly counts = new Map<string, number>();
+  private readonly pending = new Map<string, Promise<number>>();
 
   constructor(private readonly counter: NativeContextTokenCounter) {}
 
-  async prepare(pieces: readonly ContextTokenPiece[]): Promise<void> {
+  /** Native counts in the order given; never an estimate. */
+  count(pieces: readonly ContextTokenPiece[]): Promise<number[]> {
+    const keys = pieces.map(pieceKey);
     const missing = new Map<string, ContextTokenPiece>();
-    for (const piece of pieces) {
-      const key = pieceKey(piece);
-      if (!this.counts.has(key)) missing.set(key, piece);
+    keys.forEach((key, index) => {
+      if (!this.counts.has(key) && !this.pending.has(key)) missing.set(key, pieces[index]!);
+    });
+    if (missing.size) {
+      const batch = this.counter.countPieces([...missing.values()]).then((counted) => {
+        if (
+          counted.length !== missing.size ||
+          !counted.every((count) => Number.isSafeInteger(count) && count >= 0)
+        )
+          throw new Error('The native token count was invalid.');
+        return counted;
+      });
+      [...missing.keys()].forEach((key, index) => {
+        const value = batch.then((counted) => this.remember(key, counted[index]!));
+        this.pending.set(key, value);
+        // Settled counts leave the in-flight table; failures are not cached.
+        value.then(
+          () => this.pending.delete(key),
+          () => this.pending.delete(key),
+        );
+      });
     }
-    if (!missing.size) return;
-    const batch = [...missing.values()];
-    const counted = await this.counter.countPieces(batch);
-    if (
-      counted.length !== batch.length ||
-      !counted.every((count) => Number.isSafeInteger(count) && count >= 0)
-    )
-      throw new Error('The native token count was invalid.');
-    [...missing.keys()].forEach((key, index) => this.remember(key, counted[index]!));
-  }
-
-  /** A prepared piece's native count; never an estimate. */
-  tokens(piece: ContextTokenPiece): number {
-    const count = this.counts.get(pieceKey(piece));
-    if (count === undefined) throw new Error('The piece was not counted natively.');
-    return count;
+    // Cached values are read now, before any other count can evict them.
+    return Promise.all(keys.map((key) => this.read(key) ?? this.pending.get(key)!));
   }
 
   /** The same sum of prompt, instructions, tools and schema as the send-time check. */
-  sum(pieces: readonly ContextTokenPiece[]): number {
-    return pieces.reduce((total, piece) => total + this.tokens(piece), 0);
+  async requestTokens(request: LanguageModelRequest): Promise<number> {
+    const counts = await this.count(this.counter.requestPieces(request));
+    return counts.reduce((total, count) => total + count, 0);
   }
 
-  async requestTokens(request: LanguageModelRequest): Promise<number> {
-    const pieces = this.counter.requestPieces(request);
-    await this.prepare(pieces);
-    return this.sum(pieces);
+  /** Least recently used eviction: pieces every request reuses stay cached. */
+  private read(key: string): number | undefined {
+    const count = this.counts.get(key);
+    if (count === undefined) return undefined;
+    this.counts.delete(key);
+    this.counts.set(key, count);
+    return count;
   }
 
   private remember(key: string, count: number) {
-    if (this.counts.size >= CACHE_LIMIT) {
+    if (!this.counts.has(key) && this.counts.size >= CACHE_LIMIT) {
       const oldest = this.counts.keys().next();
       if (!oldest.done) this.counts.delete(oldest.value);
     }
     this.counts.set(key, count);
+    return count;
   }
 }
 
@@ -102,6 +117,23 @@ export function fitsNativeContext(tokens: number, request: LanguageModelRequest,
   );
 }
 
+/** The native decision for this exact request, or undefined when this route
+ * has no native count (no counter, not the local native route, or a failed
+ * count). Callers then keep their former behavior. */
+export async function nativeAnalysisFit(
+  provider: LanguageModelProvider,
+  execution: MultiAgentExecutionIdentity,
+  request: LanguageModelRequest,
+): Promise<boolean | undefined> {
+  const native = nativeContextMeter(provider, execution);
+  if (!native) return undefined;
+  try {
+    return fitsNativeContext(await native.meter.requestTokens(request), request, native.window);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Include, trim and stage decisions on the local native route use native
  * counts. Without a counter, or when counting fails, the shared estimate
  * decides exactly as before; the native send-time check stays the final gate. */
@@ -111,19 +143,8 @@ export async function fitsSelectedAnalysisContext(
   request: LanguageModelRequest,
   selectedWindowTokens: number | undefined,
 ): Promise<boolean> {
-  const native = nativeContextMeter(provider, execution);
-  if (native) {
-    let tokens: number | undefined;
-    try {
-      tokens = await native.meter.requestTokens(request);
-    } catch {
-      tokens = undefined;
-    }
-    if (tokens !== undefined) return fitsNativeContext(tokens, request, native.window);
-  }
-  return fitsAnalysisContext(
-    request,
-    provider.capabilities.contextWindowTokens,
-    selectedWindowTokens,
+  return (
+    (await nativeAnalysisFit(provider, execution, request)) ??
+    fitsAnalysisContext(request, provider.capabilities.contextWindowTokens, selectedWindowTokens)
   );
 }

@@ -10,12 +10,18 @@ import { appleRequestPieces } from '../../../providers/apple/contextTokenCounter
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 import { preparedContext, selectedOption } from '../testing/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
+import { numericTable } from '../../../../../../packages/agent-runtime/__tests__/nativeTokenFixtures';
 
 const localRead = 'visit-question-personal-record-search';
+const tableHeader = 'date|sleep_min|rhr|steps';
 
 /** A native on-device route whose staged read selection is sized by native
  * counts. `selectionTokens` is the native cost of that request's prompt. */
-async function run(selectionTokens?: number, counted = true) {
+async function run(
+  selectionTokens?: number,
+  counted = true,
+  question?: string,
+) {
   const current = preparedContext();
   const empty = { items: [], coverage: [], conflicts: [] };
   const prepared = {
@@ -52,7 +58,7 @@ async function run(selectionTokens?: number, counted = true) {
     pieces.map(piece =>
       piece.kind === 'prompt' &&
       selectionTokens !== undefined &&
-      selectsRead(pieces)
+      (question ? piece.text.includes(tableHeader) : selectsRead(pieces))
         ? selectionTokens
         : 'text' in piece
           ? Math.ceil(piece.text.length / 8)
@@ -119,6 +125,7 @@ async function run(selectionTokens?: number, counted = true) {
   const estimate = jest.spyOn(analysis, 'fitsAnalysisContext');
   const result = await runVisitQuestionWorkflow({
     prepared,
+    ...(question ? { request: question } : {}),
     selection,
     providerOptions: [
       { ...option, contextWindowTokens: 8192, nativeContextAdmission: true },
@@ -158,4 +165,18 @@ test('keeps the estimate and the same requests without native counts', async () 
   expect(wires).toEqual(native.wires);
   expect(countPieces).not.toHaveBeenCalled();
   expect(estimate).toHaveBeenCalled();
+});
+
+test('counts a natively overflowing table before the first send and never dispatches it', async () => {
+  const table = numericTable(200);
+  const { result, wires, countPieces, estimate } = await run(8000, true, table);
+  expect(countPieces).toHaveBeenCalled();
+  expect(
+    countPieces.mock.calls.some(([pieces]) =>
+      pieces.some(piece => 'text' in piece && piece.text.includes(tableHeader)),
+    ),
+  ).toBe(true);
+  expect(wires).toHaveLength(0);
+  expect(result.status).toBe('budget_exceeded');
+  expect(estimate).not.toHaveBeenCalled();
 });

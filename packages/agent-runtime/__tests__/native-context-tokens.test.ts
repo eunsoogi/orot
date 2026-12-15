@@ -6,7 +6,11 @@ import type {
 } from '@orot/model-runtime';
 import * as analysis from '../src/multiAgent/analysisContextBudget';
 import { DEFAULT_MULTI_AGENT_BUDGET } from '../src/multiAgent/contracts';
-import { fitsSelectedAnalysisContext } from '../src/multiAgent/nativeContextTokens';
+import { authorizeModelCall } from '../src/multiAgent/modelAuthorization';
+import {
+  NativeContextTokenMeter,
+  fitsSelectedAnalysisContext,
+} from '../src/multiAgent/nativeContextTokens';
 import { makeProvider } from './multiAgent-external-evidence-fixtures';
 import { nativeEmptyInstructions, nativeFixtures, nativeNoTools } from './nativeTokenFixtures';
 
@@ -138,5 +142,59 @@ test('keeps the estimate where native counts are unavailable', async () => {
     ).resolves.toBe(analysis.fitsAnalysisContext(request(text), undefined, 8192));
     expect(estimate).toHaveBeenCalledWith(request(text), undefined, 8192);
     estimate.mockRestore();
+  }
+});
+
+/** One token per piece: instructions, tools and every prompt cost 1. */
+function unitCounter() {
+  return {
+    requestPieces: nativeCounter().requestPieces,
+    countPieces: jest.fn(async (pieces: readonly ContextTokenPiece[]) => pieces.map(() => 1)),
+  };
+}
+
+test('never evicts a piece the current request needs when the cache is full', async () => {
+  const counter = unitCounter();
+  const selected = provider(counter);
+  const estimate = jest.spyOn(analysis, 'fitsAnalysisContext');
+  const hangul = { ...request('가'.repeat(2000)), maxOutputTokens: 512 };
+  for (let index = 0; index < 255; index++)
+    await fitsSelectedAnalysisContext(selected, execution(4096), request(String(index)), 4096);
+  await expect(fitsSelectedAnalysisContext(selected, execution(4096), hangul, 4096)).resolves.toBe(
+    true,
+  );
+  expect(estimate).not.toHaveBeenCalled();
+});
+
+test('shares one in-flight count between concurrent identical requests', async () => {
+  const counter = unitCounter();
+  const meter = new NativeContextTokenMeter(counter);
+  const same = request(nativeFixtures[0].text);
+  await expect(
+    Promise.all([meter.requestTokens(same), meter.requestTokens(same)]),
+  ).resolves.toEqual([3, 3]);
+  expect(counter.countPieces).toHaveBeenCalledTimes(1);
+});
+
+test('refuses a natively overflowing request before dispatch, and defers to main without a count', async () => {
+  const signal = new AbortController().signal;
+  const table = request(nativeFixtures[5].text);
+  const failing = nativeCounter();
+  failing.countPieces.mockRejectedValue(new Error('unavailable'));
+  for (const [counter, status] of [
+    [nativeCounter(), 'budget_exceeded'],
+    [failing, 'authorized'],
+  ] as const) {
+    const authorize = jest.fn(async () => 'authorized' as const);
+    const grant = await authorizeModelCall(
+      table,
+      execution(5120),
+      { authorize },
+      signal,
+      provider(counter),
+    );
+    expect(grant.status).toBe(status);
+    // A local route needs no outbound consent; only the grant status differs.
+    expect(authorize).not.toHaveBeenCalled();
   }
 });

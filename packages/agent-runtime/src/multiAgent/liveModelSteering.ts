@@ -62,7 +62,7 @@ export function liveModelSteering<TResult>(
       context.options.execution,
       consent,
       signal,
-      provider.capabilities.contextWindowTokens,
+      provider,
     );
     if (
       !active ||
