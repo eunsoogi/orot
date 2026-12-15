@@ -1,5 +1,6 @@
 import type {
   AgentMemorySourceCascade,
+  AgentMemorySourceCascadeReceipt,
   PersistedMemoryRecord,
 } from '@orot/agent-memory';
 import type { SqlDatabase } from '@orot/storage';
@@ -16,7 +17,7 @@ export function createScopedAgentMemoryCascade(
   return async (
     intent: AgentMemorySourceCascade,
     namespaceIdentity?: string,
-  ): Promise<readonly string[]> => {
+  ): Promise<AgentMemorySourceCascadeReceipt> => {
     if (!validNamespaceIdentity(namespaceIdentity) || !intent.references.size)
       throw new Error(
         'A scoped source-removal owner and references are required.',
@@ -34,17 +35,19 @@ export function createScopedAgentMemoryCascade(
     storage.beginBatch();
     try {
       await prepare();
-      const { changed, committedMemoryIds } = await commitAgentMemoryWrites(
-        database,
-        new Map(),
-        sources,
-        kinds,
-        undefined,
-        { namespaceIdentity, candidates },
-        intent.observe,
-      );
+      const { changed, committedMemoryIds, derivedWithdrawal } =
+        await commitAgentMemoryWrites(
+          database,
+          new Map(),
+          sources,
+          kinds,
+          undefined,
+          { namespaceIdentity, candidates },
+          intent.observe,
+          intent.captureDerivedWithdrawal,
+        );
       if (changed) notifyCommittedAgentMemoryVisibility(database);
-      return committedMemoryIds;
+      return { deletedMemoryIds: committedMemoryIds, derivedWithdrawal };
     } finally {
       storage.rollbackBatch();
     }

@@ -56,12 +56,12 @@ export function removedDerivedResults(sql: SqlExecutor | undefined) {
         if (!earlier || !sql) throw new Error('No snapshot');
         // No run present before this commit can have been removed. A proven
         // empty catalog needs no second lookup, but artifact deletions still do.
-        if (earlier.runs?.size === 0) summaryIds = new Set();
+        if (!earlier.runs) summaryIds = undefined;
+        else if (earlier.runs.size === 0) summaryIds = new Set();
         else {
           const after = await summaryRunIds(sql);
-          summaryIds = new Set(
-            [...(earlier.runs ?? [])].filter(id => !after?.has(id)),
-          );
+          summaryIds =
+            after && new Set([...earlier.runs].filter(id => !after.has(id)));
         }
         const { rows } = await sql.execute(
           'SELECT id FROM conversation_deleted_artifacts WHERE rowid > ?',

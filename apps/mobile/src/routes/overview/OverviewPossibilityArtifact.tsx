@@ -1,4 +1,3 @@
-import { ConversationHistoryStatus } from '../../ragConversation/ConversationHistoryStatus';
 import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { useContext } from 'react';
@@ -19,6 +18,7 @@ import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { overviewWidgetBlockedCopy } from './overviewWidgetBlocked';
 import type { PossibilityCreateBlocked } from './useOverviewPossibilityGeneration';
+import type { PossibilityWithdrawal } from './overviewPossibilityWithdrawal';
 import type { ComponentProps } from 'react';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 
@@ -47,6 +47,7 @@ export function OverviewPossibilityArtifact({
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
   ) & {
+    readonly withdrawal?: PossibilityWithdrawal;
     canAct?: () => boolean;
     canCreate: boolean;
     create: () => void;
@@ -59,7 +60,6 @@ export function OverviewPossibilityArtifact({
     readonly recoverCreate?: () => void;
     /** Read the saved report again after a failed read. */
     readonly reload?: () => void;
-    readonly retryRollback?: () => void;
   };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
@@ -84,6 +84,7 @@ export function OverviewPossibilityArtifact({
   // separate actions.
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     artifact.state === 'empty' &&
+      !artifact.withdrawal &&
       verifiedEmptyAnalysis === true &&
       !displayOnly &&
       (artifact.canCreate || artifact.actionBusy === true),
@@ -135,7 +136,6 @@ export function OverviewPossibilityArtifact({
           <GeneratedReportContent
             detail={artifact.detail}
             savedReader={reportDetail}
-            showPossibilityDocumentNotice={false}
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy || artifact.refreshing}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}
@@ -162,36 +162,35 @@ export function OverviewPossibilityArtifact({
           emphasizeEmpty={initialAnalysis}
           onRetry={artifact.reload}
           message={
-            conversationError ? overviewWidgetBlockedCopy[blocked] : undefined
+            artifact.withdrawal === 'evidence-deleted'
+              ? 'overview.widget.possibility.evidenceDeleted'
+              : artifact.withdrawal === 'conversation-hidden'
+                ? 'overview.widget.possibility.conversationHidden'
+                : artifact.withdrawal === 'linked-material-deleted'
+                  ? 'overview.widget.possibility.linkedMaterialDeleted'
+                  : conversationError
+                    ? overviewWidgetBlockedCopy[blocked]
+                    : undefined
           }
         />
       )}
-      {!displayOnly &&
-        (artifact.retryRollback ? (
-          <ConversationHistoryStatus
-            error={t('ragConversation.conversation.answerSaveFailed')}
-            unsavedCount={1}
-            retryingSave={false}
-            restoreFailed={false}
-            onRetrySave={artifact.retryRollback}
-          />
-        ) : (
-          <OverviewArtifactCreateAction
-            testID="overview-create-possibility"
-            blockedTestID="overview-possibility-create-blocked"
-            recoverTestID="overview-possibility-create-recover"
-            title={t(overviewArtifactCopy.possibilities.create)}
-            disabled={!artifact.canCreate}
-            busy={artifact.actionBusy}
-            blocked={
-              blocked
-                ? { reason: blocked, recover: artifact.recoverCreate }
-                : undefined
-            }
-            reasonShownAbove={conversationError}
-            onPress={artifact.create}
-          />
-        ))}
+      {!displayOnly && (
+        <OverviewArtifactCreateAction
+          testID="overview-create-possibility"
+          blockedTestID="overview-possibility-create-blocked"
+          recoverTestID="overview-possibility-create-recover"
+          title={t(overviewArtifactCopy.possibilities.create)}
+          disabled={!artifact.canCreate}
+          busy={artifact.actionBusy}
+          blocked={
+            blocked
+              ? { reason: blocked, recover: artifact.recoverCreate }
+              : undefined
+          }
+          reasonShownAbove={conversationError}
+          onPress={artifact.create}
+        />
+      )}
     </OverviewReportArtifactFrame>
   );
 }

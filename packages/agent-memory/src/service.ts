@@ -1,5 +1,10 @@
 import type { Embedder, RecallOptions } from 'rememori';
-import type { AgentMemoryHit, AgentMemoryInput, AgentMemoryStorageAdapter } from './types';
+import type {
+  AgentMemoryHit,
+  AgentMemoryInput,
+  AgentMemoryStorageAdapter,
+  DerivedReportWithdrawal,
+} from './types';
 import { LocalAgentMemory } from './localAgentMemory';
 import { namespacedStorage } from './namespacedStorage';
 import type { RemovalObserver } from './sourceRemovalObservation';
@@ -14,6 +19,7 @@ export interface CreateAgentMemoryOptions {
 export interface AgentMemorySourceRemovalResult {
   readonly sourceDeleted: boolean;
   readonly memoriesDeleted: number;
+  readonly derivedWithdrawal?: DerivedReportWithdrawal;
 }
 
 export interface AgentMemoryService {
@@ -39,6 +45,7 @@ export interface AgentMemoryService {
     dependentReferenceIds?: readonly string[],
     typedReferences?: readonly { id: string; kind: string }[],
     observe?: RemovalObserver,
+    onDerivedWithdrawal?: (withdrawal: DerivedReportWithdrawal) => void,
   ): Promise<AgentMemorySourceRemovalResult>;
   close(): Promise<void>;
 }

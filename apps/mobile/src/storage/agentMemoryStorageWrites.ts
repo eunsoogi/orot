@@ -26,6 +26,7 @@ import {
   listSupersededTranscriptRevisionIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
+import { removedDerivedResults } from '../healthkit/removedDerivedResults';
 import { writeAgentMemoryDeletionMarkers } from './agentMemoryDeletionMarkers';
 import {
   scopedMemoryCascadeFences,
@@ -44,12 +45,18 @@ export async function commitAgentMemoryWrites(
   witness?: Parameters<AgentMemoryStorageAdapter['commitBatch']>[0],
   scopedCascade?: ScopedMemoryCascade,
   observe?: AgentMemorySourceCascade['observe'],
+  captureDerivedWithdrawal = false,
 ) {
   let changed = false;
+  let derivedWithdrawal;
   const committedMemoryIds: string[] = [];
   await timeOwnedSqlTransaction(
     database,
     async transaction => {
+      const derived = captureDerivedWithdrawal
+        ? removedDerivedResults(transaction)
+        : undefined;
+      await derived?.beforeWrite();
       const state = await timeSqlWork(observe, 'batch-state-read', async () => {
         if (
           [...writes.values()].some(
@@ -180,6 +187,13 @@ export async function commitAgentMemoryWrites(
             removedKinds,
           ),
         )) || changed;
+      if (derived && changed) {
+        await derived.collect();
+        derivedWithdrawal = {
+          artifactIds: derived.artifactIds(),
+          summaryIds: derived.summaryIds(),
+        };
+      }
     },
     observe &&
       ((phase, event) => {
@@ -190,5 +204,5 @@ export async function commitAgentMemoryWrites(
           );
       }),
   );
-  return { changed, committedMemoryIds };
+  return { changed, committedMemoryIds, derivedWithdrawal };
 }

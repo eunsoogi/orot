@@ -31,6 +31,18 @@ export type RemovedRecord = RemovedRowFacts & {
  * belong in this object as more optional fields (for example the removed
  * derived summary IDs, `summaryIds?: ReadonlySet<string>`). */
 export type SourceDeletionDetails = {
+  /** Transient exact database owner of a committed withdrawal, never logged or stored. */
+  readonly databaseOwner?: object;
+  /** The analysis itself was explicitly removed, not a record it cited. */
+  readonly removedCatalogArtifactId?: string;
+  readonly catalogRemoval?: true;
+  /** A fully scoped catalog or Visit deletion. Nonempty changed IDs are exact Visit rows. */
+  readonly scopedDerivedDeletion?: Readonly<{
+    visitQuestionIds?: ReadonlySet<string>;
+    invalidatedArtifactIds?: ReadonlySet<string>;
+  }>;
+  /** The first, committed legacy quarantine fence can precede physical deletion. */
+  readonly legacySymptomFence?: Readonly<{ id: string; effectiveAt: string }>;
   readonly records?: ReadonlyMap<string, RemovedRecord>;
   /** Summary runs the same commit removed (storage triggers drop a run when
    * a cited or in-period record goes). Undefined: unknown, so any displayed
