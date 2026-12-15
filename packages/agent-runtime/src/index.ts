@@ -195,6 +195,7 @@ export {
   NativeContextTokenMeter,
   fitsSelectedAnalysisContext,
   nativeContextMeter,
+  nativeTokenMeter,
 } from './multiAgent/nativeContextTokens';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
@@ -228,6 +229,7 @@ export {
 export {
   conversationSummaryFits,
   conversationSummaryRequest,
+  nativeConversationSummaryFits,
   createConversationSummarizer,
   type ConversationSummaryBound,
 } from './conversationContext/summaryRequest';

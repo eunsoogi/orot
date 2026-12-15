@@ -25,6 +25,7 @@ import {
   type remoteDialogueOwner,
   remoteDialogueProof,
 } from './remoteDialogueGuard';
+import { onDeviceNativeHistoryPorts } from './onDeviceNativeHistory';
 
 type Input = Parameters<typeof projectPromptTurns>[0];
 type Snapshot = {
@@ -58,9 +59,17 @@ export async function remoteConversationDialogue(
   // An on-device route summarizes with the selected local model inside its
   // own window; a remote route uses its declared or default history budget.
   const local =
-    window === undefined ? undefined : onDeviceConversationHistory(window);
+    window === undefined
+      ? undefined
+      : onDeviceConversationHistory(
+          window,
+          selected.option?.nativeContextAdmission === true,
+        );
   const limit =
     local?.budget ?? remoteConversationHistoryBudget(selected.option);
+  // The selected local model's own count sizes on-device history where it
+  // has one; otherwise the shared estimate decides as before.
+  const native = local && onDeviceNativeHistoryPorts(execution.provider, local);
   let snapshot: Snapshot | undefined;
   const summarize = createConversationSummarizer({
     ...execution,
@@ -83,13 +92,16 @@ export async function remoteConversationDialogue(
       storage,
       session,
       routeKey: owner.routeKey,
-      fits: context => fitsRemoteConversationHistory(context, limit),
-      ...(local
-        ? {
-            fitsSummary: batch => conversationSummaryFits(batch, local.bound),
-            summaryRoom: local.summaryRoom,
-          }
-        : {}),
+      fits:
+        native?.fits ??
+        (context => fitsRemoteConversationHistory(context, limit)),
+      ...(native ??
+        (local
+          ? {
+              fitsSummary: batch => conversationSummaryFits(batch, local.bound),
+              summaryRoom: local.summaryRoom,
+            }
+          : {})),
       redactText: value => registry.redactText(value),
       observeRead(generation, turns, prefix = [], summary) {
         // Never reinstate a retained identity rejected by the question check,

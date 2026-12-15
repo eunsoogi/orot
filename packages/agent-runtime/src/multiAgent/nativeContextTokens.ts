@@ -92,16 +92,26 @@ export class NativeContextTokenMeter {
 
 const meters = new WeakMap<NativeContextTokenCounter, NativeContextTokenMeter>();
 
+/** The provider's shared meter, whatever the route. Callers decide whether
+ * the route's send-time check is native; only then is the count used. */
+export function nativeTokenMeter(
+  provider: LanguageModelProvider,
+): NativeContextTokenMeter | undefined {
+  const counter = nativeContextTokenCounter(provider);
+  if (!counter) return undefined;
+  let meter = meters.get(counter);
+  if (!meter) meters.set(counter, (meter = new NativeContextTokenMeter(counter)));
+  return meter;
+}
+
 /** The provider's shared meter, only where the SDK also certifies admission. */
 export function nativeContextMeter(
   provider: LanguageModelProvider,
   execution: MultiAgentExecutionIdentity,
 ): { readonly meter: NativeContextTokenMeter; readonly window: number } | undefined {
   const window = nativeAnalysisWindow(execution, provider.capabilities.contextWindowTokens);
-  const counter = window === undefined ? undefined : nativeContextTokenCounter(provider);
-  if (!counter || window === undefined) return undefined;
-  let meter = meters.get(counter);
-  if (!meter) meters.set(counter, (meter = new NativeContextTokenMeter(counter)));
+  const meter = window === undefined ? undefined : nativeTokenMeter(provider);
+  if (!meter || window === undefined) return undefined;
   return { meter, window };
 }
 

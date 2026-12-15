@@ -6,7 +6,6 @@ import {
 } from '@orot/agent-runtime';
 import {
   providerSuccess,
-  type ContextTokenPiece,
   type LanguageModelProvider,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
@@ -14,23 +13,11 @@ import * as analysis from '../../../../../packages/agent-runtime/src/multiAgent/
 import { buildTaskRequest } from '../../../../../packages/agent-runtime/src/multiAgent/requests';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { appleRequestPieces } from '../../providers/apple/contextTokenCounter';
+import { nativeLikeTokenCounter } from '../../providers/apple/testSupport/nativeLikeTokenCounter';
 import {
   routedStagedNativeVersion,
   withRoutedPossibilityAnalysisTask,
 } from '../compactRoutedPossibilityPrompt';
-
-// Synthetic stand-in for the native tokenizer, using the per-character rates
-// measured on the host model: Hangul 0.56, digits and pipes 0.98, other 0.32.
-function nativeLike(text: string) {
-  let tokens = 0;
-  for (const character of text)
-    tokens += /[가-힣]/u.test(character)
-      ? 0.56
-      : /[0-9|]/u.test(character)
-        ? 0.98
-        : 0.32;
-  return Math.ceil(tokens);
-}
 
 const budget = analysisWorkflowBudget({
   contextWindowTokens: 8192,
@@ -91,11 +78,8 @@ function items(content: (index: number) => string): readonly EvidenceItem[] {
 
 async function run(evidenceItems: readonly EvidenceItem[]) {
   const wires: LanguageModelRequest[] = [];
-  const countPieces = jest.fn(async (pieces: readonly ContextTokenPiece[]) =>
-    pieces.map(piece =>
-      nativeLike('text' in piece ? piece.text : JSON.stringify(piece.value)),
-    ),
-  );
+  const contextTokenCounter = nativeLikeTokenCounter();
+  const { countPieces } = contextTokenCounter;
   const provider: LanguageModelProvider = {
     id: 'synthetic-local',
     kind: 'language-model',
@@ -107,7 +91,7 @@ async function run(evidenceItems: readonly EvidenceItem[]) {
       toolCalling: true,
       requestControls: ['maxOutputTokens'],
     },
-    contextTokenCounter: { requestPieces: appleRequestPieces, countPieces },
+    contextTokenCounter,
     generate: jest.fn(async (wire: LanguageModelRequest) => {
       wires.push(wire);
       return providerSuccess({

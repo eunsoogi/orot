@@ -36,7 +36,10 @@ const MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS = 2048;
  * the history budget, at most the response ceiling, so it can travel with a
  * verbatim tail. One summary request also stays within the smaller of the
  * window and the shared 8,192 analysis ceiling (`conversationSummaryFits`). */
-export function onDeviceConversationHistory(contextWindowTokens: number) {
+export function onDeviceConversationHistory(
+  contextWindowTokens: number,
+  nativeContextAdmission = false,
+) {
   const budget = Math.floor(contextWindowTokens / 2);
   const maxOutputTokens = Math.max(
     1,
@@ -44,7 +47,14 @@ export function onDeviceConversationHistory(contextWindowTokens: number) {
   );
   return {
     budget,
-    bound: { contextWindowTokens, maxOutputTokens },
+    bound: {
+      contextWindowTokens,
+      maxOutputTokens,
+      // The model checks its window natively at send time (#3921).
+      ...(nativeContextAdmission
+        ? { nativeContextAdmission: true as const }
+        : {}),
+    },
     /** `room`: what these latest turns leave in the budget (compared with the
      * minimum before any summary call). `summaryTokens`: what the summary's
      * text may use, the room less the summary's own message cost, at most
