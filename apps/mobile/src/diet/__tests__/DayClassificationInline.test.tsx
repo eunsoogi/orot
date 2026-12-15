@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking } from 'react-native';
 import {
+  availableDayPhoto,
   cloudPreview,
   deferred,
   renderDayClassification,
@@ -49,11 +50,13 @@ async function present(
 
 test('starts inline immediately when already consented and updates percentage in button', async () => {
   const f = await present({ granted: true });
+  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c', 'd'] });
-  f.native.dayPhoto = jest.fn(async (id: string) =>
-    cloudPreview(id),
+  f.native.dayPhoto = jest.fn(
+    async (id: string, _: string, revision: string | null) =>
+      availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
   const batch1 = deferred<{ status: 'text'; text: string }>();
   const batch2 = deferred<{ status: 'text'; text: string }>();
@@ -89,13 +92,13 @@ test('starts inline immediately when already consented and updates percentage in
   await act(async () => {
     batch2.resolve({ status: 'text', text: '["other"]' });
   });
-  await screen.findByText('음식 사진 1장 · 등록 검토');
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(
-    within(screen.getByTestId('diet-day-classification-button')).getByText(
-      '음식 사진 1장 · 등록 검토',
-    ),
-  ).toBeVisible();
-  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
+    f.session
+      .getState()
+      .review?.drafts[0]?.photos.map(photo => photo.assetLocalId),
+  ).toEqual(['a']);
 });
 
 test('denied access reports inline without modal and announces once', async () => {
@@ -168,6 +171,7 @@ test('the running percentage button cancels queued work and suppresses late revi
   });
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.model.send).toHaveBeenCalledTimes(4);
+  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
 });
 
 test('zero food candidates are reported inside the existing trigger without a results browser', async () => {
@@ -188,6 +192,7 @@ test('zero food candidates are reported inside the existing trigger without a re
     ),
   ).toBeVisible();
   expect(screen.queryByTestId('diet-day-classification-notice')).toBeNull();
+  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
   expect(screen.queryByText('모두 보기')).toBeNull();
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
 });

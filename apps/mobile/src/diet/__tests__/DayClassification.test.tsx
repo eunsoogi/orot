@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
+  availableDayPhoto,
   cloudPreview,
   renderDayClassification,
 } from '../testSupport/dayClassificationSupport';
@@ -45,11 +46,13 @@ async function present(
 
 test('first-time consent gates sending and starts inline immediately upon acceptance without a second start tap', async () => {
   const f = await present({ granted: false });
+  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'full', ids: ['a'] });
-  f.native.dayPhoto = jest.fn(async (id: string) =>
-    cloudPreview(id),
+  f.native.dayPhoto = jest.fn(
+    async (id: string, _: string, revision: string | null) =>
+      availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
@@ -58,24 +61,32 @@ test('first-time consent gates sending and starts inline immediately upon accept
 
   await fireEvent.press(screen.getByText('이 모델에 사진 전송 동의'));
   expect(screen.queryByText('시작')).toBeNull();
-  await screen.findByText('음식 사진 1장 · 등록 검토');
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(f.model.send).toHaveBeenCalledTimes(1);
 });
 
-test('limited access only offers a proven food photo in the home button', async () => {
+test('limited access opens Registration with just the admitted food photo', async () => {
   const f = await present({ granted: true });
+  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'limited', ids: ['a'] });
   f.model.send.mockResolvedValue({ status: 'text', text: '["food"]' });
-  f.native.dayPhoto = jest.fn(async (id: string) =>
-    cloudPreview(id),
+  f.native.dayPhoto = jest.fn(
+    async (id: string, _: string, revision: string | null) =>
+      availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await screen.findByText('음식 사진 1장 · 등록 검토');
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(f.native.extendDayAccess).not.toHaveBeenCalled();
-  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
+  expect(
+    f.session
+      .getState()
+      .review?.drafts[0]?.photos.map(photo => photo.assetLocalId),
+  ).toEqual(['a']);
 });
 
 test('cloud previews send only thumbnails and failed original opens retry UI', async () => {
@@ -96,11 +107,9 @@ test('cloud previews send only thumbnails and failed original opens retry UI', a
     },
   ) as unknown as typeof f.native.dayPhoto;
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await screen.findByText('음식 사진 2장 · 등록 검토');
   expect(f.model.send.mock.calls[0]![0].jpegBase64s).toEqual(
     [97, 98, 99].map(n => cleanJpeg(n)),
   );
-  await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
   await fireEvent.press(await screen.findByText('받은 사진 1장만 등록 검토'));
   await waitFor(() =>
     expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
@@ -162,11 +171,13 @@ test('uses the admitted local Apple classification model and sends nothing befor
     reply: async () => ({ text: '```json\n["food","other","unsure"]\n```' }),
   });
   const f = await present({ selectedModel: apple.onDevice });
+  f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
   jest
     .mocked(f.native.dayPhotos)
     .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c'] });
-  f.native.dayPhoto = jest.fn(async (id: string) =>
-    cloudPreview(id),
+  f.native.dayPhoto = jest.fn(
+    async (id: string, _: string, revision: string | null) =>
+      availableDayPhoto(f.store, id, revision),
   ) as unknown as typeof f.native.dayPhoto;
   const photos = ['a', 'b', 'c'].map(id => cloudPreview(id).jpeg);
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
@@ -174,7 +185,8 @@ test('uses the admitted local Apple classification model and sends nothing befor
   expect(screen.queryByText('이 모델에 사진 전송 동의')).toBeNull();
   expect(apple.native.analyzeImages).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText('이 iPhone에서 사진 분류 동의'));
-  await screen.findByText('음식 사진 1장 · 등록 검토');
+  await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
+  expect(f.actions.push).toHaveBeenCalledWith('diet-review');
   expect(apple.native.getImageInputSupport).toHaveBeenCalledWith('on-device');
   expect(apple.requests).toEqual([
     {
@@ -183,12 +195,15 @@ test('uses the admitted local Apple classification model and sends nothing befor
       jpegBase64s: photos,
     },
   ]);
-  expect(screen.getByText('음식 사진 1장 · 등록 검토')).toBeVisible();
   expect(screen.queryByText('모두 보기')).toBeNull();
   expect(screen.queryByText(/분류된 사진/)).toBeNull();
   expect(screen.queryByLabelText(/음식 아님$/)).toBeNull();
   expect(screen.queryByLabelText(/판단 어려움$/)).toBeNull();
-  expect(f.actions.push).not.toHaveBeenCalledWith('diet-review');
+  expect(
+    f.session
+      .getState()
+      .review?.drafts[0]?.photos.map(photo => photo.assetLocalId),
+  ).toEqual(['a']);
   expect(f.model.send).not.toHaveBeenCalled();
 });
 
