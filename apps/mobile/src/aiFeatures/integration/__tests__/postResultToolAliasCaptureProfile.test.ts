@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationRetentionBridge } from '../conversationRetentionBridge';
 import { createAiFeatureServices } from '../featureServices';
@@ -118,9 +118,9 @@ test.each(['one', 'same-six', 'distinct-six'] as const)(
         registries.add(this);
         return add.apply(this, args);
       });
-    const previousDiagnostic = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const services = createAiFeatureServices(consent, {
       loadLocalData: async () => data,
     });
@@ -224,7 +224,7 @@ test.each(['one', 'same-six', 'distinct-six'] as const)(
       ]);
     } finally {
       spy.mockRestore();
-      NativeModules.OrotProviderDiagnostics = previousDiagnostic;
+      restoreDiagnostics();
       f.database.transaction = transaction;
       f.close();
     }

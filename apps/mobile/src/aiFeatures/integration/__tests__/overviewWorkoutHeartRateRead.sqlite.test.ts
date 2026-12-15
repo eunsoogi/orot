@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/ownedMemoryDatabase';
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { isCurrentLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
@@ -169,11 +169,11 @@ test('the approved workout observation retires on same-valued native membership 
 
 test('a new native protected generation cannot revive an approved workout read', async () => {
   const lane = await setup();
-  const originalBridge = NativeModules.ConversationExecutionModule;
+
   let generation = '00000000-0000-0000-0000-000000000001';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     encounterProtectedDataGeneration: async () => generation,
-  };
+  });
   lane.queryWorkoutPeriodHeartRate.mockImplementation(async request =>
     resultFor(request),
   );
@@ -199,7 +199,7 @@ test('a new native protected generation cannot revive an approved workout read',
     await expect(fact?.revalidate(signal)).resolves.toBe(false);
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
   } finally {
-    NativeModules.ConversationExecutionModule = originalBridge;
+    restoreExecution();
     lane.close();
   }
 });

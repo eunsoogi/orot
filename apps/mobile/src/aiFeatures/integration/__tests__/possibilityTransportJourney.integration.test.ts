@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/memoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
@@ -32,9 +32,9 @@ test.each([
   'runs the possibility request across the native contract (%s, %s)',
   async (mode, modelId) => {
     const opened = openSqliteTestDatabase(':memory:');
-    const original = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     try {
       await prepareBorrowedDatabase(opened.database);
       jest
@@ -224,7 +224,7 @@ test.each([
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
     } finally {
       jest.restoreAllMocks();
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
       opened.close();
     }
   },

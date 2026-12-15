@@ -1,7 +1,7 @@
 // Synthetic data only. A saved question keeps a mark for each cited document
 // with no confirmed exam date; questions saved before the mark read unchanged.
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionGenerationSchema } from '@orot/domain';
 import {
@@ -17,6 +17,8 @@ import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persis
 import { documentCaveatText } from '../../../nextVisitQuestions/documentCaveat';
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
 
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {
@@ -35,14 +37,11 @@ const envelope = (examDate: string | null) =>
   })}`;
 
 beforeEach(() => {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: jest.fn(async (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     ),
-  };
-});
-afterEach(() => {
-  delete NativeModules.OrotConsentFingerprint;
+  });
 });
 
 async function withDatabase(

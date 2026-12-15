@@ -1,6 +1,6 @@
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -21,11 +21,9 @@ test.each([
   'cold photo readers preserve exact protected ownership: %s',
   async mode => {
     const db = openSqliteTestDatabase(':memory:');
-    const previous = NativeModules.MedicalDocumentImportModule;
-    const ensure = jest.fn().mockResolvedValue(undefined);
-    NativeModules.MedicalDocumentImportModule = {
-      ensureMedicalDocumentOriginal: ensure,
-    };
+
+    const { ensure, restore: restoreDocumentImport } =
+      installPhotoOriginalBridge();
     const submitted: ConversationSubmittedInput = {
       schemaVersion: 1,
       inputRevision: 1,
@@ -134,7 +132,7 @@ test.each([
         );
       }
     } finally {
-      NativeModules.MedicalDocumentImportModule = previous;
+      restoreDocumentImport();
       db.close();
     }
   },

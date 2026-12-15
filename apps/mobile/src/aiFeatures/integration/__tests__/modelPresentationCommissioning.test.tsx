@@ -1,9 +1,9 @@
 import '../../../../test-support/mocks/hiddenSymbols';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { act, render, screen } from '@testing-library/react-native';
 import {
   AppState,
   NativeEventEmitter,
-  NativeModules,
   type AppStateStatus,
 } from 'react-native';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
@@ -34,10 +34,6 @@ function fixture(
   protection: Promise<boolean> = Promise.resolve(true),
 ) {
   const priorPhase = Object.getOwnPropertyDescriptor(AppState, 'currentState');
-  const priorModule = Object.getOwnPropertyDescriptor(
-    NativeModules,
-    'ConversationExecutionModule',
-  );
   const setCurrentPhase = (value: AppStateStatus | null) =>
     Object.defineProperty(AppState, 'currentState', {
       configurable: true,
@@ -46,16 +42,13 @@ function fixture(
     });
   setCurrentPhase(initial);
   const protectedDataAvailable = jest.fn(() => protection);
-  Object.defineProperty(NativeModules, 'ConversationExecutionModule', {
-    configurable: true,
-    value: {
-      begin: jest.fn(),
-      end: jest.fn(),
-      isActive: jest.fn(),
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      protectedDataAvailable,
-    },
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
+    begin: jest.fn(),
+    end: jest.fn(),
+    isActive: jest.fn(),
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
+    protectedDataAvailable,
   });
 
   const removeNative = jest.fn();
@@ -116,13 +109,7 @@ function fixture(
       if (priorPhase)
         Object.defineProperty(AppState, 'currentState', priorPhase);
       else Reflect.deleteProperty(AppState, 'currentState');
-      if (priorModule)
-        Object.defineProperty(
-          NativeModules,
-          'ConversationExecutionModule',
-          priorModule,
-        );
-      else Reflect.deleteProperty(NativeModules, 'ConversationExecutionModule');
+      restoreExecution();
     },
   };
 }

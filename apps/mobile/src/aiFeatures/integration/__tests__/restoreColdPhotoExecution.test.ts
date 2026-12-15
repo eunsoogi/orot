@@ -1,6 +1,6 @@
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -13,11 +13,8 @@ import { restoreColdPhotoExecution } from '../restoreColdPhotoExecution';
 // Actual protected SQLite with a synthetic native original and explicit local decision.
 test('cold photo binding requires a new decision and rejects changed ownership after that decision', async () => {
   const db = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
-  const ensure = jest.fn().mockResolvedValue(undefined);
-  NativeModules.MedicalDocumentImportModule = {
-    ensureMedicalDocumentOriginal: ensure,
-  };
+
+  const { restore: restoreDocumentImport } = installPhotoOriginalBridge();
   const submitted: ConversationSubmittedInput = {
     schemaVersion: 1,
     inputRevision: 1,
@@ -138,7 +135,7 @@ test('cold photo binding requires a new decision and rejects changed ownership a
     );
     expect(confirm).toHaveBeenCalledTimes(2);
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
+    restoreDocumentImport();
     db.close();
   }
 });

@@ -50,3 +50,20 @@ test.each(['first', 'second'])(
     expect(NativeModules[name]).toEqual({ label: label + '-again' });
   },
 );
+
+test('early restoration can be followed by another replacement in the same case', () => {
+  const original = installNativeModule(name, 'original');
+  try {
+    replace('temporary');
+    replace.restore();
+    expect(descriptor()?.value).toBe('original');
+    replace(undefined);
+    expect(descriptor()?.value).toBeUndefined();
+    replace.restore();
+    replace.restore();
+    expect(descriptor()?.value).toBe('original');
+  } finally {
+    replace.restore();
+    original();
+  }
+});

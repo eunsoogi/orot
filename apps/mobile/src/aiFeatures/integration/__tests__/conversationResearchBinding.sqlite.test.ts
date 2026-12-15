@@ -1,6 +1,6 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -43,12 +43,12 @@ async function verifyBindingFault(fault: (typeof faults)[number]) {
   const directory = mkdtempSync(join(tmpdir(), 'orot-research-bind-'));
   const path = join(directory, 'records.sqlite');
   const connection = openSqliteTestDatabase(path);
-  const originalDiagnostics = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn<void, [string, string, string]>();
-  NativeModules.OrotProviderDiagnostics = {
+  const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
     enabled: fault !== 'bind-read-opted-out',
     report,
-  };
+  });
   try {
     await prepareBorrowedDatabase(connection.database);
     const conversations = createConversationArtifactStorage(
@@ -243,7 +243,7 @@ async function verifyBindingFault(fault: (typeof faults)[number]) {
       sessions.dispose();
     }
   } finally {
-    NativeModules.OrotProviderDiagnostics = originalDiagnostics;
+    restoreDiagnostics();
     connection.close();
     rmSync(directory, { force: true, recursive: true });
   }

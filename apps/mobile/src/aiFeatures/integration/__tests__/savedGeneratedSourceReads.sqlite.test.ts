@@ -1,5 +1,5 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -25,9 +25,9 @@ test.each([
   'a saved question citing a previous %s (%s) is shown without reading it, generation metadata: %s',
   async (kind, id, withGeneration) => {
     const connection = openSqliteTestDatabase(':memory:');
-    NativeModules.OrotConsentFingerprint = {
+    const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
       sha256: async (text: string) => sha256(text),
-    };
+    });
     try {
       await prepareBorrowedDatabase(connection.database);
       const { conversations, summaries } = await createRecursiveArtifactChain(
@@ -139,7 +139,7 @@ test.each([
       expect(result.questions).toHaveLength(1);
       expect(reads).toEqual([]);
     } finally {
-      delete NativeModules.OrotConsentFingerprint;
+      restoreFingerprint();
       connection.close();
     }
   },

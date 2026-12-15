@@ -1,5 +1,5 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createResearchInputTracker } from '../researchInputTracker';
 import {
@@ -90,14 +90,16 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       true,
     );
 
-    const previous = NativeModules.ConversationExecutionModule;
     const clock = jest.spyOn(Date, 'now').mockImplementation(now);
     let nativeEpoch = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      encounterProtectedDataGeneration: async () => nativeEpoch,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        encounterProtectedDataGeneration: async () => nativeEpoch,
+      },
+    );
     try {
       const bound = {
         data: {
@@ -157,7 +159,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       const retired = await tool.search(request);
       expect('items' in retired && retired.items).toEqual([]);
     } finally {
-      NativeModules.ConversationExecutionModule = previous;
+      restoreExecution();
       clock.mockRestore();
     }
 

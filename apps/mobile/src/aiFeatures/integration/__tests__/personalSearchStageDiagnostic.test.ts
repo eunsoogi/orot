@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import type { AiFeatureLocalData } from '../localData';
 import { personalSearchTiming } from '../personalSearchStageDiagnostic';
 import { toolsFor } from '../featureServiceExecution';
@@ -9,6 +9,8 @@ import {
   completeInventory,
   candidatesForInventory,
 } from '../featureServiceFixtures';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const at = '2026-11-01T00:00:00Z';
 function fixture(feature: 'rag' | 'disease' = 'rag') {
@@ -68,10 +70,6 @@ const request = {
   signal: new AbortController().signal,
 };
 
-const original = NativeModules.OrotProviderDiagnostics;
-afterEach(() => {
-  NativeModules.OrotProviderDiagnostics = original;
-});
 const probe = (feature: 'rag' | 'disease' = 'rag') => {
   const source = fixture(feature);
   const tool = source.tools.find(
@@ -82,11 +80,12 @@ const probe = (feature: 'rag' | 'disease' = 'rag') => {
 
 test('opt-in ordinary search traces only its three actual waits without changing data or call counts', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+  const sink = { enabled: false, report };
+  setDiagnostics(sink);
   const normal = probe();
   const expected = await normal.tool.search(request);
   expect(report).not.toHaveBeenCalled();
-  NativeModules.OrotProviderDiagnostics.enabled = true;
+  sink.enabled = true;
   const instrumented = probe();
   expect(await instrumented.tool.search(request)).toEqual(expected);
   const stages = [
@@ -108,7 +107,7 @@ test('opt-in ordinary search traces only its three actual waits without changing
 
 test('a cancelled index does not create a rank span or alter the original cancellation', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const source = probe();
   const controller = new AbortController();
   const data: AiFeatureLocalData = source.source.data;
@@ -127,12 +126,12 @@ test('a cancelled index does not create a rank span or alter the original cancel
 test.each([false, true])(
   'never retries work after a synchronous throw (opt-in: %p)',
   async enabled => {
-    NativeModules.OrotProviderDiagnostics = {
+    setDiagnostics({
       enabled,
       report() {
         throw Error('test logger failure');
       },
-    };
+    });
     const expected = new Error('fixture-work-error');
     const work = jest.fn(() => {
       throw expected;
@@ -151,7 +150,7 @@ test.each([false, true])(
 
 test('late cancelled adapter cannot emit a sample among newer valid samples', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const { source, tool } = probe();
   const data: AiFeatureLocalData = source.data;
   const search = data.rag.search.bind(data.rag);
@@ -191,7 +190,7 @@ test('late cancelled adapter cannot emit a sample among newer valid samples', as
 
 test('ordinary and scoped overview requests take the existing paths without overview samples', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const { tool } = probe();
   const found = await tool.search(request);
   if ('status' in found || !found.items[0])
@@ -218,7 +217,7 @@ test.each([Number.NaN, -0.1, 300_000.1])(
   'suppresses a nonportable elapsed sample (%p)',
   async end => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    setDiagnostics({ enabled: true, report });
     const clock = jest
       .spyOn(performance, 'now')
       .mockReturnValueOnce(0)

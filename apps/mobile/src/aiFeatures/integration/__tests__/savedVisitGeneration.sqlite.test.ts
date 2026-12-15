@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -23,6 +24,8 @@ import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
+
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {
   createHash(algorithm: string): {
@@ -31,14 +34,11 @@ const { createHash } = require('node:crypto') as {
 };
 
 beforeEach(() => {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: jest.fn(async (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     ),
-  };
-});
-afterEach(() => {
-  delete NativeModules.OrotConsentFingerprint;
+  });
 });
 
 async function fixture() {

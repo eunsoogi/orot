@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { providerSuccess } from '@orot/model-runtime';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -69,17 +69,16 @@ test('ordinary chat delivers reviewed opening before external lookup and final r
 test.each([false, true])(
   'receipt phase diagnostics require explicit opt-in: %s',
   async enabled => {
-    const original = NativeModules.OrotProviderDiagnostics;
     const marks: string[] = [];
     const unexpectedDisabledMarks: string[] = [];
-    NativeModules.OrotProviderDiagnostics = {
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
       enabled,
       report: (_feature: string, stage: string, outcome: string) => {
         if (enabled) marks.push(`${stage}:${outcome}`);
         else if (stage.startsWith('conversation_receipt_'))
           unexpectedDisabledMarks.push(stage);
       },
-    };
+    });
     try {
       const f = publicEvidenceFixture();
       const provider = {
@@ -145,7 +144,7 @@ test.each([false, true])(
           : [],
       );
     } finally {
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
     }
   },
 );
