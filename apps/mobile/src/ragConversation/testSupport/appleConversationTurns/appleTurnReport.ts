@@ -138,6 +138,8 @@ export interface ScenarioSummary {
   readonly title: string;
   readonly rounds: number;
   readonly statuses: readonly string[];
+  /** How the first visible reply appeared in each round; none for no reply. */
+  readonly firstVisibleKinds: readonly string[];
   /** Distinct request sequences seen, with how many rounds took each. */
   readonly paths: readonly {
     readonly stages: string;
@@ -234,6 +236,7 @@ export function summarize(
       title: titles[id] ?? id,
       rounds: own.length,
       statuses: own.map(turn => turn.status),
+      firstVisibleKinds: own.map(turn => turn.firstVisibleKind ?? 'none'),
       paths,
       median: {
         modelRequests: pick('modelRequests'),
@@ -254,6 +257,20 @@ const cell = (value: number | string | undefined) =>
   value === undefined ? '—' : String(value);
 const seconds = (value: number | undefined) =>
   value === undefined ? '—' : (value / 1000).toFixed(1);
+
+const counted = (values: readonly string[]) =>
+  [...new Set(values)]
+    .map(
+      value =>
+        `${value} ${values.filter(item => item === value).length}/${values.length}`,
+    )
+    .join(', ');
+const visibleCount = (summary: ScenarioSummary) => {
+  const shown = summary.firstVisibleKinds.filter(
+    kind => kind !== 'none',
+  ).length;
+  return shown === summary.rounds ? '' : ` (${shown}/${summary.rounds})`;
+};
 
 /** Markdown tables: one per turn, one per request of each scenario. */
 export function formatAppleTurnReport(
@@ -279,11 +296,11 @@ export function formatAppleTurnReport(
     '',
     '## Per turn (medians)',
     '',
-    '| Scenario | Model requests | Bridge requests | Uncached input | Input | Cached | Output | First visible (s) | Final (s) | Outcomes |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---|',
+    '| Scenario | Model requests | Bridge requests | Uncached input | Input | Cached | Output | First visible (s) | Final (s) | First reply shown | Outcomes |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
     ...summaries.map(
       summary =>
-        `| ${summary.scenario} | ${cell(summary.median.modelRequests)} | ${cell(summary.median.bridgeRequests)} | ${cell(summary.median.uncachedInputTokens)} | ${cell(summary.median.inputTokens)} | ${cell(summary.median.cachedTokens)} | ${cell(summary.median.outputTokens)} | ${seconds(summary.median.firstVisibleMs)} | ${seconds(summary.median.finalMs)} | ${[...new Set(summary.statuses)].join(', ')} |`,
+        `| ${summary.scenario} | ${cell(summary.median.modelRequests)} | ${cell(summary.median.bridgeRequests)} | ${cell(summary.median.uncachedInputTokens)} | ${cell(summary.median.inputTokens)} | ${cell(summary.median.cachedTokens)} | ${cell(summary.median.outputTokens)} | ${seconds(summary.median.firstVisibleMs)}${visibleCount(summary)} | ${seconds(summary.median.finalMs)} | ${summary.firstVisibleKinds.filter(kind => kind === 'first_reply').length}/${summary.rounds} | ${counted(summary.statuses)} |`,
     ),
   ];
   for (const summary of summaries) {

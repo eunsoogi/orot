@@ -303,5 +303,6 @@ test('the report gives per-turn medians and per-request token parts', () => {
     },
   );
   expect(table).toContain('| ordinary | 1 | 1 | 1900 |');
+  expect(table).toContain('| 3/3 | answer 3/3 |');
   expect(table).toContain('| 1 | answer | stream | 600 | 200 | 0 | 150 |');
 });
