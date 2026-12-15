@@ -210,7 +210,7 @@ export function sendConversationMessage(
       prepare &&
       context &&
       pending?.get(id) &&
-      !pending.get(id)?.awaitingGoal
+      pending.get(id)?.goalQuestionId === undefined
     )
       return visitPreparationSender(store, id, prepare, context)(
         question,

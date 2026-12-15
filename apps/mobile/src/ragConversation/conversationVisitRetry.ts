@@ -17,7 +17,7 @@ export const pendingVisits = new WeakMap<
       context: ConversationEntryContext;
       selected: ConversationEntryContext | undefined;
       responseId?: number;
-      awaitingGoal?: true;
+      goalQuestionId?: number;
     }
   >
 >();
@@ -54,9 +54,9 @@ export function visitPreparationSender(
       args[2]?.aborted
     )
       return { status: 'failure', kind: 'cancelled' } as const;
-    attempt.responseId = store
-      .getSnapshot()
-      .sessions.find(item => item.id === id)?.pendingMessage?.id;
+    const session = store.getSnapshot().sessions.find(item => item.id === id);
+    const submitted = session?.messages.at(-1);
+    attempt.responseId = session?.pendingMessage?.id;
     const result = await prepare(args[0], args[1], args[2], args[3], context);
     if (
       entries.get(id) === attempt &&
@@ -70,7 +70,9 @@ export function visitPreparationSender(
         result.status === 'insufficient' &&
         result.guidance === 'visit_goal'
       ) {
-        attempt.awaitingGoal = true;
+        // The terminal writer stamps the submitted row and its adjacent reply.
+        // A reviewed opening may have used a different assistant message ID.
+        if (submitted?.role === 'user') attempt.goalQuestionId = submitted.id;
         return result;
       }
       if (result.status === 'answer' && result.visitQuestions)
@@ -99,12 +101,15 @@ export function captureVisitGoalContinuation(
   const selected = conversationEntryForSession(store, id);
   const attempt = pendingVisits.get(store)?.get(id);
   const reply = session?.messages.at(-1);
+  const question = session?.messages.at(-2);
   if (
-    !attempt?.awaitingGoal ||
+    attempt?.goalQuestionId === undefined ||
     attempt.selected !== selected ||
     reply?.role !== 'assistant' ||
     !reply.localClarification ||
-    reply.id !== attempt.responseId
+    question?.role !== 'user' ||
+    !question.localClarification ||
+    question.id !== attempt.goalQuestionId
   )
     return;
 
