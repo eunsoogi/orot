@@ -2,7 +2,9 @@ import type { SqlDatabase } from '@orot/storage';
 import { PROMPT_CHECKPOINT_TABLE as table } from './conversationPromptCheckpointSchema';
 import {
   createPromptRouteStorage,
-  promptPublicationGuard,
+  promptCheckpointReadSql,
+  promptCheckpointWrite,
+  promptRouteGeneration,
 } from './conversationPromptRoute';
 import {
   MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES,
@@ -12,6 +14,7 @@ import {
   readEligiblePromptTurns,
   utf8Length,
   type PromptCheckpointInput,
+  type PromptCheckpointPlan,
   type PromptCheckpointPublication,
   type PromptCheckpointRead,
 } from './conversationPromptTurns';
@@ -39,21 +42,6 @@ function validInput(input: PromptCheckpointInput) {
     new Set(prefix.entries.map(entry => entry.id)).size === prefix.count
   );
 }
-
-const columns = [
-  'session_id',
-  'session_version',
-  'route_key',
-  'covered_count',
-  'cutoff_created_at',
-  'cutoff_id',
-  'covered_json',
-  'payload_kind',
-  'payload',
-  'created_at',
-] as const;
-const insert = `INSERT OR REPLACE INTO ${table} (${columns.join(', ')})
-  SELECT ${columns.map(() => '?').join(', ')}`;
 
 /** Thrown only to roll back an interrupted checkpoint write. */
 const interrupted = new Error('Prompt checkpoint write interrupted.');
@@ -96,12 +84,12 @@ export function createConversationPromptCheckpoints(
       return signal.aborted || !isCurrent() ? null : turns;
     },
 
-    /** Publish only when the exact ordered prefix and owner are still current,
-     * inside one write transaction. A later suffix does not block publication. */
+    /** Check the eligible prefix, planned verbatim turns and prior row in one
+     * write transaction. New turns after the planned tail are still allowed. */
     async publishPromptCheckpoint(
       input: PromptCheckpointInput,
       signal: AbortSignal,
-      routeGeneration?: string,
+      plan?: PromptCheckpointPlan,
     ): Promise<PromptCheckpointPublication> {
       if (!validInput(input)) return 'invalid';
       if (signal.aborted) return 'cancelled';
@@ -120,28 +108,28 @@ export function createConversationPromptCheckpoints(
             result = 'owner_changed';
             return;
           }
-          if (!promptPrefixMatches(turns, input.prefix.entries)) {
+          if (
+            !promptPrefixMatches(turns, input.prefix.entries) ||
+            (plan &&
+              !promptPrefixMatches(turns.slice(input.prefix.count), plan.tail))
+          ) {
             result = 'prefix_changed';
             return;
           }
           if (signal.aborted) return;
-          const cutoff = input.prefix.entries[input.prefix.count - 1]!;
-          // A superseded request never deletes or replaces the new route's
-          // row, even when the same route key has since been selected again.
-          const guard = promptPublicationGuard(input, routeGeneration);
-          const written = await tx.execute(`${insert} WHERE ${guard.sql}`, [
-            input.sessionId,
-            input.version,
-            input.routeKey,
-            input.prefix.count,
-            cutoff.createdAt,
-            cutoff.id,
-            JSON.stringify(input.prefix.entries),
-            input.payloadKind,
-            input.payload,
-            input.createdAt,
-            ...guard.args,
-          ]);
+          const { sql, args } = promptCheckpointWrite(input, plan);
+          const written = await tx.execute(sql, args);
+          // A lost same-route comparison leaves the winner intact. The graph
+          // can still read a fresh fallback unless the route itself retired.
+          if (plan && written.rowsAffected === 0) {
+            const current = await promptRouteGeneration(tx, input);
+            result = signal.aborted
+              ? 'cancelled'
+              : isCurrent() && current === plan.generation
+                ? 'prefix_changed'
+                : 'owner_changed';
+            return;
+          }
           // The final cancellation and ownership check and the commit run in
           // one synchronous step: no other task can interleave, so a write is
           // either committed while both still hold or rolled back unseen.
@@ -176,10 +164,10 @@ export function createConversationPromptCheckpoints(
           result = { status: 'owner_changed' };
           return;
         }
-        const { rows } = await tx.execute(
-          `SELECT session_version, covered_count, covered_json, payload_kind, payload FROM ${table} WHERE session_id=? AND route_key=?`,
-          [sessionId, routeKey],
-        );
+        const { rows } = await tx.execute(promptCheckpointReadSql, [
+          sessionId,
+          routeKey,
+        ]);
         const row = rows[0];
         if (!row) {
           result = { status: 'absent', turns };
@@ -193,6 +181,7 @@ export function createConversationPromptCheckpoints(
           (row.payload_kind !== 'local_summary' &&
             row.payload_kind !== 'provider_compaction') ||
           typeof row.payload !== 'string' ||
+          typeof row.created_at !== 'string' ||
           !promptPrefixMatches(turns, entries)
         ) {
           await tx.execute(
@@ -204,6 +193,7 @@ export function createConversationPromptCheckpoints(
         }
         result = {
           status: 'current',
+          storedRow: row,
           payloadKind: row.payload_kind,
           payload: row.payload,
           prefix: { count: entries.length, entries },

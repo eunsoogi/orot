@@ -1,9 +1,15 @@
-import type {
-  ConversationContextPorts,
-  ConversationSummaryOutcome,
-  ConversationSummaryInput,
+import {
+  MIN_VERBATIM_TAIL_TURNS,
+  type ConversationContextPorts,
+  type ConversationSummaryOutcome,
+  type ConversationSummaryInput,
 } from '@orot/agent-runtime';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import {
+  promptPrefixWitness,
+  type EligiblePromptTurn,
+  type PromptCheckpointPlan,
+} from '../../storage/conversationPromptTurns';
 
 type PromptCheckpointStore = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
@@ -14,13 +20,21 @@ type PromptCheckpointStore = Pick<
   | 'promptRouteIsCurrent'
 >;
 
+/** Keep only the identities of the verbatim turns, never another transcript. */
+function plannedTail(turns: readonly EligiblePromptTurn[]) {
+  const tail = turns.slice(-MIN_VERBATIM_TAIL_TURNS);
+  return tail.length < MIN_VERBATIM_TAIL_TURNS
+    ? []
+    : promptPrefixWitness(tail, tail.length).entries;
+}
+
 /**
  * Binds the agent-runtime context workflow to one session, version and route.
  *
  * Create fresh ports for each new selection, even on a switch back. Only
  * the first read may select a route. A delayed settlement read or publication
  * is tied to that generation and cannot reclaim it from a newer selection.
- * The generation stays local to this binding, outside the model and graph.
+ * The generation and the expected row stay outside the model and graph.
  */
 export function createConversationContextPorts(input: {
   readonly storage: PromptCheckpointStore;
@@ -38,6 +52,12 @@ export function createConversationContextPorts(input: {
   const { storage, session, routeKey } = input;
   const route = { sessionId: session.id, version: session.version, routeKey };
   let selection: Promise<string | null> | undefined;
+  // A selection can span requests. Pin the row observed by each request,
+  // including its absence, before calling the asynchronous summarizer.
+  const plans = new WeakMap<
+    AbortSignal,
+    PromptCheckpointPlan & { summary?: string }
+  >();
   const stillSelected = async (signal: AbortSignal) => {
     const generation = await selection;
     return (
@@ -55,36 +75,67 @@ export function createConversationContextPorts(input: {
     async read(signal) {
       if (signal.aborted) return unavailable(signal);
       selection ??= storage.selectPromptRoute(route, signal);
-      if (!(await selection) || signal.aborted) return unavailable(signal);
+      const generation = await selection;
+      if (!generation || signal.aborted) return unavailable(signal);
       const read = await storage.readPromptCheckpoint(
         route.sessionId,
         route.version,
         route.routeKey,
         signal,
       );
-      return (await stillSelected(signal)) ? read : unavailable(signal);
+      if (!(await stillSelected(signal))) return unavailable(signal);
+      if (read.status === 'current') {
+        const { storedRow, ...context } = read;
+        plans.set(signal, {
+          generation,
+          previous: storedRow,
+          tail: plannedTail(context.tail),
+        });
+        return context;
+      }
+      if ('turns' in read)
+        plans.set(signal, {
+          generation,
+          previous: null,
+          tail: plannedTail(read.turns),
+        });
+      return read;
     },
     // The whole session without a checkpoint, used when a tail deletion left
     // the checkpoint without the latest four turns. A null read means the
     // request was cancelled or the archive owner retired.
     async readSession(signal) {
+      const plan = plans.get(signal);
       const turns = await storage.readEligiblePromptSession(
         route.sessionId,
         route.version,
         signal,
       );
-      if (turns && (await stillSelected(signal)))
+      if (
+        turns &&
+        (await stillSelected(signal)) &&
+        plans.get(signal) === plan
+      ) {
+        // A short checkpoint still occupies the slot. Only the eligible
+        // tail is recalculated when planning its shorter replacement.
+        if (plan) plans.set(signal, { ...plan, tail: plannedTail(turns) });
         return { status: 'absent', turns };
+      }
       return unavailable(signal);
     },
     fits: input.fits,
     async summarize(context, signal) {
-      if (!(await stillSelected(signal))) return { status: 'cancelled' };
-      return input.summarize(context, signal);
+      const plan = plans.get(signal);
+      if (!plan || !(await stillSelected(signal)))
+        return { status: 'cancelled' };
+      const result = await input.summarize(context, signal);
+      if (result.status === 'summary') plan.summary = result.text;
+      return result;
     },
     async publish(prefix, summary, signal) {
-      const generation = await selection;
-      if (!generation) return unavailable(signal).status;
+      const plan = plans.get(signal);
+      if (!plan || plan.summary !== summary) return 'prefix_changed';
+      plans.delete(signal);
       return storage.publishPromptCheckpoint(
         {
           ...route,
@@ -94,7 +145,7 @@ export function createConversationContextPorts(input: {
           createdAt: (input.now?.() ?? new Date()).toISOString(),
         },
         signal,
-        generation,
+        plan,
       );
     },
   };

@@ -1,6 +1,6 @@
 /** Full-session prompt turns and exact prefix witnesses. Shared by the
  * checkpoint store; holds no write path. */
-import type { SqlExecutor } from '@orot/storage';
+import type { SqlExecutor, SqlResult } from '@orot/storage';
 import {
   fingerprintText,
   stableJson,
@@ -46,6 +46,16 @@ export type PromptCheckpointInput = Readonly<{
 }>;
 export type PromptCheckpointPublication =
   'published' | 'cancelled' | 'owner_changed' | 'prefix_changed' | 'invalid';
+/** Retain the exact stored values, including the original JSON encoding. */
+type StoredPromptCheckpoint = Readonly<SqlResult['rows'][number]>;
+
+/** Publication preconditions held by the app only. A null previous row means
+ * the planning read found no usable checkpoint and left the slot empty. */
+export type PromptCheckpointPlan = Readonly<{
+  generation: string;
+  previous: StoredPromptCheckpoint | null;
+  tail: readonly PromptPrefixEntry[];
+}>;
 export type PromptCheckpointRead =
   | { readonly status: 'cancelled' | 'owner_changed' }
   /** No checkpoint for this route; `turns` is the whole eligible session. */
@@ -54,6 +64,7 @@ export type PromptCheckpointRead =
   | { readonly status: 'stale'; readonly turns: readonly EligiblePromptTurn[] }
   | {
       readonly status: 'current';
+      readonly storedRow: StoredPromptCheckpoint;
       readonly payloadKind: PromptCheckpointPayloadKind;
       readonly payload: string;
       readonly prefix: PromptPrefixWitness;

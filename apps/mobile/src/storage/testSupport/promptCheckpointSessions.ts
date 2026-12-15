@@ -69,7 +69,7 @@ export type PromptSession = Pick<
  * request inside a pending summary, then verify the result after a full close. */
 export async function withPromptSessionConnections(
   exercise: (
-    first: PromptSession,
+    first: Awaited<ReturnType<typeof sessionFixture>>,
     second: PromptSession,
     db: SqlDatabase,
   ) => Promise<void>,
@@ -121,7 +121,14 @@ export async function publishPrefix(
       createdAt,
     },
     signal,
-    generation,
+    generation
+      ? {
+          generation,
+          previous: null,
+          tail: promptPrefixWitness(turns!.slice(count), turns!.length - count)
+            .entries,
+        }
+      : undefined,
   );
 }
 

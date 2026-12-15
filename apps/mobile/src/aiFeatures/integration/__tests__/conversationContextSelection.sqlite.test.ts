@@ -1,11 +1,6 @@
-import {
-  prepareConversationContext,
-  type ConversationContextPorts,
-} from '@orot/agent-runtime';
-import type { SqlDatabase } from '@orot/storage';
+import { prepareConversationContext } from '@orot/agent-runtime';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import {
-  type PromptSession as Session,
   publishPrefix,
   sessionFixture,
   withPromptSessionConnections,
@@ -13,36 +8,14 @@ import {
   withPromptCheckpointFile,
 } from '../../../storage/testSupport/promptCheckpointSessions';
 import { conversationContextHistory } from '../conversationContextHistory';
-import { createConversationContextPorts } from '../conversationContextPorts';
-
-const gemini = 'gemini-api:model-a:epoch-1';
-const claude = 'anthropic-api:model-b:epoch-2';
-const summary = (text: string) => ({ status: 'summary' as const, text });
-const ports = (
-  target: Session,
-  routeKey: string,
-  summarize: ConversationContextPorts['summarize'],
-  limit = 4,
-) =>
-  createConversationContextPorts({
-    ...target,
-    routeKey,
-    fits: context => context.turns.length <= limit,
-    summarize,
-  });
-const run = (target: Session, routeKey: string, text: string) =>
-  prepareConversationContext(
-    ports(target, routeKey, async () => summary(text)),
-    signal,
-  );
-
-async function rows(db: SqlDatabase) {
-  return (
-    await db.execute(
-      'SELECT route_key, covered_count, payload FROM conversation_prompt_checkpoints ORDER BY session_id',
-    )
-  ).rows;
-}
+import {
+  claude,
+  gemini,
+  ports,
+  rows,
+  run,
+  summary,
+} from '../testSupport/conversationContextSelection';
 
 test.each([false, true])(
   'rejects late Gemini without replacing the latest selection (already switched back: %s)',
