@@ -187,7 +187,12 @@ test.each(examples)(
           <ConversationOwnedComposer
             store={store}
             session={snapshot.sessions.find(item => item.id === id)!}
-            controls={{ photo, status: '', trailingAction: undefined }}
+            controls={{
+              photo,
+              status: '',
+              trailingAction: undefined,
+              restart: undefined,
+            }}
             isEntryCurrent={entry}
             referenceRevision={1}
             referenceRouteKey={route}
