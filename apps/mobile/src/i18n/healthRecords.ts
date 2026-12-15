@@ -61,8 +61,8 @@ export const healthRecordsKo = {
   'healthRecords.moreAvailable': '아직 불러오지 않은 기록이 있어요.',
   'healthRecords.categoryNotLoaded': '불러온 기록에는 {title} 기록이 없어요.',
   'healthRecords.loadedCategoryPeriodSummary':
-    '불러온 {count}개 기록 · 지난 {period}',
-  'healthRecords.categoryPeriodSummary': '{count}개 기록 · 지난 {period}',
+    '지난 {period}에서 불러온 기록 {count}개',
+  'healthRecords.categoryPeriodSummary': '지난 {period}의 기록 {count}개',
   'healthRecords.latestBloodPressure': '최근 혈압',
   'healthRecords.detailHint': '{title} 측정값과 날짜를 확인합니다.',
   'healthRecords.detailOpenError': '선택한 기록 종류를 열지 못했어요.',
@@ -71,7 +71,7 @@ export const healthRecordsKo = {
     '{title} 그래프. 저장된 {count}개 측정값: {values}',
   'healthRecords.measuredOnly':
     '그래프는 저장된 측정값을 보여줘요. 측정하지 않은 날짜는 채우지 않아요.',
-  'healthRecords.eventSummary': '{count}개 기록 · 최근 기록 {timestamp}',
+  'healthRecords.eventSummary': '{count}개 기록, 최근 기록 {timestamp}',
   'healthRecords.detailDescription': '선택한 기간에 저장된 기록을 확인해요.',
   'healthRecords.detailEmpty': '선택한 기간에 기록이 없어요.',
   'healthRecords.medicationHistory': '복용 이력',

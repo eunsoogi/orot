@@ -1,5 +1,9 @@
 import { MAX_CONVERSATION_PREVIEW_LENGTH } from './conversationPreviewLimits';
-import { createConversationPreviewReader } from './conversationPreviewRead';
+import {
+  createConversationPreviewReader,
+  deleteConversationPreview,
+  verifyConversationPreviewBody,
+} from './conversationPreviewRead';
 import { eligibleConversationPreviewSources } from './conversationPreviewSources';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ConversationArtifactSource } from '../conversationTools/conversationArtifactSources';
@@ -45,6 +49,7 @@ async function activeRequest(tx: SqlExecutor, lease: Lease) {
 export function createConversationPreviewStorage(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent?: () => boolean,
 ) {
   return {
     async invalidatePreview(lease: Lease) {
@@ -151,41 +156,19 @@ export function createConversationPreviewStorage(
           !body ||
           body.length > MAX_CONVERSATION_PREVIEW_LENGTH
         ) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
         const template = JSON.parse(preview.template_json) as Template;
-        const decoded = decodeConversationArtifact(
-          JSON.stringify({
-            id: lease.requestId,
-            sessionId: lease.sessionId,
+        if (
+          !(await verifyConversationPreviewBody(tx, database, lease, {
             createdAt: row.created_at,
             question: row.question,
-            status: 'partial',
-            answer: body,
-            ...template,
-            citations: [],
-          }),
-        );
-        if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+            template,
+            body,
+          }))
+        )
           return;
-        }
-        try {
-          await assertConversationArtifactCurrent(tx, database, decoded, true);
-        } catch {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
-          return;
-        }
         await tx.execute(
           'UPDATE conversation_request_previews SET body = ? WHERE request_id = ? AND boundary = ?',
           [body, lease.requestId, boundary],
@@ -194,6 +177,6 @@ export function createConversationPreviewStorage(
       });
       return written;
     },
-    ...createConversationPreviewReader(database, ensure),
+    ...createConversationPreviewReader(database, ensure, isCurrent),
   };
 }

@@ -55,7 +55,7 @@ function Preview() {
 }
 
 const FINDING = '종합건강검진 결과 LDL 콜레스테롤 162 mg/dL가 기록돼 있어요.';
-const LABEL = 'synthetic-checkup.pdf · 검사일 2026-10-02 · 1쪽';
+const LABEL = 'synthetic-checkup.pdf 검사일 2026-10-02 1쪽';
 const OUTSIDE =
   '검사일이 보고서 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01). 포함하려면 기간을 넓혀 보고서를 다시 만들어 주세요.';
 const NOT_SAVED =

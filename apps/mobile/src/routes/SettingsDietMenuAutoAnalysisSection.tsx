@@ -8,7 +8,8 @@ import { SettingsMemoryControl } from './SettingsMemoryControl';
 
 type AutoAnalysisState =
   | { readonly status: 'checking' }
-  | { readonly status: 'unsupported'; readonly on: boolean }
+  /** `unsupported`: the model cannot see photos. `unavailable`: the route is not usable now. */
+  | { readonly status: 'unsupported' | 'unavailable'; readonly on: boolean }
   | {
       readonly status: 'supported';
       readonly on: boolean;
@@ -60,7 +61,11 @@ export function SettingsDietMenuAutoAnalysisSection({
                 input: gate.input,
                 consented: gate.status === 'ready',
               }
-            : { status: 'unsupported', on },
+            : {
+                status:
+                  gate.status === 'unavailable' ? 'unavailable' : 'unsupported',
+                on,
+              },
         );
       })
       .catch(() => current && setState({ status: 'unsupported', on: false }));
@@ -114,31 +119,50 @@ export function SettingsDietMenuAutoAnalysisSection({
   );
 
   const on = state.status === 'supported' && state.consented && state.on;
+  // An on-device route keeps photos on this iPhone, so its copy never reads as a send.
+  const onDevice =
+    state.status === 'supported' && state.input.destination === 'on-device';
   const pending = state.status !== 'checking' && state.on && !on;
   const status =
     state.status === 'checking'
-      ? null
+      ? t('settings.dietMenuAuto.checking')
       : state.status === 'unsupported'
         ? t('settings.dietMenuAuto.unsupported')
-        : pending
-          ? t('settings.dietMenuAuto.pending')
-          : on
-            ? t('settings.dietMenuAuto.on', {
-                provider: state.input.providerName,
-                model: state.input.modelName,
-              })
-            : t('settings.dietMenuAuto.off');
+        : state.status === 'unavailable'
+          ? t('settings.dietMenuAuto.unavailable')
+          : pending
+            ? t(
+                onDevice
+                  ? 'settings.dietMenuAuto.pendingOnDevice'
+                  : 'settings.dietMenuAuto.pending',
+              )
+            : on
+              ? t('settings.dietMenuAuto.on', {
+                  provider: state.input.providerName,
+                  model: state.input.modelName,
+                })
+              : t(
+                  onDevice
+                    ? 'settings.dietMenuAuto.offOnDevice'
+                    : 'settings.dietMenuAuto.off',
+                );
   // Off can always be chosen; on needs a model that accepts photos.
   const disabled =
     changing ||
     state.status === 'checking' ||
-    (state.status === 'unsupported' && !on);
+    ((state.status === 'unsupported' || state.status === 'unavailable') && !on);
 
   return (
     <>
       <SettingsMemoryControl
         title={t('settings.dietMenuAuto.title')}
-        description={[t('settings.dietMenuAuto.info')]}
+        description={[
+          t(
+            onDevice
+              ? 'settings.dietMenuAuto.infoOnDevice'
+              : 'settings.dietMenuAuto.info',
+          ),
+        ]}
         testID="settings-diet-menu-auto"
         value={state.status === 'checking' ? undefined : on}
         disabled={disabled}

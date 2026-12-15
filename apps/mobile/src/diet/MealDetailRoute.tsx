@@ -8,6 +8,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
+import { useDietUndoRemovalFocus } from './dietUndoRemovalFocus';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
@@ -85,6 +86,7 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const [deleting, setDeleting] = useState(false);
+  const deferUndoFocus = useDietUndoRemovalFocus();
   const deleteMeal = async (admitted = () => true) => {
     if (!mealId || !admitted() || !(await confirmMealDeletion()) || !admitted())
       return;
@@ -93,8 +95,14 @@ function MealDetailEditor({ actions }: DetailProps) {
       .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
       .finally(() => setDeleting(false));
     if (!deleted) return;
+    const abandonFocus = deferUndoFocus(session, actions.route?.key, mealId);
     startMealUndo(session, repository, mealId, { openMealId: null });
-    await actions.onHome();
+    let requested = false;
+    try {
+      requested = await actions.onHome();
+    } finally {
+      if (!requested) abandonFocus();
+    }
   };
   // The focused route owns the shared bottom dock or the current physical rail.
   const { deleteDocked, exportDocked } = useMealDetailSidebar({

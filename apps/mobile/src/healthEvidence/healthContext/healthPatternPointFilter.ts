@@ -4,11 +4,9 @@ import type { HealthPatternQuantitySelector } from './types';
 
 /** Before aggregation, bind a closed app-owned subset; the sensor/deletion
  * rules and timestamp boundaries stay in the canonical quantity query. */
-export function healthPatternPointFilter(
+export function bindHealthPatternPoints(
   selectors: readonly HealthPatternQuantitySelector[],
   parameters: SqlValue[],
-  conceptSql: string,
-  unitSql: string,
 ) {
   const keys = new Set(
     selectors.map(({ concept, unit }) => concept + ':' + unit),
@@ -26,8 +24,16 @@ export function healthPatternPointFilter(
   )
     throw new RangeError('Invalid selected pattern quantity cohort.');
   parameters.push(JSON.stringify(selectors));
+  return parameters.length;
+}
+
+export function healthPatternPointFilter(
+  parameter: number,
+  conceptSql: string,
+  unitSql: string,
+) {
   return `AND EXISTS (
-    SELECT 1 FROM json_each(?${parameters.length}) selected_pattern
+    SELECT 1 FROM json_each(?${parameter}) selected_pattern
     WHERE json_extract(selected_pattern.value, '$.concept') = (${conceptSql})
       AND json_extract(selected_pattern.value, '$.unit') = (${unitSql})
   )`;

@@ -58,7 +58,7 @@ registerOverviewNativeSceneFixture();
 const prompt =
   '검진 결과 콜레스테롤로 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 const FINDING = '종합건강검진 결과에 LDL 콜레스테롤 162 mg/dL가 기록돼 있어요.';
-const LABEL = 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽';
+const LABEL = 'synthetic-checkup.pdf 검사일 2035-02-20 1쪽';
 const NOT_SAVED =
   '가져온 문서 정보 없이 저장된 보고서예요. 새 문서를 반영하려면 보고서를 다시 만들어 주세요.';
 

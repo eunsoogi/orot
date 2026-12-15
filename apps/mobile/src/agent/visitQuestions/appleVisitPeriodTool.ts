@@ -1,3 +1,4 @@
+import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitInstantPattern } from '../../providers/apple/schema-helpers';
@@ -70,6 +71,8 @@ export function appleVisitPeriodTool(
   if (!windowSchema || !fields || !start || !end) return undefined;
   const guidedWindow = {
     ...windowSchema,
+    description:
+      'The explicit period window, with two ISO instants and an IANA time zone.',
     properties: {
       ...fields,
       fromInclusive: { ...start, pattern: visitInstantPattern },
@@ -130,8 +133,8 @@ export function appleVisitPeriodTool(
   return {
     ...tool,
     description:
-      tool.description +
-      ' For a bounded lookup, use one period with mode relative or explicit. Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
+      healthContextToolDescription('visit', 'tagged') +
+      ' Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

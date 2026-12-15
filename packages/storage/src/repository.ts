@@ -1,9 +1,10 @@
 import { ownRecordRepository } from './recordRepositoryOwner';
-import { clearLocalFeatureTables } from './localFeatureTableDeletion';
 import {
-  readHealthObservationMonthChart,
-  type HealthObservationMonthChartLoader,
-} from './healthObservationMonthChart';
+  clearLocalFeatureTables,
+  clearOptionalCheckpointTables,
+} from './localFeatureTableDeletion';
+import { readHealthObservationMonthChart } from './healthObservationMonthChart';
+import type { HealthObservationMonthChartLoader } from './healthObservationMonthChart';
 import { readHealthObservationPage } from './healthObservationPages';
 import { readHealthMedicationPage } from './healthMedicationPages';
 import type { HealthMedicationPage, HealthMedicationPageRequest } from './healthMedicationPages';
@@ -36,6 +37,11 @@ import type { SqlDatabase, SqlExecutor } from './sql';
 import { hasExactSourceDeletionReferences } from './sourceDeletionMembership';
 import { clearResearchArtifacts } from './researchDeletion';
 import { readSyncCheckpoint } from './syncCheckpointRead';
+import {
+  createPersistedEvidenceSnapshotReader,
+  noteDatabaseEvidenceMutation,
+} from './evidenceChunkCacheState';
+import type { PersistedEvidenceSnapshotReader } from './evidenceChunkCacheState';
 export interface DeletedLocalDataReferences {
   readonly sourceRecordIds: readonly string[];
 }
@@ -60,6 +66,7 @@ export interface RecordRepository extends RecordWriter, TypedSourceDeletionReade
   evidenceSpans: EvidenceSpanRepository;
   manualHistory: ManualHistoryRepository;
   transcripts: TranscriptEvidenceRepository;
+  readonly evidenceSnapshot?: PersistedEvidenceSnapshotReader;
   get<K extends RecordKind>(kind: K, id: string): Promise<RecordMap[K] | null>;
   getSyncCheckpoint(key: string): Promise<SyncCheckpoint | null>;
   /** SQL preconditions share the typed writer's transaction; callers must not open a nested transaction. */
@@ -117,16 +124,19 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     listHealthObservationPage: (cursor, limit, filter) =>
       readHealthObservationPage(database, cursor, limit, filter),
     transcripts,
+    evidenceSnapshot: createPersistedEvidenceSnapshotReader(database),
     async put<K extends RecordKind>(kind: K, record: RecordMap[K]) {
       await database.transaction(async (transaction) => {
         await createRecordWriter(transaction).put(kind, record);
       });
+      noteDatabaseEvidenceMutation(database);
     },
     async delete<K extends RecordKind>(kind: K, id: string) {
       let deleted = false;
       await database.transaction(async (transaction) => {
         deleted = await createRecordWriter(transaction).delete(kind, id);
       });
+      if (deleted) noteDatabaseEvidenceMutation(database);
       return deleted;
     },
     get: (kind, id) => readStoredRecord(database, kind, id),
@@ -144,6 +154,7 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
       await database.transaction(async (transaction) => {
         value = await operation(createRecordWriter(transaction), transaction);
       });
+      noteDatabaseEvidenceMutation(database);
       return value;
     },
     async deleteAllLocalData(withinDeletionTransaction) {
@@ -186,21 +197,10 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
         // The all-local wipe also removes retained question revision identities.
         await transaction.execute('DELETE FROM visit_question_revisions');
         await transaction.execute('DELETE FROM transcript_artifact_staleness');
-        const checkpoints = await transaction.execute(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?)",
-          ['langgraph_checkpoint_writes', 'langgraph_checkpoints', 'symptom_summary_runs'],
-        );
-        for (const row of checkpoints.rows) {
-          if (
-            row.name === 'langgraph_checkpoint_writes' ||
-            row.name === 'langgraph_checkpoints' ||
-            row.name === 'symptom_summary_runs'
-          ) {
-            await transaction.execute('DELETE FROM ' + row.name);
-          }
-        }
+        await clearOptionalCheckpointTables(transaction);
         deleted = { sourceRecordIds };
       });
+      noteDatabaseEvidenceMutation(database);
       return deleted;
     },
     async listAllLocalDeletionReferences() {

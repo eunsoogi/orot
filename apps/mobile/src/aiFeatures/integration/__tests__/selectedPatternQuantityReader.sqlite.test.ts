@@ -6,6 +6,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
+import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
 import { createSelectedPatternQuantityReader } from '../selectedPatternQuantityReader';
@@ -48,6 +49,22 @@ test('selected canonical SQLite quantity rows include only the two chosen exact 
         timeZone: 'UTC',
       },
     };
+    // Latest main's ordinary report still reads its normal cohorts without opening original rows.
+    const ordinary = await createHealthContextReader(f.database)(scope.window, [
+      'measurements',
+    ]);
+    expect(
+      ordinary.quantities.find(series => series.concept === 'heart_rate')?.days,
+    ).toHaveLength(8);
+    expect(
+      ordinary.quantities.find(series => series.concept === 'body_mass')
+        ?.days[0],
+    ).toMatchObject({ mean: 70, samples: 1 });
+    expect(
+      ordinary.quantities.some(series =>
+        series.days.some(day => day.selectedSingleRecord !== undefined),
+      ),
+    ).toBe(false);
     let current = true;
     const reads: string[] = [];
     f.hooks.afterStatement = sql => {

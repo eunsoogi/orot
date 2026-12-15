@@ -1,5 +1,11 @@
+import {
+  withRoutedPossibilityBudget,
+  type AnalysisBudgetOption,
+} from './routedPossibilityBudget';
+import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
-import type { FreshConversationHistory } from './freshConversationDialogue';
+export { conversationRetentionHistoryOptions } from './freshConversationDialogue';
 import {
   readProviderDiagnosticsBridge,
   providerDiagnostic,
@@ -93,6 +99,7 @@ export function conversationRunRequest(input: {
   readonly question: string;
   readonly photoEvidence?: RagConversationRunOptions['photoEvidence'];
   readonly entryContext?: ConversationEntryContext;
+  readonly analysisOption?: AnalysisBudgetOption;
   readonly authoredCurrentRequest?: boolean;
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly targetVisitEvidence?: RagConversationRunOptions['targetVisitEvidence'];
@@ -104,43 +111,51 @@ export function conversationRunRequest(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly workflow: RagConversationRunOptions['workflow'];
 }): RagConversationRunOptions {
-  return {
-    continuation: input.continuation,
-    onInitialSearchStatus: input.onInitialSearchStatus,
-    question: input.question,
-    ...(input.photoEvidence ? { photoEvidence: input.photoEvidence } : {}),
-    entryIntent: input.entryContext?.intent,
-    authoredCurrentRequest:
-      input.inputOrigin === 'composer' || input.authoredCurrentRequest,
-    explicitPossibilityChoice:
-      input.inputOrigin === 'shortcut' &&
-      input.entryContext?.intent === 'possibilities' &&
-      input.entryContext.entryKey !== 'restored',
-    typedPossibilityReport: input.entryContext?.typedPossibilityReport,
-    targetVisitEvidence: input.targetVisitEvidence,
-    dailyReportEvidence: input.dailyReportEvidence,
-    previousMessages: input.history.messages,
-    validatedPriorTurns: input.history.priorTurns,
-    priorDialogueOmitted: input.history.omitted,
-    onValidatedEvidence: references =>
-      input.retention.onValidatedEvidence([
-        ...references,
-        ...input.history.sources,
-        ...(input.dailyReportEvidence ?? []),
-      ]),
-    loadCurrentEvidence: emptyConversationSnapshot,
-    rag: input.rag,
-    ...(input.search.status === 'success'
-      ? { publicEvidence: input.search.batch }
-      : {}),
-    proveCanonicalHealthPromptEvidence: item =>
-      ownsCanonicalHealthPromptEvidence(input.registry, item),
-    resolveLocalEvidenceIdentity: reference =>
-      input.registry.resolve(reference),
-    readHistoricalArtifact: (reference, signal) =>
-      input.registry.readSource(reference, signal),
-    workflow: input.workflow,
-  };
+  return withRoutedPossibilityBudget(
+    {
+      continuation: input.continuation,
+      onInitialSearchStatus: input.onInitialSearchStatus,
+      question: input.question,
+      ...(input.photoEvidence ? { photoEvidence: input.photoEvidence } : {}),
+      entryIntent: input.entryContext?.intent,
+      authoredCurrentRequest:
+        input.inputOrigin === 'composer' || input.authoredCurrentRequest,
+      explicitPossibilityChoice:
+        input.inputOrigin === 'shortcut' &&
+        input.entryContext?.intent === 'possibilities' &&
+        input.entryContext.entryKey !== 'restored',
+      typedPossibilityReport: input.entryContext?.typedPossibilityReport,
+      targetVisitEvidence: input.targetVisitEvidence,
+      dailyReportEvidence: input.dailyReportEvidence,
+      previousMessages: input.history.messages,
+      validatedPriorTurns: input.history.priorTurns,
+      priorDialogueOmitted: input.history.omitted,
+      onValidatedEvidence: references =>
+        input.retention.onValidatedEvidence([
+          ...references,
+          ...input.history.sources,
+          ...(input.dailyReportEvidence ?? []),
+        ]),
+      loadCurrentEvidence: emptyConversationSnapshot,
+      rag: input.rag,
+      ...(input.search.status === 'success'
+        ? { publicEvidence: input.search.batch }
+        : {}),
+      proveCanonicalHealthPromptEvidence: item =>
+        ownsCanonicalHealthPromptEvidence(input.registry, item),
+      documentRangeRecovery: input.retention.documentRangeRecovery,
+      proveCanonicalDocumentPromptEvidence: item =>
+        ownsCanonicalDocumentPromptEvidence(input.registry, item),
+      proveCanonicalMedicationSensorPromptEvidence: item =>
+        ownsCanonicalMedicationSensorPromptEvidence(input.registry, item),
+      resolveLocalEvidenceIdentity: reference =>
+        input.registry.resolve(reference),
+      readHistoricalArtifact: (reference, signal) =>
+        input.registry.readSource(reference, signal),
+      workflow: input.workflow,
+    },
+    input.analysisOption,
+  );
 }
 export const cancelled = { status: 'failure', kind: 'cancelled' } as const;
 type RagSend = (
@@ -200,8 +215,7 @@ export function observeConversationReceiptTiming(send: RagSend): RagSend {
     }
   };
 }
-/** The final runner excludes opening generation and review, which already
- * emit their own independently gated spans. A runner return is not a receipt. */
+/** Track only the final runner; opening has its own spans, and a return is not a receipt. */
 export function observeConversationMain(
   run: typeof import('../../ragConversation/service').runRagConversationTurn,
 ): typeof run {
@@ -232,17 +246,5 @@ export function observeConversationMain(
       observeReceiptStage('conversation_receipt_main', 'failed');
       throw error;
     }
-  };
-}
-
-/** Pass the app-owned historical dialogue separately from live evidence. */
-export function conversationRetentionHistoryOptions(
-  history: FreshConversationHistory,
-) {
-  return {
-    priorDialogue: history.priorTurns,
-    historicalDialogueParents: history.historicalDialogueParents,
-    priorUserReports: history.reports,
-    ...(history.omitted ? { priorDialogueOmitted: true as const } : {}),
   };
 }

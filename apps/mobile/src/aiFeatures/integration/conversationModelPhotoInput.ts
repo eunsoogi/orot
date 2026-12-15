@@ -1,11 +1,9 @@
-import type { ProviderError } from '@orot/model-runtime';
-import {
-  captureDirectPhotoGroup,
-  isBoundedInlineJPEG,
-} from '@orot/provider-openai';
+import { isBoundedInlineJPEG } from '@orot/provider-openai';
 import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
 import { apiPhotoPort } from '../../providers/apiKey/apiKeyMedia';
 import { directPhotoPort } from '../../providers/directPhotoPort';
+import { imageInputPort } from '../../providers/imageInputPort';
+import { sendPhotosThroughModel } from './photoModelSend';
 import type { SelectedAiResolution } from './provider';
 
 /**
@@ -13,7 +11,8 @@ import type { SelectedAiResolution } from './provider';
  * selected conversation model receive photos?" Feature code (such as the meal menu
  * lookup) never branches on a provider name. Both supported ChatGPT plan models and
  * registered API-key photo ports join through `directPhotoPort`; provider-specific
- * checks stay inside this module so feature code stays uniform.
+ * checks stay inside this module so feature code stays uniform. Feature flows that
+ * may also use Apple Intelligence routes resolve through `resolveFeaturePhotoInput`.
  *
  * Holding a `supported` value is not consent. Callers keep their own disclosed
  * consent scope and call `send` only after it is granted.
@@ -48,6 +47,8 @@ export type ConversationPhotoInput =
       readonly recipient: string;
       readonly providerName: string;
       readonly modelName: string;
+      /** Absent means remote. `on-device` keeps photo bytes on this iPhone. */
+      readonly destination?: 'on-device' | 'remote';
       send(input: ConversationPhotoSendInput): Promise<ConversationPhotoReply>;
     };
 
@@ -56,24 +57,7 @@ export function isSendablePhotoJPEG(value: string): boolean {
   return isBoundedInlineJPEG(value);
 }
 
-/** Maps provider errors to the few outcomes a photo feature can explain. */
-export function conversationPhotoFailure(
-  error: ProviderError | undefined,
-): ConversationPhotoFailure {
-  if (!error) return 'unavailable';
-  if (error.connectivity === 'offline') return 'offline';
-  switch (error.code) {
-    case 'authentication_required':
-    case 'credential_unavailable':
-      return 'auth';
-    case 'rate_limited':
-      return 'quota';
-    case 'safety_refusal':
-      return 'refused';
-    default:
-      return 'unavailable';
-  }
-}
+export { conversationPhotoFailure } from './photoModelSend';
 
 export function conversationModelPhotoInput(
   selected: SelectedAiResolution,
@@ -99,6 +83,7 @@ export function conversationModelPhotoInput(
     !option.displayName.trim()
   )
     return { status: 'unsupported' };
+  const port = imageInputPort(provider)!;
   return Object.freeze({
     status: 'supported' as const,
     providerId: provider.id,
@@ -106,41 +91,9 @@ export function conversationModelPhotoInput(
     recipient: selected.recipient,
     providerName: provider.displayName,
     modelName: option.displayName,
-    async send(
-      input: ConversationPhotoSendInput,
-    ): Promise<ConversationPhotoReply> {
-      const { signal, isCurrent } = input;
-      const current = () => {
-        try {
-          return !signal.aborted && isCurrent();
-        } catch {
-          return false;
-        }
-      };
-      const photos = captureDirectPhotoGroup(input.jpegBase64s);
-      if (!current()) return { status: 'cancelled' };
-      if (!photos || input.prompt.length > 4000)
-        return { status: 'failed', reason: 'unavailable' };
-      let failure: ProviderError | undefined;
-      try {
-        const text = await sender.send({
-          text: input.prompt,
-          ...(photos.length === 1
-            ? { jpegBase64: photos[0]! }
-            : { jpegBase64s: photos }),
-          signal,
-          isCurrent: current,
-          onFailure: error => {
-            failure = error;
-          },
-        });
-        if (!current()) return { status: 'cancelled' };
-        if (text) return { status: 'text', text };
-      } catch {
-        if (!current()) return { status: 'cancelled' };
-      }
-      return { status: 'failed', reason: conversationPhotoFailure(failure) };
-    },
+    /** Shared LangChain image model over this account's photo port. */
+    send: (input: ConversationPhotoSendInput) =>
+      sendPhotosThroughModel(port, input),
   });
 }
 

@@ -7,8 +7,11 @@ import { localData } from '../featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
-import { registerArtifactSource } from '../artifactLineage';
+import { createConversationArtifactTool } from '../conversationArtifactTool';
 import { createArtifactSourceTool } from '../artifactSourceTool';
+import { liveCommonExecution } from '../../../voiceConversation/liveCommonPortScope';
+import { canonicalLiveCommonRegistration } from '../../../voiceConversation/createLiveCommonHealthPort';
+import { witness } from '../../../voiceConversation/testSupport/fakeLiveCommonNative';
 
 test('follows a conversation source through its own catalog and revokes it when the parent is deleted', async () => {
   const connection = openSqliteTestDatabase(':memory:');
@@ -83,30 +86,66 @@ test('follows a conversation source through its own catalog and revokes it when 
       acceptedAt: '2035-01-01T00:00:01.000Z',
       readAt: '2035-01-01T00:00:02.000Z',
     });
-    const source = restored.sources[0]!;
-    registerArtifactSource(registry, 'run', source, {
-      id: restored.id,
-      revision: restored.revision,
-      sourceStatus: restored.sourceStatus,
-      catalog: 'conversation',
+    const execution = liveCommonExecution(
+      canonicalLiveCommonRegistration({
+        ...witness,
+        policy: 'common-tools-v4',
+      }),
+    );
+    const call = {
+      callId: 'synthetic-call',
+      sessionId: 'synthetic-session',
+      delegationId: 'synthetic-delegation',
+      responseId: 'original-response',
+      challengeId: 'synthetic-challenge',
+      toolCallId: 'synthetic-tool',
+      name: 'artifact-personal-source',
+      args: '{}',
+    };
+    const prior = await createConversationArtifactTool(data, registry).search({
+      operationRunId: execution(call).operationRunId,
+      operationKey: 'search',
+      input: { query: 'question' },
+      allowedScope: { sourceKinds: ['generated_artifact'] },
+      resultLimit: 1,
+      maxPayloadBytes: 20000,
+      signal: new AbortController().signal,
     });
+    if ('status' in prior) throw new Error('Unexpected consent result');
+    const excerpt = JSON.parse(prior.items[0]?.content ?? 'null');
+    expect(excerpt?.sources).toEqual([
+      {
+        kind: 'personal_record',
+        evidenceId: expect.stringMatching(/^e[0-9]+$/),
+      },
+    ]);
+    const evidenceId = excerpt.sources[0].evidenceId as string;
     const tool = createArtifactSourceTool('personal_record', data, registry);
     const request = {
-      operationRunId: 'run',
+      operationRunId: execution(call).operationRunId,
       operationKey: 'follow',
-      input: { evidenceId: source.evidenceId },
+      input: { evidenceId },
       allowedScope: { sourceKinds: ['personal_record' as const] },
       resultLimit: 1,
       maxPayloadBytes: 20000,
       signal: new AbortController().signal,
     };
-    for (const evidenceId of ['e', 'e1234567890123', 'invalid', 'e1.5']) {
-      const input = { evidenceId };
+    for (const malformedId of ['e', 'e1234567890123', 'invalid', 'e1.5']) {
+      const input = { evidenceId: malformedId };
       expect(tool.parseInput(input)).toBeUndefined();
       await expect(tool.search({ ...request, input })).rejects.toThrow(
         'Artifact source scope is unavailable.',
       );
     }
+    // Lineage stays within the same completed response. A later response
+    // cannot use its alias, even on the same call/session/delegation.
+    await expect(
+      tool.search({
+        ...request,
+        operationRunId: execution({ ...call, responseId: 'another-response' })
+          .operationRunId,
+      }),
+    ).rejects.toThrow('unavailable');
     const result = await tool.search(request);
     if ('status' in result) throw new Error('Unexpected consent result');
     expect(result.items[0]?.content).toContain('Synthetic history');

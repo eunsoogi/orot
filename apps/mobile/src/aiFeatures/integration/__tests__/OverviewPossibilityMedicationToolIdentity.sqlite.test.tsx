@@ -1,3 +1,5 @@
+import { NativeModules } from 'react-native';
+import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { applyDefinitionSnapshot } from '../../../healthkit/medications/definitions';
 import { medication } from '../../../healthkit/medications/testSupport';
 import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
@@ -12,11 +14,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -48,73 +45,18 @@ registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 
-function requestEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    const text = message.content;
-    if (text.startsWith('Allowed citation references (')) {
-      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
-      if (ids.length > 0) return ids[0];
-    }
-    if (!text.startsWith('{')) continue;
-    const payload = JSON.parse(text) as {
-      records?: { evidenceId?: string; content?: string }[];
-    };
-    const source = payload.records?.find(row =>
-      row.content?.startsWith('health_context: '),
-    );
-    if (source?.evidenceId) return source.evidenceId;
-  }
-}
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  finishReason: 'complete',
-  toolCalls: [],
-});
-
-test.each([false, true])(
-  'the ranked medication tool keeps exact durable provenance with a long encoded concept=%s',
-  async long => {
+test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
+  'medication history and report retention via %s',
+  async mode => {
+    const long = mode !== 'short';
+    const failFinal = mode === 'unavailable' || mode === 'provider';
+    const rejected = mode === 'rejected' || mode === 'unavailable';
     jest.clearAllMocks();
-    let sent = 0;
-    let opening = 0;
+    const model = syntheticPossibilityReportWorkflow({ failFinal });
     stockConversationTemplateTransport(
       'apple',
       () => 'possibilities',
-      ({ messages, tools }) => {
-        const source = requestEvidence(messages);
-        if (source) {
-          const response: JsonObject = {
-            type: 'result',
-            value: { answerKind: 'grounded', answer },
-            citations: [source],
-          };
-          return {
-            ...complete(JSON.stringify(response)),
-            structuredOutput: response,
-          };
-        }
-        if (
-          !sent &&
-          tools?.some(tool => tool.name === 'local-personal-records')
-        ) {
-          sent++;
-          return {
-            text: '',
-            toolCalls: [
-              {
-                id: 'synthetic-health-context',
-                name: 'local-personal-records',
-                arguments: { query: 'SyntheticDrug' },
-              },
-            ],
-            finishReason: 'tool_calls',
-          };
-        }
-        return complete(opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.');
-      },
+      model.workflow,
     );
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     const feature = await createMountedShortcutRoundTrip(
@@ -133,7 +75,12 @@ test.each([false, true])(
               availability: 'available',
               readAuthorization: 'notObservable',
               completeSnapshot: true,
-              medications: [medication(nativeShape, 'SyntheticDrug')],
+              medications: [
+                medication(
+                  rejected ? 'A'.repeat(356) : nativeShape,
+                  'SyntheticDrug',
+                ),
+              ],
             },
             () => at,
           );
@@ -180,38 +127,100 @@ test.each([false, true])(
       isActive: async () => true,
       end: () => {},
     });
+    const prior = NativeModules.OrotProviderDiagnostics;
+    const report = jest.fn();
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const checkOutcome = async () => {
+      expect(model.sent()).toBe(1);
+      const outcomes = (stage: string) =>
+        report.mock.calls
+          .filter(([, key]) => key === stage)
+          .map(([, , outcome]) => outcome);
+      expect(outcomes('provider_error')).toEqual(
+        failFinal ? ['internal_error'] : [],
+      );
+      expect(outcomes('workflow').at(-1)).toBe(
+        failFinal ? 'unavailable' : 'result',
+      );
+      for (const stage of [
+        'conversation_retention_capture',
+        'conversation_save',
+      ])
+        expect(outcomes(stage)).toEqual(
+          failFinal ? [] : ['started', 'completed'],
+        );
+      const warning = t('ragConversation.conversation.toolActivitySaveFailed');
+      if (rejected) expect(await screen.findByText(warning)).toBeVisible();
+      else expect(screen.queryByText(warning)).toBeNull();
+      const failures = report.mock.calls.filter(
+        ([, stage, outcome]) =>
+          stage.startsWith('tool_event_write_') && outcome === 'failed',
+      );
+      expect(failures).toEqual(
+        rejected ? [['storage', 'tool_event_write_source_id', 'failed']] : [],
+      );
+    };
     try {
       await feature.mount();
       await screen.findByText(
         '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
       );
-      await fireEvent.changeText(
-        screen.getByTestId('rag-conversation-input'),
-        prompt,
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('rag-conversation-send').props.disabled).toBe(
-          false,
-        ),
-      );
-      await act(async () => {
-        screen.getByTestId('rag-conversation-send').props.onComposerPress();
-      });
+      if (mode === 'analyze' || rejected || failFinal) {
+        const button = () => screen.getByTestId('overview-create-possibility');
+        await waitFor(() => expect(button()).toBeEnabled());
+        await fireEvent.press(button());
+      } else {
+        await fireEvent.changeText(
+          screen.getByTestId('rag-conversation-input'),
+          prompt,
+        );
+        await waitFor(() =>
+          expect(
+            screen.getByTestId('rag-conversation-send').props.disabled,
+          ).toBe(false),
+        );
+        await act(async () => {
+          screen.getByTestId('rag-conversation-send').props.onComposerPress();
+        });
+      }
+      if (failFinal) {
+        await waitFor(() => expect(model.finals()).toBeGreaterThan(0));
+        await waitFor(() =>
+          expect(
+            screen.getByTestId('overview-create-possibility'),
+          ).toBeEnabled(),
+        );
+        await checkOutcome();
+        expect(await feature.storage().listCompletionIdentities()).toHaveLength(
+          0,
+        );
+        await feature.reopen();
+        expect(await feature.storage().listCompletionIdentities()).toHaveLength(
+          0,
+        );
+        return;
+      }
       await waitFor(async () => {
         expect(await feature.storage().listCompletionIdentities()).toHaveLength(
           1,
         );
       });
-      expect(sent).toBe(1);
+      await checkOutcome();
       const assertPersisted = async () => {
         const [completion] = await feature.storage().listCompletionIdentities();
         if (!completion) throw new Error('Expected an exact saved result.');
         const saved = await feature.storage().read(completion.messageId);
         if (!saved) throw new Error('Expected the saved report.');
         const turns = await feature.storage().readToolTurns(saved.sessionId);
-        const event = turns
+        const events = turns
           .flatMap(turn => turn.toolEvents)
-          .find(item => item.toolName === 'local-personal-records');
+          .filter(item => item.toolName === 'local-personal-records');
+        if (rejected) {
+          expect(events).toHaveLength(0);
+          return;
+        }
+        expect(events).toHaveLength(1);
+        const [event] = events;
         expect(event).toMatchObject({ status: 'completed', order: 1 });
         expect(event?.sources).toHaveLength(2);
         const exact = event?.sources.find(
@@ -221,11 +230,6 @@ test.each([false, true])(
         expect(exact?.sourceId.length).toBe(long ? 356 : 40);
       };
       await assertPersisted();
-      expect(
-        screen.queryByText(
-          t('ragConversation.conversation.toolActivitySaveFailed'),
-        ),
-      ).toBeNull();
       await feature.reopen();
       await assertPersisted();
       expect(
@@ -234,6 +238,7 @@ test.each([false, true])(
         ).findByText(answer.observations),
       ).toBeVisible();
     } finally {
+      NativeModules.OrotProviderDiagnostics = prior;
       await feature.close();
       jest.restoreAllMocks();
     }

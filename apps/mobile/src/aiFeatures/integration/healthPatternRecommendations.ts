@@ -110,24 +110,23 @@ export function createPatternRecommendations(
         maxVisibleQuestions,
       );
       const shown = new Set(initial.map(plan => plan.id));
-      const eligible = new Map(
-        eligibleHealthPatternPlans(summary, result.value).map(plan => [
-          plan.id,
-          plan,
-        ]),
+      const proposals = new Map(result.value.map(plan => [plan.id, plan]));
+      const ranked = eligibleHealthPatternPlans(summary, result.value);
+      // Keep the initial local choices while ranking both sources alike.
+      // The provider neither controls list order nor removes a local question.
+      const extra = new Set(
+        ranked
+          .filter(plan => !shown.has(plan.id) && proposals.has(plan.id))
+          .slice(0, maxVisibleQuestions)
+          .map(plan => plan.id),
       );
-      // A model may add supported relationships, never erase the local menu.
-      const additions = result.value.flatMap(proposal => {
-        const canonical = eligible.get(proposal.id);
-        if (!canonical || shown.has(canonical.id)) return [];
-        shown.add(canonical.id);
-        return [
-          proposal.questionAst
-            ? Object.freeze({ ...canonical, questionAst: proposal.questionAst })
-            : canonical,
-        ];
+      return ranked.flatMap(plan => {
+        if (!shown.has(plan.id) && !extra.has(plan.id)) return [];
+        const questionAst = extra.has(plan.id)
+          ? proposals.get(plan.id)?.questionAst
+          : undefined;
+        return [questionAst ? Object.freeze({ ...plan, questionAst }) : plan];
       });
-      return [...initial, ...additions.slice(0, maxVisibleQuestions)];
     } catch {
       try {
         return await fallback();

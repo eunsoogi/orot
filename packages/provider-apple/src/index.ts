@@ -4,6 +4,8 @@ export {
   APPLE_PCC_PROVIDER_ID,
   AppleFoundationModelsProvider,
 } from './provider';
+/** Shared closed mapping of native Apple failure tags, also used by the image route. */
+export { nativeFailure as appleNativeFailure } from './helpers';
 export type {
   AppleAvailabilityStatus,
   AppleCancellationSignal,

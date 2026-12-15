@@ -3,6 +3,7 @@ import {
   healthObservationTimeIndex,
 } from './healthContextCoveringIndexes';
 import { ensurePeriodRemovalIndexes } from '../../storage/periodRemovalIndexes';
+import { ensureHealthQuantityDayTotals } from './quantityDaySchema';
 import type { SqlExecutor } from '@orot/storage';
 import { localQueryTimestampKeyExpression } from '@orot/storage';
 
@@ -80,6 +81,9 @@ export async function ensureHealthContextGeneration(
     await executor.execute(`CREATE TRIGGER IF NOT EXISTS health_context_staleness_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN ${guard} BEGIN
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + ${event === 'DELETE' ? 0 : 1} WHERE singleton = 1; END`);
   }
+  // Stored daily quantity totals live in the same protected database and are
+  // removed together with any observation or staleness change around them.
+  await ensureHealthQuantityDayTotals(executor);
 }
 
 export async function readHealthContextGeneration(executor: SqlExecutor) {

@@ -6,12 +6,35 @@ import {
   MEDICATION_DEFINITION_LIMIT,
 } from './syncTypes';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
+import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 
 export type { MedicationSyncOptions, MedicationSyncResult } from './syncTypes';
 
 /** Imports definitions and dose logs while preserving source uncertainty and replay safety. */
 export async function syncHealthKitMedications(
   options: MedicationSyncOptions,
+): Promise<MedicationSyncResult> {
+  const notify = options.onAutomaticUpsertsCommitted;
+  if (!notify) return importMedications(options, () => {});
+  let committed = false;
+  let cleared = false;
+  const unsubscribe = subscribeLocalDataClear(() => {
+    cleared = true;
+  });
+  try {
+    return await importMedications(options, pending => {
+      committed = pending;
+    });
+  } finally {
+    unsubscribe();
+    // An earlier dose page may have committed even if a later page failed.
+    if (committed && !cleared) notify();
+  }
+}
+
+async function importMedications(
+  options: MedicationSyncOptions,
+  markCommitted: (pending: boolean) => void,
 ): Promise<MedicationSyncResult> {
   if (options.rememberForAutoSync) {
     await rememberHealthKitAutoSyncRequest(
@@ -47,6 +70,7 @@ export async function syncHealthKitMedications(
     options.refreshDoseHistory,
     retainedConcepts,
     options.measureCommit,
+    markCommitted,
   );
   // A legacy checkpoint's only durable concept source may be these definitions.
   // Do not remove them before dose scope is committed; failed/partial reads
@@ -57,6 +81,7 @@ export async function syncHealthKitMedications(
     options.now,
     doseEvents.status === 'completed',
     options.measureCommit,
+    markCommitted,
   );
   return { definitions, doseEvents };
 }

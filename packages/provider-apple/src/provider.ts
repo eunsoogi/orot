@@ -19,7 +19,8 @@ import {
   abortError,
   isAbortError,
   nativeFailure,
-  unavailableFailure,
+  appleAvailabilityFailure,
+  analysisArguments,
   validateRequest,
 } from './helpers';
 import {
@@ -56,14 +57,12 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     // Model identities never share persisted selection or native tool continuations.
     this.id = route === 'on-device' ? APPLE_PROVIDER_ID : APPLE_PCC_PROVIDER_ID;
     this.displayName =
-      route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence · PCC';
+      route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence (PCC)';
     this.toolLifetime = new AppleToolLifetime((id) => native.cancel(id));
   }
-
   getAvailability(): Promise<AppleModelAvailability> {
     return this.native.getAvailability();
   }
-
   async generate(
     request: LanguageModelRequest,
     options: AppleGenerationOptions = {},
@@ -77,11 +76,9 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     } catch (error) {
       return providerFailure(nativeFailure(error));
     }
-    if (availability.status !== 'available') {
-      return providerFailure(unavailableFailure(availability.status));
-    }
+    const failure = appleAvailabilityFailure(availability, options.analysisContextWindow);
+    if (failure) return providerFailure(failure);
     if (options.signal?.aborted) throw abortError();
-
     const requestId = this.nextRequestId();
     return this.generateCancellable(request, requestId, options);
   }
@@ -104,12 +101,12 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       yield providerFailure(nativeFailure(error));
       return;
     }
-    if (availability.status !== 'available') {
-      yield providerFailure(unavailableFailure(availability.status));
+    const failure = appleAvailabilityFailure(availability, options.analysisContextWindow);
+    if (failure) {
+      yield providerFailure(failure);
       return;
     }
     if (options.signal?.aborted) throw abortError();
-
     const requestId = this.nextRequestId();
     let text = '';
     let completed = false;
@@ -126,7 +123,9 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       finishTools = this.toolLifetime.begin(request, options.signal);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        return beganAppleNativeStream(this.native.stream(request, requestId));
+        return beganAppleNativeStream(
+          this.native.stream(request, requestId, ...analysisArguments(options)),
+        );
       });
       if (!started) {
         yield refusedAppleHandoff();
@@ -204,7 +203,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       const began = await runAppleNativeHandoff(options, () => {
         if (signal?.aborted) throw abortError();
         signal?.addEventListener('abort', cancelListener!);
-        return this.native.generate(request, requestId);
+        return this.native.generate(request, requestId, ...analysisArguments(options));
       });
       if (!began && signal?.aborted) throw abortError();
       if (!began) return refusedAppleHandoff();

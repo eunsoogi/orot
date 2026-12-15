@@ -14,9 +14,10 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         let owner = request["dailyOwner"] as? String
         let epoch = request["dailyProtection"] as? String
         let local = request["modelRoute"] == nil
+        let bound = request["dailyOwner"] != nil || request["dailyProtection"] != nil
         let admitted = {
-            if owner == nil {
-                return epoch == nil
+            if !bound {
+                return true
             }
             return owner?.isEmpty == false && local &&
                 epoch?.isEmpty == false && epoch == protectionEpoch()

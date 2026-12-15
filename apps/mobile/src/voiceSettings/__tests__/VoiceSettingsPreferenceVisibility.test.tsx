@@ -88,7 +88,7 @@ test('saved Live shows the saved catalog preference, with the adjacent option co
   const button = view.getByRole('button', { name: '목소리 언어' });
   expect(language).toBeTruthy();
   expect(view.getByText('한국어')).toBeTruthy();
-  expect(view.getByText('노을 · 한국어')).toBeTruthy();
+  expect(view.getByText('노을 (한국어)')).toBeTruthy();
   const pane = view.getByTestId('openai-voice-preferences');
   const shellInset =
     StyleSheet.flatten(pane.parent?.props.style).paddingHorizontal ?? 0;

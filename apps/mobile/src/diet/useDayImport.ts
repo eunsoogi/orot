@@ -1,49 +1,40 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import {
-  persistDayExclusions,
-  stageDay,
-  type ExcludedDayPhoto,
-} from './dayPhotoLibrary';
+import { stageDay } from './dayPhotoLibrary';
 import type { DayPhoto } from './mealPhotoNative';
 import type { DietRepository } from './dietRepository';
 import type { DietRouteActions } from './dietRouteActions';
-import type { DietSession } from './dietSession';
+import type { DietReview, DietSession } from './dietSession';
+import type { useDayLifecycle } from './useDayLifecycle';
 
 export type FailedDayPhoto = {
   readonly photo: DayPhoto;
   readonly number: number;
 };
 
-type Stage = Omit<Awaited<ReturnType<typeof stageDay>>, 'failed'> & {
+type Stage = Pick<
+  Awaited<ReturnType<typeof stageDay>>,
+  'drafts' | 'ids' | 'registered'
+> & {
   failed: FailedDayPhoto[];
-  excluded: readonly ExcludedDayPhoto[];
 };
 
-// Keep successful originals owned by the panel until the review route accepts them.
+// Keep successful originals owned by the panel until Registration accepts them.
 export function useDayImport(input: {
   day: string;
   repository: DietRepository;
   actions: DietRouteActions;
   session: DietSession;
-  controller: RefObject<AbortController>;
-  locked: RefObject<boolean>;
-  registered: number;
+  withJob: ReturnType<typeof useDayLifecycle>['withJob'];
   active: () => boolean;
   close: () => void;
   saving: () => void;
   finished: (error: boolean) => void;
 }) {
-  const { repository, actions, session, controller, locked, active } = input;
+  const { repository, actions, session, withJob, active } = input;
   const pending = useRef<Stage | null>(null);
   const [failed, setFailed] = useState<FailedDayPhoto[]>([]);
-  /** Drops any staged originals owned by this hook when the sheet closes or backgrounds. */
+  /** Drops any staged originals still owned by this hook when closing or backgrounding. */
   const discard = useCallback(() => {
     const stage = pending.current;
     pending.current = null;
@@ -53,41 +44,58 @@ export function useDayImport(input: {
   }, [repository]);
   useEffect(() => discard, [discard]);
 
-  async function proceed() {
+  async function proceed(signal: AbortSignal) {
     const stage = pending.current;
-    if (!stage || !active() || controller.current.signal.aborted) return;
-    if (stage.drafts.length) {
-      session.update({
-        review: {
-          drafts: stage.drafts,
-          registered: input.registered + stage.registered,
-          failures: stage.failed.map(() => 'failed' as const),
-        },
-      });
-      if (!actions.push('diet-review')) {
-        session.update({ review: null, homeNotice: t('diet.day.selectAgain') });
-        await repository.discardPhotos(stage.ids);
-      } else {
-        await persistDayExclusions(stage.excluded);
-      }
-    } else {
-      await persistDayExclusions(stage.excluded);
+    if (!stage || !active() || signal.aborted) return;
+    // Navigation can synchronously retire this route. Once push accepts the
+    // draft, the review route owns its files; panel cleanup cannot discard them.
+    pending.current = null;
+    setFailed([]);
+    if (!stage.drafts.length) {
       session.update({
         homeNotice: stage.registered
           ? t('diet.review.registered', { count: stage.registered })
-          : t('diet.day.excluded'),
+          : t('diet.day.saveError'),
       });
+      input.close();
+      return;
     }
-    pending.current = null;
     input.close();
+    const review: DietReview = {
+      drafts: stage.drafts,
+      registered: stage.registered,
+      failures: stage.failed.map(() => 'failed' as const),
+    };
+    let accepted = false;
+    try {
+      session.update({ review });
+      if (active() && !signal.aborted)
+        accepted = Boolean(actions.push('diet-review'));
+    } finally {
+      if (!accepted) {
+        if (session.getState().review === review)
+          session.update({
+            review: null,
+            ...(active() && !signal.aborted
+              ? { homeNotice: t('diet.day.selectAgain') }
+              : {}),
+          });
+        await repository.discardPhotos(stage.ids);
+      }
+    }
   }
 
-  async function prepare(photos: DayPhoto[], chosen: Set<string>) {
-    if (locked.current || !active()) return;
-    locked.current = true;
+  // The first call shares the classifier's current job. Retry actions acquire
+  // their own lease through withJob and retain only the same failed originals.
+  async function prepare(
+    photos: DayPhoto[],
+    signal: AbortSignal,
+    registered = 0,
+  ) {
+    if (signal.aborted || !active() || !photos.length) return;
     input.saving();
-    const { signal } = controller.current;
     const old = pending.current;
+    const chosen = new Set(photos.map(photo => photo.assetLocalId));
     try {
       const next = await stageDay(
         input.day,
@@ -97,13 +105,12 @@ export function useDayImport(input: {
         signal,
         old?.drafts.flatMap(d => d.photos),
       );
-      if (signal.aborted || !active()) {
+      if (signal.aborted || !active() || pending.current !== old) {
         await repository.discardPhotos(next.ids);
         return;
       }
       const stillFailed = new Set(next.failed.map(p => p.assetLocalId));
-      // Preserve initial failure numbers and ordering across partial retries.
-      const remaining: FailedDayPhoto[] = old
+      const remaining = old
         ? old.failed.filter(
             entry =>
               !chosen.has(entry.photo.assetLocalId) ||
@@ -111,30 +118,40 @@ export function useDayImport(input: {
           )
         : next.failed.map((photo, index) => ({ photo, number: index + 1 }));
       pending.current = {
-        ...next,
+        drafts: next.drafts,
         failed: remaining,
-        excluded: old ? old.excluded : next.excluded,
         ids: [...(old?.ids ?? []), ...next.ids],
-        registered: (old?.registered ?? 0) + next.registered,
+        registered: (old?.registered ?? registered) + next.registered,
       };
       setFailed(remaining);
       if (remaining.length) input.finished(false);
-      else await proceed();
+      else await proceed(signal);
     } catch {
-      if (!signal.aborted) input.finished(true);
-    } finally {
-      locked.current = false;
+      if (!signal.aborted && active()) input.finished(true);
     }
   }
+
   return {
     failed,
     ready: pending.current?.ids.length ?? 0,
     prepare,
     discard,
     retry: (items: DayPhoto[]) =>
-      prepare(items, new Set(items.map(p => p.assetLocalId))),
-    proceed: () => {
-      if (!locked.current) return proceed();
-    },
+      withJob(
+        job => {
+          const ids = new Set(items.map(photo => photo.assetLocalId));
+          const photos =
+            pending.current?.failed
+              .map(entry => entry.photo)
+              .filter(photo => ids.has(photo.assetLocalId)) ?? [];
+          return prepare(photos, job.signal);
+        },
+        () => input.finished(true),
+      ),
+    proceed: () =>
+      withJob(
+        job => proceed(job.signal),
+        () => input.finished(true),
+      ),
   };
 }

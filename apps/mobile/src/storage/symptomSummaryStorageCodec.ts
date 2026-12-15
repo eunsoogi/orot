@@ -1,14 +1,15 @@
-import { isRecordKind } from '@orot/storage';
 import type { JsonValue } from '@orot/model-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
 import { validateDiseaseHypothesisResult } from '../diseaseHypotheses/resultValidation';
 import { MAX_SYMPTOM_SUMMARY_SECTIONS } from '../diseaseHypotheses/types';
-import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
-
-function object(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+import {
+  isGeneratedArtifactSourceKind,
+  isSupportedArtifactRecordKind,
+  isValidGeneratedArtifactSource,
+  isValidHealthContextPeriodSource,
+} from './artifactSourceValidation';
+import { artifactInputObject as object } from './conversationArtifactInput';
 function reference(value: unknown): value is EvidenceReference {
   return (
     object(value) &&
@@ -53,51 +54,26 @@ export function decodeSavedSymptomSummary(
       return null;
     const factualSummary = value.analysis.presentation === 'symptom_summary';
     for (const source of value.sources) {
-      if (
-        object(source) &&
-        (source.kind === 'generated_summary' ||
-          source.kind === 'generated_conversation' ||
-          source.kind === 'generated_research')
-      ) {
+      if (object(source) && isGeneratedArtifactSourceKind(source.kind)) {
         const ref = source.reference;
-        const expectedTypes =
-          source.kind === 'generated_summary'
-            ? ['symptom_summary', 'disease_possibilities', 'daily_report']
-            : source.kind === 'generated_conversation'
-              ? ['conversation_turn']
-              : ['research_publication', 'research_web_explanation'];
         if (
           !reference(ref) ||
-          ref.sourceKind !== 'generated_artifact' ||
-          typeof source.id !== 'string' ||
-          !source.id ||
-          typeof source.revision !== 'string' ||
-          !source.revision ||
-          ref.sourceId !== source.id ||
-          ref.evidenceId !== source.id ||
-          ref.sourceRevision !== source.revision ||
-          ref.evidenceRevision !== source.revision ||
-          !object(ref.locator) ||
-          ref.locator.kind !== 'generated_artifact' ||
-          !expectedTypes.includes(String(ref.locator.type))
+          !isValidGeneratedArtifactSource(
+            source,
+            ref as unknown as Record<string, unknown>,
+          )
         )
           return null;
         continue;
       }
       if (object(source) && source.kind === 'health_context_period') {
-        const scope = parseHealthContextScope(source.scope);
+        const ref = source.reference;
         if (
-          !scope ||
-          !reference(source.reference) ||
-          source.reference.sourceKind !== 'personal_record' ||
-          JSON.stringify(parseHealthContextScope(source.reference.locator)) !==
-            JSON.stringify(scope) ||
-          typeof source.revision !== 'string' ||
-          !source.revision ||
-          source.reference.sourceRevision !== source.revision ||
-          source.reference.evidenceRevision !== source.revision ||
-          !Number.isSafeInteger(source.deletionGeneration) ||
-          Number(source.deletionGeneration) < 0
+          !reference(ref) ||
+          !isValidHealthContextPeriodSource(
+            source,
+            ref as unknown as Record<string, unknown>,
+          )
         )
           return null;
         continue;
@@ -111,12 +87,7 @@ export function decodeSavedSymptomSummary(
         source.records.some(
           record =>
             !object(record) ||
-            typeof record.kind !== 'string' ||
-            !(
-              isRecordKind(record.kind) ||
-              record.kind === 'reviewed_memory' ||
-              record.kind === 'manual_history'
-            ) ||
+            !isSupportedArtifactRecordKind(record.kind) ||
             typeof record.id !== 'string' ||
             typeof record.revision !== 'string',
         )

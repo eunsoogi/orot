@@ -40,9 +40,15 @@ test('a validated saved Health Summary opens through Records with shared section
       expect(
         detail.getByRole('header', { name: '건강 기록 요약' }),
       ).toBeVisible();
+      // Same contract as GeneratedRecordsRoutesUITestConditions.assertHealthSummaryText:
+      // the title belongs to the material detail, the section heading and body to the report
+      // content, and the body keeps its section text without paragraph identifiers.
       const content = within(
         await detail.findByTestId('generated-report-detail'),
       );
+      expect(
+        content.queryByRole('header', { name: '건강 기록 요약' }),
+      ).toBeNull();
       expect(content.getByRole('header', { name: '심박 기록' })).toBeVisible();
       expect(
         content.getByText('심박수 128 count/min 기록이 있어요.', {

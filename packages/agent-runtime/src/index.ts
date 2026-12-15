@@ -102,6 +102,7 @@ export type {
 } from './multiAgent/toolEvents';
 export {
   createConversationToolEventBuffer,
+  inspectConversationToolEvent,
   projectConversationToolEvent,
   mergeConversationToolEvents,
 } from './multiAgent/toolEvents';
@@ -182,6 +183,21 @@ export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
 export { isExecutionConsentCurrent } from './multiAgent/consentCurrentness';
 export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
 
+export {
+  ANALYSIS_CONTEXT_TOKENS,
+  ANALYSIS_RESPONSE_RESERVE,
+  AnalysisContextBudgetError,
+  fitsAnalysisContext,
+} from './multiAgent/analysisContextBudget';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
+export {
+  ImageInputChatModel,
+  imageAnalysisMessage,
+  type ImageInputFence,
+} from './imageInput/imageInputChatModel';
+export {
+  runImageAnalysisWorkflow,
+  type ImageAnalysisWorkflowSteps,
+} from './imageInput/imageAnalysisWorkflow';

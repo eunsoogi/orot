@@ -19,7 +19,7 @@ import type { ConversationSessions } from './conversationSessionTypes';
 // Ordinary Conversation opts in with its own protected source owner.
 export const AttachmentChooserEnabled = createContext(false);
 
-type ReferenceSource = 'recordings' | 'materials';
+type ReferenceSource = 'files' | 'recordings' | 'materials';
 type Choice = {
   editor: ComposerInputInstance | null;
 };
@@ -40,6 +40,8 @@ export function ConversationAttachmentChooser({
   pick: () => Promise<void>;
 }) {
   const references = useContext(ConversationReferenceActions);
+  const referencesRef = useRef(references);
+  referencesRef.current = references;
   const input = useRef<ComposerInputInstance>(null);
   const owner = store.directPhotoDrafts;
   const active = useRef<{
@@ -98,17 +100,25 @@ export function ConversationAttachmentChooser({
     if (!outcome || outcome === 'handled') return;
     active.current.outcome = 'handled';
     setSheet(null);
+    let openedReference = false;
     try {
       if (current() && photoAvailable && outcome === 'photos') await pick();
-      if (current() && (outcome === 'recordings' || outcome === 'materials'))
-        references?.[outcome]();
+      // Resolve after dismissal. A retired source should restore focus, but
+      // a newly presented picker must not compete with the editor keyboard.
+      const openReference =
+        outcome === 'cancel' || outcome === 'photos'
+          ? undefined
+          : referencesRef.current?.[outcome];
+      if (openReference && current()) {
+        openedReference = true;
+        openReference();
+      }
     } finally {
       if (active.current?.choice === sheet) {
         active.current = null;
         const editor = sheet.editor;
         if (
-          outcome !== 'recordings' &&
-          outcome !== 'materials' &&
+          !openedReference &&
           editor &&
           editor === input.current &&
           current() &&
@@ -141,6 +151,11 @@ export function ConversationAttachmentChooser({
             variant="list"
             title={t('ragConversation.attachment.photos')}
             disabled={!photoAvailable}
+            summary={
+              photoAvailable
+                ? undefined
+                : t('ragConversation.photo.pickerUnavailable')
+            }
             onPress={() => close('photos')}
           />
           {(['files', 'recordings', 'materials', 'health'] as const).map(
@@ -149,8 +164,7 @@ export function ConversationAttachmentChooser({
                 key={source}
                 variant="list"
                 title={t(`ragConversation.attachment.${source}`)}
-                {...(references &&
-                (source === 'recordings' || source === 'materials')
+                {...(source !== 'health' && references?.[source]
                   ? { onPress: () => close(source) }
                   : {
                       disabled: true,

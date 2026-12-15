@@ -9,7 +9,7 @@ export const dailyReportCoverageKo = {
     '시스템 캘린더 기록을 확인하지 못했어요.',
   'dailyReport.systemCalendar.scopedOut':
     '시스템 캘린더는 이번 보고서 범위에 포함하지 않았어요.',
-  'dailyReport.statisticCitation': '통계 출처 {number} · 근거 원본 {count}건',
+  'dailyReport.statisticCitation': '통계 출처 {number} 근거 원본 {count}건',
   'dailyReport.otherBackingSources': '그 외 근거 원본 {count}건',
   'dailyReport.coverage.recordedScope': '기록된 기간 기준',
   'dailyReport.coverage.count': '불러온 원본 기록 {count}건',

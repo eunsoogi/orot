@@ -86,6 +86,7 @@ export function useDietDay(
     repository: DietRepository;
     date: string;
     state: DietDayState;
+    revision: number;
     admission?: DietDayAdmission;
     presentation?: DietDayPresentation;
   }>();
@@ -116,6 +117,7 @@ export function useDietDay(
               repository: previous.repository,
               date: previous.date,
               state: refusedDay,
+              revision: previous.revision,
             }
           : previous,
       );
@@ -140,6 +142,7 @@ export function useDietDay(
         repository,
         date,
         state: { status: 'ready', day: received.day, date },
+        revision,
         admission: received,
       });
       return received.end;
@@ -165,6 +168,7 @@ export function useDietDay(
             repository,
             date,
             state: { status: 'ready', day, date },
+            revision,
             presentation: presentation?.bind(day),
           });
       })
@@ -172,7 +176,12 @@ export function useDietDay(
         source?.end();
         presentation?.end();
         if (current)
-          setSettled({ repository, date, state: { status: 'error' } });
+          setSettled({
+            repository,
+            date,
+            revision,
+            state: { status: 'error' },
+          });
       });
     return () => {
       current = false;
@@ -201,6 +210,8 @@ export function useDietDay(
   }, []);
   return {
     state,
+    settledRevision:
+      state.status === 'loading' ? undefined : matching?.revision,
     dayCurrent: admission?.current ?? defaultCurrent,
     retry,
     photoRecoverySettled: photosRecovered === repository,

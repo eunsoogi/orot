@@ -183,7 +183,7 @@ export const overviewKo = {
   'overview.comparisonPreviousPeriod': '이전 7일',
   'overview.comparisonRecentPeriod': '최근 7일',
   'overview.comparisonCoverage': '기록된 날: {count}일/{total}일',
-  'overview.comparisonRowCoverage': '· {count}일 기록',
+  'overview.comparisonRowCoverage': '{count}일 기록',
   'overview.partialToday': '오늘 진행 중',
   'overview.recentChanges': '최근 달라진 점',
   'overview.recentChangesOpenHint': '최근 변화의 비교 기간과 내용을 열어요.',

@@ -1,5 +1,6 @@
 import { parseRecord } from '@orot/storage';
 import type { HealthKitSampleSnapshot } from '../types';
+import { healthKitDeviceMetadata, nonEmpty } from '../syncRecordSupport';
 import {
   bloodPressureObservationId,
   bloodPressureSampleTypeIdentifiers,
@@ -87,7 +88,7 @@ function mapComponent(
   const productType = nonEmpty(sample.sourceProductType)
     ? sample.sourceProductType
     : correlation.sourceProductType;
-  const device = deviceMetadata(sample.device ?? correlation.device);
+  const device = healthKitDeviceMetadata(sample.device ?? correlation.device);
   const sourceRecordIds = [...new Set([correlation.id, sample.id])];
 
   return parseRecord('health_observation', {
@@ -118,29 +119,6 @@ function mapComponent(
         sample.sourceRepresentation ?? unavailableSourceRepresentation,
     },
   });
-}
-
-function deviceMetadata(
-  device: HealthKitSampleSnapshot['device'],
-): HealthKitSampleSnapshot['device'] | undefined {
-  if (!device) return undefined;
-  const result = {
-    ...(nonEmpty(device.manufacturer)
-      ? { manufacturer: device.manufacturer }
-      : {}),
-    ...(nonEmpty(device.model) ? { model: device.model } : {}),
-    ...(nonEmpty(device.hardwareVersion)
-      ? { hardwareVersion: device.hardwareVersion }
-      : {}),
-    ...(nonEmpty(device.softwareVersion)
-      ? { softwareVersion: device.softwareVersion }
-      : {}),
-  };
-  return Object.keys(result).length > 0 ? result : undefined;
-}
-
-function nonEmpty(value: string | undefined): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function requireNonEmpty(value: string, field: string): void {

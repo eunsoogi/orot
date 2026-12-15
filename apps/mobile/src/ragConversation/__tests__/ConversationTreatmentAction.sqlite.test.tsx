@@ -143,15 +143,15 @@ test('complete current input reaches the verified local producer without enterin
 
 test.each([
   [
-    'WHO · Hypertension',
+    'Hypertension (WHO)',
     'https://www.who.int/news-room/fact-sheets/detail/hypertension',
   ],
   [
-    'WHO · Guideline for the pharmacological treatment of hypertension in adults',
+    'Guideline for the pharmacological treatment of hypertension in adults (WHO)',
     'https://www.who.int/publications/i/item/9789240033986',
   ],
   [
-    'AHA · Home Blood Pressure Monitoring',
+    'Home Blood Pressure Monitoring (AHA)',
     'https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home',
   ],
 ])(

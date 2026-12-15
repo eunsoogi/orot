@@ -199,11 +199,14 @@ export function buildTaskMessages<TResult>(
   contract: TaskResponderContract<TResult>,
   input: TaskResponderInput,
   guided = false,
+  usesEmbeddedCitationIds = false,
 ): ReturnType<TaskResponderContract<TResult>['createMessages']> | undefined {
   const messages = contract.createMessages(input);
   for (const message of messages) {
     if (message.role !== 'system' && message.role !== 'user') return undefined;
   }
+  // The closed portable view already carries every opaque ID next to its fact.
+  if (usesEmbeddedCitationIds) return messages;
   return [
     ...messages,
     {

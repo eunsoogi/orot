@@ -47,8 +47,8 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
 
     private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, messageId: Int, body: String, expected: String, receipt: Bool) throws -> [String: Any] {
         let identifier = receipt ? "conversation-message-receipt" : "conversation-answer-timestamp"
-        let spoken = receipt ? "질문 제출 시각 \(expected) · 보냄 \(expected)" : expected
-        let visible = receipt ? "\(expected) · 보냄" : expected
+        let spoken = receipt ? "질문 제출 시각 \(expected) 보냄 \(expected)" : expected
+        let visible = receipt ? "\(expected) 보냄" : expected
         // The fixture ties this identifier to the source message independently of AX order or label.
         let matches = transcript.staticTexts.matching(identifier: "\(identifier)-\(messageId)")
         XCTAssertEqual(matches.count, 1, body)
@@ -66,7 +66,7 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
             RenderedTextUITestConditions.sample(element, in: app),
             equals: visible,
             accessibleText: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
-            ocrAlternative: receipt ? "\(expected) • 보냄" : nil,
+            ocrAlternative: nil,
             attachmentName: "saved-history-\(name)-timestamp",
             testCase: self,
         )

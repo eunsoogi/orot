@@ -83,7 +83,7 @@ export function GeneratedReportRows({
                       : undefined
                   }
                   title={copy[row.kind]}
-                  summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
+                  summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' ' + copy.unavailable : ''}`}
                   onPress={() => {
                     setOpenKey(undefined);
                     onOpen(row);

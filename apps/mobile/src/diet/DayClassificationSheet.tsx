@@ -1,5 +1,5 @@
-import { useState, type ComponentRef } from 'react';
-import { Linking, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { type ComponentRef } from 'react';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -8,40 +8,33 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { DayImportRetry } from './DayImportRetry';
-import { DayPhotoChoices } from './DayPhotoChoices';
 import type { useDayClassification } from './useDayClassification';
 
 type Props = {
   readonly day: string;
   readonly flow: ReturnType<typeof useDayClassification>;
-  readonly initialExpanded: boolean;
   readonly openModelSettings: () => void;
-  readonly openManual: () => void;
 };
 
 /**
- * Conditional sheet shown only when first-time external photo-classification consent
- * is required, when food candidates are ready for review, or when original downloads fail.
+ * Conditional sheet shown only when first-time photo-classification consent
+ * is required or when original downloads need a retry.
  */
 export function DayClassificationSheet({
   day,
   flow,
-  initialExpanded,
   openModelSettings,
-  openManual,
 }: Props) {
-  const { scan, phase, message, checked, results, target, count, total } = flow;
-  const [expanded, setExpanded] = useState(initialExpanded);
+  const { phase, target, total } = flow;
   const focusKey =
     phase === 'consent'
       ? 'consent'
       : flow.imports.failed.length
         ? 'retry'
-        : 'results';
+        : 'saving';
   const focus = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
-  const photos = scan?.fresh ?? [];
-  const entries = photos.filter(p => results?.has(p.assetLocalId));
   const saving = phase === 'saving';
+  const onDevice = target?.destination === 'on-device';
   const close = () => {
     if (phase === 'consent') flow.declineConsent();
     else flow.closeSheet();
@@ -52,13 +45,15 @@ export function DayClassificationSheet({
       <ScrollView style={styles.page} contentContainerStyle={styles.list}>
         <View accessible ref={focus} accessibilityRole="header">
           <Text>
-            {day} ·{' '}
-            {phase === 'consent' ? t('diet.day.title') : t('diet.day.results')}
+            {day}{' '}
+            {phase === 'consent'
+              ? t('diet.day.title')
+              : t('diet.day.downloadFailed')}
           </Text>
         </View>
         {target ? (
           <SelectedModelControl
-            local={false}
+            local={onDevice}
             name={t('diet.day.model', {
               recipient: target.recipient,
               model: target.modelName,
@@ -72,10 +67,19 @@ export function DayClassificationSheet({
         ) : null}
         {phase === 'consent' ? (
           <>
-            <Text>{t('diet.day.disclosure', { count: total })}</Text>
+            <Text>
+              {t(
+                onDevice
+                  ? 'diet.day.disclosureOnDevice'
+                  : 'diet.day.disclosure',
+                {
+                  count: total,
+                },
+              )}
+            </Text>
             <AppButton
               testID="diet-day-consent-accept"
-              title={t('diet.day.grant')}
+              title={t(onDevice ? 'diet.day.grantOnDevice' : 'diet.day.grant')}
               onPress={flow.acceptConsent}
             />
           </>
@@ -83,76 +87,7 @@ export function DayClassificationSheet({
           <Text>{t('diet.day.saving')}</Text>
         ) : flow.imports.failed.length ? (
           <DayImportRetry imports={flow.imports} />
-        ) : (
-          <>
-            {message ? <Text accessibilityRole="alert">{message}</Text> : null}
-            {scan?.access === 'limited' ? (
-              <>
-                <Text>
-                  {t('diet.day.limited', { count: scan.ids?.length ?? 0 })}
-                </Text>
-                <AppButton
-                  variant="secondary"
-                  title={t('diet.day.extend')}
-                  onPress={() => flow.run(false, true)}
-                />
-                <AppButton
-                  variant="secondary"
-                  title={t('diet.openSettings')}
-                  onPress={() => Linking.openSettings()}
-                />
-              </>
-            ) : null}
-            {scan?.more ? <Text>{t('diet.day.limit')}</Text> : null}
-            {scan?.failed ? <Text>{t('diet.day.missing')}</Text> : null}
-            {results ? (
-              <>
-                <Text accessibilityLiveRegion="polite">
-                  {t('diet.day.summary', {
-                    count,
-                    selected: checked.size,
-                    other: [...results.values()].filter(v => v === 'other')
-                      .length,
-                  })}
-                </Text>
-                <AppButton
-                  variant="secondary"
-                  title={
-                    expanded ? t('diet.day.candidates') : t('diet.day.all')
-                  }
-                  onPress={() => setExpanded(!expanded)}
-                />
-              </>
-            ) : null}
-            <DayPhotoChoices
-              entries={entries}
-              expanded={expanded}
-              flow={flow}
-            />
-            {results && entries.length ? (
-              <AppButton
-                title={
-                  checked.size
-                    ? t('diet.day.review', { count: checked.size })
-                    : t('diet.day.excludeAll')
-                }
-                onPress={flow.review}
-              />
-            ) : null}
-            {scan?.skipped ? (
-              <AppButton
-                variant="secondary"
-                title={t('diet.day.rescan')}
-                onPress={() => flow.run(true)}
-              />
-            ) : null}
-            <AppButton
-              variant="secondary"
-              title={t('diet.day.manual')}
-              onPress={openManual}
-            />
-          </>
-        )}
+        ) : null}
         <AppButton
           variant="cancel"
           disabled={saving}

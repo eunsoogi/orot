@@ -120,8 +120,21 @@ it.each(['row-change', 'db-owner', 'lock', 'selection'] as const)(
     expect((await repo.loadDay(date, range)).meals).toHaveLength(2);
     expect(native.native.discardPhotos).not.toHaveBeenCalled();
     expect(native.hidden.size).toBe(1);
-    await repo.undoDelete('kept');
-    expect(await repo.readMeal('kept')).not.toBeNull();
+    if (cause === 'db-owner') {
+      await expect(repo.undoDelete('kept')).rejects.toThrow(
+        'Undo database owner changed',
+      );
+      const kept = await db.database.execute(
+        'SELECT deleted_at FROM meal_entries WHERE id = ?',
+        ['kept'],
+      );
+      expect(kept.rows).toEqual([{ deleted_at: now }]);
+      expect(native.native.restorePhotoDeletion).not.toHaveBeenCalled();
+      expect(native.hidden.size).toBe(1);
+    } else {
+      await repo.undoDelete('kept');
+      expect(await repo.readMeal('kept')).not.toBeNull();
+    }
   },
 );
 

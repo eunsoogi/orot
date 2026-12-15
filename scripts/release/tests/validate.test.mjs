@@ -132,7 +132,7 @@ test('requires each required branch-protection job exactly once and completed su
     assert.equal(result.valid, false);
     assert.equal(result.publicationAllowed, false);
   }
-  assert.equal(REQUIRED_CI_JOBS.length, 16);
+  assert.equal(REQUIRED_CI_JOBS.length, 17);
 });
 
 test('a newer failed dispatch run supersedes an older successful push run', () => {

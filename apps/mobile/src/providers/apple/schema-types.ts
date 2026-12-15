@@ -36,6 +36,8 @@ export type AppleNativeSchema =
 
 export interface AppleNativeRequest {
   readonly modelRoute?: 'private-cloud-compute';
+  /** Host-supplied local admission bound, never included in model messages. */
+  readonly analysisContextWindow?: number;
   readonly profile?: 'recap-transformation';
   readonly instructions: string;
   /** Selected only by a real SDK session with registered native tools. */

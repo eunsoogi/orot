@@ -81,7 +81,7 @@ test('opens the original source from a saved AI result and returns to that resul
     />,
   );
   await screen.findByText('이전 생성 결과');
-  await fireEvent.press(screen.getByLabelText(/원문 근거 열기 · 건강 기록/));
+  await fireEvent.press(screen.getByLabelText(/원문 근거 열기 건강 기록/));
   await screen.findByText('직접 입력한 원본');
   await fireEvent.press(screen.getByTestId('ai-feature-source-previous'));
   await screen.findByText('이전 생성 결과');
@@ -142,6 +142,6 @@ test('shows a prior conversation as historical AI output and opens its original 
   expect(
     screen.getByText(/독립적으로 확인된 의료 사실이 아닙니다/),
   ).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText(/원문 근거 열기 · 건강 기록/));
+  await fireEvent.press(screen.getByLabelText(/원문 근거 열기 건강 기록/));
   await screen.findByText('직접 입력한 원본');
 });

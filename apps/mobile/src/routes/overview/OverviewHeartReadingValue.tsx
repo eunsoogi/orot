@@ -95,7 +95,7 @@ export function OverviewHeartReadingValue({
                       })
                     : t('overview.heartRowFailedLabel')
                   : empty
-                    ? `${title(metric)} · ${t('overview.metricEmpty')}`
+                    ? `${title(metric)} ${t('overview.metricEmpty')}`
                     : undefined
             }
             style={

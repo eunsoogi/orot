@@ -48,7 +48,7 @@ export const dailyReportAnalysisKo = {
   'dailyReport.assessment.uncompared':
     '오늘 {metrics} 기록에서 먼저 살펴볼 신호는 찾지 못했어요. 이 지표는 평소 기록과 비교하지 않아 오늘 측정값만 정리했어요.',
   'dailyReport.assessment.noComparableMeasurement':
-    '오늘 확인한 기록에는 체중·혈압·안정 시 심박처럼 평소와 비교할 수 있는 측정이 없어, 평소와 비슷한지 판단하기 어려워요.',
+    '오늘 확인한 기록에는 체중, 혈압, 안정 시 심박처럼 평소와 비교할 수 있는 측정이 없어, 평소와 비슷한지 판단하기 어려워요.',
   'dailyReport.assessment.gap':
     '{observation} 비교할 같은 출처의 최근 {concept} 기록이 부족해 평소와 비슷한지는 판단하지 않았어요.',
   'dailyReport.tomorrow.doseRecord':
@@ -83,7 +83,7 @@ export const dailyReportAnalysisKo = {
     '확인한 기록에는 {symptoms} 증상이 지속 중 상태로 남아 있어요.',
 
   'dailyReport.analysis.sampling':
-    '자료 종류별 용량 한도 안에서 최근 기록과 지표·출처별 표본을 골랐고, 매우 높은 혈압은 먼저 포함했어요. 빠진 기록이 있으며 하루 전체의 분포나 정상 여부를 뜻하지 않아요.',
+    '자료 종류별 용량 한도 안에서 최근 기록과 지표, 출처별 표본을 골랐고, 매우 높은 혈압은 먼저 포함했어요. 빠진 기록이 있으며 하루 전체의 분포나 정상 여부를 뜻하지 않아요.',
 
   'dailyReport.analysis.model': '기록을 종합한 AI 해석과 실천 안내',
   'dailyReport.analysis.modelActionEvidence':

@@ -49,6 +49,7 @@ export function createSecureOverviewReader(
     protectedChart = false,
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
+    retryInitialContention = false,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
@@ -101,6 +102,7 @@ export function createSecureOverviewReader(
       signal,
       publish,
       protectedChart,
+      retryInitialContention,
       onInitialProtectionDenied,
       reborrow,
     });
@@ -121,6 +123,7 @@ export function createSecureOverviewReader(
         true,
         onInitialProtectionDenied,
         reborrow,
+        mode === 'initial',
       );
   const readWorkoutChoice = (
     signal: AbortSignal,

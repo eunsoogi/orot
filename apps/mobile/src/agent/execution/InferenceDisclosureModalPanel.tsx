@@ -62,7 +62,7 @@ export default function InferenceDisclosureModalPanel({
     !!request?.payload.messages.every(
       message => previewMessage(message).complete,
     );
-  const { providerId, modelId, recipient } = summary ?? request!;
+  const { providerId, modelId } = summary ?? request!;
   const chatGPT = providerId.startsWith('chatgpt-plan:');
   const model = modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
   const copy = summary
@@ -128,7 +128,7 @@ export default function InferenceDisclosureModalPanel({
               >
                 {chatGPT && !summary
                   ? t('medicalAppointments.inferenceDisclosure.account')
-                  : recipient}
+                  : copy.recipient}
               </Text>
               {!summary && !chatGPT && !copy.publicSearch ? (
                 <Text style={styles.label}>{providerId}</Text>

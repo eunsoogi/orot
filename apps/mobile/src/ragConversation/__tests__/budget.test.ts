@@ -35,14 +35,19 @@ test('shipping workflows use unbounded execution while retaining a retrieval pag
     ...RAG_CONVERSATION_BUDGET,
     maxAccumulatedEvidenceItems: null,
   });
-  // All interactive feature workflows use the same explicit execution policy.
+  // Analysis uses the same call policy but reserves output within the model window.
   for (const consentPurpose of [
     'symptom_summary',
     'disease_hypotheses',
   ] as const) {
     expect(
       executionOptions({ ...input, consentPurpose }).execution.budget,
-    ).toEqual(EVIDENCE_WORKFLOW_BUDGET);
+    ).toEqual({
+      ...EVIDENCE_WORKFLOW_BUDGET,
+      contextProfile: 'analysis_8k',
+      contextWindowTokens: 4096,
+      maxOutputTokens: 1024,
+    });
   }
   expect(RAG_CONVERSATION_BUDGET).toEqual({
     ...DEFAULT_MULTI_AGENT_BUDGET,

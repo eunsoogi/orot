@@ -1,13 +1,7 @@
 {
+  "extends": "../../tsconfig.package.base.json",
   "compilerOptions": {
-    "allowImportingTsExtensions": false,
-    "forceConsistentCasingInFileNames": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022"
+    "tsBuildInfoFile": "../../.cache/tsbuildinfo/eval.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "__tests__"]

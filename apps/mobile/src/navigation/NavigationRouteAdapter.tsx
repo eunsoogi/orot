@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  createNativeRemovalView,
+  NativeRemovalViewContext,
+} from './navigationNativeRemovalView';
 import { NavigationViewport } from './NavigationViewport';
 import { NavigationActionBar } from './NavigationActionBar';
 import type {
@@ -66,6 +70,15 @@ export function NavigationRouteAdapter<Name extends string>({
   rootTabs,
   onNativeRouteRemovalComplete,
 }: NavigationRouteAdapterProps<Name>) {
+  const removalView = useMemo(createNativeRemovalView, [controller]);
+  useEffect(() => () => removalView.clear(), [removalView]);
+  const completeRemoval = useCallback(
+    (routeKey: string) => {
+      removalView.complete(routeKey);
+      onNativeRouteRemovalComplete?.(routeKey);
+    },
+    [removalView, onNativeRouteRemovalComplete],
+  );
   const snapshot = useNavigationSnapshot(controller);
   const reduceMotion = useNavigationReduceMotion();
   const primary = useNavigationPrimaryActionHost(snapshot.currentRoute.key);
@@ -203,15 +216,17 @@ export function NavigationRouteAdapter<Name extends string>({
               style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
               testID="navigation-keyboard-avoiding-root"
             >
-              <NativeRouteStack
-                controller={controller}
-                canNativeGoBack={canNativeGoBack}
-                isTransitioning={snapshot.isTransitioning}
-                reduceMotion={reduceMotion}
-                renderRoute={renderRoute}
-                routes={snapshot.routes}
-                onNativeRouteRemovalComplete={onNativeRouteRemovalComplete}
-              />
+              <NativeRemovalViewContext.Provider value={removalView}>
+                <NativeRouteStack
+                  controller={controller}
+                  canNativeGoBack={canNativeGoBack}
+                  isTransitioning={snapshot.isTransitioning}
+                  reduceMotion={reduceMotion}
+                  renderRoute={renderRoute}
+                  routes={snapshot.routes}
+                  onNativeRouteRemovalComplete={completeRemoval}
+                />
+              </NativeRemovalViewContext.Provider>
             </View>
           </DockedKeyboardContext.Provider>
         </NavigationGeometryProvider>

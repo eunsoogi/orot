@@ -1,8 +1,8 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Retain per presentation, after the owning sheet dismisses. No production
-/// caller until a recipient supports documents and explicit file consent.
+/// Retain per presentation after the owning sheet dismisses. Selection stages
+/// a local receipt only. Recipient support and consent are checked on send.
 @MainActor
 final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     enum Outcome {
@@ -48,7 +48,12 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard controller === self.controller, !reading, completion != nil, draft.isPending(id) else { return }
+        guard controller === self.controller, !reading, completion != nil else { return }
+        // Settle with cancellation if the owning draft was invalidated or cancelled before selection arrived.
+        guard draft.isPending(id) else {
+            cancel()
+            return
+        }
         guard urls.count == 1, let url = urls.first,
               let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
         else {

@@ -21,7 +21,7 @@ describe('medical appointment localization', () => {
   });
 
   it('shortens only fully classified coverage and retains partial counts', () => {
-    expect(medicalAppointmentCopy.coverage(3, 3)).toBe('일정 3건 · 분류 완료');
+    expect(medicalAppointmentCopy.coverage(3, 3)).toBe('일정 3건 분류 완료');
     expect(medicalAppointmentCopy.coverage(3, 2)).toBe(
       '불러온 일정 3건 중 2건을 분류했습니다.',
     );

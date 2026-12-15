@@ -98,7 +98,7 @@ test('an unchanged scheduled import and a manually cancelled occurrence get dist
       .accessibilityLabel as string;
     expect(notice).toContain('기존 상태를 유지한 일정 1건이 있어요.');
     expect(notice).not.toContain('취소하거나 완료한 일정 2건');
-    expect(notice).toContain('기존 분류 2건 재사용 · 새로 분류 0건');
+    expect(notice).toContain('기존 분류 2건 재사용 새로 분류 0건');
     expect(generate).toHaveBeenCalledTimes(1);
     expect(reconcile).not.toHaveBeenCalled();
     expect(await appointments.list()).toEqual(before);

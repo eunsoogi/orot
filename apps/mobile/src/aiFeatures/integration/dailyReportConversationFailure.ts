@@ -8,6 +8,8 @@ export function dailyReportConversationFailure(
   switch (code) {
     case 'cancelled':
       return { status: 'failure', kind: 'cancelled' };
+    case 'budget_exceeded':
+      return { status: 'failure', kind: 'budget_exceeded' };
     case 'consent_required':
       return { status: 'failure', kind: 'consent_required' };
     case 'source_unconfirmed_after_dispatch':

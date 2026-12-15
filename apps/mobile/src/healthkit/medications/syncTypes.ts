@@ -40,6 +40,8 @@ export interface MedicationSyncResult {
 
 export interface MedicationSyncOptions {
   readonly measureCommit?: MeasureHealthSyncOperation;
+  /** Only the automatic worker supplies this; explicit refresh already updates Health Records. */
+  readonly onAutomaticUpsertsCommitted?: () => void;
   readonly healthKit: MedicationHealthKitClient;
   readonly repository: MedicationRepository;
   readonly now: () => string;

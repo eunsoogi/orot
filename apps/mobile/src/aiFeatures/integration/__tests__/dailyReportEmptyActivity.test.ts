@@ -75,7 +75,8 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
         '권한·동기화·기록 범위에 따라 빠질 수 있어요.',
       );
       expect(wire).not.toContain('오늘 아직 활동하지 않았고');
-      expect(wire).toContain('do not inspect gaps in records');
+      expect(wire).toContain('Empty is not inactivity; unknown is not zero.');
+      expect(wire).toContain('Never merge sources or infer missing.');
       expect(
         result.report.coverage.some(
           item =>

@@ -80,10 +80,11 @@ test('a summary without a period reads a document-only history in either call or
       ),
       { endAt, timeZone: 'UTC', resolveWindow },
     );
+    let changedWindow: ReturnType<typeof bound.chosenWindow>;
     const documents = createMedicalDocumentSearchTool({
       data,
       registry,
-      period: () => bound.chosenWindow(),
+      period: () => changedWindow ?? bound.chosenWindow(),
     });
     // Documents first: nothing yet, with the instruction to set the period.
     const first = await documents.tool.search(request({ query: '공복혈당' }));
@@ -106,6 +107,29 @@ test('a summary without a period reads a document-only history in either call or
         null,
       ].sort(),
     );
+    const exact = second.items[0]!;
+    expect(documents.ownsPromptEvidence(exact)).toBe(true);
+    for (const altered of [
+      { ...exact, evidenceId: 'outside-this-admission' },
+      { ...exact, sourceRevision: 'retired-source-revision' },
+      { ...exact, evidenceRevision: 'retired-evidence-revision' },
+      { ...exact, locator: { replaced: true } },
+      { ...exact, content: exact.content + ' ' },
+    ])
+      expect(documents.ownsPromptEvidence(altered)).toBe(false);
+    const otherRun = createMedicalDocumentSearchTool({
+      data,
+      registry,
+      period: () => bound.chosenWindow(),
+    });
+    expect(otherRun.ownsPromptEvidence(exact)).toBe(false);
+    changedWindow = {
+      ...bound.chosenWindow()!,
+      fromInclusive: '2035-03-01T00:00:00.000Z',
+    };
+    expect(documents.ownsPromptEvidence(exact)).toBe(false);
+    changedWindow = undefined;
+    expect(documents.ownsPromptEvidence(exact)).toBe(true);
     // Citing only these documents is accepted with the chosen period.
     expect(
       documentOnlySummaryWindow(documents, second.items, bound.chosenWindow()),

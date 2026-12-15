@@ -34,7 +34,7 @@ test('shows submission time without a false receipt, and uses observed receipt t
     />,
   );
   expect(
-    screen.getByText(`${localTime('00')} · 보냄 ${localTime('01')}`),
+    screen.getByText(`${localTime('00')} 보냄 ${localTime('01')}`),
   ).toBeTruthy();
   await screen.rerender(
     <ConversationSteeringMessages
@@ -44,7 +44,7 @@ test('shows submission time without a false receipt, and uses observed receipt t
     />,
   );
   expect(
-    screen.getByText(`${localTime('00')} · 읽음 ${localTime('03')}`),
+    screen.getByText(`${localTime('00')} 읽음 ${localTime('03')}`),
   ).toBeTruthy();
   expect(screen.getByText(/읽음/).props.accessibilityHint).toContain(
     '이해했다는 보장은 아니에요',

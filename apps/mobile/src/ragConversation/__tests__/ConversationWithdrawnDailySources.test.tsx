@@ -87,9 +87,9 @@ test('archived sources sharing a name are told apart by saved date, then positio
     { ordinal: 5, kind: 'personal_record' as const, title: '같은 이름' },
   ];
   expect(archivedCaptions(citations)).toEqual([
-    '건강 기록 · 2035-01-01 1',
-    '건강 기록 · 2035-01-01 2',
-    '건강 기록 · 2035-01-02',
+    '건강 기록 2035-01-01 1',
+    '건강 기록 2035-01-01 2',
+    '건강 기록 2035-01-02',
     expect.not.stringMatching(/ \d+$/u),
     '같은 이름 5',
     '같은 이름 6',
@@ -108,8 +108,8 @@ test('a generated name never repeats a saved title', () => {
     [
       { ...visit('진료 안내', 0), date: '2035-01-01' },
       { ...visit('진료 안내', 1), date: '2035-01-01' },
-      visit('진료 안내 · 2035-01-01', 2),
-      visit('진료 안내 · 2035-01-01 1', 3),
+      visit('진료 안내 2035-01-01', 2),
+      visit('진료 안내 2035-01-01 1', 3),
     ],
   ]) {
     const names = archivedCaptions(citations);

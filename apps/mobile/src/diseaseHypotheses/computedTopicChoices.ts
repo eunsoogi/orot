@@ -19,7 +19,10 @@ const stageLabels: Readonly<Record<string, string>> = {
 
 /** Medication identity/use and recorded dose events remain distinct, even when
  * the model emphasizes dose history. Absent events never become missed doses. */
-function medicationChoices(source: ComputedFact): StatisticChoice[] {
+function medicationChoices(
+  source: ComputedFact,
+  separator: string,
+): StatisticChoice[] {
   if (!Array.isArray(source.medications)) return [];
   return source.medications.flatMap((medication, index) => {
     if (
@@ -49,7 +52,7 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
         : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(separator);
     const instruction =
       typeof medication.dosageInstruction === 'string'
         ? t('computedTopic.instruction', {
@@ -74,8 +77,8 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
           ? { displayGroup: { label: status, member: medication.name } }
           : {}),
         texts: {
-          status: `${medication.name}: ${status}${counts ? ` · ${counts}` : ''}${instruction}.`,
-          dose_history: `${medication.name}: ${counts || t('computedTopic.noDoseRecords')} · ${status}${instruction}.`,
+          status: `${medication.name}: ${status}${counts ? `${separator}${counts}` : ''}${instruction}.`,
+          dose_history: `${medication.name}: ${counts || t('computedTopic.noDoseRecords')}${separator}${status}${instruction}.`,
         },
       },
     ];
@@ -140,7 +143,7 @@ function sleepChoices(source: ComputedFact): StatisticChoice[] {
           ? {
               mean_and_stages: t('computedTopic.meanStages', {
                 mean,
-                stages: stages.join(' · '),
+                stages: stages.join(', '),
               }),
             }
           : {}),
@@ -209,10 +212,13 @@ export function renderComputedSymptomSummary(
   return [...displayed, notice].join('\n');
 }
 
-export function computedTopicChoices(source: ComputedFact): StatisticChoice[] {
+export function computedTopicChoices(
+  source: ComputedFact,
+  medicationSeparator = ', ',
+): StatisticChoice[] {
   switch (source.topic) {
     case 'medications':
-      return medicationChoices(source);
+      return medicationChoices(source, medicationSeparator);
     case 'measurements':
     case 'activity':
       return computedQuantityChoices(source);

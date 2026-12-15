@@ -68,7 +68,7 @@ describe('Calendar event date display', () => {
           false,
         ),
       ),
-    ).toBe('2027년 6월 2일 09:00–10:00 · Asia/Seoul');
+    ).toBe('2027년 6월 2일 09:00–10:00 Asia/Seoul');
   });
 
   it('keeps an all-day event on its calendar date', () => {
@@ -80,7 +80,7 @@ describe('Calendar event date display', () => {
           true,
         ),
       ),
-    ).toBe('2027년 6월 2일 · 하루 종일');
+    ).toBe('2027년 6월 2일 하루 종일');
   });
 
   it('keeps floating all-day events on their calendar date after a device timezone change', () => {
@@ -95,7 +95,7 @@ describe('Calendar event date display', () => {
             '2035-06-03T00:00:00.000',
           ),
         ),
-      ).toBe('2035년 6월 2일 · 하루 종일');
+      ).toBe('2035년 6월 2일 하루 종일');
     });
   });
 
@@ -111,7 +111,7 @@ describe('Calendar event date display', () => {
             '2027-06-02T10:00:00.000',
           ),
         ),
-      ).toBe('2027년 6월 2일 09:00–10:00 · 현지 시간');
+      ).toBe('2027년 6월 2일 09:00–10:00 현지 시간');
     });
   });
 });
@@ -140,6 +140,6 @@ test('compact display preserves an all-day floating local date across a device z
           '2035-06-03T00:00:00.000',
         ),
       ),
-    ).toBe('6월 2일 · 하루 종일');
+    ).toBe('6월 2일 하루 종일');
   });
 });

@@ -61,8 +61,8 @@ test('period evidence displays explicit dates and measured facts without an AI-w
   });
   expect(sections.map(section => section.title)).toEqual([
     '집계 기간',
-    '심박수 · 측정 출처 1',
-    '체중 · 측정 출처 2',
+    '심박수 측정 출처 1',
+    '체중 측정 출처 2',
   ]);
   expect(JSON.stringify(sections)).toContain('70.5 kg');
   expect(JSON.stringify(sections)).not.toContain('앱 저장 시각');

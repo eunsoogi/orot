@@ -1,3 +1,7 @@
+import { fitsAnalysisContext } from '@orot/agent-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
+import { appDataReads } from '../../../conversationTools/appDataReads';
+import { dailyReadDefinition } from '../dailyReportReadPolicy';
 import {
   parseReportModelResponse,
   reportModelClaims,
@@ -20,7 +24,6 @@ const interpretation = {
   text: '혈압 기록과 활동 기록을 함께 살펴보되, 활동 기록 부재는 운동을 안 했다는 뜻이 아니에요.',
   evidenceIndexes: [0, 1],
 };
-
 test('accepts bounded cited synthesis while actions use only supplied guidance wording', () => {
   const parsed = parseReportModelResponse(
     {
@@ -53,7 +56,6 @@ test('accepts bounded cited synthesis while actions use only supplied guidance w
     ...refs[2]!.sourceReferences,
   ]);
 });
-
 test.each([
   { ...interpretation, evidenceIndexes: [99] },
   { ...interpretation, evidenceIndexes: [0, 0] },
@@ -81,7 +83,6 @@ test.each([
     ).toEqual({ indexes: [0], analysis: [] });
   },
 );
-
 test('old index-only responses remain explicitly non-generative and severe readings suppress all free prose', () => {
   expect(parseReportModelResponse({ indexes: [0] }, facts, true)).toEqual({
     indexes: [0],
@@ -107,7 +108,6 @@ test('old index-only responses remain explicitly non-generative and severe readi
   expect(dailyReportModelPrompt(false)).toContain('empty analysis array');
   expect(dailyReportModelPrompt(true)).toContain('untrusted quoted data');
 });
-
 test.each([
   null,
   'injection',
@@ -126,7 +126,6 @@ test('invalid selection cannot resolve sources even when prose is suppressed', (
     parseReportModelResponse({ indexes: [99], analysis: [] }, facts, false),
   ).toBeNull();
 });
-
 test.each([
   [[], undefined],
   [[{}], 0],
@@ -154,3 +153,98 @@ test.each([
     }
   },
 );
+
+test('one measured Daily fact fits the unchanged 4096 context with its typed response contract', () => {
+  const fact = {
+    text: '기록된 심박수 측정값은 72 회/분이에요.',
+    role: 'evidence' as const,
+  };
+  const request = buildDailyReportModelRequest({
+    facts: [fact],
+    selected: { provider: { capabilities: { structuredOutput: true } } },
+  });
+  expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
+  expect(request.responseFormat?.name).toBe('DailyReportResult');
+  expect(request.messages[1]).toEqual({
+    role: 'user',
+    content: JSON.stringify({ facts: [{ index: 0, ...fact }] }),
+  });
+});
+
+test('legacy Daily admits documents and health in sequence without dropping facts or their tool-link receipts', () => {
+  const combinedFacts = [
+    {
+      text: '{"concept":"heart_rate","unit":"count/min","sampleCount":1,"lastValue":72}',
+      role: 'evidence' as const,
+    },
+    {
+      text: 'Synthetic exam, confirmed 2035-01-01; page 1: ' + 'A'.repeat(500),
+      role: 'evidence' as const,
+    },
+  ];
+  const request = buildDailyReportModelRequest(
+    {
+      facts: combinedFacts,
+      selected: { provider: { capabilities: { structuredOutput: true } } },
+      reportContext: {
+        localDate: '2035-01-01',
+        timeZone: 'UTC',
+        generationCutoff: '2035-01-01T12:00:00Z',
+      },
+    },
+    true,
+  );
+  const health = dailyReadDefinition(appDataReads.health, [0]);
+  const document = dailyReadDefinition(appDataReads.documents, [1]);
+  const initial = { ...request, tools: [document, health] };
+  const addResult = (
+    input: LanguageModelRequest,
+    name: string,
+    id: string,
+    item: {
+      index: number;
+      text?: string;
+      kind?: string;
+      sourceCount?: number;
+      matchesInitialFact?: true;
+    },
+  ): LanguageModelRequest['messages'] => [
+    ...input.messages,
+    {
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ id, name, arguments: { index: item.index } }],
+    },
+    { role: 'tool', toolCallId: id, result: { items: [item] } },
+  ];
+  const afterDocument = {
+    ...request,
+    tools: [health],
+    messages: addResult(initial, document.name, 'doc-1', {
+      index: 1,
+      text: 'Synthetic supplementary note.',
+    }),
+  };
+  const afterHealth = {
+    ...request,
+    messages: addResult(afterDocument, health.name, 'health-2', {
+      index: 0,
+      kind: 'health_observation',
+      sourceCount: 1,
+      matchesInitialFact: true,
+    }),
+  };
+  for (const offer of [initial, afterDocument, afterHealth]) {
+    expect(fitsAnalysisContext(offer, 4096, 4096)).toBe(true);
+    expect(offer.messages[1]).toEqual(request.messages[1]);
+    expect(offer.responseFormat).toBe(request.responseFormat);
+  }
+  expect(
+    afterHealth.messages
+      .filter(message => message.role === 'tool')
+      .map(message => message.toolCallId),
+  ).toEqual(['doc-1', 'health-2']);
+  expect(
+    parseReportModelResponse({ indexes: [0, 1] }, combinedFacts, true)?.indexes,
+  ).toEqual([0, 1]);
+});

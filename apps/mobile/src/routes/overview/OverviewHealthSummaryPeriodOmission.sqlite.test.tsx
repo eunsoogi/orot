@@ -96,11 +96,11 @@ function expectNoLookUpPeriod() {
   for (const piece of [
     window.fromInclusive,
     window.toExclusive,
-    ' 이상 · ',
+    ' 이상 ',
     ' 미만 (',
   ])
     expect(texts).not.toContain(piece);
-  expect(screen.queryByLabelText(/이상 · .* 미만/)).toBeNull();
+  expect(screen.queryByLabelText(/이상 .* 미만/)).toBeNull();
   expect(emptyTextRows(card)).toEqual([]);
   // The first rendered line is the saved section, not a period or a blank.
   const firstText = card.queryAll(

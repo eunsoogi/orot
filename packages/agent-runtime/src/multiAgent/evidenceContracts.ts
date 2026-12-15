@@ -73,6 +73,11 @@ export interface MultiAgentBudget {
   /** For finite callers, omitted uses maxPayloadBytes and null removes the aggregate request cap.
    * Unbounded execution never overrides the provider's own physical limits. */
   readonly maxModelRequestBytes?: number | null;
+  /** Host-only context admission independent of elapsed time and call-count policy. */
+  readonly contextProfile?: 'analysis_8k';
+  readonly contextWindowTokens?: number;
+  /** The selected local transport positively proved it counts before model invocation. */
+  readonly nativeContextAdmission?: true;
   readonly maxOutputTokens: number;
   /** null disables elapsed time cancellation; unbounded execution also disables it. */
   readonly timeoutMs: number | null;

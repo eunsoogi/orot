@@ -34,7 +34,7 @@ export const dietKo = {
   'diet.date.previous': '이전 날',
   'diet.date.next': '다음 날',
   'diet.date.today': '오늘로',
-  'diet.date.todayLabel': '{date} · 오늘',
+  'diet.date.todayLabel': '{date} 오늘',
   'diet.date.choose': '날짜 고르기',
   'diet.week.dayWithMeals': '{date}, 기록 있음',
   'diet.slot.breakfast': '아침',
@@ -84,7 +84,7 @@ export const dietKo = {
   'diet.review.savedConfirm': '확인',
   'diet.review.savedCountTitle': '식사 {count}개를 저장했어요.',
   'diet.analysis.title': '메뉴 찾기',
-  'diet.analysis.recipient': '{provider} · {model}',
+  'diet.analysis.recipient': '{provider} {model}',
   'diet.analysis.recipientLabel': '받는 곳',
   'diet.analysis.sending': '{provider}로 사진을 보내 메뉴를 찾고 있어요',
   'diet.analysis.counter': '식사 {total}개 중 {current}개',
@@ -100,7 +100,7 @@ export const dietKo = {
   'diet.consent.notSent': '보내지 않는 것',
   'diet.consent.notSentValue': '시각, 인원, 건강 기록, 다른 대화',
   'diet.consent.caution':
-    '사진에 보이는 사람·장소·글자도 함께 전송돼요. 위치 정보는 지우고 보내요.',
+    '사진에 보이는 사람, 장소, 글자도 함께 전송돼요. 위치 정보는 지우고 보내요.',
   'diet.consent.future':
     '동의하면 식사를 등록할 때마다 사진을 자동으로 보내 메뉴를 찾아요. 설정에서 언제든 끌 수 있어요.',
   'diet.consent.accept': '동의하고 메뉴 찾기',
@@ -133,7 +133,8 @@ export const dietKo = {
   'diet.menu.aiItem': 'AI가 찾은 메뉴, {name}',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
   'settings.dietMenuAuto.info':
-    '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 선택한 AI로 보내 메뉴 이름을 자동으로 채워요. 위치·시각·인원·건강 기록은 보내지 않아요.',
+    '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 선택한 AI로 보내 메뉴 이름을 자동으로 채워요. 위치, 시각, 인원, 건강 기록은 보내지 않아요.',
+  'settings.dietMenuAuto.checking': '메뉴 자동 분석 설정을 확인하는 중…',
   'settings.dietMenuAuto.pending': '다음 등록 때 전송 동의를 확인해요.',
   'settings.dietMenuAuto.disable': '자동 분석 끄기',
   'settings.dietMenuAuto.offFailed':
@@ -141,9 +142,9 @@ export const dietKo = {
   'settings.dietMenuAuto.onFailed':
     '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.on':
-    '켜짐 · 등록할 때 {provider}({model})로 자동 분석해요.',
+    '켜짐. 등록할 때 {provider}({model})로 자동 분석해요.',
   'settings.dietMenuAuto.off':
-    '꺼짐 · 켤 때 외부 전송 동의를 확인하고, 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
+    '꺼짐. 켤 때 외부 전송 동의를 확인하고, 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
   'settings.dietMenuAuto.unsupported':
     '현재 선택한 AI는 사진을 받을 수 없어요. 모델 설정에서 사진을 지원하는 모델로 바꿀 수 있어요.',
   'diet.review.registered': '이미 등록한 사진 {count}장은 뺐어요.',
@@ -209,8 +210,8 @@ export const dietKo = {
   'diet.detail.addPhoto': '사진 추가',
   'diet.detail.photoManage': '사진 관리',
   'diet.detail.photoView': '사진 크게 보기',
-  'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
-  'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
+  'diet.detail.photoImportedTime': '사진 등록 시각: {time}',
+  'diet.detail.photoCaptureTime': '사진 촬영 시각: {time}',
   'diet.detail.photoTimeUnknown': '촬영 시각 정보 없음',
   'diet.detail.photoMenuByAssistant': '{subject} 분석',
   'diet.detail.photoMenuOptions': '사진으로 AI 분석',

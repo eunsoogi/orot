@@ -4,11 +4,13 @@ import {
   measureHealthSyncOperation,
 } from './syncTimingDiagnostic';
 import type { HealthKitNativeModule } from './types';
+import type { SqlDatabase } from '@orot/storage';
 import type { CommonObservationRepository } from './commonObservations/syncOptions';
 import { syncCommonObservationChanges } from './commonObservations/sync';
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 import { syncHealthKitBloodPressure } from './bloodPressure/sync';
 import { syncHealthKitMedications } from './medications/importer';
+import { notifyMedicationImportCommitted } from './medications/importCommitEvents';
 import { syncHealthKitSleep } from './sleep/importer';
 
 export interface RunHealthKitAutoSyncOptions {
@@ -20,16 +22,24 @@ export interface RunHealthKitAutoSyncOptions {
   readonly now: () => string;
   /** Retires only this owner’s Settings progress presentation. */
   readonly progressOwnerCurrent?: () => boolean;
+  /** Positive, exact writer ownership for automatic medication wakeups only. */
+  readonly medicationImportOwner?: () => SqlDatabase | undefined;
   /** Set by explicit medication access/re-import actions, never ordinary app foreground refresh. */
   readonly refreshMedicationDoseHistory?: boolean;
-  /** Only an explicit completed workout authorization request can start a replay. */
+  /** Only an explicit completed workout authorization request can force a replay. */
   readonly replayWorkoutHistoryAfterReview?: boolean;
+  /** A manual "sync again" tap: replay workout history only when the manual
+   * replay window has elapsed, otherwise read workouts incrementally. */
+  readonly manualWorkoutHistoryReplay?: boolean;
 }
 
 /** Work a request adds beyond an ordinary incremental read. */
 export interface HealthKitAutoSyncDemand {
   replayWorkouts: boolean;
   refreshDoseHistory: boolean;
+  /** Resolved to `replayWorkouts` when the workout turn begins, from the
+   * stored time of the last completed replay. */
+  replayWorkoutsIfDue?: boolean;
 }
 
 /** Reads one requested category and reports whether it should be retried. */
@@ -123,6 +133,14 @@ async function syncFeature(
       now: options.now,
       measureCommit: timing?.persist,
       refreshDoseHistory: demand.refreshDoseHistory,
+      ...(!demand.refreshDoseHistory && options.medicationImportOwner
+        ? {
+            onAutomaticUpsertsCommitted: () => {
+              const owner = options.medicationImportOwner?.();
+              if (owner) notifyMedicationImportCommitted(owner);
+            },
+          }
+        : {}),
     });
     return (
       result.definitions.status !== 'completed' ||

@@ -2,11 +2,6 @@ import XCTest
 
 @MainActor
 enum NavigationUITestConditions {
-    static let rootTabCases = [
-        ("conversation", ["rag-conversation-screen"], "대화 탭"), ("overview", ["overview-title"], "한눈에 탭"),
-        ("records", ["records-title"], "기록 탭"), ("schedule", ["calendar-title", "schedule-retry"], "일정 탭"),
-        ("settings", ["settings-title"], "설정 탭"),
-    ]
     struct NavigationAction {
         let control: XCUIElement
         let toolbar: XCUIElement
@@ -127,6 +122,15 @@ enum NavigationUITestConditions {
         }
         let ready = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+    }
+
+    static func openOverviewConversation(_ app: XCUIApplication) throws {
+        try openTab(app, "overview", markers: ["rag-conversation-screen"])
+        assertRetiredConversationTabAbsent(app)
+    }
+
+    static func assertRetiredConversationTabAbsent(_ app: XCUIApplication) {
+        XCTAssertFalse(UITestConditions.element(app, "navigation-tab-conversation").exists, app.debugDescription)
     }
 
     static func openTab(_ app: XCUIApplication, _ tab: String, markers: [String]) throws {

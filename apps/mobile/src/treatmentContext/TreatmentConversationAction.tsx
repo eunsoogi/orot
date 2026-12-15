@@ -44,7 +44,7 @@ export function TreatmentConversationAction(props: TreatmentActionProps) {
         variant="secondary"
         title={
           props.initialSaved
-            ? `${t('treatmentSafety.saved')} · ${formatDateTime(new Date(props.initialSaved.createdAt))}`
+            ? `${t('treatmentSafety.saved')}: ${formatDateTime(new Date(props.initialSaved.createdAt))}`
             : t('treatmentSafety.open')
         }
         onPress={() => setOpen(true)}
@@ -108,7 +108,7 @@ export function TreatmentConversationAction(props: TreatmentActionProps) {
                 ) : null}
                 {source ? (
                   <AppText>
-                    {treatmentSourceLabel(source)} · {source.label}
+                    {treatmentSourceLabel(source)}: {source.label}
                   </AppText>
                 ) : null}
                 {saved ? (

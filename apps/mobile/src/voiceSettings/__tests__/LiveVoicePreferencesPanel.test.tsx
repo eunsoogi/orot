@@ -40,13 +40,13 @@ test('saved language and compact filtered voice drafts are applied only by sideb
   ).toEqual({ text: '영어' });
   expect(screen.queryByText('저장', { exact: true })).toBeNull();
   await fireEvent.press(select);
-  expect(screen.queryByRole('radio', { name: '노을 · 한국어' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: '노을 (한국어)' })).toBeNull();
   expect(
     screen.getByRole('radio', { name: '기본값 (Marin)' }).props
       .accessibilityState.selected,
   ).toBe(true);
   await fireEvent.press(
-    screen.getByRole('radio', { name: 'Quartz · 영어(호주)' }),
+    screen.getByRole('radio', { name: 'Quartz (호주 영어)' }),
   );
   expect(screen.queryByRole('radio')).toBeNull();
   expect(write).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ test('saved language and compact filtered voice drafts are applied only by sideb
   );
   const reloaded = await screen.findByRole('button', { name: '목소리' });
   expect(reloaded.props.accessibilityValue).toEqual({
-    text: 'Quartz · 영어(호주)',
+    text: 'Quartz (호주 영어)',
   });
   expect(draft.mock.lastCall?.[0]?.dirty).toBe(false);
 });
@@ -102,7 +102,7 @@ test('saved catalog group does not impose a spoken language or rewrite its valid
   expect(
     screen.getByRole('button', { name: '목소리' }).props.accessibilityValue,
   ).toEqual({ text: '선택' });
-  expect(screen.getByText('저장된 목소리: 노을 · 한국어')).toBeTruthy();
+  expect(screen.getByText('저장된 목소리: 노을 (한국어)')).toBeTruthy();
   expect(catalogVoiceLanguage('ko-KR')).toBe('ko');
   expect(catalogVoiceLanguage('en_US')).toBe('en');
   expect(catalogVoiceLanguage('es-MX')).toBeUndefined();
@@ -173,9 +173,9 @@ test('unsupported locale requires a named language, then only matching voices ap
   expect(screen.queryByRole('radio', { name: '자동 감지' })).toBeNull();
   await fireEvent.press(screen.getByRole('radio', { name: '한국어' }));
   await fireEvent.press(screen.getByRole('button', { name: '목소리' }));
-  expect(screen.getByRole('radio', { name: '노을 · 한국어' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '노을 (한국어)' })).toBeTruthy();
   expect(
-    screen.queryByRole('radio', { name: 'Quartz · 영어(호주)' }),
+    screen.queryByRole('radio', { name: 'Quartz (호주 영어)' }),
   ).toBeNull();
   expect(write).not.toHaveBeenCalled();
 });

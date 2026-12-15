@@ -68,7 +68,7 @@ test.each(['taken', 'skipped'] as const)(
       ).toBeLessThanOrEqual(2);
       const text = conversationDailyReportText(saved);
       expect(text).not.toContain('이전 28일');
-      expect(text).not.toContain('복용·투여를 완료했어요');
+      expect(text).not.toContain('복용 또는 투여를 완료했어요');
       const sections = parseDailyConversationReport(text)?.sections;
       if (status === 'taken') {
         expect(focus).toHaveLength(0);
@@ -122,15 +122,15 @@ test('the same selected-provider request bounds prose and leaves urgent override
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('one takeaway'),
+    content: expect.stringMatching(/one takeaway/i),
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('same metric, unit, source'),
+    content: expect.stringContaining('Match metric/unit/source/conditions'),
   });
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('return an empty analysis array'),
+    content: expect.stringContaining('Safety: use an empty analysis array'),
   });
 });
 

@@ -1,14 +1,17 @@
 import { reportCacheDecision } from './reportCalculationDiagnostic';
-import { HealthContextChangedError } from './healthContextChangedError';
+import { readCommittedReports, sameGeneration } from './reportTransaction';
 export { HealthContextChangedError } from './healthContextChangedError';
 import { healthContextReportCacheKey } from './reportCacheKey';
 import { immutableReportSnapshot } from './committedReportScope';
 import { registerHealthContextReadOwner } from './healthContextReadOperation';
+import {
+  registerHealthContextTopicReader,
+  type HealthContextTopicReader,
+} from './topicReader';
 import type { SqlDatabase } from '@orot/storage';
 import {
   readHealthContextGeneration,
   ensureHealthContextGeneration,
-  sameGeneration,
 } from './generation';
 import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 import type {
@@ -17,19 +20,17 @@ import type {
   HealthContextWindow,
 } from './types';
 import { HEALTH_CONTEXT_TOPICS } from './types';
-import {
-  traceHealthContext,
-  traceHealthContextScheduler,
-  type HealthContextTrace,
-} from './trace';
+import { traceHealthContext, type HealthContextTrace } from './trace';
 import {
   readHealthContextCalendar,
   type HealthContextCalendarScope,
 } from './calendarReadScope';
 import { healthContextCalendarParameter } from './calendarSql';
-import { readHealthContextReport as calculateHealthContextReport } from './healthContextReport';
+import {
+  readHealthContextReport as calculateHealthContextReport,
+  readHealthContextTopicReports,
+} from './healthContextReport';
 import { registerHealthPatternMeasurementAggregates } from './healthPatternMeasurementReader';
-// Preserve the original exported callable boundary for adapters and diagnostics.
 export const readHealthContextReport = calculateHealthContextReport;
 
 export type HealthContextReader = (
@@ -44,13 +45,13 @@ export function createHealthContextReader(
   database: SqlDatabase,
 ): HealthContextReader {
   let ready: Promise<void> | undefined;
-  const prepare = () => {
+  const prepare = async (trace?: HealthContextTrace) => {
+    trace?.('preparation', 'started');
     ready ??= database
       // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
       .execute('PRAGMA temp_store = MEMORY')
       .then(async () => {
-        // Both ordinary reports and Pattern aggregates reuse the installed
-        // catalog; the shared initializer repairs missing generation objects.
+        // A verified catalog avoids a write transaction on every cold turn.
         if (await provePreinstalledHealthGeneration(database)) return;
         await database.transaction(ensureHealthContextGeneration);
       })
@@ -58,40 +59,39 @@ export function createHealthContextReader(
         ready = undefined;
         throw error;
       });
-    return ready;
+    await ready;
+    trace?.('preparation', 'completed');
   };
-  const createRead =
-    (
-      cache: Map<string, HealthContextReport>,
-      maxEntries?: number,
-      calendar?: HealthContextCalendarScope,
-      returnCommittedSnapshot = false,
-    ): HealthContextReader =>
-    async (window, topics, signal, trace) => {
-      trace?.('preparation', 'started');
-      await prepare();
-      trace?.('preparation', 'completed');
+  const createRead = (
+    cache: Map<string, HealthContextReport>,
+    maxEntries?: number,
+    calendar?: HealthContextCalendarScope,
+    returnCommittedSnapshot = false,
+  ): HealthContextReader => {
+    const publish = (key: string, report: HealthContextReport) => {
+      const snapshot = immutableReportSnapshot(report);
+      cache.delete(key);
+      cache.set(key, snapshot);
+      if (maxEntries !== undefined && cache.size > maxEntries)
+        cache.delete(cache.keys().next().value!);
+      return snapshot;
+    };
+    const read: HealthContextReader = async (window, topics, signal, trace) => {
+      await prepare(trace);
       if (signal?.aborted) throw new Error('Health context was cancelled.');
-      // The binding and the later generation-fenced SQL must use the same values,
-      // even if the caller changes its request while the transaction is queued.
+      // Snapshot mutable inputs before the shared transaction is queued.
       const prepareMeasurements =
         window.typedHeartRateCategory === undefined &&
         topics.length === 1 &&
         topics[0] === 'measurements';
       if (prepareMeasurements) {
-        window = {
-          ...window,
-          ...(window.doseHistory
-            ? { doseHistory: { ...window.doseHistory } }
-            : {}),
-        };
+        window = copyWindow(window);
         topics = ['measurements'];
       }
       const key = healthContextReportCacheKey(window, topics);
       const cached = cache.get(key);
-      // For a cold ordinary measurement the cache probe has nothing to
-      // validate. Preserve the same in-transaction and post-commit checks,
-      // and leave the other report paths untouched.
+      // An uncached measurement skips only the cache probe. Transaction
+      // and post-commit generation checks still apply.
       const current =
         cached || !prepareMeasurements
           ? await traceHealthContext(trace, 'generation', () =>
@@ -104,8 +104,7 @@ export function createHealthContextReader(
         hit ? 'committed_hit' : cached ? 'generation_miss' : 'new_key',
       );
       if (hit) return cached;
-      // Calendar instants and their bound text do not depend on records or generation.
-      // Keep that pure work out of the shared transaction and reuse the key binding.
+      // Precompute pure calendar bindings outside the shared transaction.
       const preparedCalendar = prepareMeasurements
         ? (() => {
             trace?.('calendar', 'started');
@@ -116,66 +115,98 @@ export function createHealthContextReader(
           })()
         : undefined;
       if (signal?.aborted) throw new Error('Health context was cancelled.');
-      let report: HealthContextReport | undefined;
-      let failure: { error: unknown } | undefined;
-      // The native adapter queues transactions; distinguish that wait from the report queries.
-      trace?.('transaction_wait', 'started');
-      const stopProbe = traceHealthContextScheduler(trace);
-      try {
-        await database.transaction(async tx => {
-          stopProbe();
-          trace?.('transaction_wait', 'completed');
-          try {
-            const before = await readHealthContextGeneration(tx);
-            if (signal?.aborted)
-              throw new Error('Health context was cancelled.');
-            report = await readHealthContextReport(
-              tx,
-              window,
-              topics,
-              signal,
-              trace,
-              cache,
-              calendar,
-              undefined,
-              preparedCalendar,
-            );
-            const after = await readHealthContextGeneration(tx);
-            if (signal?.aborted)
-              throw new Error('Health context was cancelled.');
-            if (
-              !sameGeneration(before, report) ||
-              !sameGeneration(after, report)
-            )
-              throw new HealthContextChangedError(
-                'Health context changed during aggregation.',
-              );
-          } catch (error) {
-            // These queries are read-only. Report invalidation after commit so a
-            // same-connection write interleaved by the native adapter is not undone.
-            failure = { error };
-          }
-        });
-      } finally {
-        stopProbe();
-      }
-      if (failure) throw failure.error;
-      if (!report) throw new Error('Health context could not be read.');
-      // A rolled-back transaction must never publish a cache entry. The adapter
-      // resolves only after commit; recheck outside it before reuse/publication.
-      const committed = await readHealthContextGeneration(database);
+      const [report] = await readCommittedReports(
+        database,
+        async tx => [
+          await readHealthContextReport(
+            tx,
+            window,
+            topics,
+            signal,
+            trace,
+            cache,
+            calendar,
+            undefined,
+            preparedCalendar,
+            // Standalone restoration and chart readers keep their raw path.
+            'stored-days',
+          ),
+        ],
+        signal,
+        trace,
+      );
       if (signal?.aborted) throw new Error('Health context was cancelled.');
-      if (!sameGeneration(report, committed))
-        throw new HealthContextChangedError(
-          'Health context changed before publication.',
-        );
-      cache.delete(key);
-      const snapshot = immutableReportSnapshot(report);
-      cache.set(key, snapshot);
-      if (maxEntries !== undefined && cache.size > maxEntries)
-        cache.delete(cache.keys().next().value!);
-      return returnCommittedSnapshot ? snapshot : report;
+      const snapshot = publish(key, report!);
+      return returnCommittedSnapshot ? snapshot : report!;
     };
+    // The tool reuses committed snapshots and digests for freshness checks.
+    // Ordinary callers keep their mutable first result above.
+    const readTopics: HealthContextTopicReader = async (
+      window,
+      requested,
+      signal,
+      trace,
+    ) => {
+      const topics = [...new Set(requested)];
+      if (topics.length < 2 || window.typedHeartRateCategory !== undefined) {
+        const reports: HealthContextReport[] = [];
+        for (const topic of topics)
+          reports.push(await read(window, [topic], signal, trace));
+        return reports;
+      }
+      await prepare(trace);
+      if (signal?.aborted) throw new Error('Health context was cancelled.');
+      window = copyWindow(window);
+      const current = await traceHealthContext(trace, 'generation', () =>
+        readHealthContextGeneration(database),
+      );
+      if (signal?.aborted) throw new Error('Health context was cancelled.');
+      const reports = new Map<HealthContextTopic, HealthContextReport>();
+      const missing: HealthContextTopic[] = [];
+      for (const topic of topics) {
+        const cached = cache.get(healthContextReportCacheKey(window, [topic]));
+        const hit = cached && sameGeneration(cached, current);
+        reportCacheDecision(
+          hit ? 'committed_hit' : cached ? 'generation_miss' : 'new_key',
+        );
+        if (hit) reports.set(topic, cached);
+        else missing.push(topic);
+      }
+      if (!missing.length) return topics.map(topic => reports.get(topic)!);
+      const committed = await readCommittedReports(
+        database,
+        async tx => {
+          const fresh = await readHealthContextTopicReports(
+            tx,
+            window,
+            missing,
+            signal,
+            trace,
+            cache,
+            calendar,
+            undefined,
+            undefined,
+            // Apply the same per-day proof and raw fallback to the combined pass.
+            'stored-days',
+          );
+          // A deletion can invalidate hits while the transaction waits in the
+          // queue. Check them together with the newly calculated reports.
+          return topics.map(topic => reports.get(topic) ?? fresh.get(topic)!);
+        },
+        signal,
+        trace,
+      );
+      if (signal?.aborted) throw new Error('Health context was cancelled.');
+      // Retain requested keys together to avoid evicting hits in this turn.
+      return topics.map((topic, index) =>
+        publish(
+          healthContextReportCacheKey(window, [topic]),
+          committed[index]!,
+        ),
+      );
+    };
+    return registerHealthContextTopicReader(read, readTopics);
+  };
   const baseCache = new Map<string, HealthContextReport>();
   const reader = createRead(baseCache, HEALTH_CONTEXT_TOPICS.length);
   registerHealthPatternMeasurementAggregates(
@@ -198,13 +229,18 @@ export function createHealthContextReader(
   return reader;
 }
 
-// Only the real reader factory can provide the already committed immutable
-// object. No generation check, transaction or cancellation is bypassed.
+function copyWindow(window: HealthContextWindow): HealthContextWindow {
+  return {
+    ...window,
+    ...(window.doseHistory ? { doseHistory: { ...window.doseHistory } } : {}),
+  };
+}
+
+// Only the real reader factory supplies a generation-checked immutable snapshot.
 const committedReaders = new WeakMap<
   HealthContextReader,
   HealthContextReader
 >();
-
 /** Alias-only consumers can reuse digest/projection work without changing the
  * ordinary reader's fresh mutable return contract or trusting custom readers. */
 export function committedHealthContextSnapshotReader(

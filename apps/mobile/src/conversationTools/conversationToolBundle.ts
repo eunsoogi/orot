@@ -1,3 +1,4 @@
+import { conversationToolIds } from './conversationToolDeclarations';
 import {
   withOverviewDailyReportView,
   type OverviewDailyReportLookup,
@@ -32,7 +33,7 @@ import {
 
 /** This tool asks for an exact user reply without opening storage or returning metadata. */
 const recordingClarificationTool: EvidenceSearchTool = {
-  id: 'local-saved-recording-transcript',
+  id: conversationToolIds.recordingTranscript,
   description:
     'When the user explicitly asks to read a saved recording transcript, use this tool to ask which recording they mean. Do not use for unrelated health records.',
   sourceKind: 'personal_record',

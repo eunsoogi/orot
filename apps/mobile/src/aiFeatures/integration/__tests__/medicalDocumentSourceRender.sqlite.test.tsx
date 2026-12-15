@@ -58,8 +58,8 @@ async function savedSpanSections(
 }
 
 test.each([
-  ['2035-02-20T00:00:00+09:00', '검사일 2035-02-20 · 1쪽'],
-  [undefined, '검사일 미확인 · 1쪽'],
+  ['2035-02-20T00:00:00+09:00', '검사일 2035-02-20 1쪽'],
+  [undefined, '검사일 미확인 1쪽'],
 ])(
   'the excerpt detail shows one exam-date line, not an event time or page row (%s)',
   async (effectiveAt, line) => {
@@ -89,7 +89,7 @@ test.each([
     await render(<EvidenceSourceSections sections={sections} />);
     const dateLine = screen.getByTestId('ai-feature-source-leading-line');
     expect(dateLine.props.children).toBe(
-      visible ? `검사일 2035-02-20 · ${visible}` : '검사일 2035-02-20',
+      visible ? `검사일 2035-02-20 ${visible}` : '검사일 2035-02-20',
     );
     expect(dateLine.props.accessibilityLabel).toBe(
       spoken ? `검사일 2035-02-20, ${spoken}` : undefined,

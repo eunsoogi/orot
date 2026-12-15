@@ -70,7 +70,7 @@ test('preserves the conversation and answer after opening and returning from its
   expect(await screen.findByText(/근거를 확인한 대화 답변/)).toBeTruthy();
   // The source card names the reviewed memo and date instead of exposing its opaque alias.
   await fireEvent.press(
-    screen.getByRole('button', { name: /^원문 근거 열기 · 검토한 메모/ }),
+    screen.getByRole('button', { name: /^원문 근거 열기 검토한 메모/ }),
   );
   expect(await screen.findByTestId('ai-feature-source-detail')).toBeTruthy();
   expect(await screen.findByText(memoryRecord(1).text)).toBeTruthy();
@@ -118,7 +118,7 @@ test('preserves a possibilities conversation after opening and returning from it
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   expect(await screen.findByText(/검토할 가능성이 있지만/)).toBeTruthy();
   await fireEvent.press(
-    screen.getByRole('button', { name: /^원문 근거 열기 · 검토한 메모/ }),
+    screen.getByRole('button', { name: /^원문 근거 열기 검토한 메모/ }),
   );
   expect(await screen.findByTestId('ai-feature-source-detail')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));

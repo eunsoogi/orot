@@ -4,6 +4,7 @@ import {
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
+import { useSavedSelectedFileConsent } from './useSavedSelectedFileConsent';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
@@ -52,6 +53,7 @@ export function useConversationModelConfirmation({
   >;
 }) {
   const saveConsent = useModelConsentSave('conversation', selectionStore);
+  const selectedFile = useSavedSelectedFileConsent(selectionStore);
   const unifiedReview = presentation === 'settings-provider';
   const consent = useModelSettingsReview(
     'conversation',
@@ -65,6 +67,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
+      selectedFile.enabled,
     ]),
     selectionStore,
     unifiedReview, // Only the canonical Settings disclosure may approve a photo.
@@ -104,8 +107,15 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewedPhoto) =>
-          saveConsent(currentPendingOption, search, isCurrent, reviewedPhoto),
+        (isCurrent, reviewedPhoto, reviewedSelectedFile) =>
+          saveConsent(
+            currentPendingOption,
+            search,
+            isCurrent,
+            reviewedPhoto,
+            reviewedSelectedFile,
+          ),
+        unifiedReview ? selectedFile.enabled : undefined,
       );
       if (!saved) return;
       // Capture the selected row only after explicit confirmation, under the
@@ -151,6 +161,7 @@ export function useConversationModelConfirmation({
 
   return {
     unifiedReview,
+    selectedFile,
     confirmSelection: () => {
       confirmSelection();
     },

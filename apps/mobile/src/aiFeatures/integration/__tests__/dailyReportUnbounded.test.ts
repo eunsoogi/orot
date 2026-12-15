@@ -64,7 +64,7 @@ test.each(['finish', 'cancel'] as const)(
   },
 );
 
-test('large model requests retain exact consent and source checks instead of a local byte ceiling', async () => {
+test('rejects a request above the shared context budget without asking consent or dispatching', async () => {
   const provider = reportProvider();
   const selected = selectedReportProvider(provider, true);
   if (selected.status !== 'ready') throw new Error('fixture');
@@ -80,12 +80,26 @@ test('large model requests retain exact consent and source checks instead of a l
     deadlineContext: createDailyReportDeadlineContext(),
     revalidate,
   };
-  expect((await selectDailyReportFacts(input)).status).toBe('selected');
+  expect(await selectDailyReportFacts(input)).toEqual({
+    status: 'failed',
+    code: 'budget_exceeded',
+  });
+  expect(authorize).not.toHaveBeenCalled();
+  expect(revalidate).not.toHaveBeenCalled();
+
+  // The in-budget route still authorizes its exact payload and rechecks source revisions.
+  const admitted = {
+    ...input,
+    facts: [{ text: 'Synthetic admitted fact', role: 'evidence' as const }],
+  };
+  expect((await selectDailyReportFacts(admitted)).status).toBe('selected');
   expect(authorize).toHaveBeenCalledTimes(1);
-  expect(JSON.stringify(authorize.mock.calls[0])).toContain('x'.repeat(80_000));
+  expect(JSON.stringify(authorize.mock.calls[0])).toContain(
+    'Synthetic admitted fact',
+  );
   expect(revalidate).toHaveBeenCalledTimes(1);
   revalidate.mockResolvedValue(false);
-  expect(await selectDailyReportFacts(input)).toEqual({
+  expect(await selectDailyReportFacts(admitted)).toEqual({
     status: 'failed',
     code: 'source_revision_changed',
   });

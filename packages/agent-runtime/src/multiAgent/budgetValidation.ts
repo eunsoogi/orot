@@ -7,9 +7,22 @@ export function validBudget<TResult>(options: MultiAgentWorkflowOptions<TResult>
   return (
     (options.execution.budget.executionLimits === undefined ||
       options.execution.budget.executionLimits === 'unbounded') &&
+    (options.execution.budget.contextProfile === undefined ||
+      options.execution.budget.contextProfile === 'analysis_8k') &&
+    (options.execution.budget.contextWindowTokens === undefined ||
+      (Number.isSafeInteger(options.execution.budget.contextWindowTokens) &&
+        options.execution.budget.contextWindowTokens > 0)) &&
+    (options.execution.budget.nativeContextAdmission === undefined ||
+      (options.execution.budget.nativeContextAdmission === true &&
+        options.execution.budget.contextProfile === 'analysis_8k' &&
+        options.execution.budget.contextWindowTokens !== undefined &&
+        !options.execution.remoteProcessing)) &&
     Object.keys(options.execution.budget).every(
       (key) =>
         key === 'executionLimits' ||
+        key === 'contextProfile' ||
+        key === 'contextWindowTokens' ||
+        key === 'nativeContextAdmission' ||
         key === 'maxModelRequestBytes' ||
         key === 'maxAccumulatedEvidenceItems' ||
         keys.includes(key as (typeof keys)[number]),

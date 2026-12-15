@@ -144,10 +144,10 @@ function example(
   };
 }
 
-test('a novel attested model proposal is combined with catalog choices using one existing graph call', async () => {
+test('one shared graph call ranks a stronger attested proposal before the retained catalog choice', async () => {
   const fixture = example();
   expect(HEALTH_PATTERN_CATALOG).not.toContain(novel);
-  expect(await fixture.recommend()).toEqual([deterministic, novel]);
+  expect(await fixture.recommend()).toEqual([novel, deterministic]);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
   const actual = JSON.stringify(fixture.generate.mock.calls[0]?.[0]);
   expect(actual).toContain('earlier_vs_later_observed');
@@ -191,7 +191,7 @@ test('only the real existing persisted Settings grant admits the exact selected 
   });
   markSettingsOnlyExecutionConsent(port);
   const fixture = example(true, port);
-  expect(await fixture.recommend()).toEqual([deterministic, novel]);
+  expect(await fixture.recommend()).toEqual([novel, deterministic]);
   expect(fixture.generate).toHaveBeenCalledTimes(1);
   readGrant.mockResolvedValue(null);
   expect(await fixture.recommend()).toEqual([deterministic]);
@@ -201,9 +201,9 @@ test('only the real existing persisted Settings grant admits the exact selected 
 test('puts a generated complete question in the same menu without changing answer identity', async () => {
   const f = example(false, undefined, ['outcome', 'comparison', 'similarity']);
   const options = (await f.recommend()).flatMap(prepareHealthPatternQuestion);
-  expect(options.map(option => option.plan)).toEqual([deterministic, novel]);
-  expect(options[1]?.question).toContain('비슷했나요?');
-  expect(options[1]?.plan).toBe(novel);
+  expect(options.map(option => option.plan)).toEqual([novel, deterministic]);
+  expect(options[0]?.question).toContain('비슷했나요?');
+  expect(options[0]?.plan).toBe(novel);
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
 

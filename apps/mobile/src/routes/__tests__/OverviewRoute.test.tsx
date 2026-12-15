@@ -160,7 +160,7 @@ test.each([
       expect(StyleSheet.flatten(clinic.props.style).fontSize).toBeGreaterThan(
         StyleSheet.flatten(time.props.style).fontSize,
       );
-      expect(screen.queryByText(/ · 현지 시간 /)).toBeNull();
+      expect(screen.queryByText(/ 현지 시간 /)).toBeNull();
       expect(input.onOpenSchedule).not.toHaveBeenCalled();
     } finally {
       await act(async () =>

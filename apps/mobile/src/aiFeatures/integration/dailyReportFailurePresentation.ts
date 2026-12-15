@@ -20,6 +20,8 @@ export function dailyReportFailureMessage(
     case 'partial_stream':
     case 'timeout':
       return t('dailyReport.failure.provider');
+    case 'budget_exceeded':
+      return t('dailyReport.failure.contextBudget');
     case 'consent_required':
       return t('dailyReport.failure.consent');
     case 'malformed_output':
