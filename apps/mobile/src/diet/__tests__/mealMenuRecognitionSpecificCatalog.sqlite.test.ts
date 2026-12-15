@@ -194,3 +194,34 @@ test('raw model text may not forge a local product hint', () => {
     status: 'invalid_response',
   });
 });
+
+test('a single printed product keeps its observed label without consulting an older vote', async () => {
+  await f.addMeal('printed-product');
+  await f.addMeal('ordinary-food');
+  const printed = fakePhotoInput(() => text('Pepsi Extra Fizz [상표=Pepsi]'));
+  const ordinary = fakePhotoInput(() => text('된장국'));
+  await agree(printed);
+  await agree(ordinary);
+  const fizz = officialDish('펩시엑스트라피즈', '100ml', '200ml', 30, {
+    code: 'current-fizz',
+    kind: 2,
+    manufacturer: '롯데칠성음료',
+  });
+  const example = jest.fn(async () => undefined);
+  const store = { ...f.store, example };
+  const resolveCatalog = createMealMenuCatalogResolver(async () => ({
+    search: async query => (query === '펩시엑스트라피즈' ? [fizz] : []),
+  }));
+  await expect(
+    run(printed, ['printed-product'], { store, resolveCatalog }),
+  ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 1 }] });
+  expect(example).not.toHaveBeenCalled();
+  expect((await stored('printed-product')).meal.menuItems[0]).toMatchObject({
+    name: 'Pepsi Extra Fizz',
+    nameSource: 'ai',
+    foodRef: { code: 'current-fizz' },
+    servingAmount: 200,
+  });
+  await run(ordinary, ['ordinary-food'], { store, resolveCatalog });
+  expect(example).toHaveBeenCalledTimes(1);
+});
