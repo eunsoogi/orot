@@ -8,6 +8,13 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
+import {
+  exampleTarget,
+  matchMealMenuExample,
+  mealMenuExampleIsCurrent,
+  readMealMenuExamples,
+  type MealMenuExample,
+} from './mealMenuExamples';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
 
 export type MealMenuRecognitionFailure = Extract<
@@ -31,6 +38,11 @@ export interface MealMenuRecognitionStore {
     reason: MealMenuRecognitionFailure,
     now: string,
   ): Promise<void>;
+  /** On-device evidence only; unavailable similarity never blocks ordinary recognition. */
+  example?(
+    meal: StoredMeal,
+    current: () => boolean,
+  ): Promise<MealMenuExample | undefined>;
   /** Adds new names and any local catalog snapshots in the completion transaction. */
   complete(
     mealId: string,
@@ -39,6 +51,11 @@ export interface MealMenuRecognitionStore {
     input?: {
       readonly catalog?: ReadonlyMap<string, MealMenuItem>;
       readonly current: () => boolean;
+      readonly evidence?: MealMenuExample;
+      readonly fallback?: {
+        readonly names: readonly string[];
+        readonly catalog?: ReadonlyMap<string, MealMenuItem>;
+      };
     },
   ): Promise<MealMenuAutoFill | null>;
   recoverInterrupted(): Promise<void>;
@@ -77,6 +94,16 @@ export function createMealMenuRecognitionStore(
         reason,
       }).catch(ignoreMissing);
     },
+    async example(meal, current) {
+      const target = exampleTarget(meal);
+      if (!target || !current()) return;
+      const snapshot = await readMealMenuExamples(
+        await openDatabase(),
+        meal.meal.id,
+        target.hash,
+      );
+      return matchMealMenuExample(meal, snapshot, current);
+    },
     async complete(mealId, names, now, input) {
       const database = await openDatabase();
       let result: MealMenuAutoFill | null = null;
@@ -85,11 +112,23 @@ export function createMealMenuRecognitionStore(
           // Read inside the write so edits saved during the lookup are kept as they are.
           const stored = await readMeal(tx, mealId);
           if (!stored || input?.current() === false) return;
+          let recognized = { names, catalog: input?.catalog };
+          if (
+            input?.evidence &&
+            !(await mealMenuExampleIsCurrent(tx, stored, input.evidence))
+          ) {
+            if (!input.fallback) return;
+            recognized = {
+              names: input.fallback.names,
+              catalog: input.fallback.catalog,
+            };
+          }
+          if (input?.current() === false) return;
           const fill = fillRecognizedMenu(
             stored.meal,
-            names,
+            recognized.names,
             now,
-            input?.catalog,
+            recognized.catalog,
           );
           if (fill.added.length) await updateMeal(tx, fill.meal);
           // The local read can outlast consent or the selected model. Roll back

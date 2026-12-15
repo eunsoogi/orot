@@ -100,6 +100,11 @@ export interface MealPhotoNative {
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;
   capturePhoto(): Promise<MealPhotoImportResult[]>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
+  /** On-device comparison of protected clean display copies; never opens Photos or uploads. */
+  matchMealPhotoExamples?(
+    queryId: string,
+    exampleIds: readonly string[],
+  ): Promise<ReadonlyArray<{ id: string; distance: number }>>;
   /** Draws missing or stale stamped copies from the clean display copies. */
   ensureStampedPhotos(
     requests: readonly MealPhotoStampRequest[],
