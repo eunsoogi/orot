@@ -23,6 +23,7 @@ export type HealthContextToolDefinition = Pick<
 export function healthContextToolDescription(
   feature: 'disease' | 'rag' | 'visit',
   periodShape: 'top-level' | 'tagged' = 'top-level',
+  heartRate = feature === 'rag',
 ): string {
   return (
     'Read longitudinal health context across all available imported history by default. ' +
@@ -33,23 +34,29 @@ export function healthContextToolDescription(
     ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
     (feature === 'rag'
       ? ' Medication doseHistory supports an exact medicationName and nonnegative page with pageSize 1-20. Follow hasMore. Registration and scheduled times are not intake; absent events are unknown.' +
-        // One category per read. Short on purpose: it is sent with every turn.
-        ` window.heartRate reads one heart-rate category for at most ${HEALTH_CONTEXT_HEART_RATE_MAX_DAYS} days. Categories are distinct, never substitutes; missing data is not zero. Workout heart rate needs a proven workout.`
+        (heartRate
+          ? // One category per read. Short on purpose: it is sent with every turn.
+            ` window.heartRate reads one heart-rate category for at most ${HEALTH_CONTEXT_HEART_RATE_MAX_DAYS} days. Categories are distinct, never substitutes; missing data is not zero. Workout heart rate needs a proven workout.`
+          : '')
       : '')
   );
 }
 
 /** Describe the same tool for Conversation and Live without opening a protected reader.
- * Each call returns a fresh schema so consumers cannot mutate shared state. */
+ * Each call returns a fresh schema so consumers cannot mutate shared state.
+ * Heart-rate categories belong to Conversation and Live turns. A fixed-period
+ * Summary reuses the rag tool without them: it never reads one category, and
+ * the on-device analysis context has no room for an unused field. */
 export function healthContextToolDefinition(
   feature: 'disease' | 'rag' | 'visit',
+  heartRate = feature === 'rag',
 ): HealthContextToolDefinition {
   return {
     id: appDataReads.health,
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     ...(feature === 'visit' ? { nativeToolIntegerMinimum: true } : {}),
-    description: healthContextToolDescription(feature),
+    description: healthContextToolDescription(feature, 'top-level', heartRate),
     inputSchema: {
       type: 'object',
       properties: {
@@ -95,12 +102,14 @@ export function healthContextToolDefinition(
                     'Use the IANA time-zone name for the requested calendar, such as Asia/Seoul, not an offset.',
                 }),
               },
+              ...(heartRate && {
+                heartRate: {
+                  type: 'string',
+                  enum: [...HEALTH_CONTEXT_HEART_RATE_CATEGORIES],
+                },
+              }),
               ...(feature === 'rag'
                 ? {
-                    heartRate: {
-                      type: 'string',
-                      enum: [...HEALTH_CONTEXT_HEART_RATE_CATEGORIES],
-                    },
                     doseHistory: {
                       type: 'object',
                       properties: {

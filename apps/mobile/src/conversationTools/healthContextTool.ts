@@ -26,6 +26,7 @@ import {
 export function parseHealthContextToolInput(
   value: unknown,
   allowDoseHistory: boolean,
+  allowHeartRate = allowDoseHistory,
 ): JsonObject | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return undefined;
@@ -78,7 +79,7 @@ export function parseHealthContextToolInput(
     return undefined;
   if (
     heartRate !== undefined &&
-    (!allowDoseHistory ||
+    (!allowHeartRate ||
       scope?.window.doseHistory ||
       !healthContextHeartRatePeriod(v.window) ||
       (v.topics !== undefined &&
@@ -107,15 +108,15 @@ export function createHealthContextTool(
   refreshUnexposed = false,
   resolveWindow?: ResolveHealthContextWindow,
   compactReport = feature !== 'rag',
+  heartRateCategories = feature === 'rag',
 ): EvidenceSearchTool {
+  const parse = (value: unknown) =>
+    parseHealthContextToolInput(value, feature === 'rag', heartRateCategories);
   return {
-    ...healthContextToolDefinition(feature),
-    parseInput: value => parseHealthContextToolInput(value, feature === 'rag'),
+    ...healthContextToolDefinition(feature, heartRateCategories),
+    parseInput: parse,
     async search(request) {
-      const input = parseHealthContextToolInput(
-        request.input,
-        feature === 'rag',
-      );
+      const input = parse(request.input);
       if (!input || request.signal.aborted)
         throw new Error('Invalid or cancelled health context request.');
       providerDiagnostic(feature, 'data', 'context_started');

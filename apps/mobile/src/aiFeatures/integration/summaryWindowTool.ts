@@ -171,6 +171,9 @@ export function summaryPeriodTools(
       false,
       data.resolveHealthContextWindow,
       true,
+      // A Summary keeps one admitted period across topics; heart-rate
+      // categories are Conversation reads.
+      false,
     ),
     {
       window: explicitWindow,

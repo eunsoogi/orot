@@ -209,11 +209,8 @@ test('names heart rate only on a Conversation period read', () => {
     timeZone: 'Asia/Seoul',
     heartRate: 'resting_heart_rate',
   };
-  const rag = createHealthContextTool(
-    read,
-    new LocalEvidenceReferenceRegistry(),
-    'rag',
-  );
+  const registry = new LocalEvidenceReferenceRegistry();
+  const rag = createHealthContextTool(read, registry, 'rag');
   expect(rag.parseInput({ window, topics: ['measurements'] })).toBeDefined();
   for (const input of [
     { window, topics: ['sleep'] },
@@ -228,12 +225,23 @@ test('names heart rate only on a Conversation period read', () => {
     },
   ])
     expect(rag.parseInput(input)).toBeUndefined();
-  for (const feature of ['disease', 'visit'] as const)
-    expect(
-      createHealthContextTool(
-        read,
-        new LocalEvidenceReferenceRegistry(),
-        feature,
-      ).parseInput({ window }),
-    ).toBeUndefined();
+  // A fixed-period Summary reuses the rag tool without the category field.
+  for (const tool of [
+    createHealthContextTool(read, registry, 'disease'),
+    createHealthContextTool(read, registry, 'visit'),
+    createHealthContextTool(
+      read,
+      registry,
+      'rag',
+      false,
+      undefined,
+      true,
+      false,
+    ),
+  ]) {
+    expect(tool.parseInput({ window })).toBeUndefined();
+    expect(JSON.stringify(tool.inputSchema)).not.toContain('heartRate');
+    expect(tool.description).not.toContain('heartRate');
+  }
+  expect(JSON.stringify(rag.inputSchema)).toContain('heartRate');
 });
