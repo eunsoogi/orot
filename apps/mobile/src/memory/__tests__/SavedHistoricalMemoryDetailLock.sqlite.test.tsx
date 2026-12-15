@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { openOwnedHistoricalMemoryFixture as historicalMemoryFixture } from '../testSupport/ownedHistoricalMemoryFixture';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -52,10 +54,6 @@ jest.mock('../unifiedSavedMemories', () =>
 jest.mock('../savedLocalMemories', () =>
   mockCompileHistoricalMemoryModule('../savedLocalMemories'),
 );
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: async () => ({ list: async () => [] }),
 }));
@@ -74,7 +72,6 @@ jest.mock('@orot/agent-memory', () => ({
     throw new Error('Do not open an AI memory engine from Memory Detail.');
   }),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative');
 beforeEach(resetHistoricalProtectionMock);
 test.each(['warm connection witness denied', 'witness denied after read'])(
   'an app-side protection witness does not withhold the selected body: %s',

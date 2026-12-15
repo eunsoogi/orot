@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/ownedRepositories';
 import {
   fireEvent,
   render,
@@ -9,14 +11,6 @@ import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvid
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/ownedRepositories';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -57,15 +59,8 @@ jest.mock('../openSavedGeneratedReportReferences', () =>
   mockCompileMemoryLoader('../openSavedGeneratedReportReferences'),
 );
 jest.unmock('../../assistantAppearance/appearanceStore');
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../providers/diagnostics', () => ({
   providerDiagnostic: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 it('reopens the exact committed dated correction in the same Memory detail', async () => {

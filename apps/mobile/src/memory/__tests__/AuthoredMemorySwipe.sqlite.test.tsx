@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
 import { createAgentMemory } from '@orot/agent-memory';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -10,9 +12,6 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
 import { processStatementMemoryJobs } from '../userStatementMemoryProcessing';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('the stock saved Memory list reveals Delete and confirms exact authored deletion', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');

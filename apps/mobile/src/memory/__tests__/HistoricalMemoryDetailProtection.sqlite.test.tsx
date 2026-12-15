@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import { runMigrations } from '@orot/storage';
 import { AppState } from 'react-native';
@@ -60,10 +62,6 @@ jest.mock('../unifiedSavedMemories', () =>
 jest.mock('../savedLocalMemories', () =>
   mockCompileHistoricalMemoryModule('../savedLocalMemories'),
 );
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: async () => ({ list: async () => [] }),
 }));
@@ -82,7 +80,6 @@ jest.mock('@orot/agent-memory', () => ({
     throw new Error('Do not open an AI memory engine from Memory Detail.');
   }),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative');
 beforeEach(resetHistoricalProtectionMock);
 
 function gate() {

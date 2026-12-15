@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/memoryDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState, PanResponder, Platform } from 'react-native';
@@ -9,12 +12,6 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { savedAgentMemoryDeletion } from '../savedAgentMemoryDeletion';
 import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each([
   'confirm',

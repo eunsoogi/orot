@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -16,7 +17,6 @@ import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportR
 
 jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/ConversationSessionsContext');
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const originalText = '저장된 합성 생성 질문';
 const replacementText = '원본이 아닌 교체 질문';

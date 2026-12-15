@@ -1,8 +1,8 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen } from '@testing-library/react-native';
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 const original: ManualHistoryScreenRecord = {
   id: 'synthetic-original',
   kind: 'note',
