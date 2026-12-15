@@ -66,9 +66,8 @@ test('shows grouped, read-only tools with both route states', async () => {
   const liveRows = catalog.groups.flatMap(group => group.tools);
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
-    `음성 통화에서는 도구 ${catalog.liveUnavailable}개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 ${catalog.livePending}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.`,
+    `도구 ${liveRows.filter(row => row.live === 'pending').length}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.`,
   );
-  // Text-only tools carry no promise of coming to Live.
   expect(gap).not.toHaveTextContent(/아직/);
   expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
     /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
@@ -97,8 +96,8 @@ test('shows grouped, read-only tools with both route states', async () => {
   ).toMatch(/글 대화: 지원\. 음성 통화: 준비 중\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화: 글 대화에서만\.$/);
-  // Every Live gap has its own row state: eight saves and two composer reads.
+  ).toMatch(/음성 통화: 준비 중\.$/);
+  // Every tool a voice call is not offered yet reads as being prepared.
   const rowLabels = screen
     .getAllByTestId(/^settings-ai-tool-/)
     .map(row => row.props.accessibilityLabel as string);
@@ -111,11 +110,11 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-visitQuestions').props
       .accessibilityLabel,
-  ).toMatch(/^진료 질문 기억\. .*글 대화: 지원\. 음성 통화: 글 대화에서만\.$/);
+  ).toMatch(/^진료 질문 기억\. .*글 대화: 지원\. 음성 통화: 준비 중\.$/);
   for (const key of ['recordingTranscript', 'heartRate'])
     expect(
       screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
-    ).toMatch(/음성 통화: 글 대화에서만\.$/);
+    ).toMatch(/음성 통화: 준비 중\.$/);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
 });
 

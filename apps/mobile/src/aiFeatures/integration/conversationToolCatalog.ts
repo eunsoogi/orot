@@ -1,7 +1,6 @@
 import {
   conversationToolDeclarations,
   conversationToolGroups,
-  conversationToolIds,
   type ConversationToolDeclarations,
   type ConversationToolGroup,
 } from '../../conversationTools/conversationToolDeclarations';
@@ -24,19 +23,9 @@ export type ConversationToolRouteState =
   | 'with-search-consent'
   /** Not supported on this route (no pill). */
   | 'text-only'
-  /** Not supported on Live yet, and a delivering issue is open. */
+  /** Not offered on voice calls yet: the shared builder leaves it out of a
+   * voice call for a declared reason other than search consent. */
   | 'pending';
-
-/**
- * Tools Settings describes as being prepared for Live. This is a display
- * fact, not an offer decision: the shared builder never reads it, and a test
- * fails when a listed tool is offered on a voice call. Each entry names the
- * issue that delivers the Live route.
- */
-export const livePreparedConversationTools: readonly string[] = Object.freeze([
-  // #3940: saving what the user said, on voice calls.
-  conversationToolIds.statedMemory,
-]);
 
 type Declared = typeof conversationToolDeclarations;
 
@@ -59,10 +48,7 @@ export interface ConversationToolCatalog<
     readonly group: ConversationToolCatalogGroup;
     readonly tools: readonly ConversationToolCatalogEntry<D>[];
   }[];
-  /** Tools that Live does not register, counted from the rows above. */
-  readonly liveUnavailable: number;
-  /** The subset of `liveUnavailable` being prepared for Live; only these
-   * may be described as coming to Live. */
+  /** Tools being prepared for voice calls, counted from the rows above. */
   readonly livePending: number;
 }
 
@@ -97,14 +83,19 @@ export function projectConversationToolCatalog<
     return missing === 'search-consent' ? 'with-search-consent' : 'text-only';
   };
   // On Live the registration decides what is carried; the builder's voice
-  // call answer says which carried tool needs search consent. A tool Live
-  // does not carry is not supported unless it is being prepared.
+  // call answer says which carried tool needs search consent. A tool the
+  // builder leaves out of a voice call for any other declared reason is being
+  // prepared; one whose preconditions hold but that the registration lacks
+  // is not supported.
   const liveState = (id: string): ConversationToolRouteState => {
+    const state = livePolicy[id]!.live;
     if (live.has(id))
-      return livePolicy[id]!.live === 'registered-with-search-consent'
+      return state === 'registered-with-search-consent'
         ? 'with-search-consent'
         : 'available';
-    return livePreparedConversationTools.includes(id) ? 'pending' : 'text-only';
+    return state === 'registered' || state === 'registered-with-search-consent'
+      ? 'text-only'
+      : 'pending';
   };
   const entries = Object.entries(declarations).map(([copyKey, tool]) => ({
     group: tool.group,
@@ -125,9 +116,6 @@ export function projectConversationToolCatalog<
           .map(item => item.entry),
       }))
       .filter(item => item.tools.length > 0),
-    liveUnavailable: entries.filter(
-      ({ entry }) => entry.live === 'pending' || entry.live === 'text-only',
-    ).length,
     livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
   };
 }
