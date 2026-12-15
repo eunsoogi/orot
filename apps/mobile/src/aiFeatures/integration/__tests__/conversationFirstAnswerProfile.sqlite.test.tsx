@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
@@ -55,12 +55,10 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
   const trace = tracer();
   const model = installFirstAnswerModel(trace);
   const diagnostics: { stage: string; outcome: string; at: number }[] = [];
-  const previous = NativeModules.OrotProviderDiagnostics;
-  NativeModules.OrotProviderDiagnostics = {
-    enabled: true,
-    report: (_feature: string, stage: string, outcome: string) =>
+  const restoreDiagnostics = installProviderDiagnosticsBridge(
+    (_feature: string, stage: string, outcome: string) =>
       diagnostics.push({ stage, outcome, at: performance.now() }),
-  };
+  );
   let outcomeAt: number | undefined;
   const feature = await createMountedShortcutRoundTrip(raw =>
     firstAnswerServices({
@@ -178,7 +176,7 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     };
   } finally {
     await feature.close();
-    NativeModules.OrotProviderDiagnostics = previous;
+    restoreDiagnostics();
     jest.restoreAllMocks();
   }
 }

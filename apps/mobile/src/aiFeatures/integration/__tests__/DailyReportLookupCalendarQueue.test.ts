@@ -1,8 +1,9 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (input: string) =>
     require('node:crypto').createHash('sha256').update(input).digest('hex'),
 }));
-import { NativeModules } from 'react-native';
+
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { calendarFixture } from '../testSupport/dailyReportCalendarTestFixture';
@@ -14,6 +15,8 @@ import {
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { createDailyReportService } from '../dailyReportService';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 function gate() {
   let release!: () => void;
@@ -75,7 +78,7 @@ test.each([
           ? { ...response, access: 'denied' as const }
           : response;
       });
-    const original = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn<void, [string, string, string]>();
     const signal = new AbortController();
     const run = createDailyReportService({
@@ -106,7 +109,7 @@ test.each([
         )
           candidateReads++;
       });
-      NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+      setDiagnostics({ enabled: true, report });
       lookup = createDailyReportStorage(f.database, calendar.read).lookup(
         originalRun.context.identity,
         signal.signal,
@@ -224,7 +227,7 @@ test.each([
       await lookup;
       await firstOther;
       await secondOther;
-      NativeModules.OrotProviderDiagnostics = original;
+      setDiagnostics.restore();
       await f.close();
     }
   },

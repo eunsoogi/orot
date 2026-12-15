@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/localStorage';
+import { mockProcessIdentity } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { expectCommittedHistoryMarker } from '../testSupport/committedHistorySaveSpy';
 import {
@@ -6,7 +7,6 @@ import {
   actionRecoveryDecision,
 } from '../testSupport/retainedActionSources';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
-import { NativeModules } from 'react-native';
 import { committedActionCrashSnapshot } from '../testSupport/committedActionCrashSnapshot';
 import { openConversationRecovery } from '../../../storage/openConversationRecovery';
 import { runCommittedActionConversationWorkflow } from '../../../ragConversation/runCommittedActionConversationWorkflow';
@@ -26,6 +26,9 @@ import { conversationHistoryAction } from '../conversationHistoryAction';
 import { captureColdRagConversationState } from '../coldRagConversationState';
 import { restoreColdRagConversationFactory } from '../restoreColdRagConversationFactory';
 // Real protected SQLite and LangGraph; all model output and history are synthetic.
+
+const nativeProcess = mockProcessIdentity();
+
 test.each([
   [2, true],
   [2, false],
@@ -37,10 +40,8 @@ test.each([
   'recovers a later committed action before its graph result checkpoint without another write, count=%s decision=%s',
   async (count, mode) => {
     const allowed = mode === true;
-    const originalNative = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      processIdentity: async () => '11111111-1111-4111-8111-111111111111',
-    };
+
+    nativeProcess.set('11111111-1111-4111-8111-111111111111');
     const db = openSqliteTestDatabase(':memory:');
     try {
       await prepareBorrowedDatabase(db.database);
@@ -190,9 +191,7 @@ test.each([
       expect(
         await openConversationRecovery(db.database, owner, signal),
       ).toBeUndefined();
-      NativeModules.ConversationExecutionModule = {
-        processIdentity: async () => '22222222-2222-4222-8222-222222222222',
-      };
+      nativeProcess.set('22222222-2222-4222-8222-222222222222');
       const reopened = await openConversationRecovery(
         db.database,
         owner,
@@ -242,7 +241,7 @@ test.each([
       ).toBeUndefined();
       expect(save).toHaveBeenCalledTimes(count);
     } finally {
-      NativeModules.ConversationExecutionModule = originalNative;
+      nativeProcess.restore();
       db.close();
     }
   },

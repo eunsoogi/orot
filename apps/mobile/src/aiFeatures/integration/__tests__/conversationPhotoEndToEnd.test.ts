@@ -1,5 +1,5 @@
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -16,10 +16,8 @@ import type { RagConversationObserver } from '../../../ragConversation/conversat
 import { currentMedicalDocumentGeneration } from '../../../medicalDocuments/medicalDocumentLifecycle';
 test('photo-only OCR crosses explicit consent, provider, protected save and fresh restore', async () => {
   const db = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
-  NativeModules.MedicalDocumentImportModule = {
-    ensureMedicalDocumentOriginal: jest.fn().mockResolvedValue(undefined),
-  };
+
+  const { restore: restoreDocumentImport } = installPhotoOriginalBridge();
   const f = publicEvidenceFixture();
   const generate = jest.fn().mockResolvedValue(
     providerSuccess({
@@ -244,7 +242,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
       }),
     ).toBeNull();
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
+    restoreDocumentImport();
     db.close();
   }
 });

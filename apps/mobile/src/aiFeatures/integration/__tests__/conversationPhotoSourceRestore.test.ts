@@ -1,5 +1,5 @@
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -13,11 +13,9 @@ import type { ConversationSubmittedInput } from '../../../ragConversation/conver
 
 test('photo evidence survives protected save and reopens only while its original remains valid', async () => {
   const db = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
-  const ensure = jest.fn().mockResolvedValue(undefined);
-  NativeModules.MedicalDocumentImportModule = {
-    ensureMedicalDocumentOriginal: ensure,
-  };
+
+  const { ensure, restore: restoreDocumentImport } =
+    installPhotoOriginalBridge();
   const submitted: ConversationSubmittedInput = {
     schemaVersion: 1,
     inputRevision: 1,
@@ -144,7 +142,7 @@ test('photo evidence survives protected save and reopens only while its original
       }),
     ).toBeNull();
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
+    restoreDocumentImport();
     db.close();
   }
 });

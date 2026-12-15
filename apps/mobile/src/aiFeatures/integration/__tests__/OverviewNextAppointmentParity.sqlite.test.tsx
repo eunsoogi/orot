@@ -1,6 +1,6 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import {
   createAppointmentRepository,
   createRecordRepository,
@@ -36,13 +36,13 @@ test('proves the settled displayed appointment without substituting a different 
   let mounted: Awaited<ReturnType<typeof render>> | undefined;
   let now = Date.parse('2035-06-02T00:00:00Z');
   const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
-  const native = NativeModules.ConversationExecutionModule;
+
   let generation = '00000000-0000-4000-8000-000000000001';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     addListener: jest.fn(),
     removeListeners: jest.fn(),
     encounterProtectedDataGeneration: async () => generation,
-  };
+  });
   try {
     await prepareBorrowedDatabase(connection.database);
     const records = createRecordRepository(connection.database);
@@ -243,7 +243,7 @@ test('proves the settled displayed appointment without substituting a different 
     expect(legacy.items[0]?.content).toContain('Eligible synthetic B');
   } finally {
     await mounted?.unmount();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
     clock.mockRestore();
     connection.close();
   }

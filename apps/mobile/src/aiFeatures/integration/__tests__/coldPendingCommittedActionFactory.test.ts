@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/localStorage';
+import { mockProcessIdentity } from '../testSupport/conversationNativeFixtures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { committedActionCrashSnapshot } from '../testSupport/committedActionCrashSnapshot';
 import { openConversationRecovery } from '../../../storage/openConversationRecovery';
 import { runCommittedActionConversationWorkflow } from '../../../ragConversation/runCommittedActionConversationWorkflow';
@@ -21,13 +21,13 @@ import { captureColdRagConversationState } from '../coldRagConversationState';
 import { restoreColdRagConversationFactory } from '../restoreColdRagConversationFactory';
 
 // Real protected SQLite and LangGraph; all model output and history are synthetic.
+
+const nativeProcess = mockProcessIdentity();
+
 test.each([true, false])(
   'recovers a committed action before its graph result checkpoint without another write, decision=%s',
   async allowed => {
-    const originalNative = NativeModules.ConversationExecutionModule;
-    NativeModules.ConversationExecutionModule = {
-      processIdentity: async () => '11111111-1111-4111-8111-111111111111',
-    };
+    nativeProcess.set('11111111-1111-4111-8111-111111111111');
     const db = openSqliteTestDatabase(':memory:');
     try {
       await prepareBorrowedDatabase(db.database);
@@ -167,9 +167,7 @@ test.each([true, false])(
       expect(
         await openConversationRecovery(db.database, owner, signal),
       ).toBeUndefined();
-      NativeModules.ConversationExecutionModule = {
-        processIdentity: async () => '22222222-2222-4222-8222-222222222222',
-      };
+      nativeProcess.set('22222222-2222-4222-8222-222222222222');
       const reopened = await openConversationRecovery(
         db.database,
         owner,
@@ -217,7 +215,7 @@ test.each([true, false])(
       ).toBeUndefined();
       expect(save).toHaveBeenCalledTimes(1);
     } finally {
-      NativeModules.ConversationExecutionModule = originalNative;
+      nativeProcess.restore();
       db.close();
     }
   },

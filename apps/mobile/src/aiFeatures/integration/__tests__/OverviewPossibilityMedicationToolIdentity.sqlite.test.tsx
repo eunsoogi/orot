@@ -1,7 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/ownedLocalStorage';
 import '../../../../test-support/mocks/safeArea';
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { applyDefinitionSnapshot } from '../../../healthkit/medications/definitions';
 import { medication } from '../../../healthkit/medications/testSupport';
@@ -120,9 +120,9 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
       isActive: async () => true,
       end: () => {},
     });
-    const prior = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const checkOutcome = async () => {
       expect(model.sent()).toBe(1);
       const outcomes = (stage: string) =>
@@ -231,7 +231,7 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
         ).findByText(answer.observations),
       ).toBeVisible();
     } finally {
-      NativeModules.OrotProviderDiagnostics = prior;
+      restoreDiagnostics();
       await feature.close();
       jest.restoreAllMocks();
     }

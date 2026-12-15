@@ -1,6 +1,6 @@
 import '../../../../test-support/mocks/localStorage';
+import { mockProcessIdentity } from '../testSupport/conversationNativeFixtures';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { recoverConversationHealthHistory } from '../../../storage/recoverConversationHealthHistory';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { providerSuccess } from '@orot/model-runtime';
@@ -18,18 +18,13 @@ import { conversationHistoryAction } from '../conversationHistoryAction';
 import { captureColdRagConversationState } from '../coldRagConversationState';
 import { restoreColdRagConversationFactory } from '../restoreColdRagConversationFactory';
 
-const originalNative = NativeModules.ConversationExecutionModule;
-afterEach(() => {
-  NativeModules.ConversationExecutionModule = originalNative;
-});
+const nativeProcess = mockProcessIdentity();
 
 // Real protected SQLite and LangGraph; all model output and history are synthetic.
 test.each([true, false] as const)(
   'restores two distinct committed history actions without replay, decision=%s',
   async mode => {
-    NativeModules.ConversationExecutionModule = {
-      processIdentity: async () => '12345678-1234-4234-8234-123456789abc',
-    };
+    nativeProcess.set('12345678-1234-4234-8234-123456789abc');
     const allowed = mode !== false;
 
     await withMigratedDatabase(async db => {

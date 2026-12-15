@@ -1,10 +1,10 @@
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import * as periodRemoval from '../../../storage/conversationPeriodRemoval';
 import { previousPeriodNotRemoved } from '../../../storage/testSupport/previousPeriodNotRemoved';
 import { traceSyntheticHealthSql } from '../../../../test-support/traceSyntheticHealthSql';
 import { tracePeriodReaderProvenance } from '../testSupport/tracePeriodReaderProvenance';
 import { appendSyntheticPriorTools } from '../testSupport/appendSyntheticPriorTools';
 import { traceCaptureOwners } from '../testSupport/traceCaptureOwners';
-import { NativeModules } from 'react-native';
 import { createAiFeatureServices } from '../featureServices';
 import { apple, selectionStore, consent } from '../featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
@@ -47,7 +47,7 @@ test.each(cases)('residual actual send retention: %s', async variant => {
   const ownerQueries = new Map<string, Map<string, number>>();
   const counts = new Map<string, Map<string, number>>();
   const phaseDiagnostics: Record<string, Record<string, number>> = {};
-  const previousDiagnostic = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn((_provider, stage, outcome) => {
     if (stage.startsWith('conversation_'))
       marks[`${stage}:${outcome}`] = performance.now() - started;
@@ -63,7 +63,7 @@ test.each(cases)('residual actual send retention: %s', async variant => {
       group[stage] = (group[stage] ?? 0) + 1;
     }
   });
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const healthSql =
     env.OROT_SYNTHETIC_HEALTH_SQL === '1'
       ? traceSyntheticHealthSql(f.database, () => phase)
@@ -233,7 +233,7 @@ test.each(cases)('residual actual send retention: %s', async variant => {
     ownerTrace.restore();
     readerTrace.restore();
 
-    NativeModules.OrotProviderDiagnostics = previousDiagnostic;
+    restoreDiagnostics();
     f.database.transaction = transaction;
     healthSql?.restore();
     previousRemoval?.mockRestore();

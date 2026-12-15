@@ -1,5 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
-import { NativeModules } from 'react-native';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   createRecordRepository,
@@ -9,7 +9,6 @@ import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRo
 import { createAiFeatureServices } from '../featureServices';
 import { apple, localData, selectionStore } from '../featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
@@ -135,12 +134,8 @@ test.each(['opening', 'report'] as const)(
       };
     });
 
-    const previous = NativeModules.OrotProviderDiagnostics;
     const diagnostic = jest.fn();
-    NativeModules.OrotProviderDiagnostics = {
-      enabled: true,
-      report: diagnostic,
-    };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(diagnostic);
     const readMarker = () =>
       diagnostic.mock.calls.filter(
         ([diagnosticFeature, stage]) =>
@@ -188,7 +183,7 @@ test.each(['opening', 'report'] as const)(
       review.release();
       report.release();
       await feature.close();
-      NativeModules.OrotProviderDiagnostics = previous;
+      restoreDiagnostics();
     }
   },
 );

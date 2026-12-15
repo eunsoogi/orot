@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import * as authority from '../boundCaptureAuthority';
-import { NativeModules } from 'react-native';
 import { createAiFeatureServices } from '../featureServices';
 import { apple, selectionStore, consent } from '../featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
@@ -30,7 +30,7 @@ test.each([
   let phase = 'preparation';
   const counts = new Map<string, Map<string, number>>();
   const phaseDiagnostics: Record<string, Record<string, number>> = {};
-  const previousDiagnostic = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn((_provider, stage, outcome) => {
     if (stage.startsWith('conversation_'))
       marks[`${stage}:${outcome}`] = performance.now() - started;
@@ -46,7 +46,7 @@ test.each([
       group[stage] = (group[stage] ?? 0) + 1;
     }
   });
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const transaction = f.database.transaction.bind(f.database);
   f.database.transaction = work =>
     transaction(async tx => {
@@ -179,7 +179,7 @@ test.each([
     await expect(f.storage.read('saved-answer')).resolves.toBeNull();
   } finally {
     baseline?.mockRestore();
-    NativeModules.OrotProviderDiagnostics = previousDiagnostic;
+    restoreDiagnostics();
     f.database.transaction = transaction;
     f.close();
   }

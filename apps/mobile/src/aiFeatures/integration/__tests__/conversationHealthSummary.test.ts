@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { apple } from '../featureServiceFixtures';
-import { NativeModules } from 'react-native';
 import { AiProviderSelectionError } from '../provider';
 import { createConversationHealthSummary } from '../conversationHealthSummary';
 import type { createHealthSummaryService } from '../healthSummaryService';
@@ -80,8 +80,7 @@ test.each([
       },
     );
     const report = jest.fn();
-    const original = NativeModules.OrotProviderDiagnostics;
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     try {
       const result = await createConversationHealthSummary(service)(
         { question: 'SYNTHETIC PRIVATE QUESTION' },
@@ -97,7 +96,7 @@ test.each([
         ['health_summary', 'summary_result', token],
       ]);
     } finally {
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
     }
   },
 );
@@ -107,8 +106,7 @@ test('unverified selected service failure cannot claim the Apple-only diagnostic
     throw new AiProviderSelectionError('unavailable');
   });
   const report = jest.fn();
-  const original = NativeModules.OrotProviderDiagnostics;
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   try {
     await expect(
       createConversationHealthSummary(service)(
@@ -118,6 +116,6 @@ test('unverified selected service failure cannot claim the Apple-only diagnostic
     ).resolves.toEqual({ status: 'failure', kind: 'provider_unavailable' });
     expect(report).not.toHaveBeenCalled();
   } finally {
-    NativeModules.OrotProviderDiagnostics = original;
+    restoreDiagnostics();
   }
 });

@@ -1,8 +1,8 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 jest.mock('../../../calendar/calendarBridge', () => ({
   createCalendarBridge: jest.fn(),
 }));
 import { createCalendarBridge } from '../../../calendar/calendarBridge';
-import { NativeModules } from 'react-native';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 jest.mock('../../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (input: string) =>
@@ -17,6 +17,8 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 function gate() {
   let release!: () => void;
@@ -59,7 +61,7 @@ test.each([true, false])(
     let blocker: Promise<void> | undefined;
     let mockedTransaction: jest.SpyInstance | undefined;
     let clock: jest.SpyInstance<number, []> | undefined;
-    const originalDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn<void, [string, string, string]>();
     const observed = () =>
       report.mock.calls.filter(([feature]) =>
@@ -107,9 +109,7 @@ test.each([true, false])(
       await enteredBlocker.wait;
       let ticks = 0;
       clock = jest.spyOn(performance, 'now').mockImplementation(() => ticks);
-      NativeModules.OrotProviderDiagnostics = enabled
-        ? { enabled: true, report }
-        : { report };
+      setDiagnostics(enabled ? { enabled: true, report } : { report });
       const transaction = f.database.transaction.bind(f.database);
       mockedTransaction = jest
         .spyOn(f.database, 'transaction')
@@ -209,7 +209,7 @@ test.each([true, false])(
       heldSql.release();
       held.release();
       await blocker;
-      NativeModules.OrotProviderDiagnostics = originalDiagnostics;
+      setDiagnostics.restore();
       mockedTransaction?.mockRestore();
       clock?.mockRestore();
       await pending;

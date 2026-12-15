@@ -1,14 +1,12 @@
-import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 
 test('requires the real retained request and checks its exact protected original', async () => {
-  const ensureMedicalDocumentOriginal = jest.fn().mockResolvedValue(undefined);
-  const restore = installNativeModule('MedicalDocumentImportModule', {
-    ensureMedicalDocumentOriginal,
-  });
+  const { ensure: ensureMedicalDocumentOriginal, restore } =
+    installPhotoOriginalBridge();
   const input: ConversationSubmittedInput = {
     schemaVersion: 1,
     inputRevision: 1,
