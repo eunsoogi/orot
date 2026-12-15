@@ -8,6 +8,7 @@ import type {
 } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -15,7 +16,6 @@ import { sourceId, sqliteReviewFixture } from './sqliteReview';
 import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
 import type { NativeChatGPTEncounterPageOwner } from '../chatGPTPlanPageDispatch';
-
 import { assertNativeStockPlanWire } from './nativeStockPlanWire';
 import {
   assertSyntheticGuidedApplePrompt,
@@ -33,7 +33,7 @@ afterEach(() => {
 export const recordingId = sourceId + ':long-route';
 const dataText = 'Synthetic ninth line only.';
 
-type RemoteLane = 'pcc' | 'plan' | 'plan-no-owner' | 'anthropic' | 'gemini';
+type RemoteLane = 'pcc' | 'plan' | 'plan-no-owner' | 'api-0' | 'api-1';
 
 export async function harness(
   count = 9,
@@ -46,8 +46,8 @@ export async function harness(
   const choice =
     lane === 'pcc'
       ? { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID }
-      : lane === 'anthropic' || lane === 'gemini'
-        ? { providerId: lane + '-api', modelId: 'synthetic-remote' } // vendor id
+      : lane === 'api-0' || lane === 'api-1' // registered API-key vendor
+        ? { providerId: apiKeyProviders[+lane[4]!]!.id, modelId: 'synthetic' }
         : {
             providerId: remote
               ? selectedPlan

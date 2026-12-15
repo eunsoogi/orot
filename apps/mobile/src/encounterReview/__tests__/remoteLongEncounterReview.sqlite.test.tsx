@@ -40,7 +40,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-describe.each(['pcc', 'plan', 'anthropic', 'gemini'] as const)('%s', lane => {
+describe.each(['pcc', 'plan', 'api-0', 'api-1'] as const)('%s', lane => {
   test.each([
     'save',
     'far',

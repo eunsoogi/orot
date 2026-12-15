@@ -26,7 +26,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 // Eight current segments still fit one request. The same selected model gets
 // the whole transcript, including its final segment, and Save stays explicit.
-test.each(['pcc', 'anthropic', 'gemini'] as const)(
+test.each(['pcc', 'api-0', 'api-1'] as const)(
   'eight-segment %s review sends the final segment once and waits for Save',
   async lane => {
     const { choice, calls, ordinaryGenerate, final } = await harness(8, lane);
