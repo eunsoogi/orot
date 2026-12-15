@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { TestInstance, TestNode } from 'test-renderer';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { t } from '../../i18n';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 import AppointmentsScreen from '../AppointmentsScreen';
 
 test('uses the Settings page title and gutter inside the appointment scroll', async () => {

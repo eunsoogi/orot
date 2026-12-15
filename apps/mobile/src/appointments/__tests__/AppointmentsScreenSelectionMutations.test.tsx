@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { withAppointmentChangeEvents } from '../appointmentChangeEvents';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 
 beforeEach(() => {
   jest.useFakeTimers();

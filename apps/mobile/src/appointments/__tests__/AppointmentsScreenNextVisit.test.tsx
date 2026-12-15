@@ -9,7 +9,7 @@ import {
 import { Alert, StyleSheet } from 'react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { appColors } from '../../layout/appColors';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 
 beforeEach(() => {
   jest.useFakeTimers();

@@ -10,7 +10,7 @@ import {
 import type { Appointment } from '@orot/storage';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { withAppointmentChangeEvents } from '../appointmentChangeEvents';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 
 beforeEach(() => {

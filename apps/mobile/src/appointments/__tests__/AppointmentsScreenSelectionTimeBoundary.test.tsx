@@ -1,7 +1,7 @@
 import { appointment, now } from '../testSupport/appointmentSelection';
 import { act, render, screen } from '@testing-library/react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 
 beforeEach(() => {
   jest.useFakeTimers();

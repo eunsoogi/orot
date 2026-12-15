@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import type { NavigationRoute } from '../../navigation/navigationController';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 
 const windowBounds = new Map<
   string,
