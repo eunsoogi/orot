@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { protectedDatabaseOwnerIdentity } from '../../storage/protectedReadEpoch';
 import { removalTouchesPeriod } from '../../ragConversation/healthPeriodDeletionScope';
 import {
   removedRecord,
@@ -64,11 +65,78 @@ export function shownReportPresence(database?: SqlDatabase) {
     dependsOnSession(sessionId: string) {
       return found?.sessions.has(sessionId) === true;
     },
+    /** Only typed, already-settled conversation lineage can explain a withdrawal. */
+    namesAncestor(root: string) {
+      return (
+        !artifacts.includes(root) &&
+        found?.opaque === false &&
+        found.reports.has(root)
+      );
+    },
     affects(
       origin: LocalSourceDeletionOrigin,
       deleted: ReadonlySet<string> | undefined,
       details: SourceDeletionDetails | undefined,
     ) {
+      // A known foreign protected DB cannot withdraw this owned display. Keep
+      // the existing conservative check when either side has no owner receipt.
+      const owner = database && protectedDatabaseOwnerIdentity(database);
+      if (
+        origin === 'local' &&
+        owner &&
+        details?.databaseOwner &&
+        details.databaseOwner !== owner
+      )
+        return false;
+      if (
+        origin === 'local' &&
+        details?.scopedDerivedDeletion &&
+        artifacts.length &&
+        !summaries.length
+      ) {
+        const removedReports = details.artifactIds;
+        const removedRuns = details.summaryIds;
+        if (!removedReports || !removedRuns || !found || found.opaque)
+          return true;
+        const {
+          visitQuestionIds: changed,
+          invalidatedArtifactIds: invalidated,
+        } = details.scopedDerivedDeletion;
+        return (
+          Boolean(
+            changed &&
+            [...changed].some(id =>
+              found?.citedByKind.get('visit_question')?.has(id),
+            ),
+          ) ||
+          [...found.reports].some(
+            id => removedReports.has(id) || invalidated?.has(id),
+          ) ||
+          [...found.citedSummaries].some(id => removedRuns.has(id))
+        );
+      }
+      if (
+        origin === 'local' &&
+        details?.legacySymptomFence &&
+        artifacts.length &&
+        !summaries.length
+      ) {
+        if (!found || found.opaque || found.citedSummaries.size) return true;
+        const { id, effectiveAt } = details.legacySymptomFence;
+        return (
+          found.citedByKind.get('symptom_entry')?.has(id) ||
+          found.periods.some(({ topic, from, to }) =>
+            removalTouchesPeriod(
+              { kind: 'symptom_entry', effectiveAt },
+              topic,
+              {
+                fromInclusive: keyInstant(from),
+                toExclusive: keyInstant(to),
+              },
+            ),
+          )
+        );
+      }
       if (origin !== 'healthkit' || !deleted) return true;
       const removedRuns = details?.summaryIds;
       const runGone = (id: string | undefined) =>
@@ -107,6 +175,7 @@ export function shownReportPresence(database?: SqlDatabase) {
 function readNothing(): ShownReportDependencies {
   return {
     cited: new Set(),
+    citedByKind: new Map(),
     reports: new Set(),
     citedSummaries: new Set(),
     periods: [],

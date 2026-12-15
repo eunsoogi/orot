@@ -1,4 +1,7 @@
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  beginVisitNotice,
+  notifyVisitNotice,
+} from './reviewedVisitDeletionNotice';
 import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantine';
 import { prepareQuestionGenerations } from './generationMetadata';
 import {
@@ -16,7 +19,6 @@ import type {
   SavedQuestionRevision,
 } from './taskContract';
 import {
-  deleteOmittedPreparedQuestions,
   sameQuestionContent,
   validateQuestionIdentities,
 } from './persistenceIdentity';
@@ -107,7 +109,6 @@ export async function saveReviewedVisitQuestions(
       input.evidence.metadataByCitation,
       appointment.effectiveAt,
     );
-
     for (const citation of citations) {
       const metadata = input.evidence.metadataByCitation.get(
         visitQuestionCitationKey(citation),
@@ -193,7 +194,7 @@ export async function saveReviewedVisitQuestions(
           : {}),
       }),
     );
-    const deleted = await deleteOmittedPreparedQuestions(sql, input, reviewed);
+    const deletion = await beginVisitNotice(sql, input, reviewed);
     for (let index = 0; index < reviewed.length; index += 1) {
       const question = reviewed[index]!;
       const prior = existing.get(question.id);
@@ -210,6 +211,7 @@ export async function saveReviewedVisitQuestions(
         );
       }
       await writer.put('visit_question', question);
+      deletion.wrote(question.id);
       if (sql) await markCurrentVisitPeriod(sql, question);
       for (const source of question.healthContextSources ?? []) {
         if (!sql)
@@ -217,9 +219,10 @@ export async function saveReviewedVisitQuestions(
         await appendVisitQuestionPeriod(sql, question.id, source);
       }
     }
+    const deleted = await deletion.finish();
     return { appointment, questions: reviewed, deleted };
   });
-  if (saved.deleted) notifyLocalSourceDeleted();
+  notifyVisitNotice(saved.deleted);
   notifyReviewedQuestionCommit(input.appointmentId);
 
   // A restored legacy row has no verifiable source location; do not promote it

@@ -19,6 +19,7 @@ import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { overviewWidgetBlockedCopy } from './overviewWidgetBlocked';
 import type { PossibilityCreateBlocked } from './useOverviewPossibilityGeneration';
+import type { PossibilityWithdrawal } from './overviewPossibilityWithdrawal';
 import type { ComponentProps } from 'react';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 
@@ -47,6 +48,7 @@ export function OverviewPossibilityArtifact({
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
   ) & {
+    readonly withdrawal?: PossibilityWithdrawal;
     canAct?: () => boolean;
     canCreate: boolean;
     create: () => void;
@@ -84,6 +86,7 @@ export function OverviewPossibilityArtifact({
   // separate actions.
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     artifact.state === 'empty' &&
+      !artifact.withdrawal &&
       verifiedEmptyAnalysis === true &&
       !displayOnly &&
       (artifact.canCreate || artifact.actionBusy === true),
@@ -162,7 +165,15 @@ export function OverviewPossibilityArtifact({
           emphasizeEmpty={initialAnalysis}
           onRetry={artifact.reload}
           message={
-            conversationError ? overviewWidgetBlockedCopy[blocked] : undefined
+            artifact.withdrawal === 'evidence-deleted'
+              ? 'overview.widget.possibility.evidenceDeleted'
+              : artifact.withdrawal === 'conversation-hidden'
+                ? 'overview.widget.possibility.conversationHidden'
+                : artifact.withdrawal === 'linked-material-deleted'
+                  ? 'overview.widget.possibility.linkedMaterialDeleted'
+                  : conversationError
+                    ? overviewWidgetBlockedCopy[blocked]
+                    : undefined
           }
         />
       )}

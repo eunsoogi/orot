@@ -12,6 +12,7 @@ import {
 } from './conversationHideRollback';
 import { createHideOwnedConversationSession } from './hideOwnedConversationSession';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
@@ -103,7 +104,11 @@ export function createConversationSessionVisibility(
           [expectedVersion + 1, id, expectedVersion - 1],
         );
       });
-      notifyConversationVisibilityChanged(id, 'restored');
+      notifyConversationVisibilityChanged(
+        id,
+        'restored',
+        protectedDatabaseOwnerIdentity(database),
+      );
       return expectedVersion + 1;
     },
     /** Null means the exact hidden revision was absent. An empty list means no files were claimed. */

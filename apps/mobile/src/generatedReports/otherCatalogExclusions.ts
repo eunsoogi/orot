@@ -1,3 +1,5 @@
+import { beginCatalogDeletionReceipt } from './catalogDeletionReceipt';
+import type { SourceDeletionDetails } from '../storage/localDataClearEvents';
 import { isConversationMaterialKind } from './conversationMaterialKind';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { recentSummaryStamp, recentRemovalSelection } from './catalogRowOwner';
@@ -81,6 +83,7 @@ export async function prepareOtherCatalogRemoval(
   database: SqlDatabase,
   row: GeneratedReportRow,
   authority: RemovalAuthority,
+  captureCommitted?: (details: SourceDeletionDetails) => void,
 ): Promise<(() => Promise<boolean>) | undefined> {
   if (
     row.origin === 'conversation' ||
@@ -99,6 +102,7 @@ export async function prepareOtherCatalogRemoval(
     consumed = true;
     if (!authority.current()) return false;
     let deleted = false;
+    let details: SourceDeletionDetails | undefined;
     const revoked = new Error('Generated material catalog owner was lost.');
     try {
       await database.transaction(async tx => {
@@ -109,20 +113,30 @@ export async function prepareOtherCatalogRemoval(
           !authority.current()
         )
           return;
-        deleted =
-          row.origin === 'summary'
-            ? await preserveAuthoredVisitAnswers(tx, () =>
-                authority.current()
-                  ? deleteSummary(tx, row)
-                  : Promise.resolve(false),
-              )
-            : await deleteVisitQuestionGroup(tx, row.id, authority.current);
+        const capture = await beginCatalogDeletionReceipt(tx, captureCommitted);
+        let visitQuestionIds: ReadonlySet<string> | undefined;
+        if (row.origin === 'summary') {
+          deleted = await preserveAuthoredVisitAnswers(tx, () =>
+            authority.current()
+              ? deleteSummary(tx, row)
+              : Promise.resolve(false),
+          );
+        } else {
+          visitQuestionIds = await deleteVisitQuestionGroup(
+            tx,
+            row.id,
+            authority.current,
+          );
+          deleted = visitQuestionIds !== undefined;
+        }
+        if (deleted) details = await capture?.(visitQuestionIds);
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
       if (error !== revoked) throw error;
       return false;
     }
+    if (deleted && details) captureCommitted?.(details);
     return deleted;
   };
 }
@@ -163,10 +177,8 @@ async function deleteVisitQuestionGroup(
       THEN json_extract(payload_json,'$.appointmentId') END=?`,
     [appointmentId],
   );
-  if (!current()) return false;
-  return deletePreparedVisitQuestions(
-    tx,
-    appointmentId,
-    rows.map(row => String(row.id)),
-  );
+  if (!current() || rows.some(row => typeof row.id !== 'string')) return;
+  const ids = rows.map(row => String(row.id));
+  if (await deletePreparedVisitQuestions(tx, appointmentId, ids))
+    return new Set(ids);
 }
