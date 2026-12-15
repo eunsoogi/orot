@@ -62,7 +62,7 @@ export function appleVisitPeriodTool(
     Array.isArray(properties)
   )
     return undefined;
-  const { days, window, topics, detail } = properties as JsonObject;
+  const { days, window, topics, detail, numeric } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
   const windowSchema = objectRecord(window);
   const fields = objectRecord(windowSchema?.properties);
@@ -84,7 +84,9 @@ export function appleVisitPeriodTool(
     if (
       !input ||
       Object.keys(input).some(
-        key => !['period', 'topics', 'detail'].includes(key),
+        key =>
+          !['period', 'topics', 'detail'].includes(key) &&
+          (key !== 'numeric' || !numeric),
       )
     )
       return undefined;
@@ -147,6 +149,7 @@ export function appleVisitPeriodTool(
         },
         topics,
         detail,
+        ...(numeric ? { numeric } : {}),
       },
     },
     // LangChain and protected replay both reparse the normalized input.

@@ -1,0 +1,55 @@
+import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
+import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { appleVisitPeriodTool } from '../appleVisitPeriodTool';
+
+test('Apple Visit keeps the shared numeric contract through its tagged period and replay parser', () => {
+  const read = jest.fn(async () => {
+    throw new Error('Parsing cannot read protected data');
+  });
+  const canonical = createHealthContextTool(
+    read,
+    new LocalEvidenceReferenceRegistry(),
+    'visit',
+  );
+  const tool = appleVisitPeriodTool(canonical)!;
+  expect(tool.inputSchema).toHaveProperty(
+    'properties.numeric',
+    canonical.inputSchema.properties &&
+      (canonical.inputSchema.properties as Record<string, unknown>).numeric,
+  );
+  const numeric =
+    'diff:2025-01-01,2025-01-08,2025-01-09,2025-01-16;count:step_count,count,gte,1000';
+  const parsed = tool.parseInput({
+    period: {
+      mode: 'explicit',
+      window: {
+        fromInclusive: '2025-01-01T00:00+09:00',
+        toExclusive: '2025-01-17T00:00:00+09:00',
+        timeZone: 'Asia/Seoul',
+      },
+    },
+    numeric,
+  });
+  expect(parsed).toMatchObject({
+    period: {
+      mode: 'explicit',
+      window: { fromInclusive: '2025-01-01T00:00:00+09:00' },
+    },
+    numeric: {
+      comparison: {
+        after: { fromDate: '2025-01-09', toDateExclusive: '2025-01-16' },
+      },
+      threshold: { value: 1000 },
+    },
+  });
+  expect(tool.parseInput(parsed)).toEqual(parsed);
+  expect(tool.parseInput({ numeric })).toMatchObject({
+    numeric: parsed?.numeric,
+  });
+  expect(
+    tool.parseInput({
+      numeric: 'diff:2025-01-01,2025-01-10,2025-01-09,2025-01-16',
+    }),
+  ).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+});
