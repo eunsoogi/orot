@@ -33,7 +33,7 @@ export async function consumeTaskModelResponse<TResult>(
   if (
     context.options.task.stagedNativeAnalysis ||
     shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
-    shouldStageOverflowingNativeRevision(context, state, request, input, revised)
+    (await shouldStageOverflowingNativeRevision(context, state, request, input, revised))
   ) {
     const result = await runStagedNativeAnalysis(context, state, request, input);
     if ('state' in result) return result.state ?? completeState();

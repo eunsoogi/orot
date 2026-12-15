@@ -1,6 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { fitsAnalysisContext } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
+import { fitsSelectedAnalysisContext } from './nativeContextTokens';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -9,13 +9,13 @@ import type { WorkflowState } from './state';
  * existing scout and final/one allowed read stages. The first, in-budget, or
  * unverified path remains unchanged. Neither source scope nor tool policy is
  * chosen here; the staged calls run in the same journal and validate again. */
-export function shouldStageOverflowingNativeRevision<TResult>(
+export async function shouldStageOverflowingNativeRevision<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
   request: LanguageModelRequest,
   input: TaskResponderInput,
   revised: boolean,
-): boolean {
+): Promise<boolean> {
   const { options } = context;
   if (
     !options.task.stageNativeRevisionOnBudgetOverflow ||
@@ -65,10 +65,11 @@ export function shouldStageOverflowingNativeRevision<TResult>(
   const ordinary = withNativeTools(context, state, request);
   return (
     !!ordinary.tools?.length &&
-    !fitsAnalysisContext(
+    !(await fitsSelectedAnalysisContext(
+      options.provider,
+      options.execution,
       ordinary,
-      options.provider.capabilities.contextWindowTokens,
       state.budget.contextWindowTokens,
-    )
+    ))
   );
 }

@@ -41,9 +41,10 @@ interface NativeAppleModule {
   cancel(requestId: string): void;
   getImageInputSupport?(route: AppleImageRoute): Promise<string>;
   analyzeImages?(request: AppleImageRequest, id: string): Promise<unknown>;
+  countTokens?(pieces: readonly object[]): Promise<readonly number[]>;
 }
-/** Photo-only calls for `imageInput.ts`, which owns admission and fences. */
-export const appleImageNative = () => nativeModule;
+/** Photo and token-count calls; each calling file owns its own admission. */
+export const appleFoundationModelsNative = () => nativeModule;
 
 interface NativeAppleEvent {
   readonly requestId: string;
