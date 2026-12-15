@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedLocalStorage';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState, NativeModules } from 'react-native';
@@ -20,18 +22,12 @@ import {
   assertHeartPanel,
 } from './testSupport/overviewHeartForegroundFixture';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    jest.fn(),
+    true,
+  ),
+);
 
 test.each([
   'native settles',

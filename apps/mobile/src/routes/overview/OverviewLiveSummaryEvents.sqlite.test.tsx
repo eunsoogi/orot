@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -26,7 +28,6 @@ import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture'
 import * as reportReader from './overviewHealthSummaryRead';
 import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic',
@@ -36,10 +37,6 @@ jest.mock('@op-engineering/op-sqlite', () => ({
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
     consent: require('../../aiFeatures/integration/featureServiceFixtures')
@@ -47,11 +44,9 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     disclosureSheet: null,
   }),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
+);
 const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const detail = 'overview-artifact-health-summary';
 function protection() {

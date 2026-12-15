@@ -4,10 +4,12 @@ import { OverviewHeartPanel } from './OverviewHeartPanel';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => mockFocused,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+    true,
+  ),
+);
 const feature = 'overview_heart_first_layout';
 const layout = { nativeEvent: { lines: [{ width: 4, height: 8 }] } };
 const metric = {
