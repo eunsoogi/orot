@@ -138,7 +138,9 @@ test('new Chat and compact Daily requests preserve record-first grounding and ty
     throw new Error('Expected the real system and source-message boundaries.');
   }
   expect(system.content).toContain('Cite values/units/scope');
-  expect(system.content).toContain('no unproven comparisons or generic caveats');
+  expect(system.content).toContain(
+    'no unproven comparisons or generic caveats',
+  );
   expect(system.content).toContain('Keep real conflicts, failure, urgency');
   expect(system.content).toContain('cite each paragraph');
   expect(system.content).not.toContain(fact);
