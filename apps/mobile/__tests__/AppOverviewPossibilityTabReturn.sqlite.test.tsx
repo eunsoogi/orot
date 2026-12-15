@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/ownedMemoryDatabase';
 import '../test-support/mocks/safeArea';
@@ -30,10 +31,6 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../src/storage/secureDatabase';
 import * as possibility from '../src/generatedReports/readLatestOwnedPossibility';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 registerOverviewNativeSceneFixture();
 

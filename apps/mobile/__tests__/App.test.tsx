@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
@@ -31,9 +32,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
     status: 'skipped',
     attemptedFeatures: [],
   })),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 function createCalendarBridge(): CalendarBridge {
   return {

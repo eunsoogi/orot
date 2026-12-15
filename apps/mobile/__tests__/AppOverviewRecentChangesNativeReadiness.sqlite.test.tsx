@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import { notifyOverviewHeartRateImportCommitted } from '../src/healthkit/workoutImportEvents';
 import { act, render, screen } from '@testing-library/react-native';
@@ -32,16 +35,6 @@ jest.mock('../src/routes/overview/readOverviewHeartWorkout', () => ({
   readOverviewHeartWorkout: jest.fn(async () => ({
     result: { status: 'unavailable' },
   })),
-}));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 
 const lock = '11111111-1111-1111-1111-111111111111';

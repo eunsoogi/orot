@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -11,17 +14,6 @@ import type { AlertButton } from 'react-native';
 import { RetainedAppointmentRouteFixture } from '../test-helpers/RetainedAppointmentRouteFixture';
 import { navigationText } from '../src/i18n/navigation';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 test('uses one guarded toolbar for manual entry and blocks exit during save', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

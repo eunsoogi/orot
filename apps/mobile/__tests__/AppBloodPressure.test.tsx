@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   fireEvent,
@@ -16,17 +18,11 @@ import { createAppointmentStore } from '../test-helpers/appointmentStore';
 jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
   importLocalBloodPressure: jest.fn(),
 }));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
 jest.mock('../src/healthkit/healthObservationLibrary', () => ({
   listLocalHealthObservations: jest.fn(async () => []),
 }));
 
 // Startup recovery is covered separately; these route tests use injected records.
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 
 async function renderApp(props: ComponentProps<typeof App> = {}) {
   const store = createAppointmentStore();

@@ -1,3 +1,4 @@
+import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -13,9 +14,6 @@ import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import * as sessions from '../src/ragConversation/conversationSessions';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
 jest.mock('../src/appEntry/rootURLBridge', () => ({
   rootURLBridge: {
     peek: jest.fn(),

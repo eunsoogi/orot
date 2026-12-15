@@ -1,3 +1,6 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -16,16 +19,6 @@ jest.mock('../src/healthkit/autoSyncLocal', () => ({
 const mockStopWorkoutObserver = jest.fn();
 jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
   observeForegroundWorkoutChanges: jest.fn(() => mockStopWorkoutObserver),
-}));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 
 beforeEach(() => jest.clearAllMocks());
