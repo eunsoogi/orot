@@ -102,7 +102,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     // attached images, and the chosen ones still go out in attachment order.
     const chosen = new Map<
       (typeof groups)[number],
-      { images: readonly string[]; take: number }
+      { images: readonly string[]; read: number }
     >();
     let left = collected.remaining();
     const order = kind === 'daily_report' ? groups : [...groups].reverse();
@@ -130,8 +130,10 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         collected.omit(group, 'missing');
         continue;
       }
+      // A bundle is one protected file, so it is read whole. Only the images
+      // within the remaining budget are kept; the rest are dropped here.
       const take = Math.min(images.length, left);
-      chosen.set(group, { images, take });
+      chosen.set(group, { images: images.slice(0, take), read: images.length });
       left -= take;
     }
     for (const group of groups) {
@@ -144,10 +146,8 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
       }
       // Slice only references. The protected JPEG strings are never changed,
       // copied to files or attached to a text, memory or search request.
-      const { images, take } = plan;
-      const jpegBase64s = Object.freeze(
-        images.slice(0, Math.min(take, collected.remaining())),
-      );
+      const { images, read } = plan;
+      const jpegBase64s = Object.freeze(images.slice(0, collected.remaining()));
       const proof = await verify();
       const release = proof?.watch(stop);
       if (!release || !proof) return false;
@@ -163,7 +163,7 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
         if (!admitted() || reply.status === 'cancelled') return false;
         collected.record(
           group,
-          images.length,
+          read,
           jpegBase64s.length,
           reply.status === 'text' ? reply.text : undefined,
         );
