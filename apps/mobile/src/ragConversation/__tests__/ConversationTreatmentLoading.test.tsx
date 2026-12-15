@@ -1,7 +1,7 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
 import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';

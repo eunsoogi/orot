@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationHistory } from '../ConversationHistory';
 import { conversationExecutionNative } from '../conversationExecutionNative';

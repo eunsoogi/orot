@@ -13,7 +13,7 @@ import {
   apple,
   localData,
   selectionStore,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { runRagConversationTurn } from '../service';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 

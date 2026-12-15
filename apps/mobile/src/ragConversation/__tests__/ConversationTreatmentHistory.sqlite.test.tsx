@@ -3,7 +3,7 @@ import '../../../test-support/mocks/memoryDatabase';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import {
   fireEvent,

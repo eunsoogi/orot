@@ -19,7 +19,7 @@ import {
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';

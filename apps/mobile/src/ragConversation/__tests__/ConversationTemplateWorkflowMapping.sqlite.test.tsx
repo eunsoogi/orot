@@ -11,7 +11,7 @@ import {
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { captureNativeConversationSelectionWitness } from '../../aiFeatures/integration/conversationNativeSelectionWitness';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';

@@ -13,7 +13,7 @@ import { installReportAppState } from '../../routes/testSupport/generatedReportP
 import { t } from '../../i18n';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';

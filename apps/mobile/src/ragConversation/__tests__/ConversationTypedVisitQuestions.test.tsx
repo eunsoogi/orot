@@ -14,7 +14,7 @@ import {
 import { setup } from '../testSupport/continuousSessionFixture';
 import { conversationChoiceActions } from '../selectConversationChoice';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 
 import { scriptedTemplateSender } from '../testSupport/conversationTemplateFixture';

@@ -10,7 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { ConversationMessage } from '../ConversationMessage';
 import { ConversationSources } from '../ConversationSources';
 

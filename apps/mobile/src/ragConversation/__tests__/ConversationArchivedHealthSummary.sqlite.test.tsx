@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
 import {
   fireEvent,

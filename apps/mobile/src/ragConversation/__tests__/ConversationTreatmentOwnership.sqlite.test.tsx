@@ -3,7 +3,7 @@ import '../../../test-support/mocks/memoryDatabase';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createManualHistoryRepository } from '@orot/storage';
@@ -20,7 +20,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { listSavedTreatment } from '../../treatmentContext/treatmentSavedLibrary';
 import { savedManualHistorySource } from '../../aiFeatures/integration/manualHistoryEvidence';
 import { ConversationScreen } from '../ConversationScreen';

@@ -20,7 +20,7 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';

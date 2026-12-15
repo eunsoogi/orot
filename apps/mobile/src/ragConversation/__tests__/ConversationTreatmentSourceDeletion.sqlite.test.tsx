@@ -3,7 +3,7 @@ import '../../../test-support/mocks/memoryDatabase';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';

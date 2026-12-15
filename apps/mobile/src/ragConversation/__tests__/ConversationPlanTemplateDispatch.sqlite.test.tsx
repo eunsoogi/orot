@@ -14,7 +14,7 @@ import {
 } from '../testSupport/mountedVisitTemplateFixture';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { createConversationDailyReport } from '../../aiFeatures/integration/conversationDailyReport';

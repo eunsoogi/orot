@@ -13,7 +13,7 @@ import {
   makeConversationA2UISurfaceId,
 } from '../conversationA2UI';
 import { possibilityReportTemplate } from '../conversationReportTemplate';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({

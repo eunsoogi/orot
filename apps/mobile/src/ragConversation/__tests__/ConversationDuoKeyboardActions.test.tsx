@@ -13,7 +13,7 @@ import {
   apple,
   localData,
   selectionStore,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 
 const originalWindow = Dimensions.get('window');

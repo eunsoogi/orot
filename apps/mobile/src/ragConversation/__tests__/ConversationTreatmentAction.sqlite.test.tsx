@@ -6,7 +6,7 @@ import {
 } from '../../../test-support/withMigratedDatabase';
 
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -18,7 +18,7 @@ import { Linking } from 'react-native';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createTreatmentSourceResolver } from '../../aiFeatures/integration/resolveTreatmentSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 beforeEach(() => openDatabase.mockReset());

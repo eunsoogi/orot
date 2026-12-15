@@ -7,7 +7,7 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { gate } from '../../aiFeatures/integration/testSupport/appleVisitOpeningFixture';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
