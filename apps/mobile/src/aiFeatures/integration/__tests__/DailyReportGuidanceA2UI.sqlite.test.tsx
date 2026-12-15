@@ -1,12 +1,12 @@
 import '../../../../test-support/mocks/safeArea';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import type { DailyReportLookup } from '../../../storage/dailyReportStorageTypes';
 import { GeneratedReportContent } from '../../../generatedReports/GeneratedReportContent';
@@ -161,11 +161,9 @@ test.each([
 ])(
   'Daily Summary guidance renders as A2UI on first display and after reopening (%s)',
   async day => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       for (const record of dailyReportGuidanceDays[day]!)
         if ('eventKind' in record) await repository.put('dose_event', record);
@@ -197,8 +195,6 @@ test.each([
               !item.text.includes('기록이 부족'),
           ),
         ).toBe(true);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

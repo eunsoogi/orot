@@ -1,8 +1,8 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { enableSyntheticInitialPreview } from '../testSupport/syntheticInitialPreview';
 import { isMultiAgentCheckpointResumable } from '@orot/agent-runtime';
 import { initialConversationResponse } from '../../../ragConversation/initialResponse';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
@@ -22,7 +22,7 @@ test.each(['summary', 'conversation'] as const)(
       mode === 'disabled' ? () => {} : enableSyntheticInitialPreview();
     const db = openSqliteTestDatabase(':memory:');
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const search = jest
         .fn()
         .mockResolvedValueOnce({

@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/localAndMemoryStorage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -7,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
@@ -53,7 +54,7 @@ test('rejects superseded local evidence after dispatch', async () => {
   const { selected, provider, proof, generate, release } =
     createHeldLocalSynthesis(opening, answer);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     // The graph must revalidate the original evidence against the same real
     // SQLite rows the composer read, not against permissive mock answers.
     jest

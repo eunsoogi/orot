@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { NativeModules } from 'react-native';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
@@ -30,7 +31,7 @@ test('canonical route can produce a fresh non-catalog plan and retirement invali
     expect(await service.readCommittedHealthPatternSummary(input)).toEqual({
       status: 'unavailable',
     });
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const records = createRecordRepository(database);
     const concepts = [
       ['body_mass', 'kg'],

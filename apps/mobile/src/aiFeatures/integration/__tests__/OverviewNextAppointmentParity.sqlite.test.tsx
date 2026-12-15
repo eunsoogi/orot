@@ -1,9 +1,9 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
@@ -44,7 +44,7 @@ test('proves the settled displayed appointment without substituting a different 
     encounterProtectedDataGeneration: async () => generation,
   };
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const records = createRecordRepository(connection.database);
     const repo = createAppointmentRepository(records, connection.database);
     const start = new Date(now).toISOString();

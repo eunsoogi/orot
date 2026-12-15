@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createReplyNotificationLedger } from '../../../replyNotifications/replyNotificationLedger';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
@@ -18,7 +19,7 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
     const policy = createReplyNotificationLedger(database);
     const repository = createRecordRepository(database);
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await completeCanonicalLocalStorageSetup(
         database,
         repository,
@@ -73,7 +74,7 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
 test('Daily refuses to read private sources after the connection loses its TEMP witness', async () => {
   const { database, close, hooks } = openFinalSaveSqlite(true);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await completeCanonicalLocalStorageSetup(
       database,
       createRecordRepository(database),

@@ -1,8 +1,8 @@
 import '../../../../test-support/mocks/localStorage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations, createRecordRepository } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
@@ -17,9 +17,7 @@ import { restoreColdRagConversationFactory } from '../restoreColdRagConversation
 test.each([true, false])(
   'restores a paused action approval with a fresh decision=%s',
   async allowed => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       jest
         .mocked(openLocalStorage)
         .mockResolvedValue(createRecordRepository(db.database));
@@ -203,8 +201,6 @@ test.each([true, false])(
         }),
       ).rejects.toThrow();
       expect(save).toHaveBeenCalledTimes(allowed ? 1 : 0);
-    } finally {
-      db.close();
-    }
+    });
   },
 );
