@@ -2,7 +2,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { audioSourceRecord } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { commitHealthKitChanges } from '../../../healthkit/commitHealthKitChanges';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';

@@ -18,7 +18,7 @@ import {
   sourceRecord,
   input,
   repository,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { restoreSavedVisitQuestions } from '../savedVisitQuestions';

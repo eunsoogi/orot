@@ -1,7 +1,7 @@
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';

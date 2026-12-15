@@ -17,7 +17,7 @@ import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { captureSymptomSummarySources } from '../symptomSummarySources';
 

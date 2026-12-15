@@ -4,7 +4,7 @@ import type {
   EvidenceSearchRequest,
 } from '@orot/agent-runtime';
 import { appDataReads as reads } from '../../../conversationTools/appDataReads';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../../../agent/evidenceWorkflowBudget';
 import { settingsGrantCoversRequest } from '../../../agent/execution/settingsConsentGrant';
 import { conversationSettingsPermissions } from '../../../agent/execution/conversationSettingsPermissions';

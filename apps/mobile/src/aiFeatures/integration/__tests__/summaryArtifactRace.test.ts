@@ -1,12 +1,12 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { artifactSource } from '../artifactLineage';
 
 test.each(['identifier scan', 'alias validation'] as const)(

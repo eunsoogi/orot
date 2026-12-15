@@ -1,6 +1,6 @@
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('history returns a content-free quarantine reason without loading raw text or restoring source data', async () => {
   const status = {

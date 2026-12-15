@@ -4,7 +4,11 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { localData, memoryRecord, apple } from '../featureServiceFixtures';
+import {
+  localData,
+  memoryRecord,
+  apple,
+} from '../testSupport/featureServiceFixtures';
 import { toolsFor } from '../featureServiceExecution';
 import { conversationGeneratedTools } from '../conversationGeneratedTools';
 import { captureEvidenceSources } from '../captureEvidenceSources';

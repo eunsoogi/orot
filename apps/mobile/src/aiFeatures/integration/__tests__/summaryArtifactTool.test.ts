@@ -1,6 +1,6 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
@@ -14,7 +14,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { assertArtifactPayloadPaging } from '../testSupport/assertArtifactPayloadPaging';
 test('searches retained AI output through scoped opaque references and invalidates it after source deletion', async () => {

@@ -5,7 +5,7 @@ import {
   memoryRecord,
   completeInventory,
   candidatesForInventory,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 const at = '2026-11-01T00:00:00Z';
 function fixture() {
