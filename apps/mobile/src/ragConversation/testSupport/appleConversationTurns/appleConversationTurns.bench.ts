@@ -110,4 +110,10 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
   expect(native.rejected()).toEqual([]);
   writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT);
   expect(turns).toHaveLength(rounds * scenarios.length);
+  // The provider caches unchanged exchanges after their first native count.
+  for (const scenario of scenarios.filter(s => s.history.length)) {
+    const first = turns.find(t => t.scenario === scenario.id);
+    expect(first?.nativeCounting?.packing.calls).toBeGreaterThan(0);
+  }
+  for (const turn of turns) expect(turn.nativeCounting?.packing.failed).toBe(0);
 });

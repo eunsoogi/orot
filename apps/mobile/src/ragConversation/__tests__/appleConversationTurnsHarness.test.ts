@@ -93,7 +93,6 @@ test('a Conversation turn reaches the host only through the app serializer and b
   const previous = NativeModules.AppleFoundationModelsModule;
   NativeModules.AppleFoundationModelsModule = native.module;
   try {
-    let measured: ReturnType<typeof measureTurn> | undefined;
     // The shipping bridge reads the native module when it loads, so load it now.
     const { appleTurnServices, runAppleTurn } =
       require('../testSupport/appleConversationTurns/appleTurnRun') as typeof import('../testSupport/appleConversationTurns/appleTurnRun');
@@ -104,7 +103,7 @@ test('a Conversation turn reaches the host only through the app serializer and b
       const scenario = APPLE_TURN_SCENARIOS[0]!;
       const outcome = await runAppleTurn(services, scenario, 1);
       const load = { loadAverage: [1, 1, 1] as const, busiest: [] };
-      measured = measureTurn({
+      const measured = measureTurn({
         scenario: scenario.id,
         round: 1,
         outcome,
@@ -114,20 +113,48 @@ test('a Conversation turn reaches the host only through the app serializer and b
         loadAfter: load,
         diagnostics: [],
       });
+      expect(measured.status).toBe('answer');
+      expect(payloads.length).toBeGreaterThanOrEqual(3);
+      expect(measured.stages.slice(0, 2)).toEqual([
+        'template_choice(propose_conversation_template)',
+        'first_reply',
+      ]);
+      expect(measured.stages.some(stage => stage.startsWith('answer'))).toBe(
+        true,
+      );
+      expect(measured.modelRequests).toBe(payloads.length);
+      expect(measured.uncachedInputTokens).toBe(6 * payloads.length);
+
+      // The app counts stored exchanges once and caches the common prefix.
+      const count = jest.spyOn(transport, 'countTokens');
+      for (const followUp of APPLE_TURN_SCENARIOS.filter(
+        s => s.history.length,
+      )) {
+        await runAppleTurn(services, followUp, 1);
+        const prompts = count.mock.calls.flatMap(([pieces]) =>
+          pieces.flatMap(piece =>
+            piece.kind === 'prompt' ? [piece.text] : [],
+          ),
+        );
+        const expected = followUp.history.flatMap((turn, i, history) =>
+          turn.role === 'user'
+            ? [
+                JSON.stringify({
+                  question: turn.content,
+                  answer: history[i + 1]!.content,
+                }),
+              ]
+            : [],
+        );
+        expect(prompts.filter(text => expected.includes(text))).toEqual(
+          expected,
+        );
+        expect(native.counting().failed).toBe(0);
+        native.take();
+        await transport.drain();
+      }
     });
     expect(native.rejected()).toEqual([]);
-    expect(measured?.status).toBe('answer');
-    expect(payloads.length).toBeGreaterThanOrEqual(3);
-    // The template choice, the first reply and the answer are separate model requests on main.
-    expect(measured?.stages.slice(0, 2)).toEqual([
-      'template_choice(propose_conversation_template)',
-      'first_reply',
-    ]);
-    expect(measured?.stages.some(stage => stage.startsWith('answer'))).toBe(
-      true,
-    );
-    expect(measured?.modelRequests).toBe(payloads.length);
-    expect(measured?.uncachedInputTokens).toBe(6 * payloads.length);
   } finally {
     NativeModules.AppleFoundationModelsModule = previous;
   }

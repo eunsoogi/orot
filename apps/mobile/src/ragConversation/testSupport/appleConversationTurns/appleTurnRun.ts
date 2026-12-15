@@ -7,7 +7,10 @@ import {
 } from '../../../aiFeatures/integration/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../../../aiFeatures/integration/localData';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { SYNTHETIC_HEALTH_TIME_ZONE } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
+import {
+  SYNTHETIC_HEALTH_END_AT,
+  SYNTHETIC_HEALTH_TIME_ZONE,
+} from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
@@ -42,6 +45,7 @@ export async function appleTurnServices(raw: SqlDatabase) {
     () => true,
   );
   const database = agentMemoryDatabaseFacade(owner);
+  const storage = createConversationArtifactStorage(database);
   const evidence = createLocalEvidenceData(database);
   const resolveWindow = evidence.resolveHealthContextWindow!;
   // As in firstAnswerProfileServices: the real health-context reader and
@@ -53,14 +57,13 @@ export async function appleTurnServices(raw: SqlDatabase) {
     // The synthetic calendar belongs to one fixed zone, as in the #3868 harness.
     resolveHealthContextWindow: (signal, endAt) =>
       resolveWindow(signal, endAt, SYNTHETIC_HEALTH_TIME_ZONE),
-    openConversationArtifactStorage: async () =>
-      createConversationArtifactStorage(database),
+    openConversationArtifactStorage: async () => storage,
   };
   const selection = {
     providerId: APPLE_PROVIDER_ID,
     modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
   };
-  return createAiFeatureServices(
+  const { sendRagMessage } = createAiFeatureServices(
     { authorize: async () => 'authorized' },
     {
       selectedAi: { selectionStore: selectionStore(selection) },
@@ -69,6 +72,47 @@ export async function appleTurnServices(raw: SqlDatabase) {
       externalQueryConsent: { authorize: async () => 'denied' },
     },
   );
+  return { sendRagMessage, storage };
+}
+
+/** Restore a separate snapshot of the same invented dialogue before timing.
+ * The app reads and budgets prior turns from the active session. */
+async function priorSession(
+  storage: ReturnType<typeof createConversationArtifactStorage>,
+  history: AppleTurnScenario['history'],
+  id: string,
+) {
+  if (!history.length) return undefined;
+  const version = await storage.createSession(
+    id,
+    await storage.currentGeneration(),
+  );
+  for (let i = 0; i < history.length; i += 2) {
+    const question = history[i];
+    const answer = history[i + 1];
+    if (question?.role !== 'user' || answer?.role !== 'assistant')
+      throw new TypeError(
+        'Each prior exchange needs a question and an answer.',
+      );
+    const row = {
+      id: `${id}-turn-${i / 2 + 1}`,
+      sessionId: id,
+      createdAt: new Date(
+        Date.parse(SYNTHETIC_HEALTH_END_AT) + i * 60_000,
+      ).toISOString(),
+      question: question.content,
+    };
+    await storage.startRequest({ ...row, sessionVersion: version });
+    await storage.append({
+      ...row,
+      providerId: APPLE_PROVIDER_ID,
+      modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+      status: 'complete',
+      answer: answer.content,
+      sources: [],
+    });
+  }
+  return { id, version };
 }
 
 /** One composer turn with model template choice and a streamed answer, as the
@@ -79,11 +123,17 @@ export async function runAppleTurn(
   index: number,
 ): Promise<AppleTurnOutcome> {
   const current = () => true;
+  const requestId = `apple-turn-${scenario.id}-${index}`;
   let firstVisibleAt: number | undefined;
   let firstVisibleKind: AppleTurnOutcome['firstVisibleKind'];
   const observer: RagConversationObserver = {
     inputOrigin: 'composer',
-    retentionRequestId: `apple-turn-${scenario.id}-${index}`,
+    retentionRequestId: requestId,
+    retentionSession: await priorSession(
+      services.storage,
+      scenario.history,
+      `${requestId}-session`,
+    ),
     templateProposalOwner: {
       providerId: APPLE_PROVIDER_ID,
       modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
@@ -109,7 +159,7 @@ export async function runAppleTurn(
   const startedAt = now();
   const result = await services.sendRagMessage(
     scenario.question,
-    scenario.history.map(turn => ({ ...turn })),
+    [],
     new AbortController().signal,
     observer,
   );
