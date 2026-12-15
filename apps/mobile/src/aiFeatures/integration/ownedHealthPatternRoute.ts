@@ -31,7 +31,7 @@ export function createOwnedHealthPatternRoute(
     async acquire(scope) {
       if (scope.signal.aborted || !scope.isCurrent()) return;
       const native = createNativeProtectedDataWitness();
-      const confirmProtection = bindLocalProtectedDataGeneration();
+      let confirmProtection = bindLocalProtectedDataGeneration();
       const database = currentCanonicalEvidenceOwner();
       if (!database || !native?.isForeground() || !confirmProtection) return;
       let retired = false;
@@ -44,8 +44,7 @@ export function createOwnedHealthPatternRoute(
         scope.isCurrent() &&
         currentCanonicalEvidenceOwner() === database;
       let foregroundActive = native.isForeground();
-      let generationProven = false;
-      let returningUnproven = false;
+      let locked = false;
       let epoch = 0;
       const authorization = new Set<() => void>();
       const publish = () => [...authorization].forEach(listener => listener());
@@ -53,11 +52,7 @@ export function createOwnedHealthPatternRoute(
         ownsPresentation() &&
         foregroundActive &&
         native.isForeground() &&
-        generationProven;
-      const mayRender = () =>
-        ownsPresentation() &&
-        !returningUnproven &&
-        (!native.isForeground() || current());
+        !locked;
       const dispose = () => {
         if (retired) return;
         retired = true;
@@ -71,28 +66,37 @@ export function createOwnedHealthPatternRoute(
         dispose();
         scope.retire();
       };
-      const prove = async (checkEpoch: number) => {
-        const stillCurrent = () =>
-          ownsPresentation() &&
-          foregroundActive &&
-          native.isForeground() &&
-          epoch === checkEpoch;
-        const allowed = await confirmProtection(stillCurrent);
-        if (!stillCurrent()) return false;
-        if (!allowed) retire();
-        else if (!generationProven) {
-          generationProven = true;
-          returningUnproven = false;
-          publish();
-        }
-        return allowed;
+      // The protection generation belongs to work, not the visible result.
+      // Never resample on return. A new gesture obtains its own proof.
+      const confirm = async () => {
+        const ticket = epoch;
+        const valid = () => current() && ticket === epoch;
+        if (!valid()) return false;
+        confirmProtection ??= bindLocalProtectedDataGeneration();
+        const allowed = await confirmProtection?.(valid);
+        if (!valid()) return false;
+        if (!allowed) confirmProtection = null;
+        return allowed === true;
       };
-      const confirm = () => (current() ? prove(epoch) : Promise.resolve(false));
+      const park = () => {
+        epoch++;
+        confirmProtection = null;
+        publish();
+      };
       try {
         scope.signal.addEventListener('abort', dispose, { once: true });
-        stopProtection = native.subscribeToLoss(retire, false);
+        stopProtection = native.subscribeToLoss(
+          () => {
+            locked = true;
+            park();
+          },
+          () => {
+            locked = false;
+            publish();
+          },
+        );
         stopOwnerLoss = subscribeHealthPatternPresentationLoss(retire);
-        if (!(await prove(epoch))) {
+        if (!(await confirm())) {
           dispose();
           return;
         }
@@ -104,15 +108,8 @@ export function createOwnedHealthPatternRoute(
         const nextActive = phase === 'active';
         if (nextActive === foregroundActive) return;
         foregroundActive = nextActive;
-        generationProven = false;
-        if (nextActive) returningUnproven = true;
-        const checkEpoch = ++epoch;
-        publish();
-        if (nextActive && ownsPresentation()) {
-          prove(checkEpoch).catch(() => {
-            if (epoch === checkEpoch && ownsPresentation()) retire();
-          });
-        }
+        if (!nextActive) park();
+        else publish();
       });
       const readSelectedSeries = createSelectedPatternQuantityReader(database, {
         isCurrent: current,
@@ -126,7 +123,6 @@ export function createOwnedHealthPatternRoute(
       return {
         isCurrent: current,
         ownsPresentation,
-        mayRender,
         subscribeAuthorization(listener) {
           authorization.add(listener);
           return () => authorization.delete(listener);
@@ -228,7 +224,7 @@ export function createOwnedHealthPatternRoute(
             return active() ? { status: 'failed' } : cancelled;
           }
         },
-        readSource(shown, reference, isCurrent, signal) {
+        async readSource(shown, reference, isCurrent, signal) {
           const original = results.get(shown);
           const admittedEpoch = epoch;
           const active = () =>
@@ -236,12 +232,12 @@ export function createOwnedHealthPatternRoute(
             !signal.aborted &&
             current() &&
             isCurrent();
-          return original && active()
+          return original && active() && (await confirm()) && active()
             ? service.openSource(original, reference, {
                 signal,
                 isCurrent: active,
               })
-            : Promise.resolve(changed);
+            : changed;
         },
       };
     },

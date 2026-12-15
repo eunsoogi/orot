@@ -16,12 +16,7 @@ let mockLoss: () => void;
 let mockUnlock: () => void;
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: () => ({
-    subscribeToLoss(
-      loss: () => void,
-      foregroundOnly: boolean,
-      unlock: () => void,
-    ) {
-      expect(foregroundOnly).toBe(false);
+    subscribeToLoss(loss: () => void, unlock: () => void) {
       mockLoss = loss;
       mockUnlock = unlock;
       return () => {};
@@ -132,13 +127,21 @@ test.each([
       await act(() => focus(true));
       expect(read).toHaveBeenCalledTimes(3);
       expect(screen.getByTestId(memoryToggle)).toHaveProp('value', false);
+      const toggle = screen.getByTestId(memoryToggle);
+      const oldToggle = toggle.props.onChange;
       await act(() => mockLoss());
-      expect(screen.queryByTestId(memoryToggle)).toBeNull();
+      expect(screen.getByTestId(memoryToggle)).toBe(toggle);
+      expect(toggle).toBeEnabled();
+      await fireEvent(toggle, 'valueChange', true);
+      expect(enable).toHaveBeenCalledTimes(1);
       await act(() => focus(false));
       await act(() => focus(true));
       expect(read).toHaveBeenCalledTimes(3);
       await act(() => mockUnlock());
-      expect(read).toHaveBeenCalledTimes(4);
+      await act(() => oldToggle({ nativeEvent: { value: true } }));
+      expect(enable).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId(memoryToggle)).toBe(toggle);
+      expect(read).toHaveBeenCalledTimes(3);
       expect(screen.getByTestId(memoryToggle)).toBeEnabled();
     } finally {
       phaseListener.mockRestore();

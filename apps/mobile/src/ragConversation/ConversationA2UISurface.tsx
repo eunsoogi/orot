@@ -102,6 +102,7 @@ export function ConversationA2UISurface({
       ? {
           surface,
           current: isCurrent,
+          canAct: owner?.canAct,
           subscribe: owner?.subscribe,
           revision,
           reset,

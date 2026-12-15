@@ -238,7 +238,7 @@ test('passes the exact saved reply version to the native background write bounda
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith(exact, 'owned', 0, images);
     expect(read).not.toHaveBeenCalled();
-    expect(subscribe).toHaveBeenCalledWith(expect.any(Function), false);
+    expect(subscribe).toHaveBeenCalledWith(expect.any(Function));
   } finally {
     witness.mockRestore();
     connection.close();

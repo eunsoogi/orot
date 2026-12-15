@@ -9,7 +9,6 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
-import type { HealthKitAutoSyncFeature } from '../../healthkit/autoSyncCheckpoint';
 
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
@@ -24,8 +23,7 @@ const mockNative = {
   isForeground: () => AppState.currentState === 'active',
   confirmAvailable: jest.fn(async () => true),
   subscribeToLoss: jest.fn(
-    (_loss: () => void, _foregroundOnly: boolean, _unlock: () => void) =>
-      () => {},
+    (_loss: () => void, _unlock: () => void) => () => {},
   ),
 };
 jest.mock('../../storage/nativeProtectedData', () => ({
@@ -33,7 +31,7 @@ jest.mock('../../storage/nativeProtectedData', () => ({
     mockBridgeAvailable ? mockNative : null,
 }));
 
-test('ordinary return retains the checkpoint; only native lock and positive reproof replace it', async () => {
+test('app transitions and native lock preserve a settled checkpoint without new work', async () => {
   const phases = new Set<(state: AppStateStatus) => void>();
   const events = jest
     .spyOn(AppState, 'addEventListener')
@@ -47,19 +45,7 @@ test('ordinary return retains the checkpoint; only native lock and positive repr
     });
   const original = AppState.currentState;
   AppState.currentState = 'active';
-  let release!: (features: readonly HealthKitAutoSyncFeature[]) => void;
-  const loadSelection = jest
-    .fn(async (): Promise<readonly HealthKitAutoSyncFeature[]> => [
-      'medications',
-    ])
-    .mockResolvedValueOnce(['sleep'])
-    .mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          release = resolve;
-        }),
-    )
-    .mockResolvedValueOnce(['medications']);
+  const loadSelection = jest.fn(async () => ['sleep'] as const);
   const loadStatus = jest.fn(async () => ({
     status: 'complete' as const,
     updatedAt: '2038-12-16T05:00:00.000Z',
@@ -87,27 +73,19 @@ test('ordinary return retains the checkpoint; only native lock and positive repr
     expect(loadSelection).toHaveBeenCalledTimes(1);
     expect(loadStatus).toHaveBeenCalledTimes(1);
 
-    const [lock, foregroundOnly, unlock] =
-      mockNative.subscribeToLoss.mock.calls[0]!;
-    expect(foregroundOnly).toBe(false);
-    await act(async () => lock());
-    expect(screen.queryByTestId('settings-sync-selected-features')).toBeNull();
-    mockNative.confirmAvailable.mockResolvedValueOnce(false);
-    await act(async () => unlock());
+    const [lock, unlock] = mockNative.subscribeToLoss.mock.calls[0]!;
+    const retry = screen.getByTestId('settings-sync-retry');
+    const proofs = mockNative.confirmAvailable.mock.calls.length;
+    for (const event of [lock, unlock, unlock]) {
+      await act(async () => event());
+      expect(screen.getByTestId('settings-sync-selected-features')).toBe(first);
+      expect(first).toHaveTextContent('수면');
+      expect(screen.getByTestId('settings-sync-retry')).toBe(retry);
+      expect(retry).toBeEnabled();
+    }
+    expect(mockNative.confirmAvailable).toHaveBeenCalledTimes(proofs);
+    expect(loadSelection).toHaveBeenCalledTimes(1);
     expect(loadStatus).toHaveBeenCalledTimes(1);
-    await act(async () => unlock());
-    expect(loadSelection).toHaveBeenCalledTimes(2);
-    await act(async () => lock());
-    await act(async () => unlock());
-    expect(
-      await screen.findByTestId('settings-sync-selected-features'),
-    ).not.toHaveTextContent('수면');
-    await act(async () => release(['sleep']));
-    expect(
-      screen.getByTestId('settings-sync-selected-features'),
-    ).not.toHaveTextContent('수면');
-    expect(loadSelection).toHaveBeenCalledTimes(3);
-    expect(loadStatus).toHaveBeenCalledTimes(3);
   } finally {
     await view.unmount();
     events.mockRestore();
@@ -206,20 +184,23 @@ test('a held manual checkpoint cannot republish after actual lock or exact route
     const pressing = fireEvent.press(screen.getByTestId('settings-sync-retry'));
     await pressing;
     await waitFor(() => expect(loadStatus).toHaveBeenCalledTimes(2));
-    const [lock, , unlock] = mockNative.subscribeToLoss.mock.calls[0]!;
+    const [lock, unlock] = mockNative.subscribeToLoss.mock.calls[0]!;
     await actWithSyncErrors(async () => {
       lock();
       unlock();
       unlock();
     });
     await screen.findByTestId('settings-sync-selected-features');
-    expect(removeAppStateListener).toHaveBeenCalled();
+    expect(screen.queryByTestId('settings-sync-status-protection')).toBeNull();
     expect(loadStatus).toHaveBeenCalledTimes(3);
-    expect(loadSelection).toHaveBeenCalledTimes(2);
+    expect(loadSelection).toHaveBeenCalledTimes(1);
     await actWithSyncErrors(async () =>
       release({ status: 'complete', updatedAt: '2038-12-16T05:00:00.000Z' }),
     );
-    expect(screen.queryByTestId('settings-sync-attempted-features')).toBeNull();
+    expect(
+      screen.getByTestId('settings-sync-selected-features'),
+    ).toHaveTextContent('수면');
+    expect(screen.queryByText(/2038/u)).toBeNull();
     await actWithSyncErrors(async () => {
       retained = false;
       notify();

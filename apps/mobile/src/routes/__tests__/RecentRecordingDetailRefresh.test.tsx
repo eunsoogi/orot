@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AppState } from 'react-native';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -40,6 +41,7 @@ jest.mock('../recentSourceReader', () => ({
 type RecordingMetadataResult = Awaited<
   ReturnType<typeof readSelectedRecentRecording>
 >;
+const transitions = installDisplayTransitions();
 const read = jest.mocked(readSelectedRecentRecording);
 const control = () => screen.getByTestId('navigation-route-refresh');
 const pull = async () =>
@@ -83,7 +85,13 @@ test('Recent Records registers one native refresh that only rereads the exact sa
   expect(screen.getByText('01:35')).toBeVisible();
   expect(screen.getByTestId('recording-review-layout')).toBeTruthy();
   expect(control().props.refreshing).toBe(false);
-  expect(play).not.toHaveBeenCalled();
+  const duration = screen.getByText('01:35');
+  await transitions(() => {
+    expect(screen.getByText('01:35')).toBe(duration);
+    expect(control().props.refreshing).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(play).not.toHaveBeenCalled();
+  });
   expect(controller.getSnapshot().currentRoute.name).toBe('recording-review');
 });
 

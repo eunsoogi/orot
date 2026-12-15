@@ -1,3 +1,7 @@
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+} from '../../../../test-support/displayTransitions';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, Dimensions } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -9,6 +13,7 @@ import {
 import { conversationToolEventFixtures as mockEvents } from '../../../ragConversation/testSupport/conversationToolEventFixtures';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 import type { AiFeatureFlowScreenProps } from '../AiFeatureFlowScreenTypes';
+import { holdPersonalSourceAdmission } from '../testSupport/holdPersonalSourceAdmission';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
 import { navigationText } from '../../../i18n/navigation';
@@ -92,37 +97,13 @@ const chip = () =>
   });
 const sheetId = 'conversation-personal-source-sheet';
 
-function holdAdmission() {
-  const lease = new AbortController();
-  let finish!: (value: EvidenceReference | undefined) => void;
-  const admit = jest.fn(
-    () =>
-      new Promise<EvidenceReference | undefined>(settle => {
-        finish = settle;
-      }),
-  );
-  const capture = jest.fn(() => ({
-    signal: lease.signal,
-    current: () => !lease.signal.aborted,
-    retire: () => lease.abort(),
-    admit,
-  }));
-  personalSourceCaptures.set(mockResolve, capture);
-  return {
-    retire: () => lease.abort(),
-    finish: (value: EvidenceReference | undefined) => finish(value),
-    admit,
-    capture,
-    signal: lease.signal,
-  };
-}
-
 test.each([320, 852])(
   'personal source uses native sheet at width %i and renders only verified detail',
   async width => {
+    const app = captureDisplayTransitions();
     const dimensions = { ...beforeWindow, width, height: 700 };
     Dimensions.set({ window: dimensions, screen: dimensions });
-    const f = holdAdmission();
+    const f = holdPersonalSourceAdmission(mockResolve);
     mockServices.readSource.mockResolvedValue(available);
     await render(
       <AiFeatureRoute
@@ -175,7 +156,14 @@ test.each([320, 852])(
     await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
     expect(f.admit).toHaveBeenCalledTimes(1);
     await act(() => f.finish(reference));
-    expect(await screen.findByText('Synthetic selected source')).toBeVisible();
+    const source = await screen.findByText('Synthetic selected source');
+    await exerciseDisplayTransitions(app, () => {
+      expect(screen.getByTestId(sheetId)).toBe(sheet);
+      expect(screen.getByText('Synthetic selected source')).toBe(source);
+      expect(source).toBeVisible();
+      expect(f.signal.aborted).toBe(false);
+      expect(mockServices.readSource).toHaveBeenCalledTimes(1);
+    });
     expect(mockServices.readSource).toHaveBeenCalledWith(
       reference,
       expect.any(AbortSignal),
@@ -194,7 +182,7 @@ test.each([320, 852])(
 test.each(['requestClose', 'accessibilityEscape'] as const)(
   '%s retires held personal admission, and its late result never reads or paints',
   async event => {
-    const f = holdAdmission();
+    const f = holdPersonalSourceAdmission(mockResolve);
     await render(
       <AiFeatureRoute
         initialRoute="conversation-follow-up"
@@ -220,10 +208,10 @@ test.each(['requestClose', 'accessibilityEscape'] as const)(
   },
 );
 
-test.each(['denied', 'lock'] as const)(
+test.each(['denied', 'owner retired'] as const)(
   '%s switches neutral progress to unavailable in the same closable sheet',
   async reason => {
-    const f = holdAdmission();
+    const f = holdPersonalSourceAdmission(mockResolve);
     await render(
       <AiFeatureRoute
         initialRoute="conversation-follow-up"
@@ -234,8 +222,8 @@ test.each(['denied', 'lock'] as const)(
     await screen.findByTestId(sheetId);
     await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
     await act(() => {
-      if (reason === 'lock') f.retire();
-      f.finish(reason === 'lock' ? reference : undefined);
+      if (reason === 'owner retired') f.retire();
+      f.finish(reason === 'owner retired' ? reference : undefined);
     });
     expect(screen.getByTestId('ai-feature-source-unavailable')).toBeVisible();
     expect(screen.getByTestId(sheetId)).toBeVisible();

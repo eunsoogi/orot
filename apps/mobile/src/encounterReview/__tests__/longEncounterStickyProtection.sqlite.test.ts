@@ -72,10 +72,11 @@ test('missed native revocation also prevents saving a previously presented exact
   try {
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
+    const displayed = f.controller.state.pending;
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.decide('approve');
-    expect(f.controller.state.status).toBe('unavailable');
-    expect(f.controller.state.pending).toBeUndefined();
+    expect(f.controller.state.approvalRetired).toBe(true);
+    expect(f.controller.state.pending).toBe(displayed);
     expect(await fixture.rows()).toEqual([]);
     expect(f.calls()).toBe(2);
   } finally {
@@ -95,10 +96,10 @@ test('a gesture after missed native revocation cannot repaint the published Appl
 
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     f.controller.edit(candidate!.id, 'text', 'Synthetic late edit', shown);
-
-    expect(f.controller.state.status).toBe('unavailable');
-    expect(f.controller.state.pending).toBeUndefined();
-    expect(f.controller.state.candidates).toEqual([]);
+    expect(f.controller.state.approvalRetired).toBe(true);
+    expect(f.controller.state.pending).toBe(shown);
+    expect(f.controller.state.candidates).toEqual(shown.candidates);
+    expect(f.controller.state.selected).not.toContain(candidate!.id);
     expect(f.calls()).toBe(2);
     expect(await fixture.rows()).toEqual([]);
   } finally {
@@ -167,10 +168,11 @@ test('fresh Apple review after foreground return saves when isCurrent fails insi
       }),
     );
 
-    // Foreground return advances native protection epoch; the old review retires and cannot save.
+    // A changed native epoch retires approval without discarding the review.
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.decide('approve', stalePending);
-    expect(f.controller.state.status).toBe('unavailable');
+    expect(f.controller.state.approvalRetired).toBe(true);
+    expect(f.controller.state.pending).toBe(stalePending);
     expect(await fixture.rows()).toEqual([]);
 
     // Start a fresh review under the new foreground protection epoch.

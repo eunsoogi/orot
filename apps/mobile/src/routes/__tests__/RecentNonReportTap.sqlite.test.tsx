@@ -68,6 +68,8 @@ test.each([
     const previousBridge = NativeModules.ConversationExecutionModule;
     const native = jest.fn(async () => '00000000-0000-4000-8000-000000000001');
     NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
       encounterProtectedDataGeneration: native,
     };
     AppState.currentState = 'active';

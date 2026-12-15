@@ -33,11 +33,12 @@ export function protectedConversationCatalogRemoval(
       return;
     // Catalog details have no Recent receipt. Bind their prompt to one
     // native generation, including the check inside the write transaction.
-    const confirm =
-      fromRecent?.confirmNative ??
-      (isCatalogDeletionSelection(row)
-        ? bindLocalProtectedDataGeneration()
-        : undefined);
+    const confirm = fromRecent?.bindGesture
+      ? fromRecent.bindGesture()
+      : (fromRecent?.confirmNative ??
+        (isCatalogDeletionSelection(row)
+          ? bindLocalProtectedDataGeneration()
+          : undefined));
     if (confirm === null) return;
     const prepare =
       row.origin === 'conversation'

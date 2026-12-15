@@ -60,11 +60,7 @@ export function createNativeProtectedDataWitness() {
     },
     // A positive event may wake a caller to create a new epoch; it never
     // re-admits a stopped read or grants protected-data access.
-    subscribeToLoss(
-      onLoss: () => void,
-      foregroundOnly = true,
-      onAvailable?: () => void,
-    ) {
+    subscribeToLoss(onLoss: () => void, onAvailable?: () => void) {
       const protection = emitter.addListener(
         'ConversationExecutionChanged',
         (event: { kind?: unknown; available?: unknown } | null) => {
@@ -78,15 +74,7 @@ export function createNativeProtectedDataWitness() {
           }
         },
       );
-      const phase = foregroundOnly
-        ? subscribeToAppStateChanges(value => {
-            if (value !== 'active') onLoss();
-          })
-        : undefined;
-      return () => {
-        protection.remove();
-        phase?.remove();
-      };
+      return () => protection.remove();
     },
   };
 }

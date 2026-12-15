@@ -6,12 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import {
-  AppState,
-  DeviceEventEmitter,
-  Dimensions,
-  NativeModules,
-} from 'react-native';
+import { AppState, Dimensions } from 'react-native';
 import App from '../../../App';
 import { listGeneratedReports } from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
@@ -26,10 +21,10 @@ import {
   exerciseDailyHistorySource,
   installDailyHistorySource,
 } from './testSupport/overviewDailyHistoryJourney';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 jest.mock('../../ragConversation/conversationExecutionNative');
-registerOverviewNativeSceneFixture();
+const scene = registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
 
@@ -61,12 +56,9 @@ test.each([
   async (retirement, width) => {
     const window = Dimensions.get('window');
     Dimensions.set({ window: { ...window, width } });
-    const phase = AppState.currentState;
-    AppState.currentState = 'active';
-    const app = captureOverviewAppState();
+    const app = captureDisplayTransitions();
     const date = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     let protectedData = true;
-    const native = NativeModules.ConversationExecutionModule;
     const probe = jest.fn(async () =>
       protectedData
         ? {
@@ -76,7 +68,7 @@ test.each([
           }
         : { status: 'denied' },
     );
-    if (retirement !== 'absent') native.dailyReportPresentationState = probe;
+    if (retirement !== 'absent') scene().dailyReportProbe(probe);
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
       currentPhase: () =>
@@ -191,13 +183,20 @@ test.each([
         sources.props.testID,
       );
       if (retirement === 'lock') {
+        const link = screen.getByTestId(sources.props.testID);
+        const checks = probe.mock.calls.length;
         protectedData = false;
-        await act(async () => {
-          DeviceEventEmitter.emit('ConversationExecutionChanged', {
-            kind: 'protectedData',
-            available: false,
-          });
-        });
+        await act(async () => scene().lock());
+        expect(screen.getByTestId(sources.props.testID)).toBe(link);
+        expect(link).toBeEnabled();
+        await fireEvent.press(link);
+        expect(resolve).toHaveBeenCalledTimes(sourceReads);
+        protectedData = true;
+        await act(async () => scene().unlock());
+        expect(screen.getByTestId(sources.props.testID)).toBe(link);
+        expect(probe).toHaveBeenCalledTimes(checks);
+        expect(reportReads()).toBe(reads);
+        return;
       } else if (retirement === 'owner') {
         const replacement = await dailyArtifactFixture();
         try {
@@ -235,7 +234,6 @@ test.each([
           }),
         ).toBeNull(),
       );
-      if (retirement === 'lock') expect(reportReads()).toBe(reads);
       expect(resolve).toHaveBeenCalledTimes(sourceReads);
     } finally {
       await mounted?.unmount();
@@ -243,7 +241,6 @@ test.each([
       date.mockRestore();
       restoreHistory.mockRestore();
       app.restore();
-      AppState.currentState = phase;
       Dimensions.set({ window });
     }
   },

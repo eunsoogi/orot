@@ -85,7 +85,12 @@ export function ConversationA2UIModal({
       </>
     );
   const start = async () => {
-    if (attempt.current || !mounted.current || owner.surface(root) !== stamp)
+    if (
+      owner.canAct?.() === false ||
+      attempt.current ||
+      !mounted.current ||
+      owner.surface(root) !== stamp
+    )
       return;
     const controller = admission ? admission.acquire() : new AbortController();
     if (!controller) return;
@@ -108,7 +113,7 @@ export function ConversationA2UIModal({
       },
       { once: true },
     );
-    if ((await lease.confirm()) && current())
+    if ((await lease.confirm()) && owner.canAct?.() !== false && current())
       setOpen({ controller, root, stamp });
     else close(controller);
   };

@@ -41,6 +41,13 @@ test('keeps settled Settings without rereading the reminder and detects revoked 
       ),
     ).toBe(scheduled);
 
+    native.reconcile.mockRejectedValueOnce(new Error('locked'));
+    await returnToSettings();
+    expect(
+      screen.getByText(
+        t('settings.dailyReminder.scheduled', { time: '09:05' }),
+      ),
+    ).toBe(scheduled);
     native.reconcile.mockResolvedValue({
       status: 'denied',
       authorization: 'denied',

@@ -1,3 +1,4 @@
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -11,13 +12,9 @@ import {
   unifySavedMemories,
   type SavedMemory,
 } from '../../memory/unifiedSavedMemories';
-import { AppState } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
 
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() });
-});
+const transitions = installDisplayTransitions();
 jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalRecordRepository: jest.fn(),
@@ -80,7 +77,14 @@ test('opens existing originals through Memory, corrects, leaves and reloads with
       view.getByTestId('manual-history-details-input'),
       'Synthetic corrected details.',
     );
-    await fireEvent.press(view.getByTestId('manual-history-save'));
+    const input = view.getByTestId('manual-history-details-input');
+    const save = view.getByTestId('manual-history-save');
+    await transitions(() => {
+      expect(view.getByTestId('manual-history-details-input')).toBe(input);
+      expect(input).toHaveDisplayValue('Synthetic corrected details.');
+      expect(save).toBeEnabled();
+    });
+    await fireEvent.press(save);
     await view.findByTestId('manual-history-correct');
     await fireEvent.press(view.getByText('목록으로'));
     await fireEvent.press(view.getByText(/Synthetic history query marker/));

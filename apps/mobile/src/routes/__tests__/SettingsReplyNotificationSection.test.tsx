@@ -59,6 +59,7 @@ test('retains app preferences while reconciling actual OS notification access', 
   const authorized = jest
     .fn()
     .mockResolvedValueOnce(true)
+    .mockRejectedValueOnce(new Error('locked'))
     .mockResolvedValue(false);
   const save = jest.fn();
   NativeModules.ReplyNotificationModule = { read, authorized, save };
@@ -74,6 +75,11 @@ test('retains app preferences while reconciling actual OS notification access', 
     expect(authorized).toHaveBeenCalledTimes(1);
     await act(async () => {
       changed?.('inactive');
+      changed?.('active');
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => {
+      changed?.('inactive');
       changed?.('background');
       changed?.('active');
     });
@@ -81,7 +87,7 @@ test('retains app preferences while reconciling actual OS notification access', 
       t('settings.replyNotification.denied'),
     );
     expect(read).toHaveBeenCalledTimes(1);
-    expect(authorized).toHaveBeenCalledTimes(2);
+    expect(authorized).toHaveBeenCalledTimes(3);
     expect(save).not.toHaveBeenCalled();
     await view.unmount();
   } finally {

@@ -4,6 +4,7 @@ import {
   fireEvent,
   waitFor,
 } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { findExcludedMealPhotos } from '@orot/storage';
 import { useRef } from 'react';
 import { AppButton } from '../../layout/AppButton';
@@ -27,6 +28,8 @@ jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
 }));
+
+const transitions = installDisplayTransitions();
 
 async function presentRetry() {
   const f = await dietScreenFixture();
@@ -125,7 +128,11 @@ test('retry keeps original numbering, never excludes and transfers files before 
       contentHashes: [hashOf('d')],
     });
     expect(before.assetLocalIds.has('d')).toBe(false);
-    expect(screen.getByText(/1번 사진 다시 시도/)).toBeVisible();
+    await transitions(() => {
+      expect(screen.getByText(/1번 사진 다시 시도/)).toBeVisible();
+      expect(screen.getByText(/2번 사진 다시 시도/)).toBeVisible();
+      expect(f.native.discardPhotos).not.toHaveBeenCalled();
+    });
     expect(screen.getByText(/2번 사진 다시 시도/)).toBeVisible();
     await fireEvent.press(screen.getByText(/1번 사진 다시 시도/));
     await screen.findByText('받은 사진 2장만 등록 검토');

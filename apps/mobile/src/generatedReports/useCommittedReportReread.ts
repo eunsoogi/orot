@@ -1,3 +1,5 @@
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
+import { sourceDeletionDetailsInDispatch } from '../storage/localDataClearEvents';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useRef, type RefObject } from 'react';
 import { AppState } from 'react-native';
@@ -40,6 +42,7 @@ export function useCommittedReportReread({
   inFlightReread: RefObject<AbortController | null>;
 }) {
   const pending = useRef(false);
+  const locked = useRef(false);
   // A first read cancelled by a committed change; it must be read again.
   const restart = useRef(false);
   const reread = useRef<() => void>(() => {});
@@ -48,6 +51,7 @@ export function useCommittedReportReread({
     // Lifecycle stays out of data access (#3108), so the foreground check is
     // explicit: nothing is read while the app is in the background.
     if (
+      locked.current ||
       !activeRef.current ||
       !canAccess() ||
       AppState.currentState !== 'active'
@@ -75,6 +79,7 @@ export function useCommittedReportReread({
   useEffect(() => {
     if (
       pending.current &&
+      !locked.current &&
       active &&
       canAccess() &&
       AppState.currentState === 'active'
@@ -85,12 +90,38 @@ export function useCommittedReportReread({
     const subscription = subscribeToAppStateChanges(next => {
       if (next === 'active' && pending.current) reread.current();
     });
-    return () => subscription.remove();
+    // A commit can arrive between loss of file protection and the first
+    // phase edge. Coalesce real changes without opening a protected database.
+    const stop = createNativeProtectedDataWitness()?.subscribeToLoss(
+      () => {
+        locked.current = true;
+      },
+      () => {
+        locked.current = false;
+        if (pending.current) reread.current();
+      },
+    );
+    return () => {
+      subscription.remove();
+      stop?.();
+    };
   }, []);
   // A read in flight may predate a committed source deletion: cancel it at
   // once, even in the background, so its result is never shown; only the
   // new read waits for return.
-  return () => {
+  return (retire: () => void) => {
+    // Exact deletion receipts are authoritative even while reading is
+    // suspended. An unscoped change still needs the ordinary in-place read.
+    const removed = sourceDeletionDetailsInDispatch();
+    if (
+      (row.origin === 'summary' && removed?.summaryIds?.has(row.id)) ||
+      (row.origin === 'conversation' && removed?.artifactIds?.has(row.id))
+    ) {
+      pending.current = false;
+      restart.current = false;
+      retire();
+      return;
+    }
     inFlightReread.current?.abort();
     if (started.current && stateRef.current.status !== 'ready') {
       if (request.current) restart.current = true;

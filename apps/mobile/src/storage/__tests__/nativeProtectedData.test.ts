@@ -55,25 +55,24 @@ test('requires the iOS bridge and an explicit positive protection read', async (
     await expect(witness.confirmAvailable()).resolves.toBe(false);
 });
 
-test('retires on native lock or nonactive AppState, not on execution milestones or unlock', () => {
+test('reports only actual protection transitions and never registers for AppState', () => {
   const witness = createNativeProtectedDataWitness()!;
   const onLoss = jest.fn();
-  const cleanup = witness.subscribeToLoss(onLoss);
+  const onAvailable = jest.fn();
+  const cleanup = witness.subscribeToLoss(onLoss, onAvailable);
   const [, receiveNative] = addListener.mock.calls[0];
-  const [, receivePhase] = jest.mocked(AppState.addEventListener).mock.calls[0];
+  expect(AppState.addEventListener).not.toHaveBeenCalled();
   receiveNative({ kind: 'expired', requestId: 'synthetic' });
   receiveNative({ kind: 'protectedData', available: 'false' });
   receiveNative({ kind: 'protectedData', available: true });
-  receivePhase('active');
+  expect(onAvailable).toHaveBeenCalledTimes(1);
   expect(onLoss).not.toHaveBeenCalled();
   receiveNative({ kind: 'protectedData', available: false });
-  receivePhase('inactive');
-  receivePhase('background');
-  expect(onLoss).toHaveBeenCalledTimes(3);
+  expect(onLoss).toHaveBeenCalledTimes(1);
   expect(witness.isForeground()).toBe(true);
   Object.assign(AppState, { currentState: 'inactive' });
   expect(witness.isForeground()).toBe(false);
   cleanup();
   expect(nativeRemove).toHaveBeenCalledTimes(1);
-  expect(phaseRemove).toHaveBeenCalledTimes(1);
+  expect(phaseRemove).not.toHaveBeenCalled();
 });

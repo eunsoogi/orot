@@ -1,3 +1,7 @@
+import {
+  loadReportPresentation,
+  readRetainedBody,
+} from './loadReportPresentation';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import { useCommittedReportReread } from './useCommittedReportReread';
 import { catalogRowOwner } from './catalogRowOwner';
@@ -79,7 +83,7 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
-  const rereadAfterDeletion = useRef<() => void>(() => {});
+  const onDelete = useRef<(retire: () => void) => void>(() => {});
   const { canAccess, ownsData, canActForCurrentRender } =
     useRetainedRouteDataAccess(
       active,
@@ -89,7 +93,7 @@ export function GeneratedReportDetailDestination({
       () => selectedOwner.current?.() !== false,
       undefined,
       true,
-      () => rereadAfterDeletion.current(),
+      () => onDelete.current(invalidate),
     );
   useLayoutEffect(() => {
     const trip = sourceTrip.current;
@@ -115,52 +119,46 @@ export function GeneratedReportDetailDestination({
       abort();
       dataOwner.current = undefined;
       request.current = controller;
-      const current = () =>
-        request.current === controller &&
-        !controller.signal.aborted &&
-        ownsData();
+      const owns = () => request.current === controller && ownsData();
       if (!refresh?.keepVisible) setState({ status: 'loading' });
-      const verify = refresh?.verify;
-      try {
-        const reader = await openGeneratedReportReader(current);
-        selectedOwner.current ??= reader.catalogOwnerCurrent;
-        if (ownerLost()) return invalidate();
-        if (!current() || (verify && (!(await verify()) || !current()))) return;
-        const detail = await reader.read(
-          row,
-          controller.signal,
-          invalidate,
-          undefined,
-          true,
-        );
-        if (!current() || (verify && (!(await verify()) || !current()))) return;
-        const prior = refresh?.prior;
-        const refreshedTarget = detail?.conversationSources?.target;
-        if (prior && !isSameRefreshedReport(prior, refreshedTarget)) {
-          invalidate();
-          return;
-        }
-        if (reader.catalogOwnerCurrent?.() === false || ownerLost())
-          return invalidate();
-        dataOwner.current = reader.catalogOwnerCurrent;
-        setState(
-          detail
-            ? { status: 'ready', detail, generation: ++generation.current }
-            : { status: 'unavailable' },
-        );
-      } catch {
-        if (current()) {
-          setState({ status: 'failed' });
-        }
-      } finally {
-        if (inFlightReread.current === controller)
-          inFlightReread.current = null;
-      }
+      await loadReportPresentation(
+        controller.signal,
+        owns,
+        async current => {
+          const reader = await openGeneratedReportReader(current);
+          if (!current()) return;
+          selectedOwner.current ??= reader.catalogOwnerCurrent;
+          if (ownerLost()) return invalidate();
+          const detail = await readRetainedBody(
+            reader,
+            row,
+            controller.signal,
+            current,
+            invalidate,
+            refresh?.verify,
+          );
+          if (detail === undefined || !current()) return;
+          const prior = refresh?.prior;
+          const refreshedTarget = detail?.conversationSources?.target;
+          if (prior && !isSameRefreshedReport(prior, refreshedTarget))
+            return invalidate();
+          if (reader.catalogOwnerCurrent?.() === false || ownerLost())
+            return invalidate();
+          dataOwner.current = reader.catalogOwnerCurrent;
+          setState(
+            detail
+              ? { status: 'ready', detail, generation: ++generation.current }
+              : { status: 'unavailable' },
+          );
+        },
+        () => setState({ status: 'failed' }),
+      );
+      if (inFlightReread.current === controller) inFlightReread.current = null;
     },
     [abort, canAccess, invalidate, ownsData, row],
   );
   readRef.current = () => read().catch(() => undefined);
-  rereadAfterDeletion.current = useCommittedReportReread({
+  onDelete.current = useCommittedReportReread({
     row,
     active,
     activeRef,
@@ -202,6 +200,7 @@ export function GeneratedReportDetailDestination({
     revision: state.status === 'ready' ? state.generation : undefined,
     visible,
     current: isCurrent,
+    presented: isCurrent,
     routeCurrent: () => !retired.current && canActForCurrentRender(),
     onDeleted,
   });
@@ -216,6 +215,7 @@ export function GeneratedReportDetailDestination({
       onRetry={() => {
         if (
           state.status === 'failed' &&
+          canActForCurrentRender() &&
           request.current === owner &&
           !refreshing.current
         )
@@ -236,7 +236,7 @@ export function GeneratedReportDetailDestination({
             citation,
             owner,
             reportOwner: selectedOwner.current,
-            isCurrent,
+            isCurrent: () => isCurrent() && canActForCurrentRender(),
             sourceTrip,
             scroll,
             openReportSource,

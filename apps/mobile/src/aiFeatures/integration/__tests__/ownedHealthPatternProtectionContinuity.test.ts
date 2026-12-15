@@ -51,10 +51,20 @@ test('the stock owner distinguishes native protection loss from an ordinary AppS
       kind: 'protectedData',
       available: false,
     });
-    expect(retire).toHaveBeenCalledTimes(1);
-    expect(owner.ownsPresentation?.()).toBe(false);
+    expect(retire).not.toHaveBeenCalled();
+    expect(owner.ownsPresentation?.()).toBe(true);
     AppState.currentState = 'active';
     expect(owner.isCurrent()).toBe(false);
+    expect(await owner.confirm()).toBe(false);
+    DeviceEventEmitter.emit('ConversationExecutionChanged', {
+      kind: 'protectedData',
+      available: true,
+    });
+    expect(nativeGeneration).toHaveBeenCalledTimes(1);
+    expect(owner.isCurrent()).toBe(true);
+    expect(await owner.confirm()).toBe(true);
+    expect(nativeGeneration).toHaveBeenCalledTimes(2);
+    owner.dispose();
     expect(database.execute).not.toHaveBeenCalled();
     expect(database.transaction).not.toHaveBeenCalled();
     expect(selectedAi).not.toHaveBeenCalled();

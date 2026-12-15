@@ -43,12 +43,13 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
     const savedPhase = AppState.currentState;
     const savedNative = NativeModules.ConversationExecutionModule;
     AppState.currentState = 'active';
-    const todaySpy = jest
-      .spyOn(today, 'todayIdentity')
-      .mockReturnValue(identity);
+    const todaySpy = jest.spyOn(today, 'todayIdentity');
+    todaySpy.mockReturnValue(identity);
     const listeners = new Set<(event: ConversationExecutionEvent) => void>();
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
     NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
       encounterProtectedDataGeneration: async () => generation,
     };
     jest.mocked(conversationExecutionNative).mockReturnValue({

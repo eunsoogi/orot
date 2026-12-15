@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { monitorDisplayCommits } from '../../../test-support/displayTransitions';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
 import { bindCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
@@ -20,19 +21,18 @@ import {
 } from './overviewHealthPatternAppStateFixtures';
 
 test.each([
-  'same',
-  'mismatch',
-  'inaccessible',
-  'obsolete',
+  'inactive',
+  'background',
+  'lock',
+  'lock only',
   'account changed',
 ] as const)(
-  'withholds retained contents on return until the protected generation and account are current (%s)',
+  'keeps settled results during %s and rechecks only on a new gesture',
   async proof => {
     const os = appStateHarness();
     const db = { execute: jest.fn(), transaction: jest.fn() };
     bindCanonicalEvidenceOwner(() => db as unknown as SqlDatabase);
     const originalGeneration = 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc';
-    let finish: ((result: string | null) => void) | undefined;
     const generation = jest.fn(async () => originalGeneration as string | null);
     const native = installOverviewNativeSceneFixture({
       encounterProtectedDataGeneration: generation,
@@ -52,7 +52,8 @@ test.each([
       },
     );
     try {
-      await render(f.ui);
+      const commits = monitorDisplayCommits(f.ui);
+      await render(commits.tree);
       await screen.findByTestId('health-pattern-other-questions');
       const oldQuestion = question();
       const stalePress = oldQuestion.props.onPress;
@@ -60,65 +61,45 @@ test.each([
       await waitFor(() => expect(answer()).toBeVisible());
       await fireEvent.press(screen.getByTestId('health-pattern-source-0'));
       expect(source?.current()).toBe(true);
-      await act(async () => os.set('background'));
-      expect(answer()).toBeVisible();
-      expect(source?.signal.aborted).toBe(true);
-      generation.mockImplementationOnce(
-        () =>
-          new Promise(resolve => {
-            finish = resolve;
-          }),
-      );
-      await act(async () => os.set('active'));
-      expect(finish).toBeDefined();
-      expect(answer()).toBeNull();
-      expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
-      expect(screen.queryByTestId('health-pattern-other-questions')).toBeNull();
-      expect(screen.getByText(t('healthPatterns.preparing'))).toBeVisible();
-      await act(async () => stalePress?.());
-      expect(f.launch).toHaveBeenCalledTimes(1);
-      if (proof === 'obsolete') {
-        const previous = finish;
-        generation.mockImplementationOnce(
-          () =>
-            new Promise(resolve => {
-              finish = resolve;
-            }),
-        );
+      const checks = generation.mock.calls.length;
+      const result = answer();
+      const expectSame = () => {
+        expect(source?.current()).toBe(true);
+        expect(answer()).toBe(result);
+        expect(result).toBeVisible();
+        expect(question()).toBe(oldQuestion);
+        expect(question()).toBeEnabled();
+        expect(screen.queryByText(t('healthPatterns.preparing'))).toBeNull();
+        expect(generation).toHaveBeenCalledTimes(checks);
+      };
+      commits.watch(expectSame);
+      if (proof !== 'lock only') {
         await act(async () => os.set('inactive'));
-        expect(answer()).toBeNull();
-        await act(async () => {
-          os.set('active');
-          previous?.(null);
-        });
-        expect(answer()).toBeNull();
-        expect(screen.getByText(t('healthPatterns.preparing'))).toBeVisible();
+        expectSame();
       }
-      // A successful protection check must not revive a previous account's answer.
+      if (proof !== 'inactive' && proof !== 'lock only') {
+        await act(async () => os.set('background'));
+        expectSame();
+      }
+      if (proof === 'lock' || proof === 'lock only') {
+        await act(async () => native.lock());
+        expectSame();
+        await act(async () => native.unlock());
+        expectSame();
+      }
       if (proof === 'account changed') {
+        commits.stop();
         await act(async () => notifyChatGPTAccountChanged());
         expect(answer()).toBeNull();
-        expect(screen.getByText(t('healthPatterns.denied'))).toBeVisible();
+        expect(source?.current()).toBe(false);
       }
-      const recovered = proof === 'same' || proof === 'obsolete';
-      await act(async () =>
-        finish?.(
-          recovered || proof === 'account changed'
-            ? originalGeneration
-            : proof === 'inaccessible'
-              ? null
-              : 'a1b2c3d4-a1b2-a1b2-a1b2-ba0987654321',
-        ),
-      );
-      if (recovered) {
-        expect(answer()).toBeVisible();
-        expect(question()).toBeEnabled();
-        expect(source?.prepare?.()).toBeUndefined();
-      } else {
-        expect(answer()).toBeNull();
-        expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
-        expect(screen.getByText(t('healthPatterns.denied'))).toBeVisible();
-      }
+      if (proof !== 'lock only') await act(async () => os.set('active'));
+      if (proof !== 'account changed') {
+        expectSame();
+        expect(commits.stop()).toBeGreaterThan(0);
+      } else expect(answer()).toBeNull();
+      await act(async () => stalePress?.());
+      expect(f.launch).toHaveBeenCalledTimes(1);
       expect(f.acquire).toHaveBeenCalledTimes(1);
       expect(f.read).toHaveBeenCalledTimes(1);
       expect(selectedAi).not.toHaveBeenCalled();
@@ -127,6 +108,67 @@ test.each([
     } finally {
       bindCanonicalEvidenceOwner(() => undefined);
       native.restore();
+      os.restore();
+    }
+  },
+);
+
+test.each(['inactive', 'background', 'lock'] as const)(
+  'only the interrupted first Pattern admission resumes after %s',
+  async edge => {
+    const os = appStateHarness();
+    const db = { execute: jest.fn(), transaction: jest.fn() };
+    bindCanonicalEvidenceOwner(() => db as unknown as SqlDatabase);
+    const first = Promise.withResolvers<string | null>();
+    const sample = jest
+      .fn(
+        async (): Promise<string | null> =>
+          'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc',
+      )
+      .mockReturnValueOnce(first.promise);
+    const native = installOverviewNativeSceneFixture({
+      encounterProtectedDataGeneration: sample,
+    });
+    const selectedAi = jest.fn(async () => {
+      throw Error('No model work');
+    });
+    const f = setup(
+      createOwnedHealthPatternRoute({
+        selectedAi,
+        consent: { authorize: async () => 'authorized' },
+      }),
+    );
+    try {
+      const view = await render(f.ui);
+      expect(sample).toHaveBeenCalledTimes(1);
+      const old = f.acquire.mock.calls[0]![0];
+      const pending = screen.getByText(t('healthPatterns.preparing'));
+      await act(async () => (edge === 'lock' ? native.lock() : os.set(edge)));
+      expect(screen.queryByText(t('healthPatterns.denied'))).toBeNull();
+      expect(pending).toBeVisible();
+      expect(f.read).not.toHaveBeenCalled();
+      expect(f.acquire).toHaveBeenCalledTimes(1);
+      await act(async () =>
+        edge === 'lock' ? native.unlock() : os.set('active'),
+      );
+      expect(f.acquire).toHaveBeenCalledTimes(2);
+      expect(old.signal.aborted).toBe(true);
+      expect(
+        await screen.findByTestId('health-pattern-question-0'),
+      ).toBeEnabled();
+      await act(async () => {
+        first.resolve(null);
+        old.retire();
+      });
+      expect(question()).toBeVisible();
+      expect(f.read).toHaveBeenCalledTimes(1);
+      expect(f.launch).not.toHaveBeenCalled();
+      expect(selectedAi).not.toHaveBeenCalled();
+      expect(db.execute).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      native.restore();
+      bindCanonicalEvidenceOwner(() => undefined);
       os.restore();
     }
   },

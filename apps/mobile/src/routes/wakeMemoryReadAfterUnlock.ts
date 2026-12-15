@@ -53,13 +53,9 @@ export function wakeMemoryReadAfterUnlock(
         checking = false;
       }
     };
-    const remove = protection.subscribeToLoss(
-      () => {
-        loss++;
-      },
-      true,
-      wake,
-    );
+    const remove = protection.subscribeToLoss(() => {
+      loss++;
+    }, wake);
     function stop() {
       if (!active) return;
       active = false;

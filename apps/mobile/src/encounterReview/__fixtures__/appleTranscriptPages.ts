@@ -66,6 +66,8 @@ export function installSyntheticEncounterProtection(
   if (apple)
     installSyntheticAppleTranscriptPages(sourceId, rows, () => generation);
   NativeModules.ConversationExecutionModule = {
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
     encounterProtectedDataGeneration: jest.fn(async () => generation),
   };
   return (value: string | null) => {

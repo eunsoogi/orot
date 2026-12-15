@@ -56,3 +56,34 @@ export function dailyMemorySettingsStatus(state: DailyMemorySettingsState) {
     return t('settings.automaticMemory.unavailable');
   return undefined;
 }
+
+export function dailyMemoryControlProps(
+  state: DailyMemorySettingsState,
+  owned: boolean,
+  refresh?: () => void,
+) {
+  const retryable = state.kind === 'error' && state.retryable;
+  return {
+    title: t('settings.dailyReportMemory.title'),
+    description: [
+      t('settings.dailyReportMemory.description'),
+      t('settings.dailyReportMemory.retention'),
+    ],
+    testID: 'settings-daily-report-memory',
+    value: owned && 'enabled' in state ? state.enabled : undefined,
+    disabled:
+      !retryable &&
+      (!('enabled' in state) ||
+        state.kind === 'writing' ||
+        state.kind === 'view-only'),
+    onRecover: retryable ? refresh : undefined,
+    status: owned
+      ? dailyMemorySettingsStatus(state)
+      : t('settings.automaticMemory.unavailable'),
+    unverified: state.kind === 'unverified-disable',
+    error:
+      state.kind === 'error' ||
+      state.kind === 'write-error' ||
+      state.kind === 'unverified-disable',
+  };
+}

@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, Dimensions, type AppStateStatus } from 'react-native';
+import { Dimensions } from 'react-native';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+} from '../../../test-support/displayTransitions';
 import { CalendarAutoSyncController } from '../../calendar/calendarAutoSync';
 import {
   bridge,
@@ -16,15 +20,7 @@ import type { UpcomingCalendarEvents } from '../../calendar/types';
 import { ScheduleRoute } from '../ScheduleRoute';
 
 test('unchanged EventKit return keeps the selected month and reads again on a source change', async () => {
-  const originalPhase = AppState.currentState;
-  AppState.currentState = 'active';
-  const appStateListeners = new Set<(value: AppStateStatus) => void>();
-  const appState = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_event, listener) => {
-      appStateListeners.add(listener);
-      return { remove: () => appStateListeners.delete(listener) } as never;
-    });
+  const app = captureDisplayTransitions();
   jest.useFakeTimers().setSystemTime(new Date(2035, 4, 15, 12));
   let resolve!: (value: UpcomingCalendarEvents) => void;
   const pending = new Promise<UpcomingCalendarEvents>(done => {
@@ -99,11 +95,12 @@ test('unchanged EventKit return keeps the selected month and reads again on a so
     expect(title).toHaveTextContent('2035년 6월');
     expect(date).toBeSelected();
 
-    await act(async () => {
-      for (const phase of ['background', 'active'] as const) {
-        AppState.currentState = phase;
-        for (const listener of appStateListeners) listener(phase);
-      }
+    await exerciseDisplayTransitions(app, () => {
+      expect(screen.getByTestId('calendar-month-title')).toBe(title);
+      expect(screen.getByTestId('calendar-screen')).toBe(calendar);
+      expect(date).toBeSelected();
+      expect(screen.getByText('Original calendar event')).toBeTruthy();
+      expect(screen.queryByTestId('calendar-storage-loading')).toBeNull();
     });
     // An unchanged return reads neither the source status nor the events.
     expect(readEventSourceState).not.toHaveBeenCalled();
@@ -128,8 +125,7 @@ test('unchanged EventKit return keeps the selected month and reads again on a so
     expect(screen.queryByText('Original calendar event')).toBeNull();
   } finally {
     await act(() => sync.stop());
-    appState.mockRestore();
-    AppState.currentState = originalPhase;
+    app.restore();
     jest.useRealTimers();
   }
 });

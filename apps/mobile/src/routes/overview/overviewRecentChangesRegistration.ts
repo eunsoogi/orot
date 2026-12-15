@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type {
   NavigationController,
   NavigationRoute,
@@ -20,7 +21,7 @@ export function createOverviewRecentChangesRegistration(
 ) {
   const slots = new WeakMap<Route, RecentChangesSnapshot>();
   const listeners = new Set<() => void>();
-  let opening = false;
+  let opening: object | undefined;
   let retireCurrent: (() => void) | undefined;
   return {
     get: (route: Route) => slots.get(route),
@@ -39,15 +40,27 @@ export function createOverviewRecentChangesRegistration(
       const atOrigin = () =>
         controller.getSnapshot().currentRoute === origin && current();
       if (opening || origin.name !== 'root' || !atOrigin()) return;
-      opening = true;
+      const attempt = {};
+      opening = attempt;
       let route: Route | undefined;
       let live = true;
       let signal: AbortSignal | undefined;
+      let phase: ReturnType<typeof subscribeToAppStateChanges> | undefined;
+      let releaseProtection: (() => void) | undefined;
       const stop: Array<() => void> = [];
+      const finishOpening = () => {
+        if (opening === attempt) opening = undefined;
+        phase?.remove();
+        phase = undefined;
+        const release = releaseProtection;
+        releaseProtection = undefined;
+        release?.();
+      };
       const retire = () => {
         if (!live) return;
         live = false;
         if (retireCurrent === retire) retireCurrent = undefined;
+        finishOpening();
         signal?.removeEventListener('abort', retire);
         for (const dispose of stop.splice(0)) dispose();
         if (route && slots.delete(route)) {
@@ -62,9 +75,13 @@ export function createOverviewRecentChangesRegistration(
           subscribeLocalDataClear(retire),
           subscribeLocalSourceDeletion(retire),
         );
-        const releaseProtection = witness.subscribeToLoss(retire);
-        if (!live) releaseProtection();
-        else stop.push(releaseProtection);
+        phase = subscribeToAppStateChanges(next => {
+          if (!route && next !== 'active') retire();
+        });
+        releaseProtection = witness.subscribeToLoss(() => {
+          // A callback already queued before unsubscribe may arrive after the push.
+          if (!route) retire();
+        });
         if (
           !live ||
           !(await witness.confirmAvailable()) ||
@@ -75,6 +92,9 @@ export function createOverviewRecentChangesRegistration(
           return;
         const pushed = controller.pushOwned(origin.key, detail, candidate => {
           if (!live || !witness.isForeground() || !atOrigin()) return false;
+          // A lock or app switch cancels a pending open. Once published, only
+          // route disposal or an actual data deletion retires this snapshot.
+          finishOpening();
           route = candidate;
           slots.set(route, value);
           return true;
@@ -87,7 +107,7 @@ export function createOverviewRecentChangesRegistration(
       } catch {
         retire();
       } finally {
-        opening = false;
+        finishOpening();
         if (!signal) retire();
       }
     },

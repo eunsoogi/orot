@@ -30,7 +30,7 @@ jest.mock(
 type Accept = Parameters<LiveCommonConversationPort['subscribe']>[1];
 
 test.each(['inactive', 'background', 'escape', 'reattach'] as const)(
-  'in-call action confirmation cancels on foreground loss, escape, or call replacement (%s)',
+  'in-call confirmation parks on app leave and cancels on escape or call replacement (%s)',
   async mode => {
     const initialPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -165,6 +165,17 @@ test.each(['inactive', 'background', 'escape', 'reattach'] as const)(
           AppState.currentState = mode;
           for (const listener of [...listeners]) listener(mode);
         });
+        const shown = screen.getByText(f.source);
+        expect(shown).toBeVisible();
+        await act(async () => {
+          staleFinish(true);
+          AppState.currentState = 'active';
+          for (const listener of [...listeners]) listener('active');
+        });
+        await act(async () => staleFinish(true));
+        expect(screen.getByText(f.source)).toBe(shown);
+        expect(f.saveConversationHistory).not.toHaveBeenCalled();
+        await fireEvent.press(screen.getByTestId('voice-action-cancel'));
       } else if (mode === 'escape') {
         await act(async () => {
           fireEvent(screen.getByRole('header'), 'accessibilityEscape');

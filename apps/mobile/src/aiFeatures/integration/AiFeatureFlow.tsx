@@ -72,7 +72,7 @@ export function AiFeatureFlow({
   );
   const openPersonalSource = useOpenPendingPersonalSource(
     navigation,
-    isEntryCurrent ?? isRouteCurrent,
+    isRouteCurrent ?? isEntryCurrent,
   );
   const pendingSheet =
     shared.pendingPersonalSource?.routeKey === navigation.route.key;

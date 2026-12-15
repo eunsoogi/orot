@@ -26,7 +26,8 @@ export function ConversationOverviewWorkspace({
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
   const ownsPresentation = () =>
-    (photoPresentationAllowed?.() ?? true) && (isEntryCurrent?.() ?? true);
+    (photoPresentationAllowed?.() ?? true) &&
+    ((isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() ?? true);
   return (
     <View
       ref={ref}
@@ -50,7 +51,7 @@ export function ConversationOverviewWorkspace({
           composer={composer}
           mayShowReply={ownsPresentation()}
           onDismissFinal={messageId => {
-            if (ownsPresentation())
+            if (ownsPresentation() && isEntryCurrent?.() !== false)
               dismissOverviewPlainFinal?.(session.id, messageId);
           }}
         >

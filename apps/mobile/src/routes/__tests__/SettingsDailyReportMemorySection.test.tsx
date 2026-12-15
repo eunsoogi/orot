@@ -2,23 +2,20 @@ import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/uno
 import { dailyReportDeviceAuthorityFixture } from '../../storage/testSupport/dailyReportDeviceAuthorityFixture';
 import { runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AppState } from 'react-native';
+import { installOverviewNativeSceneFixture } from '../overview/testSupport/overviewNativeSceneFixture';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { captureDailyReportMemoryTap } from '../../storage/dailyReportMemoryTap';
 import { SettingsDailyReportMemorySection } from '../SettingsDailyReportMemorySection';
 
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   bindLocalProtectedDataGeneration: jest.fn(() => async () => true),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(() => null),
 }));
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
@@ -142,6 +139,7 @@ test('retains a settled toggle through plain background and opens only for an ex
           appChanged(phase);
         });
         expect(toggle().props.value).toBe(false);
+        expect(toggle()).toBeEnabled();
         expect(open).toHaveBeenCalledTimes(1);
       }
       await fireEvent(toggle(), 'valueChange', true);
@@ -158,18 +156,10 @@ test('retains a settled toggle through plain background and opens only for an ex
   }
 });
 test('keeps the cached preference on protected-data lock and drops it on authoritative local clear', async () => {
-  const before = AppState.currentState;
-  AppState.currentState = 'active';
-  let emit: (event: ConversationExecutionEvent) => void = () => {};
-  const close = jest.fn();
-  const native = jest.mocked(conversationExecutionNative);
-  native.mockReturnValue({
-    bridgeAvailable: true,
-    subscribe: (listener: (event: ConversationExecutionEvent) => void) => {
-      emit = listener;
-      return close;
-    },
-  } as unknown as NonNullable<ReturnType<typeof conversationExecutionNative>>);
+  const native = installOverviewNativeSceneFixture({
+    protectedDataAvailable: async () => true,
+  });
+  const app = captureDisplayTransitions();
   const open = jest.mocked(openSavedGeneratedReportReferences);
   const readAutomaticDailyReportMemory = jest.fn().mockResolvedValue(true);
   open.mockClear().mockResolvedValue({
@@ -188,12 +178,17 @@ test('keeps the cached preference on protected-data lock and drops it on authori
       const toggle = () =>
         screen.queryByTestId('settings-daily-report-memory-toggle');
       expect(toggle()?.props.value).toBe(true);
-      await act(async () => emit({ kind: 'protectedData', available: false }));
+      const shown = toggle()!;
+      await act(async () => app.lock());
+      expect(toggle()).toBe(shown);
+      expect(shown).toBeEnabled();
+      await fireEvent(shown, 'valueChange', false);
+      expect(open).toHaveBeenCalledTimes(1);
       expect(toggle()?.props.value).toBe(true);
       readAutomaticDailyReportMemory.mockResolvedValue(false);
-      await act(async () => {
-        emit({ kind: 'protectedData', available: true });
-      });
+      await act(async () => app.unlock());
+      expect(toggle()).toBe(shown);
+      expect(shown).toBeEnabled();
       expect(toggle()?.props.value).toBe(true);
       expect(open).toHaveBeenCalledTimes(1);
       // An authoritative local clear rereads.
@@ -203,10 +198,10 @@ test('keeps the cached preference on protected-data lock and drops it on authori
     } finally {
       await view.unmount();
     }
-    expect(close).not.toHaveBeenCalled();
+    expect(native.removeListeners).toHaveBeenCalled();
   } finally {
-    AppState.currentState = before;
-    native.mockReturnValue(null);
+    app.restore();
+    native.restore();
   }
 });
 test('malformed device authority cannot authorize enabling Daily Memory', async () => {

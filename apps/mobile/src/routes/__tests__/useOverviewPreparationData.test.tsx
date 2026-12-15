@@ -1,7 +1,9 @@
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { act, renderHook } from '@testing-library/react-native';
 import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
 import { useOverviewPreparationData } from '../useOverviewPreparationData';
 
+const transitions = installDisplayTransitions();
 let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockFocused,
@@ -22,6 +24,12 @@ test('reads reviewed questions without generating content', async () => {
     '약을 언제 먹나요?',
   );
   expect(loadSavedVisitQuestions).toHaveBeenCalledWith('visit');
+  const saved = result.current.questions;
+  await transitions(() => {
+    expect(result.current.questions).toBe(saved);
+    expect(result.current.questionState).toBe('ready');
+    expect(loadSavedVisitQuestions).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('does not mistake a failed read for an empty first-user result and recovers on retry', async () => {

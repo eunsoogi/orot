@@ -42,7 +42,7 @@ async function fixture() {
 }
 
 test.each(['write', 'lock'] as const)(
-  'the exact empty proof retires before a %s',
+  'the empty proof follows data changes only: %s',
   async cause => {
     const f = await fixture();
     const publish = jest.fn();
@@ -61,7 +61,12 @@ test.each(['write', 'lock'] as const)(
         );
         expect(proof?.()).toBe(false);
         await dispatched;
-      } else f.loseProtection();
+      } else {
+        f.loseProtection();
+        expect(proof?.()).toBe(true);
+        expect(publish).toHaveBeenCalledTimes(1);
+        return;
+      }
       expect(proof?.()).toBe(false);
       expect(publish.mock.calls.at(-1)).toEqual([]);
       expect(publish).toHaveBeenCalledTimes(2);

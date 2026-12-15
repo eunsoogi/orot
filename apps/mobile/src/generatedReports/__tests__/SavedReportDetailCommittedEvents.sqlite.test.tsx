@@ -1,3 +1,5 @@
+import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
+import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { act, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -32,12 +34,14 @@ const replacementText = 'Synthetic replacement database report text';
 test.each(['visible', 'covered'] as const)(
   'a %s detail does not bind to a replacement database',
   async mode => {
-    const m = await mountedSavedReport();
     const replacement = await fixture(replacementText);
+    const m = await mountedSavedReport();
     try {
       expect(replacement.row.id).toBe(m.f.row.id);
       expect(replacement.row.createdAt).toBe(m.f.row.createdAt);
-      await replacement.revise(85);
+      await act(async () => {
+        await replacement.revise(85);
+      });
       expect((await replacement.read())?.paragraphs).toContain(replacementText);
       if (mode === 'covered') await m.ui.rerender(m.scene(false));
       m.f.replaceOwner();
@@ -136,3 +140,74 @@ test('committed changes in the background are read once after returning to the f
     appState.mockRestore();
   }
 });
+
+test('a committed change cannot start a new read under lock even if the app phase is still active', async () => {
+  const app = captureDisplayTransitions();
+  const scene = installOverviewNativeSceneFixture({
+    protectedDataAvailable: async () => true,
+  });
+  const m = await mountedSavedReport();
+  try {
+    const open = jest.mocked(openGeneratedReportReader);
+    const read = jest.spyOn(m.f.reader, 'read');
+    const shown = m.ui.getByText(original);
+    open.mockClear();
+    await act(async () => app.lock());
+    await act(async () => {
+      notifyCommittedAgentMemoryVisibility(m.f.protectedDatabase);
+      notifyCommittedAgentMemoryVisibility(m.f.protectedDatabase);
+    });
+    expect(m.ui.getByText(original)).toBe(shown);
+    expect(open).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => app.unlock());
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(m.ui.getByText(original)).toBeVisible();
+    await act(async () => app.unlock());
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    await m.close();
+    scene.restore();
+    app.restore();
+  }
+});
+
+test.each([true, false])(
+  'committed deletion while away immediately matches the displayed summary (cited %s)',
+  async cited => {
+    const app = captureDisplayTransitions();
+    const m = await mountedSavedReport();
+    try {
+      const records = createRecordRepository(m.f.protectedDatabase);
+      if (cited)
+        await act(async () => {
+          await m.f.cite();
+        });
+      const read = jest.spyOn(m.f.reader, 'read');
+      const shown = m.ui.getByText(original);
+      await act(async () => app.move('background'));
+      expect(m.ui.getByText(original)).toBe(shown);
+      await act(async () => {
+        await commitHealthKitChanges(records, async writer =>
+          Number(await writer.delete('health_observation', m.f.inside.id)),
+        );
+      });
+      expect(read).not.toHaveBeenCalled();
+      if (cited) {
+        expect(await m.f.body()).toBeUndefined();
+        expect(m.ui.queryByText(original)).toBeNull();
+        expect(m.ui.getByText(copy.unavailable)).toBeVisible();
+      } else {
+        expect(await m.f.body()).toBeDefined();
+        expect(m.ui.getByText(original)).toBe(shown);
+      }
+      await act(async () => app.move('active'));
+      if (cited) expect(read).not.toHaveBeenCalled();
+      else expect(m.ui.getByText(original)).toBeVisible();
+    } finally {
+      await m.close();
+      app.restore();
+    }
+  },
+);

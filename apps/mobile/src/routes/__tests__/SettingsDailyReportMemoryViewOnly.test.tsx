@@ -126,7 +126,7 @@ test('an older healthy callback cannot write after same-owner view-only recovery
   }
 });
 
-test('native loss replaces a held OFF write with neutral unavailable', async () => {
+test('native loss blocks a held OFF write and retains the last confirmed setting', async () => {
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
   const connection = openSqliteTestDatabase(':memory:');
@@ -171,14 +171,15 @@ test('native loss replaces a held OFF write with neutral unavailable', async () 
       await fireEvent(toggle, 'valueChange', false);
       expect(screen.getByTestId(key).props.disabled).toBe(true);
       await act(async () => retire?.());
-      expect(screen.queryByTestId(key)).toBeNull();
+      expect(screen.getByTestId(key)).toBe(toggle);
+      expect(toggle.props.value).toBe(true);
       expect(
-        screen.getByText(t('settings.automaticMemory.unavailable')),
-      ).toBeVisible();
+        screen.queryByText(t('settings.automaticMemory.unavailable')),
+      ).toBeNull();
       await act(async () => release(true));
       expect(change).not.toHaveBeenCalled();
       expect(read).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId(key)).toBeNull();
+      expect(screen.getByTestId(key)).toBe(toggle);
     } finally {
       view.unmount();
     }

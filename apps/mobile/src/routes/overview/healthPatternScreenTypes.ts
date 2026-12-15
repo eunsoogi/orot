@@ -46,7 +46,6 @@ export interface HealthPatternScreenOwner {
     questions: readonly PreparedHealthPatternQuestion[];
   }>[];
   readonly ownsData: () => boolean;
-  readonly mayRender?: () => boolean;
   readonly canAct: () => boolean;
   readonly subscribe: (callback: () => void) => () => void;
   readonly launchSelected: (
@@ -79,7 +78,6 @@ export interface HealthPatternRouteCapability {
 export interface HealthPatternReadOwner {
   /** Already admitted presentation, distinct from authority to execute a request. */
   readonly ownsPresentation?: () => boolean;
-  readonly mayRender?: () => boolean;
   readonly subscribeAuthorization?: (listener: () => void) => () => void;
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
@@ -105,13 +103,11 @@ export interface HealthPatternReadOwner {
 
 /** Pending and failed reads never present as a verified empty period. */
 export function healthPatternPreparationPhase(
-  visible: boolean,
   hasOwner: boolean,
   acquisition: 'pending' | 'settled',
   hasSummaryReader: boolean,
   summary: 'ready' | 'unavailable' | undefined,
 ): HealthPatternPreparationPhase {
-  if (!visible) return 'unavailable';
   if (!hasOwner) return acquisition === 'pending' ? 'preparing' : 'unavailable';
   return hasSummaryReader ? (summary ?? 'preparing') : 'unavailable';
 }

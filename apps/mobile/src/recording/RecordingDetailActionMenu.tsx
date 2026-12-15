@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheetIOS, AppState } from 'react-native';
 import { AppButton } from '../layout/AppButton';
@@ -39,6 +38,7 @@ export function RecordingDetailActionMenu({
 }) {
   const opened = useRef<symbol | undefined>(undefined);
   const latest = useRef(choices);
+  const locked = useRef(false);
   latest.current = choices;
   const retire = () => {
     const token = opened.current;
@@ -49,17 +49,20 @@ export function RecordingDetailActionMenu({
     const unregister = owner?.subscribe(() => {
       if (!owner.isCurrent()) retire();
     });
-    const phase = foregroundOnly
-      ? subscribeToAppStateChanges(value => {
-          if (value !== 'active') retire();
-        })
-      : undefined;
+    // The native sheet stays mounted. A gesture, including a selection from
+    // an already open menu, still needs current foreground access.
     const stopProtection = foregroundOnly
-      ? createNativeProtectedDataWitness()?.subscribeToLoss(retire, false)
+      ? createNativeProtectedDataWitness()?.subscribeToLoss(
+          () => {
+            locked.current = true;
+          },
+          () => {
+            locked.current = false;
+          },
+        )
       : undefined;
     return () => {
       stopProtection?.();
-      phase?.remove();
       unregister?.();
       retire();
     };
@@ -67,7 +70,8 @@ export function RecordingDetailActionMenu({
   const onPress = () => {
     if (
       !active ||
-      (foregroundOnly && AppState.currentState !== 'active') ||
+      (foregroundOnly &&
+        (locked.current || AppState.currentState !== 'active')) ||
       owner?.isCurrent() === false ||
       opened.current
     )
@@ -91,7 +95,8 @@ export function RecordingDetailActionMenu({
         if (opened.current !== token) return;
         opened.current = undefined;
         if (
-          (foregroundOnly && AppState.currentState !== 'active') ||
+          (foregroundOnly &&
+            (locked.current || AppState.currentState !== 'active')) ||
           owner?.isCurrent() === false
         )
           return;

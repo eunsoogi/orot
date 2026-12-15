@@ -13,6 +13,13 @@ This file applies to the entire repository and all subdirectories. System, devel
 - Filenames, code identifiers, test scenarios, accessibility identifiers, and application strings MUST describe their feature, domain, or behavior. They MUST NOT embed issue numbers or use issue-specific prefixes.
 - Issue references MUST remain in GitHub metadata or documentation where they provide traceability, rather than becoming implementation names or runtime dependencies.
 
+## Screen continuity
+
+- Keep displayed content, drafts, selection, scroll and open controls unchanged through inactivity, the app switcher, backgrounding, locking and return. Never hide or clear settled content or reread it just because the app resumed.
+- Pause protected work while locked. Resume unfinished loading safely and check access when an action is taken. Apply actual deletion, hiding, data clear, consent withdrawal, account or source change, and newer data without waiting for foreground.
+- Keep running recordings continuous and paused recordings paused, with the same audio, identity and elapsed time. Keep Live microphone rules independent and retain its displayed transcript until dismissal or actual revocation.
+- Review every app-state or protected-data observer in `scripts/ci/reviewed-screen-observers.mjs` before adding it. Cover both retained display and action guards with transition tests.
+
 ## Changes and verification
 
 - Before starting work, confirm the current changes and requested scope (MUST). Edit only the files needed within the assigned scope and preserve other contributors' changes (MUST). Do not include unrelated changes (MUST NOT).

@@ -160,7 +160,7 @@ test('a queued retirement cannot clear a new presentation of the same review thr
   }
 });
 
-test('only a fresh explicit review can save after background retirement', async () => {
+test('app transitions retain edits and selection, but a new explicit review retires old gestures', async () => {
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   const move = installReportAppState();
@@ -183,10 +183,21 @@ test('only a fresh explicit review can save after background retirement', async 
     const queuedPage = () => controller.ownsPending(old);
     expect(old).toBeDefined();
     controller.edit('candidate-0', 'text', '이전 편집', old);
-    await move('background');
-    expect(controller.state.pending).toBeUndefined();
-    await move('active');
-    expect(controller.state.status).toBe('unavailable');
+    controller.toggle('candidate-0', old);
+    for (const phase of [
+      'inactive',
+      'active',
+      'inactive',
+      'background',
+      'active',
+    ] as const) {
+      await move(phase);
+      expect(controller.state.pending).toBe(old);
+      expect(controller.state.candidates[0]?.text).toBe('이전 편집');
+      expect(controller.state.selected).not.toContain('candidate-0');
+      expect(queuedPage()).toBe(phase === 'active');
+    }
+    expect(controller.state.status).toBe('pending');
     expect(service.start).toHaveBeenCalledTimes(1);
     expect(service.restore).not.toHaveBeenCalled();
 

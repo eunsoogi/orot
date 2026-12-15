@@ -29,7 +29,8 @@ import { ConversationQuickChoices } from './ConversationQuickChoices';
 import * as ConversationTasks from './ConversationTaskPanels';
 export function ConversationScreen({
   isEntryCurrent,
-  ownsConversationPresentation = isEntryCurrent,
+  ownsConversationPresentation = isEntryCurrent?.routeOwnsDraft ??
+    isEntryCurrent,
   entryContext,
   reuseSessionPresentation,
   navigationRouteKey,

@@ -1,3 +1,4 @@
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import type { AppRootTab } from '../../navigation/rootTabs';
@@ -9,6 +10,7 @@ import {
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { SettingsRouteRow } from '../SettingsRouteRows';
 
+const transitions = installDisplayTransitions();
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
 
 test('Settings retains one scroll view and retires its actions synchronously', async () => {
@@ -46,6 +48,16 @@ test('Settings retains one scroll view and retires its actions synchronously', a
   const view = await render(tabs('settings'));
   const scroll = screen.getByTestId('navigation-route-scroll');
   const action = screen.getByTestId('settings-test-action');
+  await fireEvent.scroll(scroll, {
+    nativeEvent: { contentOffset: { x: 0, y: 89 } },
+  });
+  await transitions(() => {
+    expect(screen.getByTestId('navigation-route-scroll')).toBe(scroll);
+    expect(screen.getByTestId('settings-test-action')).toBe(action);
+    expect(action).toBeVisible();
+    expect(action).toBeEnabled();
+    expect(opened).not.toHaveBeenCalled();
+  });
   // Root selection changes before React updates hidden/pointer props.
   intent.tab = 'records';
   await fireEvent.press(action);
