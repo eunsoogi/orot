@@ -1,8 +1,4 @@
-import {
-  APPLE_PROVIDER_ID,
-  APPLE_PCC_PROVIDER_ID,
-  AppleFoundationModelsProvider,
-} from '@orot/provider-apple';
+import { nativeHandoffFence } from '../../providers/recording/nativeHandoffFence';
 import {
   beginAsyncIterable,
   providerFailure,
@@ -42,12 +38,10 @@ export function guardSelectedRecordingProvider(
       return;
     }
   };
-  if (
-    holdTimestamp &&
-    (provider.id === APPLE_PROVIDER_ID || provider.id === APPLE_PCC_PROVIDER_ID)
-  ) {
-    // A wrapped Apple object that cannot honor the innermost fence is not safe to use here.
-    if (!(provider instanceof AppleFoundationModelsProvider))
+  const handoff = holdTimestamp ? nativeHandoffFence(provider) : undefined;
+  if (handoff) {
+    // A wrapped adapter object that cannot honor the innermost fence is not safe to use here.
+    if (handoff.kind === 'refused')
       return {
         ...provider,
         generate: async () => stale(),
@@ -64,13 +58,7 @@ export function guardSelectedRecordingProvider(
         dispose: () => witness.dispose(),
       };
     };
-    return {
-      ...provider,
-      generate: (request, options) =>
-        provider.generate(request, { ...options, nativeHandoffFence: fence }),
-      stream: (request, options) =>
-        provider.stream(request, { ...options, nativeHandoffFence: fence }),
-    };
+    return handoff.withFence(fence);
   }
   return {
     ...provider,

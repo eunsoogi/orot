@@ -1,5 +1,9 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import {
+  localSummaryOption,
+  privateCloudOption,
+  remoteSummaryOption,
+} from '../../testSupport/summaryOptions';
 import { publicSummaryTaskForProvider } from '../../../aiFeatures/integration/publicSummaryTask';
 import { localOnlyHealthSummaryTask } from '../../../aiFeatures/integration/localOnlyHealthSummaryTask';
 import { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -10,9 +14,9 @@ import {
 } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { serializeAppleRequest } from '../serializeRequest';
 
-test.each([APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID])(
-  'compacts only owned aggregate rows on both actual Summary task routes for %s',
-  async providerId => {
+test.each([localSummaryOption, privateCloudOption])(
+  'compacts only owned aggregate rows on both actual Summary task routes for $modelId',
+  async option => {
     const fixture = await healthContextFixture();
     try {
       const health = fixture.item;
@@ -38,7 +42,7 @@ test.each([APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID])(
           evidence: { ...input.evidence, items: [health, ...extra] },
         };
         const produce = (registry: LocalEvidenceReferenceRegistry) =>
-          factory(providerId, registry).createMessages(taskInput);
+          factory(option, registry).createMessages(taskInput);
         const originals = produce(fixture.registry);
         const unmarked = originals.map(message => ({ ...message }));
         const render = (messages: typeof originals) =>
@@ -56,7 +60,7 @@ test.each([APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID])(
         );
         expect(render(produce(foreign))).toBe(baseline);
         const nonApple = factory(
-          'other-provider',
+          remoteSummaryOption,
           fixture.registry,
         ).createMessages(taskInput);
         expect(render(nonApple)).toBe(

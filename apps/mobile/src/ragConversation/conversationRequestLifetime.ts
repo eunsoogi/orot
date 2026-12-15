@@ -9,7 +9,10 @@ import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
 import { adoptConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import { takeWarmExecution } from './conversationWarmExecutionHandoff';
-import { interruptConversationLifetime } from './conversationLifetimeInterruption';
+import {
+  interruptConversationLifetime,
+  stopConversationForOwnedHide,
+} from './conversationLifetimeInterruption';
 import { createExecutionDiagnostics } from './conversationExecutionDiagnostics';
 import { persistConversationPause } from './conversationWorkflowContinueWait';
 import { requiresConversationDecisionAbort } from './conversationApprovalBoundary';
@@ -101,7 +104,6 @@ export function createConversationRequestLifetime(input: {
         () => turn.startRequest(question, controller.signal, submittedInput),
       );
     },
-    /** Adopt a cold attempt's OS lease without creating or resubmitting its protected request. */
     resume(
       id: number,
       controller: AbortController,
@@ -205,6 +207,8 @@ export function createConversationRequestLifetime(input: {
       if (committed)
         input.execution?.milestone?.(entry.executionId, 'committed');
     },
+    stopForOwnedHide: (id: number, turn: Turn) =>
+      stopConversationForOwnedHide(entries.get(id), turn, input.execution),
     interrupt(id: number, status: StopStatus, erase = false) {
       const entry = entries.get(id);
       if (!entry || entry.status) return;

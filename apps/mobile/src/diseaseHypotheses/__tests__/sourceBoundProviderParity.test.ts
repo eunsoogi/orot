@@ -1,8 +1,11 @@
+import {
+  localSummaryOption,
+  remoteSummaryOption,
+} from '../../providers/testSupport/summaryOptions';
 // Synthetic values only. The shared source-bound handler is active for every
 // provider, with or without result partitions.
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 import { reference } from '../taskTestSupport';
 
@@ -42,8 +45,8 @@ function inputWith(
   };
 }
 
-const remote = symptomSummaryTaskForProvider('synthetic-remote');
-const onDevice = symptomSummaryTaskForProvider(APPLE_PROVIDER_ID);
+const remote = symptomSummaryTaskForProvider(remoteSummaryOption);
+const onDevice = symptomSummaryTaskForProvider(localSummaryOption);
 
 test('a provider without partitions binds personal records the same way as the on-device personal group', () => {
   const unpartitioned = inputWith([measurements]);

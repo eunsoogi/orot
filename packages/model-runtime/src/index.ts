@@ -1,4 +1,12 @@
 export * from './contracts';
+export { providerProcessingLocation } from './processing';
+export type { ProviderProcessingLocation } from './processing';
+export { nativeContextTokenCounter } from './contextTokens';
+export type {
+  ContextTokenPiece,
+  NativeContextTokenCounter,
+  NativeContextTokenSource,
+} from './contextTokens';
 export type {
   PublicWebSearch,
   PublicWebSearchRequest,
@@ -13,6 +21,8 @@ export {
   restoreApprovedPlainTextIdentity,
 } from './approvedPlainTextIdentity';
 export { beginAsyncIterable } from './asyncIterable';
+export { captureDirectPhotoGroup } from './directPhotoGroup';
+export { isBoundedInlineJPEG } from './directPhotoJpeg';
 export { bindImageInputPort, boundImageInputPort } from './imageInput';
 export type {
   ImageInputDestination,

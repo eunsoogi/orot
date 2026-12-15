@@ -4,6 +4,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
@@ -39,11 +40,16 @@ function CurrentHistoryRoute({
   const route = useRef<{
     owner: NavigationRouteOwnership;
     returning: boolean;
+    retire?: () => void;
   } | null>(null);
   useLayoutEffect(() => {
-    const token = { owner: ownership, returning: false };
+    const token: NonNullable<typeof route.current> = {
+      owner: ownership,
+      returning: false,
+    };
     route.current = token;
     return () => {
+      token.retire?.();
       if (route.current === token) route.current = null;
     };
   }, [ownership]);
@@ -56,11 +62,51 @@ function CurrentHistoryRoute({
       AppState.currentState === 'active'
     );
   }, [ownership]);
+  const onDeleteOwnedSession = (id: number) => {
+    const token = route.current;
+    if (!token || !canAct()) return;
+    const state = store.getSnapshot();
+    if (!state.sessions.some(item => item.id === id)) return;
+    if (state.activeId !== id) {
+      store.remove(id);
+      return;
+    }
+    if (token.retire) return;
+    const controller = new AbortController();
+    const current = () =>
+      route.current === token && !controller.signal.aborted && canAct();
+    const retire = () => controller.abort();
+    token.retire = retire;
+    const stopRoute = ownership.subscribe(() => {
+      if (!current()) retire();
+    });
+    const stopPhase = subscribeToAppStateChanges(next => {
+      if (next !== 'active') retire();
+    });
+    const settle = () => {
+      stopRoute();
+      stopPhase.remove();
+      if (token.retire === retire) token.retire = undefined;
+      retire();
+    };
+    try {
+      if (!current()) {
+        settle();
+        return;
+      }
+      Promise.resolve(
+        store.remove(id, { id, signal: controller.signal, isCurrent: current }),
+      ).then(settle, settle);
+    } catch {
+      settle();
+    }
+  };
   return (
     <ConversationHistoryContent
       {...savedActions}
       store={store}
       canAct={canAct}
+      onDeleteOwnedSession={onDeleteOwnedSession}
       onOpenSelectedSession={
         onOpenSelectedSession &&
         (() => {
@@ -71,6 +117,7 @@ function CurrentHistoryRoute({
         const token = route.current;
         if (!token || !canAct()) return;
         token.returning = true;
+        token.retire?.();
         const retryable = () => {
           if (route.current === token) token.returning = false;
         };

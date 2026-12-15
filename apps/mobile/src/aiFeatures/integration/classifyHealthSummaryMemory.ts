@@ -6,8 +6,8 @@ import {
   type ExecutionConsentPort,
   type MultiAgentExecutionIdentity,
 } from '@orot/agent-runtime';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import { createLinkedAbortController } from './linkedAbortController';
 import { operationRunId } from './featureRunIdentity';
@@ -30,7 +30,7 @@ export async function classifyHealthSummaryMemory(input: {
   const { question, selected, current, confirm, signal, consent } = input;
   if (
     selected.remoteProcessing ||
-    selected.provider.id !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(selected.provider.id) ||
     selected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID ||
     selected.option.privacyBoundary !== 'on-device' ||
     selected.onDeviceSelectionWitness?.isCurrent() !== true ||

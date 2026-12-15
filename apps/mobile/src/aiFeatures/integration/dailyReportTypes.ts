@@ -78,6 +78,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     runId: string,
   ) => Promise<boolean | Extract<SelectedAiResolution, { status: 'ready' }>>;
   readonly dispatchAuthority?: import('./dailyReportDispatchAuthority').DailyReportDispatchAuthority;
+  /** New-report Conversation images and meals, bound to their own stores. */
+  readonly conversationSupplement?: import('./dailyReportSupplement').DailyReportSupplement;
   readonly data: LocalEvidenceData;
   /** DB-owned, generation-local proof refresh; custom readers remain strict. */
   readonly prepareSnapshotRefresh?: (

@@ -1,5 +1,8 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
+import {
+  isOnDeviceAppDataProvider,
+  isOnDeviceAppDataSelection,
+} from '../../agent/execution/appDataModelAllowlist';
 import { conversationMutationExecution } from './conversationMutationExecution';
 import {
   bindPreparedRemoteAnswerArchive,
@@ -25,8 +28,7 @@ export async function prepareConversationMutation(
       ? unprepared.remoteMemory
       : undefined;
   const allowMixedLocalNote =
-    selected.provider.id === APPLE_PROVIDER_ID &&
-    !selected.remoteProcessing &&
+    isOnDeviceAppDataSelection(selected) &&
     unprepared.remoteMemory !== false &&
     !unprepared.photo &&
     !observer?.selectedRecordingTranscript &&
@@ -46,8 +48,7 @@ export async function prepareConversationMutation(
       .catch(() => false)) === true;
   const visitAdmission =
     !signal.aborted &&
-    selected.provider.id === APPLE_PROVIDER_ID &&
-    !selected.remoteProcessing &&
+    isOnDeviceAppDataSelection(selected) &&
     observer?.visitQuestionsBookmark?.current()
       ? await observer.visitQuestionsBookmark
           .captureLinkAdmission()
@@ -163,8 +164,8 @@ async function protectedColdPossibilityObserver(
       current() &&
       lease?.id === candidate.lease.id &&
       lease.version === candidate.lease.version &&
-      selected.provider.id === APPLE_PROVIDER_ID &&
-      selected.selection.providerId === APPLE_PROVIDER_ID &&
+      isOnDeviceAppDataProvider(selected.provider.id) &&
+      isOnDeviceAppDataProvider(selected.selection.providerId) &&
       selected.selection.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
       selected.modelId === selected.selection.modelId &&
       selected.option.privacyBoundary === 'on-device' &&

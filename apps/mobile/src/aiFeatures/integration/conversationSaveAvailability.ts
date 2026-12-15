@@ -1,4 +1,4 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import {
@@ -70,7 +70,7 @@ export function visitQuestionsBookmarkAvailable(
     !observer.selectedRecordingTranscript &&
     !observer.expectedVoiceSelection &&
     !observer.protectedLocalInput &&
-    modelOwner.providerId === APPLE_PROVIDER_ID &&
+    isOnDeviceAppDataProvider(modelOwner.providerId) &&
     modelOwner.current() &&
     admission.scope === 'visit-questions-link' &&
     admission.isCurrent() &&
@@ -92,7 +92,8 @@ export function authoredMemoryAvailable(input: {
   const proof = observer?.templateProposalOwner;
   const onDeviceOwner =
     observer?.protectedLocalInput === true &&
-    model?.providerId === APPLE_PROVIDER_ID &&
+    isOnDeviceAppDataProvider(model?.providerId) &&
+    model &&
     proof?.providerId === model.providerId &&
     proof.modelId === model.modelId
       ? proof

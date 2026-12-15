@@ -1,3 +1,7 @@
+import {
+  prepareInitialPossibilityHide,
+  readmitConversationHideRollback,
+} from './readmitConversationHideRollback';
 import { createConversationRetentionRemoval } from './conversationRetentionRemoval';
 import { createConversationRetentionReadActions } from './conversationRetentionReadActions';
 import { refreshConversationRetentionLease } from './refreshConversationRetentionLease';
@@ -8,7 +12,6 @@ import {
 } from './conversationSessionTurns';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ToolLineage } from '../storage/conversationToolLineage';
-
 type Storage = ReturnType<typeof createConversationArtifactStorage>;
 
 /** Own durable session identities and invalidate turn leases across removal and undo. */
@@ -79,6 +82,21 @@ export function createConversationSessionRetention(input: {
     return { storage, current, version };
   }
   return {
+    prepareInitialPossibilityHide(
+      id: number,
+      signal: AbortSignal,
+      current: () => boolean,
+    ) {
+      const slot = slots.get(id);
+      return (
+        slot &&
+        prepareInitialPossibilityHide(
+          slot,
+          signal,
+          () => slots.get(id) === slot && current(),
+        )
+      );
+    },
     refreshExisting: refreshConversationRetentionLease(
       slots,
       input.openStorage,
@@ -108,6 +126,22 @@ export function createConversationSessionRetention(input: {
       slot.hidden = true;
       for (const turn of slot.turns) turn.suspend();
     },
+    async readmitExactPossibilityRollback(
+      id: number,
+      options: Omit<
+        Parameters<typeof readmitConversationHideRollback>[0],
+        'slot' | 'current'
+      > & {
+        current: () => boolean;
+      },
+    ) {
+      const slot = slots.get(id);
+      if (!slot) return;
+      const started = lifecycle;
+      const current = () =>
+        lifecycle === started && slots.get(id) === slot && options.current();
+      return readmitConversationHideRollback({ ...options, slot, current });
+    },
     async resumeIfActive(id: number) {
       const slot = slots.get(id);
       if (!slot) return null;
@@ -132,7 +166,6 @@ export function createConversationSessionRetention(input: {
         !isCurrent()
       )
         throw new Error('Conversation session state is invalid.');
-      // A read started before a local-data clear must never attach its old result.
       const started = lifecycle;
       const storage = await input.openStorage();
       if (

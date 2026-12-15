@@ -22,10 +22,13 @@ export function bindLocalProtectedDataGeneration() {
   const read = owner.encounterProtectedDataGeneration.bind(owner);
   let generation: string | undefined;
   let retired = false;
-  return async function confirmProtectedDataGeneration() {
-    if (retired) return false;
+  return async function confirmProtectedDataGeneration(
+    isCurrent: () => boolean = () => true,
+  ) {
+    if (retired || !isCurrent()) return false;
     try {
       const sample = await read();
+      if (!isCurrent()) return false;
       if (
         optionalConversationExecutionModule() === owner &&
         typeof sample === 'string' &&
@@ -39,6 +42,7 @@ export function bindLocalProtectedDataGeneration() {
     } catch {
       // The missing or failed native witness cannot become a positive Boolean.
     }
+    if (!isCurrent()) return false;
     retired = true;
     return false;
   };

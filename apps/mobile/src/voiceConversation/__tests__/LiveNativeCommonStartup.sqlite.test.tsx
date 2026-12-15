@@ -13,6 +13,7 @@ import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/
 import { liveCommonTimingFixture } from '../testSupport/liveCommonTimingFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
 import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
@@ -143,6 +144,7 @@ test.each([
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={1}
             busy={false}

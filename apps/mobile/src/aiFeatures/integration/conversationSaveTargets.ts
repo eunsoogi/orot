@@ -1,4 +1,4 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -46,8 +46,7 @@ export interface ConversationSaveRequest {
  */
 export function conversationSaveTargets(input: ConversationSaveRequest) {
   const { observer, selected, data, question, history } = input;
-  const localModel =
-    selected.provider.id === APPLE_PROVIDER_ID && !selected.remoteProcessing;
+  const localModel = isOnDeviceAppDataSelection(selected);
   const runId = input.baseExecution.execution.operationRunId;
   // A cued statement binds only its exact current sentence, even if the
   // conversation still holds other targets.

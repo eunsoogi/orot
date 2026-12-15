@@ -1,14 +1,15 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { localAnalysisWindow } from '../../providers/selection/analysisWindow';
+import type { ProviderSelectionOption } from '../../providers/selection/types';
 
 /** Keep the existing local tool capabilities and parameter schemas. Only the
  * on-device private Summary uses this shorter SDK-facing description. */
 export function toolsForProvider(
-  selected: { readonly provider: { readonly id: string } },
+  option: ProviderSelectionOption,
   health: EvidenceSearchTool,
   documents: EvidenceSearchTool,
 ): readonly EvidenceSearchTool[] {
-  if (selected.provider.id !== APPLE_PROVIDER_ID) return [health, documents];
+  if (localAnalysisWindow(option) === undefined) return [health, documents];
   return [
     {
       ...health,

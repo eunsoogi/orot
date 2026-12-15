@@ -38,18 +38,20 @@ export async function restoreSymptomSummary(
   registry: LocalEvidenceReferenceRegistry,
   data: AiFeatureLocalData,
   projectHealthSummaryMedication = false,
+  mode?: 'saved-source',
 ): Promise<DiseaseHypothesisAnalysis> {
   // Never expose prose whose uncited inputs cannot be checked against deletion.
   if (!hasCompleteSummaryLineage(saved))
     throw new Error('The saved summary input lineage is unavailable.');
   // Reopening shows the saved prose as saved: its content was reviewed when
   // it was saved, so no review against current sources runs here.
+  const review = projectHealthSummaryMedication ? 'medication-period' : 'omit';
   const { mapping, sourceChanged, reviewEvidence } =
     await restoreRetainedSources(
       saved.sources,
       registry,
       data,
-      projectHealthSummaryMedication ? 'medication-period' : 'omit',
+      mode ? { saved: review } : review,
     );
   return {
     ...mapAnalysis(

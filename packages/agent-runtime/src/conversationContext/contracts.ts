@@ -53,11 +53,18 @@ export interface ConversationSummaryInput {
   readonly previousSummary?: string;
   readonly turns: readonly ConversationContextTurn[];
   /**
-   * Bounded routes only: estimated tokens (shared estimator) the summary text
-   * may use beside the latest four turns. The request asks for a length that
+   * Bounded routes only: tokens the summary text may use beside the latest
+   * four turns, in the route's own unit (the shared estimator, or the model's
+   * own count on a natively counted route). The request asks for a length that
    * fits it. Never sent as conversation data.
    */
   readonly summaryTokens?: number;
+}
+
+/** What the latest four turns leave for a summary on a bounded route. */
+export interface ConversationSummaryRoom {
+  readonly room: number;
+  readonly summaryTokens: number;
 }
 
 export type ConversationSummaryOutcome =
@@ -79,26 +86,28 @@ export interface ConversationContextPorts {
   readSession(
     signal: AbortSignal,
   ): Promise<Exclude<ConversationCheckpointRead, { status: 'current' | 'stale' }>>;
-  /** True when the context fits the request budget the route already applies. */
-  fits(context: ConversationPromptContext): boolean;
+  /** True when the context fits the request budget the route already applies.
+   * A route that sizes with its model's own tokenizer (on-device) answers
+   * asynchronously, after counting the pieces natively. */
+  fits(context: ConversationPromptContext): boolean | Promise<boolean>;
   /**
    * Optional bound on one summary request, for a route whose model has a small
    * window (on-device). When present, a summary covers only the oldest turns
    * whose request fits; later requests extend that checkpoint. Absent means a
    * single request may cover every turn before the latest four.
    */
-  fitsSummary?(input: ConversationSummaryInput): boolean;
+  fitsSummary?(input: ConversationSummaryInput): boolean | Promise<boolean>;
   /**
    * Bounded routes only, measured before any summary call, complete or
-   * partial, under the shared estimator. `room` is what the given latest four
+   * partial, under the shared estimator or the model's own count where the
+   * route has one. `room` is what the given latest four
    * turns leave in the history budget; below the named minimum no call is
    * made. `summaryTokens` is what the summary text itself may use: the room
    * less the summary's own message cost, within the route's caps.
    */
-  summaryRoom?(latest: readonly ConversationContextTurn[]): {
-    readonly room: number;
-    readonly summaryTokens: number;
-  };
+  summaryRoom?(
+    latest: readonly ConversationContextTurn[],
+  ): ConversationSummaryRoom | Promise<ConversationSummaryRoom>;
   summarize(
     input: ConversationSummaryInput,
     signal: AbortSignal,

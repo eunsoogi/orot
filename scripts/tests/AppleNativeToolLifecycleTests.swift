@@ -155,7 +155,7 @@ final class AppleNativeToolLifecycleTests: AppleNativeToolLifecycleTestCase {
             return [:]
         }
         let call = try XCTUnwrap((response["toolCalls"] as? [[String: Any]])?.first)
-        let drain = Task { try await generation.consume(call: call, result: [:]) }
+        let drain = Task { _ = try await generation.consume(call: call, result: [:]) }
         await fulfillment(of: [enteredDrain], timeout: 1)
         XCTAssertFalse(generation.permitsSnapshot())
         generation.cancel()

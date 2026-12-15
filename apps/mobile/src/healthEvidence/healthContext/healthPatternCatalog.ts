@@ -95,6 +95,9 @@ function weekPartPlan(metric: HealthPatternMetric): HealthPatternPlan {
     ...base,
     id: [base.alignment, metric, metric, group].join(':'),
     group,
+    // This compares observed calendar groups; one actual day in each is enough.
+    minimumComparablePairs: 2,
+    minimumPerGroup: 1,
   });
 }
 const cross = (

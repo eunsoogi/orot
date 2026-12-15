@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../../i18n/dateDisplay';
 import { act, render, fireEvent, screen } from '@testing-library/react-native';
 import { SavedSummaryHistory } from '../SavedSummaryHistory';
 import type { DiseaseHypothesisAnalysis } from '../types';
@@ -8,7 +9,7 @@ test('explains why an older summary cannot be opened while preserving its histor
       {
         id: 'old',
         createdAt: '2035-01-01T00:00:00Z',
-        modelName: 'Synthetic',
+        modelName: '합성·이름',
         inputLineage: 'unknown' as const,
       },
     ],
@@ -23,7 +24,9 @@ test('explains why an older summary cannot be opened while preserving its histor
     />,
   );
   expect(await screen.findByText(/원본은 보관되어 있어요/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Synthetic/ })).toBeDisabled();
+  const rowName = `${formatLocaleDateTime(new Date('2035-01-01T00:00:00Z'), 'ko-KR')} 합성·이름`;
+  expect(screen.getByText(rowName)).toBeTruthy();
+  expect(screen.getByRole('button', { name: rowName })).toBeDisabled();
   expect(history.read).not.toHaveBeenCalled();
 });
 

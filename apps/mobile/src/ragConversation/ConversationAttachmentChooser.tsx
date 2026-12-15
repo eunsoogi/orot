@@ -7,9 +7,9 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { TextInput } from 'react-native';
+import { AccessibilityInfo, TextInput, type View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
+import { AttachmentMenuRow } from './AttachmentMenuRow';
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { AttachmentChooserModal } from './ConversationAttachmentChooserModal';
 import { ConversationComposer } from './ConversationComposer';
@@ -35,13 +35,14 @@ export function ConversationAttachmentChooser({
   composer: ComponentProps<typeof ConversationComposer>;
   store: ConversationSessions;
   sessionId: number;
-  isEntryCurrent?: () => boolean;
+  isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   photoAvailable?: boolean;
   pick: () => Promise<void>;
 }) {
   const references = useContext(ConversationReferenceActions);
   const referencesRef = useRef(references);
   referencesRef.current = references;
+  const anchor = useRef<React.ComponentRef<typeof View>>(null);
   const input = useRef<ComposerInputInstance>(null);
   const owner = store.directPhotoDrafts;
   const active = useRef<{
@@ -53,13 +54,13 @@ export function ConversationAttachmentChooser({
   const { photo } = composer;
   const enabled =
     photo && !composer.disabled && !composer.busy && !photo.pickerDisabled;
-  const current = useCallback(
+  const ownsDraft = isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent;
+  const ownsComposer = useCallback(
     () =>
       enabled &&
-      !owner.paused() &&
       store.getSnapshot().activeId === sessionId &&
-      (isEntryCurrent?.() ?? true),
-    [enabled, owner, store, sessionId, isEntryCurrent],
+      (ownsDraft?.() ?? true),
+    [enabled, store, sessionId, ownsDraft],
   );
   useLayoutEffect(() => {
     const retire = () => {
@@ -67,19 +68,21 @@ export function ConversationAttachmentChooser({
       setSheet(null);
       setVisible(false);
     };
-    const stop = owner.interrupt(retire);
+    const stop = owner.onRetire(retire);
     return () => {
       active.current = null;
       stop();
     };
-  }, [owner, sessionId]);
+  }, [owner]);
   useLayoutEffect(() => {
-    if (active.current && !current()) {
+    if (sheet && (!active.current || !ownsComposer())) {
       active.current = null;
       setSheet(null);
       setVisible(false);
     }
-  }, [current]);
+  }, [ownsComposer, sheet]);
+  const current = () =>
+    ownsComposer() && !owner.paused() && (isEntryCurrent?.() ?? true);
   const open = () => {
     if (active.current || !current()) return;
     const editor = input.current;
@@ -125,6 +128,8 @@ export function ConversationAttachmentChooser({
           !TextInput.State.currentlyFocusedInput()
         )
           editor.focus();
+        else if (outcome === 'cancel' && !editor && current() && anchor.current)
+          AccessibilityInfo.sendAccessibilityEvent(anchor.current, 'focus');
       }
     }
   };
@@ -136,6 +141,7 @@ export function ConversationAttachmentChooser({
         photo={
           photo && {
             ...photo,
+            pickerAnchor: anchor,
             pickerCopy: { label: t('ragConversation.attachment.open') },
             onSelect: open,
           }
@@ -143,15 +149,15 @@ export function ConversationAttachmentChooser({
       />
       {sheet && (
         <AttachmentChooserModal
+          anchor={anchor}
           visible={visible}
           cancel={() => close('cancel')}
           dismissed={dismissed}
         >
-          <AppButton
-            variant="list"
+          <AttachmentMenuRow
+            source="photos"
             title={t('ragConversation.attachment.photos')}
-            disabled={!photoAvailable}
-            summary={
+            reason={
               photoAvailable
                 ? undefined
                 : t('ragConversation.photo.pickerUnavailable')
@@ -160,15 +166,14 @@ export function ConversationAttachmentChooser({
           />
           {(['files', 'recordings', 'materials', 'health'] as const).map(
             source => (
-              <AppButton
+              <AttachmentMenuRow
                 key={source}
-                variant="list"
+                source={source}
                 title={t(`ragConversation.attachment.${source}`)}
                 {...(source !== 'health' && references?.[source]
                   ? { onPress: () => close(source) }
                   : {
-                      disabled: true,
-                      summary: t('ragConversation.attachment.unavailable'),
+                      reason: t('ragConversation.attachment.unavailable'),
                     })}
               />
             ),

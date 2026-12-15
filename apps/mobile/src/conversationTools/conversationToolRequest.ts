@@ -1,4 +1,4 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
 import type { ConversationToolContext } from './conversationToolContext';
 import type { ConversationToolRequest } from './conversationToolOffer';
 import {
@@ -69,9 +69,7 @@ export function describeConversationToolRequest(input: {
     feature: 'conversation',
     model: {
       toolCalling: selected?.provider.capabilities.toolCalling === true,
-      onDevice:
-        selected?.provider.id === APPLE_PROVIDER_ID &&
-        !selected.remoteProcessing,
+      onDevice: selected !== undefined && isOnDeviceAppDataSelection(selected),
     },
     searchConsent: input.searchConsent ?? [],
     contains: conversationRequestContents.filter(fact => Boolean(facts[fact])),

@@ -9,11 +9,14 @@ export async function restoreConversationSummarySource(
   registry: LocalEvidenceReferenceRegistry,
   data: AiFeatureLocalData,
   signal: AbortSignal,
+  mode?: 'saved-source',
 ) {
   const discovery = await data.summaryArtifactDiscovery?.(registry);
   if (!discovery || signal.aborted) return null;
-  const readSource = async (readSignal: AbortSignal) => {
-    const result = await discovery.read(source.id, readSignal);
+  const read = async (readSignal: AbortSignal, saved?: 'saved-source') => {
+    const result = saved
+      ? await discovery.read(source.id, readSignal, saved)
+      : await discovery.read(source.id, readSignal);
     if (!result) return { status: 'missing' as const };
     if (
       result.metadata.revision !== source.revision ||
@@ -32,7 +35,7 @@ export async function restoreConversationSummarySource(
       },
     };
   };
-  const initial = await readSource(signal);
+  const initial = await read(signal, mode);
   if (initial.status !== 'available' || signal.aborted) return null;
   return {
     sourceStatus: initial.document.sourceStatus,
@@ -40,9 +43,14 @@ export async function restoreConversationSummarySource(
       registry.add({
         reference: source.reference,
         content: '',
-        readSource,
-        validate: async current =>
-          (await readSource(current)).status === 'available',
+        readSource: read,
+        validate: async (current, context) =>
+          (
+            await read(
+              current,
+              context.savedSource ? 'saved-source' : undefined,
+            )
+          ).status === 'available',
       }),
     ),
   };

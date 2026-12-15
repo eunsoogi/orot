@@ -129,6 +129,8 @@ export interface SavedQuestionsSnapshot<
   readonly appointmentId: string;
   readonly questions: readonly NextVisitQuestion<TReference>[];
   readonly caveats: readonly EvidenceCaveat[];
+  /** Saved app-written photo and meal lines, shown as saved. */
+  readonly localNotices?: readonly string[];
 }
 
 /** Ready state separates persisted caveats from a notice about missing restoration data. */
@@ -156,6 +158,8 @@ export type EvidenceCaveat = import('@orot/domain').VisitQuestionCaveat;
 export interface VisitQuestionGenerationMetadata {
   readonly questionIds: readonly string[];
   readonly caveats: readonly EvidenceCaveat[];
+  /** App-written Conversation photo and meal lines of this generation. */
+  readonly localNotices?: readonly string[];
 }
 
 export type QuestionGenerationPhase =
@@ -166,9 +170,12 @@ export type GenerationOutcome<TReference extends NextVisitEvidenceReference> =
       readonly status: 'ready';
       readonly questions: readonly NextVisitQuestion<TReference>[];
       readonly caveats: readonly EvidenceCaveat[];
+      /** App-written lines about photos or meals this run could not use. */
+      readonly localNotices?: readonly string[];
     }
   | {
       readonly status:
+        | 'no_evidence'
         | 'needs_clarification'
         | 'refresh_required'
         | 'provider_unavailable'
@@ -187,6 +194,7 @@ export interface SaveReviewedQuestionsResult<
 > {
   readonly questions: readonly NextVisitQuestion<TReference>[];
   readonly caveats: readonly EvidenceCaveat[];
+  readonly localNotices?: readonly string[];
   readonly memoryStatus: 'saved' | 'retry_required';
 }
 

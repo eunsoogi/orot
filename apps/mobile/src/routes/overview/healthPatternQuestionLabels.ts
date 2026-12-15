@@ -3,6 +3,8 @@ import {
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
+import { supportsSelectedHealthPatternPlan } from '../../aiFeatures/integration/selectedPatternQuantityReader';
 import {
   questionForm,
   type SuggestedHealthPatternPlan,
@@ -66,4 +68,17 @@ export function prepareHealthPatternQuestion(
     outcome: t(labels[plan.outcome]),
   });
   return [Object.freeze({ plan, question })];
+}
+
+/** Display only ranked plans attested for the current protected period. A
+ * supported reader alone is not proof that both observed groups exist. */
+export function prepareOverviewHealthPatternQuestions(
+  eligible: readonly SuggestedHealthPatternPlan[],
+) {
+  return selectHealthPatternQuestions(
+    eligible.filter(plan => {
+      const canonical = healthPatternPlanById(plan.id);
+      return !!canonical && supportsSelectedHealthPatternPlan(canonical);
+    }),
+  ).flatMap(prepareHealthPatternQuestion);
 }

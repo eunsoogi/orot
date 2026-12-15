@@ -15,7 +15,7 @@ import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
 import { catalogRows } from './catalogRows';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
-import { conversationCatalogArtifactPredicate } from './conversationCatalogExclusions';
+import { conversationMaterialKind } from './conversationMaterialKind';
 
 export type RecentMaterialRow =
   | GeneratedReportRow
@@ -170,13 +170,12 @@ export async function readCatalog(
     ].every(table => tables.has(table))
   )
     queries.push(`
-    SELECT 'conversation:'||a.id AS key,a.id,'conversation' AS origin,'possibilities' AS kind,
+    SELECT 'conversation:'||a.id AS key,a.id,'conversation' AS origin,${conversationMaterialKind(tables)} AS kind,
       a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,
       ${options?.forRemoval && !feed ? conversationRemovalVersion(tables) : 'NULL'} AS removalVersion
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-    WHERE (${conversationCatalogArtifactPredicate})
-      AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)`);
+    WHERE NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)`);
   const includeNotes = feed && tables.has('manual_history_entries');
   if (includeNotes) {
     // Match the shared protected Memory reader's current manual-history identities
@@ -202,7 +201,7 @@ export async function readCatalog(
     : null;
   const result = await database.execute(
     `SELECT * FROM (${queries.join(' UNION ALL ')}) material
-    WHERE julianday(createdAt) IS NOT NULL AND createdAt GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'
+    WHERE kind IS NOT NULL AND julianday(createdAt) IS NOT NULL AND createdAt GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'
       ${feed ? 'AND unavailable=0' : ''}
       ${exact ? 'AND key=? AND createdAt=?' : ''}
       AND (? IS NULL OR ${clock}<? OR (${clock}=? AND key COLLATE BINARY<?))

@@ -31,6 +31,7 @@ export function quarantineConversation(): Partial<ConversationSession> {
     busy: true,
     deletionError: '',
     quarantined: true,
+    possibilityRollbackStamp: undefined,
     messages: [],
     savedHistoryDisplay: undefined,
     currentDisplayMessages: undefined,

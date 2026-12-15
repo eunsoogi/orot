@@ -16,6 +16,7 @@ export async function readDailyReportArtifact(input: {
   registry: LocalEvidenceReferenceRegistry;
   id: string;
   signal?: AbortSignal;
+  mode?: 'saved-source';
 }) {
   if (input.signal?.aborted) return null;
   const row = (
@@ -34,7 +35,11 @@ export async function readDailyReportArtifact(input: {
   const parsed = DailyReportContextSchema.safeParse(context);
   if (!parsed.success) return null;
   const store = createDailyReportStorage(input.database);
-  const saved = await store.lookup(parsed.data.identity, input.signal);
+  const saved = await store.lookup(
+    parsed.data.identity,
+    input.signal,
+    input.mode,
+  );
   if (saved.status !== 'saved' || saved.runId !== input.id) return null;
   const sources: SavedRecordSummarySource[] = saved.lineage.map(item => ({
     reference: {
@@ -83,6 +88,7 @@ export async function readDailyReportArtifact(input: {
       revision,
       input.registry,
       signal => store.lookup(parsed.data.identity, signal),
+      signal => store.lookup(parsed.data.identity, signal, 'saved-source'),
     );
     bySource.set(
       stableJson(['system_calendar', saved.context.systemCalendar.recordId]),
@@ -94,7 +100,11 @@ export async function readDailyReportArtifact(input: {
       [...bySource.values()].map(ref => [stableJson(ref), ref]),
     ).values(),
   ];
-  const latest = await store.lookup(parsed.data.identity, input.signal);
+  const latest = await store.lookup(
+    parsed.data.identity,
+    input.signal,
+    input.mode,
+  );
   if (
     latest.status !== 'saved' ||
     latest.runId !== saved.runId ||
@@ -127,10 +137,14 @@ export async function readDailyReportArtifact(input: {
             ...claims.map(claim => claim.text),
             ...saved.report.followUpQuestions,
           ].join('\n'),
+          // Images, meals and notices have no local history row to cite.
           supportingEvidence: claims.flatMap(claim =>
-            claim.sourceReferences.map(ref =>
-              bySource.get(stableJson([ref.source, ref.recordId]))!,
-            ),
+            claim.sourceReferences.flatMap(ref => {
+              const found = bySource.get(
+                stableJson([ref.source, ref.recordId]),
+              );
+              return found ? [found] : [];
+            }),
           ),
           contraryEvidence: [] as EvidenceReference[],
           uncertainty: `${compareTimestamps(saved.context.effectiveCutoff, saved.context.interval.toExclusive) < 0 ? 'Partial day. ' : ''}Report cutoff: ${saved.context.effectiveCutoff}. Coverage: ${JSON.stringify(saved.report.coverage)}`,

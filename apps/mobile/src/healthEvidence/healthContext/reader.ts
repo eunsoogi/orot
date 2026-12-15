@@ -4,10 +4,8 @@ export { HealthContextChangedError } from './healthContextChangedError';
 import { healthContextReportCacheKey } from './reportCacheKey';
 import { immutableReportSnapshot } from './committedReportScope';
 import { registerHealthContextReadOwner } from './healthContextReadOperation';
-import {
-  registerHealthContextTopicReader,
-  type HealthContextTopicReader,
-} from './topicReader';
+import type { HealthContextTopicReader } from './topicReader';
+import { registerMovingWindowReader } from './movingWindowReader';
 import type { SqlDatabase } from '@orot/storage';
 import {
   readHealthContextGeneration,
@@ -205,7 +203,7 @@ export function createHealthContextReader(
         ),
       );
     };
-    return registerHealthContextTopicReader(read, readTopics);
+    return registerMovingWindowReader(read, readTopics, database, cache);
   };
   const baseCache = new Map<string, HealthContextReport>();
   const reader = createRead(baseCache, HEALTH_CONTEXT_TOPICS.length);

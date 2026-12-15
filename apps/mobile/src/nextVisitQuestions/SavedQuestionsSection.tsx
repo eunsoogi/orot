@@ -21,6 +21,7 @@ export function SavedQuestionsSection<
   TReference extends NextVisitEvidenceReference,
 >({
   caveats,
+  localNotices,
   errorMessage,
   failureReason,
   isReviewing,
@@ -34,6 +35,7 @@ export function SavedQuestionsSection<
   theme,
 }: {
   readonly caveats: readonly EvidenceCaveat[];
+  readonly localNotices?: readonly string[];
   readonly errorMessage?: string;
   readonly failureReason?: SavedQuestionReadFailureReason;
   readonly isReviewing: boolean;
@@ -129,6 +131,7 @@ export function SavedQuestionsSection<
           ))}
           <EvidenceCaveats
             caveats={caveats}
+            notices={localNotices}
             questions={questions}
             theme={theme}
           />

@@ -14,6 +14,7 @@ import {
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 
@@ -138,6 +139,7 @@ test.each([
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={0}
             busy={false}

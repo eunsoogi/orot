@@ -1,11 +1,11 @@
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { mixedAuthoredNote } from '../../memory/authoredNoteMemory';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import {
   authoredMemoryToolDescription,
   authoredMemoryToolParser,
 } from './conversationAuthoredMemoryToolDescription';
 import type { StandingAuthoredMemoryApproval } from '../../storage/standingAuthoredMemoryApproval';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 import type {
   LocalActionTool,
@@ -44,7 +44,8 @@ export function conversationAuthoredMemoryAction(input: {
   const nativeProof = observer?.templateProposalOwner;
   const onDeviceOwner =
     observer?.protectedLocalInput === true &&
-    model?.providerId === APPLE_PROVIDER_ID &&
+    isOnDeviceAppDataProvider(model?.providerId) &&
+    model &&
     nativeProof?.providerId === model.providerId &&
     nativeProof.modelId === model.modelId
       ? nativeProof

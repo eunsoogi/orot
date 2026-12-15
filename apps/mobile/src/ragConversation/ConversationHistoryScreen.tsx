@@ -56,10 +56,12 @@ export function ConversationHistoryContent({
   onOpenSavedAnalysis,
   onOpenSavedVisitQuestions,
   canAct,
+  onDeleteOwnedSession,
 }: ConversationHistoryCallbacks & {
   readonly store: ConversationSessions;
   /** One stock route admission for new, select, and inline list actions. */
   readonly canAct?: () => boolean;
+  readonly onDeleteOwnedSession?: (id: number) => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -158,7 +160,9 @@ export function ConversationHistoryContent({
         store.create();
       }}
       onDeleteSession={id => {
-        if (canAct?.() !== false) store.remove(id);
+        if (canAct?.() === false) return;
+        if (onDeleteOwnedSession) onDeleteOwnedSession(id);
+        else store.remove(id);
       }}
       onOpenSavedAnalysis={
         onOpenSavedAnalysis &&

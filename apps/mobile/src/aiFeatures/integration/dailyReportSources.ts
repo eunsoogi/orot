@@ -37,22 +37,30 @@ export function createDailyReportSourceResolver(input: {
     runId: string,
     revision: number,
     signal: AbortSignal,
-    mode?: 'presentation',
+    mode?: 'presentation' | 'saved-source',
     // A caller that has just proven this exact revision, with no awaited work
     // since, may pass that result instead of repeating the same full source
     // reproof back to back. The read below is still bracketed by `after`.
     proven?: Lookup,
   ) => {
     const target = { identity, runId, revision };
-    const before = proven ?? (await input.report.lookup(identity));
+    // Both UI steps (listing links and reopening a selected original) must
+    // be independent of Calendar. New model evidence keeps the strict lookup.
+    const lookup = () =>
+      mode
+        ? input.report.lookup(identity, signal, 'saved-source')
+        : input.report.lookup(identity);
+    const before = proven ?? (await lookup());
     const beforeStatus = lookupStatus(before, target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (beforeStatus !== 'current') return { status: beforeStatus };
 
     const data = await input.data();
     const discovery = await data.summaryArtifactDiscovery?.(input.registry);
-    const detail = await discovery?.read(runId, signal);
-    const after = await input.report.lookup(identity);
+    const detail = mode
+      ? await discovery?.read(runId, signal, 'saved-source')
+      : await discovery?.read(runId, signal);
+    const after = await lookup();
     const afterStatus = lookupStatus(after, target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (afterStatus !== 'current') return { status: afterStatus };
@@ -83,10 +91,7 @@ export function createDailyReportSourceResolver(input: {
       input.registry,
       signal,
     );
-    const finalStatus = lookupStatus(
-      await input.report.lookup(identity),
-      target,
-    );
+    const finalStatus = lookupStatus(await lookup(), target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (finalStatus !== 'current') return { status: finalStatus };
     if (!presentation || data.isCurrentDatabase?.() === false)

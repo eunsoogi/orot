@@ -5,7 +5,6 @@ import { HealthObservationSchema } from '@orot/domain';
 import type { RecordRepository, RecordKind } from '@orot/storage';
 import type { EvidenceChunk, HybridEvidenceSearchHit } from '@orot/rag';
 import type { VisitQuestionEvidenceItem } from './taskContract';
-import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { readVisitEvidenceSnapshots } from './evidenceSourceSnapshots';
 
 export interface VisitQuestionEvidenceMetadata {
@@ -21,7 +20,9 @@ export interface VisitQuestionEvidenceMetadata {
   readonly recordKind?: RecordKind;
   readonly evidenceRecordId?: string;
   readonly evidenceSpanId?: string;
-  readonly healthContextSource?: VisitQuestionHealthContextSource;
+  readonly healthContextSource?: import('@orot/domain').VisitQuestionHealthContextSource;
+  /** A Conversation photo observation or recorded meal; it has no record row. */
+  readonly conversationSource?: import('@orot/domain').VisitQuestionConversationSource;
   /** Retains an AI parent as typed history, never as an independently verified clinical fact. */
   readonly generatedArtifactSource?: {
     readonly kind:

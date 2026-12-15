@@ -3,7 +3,7 @@ import { dailyReportGuidance } from './dailyReportGuidance';
 import { dailyReportActions } from './dailyReportActions';
 import { dailyReportBehaviorInsights } from './dailyReportBehaviorInsights';
 import { dailyReportPersonalBaseline } from './dailyReportPersonalBaseline';
-import { fingerprint } from './evidenceUtils';
+import { dailyReportRevision } from './dailyReportSupplement';
 import {
   conflictingDailyReportIndexes,
   incomparableDailyReportIndexes,
@@ -42,15 +42,15 @@ export async function prepareDailyReportFacts(
   );
   const sourceSnapshot = {
     ...snapshot.sourceSnapshot,
-    revision: external
-      ? fingerprint({
-          local: snapshot.sourceSnapshot.revision,
-          systemCalendar: external.binding,
-        })
-      : snapshot.sourceSnapshot.revision,
+    revision: dailyReportRevision(
+      snapshot.sourceSnapshot.revision,
+      external,
+      input.conversationSupplement,
+    ),
     records: [
       ...snapshot.sourceSnapshot.records,
       ...(external ? [external.source] : []),
+      ...(input.conversationSupplement?.records ?? []),
     ],
     coverage: [
       ...snapshot.sourceSnapshot.coverage,
@@ -122,6 +122,7 @@ export async function prepareDailyReportFacts(
   const facts = [
     ...local.facts,
     ...(external?.facts ?? []),
+    ...(input.conversationSupplement?.facts ?? []),
     ...baselineFacts,
     ...sleepFacts,
     ...guidance,

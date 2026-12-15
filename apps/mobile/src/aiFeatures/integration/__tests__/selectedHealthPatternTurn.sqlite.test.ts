@@ -1,3 +1,8 @@
+import {
+  listRecentMaterial,
+  listGeneratedReports,
+} from '../../../generatedReports/catalog';
+import { createGeneratedReportReader } from '../../../generatedReports/readers';
 import { AppState } from 'react-native';
 import {
   InMemoryFakeLanguageModelProvider,
@@ -145,13 +150,19 @@ test.each([2, 4, 8])(
       ).toBe(true);
       expect(read).not.toHaveBeenCalled();
       const settled = jest.fn();
-      const operation = sendSelectedHealthPatternChoice(sessions, id, {
-        service,
-        question,
-        isCurrent,
-        present: () => 'Synthetic verified pattern result.',
-        settled,
-      });
+      const route = new AbortController();
+      const operation = sendSelectedHealthPatternChoice(
+        sessions,
+        id,
+        {
+          service,
+          question,
+          isCurrent,
+          present: () => 'Synthetic verified pattern result.',
+          settled,
+        },
+        route.signal,
+      );
       expect(operation).toBeDefined();
       await operation;
       expect(read).toHaveBeenCalledTimes(1);
@@ -181,6 +192,23 @@ test.each([2, 4, 8])(
       if (view?.status !== 'complete')
         throw Error('The actual saved view failed to reopen.');
       expect(view.savedCitations).toHaveLength(2 * measured);
+      const reader = createGeneratedReportReader(f.database);
+      for (const list of [listRecentMaterial, listGeneratedReports]) {
+        const rows = await list(f.database);
+        const [row] = rows.filter(item => item.id === stored!.messageId);
+        expect(row).toMatchObject({
+          kind: 'health_pattern',
+          origin: 'conversation',
+        });
+        if (!row || row.origin === 'memory') throw Error('No saved comparison');
+        const detail = await reader.read(row, new AbortController().signal);
+        expect(detail?.healthPattern).toEqual(view.healthPattern);
+        expect(detail?.conversationSources?.citations).toEqual(
+          view.savedCitations,
+        );
+      }
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(generate).toHaveBeenCalledTimes(1);
       expect(
         sessions.getSnapshot().sessions.find(row => row.id === id)?.draft,
       ).toBe('Preserve this unsent draft.');

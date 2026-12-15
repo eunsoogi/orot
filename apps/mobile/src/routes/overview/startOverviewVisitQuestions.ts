@@ -37,6 +37,7 @@ export function startOverviewVisitQuestions({
     intent: 'visit-questions',
     entryKey: `overview-visit:${session.id}:${appointment.id}`,
     appointmentId: appointment.id,
+    directOverviewVisitRequest: true,
   });
   store.prepareEntry(session.id, conversationIntentRequests['visit-questions']);
   return startExplicitVisitPreparation(

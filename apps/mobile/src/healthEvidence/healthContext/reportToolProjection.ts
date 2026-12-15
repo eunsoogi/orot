@@ -81,8 +81,11 @@ export function compactReportToolFacts(
   topic: HealthContextTopic,
   value: Projection,
 ) {
+  const omittedDetail = value.detailRowsOmitted
+    ? { detailRowsOmitted: value.detailRowsOmitted }
+    : {};
   if (topic === 'measurements' || topic === 'activity')
-    return compactQuantities(value.quantities);
+    return { ...compactQuantities(value.quantities), ...omittedDetail };
   if (topic === 'medications') {
     let optional = 0;
     const medications = value.medications.filter(
@@ -106,5 +109,5 @@ export function compactReportToolFacts(
         : {}),
     };
   }
-  return { sleep: value.sleep };
+  return { sleep: value.sleep, ...omittedDetail };
 }

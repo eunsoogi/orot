@@ -8,6 +8,7 @@ import {
   readCurrentRecapResult,
 } from '../src';
 import { setupAutomatic } from './visitQuestionAutomaticSupport';
+import { selectedTextProvider } from '../../../apps/mobile/src/providers/testSupport/selectedTextProvider';
 import type { SqlExecutor } from '../src';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -29,13 +30,9 @@ it('automatically analyzes and saves through the app service without a confirmat
     const {
       resolveSelectedAiProvider,
     } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
-    resolveSelectedAiProvider.mockResolvedValue({
-      status: 'ready',
-      provider: scripted.options.provider,
-      modelId: 'selected-model',
-      recipient: 'synthetic',
-      remoteProcessing: false,
-    });
+    resolveSelectedAiProvider.mockResolvedValue(
+      selectedTextProvider(scripted.options.provider, false, 'selected-model', 'synthetic'),
+    );
     const run = createAutomaticRecapService(fixture.database, scripted.consent);
     const signal = new AbortController().signal;
     const first = run(sourceId, input.segments, signal);
@@ -85,13 +82,9 @@ it('does not persist a late model response after cancellation', async () => {
     const {
       resolveSelectedAiProvider,
     } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
-    resolveSelectedAiProvider.mockResolvedValue({
-      status: 'ready',
-      provider: scripted.options.provider,
-      modelId: 'selected-model',
-      recipient: 'synthetic',
-      remoteProcessing: false,
-    });
+    resolveSelectedAiProvider.mockResolvedValue(
+      selectedTextProvider(scripted.options.provider, false, 'selected-model', 'synthetic'),
+    );
     const run = createAutomaticRecapService(fixture.database, scripted.consent);
     const controller = new AbortController();
     const pending = run(sourceId, input.segments, controller.signal);
@@ -133,13 +126,9 @@ it('rejects a late model result when the transcript changes during analysis', as
     const {
       resolveSelectedAiProvider,
     } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
-    resolveSelectedAiProvider.mockResolvedValue({
-      status: 'ready',
-      provider: scripted.options.provider,
-      modelId: 'selected-model',
-      recipient: 'synthetic',
-      remoteProcessing: false,
-    });
+    resolveSelectedAiProvider.mockResolvedValue(
+      selectedTextProvider(scripted.options.provider, false, 'selected-model', 'synthetic'),
+    );
     const run = createAutomaticRecapService(fixture.database, scripted.consent);
     const pending = run(sourceId, input.segments, new AbortController().signal);
     await entered;

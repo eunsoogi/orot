@@ -12,6 +12,7 @@ import type {
   createSelectedHealthPatternService,
   SelectedHealthPatternOutcome,
 } from './selectedHealthPatternService';
+import { createLinkedAbortController } from './linkedAbortController';
 import type { Question, PatternResult } from './selectedHealthPatternTypes';
 
 type Input = {
@@ -99,10 +100,12 @@ export function sendSelectedHealthPatternChoice(
   store: ConversationSessions,
   sessionId: number,
   input: Omit<Input, 'authoredRequest'>,
+  routeSignal: AbortSignal,
 ) {
   const initial = store.getSnapshot();
   const session = initial.sessions.find(row => row.id === sessionId);
   const isCurrent = () =>
+    !routeSignal.aborted &&
     input.isCurrent() &&
     AppState.currentState === 'active' &&
     store.ownsActiveSession(sessionId);
@@ -113,9 +116,27 @@ export function sendSelectedHealthPatternChoice(
     !canSelectConversationChoice(store, session, overviewChoiceOptions)
   )
     return;
+  const send = selectedHealthPatternTurn({ ...input, isCurrent });
   return store.sendQuickPrompt(
     sessionId,
     input.question.question,
-    selectedHealthPatternTurn({ ...input, isCurrent }),
+    async (question, history, sessionSignal, observer) => {
+      if (!sessionSignal || sessionSignal.aborted || !isCurrent())
+        return cancelled;
+      const linked = createLinkedAbortController(routeSignal);
+      const abort = () => linked.controller.abort();
+      sessionSignal.addEventListener('abort', abort, { once: true });
+      try {
+        return await send(
+          question,
+          history,
+          linked.controller.signal,
+          observer,
+        );
+      } finally {
+        sessionSignal.removeEventListener('abort', abort);
+        linked.dispose();
+      }
+    },
   );
 }
