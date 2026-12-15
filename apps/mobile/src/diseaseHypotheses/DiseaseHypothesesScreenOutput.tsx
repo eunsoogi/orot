@@ -6,6 +6,7 @@ import { AiResponseText } from '../layout/AiResponseText';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { EvidenceLinks } from './DiseaseEvidenceLinks';
+import { ConversationPhotosUsed } from './ConversationPhotosUsed';
 import { DiseaseGenerationFeedback } from './DiseaseGenerationFeedback';
 import { getDiseaseHypothesisCopy } from './copy';
 import { readableHypothesis } from './readableHypothesis';
@@ -84,6 +85,10 @@ export function DiseaseHypothesesScreenOutput({
               {OMITTED_SUMMARY_CONTENT_NOTE}
             </Text>
           ) : null}
+          <ConversationPhotosUsed
+            lines={state.value.conversationPhotos}
+            labelStyle={styles.label}
+          />
           {state.value.hypotheses
             .map(readableHypothesis)
             .map((hypothesis, index) => (

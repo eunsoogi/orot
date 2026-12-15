@@ -11,6 +11,20 @@ export const visitConsentScope = {
   policyVersion: 'local-records-v1',
 } as const;
 
+/** Visit scope, widened by name when retained AI artifacts may be cited. */
+export function visitBaseConsentScope(artifacts: boolean) {
+  return artifacts
+    ? {
+        ...visitConsentScope,
+        dataCategories: [
+          ...visitConsentScope.dataCategories,
+          'generated_artifacts',
+        ],
+        policyVersion: 'local-artifacts-v1',
+      }
+    : visitConsentScope;
+}
+
 export const publicMedicalSearchConsentScope = {
   purpose: 'public_medical_search',
   dataCategories: ['medical_search_terms'],

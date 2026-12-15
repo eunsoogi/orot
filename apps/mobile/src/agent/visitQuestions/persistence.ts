@@ -1,6 +1,6 @@
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantine';
-import { captureQuestionGeneration } from './generationMetadata';
+import { prepareQuestionGenerations } from './generationMetadata';
 import {
   VisitQuestionCreateSchema,
   type VisitQuestionCaveat,
@@ -46,6 +46,8 @@ export interface SaveReviewedVisitQuestionsInput {
   /** Supplied only when the generating review retained its actual caveats. */
   readonly generationCaveats?: readonly VisitQuestionCaveat[];
   readonly generationQuestionIds?: readonly string[];
+  /** App-written photo and meal lines of that generation, saved with it. */
+  readonly generationNotices?: readonly string[];
   /** Rechecks the cited RAG and Rememori references immediately before the write. */
   readonly revalidateEvidence: (
     citations: readonly VisitQuestionEvidenceItem[],
@@ -79,20 +81,7 @@ export async function saveReviewedVisitQuestions(
   }
 
   // Native hashing stays outside the SQL lock. Transactional source/identity checks below remain authoritative.
-  const preparedGenerations = await Promise.all(
-    input.questions.map(question => {
-      if (
-        input.generationCaveats === undefined ||
-        input.expectedSavedQuestions.some(
-          row => row.id === question.identity?.id,
-        ) ||
-        (input.generationQuestionIds &&
-          !input.generationQuestionIds.includes(question.identity!.id))
-      )
-        return undefined;
-      return captureQuestionGeneration(question, input.generationCaveats);
-    }),
-  );
+  const preparedGenerations = await prepareQuestionGenerations(input);
 
   const saved = await input.repository.transaction(async (writer, sql) => {
     const appointment = await writer.get('appointment', input.appointmentId);
@@ -129,7 +118,8 @@ export async function saveReviewedVisitQuestions(
         if (!sql)
           throw new Error('Atomic health-period validation is unavailable.');
         await assertHealthPeriodCurrent(sql, metadata.healthContextSource);
-      } else
+        // Photos and meals live in other stores; the review checked them just before.
+      } else if (!metadata.conversationSource)
         await assertCurrentVisitQuestionRecord(
           writer,
           citation,
@@ -158,6 +148,7 @@ export async function saveReviewedVisitQuestions(
         original.kind === 'clarification' ||
         original.evidenceSpanIds.length !== 0 ||
         original.healthContextSources?.length ||
+        original.conversationSources?.length ||
         localEvidenceFingerprint(original) !== reference.revision ||
         legacyRecords.has(reference.id)
       ) {

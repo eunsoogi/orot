@@ -43,12 +43,13 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
     const savedPhase = AppState.currentState;
     const savedNative = NativeModules.ConversationExecutionModule;
     AppState.currentState = 'active';
-    const todaySpy = jest
-      .spyOn(today, 'todayIdentity')
-      .mockReturnValue(identity);
+    const day = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     const listeners = new Set<(event: ConversationExecutionEvent) => void>();
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
     NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+      protectedDataAvailable: async () => Boolean(generation),
       encounterProtectedDataGeneration: async () => generation,
     };
     jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -216,10 +217,10 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         id: before.runId,
       });
       // Yesterday's report remains saved, but this exact view cannot substitute it.
-      todaySpy.mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
+      day.mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
       expect(await get()).toEqual([]);
       expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
-      todaySpy.mockReturnValue(identity);
+      day.mockReturnValue(identity);
       generation = null;
       await act(async () => {
         for (const listener of listeners)
@@ -240,7 +241,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
     } finally {
       await view.unmount();
       f.close();
-      todaySpy.mockRestore();
+      day.mockRestore();
       AppState.currentState = savedPhase;
       NativeModules.ConversationExecutionModule = savedNative;
       rmSync(dir, { recursive: true, force: true });

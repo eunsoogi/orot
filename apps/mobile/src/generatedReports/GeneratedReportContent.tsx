@@ -15,6 +15,7 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
+import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import { ConversationSources } from '../ragConversation/ConversationSources';
 import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNarrative';
@@ -149,6 +150,7 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}

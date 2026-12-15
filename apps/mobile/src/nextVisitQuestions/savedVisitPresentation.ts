@@ -24,6 +24,7 @@ export function savedVisitPresentation<T extends NextVisitEvidenceReference>(
       : null;
   const savedQuestions = savedSnapshot?.questions ?? [];
   const savedCaveats = savedSnapshot?.caveats ?? [];
+  const savedLocalNotices = savedSnapshot?.localNotices ?? [];
   const savedStatus =
     currentAppointmentId === null
       ? 'hidden'
@@ -41,6 +42,7 @@ export function savedVisitPresentation<T extends NextVisitEvidenceReference>(
   return {
     savedQuestions,
     savedCaveats,
+    savedLocalNotices,
     savedError,
     savedStatus,
     savedRestorationNotice,

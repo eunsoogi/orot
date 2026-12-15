@@ -2,7 +2,7 @@ import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import { traceOverviewCard } from '../../storage/overviewCardTrace';
 import { readableRecordOwner } from '../../storage/readableRecordList';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
-import { readQuestionGeneration } from './savedVisitQuestionGeneration';
+import * as savedGeneration from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -12,6 +12,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { AiFeatureLocalData } from './localData';
 import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
+import { savedConversationCitations } from './savedVisitQuestionConversationSources';
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
 import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
 import { fenceSavedVisitQuestionRead } from './savedVisitQuestionCommitFence';
@@ -24,6 +25,7 @@ import {
   isValidSavedVisitQuestion,
   latestSavedVisitQuestionInstant,
   reviewedAppointmentDates,
+  lacksSourceSpan,
 } from './savedVisitQuestionValidation';
 import {
   registerSavedSpanCitation,
@@ -89,14 +91,7 @@ async function restoreFenced(
     const positionDifference = (left.position ?? 0) - (right.position ?? 0);
     return positionDifference || left.id.localeCompare(right.id);
   });
-  // Memory and structured-record rows can retain source IDs without persisting a quote span.
-  const hasQuestionWithoutSourceSpan = ordered.some(
-    row =>
-      row.kind !== 'clarification' &&
-      row.evidenceSpanIds.length === 0 &&
-      !row.healthContextSources?.length &&
-      !row.generatedArtifactSources?.length,
-  );
+  const hasQuestionWithoutSourceSpan = ordered.some(lacksSourceSpan);
   // Saved links register stored identities; link bodies remain unopened.
   const access = await readSavedGeneratedAccess(
     input.records,
@@ -138,20 +133,23 @@ async function restoreFenced(
     )
       throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
     const trustedPolicy = policy === true;
-    const periods = (row.healthContextSources ?? []).map(source =>
-      registerSavedVisitPeriod(
-        source,
-        input.readHealthContext,
-        input.registry,
-        trustedPolicy,
+    const periods = [
+      ...(row.healthContextSources ?? []).map(source =>
+        registerSavedVisitPeriod(
+          source,
+          input.readHealthContext,
+          input.registry,
+          trustedPolicy,
+        ),
       ),
-    );
+      ...savedConversationCitations(row.conversationSources, input.registry),
+    ];
     const generated = registerSavedGeneratedSources(
       row.generatedArtifactSources ?? [],
       input.data,
       input.registry,
     );
-    const generation = readQuestionGeneration(row);
+    const generation = savedGeneration.readQuestionGeneration(row);
     generation.caveats.forEach(caveat => caveats.add(caveat));
     allGenerationMetadataRestored &&= generation.complete;
     questions.push({
@@ -194,6 +192,7 @@ async function restoreFenced(
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
     ...(sessions.size ? { generatedSessions: [...sessions] } : {}),
     caveats: [...caveats],
+    localNotices: savedGeneration.savedGenerationNotices(ordered),
     restorationWarning: hasGeneratedOnly || hasQuestionWithoutSourceSpan,
     // An empty appointment list has no legacy metadata to restore or warn about.
     restorationNotice: savedVisitQuestionNotice({

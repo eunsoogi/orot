@@ -112,7 +112,12 @@ export function createConversationDirectPhotoRetention(
           ),
         });
       },
-      async commit(text: string, admitted: () => boolean, keepCaption = false) {
+      async commit(
+        text: string,
+        admitted: () => boolean,
+        keepCaption = false,
+        photoCount?: number,
+      ) {
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
@@ -124,6 +129,7 @@ export function createConversationDirectPhotoRetention(
             id,
             createdAt: answerCreatedAt,
             submittedAt,
+            photoCount,
             text,
             ...(keepCaption && authoredCaption !== undefined
               ? { authoredCaption }

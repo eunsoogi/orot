@@ -1,5 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
+import { usedConversationPhotos } from '../../diseaseHypotheses/usedConversationPhotos';
 
 /** Shared sources are captured once even when several possibilities cite them. */
 export function summaryReferences(analysis: DiseaseHypothesisAnalysis) {
@@ -27,6 +28,9 @@ export function remapSavedAnalysis(
     ...(analysis.incompleteEvidence === true &&
     analysis.presentation === 'symptom_summary'
       ? { incompleteEvidence: true }
+      : {}),
+    ...(usedConversationPhotos(analysis)
+      ? { conversationPhotos: usedConversationPhotos(analysis) }
       : {}),
     hypotheses: analysis.hypotheses.map(item => ({
       ...item,
