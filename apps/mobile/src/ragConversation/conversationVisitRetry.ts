@@ -101,15 +101,15 @@ export function captureVisitGoalContinuation(
   const selected = conversationEntryForSession(store, id);
   const attempt = pendingVisits.get(store)?.get(id);
   const reply = session?.messages.at(-1);
-  const question = session?.messages.at(-2);
+  const submittedRow = session?.messages.at(-2);
   if (
     attempt?.goalQuestionId === undefined ||
     attempt.selected !== selected ||
     reply?.role !== 'assistant' ||
     !reply.localClarification ||
-    question?.role !== 'user' ||
-    !question.localClarification ||
-    question.id !== attempt.goalQuestionId
+    submittedRow?.role !== 'user' ||
+    !submittedRow.localClarification ||
+    submittedRow.id !== attempt.goalQuestionId
   )
     return;
 
