@@ -1,17 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 import type { SqlDatabase } from '@orot/storage';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const value = () => screen.getByTestId('overview-workout-heart-rate-result');
 

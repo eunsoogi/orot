@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/observableFocus';
+import '../../../test-support/mocks/overviewDatabase';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
@@ -5,19 +8,6 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(() => true),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const result = () => screen.getByTestId('overview-workout-heart-rate-result');
 

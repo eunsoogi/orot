@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import {
   readLocalConversationWorkoutPeriod,
   readOwnedWorkoutPeriod,
@@ -14,14 +16,6 @@ import {
   setup,
   two,
 } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 async function fixture() {
   const lane = await setup();

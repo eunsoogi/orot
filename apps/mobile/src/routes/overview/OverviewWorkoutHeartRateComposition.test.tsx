@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/localStorage';
 import {
   fireEvent,
   render,
@@ -21,14 +23,7 @@ import {
   isOverviewArtifactChoice,
 } from './metricSelection';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('./useOverviewMetrics');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test('keeps one heart choice in the editor and associates workout only in the grouped card', async () => {
   const lane = openSqliteTestDatabase(':memory:');

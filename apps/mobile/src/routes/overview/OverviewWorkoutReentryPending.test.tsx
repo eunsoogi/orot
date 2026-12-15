@@ -1,17 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ContextType } from 'react';
 import { AppState } from 'react-native';
 import { OverviewMetrics } from './OverviewMetrics';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('the remounted Overview heart panel is pending while the current foreground admission has not happened', async () => {
   const lane = await setup();
