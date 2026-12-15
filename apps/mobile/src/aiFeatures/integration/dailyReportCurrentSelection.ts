@@ -59,10 +59,11 @@ export async function selectCurrentDailyReportFacts(
         if (!currentOwner() || signal.aborted) return false;
         let current: DailyReportSnapshotResult | null;
         let calendarCurrent: boolean;
+        let supplementCurrent: boolean;
         try {
           // Distinct local authorities can be checked together after consent.
           // Their results are not transferable grants; both must still hold.
-          [current, calendarCurrent] = await Promise.all([
+          [current, calendarCurrent, supplementCurrent] = await Promise.all([
             refresh
               ? refresh(signal)
               : input.data.readDailyReportSnapshot!(
@@ -71,6 +72,7 @@ export async function selectCurrentDailyReportFacts(
                   signal,
                 ),
             external?.snapshot.revalidate(signal) ?? Promise.resolve(true),
+            input.conversationSupplement?.reprove() ?? Promise.resolve(true),
           ]);
         } catch (error) {
           if (!signal.aborted)
@@ -84,6 +86,8 @@ export async function selectCurrentDailyReportFacts(
           !current ||
           signal.aborted ||
           !calendarCurrent ||
+          !supplementCurrent ||
+          input.conversationSupplement?.current() === false ||
           (external && !external.snapshot.isCurrent())
         )
           return false;
@@ -93,7 +97,7 @@ export async function selectCurrentDailyReportFacts(
             stableJson(snapshot.sourceSnapshot)
         )
           return false;
-        // Neither asynchronous check can keep a retired request current.
+        // No asynchronous check can keep a retired request current.
         if (!currentOwner() || signal.aborted) return false;
         proven = current;
         return true;
@@ -111,7 +115,9 @@ export async function selectCurrentDailyReportFacts(
             links: input.links,
             day: calendar.context,
             data: input.data,
-            current: currentOwner,
+            current: () =>
+              currentOwner() &&
+              input.conversationSupplement?.current() !== false,
             reprove: async signal =>
               (await revalidate(signal)) ? proven : null,
             open: context => {
@@ -133,6 +139,8 @@ export async function selectCurrentDailyReportFacts(
         generationCutoff: calendar.context.generationCutoff,
       },
       includesSystemCalendar: !!external?.facts.length,
+      includesMeals: input.conversationSupplement?.includesMeals,
+      supplementCurrent: input.conversationSupplement?.current,
       signal: request.signal,
       timeoutMs: input.timeoutMs ?? null,
       deadlineContext: input.deadlineContext,
@@ -150,12 +158,16 @@ export async function selectCurrentDailyReportFacts(
         prepared,
         refresh,
         proven,
-        currentOwner: () => currentOwner() && sourceCurrent?.() !== false,
+        currentOwner: () =>
+          currentOwner() &&
+          sourceCurrent?.() !== false &&
+          input.conversationSupplement?.current() !== false,
       };
     // This exact result is emitted only before invokeProductionRequest. All
     // provider/stream failures return directly, without an automatic second send.
     if (
       selection.code !== 'source_revision_changed' ||
+      input.conversationSupplement?.current() === false ||
       attempt !== 0 ||
       !refresh ||
       request.signal.aborted
@@ -168,7 +180,7 @@ export async function selectCurrentDailyReportFacts(
     );
     if (!current)
       return { status: 'failed' as const, code: 'source_read_failed' as const };
-    if (!current.values.length)
+    if (!current.values.length && !input.conversationSupplement?.facts.length)
       return { status: 'failed' as const, code: 'source_unavailable' as const };
     if (external && !(await external.snapshot.revalidate())) return selection;
     snapshot = current;

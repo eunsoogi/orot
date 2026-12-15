@@ -1,3 +1,4 @@
+import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
 import {
   isCatalogDeletionSelection,
   recentRemovalSelection,
@@ -8,7 +9,10 @@ import type { SqlDatabase } from '@orot/storage';
 import { prepareConversationCatalogRemoval } from './conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
 import type { GeneratedReportReader } from './types';
-import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
+import {
+  notifyLocalSourceDeleted,
+  type SourceDeletionDetails,
+} from '../storage/localDataClearEvents';
 
 export function protectedConversationCatalogRemoval(
   database: SqlDatabase,
@@ -40,20 +44,40 @@ export function protectedConversationCatalogRemoval(
           ? bindLocalProtectedDataGeneration()
           : undefined));
     if (confirm === null) return;
-    const prepare =
-      row.origin === 'conversation'
-        ? prepareConversationCatalogRemoval
-        : prepareOtherCatalogRemoval;
-    const run = await prepare(database, row, {
+    let details: SourceDeletionDetails | undefined;
+    const authority = {
       current: owner,
       confirmProtected: async () =>
         owner() && (!confirm || (await confirm())) && owner(),
-    });
+    };
+    const capture = (committed: SourceDeletionDetails) => {
+      details = committed;
+    };
+    const run =
+      row.origin === 'conversation'
+        ? await prepareConversationCatalogRemoval(
+            database,
+            row,
+            authority,
+            capture,
+          )
+        : await prepareOtherCatalogRemoval(database, row, authority, capture);
     if (!run || !owner()) return;
     return async () => {
       const deleted = await run();
       // Observers may retire this prompt. Publish only after SQLite commits.
-      if (deleted) notifyLocalSourceDeleted();
+      if (deleted)
+        notifyLocalSourceDeleted(
+          'local',
+          undefined,
+          details && {
+            ...details,
+            databaseOwner: protectedDatabaseOwnerIdentity(database),
+            catalogRemoval: true,
+            removedCatalogArtifactId:
+              row.origin === 'conversation' ? row.id : undefined,
+          },
+        );
       return deleted;
     };
   };

@@ -217,6 +217,7 @@ export interface ConversationSession {
   readonly error: string;
   readonly errorSurface?: 'composerPreflight';
   readonly unsavedCount?: number;
+  readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;

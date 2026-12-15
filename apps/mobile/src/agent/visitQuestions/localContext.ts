@@ -1,4 +1,5 @@
 import type { VisitQuestionCaveat } from '@orot/domain';
+import { visitConversationSources } from './conversationSources';
 import type {
   AgentMemoryService,
   AgentMemoryStoreView,
@@ -86,6 +87,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,
     validateGeneratedArtifact: input.validateGeneratedArtifact,
+    conversation: visitConversationSources,
     buildChunks: createBoundedVisitQuestionChunkBuilder(async () =>
       createLocalEvidenceData(
         await secureDatabase.openLocalAgentMemoryDatabase(),
@@ -100,6 +102,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
       expectedSavedQuestions: readonly SavedQuestionRevision[],
       generationCaveats?: readonly VisitQuestionCaveat[],
       generationQuestionIds?: readonly string[],
+      generationNotices?: readonly string[],
     ) {
       return saveReviewedVisitQuestions({
         appointmentId: prepared.appointment.id,
@@ -108,6 +111,7 @@ export async function prepareUpcomingVisitQuestionContext(input: {
         expectedSavedQuestions,
         generationCaveats,
         generationQuestionIds,
+        generationNotices,
         evidence: prepared.evidence,
         repository,
         memory,
@@ -157,12 +161,14 @@ export async function generateUpcomingVisitQuestionRecommendations(input: {
       expectedSavedQuestions: readonly SavedQuestionRevision[],
       generationCaveats?: readonly VisitQuestionCaveat[],
       generationQuestionIds?: readonly string[],
+      generationNotices?: readonly string[],
     ) {
       return prepared.saveReviewedQuestions(
         questions,
         expectedSavedQuestions,
         generationCaveats,
         generationQuestionIds,
+        generationNotices,
       );
     },
   };

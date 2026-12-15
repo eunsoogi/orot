@@ -14,6 +14,7 @@ import type {
   AgentMemoryStorageAdapter,
   PersistedMemoryRecord,
   AgentMemorySourceCascade,
+  AgentMemorySourceCascadeReceipt,
 } from '@orot/agent-memory';
 import {
   deletedSymptomIds,
@@ -26,6 +27,7 @@ import {
   listSupersededTranscriptRevisionIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
+import { removedDerivedResults } from '../healthkit/removedDerivedResults';
 import { writeAgentMemoryDeletionMarkers } from './agentMemoryDeletionMarkers';
 import {
   scopedMemoryCascadeFences,
@@ -44,12 +46,20 @@ export async function commitAgentMemoryWrites(
   witness?: Parameters<AgentMemoryStorageAdapter['commitBatch']>[0],
   scopedCascade?: ScopedMemoryCascade,
   observe?: AgentMemorySourceCascade['observe'],
+  captureDerivedWithdrawal = false,
 ) {
   let changed = false;
+  const receipt: {
+    derivedWithdrawal?: AgentMemorySourceCascadeReceipt['derivedWithdrawal'];
+  } = {};
   const committedMemoryIds: string[] = [];
   await timeOwnedSqlTransaction(
     database,
     async transaction => {
+      const derived = captureDerivedWithdrawal
+        ? removedDerivedResults(transaction, 'exact')
+        : undefined;
+      await derived?.beforeWrite();
       const state = await timeSqlWork(observe, 'batch-state-read', async () => {
         if (
           [...writes.values()].some(
@@ -180,6 +190,16 @@ export async function commitAgentMemoryWrites(
             removedKinds,
           ),
         )) || changed;
+      if (derived && changed) {
+        await derived.collect();
+        const artifactIds = derived.artifactIds();
+        const summaryIds = derived.summaryIds();
+        if (artifactIds?.size || summaryIds?.size)
+          receipt.derivedWithdrawal = {
+            ...(artifactIds && { artifactIds }),
+            ...(summaryIds && { summaryIds }),
+          };
+      }
     },
     observe &&
       ((phase, event) => {
@@ -190,5 +210,5 @@ export async function commitAgentMemoryWrites(
           );
       }),
   );
-  return { changed, committedMemoryIds };
+  return { changed, committedMemoryIds, ...receipt };
 }

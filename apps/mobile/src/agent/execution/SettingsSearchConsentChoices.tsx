@@ -3,6 +3,36 @@ import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 
+/** A switch changes the draft only. Each recipient owns its own decision. */
+export function SettingsConsentSwitch({
+  name,
+  copy,
+  value,
+  onChange,
+  disabled,
+}: {
+  name: keyof SettingsSearchChoices | 'mealRecords';
+  copy: string;
+  value: boolean;
+  onChange: (checked: boolean) => void;
+  disabled: boolean;
+}) {
+  return (
+    <View>
+      <AppText>{copy}</AppText>
+      <Switch
+        value={value}
+        onValueChange={checked => {
+          if (!disabled) onChange(checked);
+        }}
+        accessibilityLabel={copy}
+        disabled={disabled}
+        testID={`settings-consent-${name}`}
+      />
+    </View>
+  );
+}
+
 /** Search opt-ins start off and identify destinations separately from the text model. */
 export function SettingsSearchConsentChoices({
   value,
@@ -16,18 +46,13 @@ export function SettingsSearchConsentChoices({
   disabled: boolean;
 }) {
   const row = (key: keyof SettingsSearchChoices, copy: string) => (
-    <View key={key}>
-      <AppText>{copy}</AppText>
-      <Switch
-        value={value[key]}
-        onValueChange={checked => {
-          if (!disabled) onChange({ ...value, [key]: checked });
-        }}
-        accessibilityLabel={copy}
-        disabled={disabled}
-        testID={`settings-consent-${key}`}
-      />
-    </View>
+    <SettingsConsentSwitch
+      name={key}
+      copy={copy}
+      value={value[key]}
+      onChange={checked => onChange({ ...value, [key]: checked })}
+      disabled={disabled}
+    />
   );
   return (
     <View testID="settings-search-consent-choices">

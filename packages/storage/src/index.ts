@@ -53,6 +53,7 @@ export {
   LOCAL_OBSERVATION_QUERY_TYPES,
   MAX_LOCAL_QUERY_RANGE_MS,
   MAX_LOCAL_QUERY_ROWS,
+  parseLocalQueryWindow,
 } from './localQueryContracts';
 export type {
   LocalMedicationDefinitionQueryResult,
@@ -164,6 +165,7 @@ export {
 } from './visitPreparation';
 export * from './mealRecords';
 export { readMealDay } from './mealDayRead';
+export { countMealsInPeriod, readMealPeriod, type PeriodMeal } from './mealPeriod';
 export * from './mealPhotoRecords';
 export * from './mealDeletion';
 export * from './mealPhotoExclusions';

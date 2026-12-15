@@ -1,220 +1,230 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
-  captureDisplayTransitions,
-  exerciseDisplayTransitions,
-} from '../../../test-support/displayTransitions';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { useSyncExternalStore } from 'react';
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
+import { exerciseDisplayTransitions } from '../../../test-support/displayTransitions';
 import { t } from '../../i18n';
-import { createNavigationController } from '../../navigation/navigationController';
 import {
-  allowsAppNavigationRoute,
-  type AppNavigationRoute,
-} from '../appNavigationRoute';
-import { OverviewCompactChanges } from './OverviewCompactChanges';
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
+import * as changeText from './overviewCompactChangeText';
+import { overviewMetricStyles } from './overviewMetricStyles';
+import * as snapshots from './overviewRecentChangesSnapshot';
 import {
-  createOverviewRecentChangesRegistration,
-  OverviewRecentChangesOpen,
-  OverviewRecentChangesRegistration,
-} from './overviewRecentChangesRegistration';
-import { OverviewRecentChangesRoute } from './OverviewRecentChangesRoute';
-import type { OverviewMetricProjection } from './metricProjection';
+  mountRecentChanges,
+  registerRecentChangesScene,
+  weeklySleep,
+} from './testSupport/recentChangesFixture';
 
-const range = { previousDates: ['2026-01-01'], recentDates: ['2026-01-08'] };
-const changed: OverviewMetricProjection = {
-  metric: 'sleep',
-  unit: 'min',
-  source: 'Synthetic source',
-  measuredAt: null,
-  latest: { date: '2026-01-08', value: 40 },
-  timeZone: 'Asia/Seoul',
-  days: [],
-  comparison: {
-    previous: 30,
-    recent: 40,
-    previousCoverage: 1,
-    recentCoverage: 1,
-    ...range,
-  },
-};
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+const scene = registerRecentChangesScene();
+afterEach(() => jest.restoreAllMocks());
 
-async function setup(metric: OverviewMetricProjection, foreground = true) {
-  const controller = createNavigationController<AppNavigationRoute>(
-    'root',
-    allowsAppNavigationRoute,
-  );
-  const origin = controller.getSnapshot().currentRoute;
-  const loss = new Set<() => void>();
-  const confirmAvailable = jest.fn(async () => true);
-  const owner = createOverviewRecentChangesRegistration(controller, () => ({
-    isForeground: () => foreground,
-    readAvailability: async () => true,
-    confirmAvailable,
-    subscribeToLoss: callback => {
-      loss.add(callback);
-      return () => {
-        loss.delete(callback);
-      };
+const detail = () => screen.getByTestId('overview-recent-changes-detail');
+const sleepCard = () => screen.getByTestId('overview-recent-change-card-sleep');
+const scroll = () => screen.getByTestId('navigation-route-scroll');
+
+test('heading and body share a single open and Back retains the dashboard offset', async () => {
+  const format = jest.spyOn(changeText, 'overviewCompactChangeText');
+  const build = jest.spyOn(snapshots, 'recentChangesSnapshot');
+  const read = jest.fn(() => weeklySleep);
+  const host = await mountRecentChanges({
+    get sleep() {
+      return read();
     },
-  }));
-  const metrics = { sleep: metric };
-  function Screen() {
-    const { currentRoute } = useSyncExternalStore(
-      controller.subscribe,
-      controller.getSnapshot,
-    );
-    return (
-      <OverviewRecentChangesRegistration.Provider value={owner}>
-        {currentRoute === origin ? (
-          <OverviewRecentChangesOpen.Provider
-            value={(snapshot, current) => {
-              owner.open(origin, snapshot, current);
-            }}
-          >
-            <OverviewCompactChanges
-              available
-              selected={['sleep']}
-              metrics={metrics}
-            />
-          </OverviewRecentChangesOpen.Provider>
-        ) : (
-          <OverviewRecentChangesRoute route={currentRoute} />
-        )}
-      </OverviewRecentChangesRegistration.Provider>
-    );
-  }
-  const view = await render(<Screen />);
-  return {
-    view,
-    controller,
-    origin,
-    loss,
-    confirmAvailable,
-    open: () =>
-      fireEvent.press(
-        screen.getByRole('button', { name: t('overview.recentChanges') }),
-      ),
-    async back() {
-      const stop = controller.registerLeaveGuard(
-        controller.getSnapshot().currentRoute.key,
-        () => true,
-      );
-      await act(async () => {
-        expect(await controller.requestBack()).toBe(true);
-      });
-      stop();
-    },
-  };
-}
-
-test('the existing tile opens the ready snapshot once and returns to the same route', async () => {
-  const host = await setup(changed);
+  });
   const tile = screen.getByRole('button', {
     name: t('overview.recentChanges'),
   });
   expect(tile).toHaveProp('testID', 'overview-recent-changes-section');
-  const confirmation = Promise.withResolvers<boolean>();
-  host.confirmAvailable.mockReturnValueOnce(confirmation.promise);
-  await host.open();
-  await host.open();
-  await act(async () => confirmation.resolve(true));
+  expect(tile).toHaveProp('accessibilityHint', '최근 달라진 점을 자세히 봐요.');
+  const rootScroll = scroll();
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  await fireEvent.scroll(rootScroll, {
+    nativeEvent: { contentOffset: { x: 0, y: 184 } },
+  });
+  const pending = Promise.withResolvers<boolean>();
+  host.confirmAvailable.mockReturnValueOnce(pending.promise);
+  expect(format).toHaveBeenCalled();
+  const published = build.mock.results.at(-1)?.value;
+  build.mockClear();
+  format.mockClear();
+  read.mockClear();
+  await fireEvent.press(
+    within(tile).getByTestId('overview-recent-changes-heading'),
+  );
+  await fireEvent.press(
+    within(tile).getByTestId('overview-recent-change-sleep'),
+  );
+  await act(async () => pending.resolve(true));
   expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
   expect(host.controller.getSnapshot().routes).toHaveLength(2);
-  expect(screen.getByTestId('overview-recent-changes-period')).toBeVisible();
+  const route = host.controller.getSnapshot().currentRoute;
+  expect(route.name).toBe('overview-recent-changes');
+  expect(host.owner.get(route)?.kind).toBe('ready');
+  expect(host.owner.get(route)).toBe(published);
   expect(
-    screen.getByTestId('overview-recent-changes-detail'),
-  ).toHaveTextContent(/10분/);
+    within(detail()).getAllByTestId(/^overview-recent-change-card-/),
+  ).toHaveLength(1);
+  expect(sleepCard()).toHaveTextContent(
+    /^수면최근 7일, 하루 평균 수면 시간이 30분 늘었어요\.$/u,
+  );
+  expect(detail()).not.toHaveTextContent(/\d{4}-\d{2}-\d{2}/u);
+  expect(within(detail()).queryByLabelText(/\d{4}-\d{2}-\d{2}/u)).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+  expect(format).not.toHaveBeenCalled();
+  expect(build).not.toHaveBeenCalled();
+  await fireEvent.scroll(scroll(), {
+    nativeEvent: { contentOffset: { x: 0, y: 36 } },
+  });
   await host.back();
   expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
-  expect(host.loss.size).toBe(0);
+  expect(host.owner.get(route)).toBeUndefined();
   expect(screen.getByTestId('overview-recent-changes-section')).toBeVisible();
+  expect(scroll()).toBe(rootScroll);
+  expect(scrollTo).not.toHaveBeenCalled();
+  // Sample the scroll owner's stored value after Back, independently of the detail.
+  const replay = host.captureRootOffset();
+  replay!(() => true);
+  await waitFor(() =>
+    expect(scrollTo).toHaveBeenCalledWith({
+      x: 0,
+      y: 184,
+      animated: false,
+    }),
+  );
   await host.view.unmount();
 });
 
-test('settled unchanged data is empty, never a fabricated period', async () => {
-  const comparison = { ...changed.comparison!, recent: 30 };
-  const host = await setup({ ...changed, comparison });
-  await host.open();
-  expect(
-    await screen.findByText(t('overview.recentChangesEmpty')),
-  ).toBeVisible();
-  expect(screen.queryByTestId('overview-recent-changes-period')).toBeNull();
-  await host.back();
-  await host.view.unmount();
-});
-
-test.each(['inactive', 'background', 'lock'] as const)(
-  'a late approval cannot open a pending detail after %s',
-  async step => {
-    const app = captureDisplayTransitions();
-    const host = await setup(changed);
-    const confirmation = Promise.withResolvers<boolean>();
-    host.confirmAvailable.mockReturnValueOnce(confirmation.promise);
-    try {
-      await host.open();
-      await act(async () => {
-        if (step === 'lock') for (const revoke of [...host.loss]) revoke();
-        else app.move(step);
-        app.move('active');
-      });
-      expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
-      expect(host.loss.size).toBe(0);
-      const next = Promise.withResolvers<boolean>();
-      host.confirmAvailable.mockReturnValueOnce(next.promise);
-      await host.open();
-      expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
-      await act(async () => confirmation.resolve(true));
-      expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
-      // Finishing the first request must not release the new tap's guard.
-      await host.open();
-      expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
-      await act(async () => next.resolve(true));
-      expect(host.controller.getSnapshot().routes).toHaveLength(2);
-      expect(
-        await screen.findByTestId('overview-recent-changes-detail'),
-      ).toBeVisible();
-      await host.back();
-    } finally {
-      await host.view.unmount();
-      app.restore();
-    }
+test.each(['empty', 'unavailable'] as const)(
+  '%s uses one ordinary card with its existing message',
+  async kind => {
+    const comparison = {
+      ...weeklySleep.comparison!,
+      recent: weeklySleep.comparison!.previous,
+    };
+    const host = await mountRecentChanges(
+      { sleep: { ...weeklySleep, comparison } },
+      ['sleep'],
+      kind === 'empty',
+    );
+    await host.open();
+    const card = within(detail()).getByTestId(/^overview-recent-change-card-/);
+    expect(card).toHaveStyle(overviewMetricStyles.metricWidgetShell);
+    expect(
+      within(card).getByText(
+        t(
+          kind === 'empty'
+            ? 'overview.recentChangesEmpty'
+            : 'overview.recentChangesUnavailable',
+        ),
+      ),
+    ).toBeVisible();
+    expect(detail()).not.toHaveTextContent(/\d{4}-\d{2}-\d{2}/u);
+    await host.back();
+    await host.view.unmount();
   },
 );
 
-test('locked owners cannot open, while an already presented snapshot survives lock and retires on deletion', async () => {
-  const app = captureDisplayTransitions();
-  const host = await setup(changed);
+test('switcher, background and lock keep the published card through return', async () => {
+  const host = await mountRecentChanges();
   await host.open();
-  const card = await screen.findByTestId('overview-recent-changes-detail');
-  expect(card).toHaveTextContent(/10분/);
-  await exerciseDisplayTransitions(app, () => {
-    expect(screen.getByTestId('overview-recent-changes-detail')).toBe(card);
-    expect(card).toHaveTextContent(/10분/);
+  const card = sleepCard();
+  const viewed = detail();
+  const scroller = scroll();
+  await exerciseDisplayTransitions(scene, () => {
+    expect(detail()).toBe(viewed);
+    expect(scroll()).toBe(scroller);
+    expect(sleepCard()).toBe(card);
+    expect(card).toBeVisible();
+    expect(card).toHaveTextContent(/30분 늘었어요/u);
+    expect(
+      within(detail()).queryByTestId('overview-recent-change-card-status'),
+    ).toBeNull();
     expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
-    expect(host.loss.size).toBe(0);
   });
-  await act(async () => app.move('background'));
-  await act(async () => {
-    for (const callback of [...host.loss]) callback();
-  });
-  expect(screen.getByTestId('overview-recent-changes-detail')).toBe(card);
-  expect(card).toHaveTextContent(/10분/);
-  expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
-  expect(host.loss.size).toBe(0);
-  await act(async () => notifyLocalSourceDeleted());
-  expect(screen.queryByText(/10분/)).toBeNull();
-  expect(
-    screen.getByText(t('overview.recentChangesUnavailable')),
-  ).toBeVisible();
-  await act(async () => app.move('active'));
-  expect(screen.queryByText(/10분/)).toBeNull();
-  app.restore();
   await host.back();
+  expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
   await host.view.unmount();
+});
 
-  const locked = await setup(changed, false);
-  await locked.open();
-  expect(locked.controller.getSnapshot().currentRoute).toBe(locked.origin);
-  expect(locked.confirmAvailable).not.toHaveBeenCalled();
-  await locked.view.unmount();
+test.each([notifyLocalDataCleared, notifyLocalSourceDeleted])(
+  'a committed deletion retires the card (%#)',
+  async remove => {
+    const host = await mountRecentChanges();
+    await host.open();
+    expect(sleepCard()).toBeVisible();
+    await act(async () => scene.move('background'));
+    await act(async () => remove());
+    expect(detail()).not.toHaveTextContent(/30분/);
+    expect(within(detail()).queryByLabelText(/30분/)).toBeNull();
+    expect(
+      screen.getByText(t('overview.recentChangesUnavailable')),
+    ).toBeVisible();
+    await act(async () => scene.move('active'));
+    expect(detail()).not.toHaveTextContent(/30분/);
+    await host.back();
+    await host.view.unmount();
+  },
+);
+
+test.each(['inactive', 'background', 'lock'] as const)(
+  'a pending open is cancelled on %s even if permission resolves later',
+  async step => {
+    const host = await mountRecentChanges();
+    const pending = Promise.withResolvers<boolean>();
+    host.confirmAvailable.mockReturnValueOnce(pending.promise);
+    await host.open();
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
+    await act(async () => (step === 'lock' ? scene.lock() : scene.move(step)));
+    await act(async () =>
+      step === 'lock' ? scene.unlock() : scene.move('active'),
+    );
+    expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+    // A stalled native request cannot block a new tap or unpublish its card.
+    const next = Promise.withResolvers<boolean>();
+    host.confirmAvailable.mockReturnValueOnce(next.promise);
+    await host.open();
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
+    await act(async () => pending.resolve(true));
+    expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+    // Finishing the first request must not release the new tap's guard.
+    await host.open();
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
+    await act(async () => next.resolve(true));
+    expect(host.controller.getSnapshot().routes).toHaveLength(2);
+    expect(sleepCard()).toBeVisible();
+    await host.back();
+    expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+    await host.view.unmount();
+  },
+);
+
+test('a background owner cannot open a new detail', async () => {
+  const host = await mountRecentChanges();
+  await act(async () => scene.move('background'));
+  await host.open();
+  expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+  expect(host.confirmAvailable).not.toHaveBeenCalled();
+  await host.view.unmount();
+});
+
+test('pressing the sentence still checks availability before publishing a new card', async () => {
+  const host = await mountRecentChanges();
+  host.confirmAvailable.mockResolvedValueOnce(false);
+  const sentence = screen.getByTestId('overview-recent-change-sleep');
+  await fireEvent.press(sentence);
+  expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
+  expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+  await fireEvent.press(sentence);
+  expect(sleepCard()).toBeVisible();
+  await host.view.unmount();
 });

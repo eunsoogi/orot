@@ -24,6 +24,8 @@ export interface RestoredSavedVisitQuestions {
   readonly savedAppointmentDates?: ReadonlyMap<string, string>;
   readonly questions: readonly RestoredVisitQuestion[];
   readonly caveats: readonly import('../../nextVisitQuestions/types').EvidenceCaveat[];
+  /** Saved app-written lines about Conversation photos or meals not used. */
+  readonly localNotices?: readonly string[];
   /** Explains which source locations and generated metadata are absent from persisted questions. */
   readonly restorationNotice: string;
   /** True when source availability needs attention, not merely historical metadata absence. */

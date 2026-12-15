@@ -7,6 +7,8 @@ import type {
   SqlTimingObserver,
 } from '@orot/storage';
 import type { LocalE5RagService } from '../rag/localE5RagService';
+import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
+import { removedDerivedResults } from '../healthkit/removedDerivedResults';
 import { RecordIdSchema } from '@orot/domain';
 import { createLocalE5RagService } from '../rag/localE5RagService';
 import {
@@ -24,6 +26,9 @@ import {
 export interface SourceMemoryDeletionResult {
   readonly sourceDeleted: boolean;
   readonly memoriesDeleted: number;
+  readonly derivedWithdrawal?: Awaited<
+    ReturnType<AgentMemoryService['removeSource']>
+  >['derivedWithdrawal'];
   readonly sourceFailure?: { readonly cause: unknown };
 }
 
@@ -135,8 +140,9 @@ export async function removeLocalSourceWithMemory(
       );
     // Keep the recording failure until removeSource returns its committed count.
     // A rejected Memory batch never produces a receipt.
+    let physicalSourceIds: ReadonlySet<string> | undefined;
+    let physical: ReturnType<typeof removedDerivedResults> | undefined;
     let sourceFailure: SourceMemoryDeletionResult['sourceFailure'];
-    // Memory invalidation commits before source removal; refresh even if the latter fails.
     const result = await memory
       .removeSource(
         normalizedSourceId,
@@ -151,7 +157,20 @@ export async function removeLocalSourceWithMemory(
                 normalizedSourceId,
                 transaction =>
                   rag.deleteChunks([], [normalizedSourceId], transaction),
-                ...(timingProbe ? [observeDelete] : []),
+                timingProbe ? observeDelete : undefined,
+                {
+                  before: tx => {
+                    physical = removedDerivedResults(tx, 'exact');
+                    return physical.beforeWrite();
+                  },
+                  after: async (_tx, references) => {
+                    physicalSourceIds = new Set([
+                      normalizedSourceId,
+                      ...references.map(row => row.id),
+                    ]);
+                    await physical?.collect();
+                  },
+                },
               )),
             // A concurrent deletion can leave the source absent without this write committing a delete.
             deleted => (deleted ? 'success' : 'unchanged'),
@@ -163,20 +182,43 @@ export async function removeLocalSourceWithMemory(
         },
         deletionReferences,
         typedReferences,
-        ...(timingProbe ? [observeMemoryStage] : []),
+        timingProbe ? observeMemoryStage : undefined,
+        withdrawal => {
+          // Publish only derived withdrawals at phase one. The source still exists.
+          if (!withdrawal.artifactIds?.size && !withdrawal.summaryIds?.size)
+            return;
+          notifyLocalSourceDeleted('local', undefined, {
+            ...withdrawal,
+            databaseOwner: protectedDatabaseOwnerIdentity(database),
+            scopedDerivedDeletion: {},
+          });
+        },
       )
-      // Memory views still refresh after a failed source commit; only a
-      // committed delete names removed records (none on failure or rollback).
-      .finally(() =>
-        notifyLocalSourceDeleted('local', undefined, {
-          sourceRecordIds: new Set(
-            committed ? [normalizedSourceId, ...deletionReferences] : [],
-          ),
-        }),
-      );
+      // Memory commits publish on their own channel. Only an actual source commit
+      // can invalidate a mounted archive's source-derived presentation.
+      .finally(() => {
+        if (committed)
+          notifyLocalSourceDeleted('local', undefined, {
+            ...(physical && {
+              scopedDerivedDeletion: {},
+              databaseOwner: protectedDatabaseOwnerIdentity(database),
+              artifactIds: physical.artifactIds(),
+              summaryIds: physical.summaryIds(),
+            }),
+            sourceRecordIds:
+              physicalSourceIds ??
+              new Set([normalizedSourceId, ...deletionReferences]),
+          });
+      });
     endDerivedCleanup('success');
     if (sourceFailure) {
-      if (!result.memoriesDeleted) throw sourceFailure.cause;
+      const derived = result.derivedWithdrawal;
+      if (
+        !result.memoriesDeleted &&
+        !derived?.artifactIds?.size &&
+        !derived?.summaryIds?.size
+      )
+        throw sourceFailure.cause;
       return { ...result, sourceFailure };
     }
     return result;

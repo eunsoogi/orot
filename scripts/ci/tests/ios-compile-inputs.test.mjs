@@ -44,6 +44,7 @@ test('every module the nutrition and descriptor script phases load selects the c
     'scripts/nutrition-reference/sources.mjs',
     'apps/mobile/src/nutritionReference/nutritionReferenceManifest.json',
     'apps/mobile/src/conversationTools/healthContextToolDefinition.ts',
+    'apps/mobile/src/healthEvidence/healthContext/numericRequest.ts',
     'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts',
     'packages/agent-runtime/src/multiAgent/guidedSchema.ts',
   ])

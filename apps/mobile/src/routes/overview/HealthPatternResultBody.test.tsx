@@ -7,7 +7,7 @@ import {
 import { HEALTH_PATTERN_CATALOG } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import { t } from '../../i18n';
 import { SavedHealthPatternMessage } from '../../ragConversation/SavedHealthPatternMessage';
-import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
+import { savedHealthPattern as saved } from '../../storage/testSupport/savedHealthPatternFixture';
 import { OverviewHealthPatternContent } from './OverviewHealthPatternContent';
 import { presentSavedHealthPattern } from './healthPatternResultPresentation';
 import type {
@@ -85,23 +85,6 @@ test('an unsuccessful active request keeps its status outside any answer card', 
   expect(await screen.findByText(t('healthPatterns.failed'))).toBeVisible();
   expect(screen.queryByTestId(surface)).toBeNull();
 });
-
-const saved: SavedHealthPattern = {
-  version: 1,
-  planId: 'same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed',
-  window: {
-    fromInclusive: '2026-09-01T00:00:00Z',
-    toExclusive: '2026-09-29T00:00:00Z',
-    timeZone: 'UTC',
-  },
-  status: 'ready',
-  presentation: 'difference-first',
-  outcomeDifference: 20,
-  worthwhileDifference: 5,
-  exposureSplit: 70,
-  lower: { mean: 120, count: 4 },
-  upper: { mean: 140, count: 4 },
-};
 
 test('the archived Pattern message reuses the same reading card with the saved period', async () => {
   const answer = presentSavedHealthPattern(saved);

@@ -41,9 +41,11 @@ export const providerAccountsKo = {
   'provider.selection.unavailableSelection':
     '이전에 선택한 AI를 사용할 수 없어요. 자동으로 다른 AI를 고르지 않았습니다.',
   'provider.selection.selectedPrefix': '현재 선택:',
+  'settings.providerSummary':
+    '이미지를 지원하는 모델은 하루 요약, 진료 질문, 질환 가능성에 필요한 대화 사진을 그대로 사용해요. 기기 내 모델은 이 기기에서만 처리하고 외부 모델은 해당 용도로 전송이 허용된 경우에만 사진을 받아요.',
   'provider.selection.onDeviceHeading': '기기 내 처리',
   'provider.selection.onDevicePrivacy':
-    '질문과 선택한 기록은 기기에서 처리돼요. Apple Intelligence 사용 가능 여부는 기기와 언어 설정에 따라 달라질 수 있어요.',
+    '질문과 선택한 기록은 기기에서 처리돼요. 이미지 입력을 지원하면 하루 요약, 진료 질문, 질환 가능성에 필요한 대화 사진도 이 기기에서만 처리해요. Apple Intelligence 사용 가능 여부는 기기와 언어 설정에 따라 달라질 수 있어요.',
   'provider.selection.remoteHeading': 'OpenAI로 선택한 내용 전송',
   'provider.selection.remotePrivacy':
     '질문과 직접 선택한 기록이 OpenAI로 전송돼 처리돼요. 전송할 기록을 확인하고 OpenAI 서비스 정책을 확인해 주세요.',
