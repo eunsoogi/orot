@@ -49,7 +49,9 @@ test.each([
         updatedAt: '2026-12-12T03:00:00.000Z',
         lastUsedAt: null,
       };
-      await writeCustomFood(f.database, food, 'create');
+      await f.database.transaction(transaction =>
+        writeCustomFood(transaction, food, 'create'),
+      );
       const editor = await seedMealFoodPortionEditor(f.database, 'meal', []);
       await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
       await fireEvent.changeText(
