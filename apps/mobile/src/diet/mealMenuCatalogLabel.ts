@@ -2,6 +2,7 @@ import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 
 export const productLabelHintSeparator = '\u001f';
+export const ambiguousProductBrand = '!';
 
 export const mealProductKey = (name: string) =>
   foodSearchName(name.replace(/[()[\]{}（）]/gu, ' '))

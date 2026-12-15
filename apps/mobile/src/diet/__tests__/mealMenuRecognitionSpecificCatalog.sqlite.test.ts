@@ -198,7 +198,18 @@ test('raw model text may not forge a local product hint', () => {
 test('a single printed product keeps its observed label without consulting an older vote', async () => {
   await f.addMeal('printed-product');
   await f.addMeal('ordinary-food');
-  const printed = fakePhotoInput(() => text('Pepsi Extra Fizz [상표=Pepsi]'));
+  const printed = fakePhotoInput(() =>
+    text(
+      'Pepsi Extra Fizz\npepsi extra fizz [상표=Pepsi]\nPepsi Extra Fizz [상표=펩시]',
+    ),
+  );
+  const conflicted = fakePhotoInput(() =>
+    text(
+      'Pepsi Extra Fizz\nPepsi Extra Fizz [상표=Pepsi]\nPepsi Extra Fizz [상표=다른브랜드]',
+    ),
+  );
+  await f.addMeal('conflicting-labels');
+  await agree(conflicted);
   const ordinary = fakePhotoInput(() => text('된장국'));
   await agree(printed);
   await agree(ordinary);
@@ -221,6 +232,13 @@ test('a single printed product keeps its observed label without consulting an ol
     nameSource: 'ai',
     foodRef: { code: 'current-fizz' },
     servingAmount: 200,
+  });
+  await run(conflicted, ['conflicting-labels'], { store, resolveCatalog });
+  expect(example).not.toHaveBeenCalled();
+  expect((await stored('conflicting-labels')).meal.menuItems[0]).toMatchObject({
+    name: 'Pepsi Extra Fizz',
+    nutritionSource: null,
+    foodRef: null,
   });
   await run(ordinary, ['ordinary-food'], { store, resolveCatalog });
   expect(example).toHaveBeenCalledTimes(1);

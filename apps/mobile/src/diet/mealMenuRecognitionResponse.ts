@@ -1,5 +1,9 @@
 import { MEAL_LIMITS } from '@orot/domain';
-import { productLabelHintSeparator } from './mealMenuCatalogLabel';
+import {
+  ambiguousProductBrand,
+  mealProductKey,
+  productLabelHintSeparator,
+} from './mealMenuCatalogLabel';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -191,7 +195,7 @@ export function parseMealMenuRecognitionReply(
     .filter(Boolean);
   if (!lines.length) return { status: 'not_found' };
   const names: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const catalogHints = new Map<string, string>();
   let prose = 0;
   for (const line of lines) {
@@ -199,11 +203,27 @@ export function parseMealMenuRecognitionReply(
     if (read.kind === 'prose') prose += 1;
     if (read.kind !== 'name') continue;
     const key = menuNameKey(read.name);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const earlier = seen.get(key);
+    if (earlier) {
+      const brand = read.catalogHint?.split(productLabelHintSeparator)[1];
+      if (!brand) continue;
+      const previous = catalogHints
+        .get(earlier)
+        ?.split(productLabelHintSeparator)[1];
+      const agreed =
+        !previous || mealProductKey(previous) === mealProductKey(brand);
+      catalogHints.set(
+        earlier,
+        earlier +
+          productLabelHintSeparator +
+          (agreed ? brand : ambiguousProductBrand),
+      );
+      continue;
+    }
+    if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) continue;
+    seen.set(key, read.name);
     if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);
     names.push(read.name);
-    if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
   }
   if (names.length)
     return {

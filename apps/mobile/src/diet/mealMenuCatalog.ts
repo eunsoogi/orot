@@ -5,6 +5,7 @@ import {
 } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
+  ambiguousProductBrand,
   matchesMealProductLabel,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
@@ -139,6 +140,7 @@ export function createMealMenuCatalogResolver(
           ? (hintByName[name] ?? name)
           : name;
       const [request = name, brand] = hint.split(productLabelHintSeparator);
+      if (brand === ambiguousProductBrand) continue;
       const [query, ...hints] = catalogQueries(request);
       const alternativesToSearch =
         request === name ? hints : [name, ...hints.slice(0, 3)];
