@@ -1,12 +1,13 @@
 // Synthetic recording, transcript and Daily Summary service over an in-memory
 // SQLite database for the recording transcript tests. Synthetic data only.
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   HealthObservationSchema,
   type SourceRecord,
   type TranscriptEvidenceSegment,
 } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
@@ -100,8 +101,10 @@ function selected() {
 }
 
 async function open() {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(
+    openSqliteTestDatabase(':memory:'),
+  );
+
   const repository = createRecordRepository(connection.database);
   await repository.put('health_observation', heartRate);
   const { selection, provider } = selected();

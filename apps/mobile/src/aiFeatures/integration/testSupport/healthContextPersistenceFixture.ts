@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   healthObservation,
   audioSource,
@@ -36,8 +37,8 @@ export async function healthContextFixture(
     typeof createHealthEvidenceTestDatabase
   > = createHealthEvidenceTestDatabase,
 ) {
-  const connection = openDatabase(databasePath);
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(openDatabase(databasePath));
+
   await connection.database.execute('PRAGMA foreign_keys = ON');
   const repository = createRecordRepository(connection.database);
   const read = createHealthContextReader(connection.database);

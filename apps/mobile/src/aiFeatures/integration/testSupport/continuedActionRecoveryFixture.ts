@@ -1,5 +1,6 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations, createRecordRepository } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -21,8 +22,8 @@ import { restoreColdRagConversationFactory } from '../restoreColdRagConversation
 
 /** Actual SQLite and SDK workflow with synthetic providers and a controllable crash cut. */
 export async function continuedActionRecoveryFixture() {
-  const db = openSqliteTestDatabase(':memory:');
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   jest
     .mocked(openLocalStorage)
     .mockResolvedValue(createRecordRepository(db.database));

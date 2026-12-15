@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { RecordRepository } from '@orot/storage';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
@@ -66,7 +67,7 @@ export async function transcriptDatabase(
 ) {
   const { database, close } = createHealthEvidenceTestDatabase();
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const records = createRecordRepository(database);
     await seedTranscriptEvidence(records, segments);
     const data: AiFeatureLocalData = {

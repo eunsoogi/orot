@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 
@@ -60,7 +61,7 @@ export function overviewHeartRateComparisonFixture() {
       generation = generations[1];
     },
     async seed() {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await put('older-first', 7, 0, 65.8);
       await put('older-second', 7, 13, 66);
       await put('recent-first', 14, 0, 73.8);

@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
@@ -10,7 +10,7 @@ import type { SavedGeneratedResearchSource } from '../../../diseaseHypotheses/sa
 export async function coldResearchRegistryFixture() {
   const db = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createResearchArtifactStorage(db.database);
     const generation = await storage.currentGeneration();
     const item = {
