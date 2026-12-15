@@ -13,31 +13,12 @@ import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrol
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
-import type { OverviewMetricProjection } from './metricProjection';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  captureOverviewAppState,
+  comparisonMetric as metric,
+} from './testSupport/overviewHeartForegroundFixture';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-function metric(
-  name: 'heartRate' | 'sleep',
-  latest: number,
-): OverviewMetricProjection {
-  return {
-    metric: name,
-    unit: name === 'sleep' ? 'min' : 'count/min',
-    timeZone: 'UTC',
-    source: 'Synthetic',
-    measuredAt: null,
-    days: [],
-    latest: { date: '2035-01-14', value: latest },
-    comparison: {
-      previous: latest - 3,
-      recent: latest,
-      previousCoverage: 1,
-      recentCoverage: 1,
-      previousDates: ['2035-01-07'],
-      recentDates: ['2035-01-14'],
-    },
-  };
-}
+
 test.each(['app-first', 'native-first'] as const)(
   'keeps mounted cards and avoids data reads without a return protection probe (%s)',
   async order => {

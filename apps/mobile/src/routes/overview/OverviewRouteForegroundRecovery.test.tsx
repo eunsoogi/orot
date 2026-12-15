@@ -11,31 +11,12 @@ import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
-import type { OverviewMetricProjection } from './metricProjection';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  captureOverviewAppState,
+  comparisonMetric as metric,
+} from './testSupport/overviewHeartForegroundFixture';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-function metric(
-  name: 'heartRate' | 'sleep',
-  latest: number,
-): OverviewMetricProjection {
-  return {
-    metric: name,
-    unit: name === 'sleep' ? 'min' : 'count/min',
-    timeZone: 'UTC',
-    source: 'Synthetic',
-    measuredAt: null,
-    days: [],
-    latest: { date: '2035-01-14', value: latest },
-    comparison: {
-      previous: latest - 3,
-      recent: latest,
-      previousCoverage: 1,
-      recentCoverage: 1,
-      previousDates: ['2035-01-07'],
-      recentDates: ['2035-01-14'],
-    },
-  };
-}
+
 test.each(['ordinary', 'locked', 'source-changed', 'owner-replaced'] as const)(
   'keeps the mounted Overview on return and processes real changes: %s',
   async outcome => {

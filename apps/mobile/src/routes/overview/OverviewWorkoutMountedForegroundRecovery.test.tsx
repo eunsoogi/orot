@@ -13,32 +13,11 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import OverviewRoute from '../OverviewRoute';
-import type { OverviewMetricProjection } from './metricProjection';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  captureOverviewAppState,
+  comparisonMetric as metric,
+} from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-function metric(
-  name: 'heartRate' | 'sleep',
-  latest: number,
-): OverviewMetricProjection {
-  return {
-    metric: name,
-    unit: name === 'sleep' ? 'min' : 'count/min',
-    timeZone: 'UTC',
-    source: 'Synthetic',
-    measuredAt: null,
-    days: [],
-    latest: { date: '2035-01-14', value: latest },
-    comparison: {
-      previous: latest - 3,
-      recent: latest,
-      previousCoverage: 1,
-      recentCoverage: 1,
-      previousDates: ['2035-01-07'],
-      recentDates: ['2035-01-14'],
-    },
-  };
-}
 
 test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
   'foreground respects settled content, its scroll witness, and source changes: %s',
