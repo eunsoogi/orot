@@ -1,4 +1,4 @@
-import { installNativeModule } from '../../../test-support/installNativeModule';
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   prepareOverviewStepChangeFact,
@@ -12,10 +12,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewStepChange } from './selectedOverviewStepChange';
 
 test('reads only the selected comparison of complete Overview days from the canonical SQLite snapshot', async () => {
-  const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  });
+  const restoreFingerprint = installConsentFingerprint();
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await prepareBorrowedDatabase(database);

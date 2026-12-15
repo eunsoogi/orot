@@ -1,4 +1,4 @@
-import { installNativeModule } from '../../../test-support/installNativeModule';
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -19,10 +19,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { saveOverviewMetricSelection } from './metricSelection';
 
 test('the authoritative steps series agrees with the selected widget without pooling other trackers', async () => {
-  const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  });
+  const restoreFingerprint = installConsentFingerprint();
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await prepareBorrowedDatabase(database);
