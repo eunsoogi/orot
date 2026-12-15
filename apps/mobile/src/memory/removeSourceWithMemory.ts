@@ -136,7 +136,6 @@ export async function removeLocalSourceWithMemory(
     // Keep the recording failure until removeSource returns its committed count.
     // A rejected Memory batch never produces a receipt.
     let sourceFailure: SourceMemoryDeletionResult['sourceFailure'];
-    // Memory invalidation commits before source removal; refresh even if the latter fails.
     const result = await memory
       .removeSource(
         normalizedSourceId,
@@ -165,15 +164,17 @@ export async function removeLocalSourceWithMemory(
         typedReferences,
         ...(timingProbe ? [observeMemoryStage] : []),
       )
-      // Memory views still refresh after a failed source commit; only a
-      // committed delete names removed records (none on failure or rollback).
-      .finally(() =>
-        notifyLocalSourceDeleted('local', undefined, {
-          sourceRecordIds: new Set(
-            committed ? [normalizedSourceId, ...deletionReferences] : [],
-          ),
-        }),
-      );
+      // Memory commits publish on their own channel. Only an actual source commit
+      // can invalidate a mounted archive's source-derived presentation.
+      .finally(() => {
+        if (committed)
+          notifyLocalSourceDeleted('local', undefined, {
+            sourceRecordIds: new Set([
+              normalizedSourceId,
+              ...deletionReferences,
+            ]),
+          });
+      });
     endDerivedCleanup('success');
     if (sourceFailure) {
       if (!result.memoriesDeleted) throw sourceFailure.cause;
