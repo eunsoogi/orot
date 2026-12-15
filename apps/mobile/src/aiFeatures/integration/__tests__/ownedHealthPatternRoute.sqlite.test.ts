@@ -16,9 +16,9 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
-
 for (const failure of [
   'none',
+  'unoffered-data-empty',
   'source-removed',
   'native-generation',
   'database-replaced',
@@ -60,7 +60,6 @@ for (const failure of [
               ingestedAt: at,
             });
         }
-        // Keep normal first-boot schema writes before opening the selected evidence epoch.
         const storage = createConversationArtifactStorage(f.database);
         const sessionId = 'pattern-owned';
         await storage.createSession(
@@ -138,11 +137,14 @@ for (const failure of [
           }),
           consent: { authorize: async () => 'authorized' },
         });
+        const missingSteps = failure === 'unoffered-data-empty';
         const plan = healthPatternPlanFor(
-          'body-mass',
-          'systolic-pressure',
+          missingSteps ? 'steps' : 'body-mass',
+          missingSteps ? 'steps' : 'systolic-pressure',
           'same_civil_day',
-          'lower_vs_upper_observed',
+          missingSteps
+            ? 'weekday_vs_weekend_observed'
+            : 'lower_vs_upper_observed',
         )!;
         const choice = {
           plan,
@@ -166,7 +168,7 @@ for (const failure of [
           isCurrent: () => !controller.signal.aborted,
           retire,
         });
-        if (!owned) throw Error('route could not acquire a protected owner');
+        if (!owned) throw Error('Missing protected Pattern owner');
         expect(evidenceReads).toBe(0);
         expect(generate).not.toHaveBeenCalled();
         const result = await owned.launch(choice, window, {
@@ -174,6 +176,12 @@ for (const failure of [
           signal: controller.signal,
           isCurrent: () => !controller.signal.aborted,
         });
+        if (failure === 'unoffered-data-empty') {
+          expect(result).toEqual({ status: 'non-comparable' });
+          expect(generate).not.toHaveBeenCalled();
+          expect(await storage.listCompletionIdentities()).toEqual([]);
+          return;
+        }
         if (
           failure === 'selection-witness-missing' ||
           failure === 'selection-witness-expired'

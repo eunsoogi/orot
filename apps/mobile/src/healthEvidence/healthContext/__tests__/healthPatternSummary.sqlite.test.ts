@@ -9,6 +9,10 @@ import {
   confirmHealthPatternRecommendationGeneration,
   readCommittedHealthPatternRecommendations,
 } from '../healthPatternSummary';
+import {
+  expectPointWeekparts,
+  nonWeekpartPlans,
+} from '../testSupport/healthPatternSummaryEligibilityAssertions';
 import { createHealthContextReader } from '../reader';
 test('admits cold and warm exact aggregates share eligibility without detailed or unrelated reads', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
@@ -77,7 +81,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
     expect(queries).toHaveLength(0);
     protectedData = true;
     const cold = await read();
-    expect(eligibleHealthPatternPlans(cold)).toHaveLength(4);
+    expectPointWeekparts(cold, 4);
     const novel = healthPatternPlanFor(
       'systolic-pressure',
       'body-mass',
@@ -101,7 +105,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
     queries.length = 0;
     const result = await read();
     expect(
-      eligibleHealthPatternPlans(result)
+      nonWeekpartPlans(result)
         .filter(plan => plan.alignment === 'same_civil_day')
         .map(plan => plan.outcome),
     ).toEqual(['diastolic-pressure', 'systolic-pressure']);
@@ -109,12 +113,11 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
       queries.some(sql => sql.includes('observations AS MATERIALIZED')),
     ).toBe(false);
     expect(queries.filter(sql => sql.includes('sequenced AS'))).toHaveLength(1);
-    expect(
-      await readCommittedHealthPatternRecommendations(reader, {
-        ...input,
-        window: { ...window, toExclusive: '2026-10-07T00:00:00Z' },
-      }),
-    ).toMatchObject({ status: 'ready', availability: [] });
+    const short = await readCommittedHealthPatternRecommendations(reader, {
+      ...input,
+      window: { ...window, toExclusive: '2026-10-07T00:00:00Z' },
+    });
+    expectPointWeekparts(short, 0);
     owner = false;
     expect(await read()).toEqual({ status: 'cancelled' });
     owner = true;
@@ -122,7 +125,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
     expect(await confirmHealthPatternRecommendationGeneration(cold)).toBe(
       false,
     );
-    expect(eligibleHealthPatternPlans(await read())).toHaveLength(4);
+    expect(nonWeekpartPlans(await read())).toHaveLength(4);
     for (let day = 1; day <= 8; day++) {
       const row = make(1, day);
       await records.put('health_observation', {
@@ -131,7 +134,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
       });
     }
     const tied = await read();
-    expect(eligibleHealthPatternPlans(tied)).toHaveLength(4);
+    expectPointWeekparts(tied, 4);
     expect(eligibleHealthPatternPlans(tied, [novel!])).not.toContain(novel);
     const stepAt = (day: number, time: string) =>
       `2026-10-${String(day).padStart(2, '0')}T${time}:00Z`;
@@ -234,9 +237,7 @@ test('admits cold and warm exact aggregates share eligibility without detailed o
       },
     });
     expect(
-      eligibleHealthPatternPlans(await read()).some(
-        plan => plan.outcome === 'steps',
-      ),
+      nonWeekpartPlans(await read()).some(plan => plan.outcome === 'steps'),
     ).toBe(false);
     await records.put(
       'health_observation',

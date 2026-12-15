@@ -61,19 +61,19 @@ export function prefixWitness(
  * 4. a bounded route first measures the room the latest four turns leave and
  *    makes no call below the minimum; the summary asks for at most that room.
  */
-export function planConversationContext(
+export async function planConversationContext(
   read: Loaded,
   fits: ConversationContextPorts['fits'],
   fitsSummary?: ConversationContextPorts['fitsSummary'],
   summaryRoom?: ConversationContextPorts['summaryRoom'],
-): ConversationContextPlan {
+): Promise<ConversationContextPlan> {
   if (read.status !== 'current') {
     const turns = read.turns;
-    if (fits({ turns })) return { kind: 'use', mode: 'full', context: { turns } };
+    if (await fits({ turns })) return { kind: 'use', mode: 'full', context: { turns } };
     if (turns.length <= MIN_VERBATIM_TAIL_TURNS) return { kind: 'fallback', reason: 'too_short' };
-    const length = summaryLength(turns, summaryRoom);
+    const length = await summaryLength(turns, summaryRoom);
     if (length === null) return { kind: 'fallback', reason: 'no_summary_room' };
-    const count = summaryBatch(undefined, turns, length, fitsSummary);
+    const count = await summaryBatch(undefined, turns, length, fitsSummary);
     if (!count) return { kind: 'fallback', reason: 'over_budget' };
     return {
       kind: 'summarize',
@@ -84,13 +84,13 @@ export function planConversationContext(
     };
   }
   const reused = { summary: read.payload, turns: read.tail };
-  if (read.payloadKind === 'local_summary' && fits(reused))
+  if (read.payloadKind === 'local_summary' && (await fits(reused)))
     return { kind: 'use', mode: 'checkpoint', context: reused };
   if (read.payloadKind !== 'local_summary' || read.tail.length <= MIN_VERBATIM_TAIL_TURNS)
     return { kind: 'fallback', reason: 'too_short' };
-  const length = summaryLength(read.tail, summaryRoom);
+  const length = await summaryLength(read.tail, summaryRoom);
   if (length === null) return { kind: 'fallback', reason: 'no_summary_room' };
-  const added = summaryBatch(read.payload, read.tail, length, fitsSummary);
+  const added = await summaryBatch(read.payload, read.tail, length, fitsSummary);
   if (!added) return { kind: 'fallback', reason: 'over_budget' };
   const covered = [...read.prefix.entries, ...prefixWitness(read.tail, added).entries];
   return {
@@ -104,12 +104,12 @@ export function planConversationContext(
 
 /** The summary length target for a bounded route: `{}` when the route has no
  * room port, `null` when the latest four turns leave less than the minimum. */
-function summaryLength(
+async function summaryLength(
   turns: readonly ConversationContextTurn[],
   summaryRoom?: ConversationContextPorts['summaryRoom'],
-): { summaryTokens?: number } | null {
+): Promise<{ summaryTokens?: number } | null> {
   if (!summaryRoom) return {};
-  const { room, summaryTokens } = summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
+  const { room, summaryTokens } = await summaryRoom(turns.slice(-MIN_VERBATIM_TAIL_TURNS));
   return room >= MIN_CONVERSATION_SUMMARY_ROOM_TOKENS && summaryTokens > 0
     ? { summaryTokens }
     : null;
@@ -118,7 +118,7 @@ function summaryLength(
 /** The oldest turns before the latest four that one summary request may
  * cover: all of them, or with a request bound the longest fitting run. A turn
  * is never cut to fit; when not even the next one fits, the count is zero. */
-function summaryBatch(
+async function summaryBatch(
   previousSummary: string | undefined,
   turns: readonly ConversationContextTurn[],
   length: { summaryTokens?: number },
@@ -132,7 +132,7 @@ function summaryBatch(
     ...length,
   });
   let count = 0;
-  while (count < most && fitsSummary(input(count + 1))) count++;
+  while (count < most && (await fitsSummary(input(count + 1)))) count++;
   return count;
 }
 
@@ -146,10 +146,10 @@ export function knownTurnCount(read: Loaded) {
  * the latest four turns (the existing behavior). Older turns are reported as
  * omitted instead of silently dropped.
  */
-export function verbatimTailFallback(read: Loaded, fits: ConversationContextPorts['fits']) {
+export async function verbatimTailFallback(read: Loaded, fits: ConversationContextPorts['fits']) {
   const turns = read.status === 'current' ? read.tail : read.turns;
   let start = Math.max(0, turns.length - MIN_VERBATIM_TAIL_TURNS);
-  while (start > 0 && fits({ turns: turns.slice(start - 1) })) start--;
+  while (start > 0 && (await fits({ turns: turns.slice(start - 1) }))) start--;
   const kept = turns.slice(start);
   return {
     context: { turns: kept },

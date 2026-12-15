@@ -9,8 +9,7 @@ import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../agent/evidenceWorkflowBudget';
 import { latestRecapTranscript } from './recapTranscriptSnapshot';
-import { appleRecapProvider } from '../providers/apple';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { transcriptRecapPort } from '../providers/transcriptRecap';
 
 export type RecapCompletionOutcome =
   RecapExtractionOutcome | { status: 'not_linked' | 'selection_required' };
@@ -102,49 +101,47 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
         outcome = { status: 'selection_required' };
       else if (selected.value.status !== 'ready')
         outcome = { status: 'unavailable', errorCode: 'provider_unavailable' };
-      else
-        outcome = await extractTranscriptRecap({
-          ...(selected.value.provider.id === APPLE_PROVIDER_ID
-            ? { evidenceMode: 'references' as const }
-            : {}),
-          input: parsed.data,
-          provider:
-            selected.value.provider.id === APPLE_PROVIDER_ID
-              ? appleRecapProvider()
-              : selected.value.provider,
-          consent: ports.consent,
-          signal,
-          execution: {
-            operationRunId: `recap:${sourceId}`,
-            providerId: selected.value.provider.id,
-            modelId: selected.value.modelId,
-            recipient: selected.value.recipient,
-            remoteProcessing: selected.value.remoteProcessing,
-            allowedScope: {
-              sourceKinds: ['personal_record'],
-              sourceIds: [sourceId],
-            },
-            // Chunking controls each extraction request, not the total transcript admitted.
-            budget: EVIDENCE_WORKFLOW_BUDGET,
-            consentScope: {
-              purpose: 'visit_recap',
-              dataCategories: [
-                'selected_recording_transcript',
-                'prepared_visit_questions',
-              ],
-              policyVersion: 'transcript-recap-v1',
-            },
-          },
-          isCurrent: async snapshot => {
-            const current = RecapInputSchema.safeParse(
-              await ports.loadCurrent(sourceId),
-            );
-            return (
-              current.success &&
-              JSON.stringify(snapshot) === JSON.stringify(current.data)
-            );
-          },
-        });
+      else {
+        const port = transcriptRecapPort(selected.value);
+        outcome = port.errorCode
+          ? { status: 'unavailable', errorCode: port.errorCode }
+          : await extractTranscriptRecap({
+              ...port,
+              input: parsed.data,
+              consent: ports.consent,
+              signal,
+              execution: {
+                operationRunId: `recap:${sourceId}`,
+                providerId: selected.value.provider.id,
+                modelId: selected.value.modelId,
+                recipient: selected.value.recipient,
+                remoteProcessing: selected.value.remoteProcessing,
+                allowedScope: {
+                  sourceKinds: ['personal_record'],
+                  sourceIds: [sourceId],
+                },
+                // Chunking controls each extraction request, not the total transcript admitted.
+                budget: EVIDENCE_WORKFLOW_BUDGET,
+                consentScope: {
+                  purpose: 'visit_recap',
+                  dataCategories: [
+                    'selected_recording_transcript',
+                    'prepared_visit_questions',
+                  ],
+                  policyVersion: 'transcript-recap-v1',
+                },
+              },
+              isCurrent: async snapshot => {
+                const current = RecapInputSchema.safeParse(
+                  await ports.loadCurrent(sourceId),
+                );
+                return (
+                  current.success &&
+                  JSON.stringify(snapshot) === JSON.stringify(current.data)
+                );
+              },
+            });
+      }
     }
     await ports.onOutcome(outcome, signal);
     return outcome;

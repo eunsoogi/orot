@@ -47,6 +47,8 @@ export function createSymptomSummaryPersistence(input: {
       saved,
       input.registry,
       await input.data(),
+      false,
+      'saved-source',
     );
     // Deletion or revision changes may commit while source links are rebuilt.
     const latest = await storage.readWithStatus(id);

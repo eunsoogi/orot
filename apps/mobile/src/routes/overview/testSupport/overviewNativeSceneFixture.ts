@@ -3,7 +3,11 @@ import { DeviceEventEmitter, NativeModules } from 'react-native';
 type Readiness = 'ready' | 'pending' | 'denied';
 
 /** Exercise the same native module and event names as installed consumer code. */
-export function installOverviewNativeSceneFixture() {
+export function installOverviewNativeSceneFixture({
+  encounterProtectedDataGeneration,
+}: {
+  encounterProtectedDataGeneration?: () => Promise<unknown>;
+} = {}) {
   const old = NativeModules.ConversationExecutionModule;
   let status: Readiness = 'ready';
   const window = '00000000-0000-4000-8000-000000000222';
@@ -13,6 +17,9 @@ export function installOverviewNativeSceneFixture() {
     DeviceEventEmitter.emit('ConversationExecutionChanged', event);
   NativeModules.ConversationExecutionModule = {
     ...old,
+    ...(encounterProtectedDataGeneration && {
+      encounterProtectedDataGeneration,
+    }),
     overviewSceneReadiness: async () => status,
     overviewChartForegroundStamp: async () =>
       status === 'ready'

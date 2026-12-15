@@ -132,7 +132,7 @@ export async function journaledModelCall<TResult>(
       options.execution,
       consent,
       approvalSignal,
-      options.provider.capabilities.contextWindowTokens,
+      options.provider,
     );
     approval?.finishApproval();
     notify(false);

@@ -1,3 +1,4 @@
+import { ConversationHistoryStatus } from '../../ragConversation/ConversationHistoryStatus';
 import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { useContext } from 'react';
@@ -58,6 +59,7 @@ export function OverviewPossibilityArtifact({
     readonly recoverCreate?: () => void;
     /** Read the saved report again after a failed read. */
     readonly reload?: () => void;
+    readonly retryRollback?: () => void;
   };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
@@ -163,23 +165,32 @@ export function OverviewPossibilityArtifact({
           }
         />
       )}
-      {!displayOnly && (
-        <OverviewArtifactCreateAction
-          testID="overview-create-possibility"
-          blockedTestID="overview-possibility-create-blocked"
-          recoverTestID="overview-possibility-create-recover"
-          title={t(overviewArtifactCopy.possibilities.create)}
-          disabled={!artifact.canCreate}
-          busy={artifact.actionBusy}
-          blocked={
-            blocked
-              ? { reason: blocked, recover: artifact.recoverCreate }
-              : undefined
-          }
-          reasonShownAbove={conversationError}
-          onPress={artifact.create}
-        />
-      )}
+      {!displayOnly &&
+        (artifact.retryRollback ? (
+          <ConversationHistoryStatus
+            error={t('ragConversation.conversation.answerSaveFailed')}
+            unsavedCount={1}
+            retryingSave={false}
+            restoreFailed={false}
+            onRetrySave={artifact.retryRollback}
+          />
+        ) : (
+          <OverviewArtifactCreateAction
+            testID="overview-create-possibility"
+            blockedTestID="overview-possibility-create-blocked"
+            recoverTestID="overview-possibility-create-recover"
+            title={t(overviewArtifactCopy.possibilities.create)}
+            disabled={!artifact.canCreate}
+            busy={artifact.actionBusy}
+            blocked={
+              blocked
+                ? { reason: blocked, recover: artifact.recoverCreate }
+                : undefined
+            }
+            reasonShownAbove={conversationError}
+            onPress={artifact.create}
+          />
+        ))}
     </OverviewReportArtifactFrame>
   );
 }

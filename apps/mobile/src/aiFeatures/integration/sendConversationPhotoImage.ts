@@ -1,5 +1,7 @@
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
-import { directPhotoPort } from '../../providers/directPhotoPort';
+import { runImageAnalysisWorkflow } from '@orot/agent-runtime';
+import { captureDirectPhotoGroup } from '@orot/model-runtime';
+import { conversationPhotoDelivery } from './conversationModelPhotoInput';
+import { sendPhotosThroughModel } from './photoModelSend';
 import type { SelectedAiResolution } from './provider';
 
 type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -12,12 +14,11 @@ export type ConversationPhotoImageDecision = Readonly<{
 }>;
 type Outcome =
   | { status: 'answer'; text: string }
-  | {
-      status:
-        'unsupported' | 'invalid' | 'refused' | 'cancelled' | 'unavailable';
-    };
+  | { status: 'refused'; reason?: 'provider' }
+  | { status: 'unsupported' | 'invalid' | 'cancelled' | 'unavailable' };
 
-/** One caller-owned prepared image and one explicit approval. No OCR fallback, retention, tools or history. */
+/** Snapshot the ordered photo group and its owner before review. The graph is transient;
+ * the composer alone decides whether to retain a completed, still-current reply. */
 export function createConversationPhotoImageSend(input: {
   readonly selected: PhotoSelection;
   readonly jpegBase64?: string;
@@ -48,18 +49,8 @@ export function createConversationPhotoImageSend(input: {
       ? undefined
       : captureDirectPhotoGroup(input.jpegBase64s ?? [input.jpegBase64]);
   const prompt = input.prompt.trim();
-  const { provider, modelId, recipient } = selected;
-  const sender = directPhotoPort(provider);
-  const eligible =
-    sender?.model === modelId &&
-    selected.remoteProcessing &&
-    selected.selection.providerId === provider.id &&
-    selected.selection.modelId === modelId &&
-    selected.option.provider === provider &&
-    selected.option.modelId === modelId &&
-    selected.option.privacyBoundary === 'selected-context-remote' &&
-    recipient === sender?.recipient &&
-    Boolean(selected.option.displayName.trim());
+  const { provider, recipient } = selected;
+  const route = conversationPhotoDelivery(selected);
   const decision = Object.freeze({
     providerName: provider.displayName,
     modelName: selected.option.displayName,
@@ -72,14 +63,19 @@ export function createConversationPhotoImageSend(input: {
   return async () => {
     if (consumed) return { status: 'cancelled' };
     consumed = true;
-    const jpegBase64 = photo;
+    const group = photo;
     photo = undefined;
     const controller = new AbortController();
     const signal = controller.signal;
     const stop = () => controller.abort();
     const current = () => {
       try {
-        return !signal.aborted && !ownerSignal.aborted && isCurrent();
+        return (
+          !signal.aborted &&
+          !ownerSignal.aborted &&
+          isCurrent() &&
+          (route.status !== 'supported' || route.current())
+        );
       } catch {
         return false;
       }
@@ -88,38 +84,50 @@ export function createConversationPhotoImageSend(input: {
     ownerSignal.addEventListener('abort', stop, { once: true });
     try {
       if (!current()) return { status: 'cancelled' };
-      if (!eligible || !sender) return { status: 'unsupported' };
+      if (route.status !== 'supported') return route;
       unsubscribe = subscribeInvalidation(stop);
       if (!current()) return { status: 'cancelled' };
-      if (!jpegBase64 || prompt.length > 4000) return { status: 'invalid' };
-      let cancel!: () => void;
-      const cancelled = new Promise<false>(resolve => {
-        cancel = () => resolve(false);
-        signal.addEventListener('abort', cancel, { once: true });
-        if (signal.aborted) cancel();
+      const result = await runImageAnalysisWorkflow<Outcome>({
+        prepare: async () => (group && prompt.length <= 4000 ? group : null),
+        unprepared: { status: 'invalid' },
+        async admit() {
+          if (!current()) return { status: 'cancelled' };
+          let cancel!: () => void;
+          const cancelled = new Promise<false>(resolve => {
+            cancel = () => resolve(false);
+            signal.addEventListener('abort', cancel, { once: true });
+            if (signal.aborted) cancel();
+          });
+          try {
+            const approved = await Promise.race([
+              cancelled,
+              Promise.resolve().then(
+                () => current() && confirm(decision, signal),
+              ),
+            ]);
+            if (!current()) return { status: 'cancelled' };
+            return approved ? null : { status: 'refused' };
+          } finally {
+            signal.removeEventListener('abort', cancel);
+          }
+        },
+        async analyze(jpegBase64s) {
+          // Only the adapter knows the synchronous point after credential lookup
+          // at which the scene owner can safely hand off the outgoing row.
+          const reply = await sendPhotosThroughModel(
+            route.port,
+            { prompt, jpegBase64s, signal, isCurrent: current },
+            beforeNativeStart,
+          );
+          if (reply.status === 'text')
+            return { status: 'answer', text: reply.text };
+          if (reply.status === 'cancelled') return reply;
+          return reply.reason === 'refused'
+            ? { status: 'refused', reason: 'provider' }
+            : { status: 'unavailable' };
+        },
       });
-      let approved: boolean;
-      try {
-        approved = await Promise.race([
-          cancelled,
-          Promise.resolve().then(() => current() && confirm(decision, signal)),
-        ]);
-      } finally {
-        signal.removeEventListener('abort', cancel);
-      }
-      if (!current()) return { status: 'cancelled' };
-      if (!approved) return { status: 'refused' };
-      const text = await sender.send({
-        text: prompt,
-        ...(jpegBase64.length === 1
-          ? { jpegBase64: jpegBase64[0]! }
-          : { jpegBase64s: jpegBase64 }),
-        signal,
-        isCurrent: current,
-        beforeNativeStart,
-      });
-      if (!current()) return { status: 'cancelled' };
-      return text ? { status: 'answer', text } : { status: 'unavailable' };
+      return current() ? result : { status: 'cancelled' };
     } catch {
       return { status: current() ? 'unavailable' : 'cancelled' };
     } finally {

@@ -1,21 +1,17 @@
-import { isBoundedInlineJPEG } from '@orot/provider-openai';
+import {
+  boundImageInputPort,
+  isBoundedInlineJPEG,
+  providerProcessingLocation,
+} from '@orot/model-runtime';
 import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
-import { apiPhotoPort } from '../../providers/apiKey/apiKeyMedia';
-import { directPhotoPort } from '../../providers/directPhotoPort';
+import { usesPhotoCredentialEpoch } from '../../providers/photoCredentials';
 import { imageInputPort } from '../../providers/imageInputPort';
 import { sendPhotosThroughModel } from './photoModelSend';
 import type { SelectedAiResolution } from './provider';
 
 /**
- * The one provider-neutral question features ask before sending a photo: "can the
- * selected conversation model receive photos?" Feature code (such as the meal menu
- * lookup) never branches on a provider name. Both supported ChatGPT plan models and
- * registered API-key photo ports join through `directPhotoPort`; provider-specific
- * checks stay inside this module so feature code stays uniform. Feature flows that
- * may also use Apple Intelligence routes resolve through `resolveFeaturePhotoInput`.
- *
- * Holding a `supported` value is not consent. Callers keep their own disclosed
- * consent scope and call `send` only after it is granted.
+ * Account image transport and purpose-specific consent are independent. The
+ * selected model must own the port. Only the calling feature can authorize bytes.
  */
 export type ConversationPhotoFailure =
   'offline' | 'auth' | 'quota' | 'refused' | 'unavailable';
@@ -28,7 +24,7 @@ export type ConversationPhotoReply =
 export interface ConversationPhotoSendInput {
   /** One to three bounded inline JPEGs, already normalized and free of metadata. */
   readonly jpegBase64s: readonly string[];
-  /** A fixed instruction; never personal records or earlier conversation. */
+  /** An explicit caption or instruction, without records or earlier conversation. */
   readonly prompt: string;
   readonly signal: AbortSignal;
   /** Selection, account and owner fence, sampled up to the native start. */
@@ -59,31 +55,78 @@ export function isSendablePhotoJPEG(value: string): boolean {
 
 export { conversationPhotoFailure } from './photoModelSend';
 
+type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
+
+/** All account photo paths use the exact selection. A platform image port
+ * cannot stand in for a reviewed account, even if the model names coincide. */
+function matchesAccountSelection(selected: PhotoSelection) {
+  const { provider, modelId, option, selection } = selected;
+  return (
+    selected.remoteProcessing &&
+    option.privacyBoundary === 'selected-context-remote' &&
+    providerProcessingLocation(provider.capabilities) === 'remote' &&
+    selection.providerId === provider.id &&
+    selection.modelId === modelId &&
+    option.provider === provider &&
+    option.modelId === modelId &&
+    Boolean(option.displayName.trim())
+  );
+}
+
+function selectedAccountPhoto(selected: PhotoSelection) {
+  if (!matchesAccountSelection(selected)) return;
+  const { provider, modelId } = selected;
+  const route = imageInputPort(provider, selected.recipient);
+  if (
+    route?.recipient &&
+    route.port.destination === 'remote' &&
+    route.port.model === modelId
+  )
+    return route;
+}
+
+/** The direct composer additionally binds the named recipient before review.
+ * Its caller verifies the live Settings grant and the attachment owner. */
+export function conversationPhotoDelivery(selected: PhotoSelection) {
+  if (selected.option.availability.status !== 'available')
+    return { status: 'unavailable' as const };
+  const route = selectedAccountPhoto(selected);
+  if (!route || route.recipient !== selected.recipient)
+    return { status: 'unsupported' as const };
+  const { provider, recipient } = selected;
+  const { port } = route;
+  return {
+    status: 'supported' as const,
+    port,
+    current: () =>
+      selected.provider === provider &&
+      selected.recipient === recipient &&
+      selected.modelId === port.model &&
+      selected.option.availability.status === 'available' &&
+      matchesAccountSelection(selected) &&
+      boundImageInputPort(provider) === port,
+  };
+}
+
 export function conversationModelPhotoInput(
   selected: SelectedAiResolution,
 ): ConversationPhotoInput {
   if (selected.status === 'selection-required') return { status: 'unselected' };
   if (selected.status !== 'ready') return { status: 'unavailable' };
   const { provider, modelId, option } = selected;
-  const sender = directPhotoPort(provider);
+  const route = selectedAccountPhoto(selected);
   if (
-    !selected.remoteProcessing ||
-    selected.selection.providerId !== provider.id ||
-    selected.selection.modelId !== modelId ||
-    option.provider !== provider ||
-    option.modelId !== modelId ||
+    !route ||
     !canDiscloseDirectPhoto({
       provider,
       modelId,
       privacyBoundary: option.privacyBoundary,
-    }) ||
-    sender?.model !== modelId ||
-    (apiPhotoPort(provider) !== undefined &&
-      selected.recipient !== sender?.recipient) ||
-    !option.displayName.trim()
+    })
   )
     return { status: 'unsupported' };
-  const port = imageInputPort(provider)!;
+  if (option.availability.status !== 'available')
+    return { status: 'unavailable' };
+  const { port } = route;
   return Object.freeze({
     status: 'supported' as const,
     providerId: provider.id,
@@ -102,53 +145,15 @@ export function conversationModelPhotoInput(
 export async function photoConsentCredentialEpoch(
   providerId: string,
 ): Promise<string | null | undefined> {
-  const { apiKeyProviderDescriptor } =
-    require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry');
-  if (!apiKeyProviderDescriptor(providerId)) return undefined;
+  if (!usesPhotoCredentialEpoch(providerId)) return undefined;
   const { settingsConsentCredential } =
     require('../../agent/execution/settingsConsentCredential') as typeof import('../../agent/execution/settingsConsentCredential');
   const credential = await settingsConsentCredential(providerId);
   return credential?.epoch ?? null;
 }
 
-/** Captures every remote photo-capable credential mutation witness so a key or
- * account change aborts in-flight meal photo recognition without naming vendors. */
-export function capturePhotoModelCredentialFence(): () => boolean {
-  const { chatGPTCredentialMutation } =
-    require('../../providers/chatGPTConsentIdentity') as typeof import('../../providers/chatGPTConsentIdentity');
-  const { apiKeyProviderRegistry } = (() => ({
-    apiKeyProviderRegistry:
-      require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry'),
-  }))();
-  const { apiKeyCredentialMutation } =
-    require('../../providers/apiKey/apiKeyCredentialMutation') as typeof import('../../providers/apiKey/apiKeyCredentialMutation');
-  const witnesses = [
-    chatGPTCredentialMutation.capture(),
-    ...apiKeyProviderRegistry.apiKeyProviders.map(
-      descriptor => apiKeyCredentialMutation(descriptor.id)?.capture() ?? null,
-    ),
-  ];
-  return () => witnesses.every(witness => witness?.() === true);
-}
-
-/** Notifies callers whenever any remote photo-capable account or key changes. */
-export function subscribePhotoModelCredentials(
-  listener: () => void,
-): () => void {
-  const { chatGPTCredentialMutation } =
-    require('../../providers/chatGPTConsentIdentity') as typeof import('../../providers/chatGPTConsentIdentity');
-  const { apiKeyProviders } =
-    require('../../providers/apiKey/apiKeyProviderRegistry') as typeof import('../../providers/apiKey/apiKeyProviderRegistry');
-  const { apiKeyCredentialMutation } =
-    require('../../providers/apiKey/apiKeyCredentialMutation') as typeof import('../../providers/apiKey/apiKeyCredentialMutation');
-  const stops = [
-    chatGPTCredentialMutation.subscribe(listener, listener),
-    ...apiKeyProviders.flatMap(descriptor => {
-      const mutation = apiKeyCredentialMutation(descriptor.id);
-      return mutation ? [mutation.subscribe(listener)] : [];
-    }),
-  ];
-  return () => {
-    for (const stop of stops) stop();
-  };
-}
+// Maintain the public feature entry point while the adapters own account changes.
+export {
+  capturePhotoModelCredentialFence,
+  subscribePhotoModelCredentials,
+} from '../../providers/photoCredentials';

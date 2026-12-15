@@ -23,6 +23,7 @@ import {
   reportObservation,
   reportProvider,
   reportRequest,
+  selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
@@ -144,10 +145,7 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
       database,
       now: () => '2034-12-31T12:00:00Z',
       createRunId: () => 'historical-run',
-      resolveSelected: async () => ({
-        ...publicEvidenceFixture().selected,
-        provider: historyModel,
-      }),
+      resolveSelected: async () => selectedReportProvider(historyModel, true),
       consent: { authorize: async () => 'authorized' },
     });
     const historicalResult = await historyService(reportRequest());
@@ -158,7 +156,6 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     ]);
 
     const openNativeDailyDocumentOwner = jest.fn();
-    const { selected } = publicEvidenceFixture();
     const remoteModel = reportProvider('{"indexes":[0]}');
     const remoteGenerate = jest.spyOn(remoteModel, 'generate');
     const runWith = (
@@ -173,7 +170,7 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
         createRunId: () => runId,
         resolveSelected: async () =>
           available
-            ? { ...selected, provider: remoteModel }
+            ? selectedReportProvider(remoteModel, true)
             : { status: 'unavailable' as const },
         consent: { authorize },
       })(reportRequest());

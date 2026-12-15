@@ -99,7 +99,8 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     );
     expect(
       eligibleHealthPatternPlans(summary).some(
-        plan => plan.alignment === 'same_civil_day',
+        plan =>
+          plan.alignment === 'same_civil_day' && plan.exposure !== plan.outcome,
       ),
     ).toBe(false);
     const reader = createSelectedPatternQuantityReader(f.database, {
@@ -167,7 +168,16 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
       false,
     );
-    expect(eligibleHealthPatternPlans(await getSummary())).toEqual([]);
+    // Day-group comparisons do not require consecutive dates or mass/pressure pairs.
+    expect(
+      eligibleHealthPatternPlans(await getSummary())
+        .map(plan => plan.id)
+        .sort(),
+    ).toEqual([
+      'same_civil_day:body-mass:body-mass:weekday_vs_weekend_observed',
+      'same_civil_day:diastolic-pressure:diastolic-pressure:weekday_vs_weekend_observed',
+      'same_civil_day:systolic-pressure:systolic-pressure:weekday_vs_weekend_observed',
+    ]);
     await expect(reader(plans[0]!, scope, request)).resolves.toEqual({
       status: 'non-comparable',
     });

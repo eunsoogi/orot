@@ -2,6 +2,7 @@ import {
   providerSuccess,
   type LanguageModelRequest,
   type LanguageModelResponse,
+  type NativeContextTokenCounter,
 } from '@orot/model-runtime';
 import type { ConversationSummaryInput } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -31,10 +32,12 @@ type Seen = {
 };
 
 /** Stub Apple model. `reply` picks the summary text for each request, for
- * example the longest summary the request asked for. */
+ * example the longest summary the request asked for. With `counter`, the
+ * option declares native admission and the provider counts with it. */
 export function onDeviceModel(
   window = WINDOW,
   reply: (request: LanguageModelRequest) => string = () => summaryText,
+  counter?: NativeContextTokenCounter,
 ) {
   const requests: LanguageModelRequest[] = [];
   let onCall: (() => void) | undefined;
@@ -47,11 +50,12 @@ export function onDeviceModel(
       finishReason: 'complete',
     });
   });
-  const base = createAppleSelectionOption('available', window);
+  const base = createAppleSelectionOption('available', window, !!counter);
   const option = {
     ...base,
     provider: {
       ...base.provider,
+      ...(counter ? { contextTokenCounter: counter } : {}),
       generate,
       stream: undefined,
     },

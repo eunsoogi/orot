@@ -1,3 +1,4 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
@@ -179,7 +180,7 @@ test.each([
       ]);
       await expect(
         data.restoreOverviewStepChangeSource?.(
-          captured.reference.locator,
+          comparisonReceipt(captured.reference.locator),
           signal,
         ),
       ).resolves.toBeUndefined();

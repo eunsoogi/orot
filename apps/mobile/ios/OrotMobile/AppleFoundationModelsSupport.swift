@@ -151,3 +151,23 @@ func appleFoundationModelsFailureCategory(_ error: Error) -> String {
 func rejectApplePromise(_ reject: RCTPromiseRejectBlock, _ error: NSError) {
     reject(error.userInfo["code"] as? String ?? "APPLE_MODEL_ERROR", error.localizedDescription, error)
 }
+
+public extension AppleFoundationModelsModule {
+    /// Native counts for on-device packing. Any failure leaves JS on its estimate;
+    /// the send-time check still certifies the request that is actually sent.
+    @objc(countTokens:resolver:rejecter:)
+    func countTokens(_ pieces: [Any], resolver resolve: @escaping RCTPromiseResolveBlock,
+                     rejecter reject: @escaping RCTPromiseRejectBlock)
+    {
+        #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
+            if #available(iOS 26.4, *), let values = pieces as? [[String: Any]] {
+                Task {
+                    do { try await resolve(AppleNativeTokenCount.count(values)) }
+                    catch { rejectApplePromise(reject, appleFoundationModelsNativeFailure(error)) }
+                }
+                return
+            }
+        #endif
+        rejectApplePromise(reject, appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "Native token counting is unavailable.", "unsupportedOS"))
+    }
+}

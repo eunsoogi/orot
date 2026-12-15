@@ -37,7 +37,10 @@ type ReferenceValidator = (
   signal: AbortSignal,
   context: EvidenceValidationContext,
 ) => Promise<boolean>;
-type SourceReader = (signal: AbortSignal) => Promise<EvidenceSourceReadResult>;
+type SourceReader = (
+  signal: AbortSignal,
+  mode?: 'saved-source',
+) => Promise<EvidenceSourceReadResult>;
 export interface RegistryEntry {
   readonly alias: EvidenceReference;
   readonly original: EvidenceReference;
@@ -174,17 +177,18 @@ export class LocalEvidenceReferenceRegistry {
   ) {
     return resolveConversationToolSource(this, reference, signal, scope);
   }
-  /** Reads a clicked citation only while its saved row and derived chunk still match. */
+  /** Only a display caller can opt into a saved source. Normal reads, captures
+   * and revalidation of model evidence keep the live proof. */
   async readSource(
     reference: EvidenceReference,
     signal: AbortSignal,
-    periodReads?: CapturePeriodReads,
+    scope?: CapturePeriodReads | 'saved-source',
   ): Promise<EvidenceSourceReadResult> {
     return readRegistrySource(
       this,
       this.entries.get(stableReference(reference)),
       signal,
-      periodReads,
+      scope,
     );
   }
   async revalidateEvidence(

@@ -1,3 +1,4 @@
+import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import type { AppleNativeSchema } from './schema-types';
 
@@ -100,9 +101,7 @@ export function integerSchema(
   return { kind: 'integer', minimum };
 }
 
-/** One audited lexical guide, not a bridge for arbitrary regular expressions. */
-export const visitInstantPattern =
-  '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$';
+export { visitInstantPattern };
 
 export type VisitGuidePath = readonly (string | number)[];
 

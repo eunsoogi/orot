@@ -1,3 +1,4 @@
+import { isRecapTransformation } from './recapRequest';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import { NativeEventEmitter } from 'react-native';
 import type { LanguageModelResponse } from '@orot/model-runtime';
@@ -19,8 +20,6 @@ import {
   serializeAppleRecapRequest,
 } from './serializeRequest';
 
-const EVENT_NAME = 'AppleFoundationModelsEvent';
-
 interface NativeAppleModule {
   addListener(eventName: string): void;
   removeListeners(count: number): void;
@@ -41,9 +40,10 @@ interface NativeAppleModule {
   cancel(requestId: string): void;
   getImageInputSupport?(route: AppleImageRoute): Promise<string>;
   analyzeImages?(request: AppleImageRequest, id: string): Promise<unknown>;
+  countTokens?(pieces: readonly object[]): Promise<readonly number[]>;
 }
-/** Photo-only calls for `imageInput.ts`, which owns admission and fences. */
-export const appleImageNative = () => nativeModule;
+/** Photo and token-count calls; each calling file owns its own admission. */
+export const appleFoundationModelsNative = () => nativeModule;
 
 interface NativeAppleEvent {
   readonly requestId: string;
@@ -69,6 +69,8 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       return nativeModule.getAvailability();
     },
     async generate(request, requestId, analysisContextWindow) {
+      if (isRecapTransformation(request))
+        return appleRecapNativeBridge.generate(request, requestId);
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
       if (daily === null) throw bridgeUnavailable();
@@ -180,7 +182,7 @@ async function* createNativeStream(
   let wake: (() => void) | undefined;
   let terminal = false;
   const subscription = emitter.addListener(
-    EVENT_NAME,
+    'AppleFoundationModelsEvent',
     (...args: readonly Object[]) => {
       const event = args[0] as unknown as NativeAppleEvent | undefined;
       if (!event || event.requestId !== requestId || !isPacket(event.packet))
@@ -241,9 +243,8 @@ function isPacket(value: unknown): value is AppleNativeStreamPacket {
 }
 
 function bridgeUnavailable(): Error {
-  const error = new Error(
-    'Apple Foundation Models native bridge is not registered.',
+  return Object.assign(
+    new Error('Apple Foundation Models native bridge is not registered.'),
+    { code: 'NATIVE_MODULE_UNAVAILABLE' },
   );
-  Object.assign(error, { code: 'NATIVE_MODULE_UNAVAILABLE' });
-  return error;
 }

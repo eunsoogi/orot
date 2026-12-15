@@ -36,15 +36,15 @@ export async function prepareConversationContext(
     result: Annotation<ConversationContextResult | null>(),
   });
   const cancelled: ConversationContextResult = { status: 'unavailable', reason: 'cancelled' };
-  const fallback = (
+  const fallback = async (
     read: Loaded,
     reason: ConversationContextFallbackReason,
     summaryRequests: 0 | 1,
-  ): ConversationContextResult => ({
+  ): Promise<ConversationContextResult> => ({
     status: 'fallback',
     reason,
     summaryRequests,
-    ...verbatimTailFallback(read, ports.fits),
+    ...(await verbatimTailFallback(read, ports.fits)),
   });
   const unavailable = (read: ConversationCheckpointRead) =>
     signal.aborted || read.status === 'cancelled'
@@ -68,7 +68,7 @@ export async function prepareConversationContext(
     reason: ConversationContextFallbackReason,
   ): Promise<ConversationContextResult> => {
     const fresh = await usable(await ports.read(signal));
-    return unavailable(fresh) ?? fallback(fresh as Loaded, reason, 1);
+    return unavailable(fresh) ?? (await fallback(fresh as Loaded, reason, 1));
   };
   const graph = new StateGraph(State)
     .addNode('read_session', async () => {
@@ -80,7 +80,7 @@ export async function prepareConversationContext(
       return { read };
     })
     .addNode('plan_context', async (state) => {
-      const plan = planConversationContext(
+      const plan = await planConversationContext(
         state.read!,
         ports.fits,
         ports.fitsSummary,
@@ -96,7 +96,8 @@ export async function prepareConversationContext(
             summaryRequests: 0,
           } as const,
         };
-      if (plan.kind === 'fallback') return { plan, result: fallback(state.read!, plan.reason, 0) };
+      if (plan.kind === 'fallback')
+        return { plan, result: await fallback(state.read!, plan.reason, 0) };
       return { plan };
     })
     .addNode('summarize_prefix', async (state) => {
@@ -109,7 +110,7 @@ export async function prepareConversationContext(
       // still travel with the latest four turns once complete: a longer one
       // would block every later step and is discarded like any unusable reply.
       const carried = plan.partial ? plan.tail.slice(-MIN_VERBATIM_TAIL_TURNS) : plan.tail;
-      if (!ports.fits({ summary: outcome.text, turns: carried }))
+      if (!(await ports.fits({ summary: outcome.text, turns: carried })))
         return { result: await settle('over_budget') };
       return { summary: outcome.text };
     })
@@ -137,13 +138,15 @@ export async function prepareConversationContext(
         fresh.tail.length < MIN_VERBATIM_TAIL_TURNS
       ) {
         const latest = await usable(fresh);
-        return { result: unavailable(latest) ?? fallback(latest as Loaded, 'prefix_changed', 1) };
+        return {
+          result: unavailable(latest) ?? (await fallback(latest as Loaded, 'prefix_changed', 1)),
+        };
       }
       const context = { summary: state.summary!, turns: fresh.tail };
       // A bounded step is saved for the next request. Its uncovered turns are
       // not yet represented, so this request reports them as omitted.
-      if (!ports.fits(context))
-        return { result: fallback(fresh, plan.partial ? 'catching_up' : 'over_budget', 1) };
+      if (!(await ports.fits(context)))
+        return { result: await fallback(fresh, plan.partial ? 'catching_up' : 'over_budget', 1) };
       return {
         result: { status: 'ready', mode: 'compacted', context, summaryRequests: 1 } as const,
       };

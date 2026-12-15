@@ -3,8 +3,9 @@ import type {
   LanguageModelRequest,
   TelemetrySink,
 } from '@orot/model-runtime';
-import { fitsAnalysisContext } from '../multiAgent/analysisContextBudget';
+import { ANALYSIS_CONTEXT_TOKENS, fitsAnalysisContext } from '../multiAgent/analysisContextBudget';
 import { callModel } from '../multiAgent/modelCall';
+import { fitsNativeContext, nativeTokenMeter } from '../multiAgent/nativeContextTokens';
 import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from '../multiAgent/contracts';
 import { utf8ByteLength } from '../multiAgent/protocol';
 import { MAX_CONVERSATION_SUMMARY_BYTES } from './compactionPlan';
@@ -36,6 +37,9 @@ export interface ConversationSummaryBound {
   readonly contextWindowTokens: number;
   /** Response limit for the summary itself. */
   readonly maxOutputTokens: number;
+  /** The selected model checks its window with its own tokenizer at send
+   * time, so plans and the summary request are sized with that count. */
+  readonly nativeContextAdmission?: true;
 }
 
 /** Builds the only request this feature sends: eligible turns of this session
@@ -78,6 +82,30 @@ export function conversationSummaryFits(
   return fitsAnalysisContext(conversationSummaryRequest(input, bound), window, window);
 }
 
+/** The same check with the selected model's own token count, as the native
+ * send-time check computes it for this exact request. Undefined where the
+ * route has no native admission or count, or counting fails; callers then use
+ * the estimate exactly as before. */
+export async function nativeConversationSummaryFits(
+  provider: LanguageModelProvider,
+  input: ConversationSummaryInput,
+  bound: ConversationSummaryBound,
+): Promise<boolean | undefined> {
+  const meter = bound.nativeContextAdmission ? nativeTokenMeter(provider) : undefined;
+  if (!meter) return undefined;
+  const request = conversationSummaryRequest(input, bound);
+  try {
+    const tokens = await meter.requestTokens(request);
+    return fitsNativeContext(
+      tokens,
+      request,
+      Math.min(ANALYSIS_CONTEXT_TOKENS, bound.contextWindowTokens),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Summarizes through the selected provider, model and account with the same
  * per-call authorization (`callModel` runs `authorizeModelCall`) as any other
@@ -99,8 +127,16 @@ export function createConversationSummarizer(options: {
     // An authorization covers only the provider it names. A mismatched
     // adapter is never asked for consent or sent anything.
     if (options.provider.id !== options.execution.providerId) return { status: 'failed' };
-    // A request over the selected window is never sent.
-    if (options.bound && !conversationSummaryFits(input, options.bound))
+    // A request over the selected window is never sent. A natively counted
+    // route decides with its own count, like the send-time check.
+    const { bound } = options;
+    if (
+      bound &&
+      !(
+        (await nativeConversationSummaryFits(options.provider, input, bound)) ??
+        conversationSummaryFits(input, bound)
+      )
+    )
       return { status: 'over_budget' };
     const request = conversationSummaryRequest(input, options.bound);
     // Send the response limit only to an adapter that declares the control;

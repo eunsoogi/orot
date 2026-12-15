@@ -38,7 +38,7 @@ test.each(['validate', 'readSource'] as const)(
           finish = resolve;
         }),
     );
-    registerReportCalendarCitation(saved, revision, registry, lookup);
+    registerReportCalendarCitation(saved, revision, registry, lookup, lookup);
     const entry = add.mock.calls[0]![0];
     const controller = new AbortController();
     const pending =
@@ -53,3 +53,60 @@ test.each(['validate', 'readSource'] as const)(
     );
   },
 );
+
+test('a Calendar source click uses the saved proof, and subsequent model evidence still uses the live proof', async () => {
+  const saved = {
+    status: 'saved' as const,
+    runId: 'synthetic-saved',
+    revision: 1,
+    context: {
+      interval: { fromInclusive: '2035-01-01T00:00:00Z' },
+      provider: { providerId: 'synthetic', modelId: 'synthetic' },
+    },
+    report: {
+      observations: [
+        {
+          text: 'Saved synthetic plan',
+          sourceReferences: [{ source: 'system_calendar' }],
+        },
+      ],
+      supportedContext: [],
+      generatedAt: '2035-01-01T12:00:00Z',
+    },
+    lineage: [],
+  } as unknown as Extract<DailyReportLookup, { status: 'saved' }>;
+  const { runId, revision, context, report, lineage } = saved;
+  const registry = new LocalEvidenceReferenceRegistry();
+  const strict = jest.fn(async () => ({ status: 'error' as const }));
+  const display = jest.fn(async () => saved);
+  const citation = registerReportCalendarCitation(
+    saved,
+    fingerprint({ runId, revision, context, report, lineage }),
+    registry,
+    strict,
+    display,
+  );
+  const signal = new AbortController().signal;
+  expect(
+    await registry.readSource(citation, signal, 'saved-source'),
+  ).toMatchObject({
+    status: 'available',
+    document: {
+      analysis: { hypotheses: [{ summary: 'Saved synthetic plan' }] },
+    },
+  });
+  expect(display).toHaveBeenCalledTimes(2);
+  expect(strict).not.toHaveBeenCalled();
+  expect(await registry.revalidateEvidence([citation], signal)).toBe(false);
+  expect(strict).toHaveBeenCalledTimes(1);
+  // Capture and model calls with no period reader must still fail closed.
+  expect(await registry.readSource(citation, signal)).toEqual({
+    status: 'changed',
+  });
+  expect(strict).toHaveBeenCalledTimes(2);
+  display.mockResolvedValue({ ...saved, revision: 2 });
+  expect(await registry.readSource(citation, signal, 'saved-source')).toEqual({
+    status: 'changed',
+  });
+  expect(strict).toHaveBeenCalledTimes(2);
+});

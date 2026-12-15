@@ -66,7 +66,7 @@ export function mealCatalogLabelQueries(name: string): readonly string[] {
   return key !== foodSearchName(name) ? [key] : [];
 }
 
-/** A factual reduced-sugar/caffeine variant must not borrow standard nutrition. */
+/** Standard and factual reduced-sugar/caffeine variants cannot share nutrition. */
 export function matchesExplicitNutritionVariant(
   name: string,
   food: NutritionReferenceFood,
@@ -74,6 +74,6 @@ export function matchesExplicitNutritionVariant(
   const requested = mealProductKey(name);
   const catalog = mealProductKey(food.name);
   return ['제로', '디카페인'].every(
-    variant => !requested.includes(variant) || catalog.includes(variant),
+    variant => requested.includes(variant) === catalog.includes(variant),
   );
 }

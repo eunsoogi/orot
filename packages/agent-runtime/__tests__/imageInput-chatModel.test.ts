@@ -22,11 +22,38 @@ function recordingPort(reply: (request: ImageInputRequest) => Promise<string | n
 describe('ImageInputChatModel', () => {
   test('carries standard multimodal content to the adapter port unchanged', async () => {
     const { port, requests } = recordingPort(async () => '김치찌개');
-    const model = new ImageInputChatModel(port, { isCurrent: () => true });
-    const reply = await model.invoke([imageAnalysisMessage('메뉴만', [photoA, photoB])]);
+    const beforeNativeStart = jest.fn(() => true);
+    const model = new ImageInputChatModel(port, { isCurrent: () => true, beforeNativeStart });
+    const request = imageAnalysisMessage('메뉴만', [photoA, photoB]);
+    const reply = await model.invoke([request]);
     expect(reply.content).toBe('김치찌개');
     expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ text: '메뉴만', jpegBase64s: [photoA, photoB] });
+    expect(requests[0]).toMatchObject({
+      text: '메뉴만',
+      jpegBase64s: [photoA, photoB],
+      beforeNativeStart,
+    });
+    expect(beforeNativeStart).not.toHaveBeenCalled();
+    expect(request.content).toEqual([
+      { type: 'text', text: '메뉴만' },
+      { type: 'image', mimeType: 'image/jpeg', data: photoA },
+      { type: 'image', mimeType: 'image/jpeg', data: photoB },
+    ]);
+  });
+
+  test('a replaced selection cannot dispatch or publish a late answer', async () => {
+    let current = false;
+    const { port } = recordingPort(async () => {
+      current = false;
+      return 'stale';
+    });
+    const model = new ImageInputChatModel(port, { isCurrent: () => current });
+    const invoke = () => model.invoke([imageAnalysisMessage('', [photoA])]);
+    await expect(invoke()).rejects.toMatchObject({ name: 'AbortError' });
+    expect(port.send).not.toHaveBeenCalled();
+    current = true;
+    await expect(invoke()).rejects.toMatchObject({ name: 'AbortError' });
+    expect(port.send).toHaveBeenCalledTimes(1);
   });
 
   test.each([

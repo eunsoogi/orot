@@ -35,7 +35,7 @@ export interface HealthSummaryGenerationInput {
   seedAdditionalRecords?: typeof seedRecords;
   reopen?: boolean;
   topics?: readonly string[];
-  provider?: 'on-device' | 'remote';
+  provider?: 'on-device' | 'remote' | 'test-only';
   reply: FinalReply;
   modelMs?: number;
   retireDocumentBeforeReply?: boolean;

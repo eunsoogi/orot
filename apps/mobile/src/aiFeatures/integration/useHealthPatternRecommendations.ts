@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import {
   eligibleHealthPatternPlans,
@@ -25,11 +25,13 @@ export function useHealthPatternRecommendations({
   summary,
   isCurrent,
   recommend,
+  retainOnInactive = false,
 }: {
   readonly summary?: HealthPatternRecommendationSummary;
   /** A stable function bound to the current owner, not a boolean UI flag. */
   readonly isCurrent: () => boolean;
   readonly recommend?: Recommend;
+  readonly retainOnInactive?: boolean;
 }): readonly SuggestedHealthPatternPlan[] {
   const catalog = useMemo(
     () =>
@@ -39,9 +41,16 @@ export function useHealthPatternRecommendations({
     [summary],
   );
   const [completed, setCompleted] = useState<Completed>();
+  const attempted = useRef<
+    Pick<Completed, 'summary' | 'recommend'> | undefined
+  >(undefined);
 
+  const matching =
+    completed?.summary === summary && completed?.recommend === recommend;
+  const settled = retainOnInactive && matching;
   useEffect(() => {
-    if (summary?.status !== 'ready' || !recommend || !isCurrent()) return;
+    if (summary?.status !== 'ready' || !recommend || !isCurrent() || settled)
+      return;
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && isCurrent();
     // Deferring launch one turn also cancels development effect replay without
@@ -49,6 +58,14 @@ export function useHealthPatternRecommendations({
     Promise.resolve()
       .then(async () => {
         if (!current()) return;
+        // A paused owner never resends an already-dispatched explicit request.
+        if (
+          retainOnInactive &&
+          attempted.current?.summary === summary &&
+          attempted.current.recommend === recommend
+        )
+          return;
+        if (retainOnInactive) attempted.current = { summary, recommend };
         const plans = await recommend({
           summary,
           isCurrent: current,
@@ -61,13 +78,12 @@ export function useHealthPatternRecommendations({
         // Preparation is optional; retain the deterministic current catalog.
       });
     return () => controller.abort();
-  }, [isCurrent, recommend, summary]);
+  }, [isCurrent, recommend, retainOnInactive, settled, summary]);
 
-  if (!isCurrent()) return noPlans;
+  if (!retainOnInactive && !isCurrent()) return noPlans;
   return completed &&
-    completed.summary === summary &&
-    completed.owner === isCurrent &&
-    completed.recommend === recommend
+    matching &&
+    (retainOnInactive || completed.owner === isCurrent)
     ? completed.plans
     : catalog;
 }

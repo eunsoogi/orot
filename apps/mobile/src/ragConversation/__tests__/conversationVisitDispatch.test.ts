@@ -188,3 +188,43 @@ test.each([
     }
   },
 );
+
+test.each(['entry replaced', 'route retired'])(
+  'a delayed Visit goal cannot use a different entry or fall through when %s',
+  async retired => {
+    const entry = {
+      intent: 'visit-questions' as const,
+      entryKey: 'current',
+      appointmentId: 'appointment-a',
+    };
+    const selected = jest.mocked(conversationEntryForSession);
+    selected.mockReturnValue(entry);
+    const store = createConversationSessions();
+    let current = true;
+    const prepare = jest.fn().mockResolvedValue({
+      status: 'insufficient',
+      guidance: 'visit_goal',
+    });
+    const ordinary = jest.fn();
+    try {
+      store.setEntryPrompt(1, conversationIntentRequests['visit-questions']);
+      await startExplicitVisitPreparation(store, 1, prepare);
+      expect(store.getSnapshot().sessions[0]?.messages.at(-1)).toMatchObject({
+        localClarification: true,
+      });
+      store.setDraft(1, '합성 진료 목표');
+      const dispatch = store.send;
+      jest.spyOn(store, 'send').mockImplementationOnce((id, sender) => {
+        if (retired === 'entry replaced')
+          selected.mockReturnValue({ ...entry, entryKey: 'newer' });
+        else current = false;
+        return dispatch(id, sender);
+      });
+      await sendConversationMessage(store, 1, ordinary, prepare, () => current);
+      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(ordinary).not.toHaveBeenCalled();
+    } finally {
+      store.dispose();
+    }
+  },
+);

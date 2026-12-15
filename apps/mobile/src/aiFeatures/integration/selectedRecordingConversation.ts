@@ -4,7 +4,7 @@ import {
   selectedMaterialTool,
   selectedMaterialCurrent,
 } from './selectedMaterialTool';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import {
   recordingSelectionRecipient,
   sameRecordingRecipient,
@@ -89,7 +89,7 @@ async function runSelectedRecordingConversation(
       () =>
         current() &&
         (!input.holdTimestamp ||
-          resolved.provider.id !== APPLE_PROVIDER_ID ||
+          !isOnDeviceAppDataProvider(resolved.provider.id) ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
       attachment.confirm && input.holdTimestamp
         ? async () => {

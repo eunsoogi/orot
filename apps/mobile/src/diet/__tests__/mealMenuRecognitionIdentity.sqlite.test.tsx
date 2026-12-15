@@ -33,6 +33,9 @@ const annotated = [
   '감자찌개, 감자, 마늘, 소금',
   '고추, 파, 마늘, 후추',
   '오이 무침',
+  '무국',
+  '콜라',
+  '아이스 아메리카노',
   '탄산수 & 칼로리 감소 30% 다운',
   '가상 [상표=가상]',
   '별나라 콜라 (무설탕) & 당류 감소 30% 다운 [상표=별나라]',
@@ -47,6 +50,15 @@ test.each(['registration', 'manual'] as const)(
       const photo = fakePhotoInput(() => ({ status: 'text', text: annotated }));
       jest.mocked(resolveFeaturePhotoInput).mockResolvedValue(photo.input);
       const soup = food('두부 감자국', 'soup');
+      const sameDish = food('뭇국', 'radish-soup');
+      const variantCola = food('콜라 제로', 'wrong-cola', '355ml', 2);
+      const decaf = food(
+        '디카페인 아이스 아메리카노',
+        'wrong-decaf',
+        '300ml',
+        2,
+      );
+      const differentRecipe = food('두부 감자찌개', 'different-recipe');
       const unrelated = food('감자', 'ingredient');
       const side = food('오이 무침', 'side', '35g');
       const water = food('탄산수', 'water', '200ml', 2);
@@ -56,8 +68,11 @@ test.each(['registration', 'manual'] as const)(
       const zero = food('별나라 콜라 제로', 'zero', '355ml', 2);
       const reference = createMealMenuCatalogResolver(async () => ({
         search: async query => {
-          if (query === '감자') return [unrelated, soup];
+          if (query === '감자') return [unrelated, soup, differentRecipe];
           if (query === '오이 무침') return [side];
+          if (query === '무국') return [sameDish];
+          if (query === '콜라') return [variantCola];
+          if (query === '아이스 아메리카노') return [decaf];
           if (query === '탄산수') return [cola, water];
           if (query === '가상') return [variant, cola];
           if (query === '별나라 콜라 무설탕') return [standard, zero];
@@ -85,24 +100,36 @@ test.each(['registration', 'manual'] as const)(
       });
       const menu = (await readMeal(f.database, 'identity'))?.meal.menuItems;
       expect(menu?.map(item => [item.name, item.foodRef])).toEqual([
-        ['감자찌개', expect.objectContaining({ code: 'soup' })],
+        ['감자찌개', null],
         ['오이 무침', expect.objectContaining({ code: 'side' })],
+        ['무국', expect.objectContaining({ code: 'radish-soup' })],
+        ['콜라', null],
+        ['아이스 아메리카노', null],
         ['탄산수', expect.objectContaining({ code: 'water' })],
         ['가상', expect.objectContaining({ code: 'cola' })],
         ['별나라 콜라 무설탕', expect.objectContaining({ code: 'zero' })],
       ]);
       expect(
         menu?.every(
-          item => item.portion === 1 && item.nutritionSource === 'official_db',
+          item =>
+            item.portion === 1 &&
+            (item.foodRef
+              ? item.nutritionSource === 'official_db'
+              : Object.values(item.nutrientsPerServing).every(
+                  value => value === null,
+                )),
         ),
       ).toBe(true);
-      expect(menu?.[3]?.servingUnit).toBe('ml');
-      expect(menu?.[3]?.servingAmount).toBe(355);
+      expect(menu?.[6]?.servingUnit).toBe('ml');
+      expect(menu?.[6]?.servingAmount).toBe(355);
       if (!menu) throw new Error('Missing saved meal');
       const card = await render(<MealCardMenuPills items={menu} />);
       for (const name of [
         '감자찌개',
         '오이 무침',
+        '무국',
+        '콜라',
+        '아이스 아메리카노',
         '탄산수',
         '가상',
         '별나라 콜라 무설탕',

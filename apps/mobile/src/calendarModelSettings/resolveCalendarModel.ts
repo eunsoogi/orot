@@ -4,8 +4,8 @@ import type {
   SelectedAiResolverOptions,
 } from '../aiFeatures/integration/provider';
 import { calendarModelStore } from './calendarModelStore';
-import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
-import { createCalendarDecisionsOption } from './decisionsProvider';
+import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
+import { resolveCalendarDecisions } from '../providers/calendarDecisions/resolveCalendarDecisions';
 import { providerSupportsApiKeyFeature } from '../providers/apiKey/apiKeyProviderRegistry';
 
 /** Calendar classification never inherits or rewrites the conversation destination. */
@@ -24,7 +24,7 @@ export async function resolveCalendarModel(
       )
     )
       return { status: 'unavailable' };
-    if (selection.providerId !== 'openai-api-decisions') {
+    if (!isCalendarDecisionsProvider(selection.providerId)) {
       // Resolve the exact inspected choice once; a second Keychain read could mix destinations.
       return resolveSelectedAiProvider({
         ...options,
@@ -35,40 +35,7 @@ export async function resolveCalendarModel(
         },
       });
     }
-    const account = await voiceSettingsStore.accountStatus();
-    if (!account.connected || selection.modelId !== 'gpt-6-luna') {
-      return { status: 'unavailable' };
-    }
-    const option = createCalendarDecisionsOption(
-      selection.modelId,
-      account.revision,
-    );
-    if (option.availability.status !== 'available')
-      return { status: 'unavailable' };
-    const original = option.provider;
-    // A retained route must not send data with an obsolete saved destination.
-    const provider: typeof original = {
-      ...original,
-      async generate(request, execution) {
-        const current = await store.load();
-        if (
-          current?.providerId !== selection.providerId ||
-          current.modelId !== selection.modelId
-        ) {
-          throw new Error('Calendar classification selection changed');
-        }
-        return original.generate(request, execution);
-      },
-    };
-    return {
-      status: 'ready',
-      selection,
-      option: { ...option, provider },
-      provider,
-      modelId: selection.modelId,
-      recipient: 'OpenAI API',
-      remoteProcessing: true,
-    };
+    return await resolveCalendarDecisions(selection, store);
   } catch {
     return { status: 'unavailable' };
   }
