@@ -89,10 +89,10 @@ export function DayClassification({ day, actions, disabled }: Props) {
         onPress={() => {
           if (running) return flow.cancel();
           if (disabled || saving || showSheet) return;
-          if (canReview) return void flow.review();
+          if (canReview) return flow.review();
           if (inlineKind === 'denied') {
             flow.closeSheet();
-            return void Linking.openSettings();
+            return Linking.openSettings();
           }
           if (openModel) return openModelSettings();
           flow.run(!extend && rescan, extend);
