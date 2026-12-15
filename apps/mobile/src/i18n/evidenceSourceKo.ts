@@ -19,6 +19,12 @@ export const evidenceSourceKo = {
   'evidenceSource.meal.invalid_response': '메뉴 응답을 읽을 수 없음',
   'evidenceSource.meal.timeout': '메뉴 확인 시간 초과',
   'evidenceSource.conversationImage': '대화 사진 · 첨부일 {date}',
+  'evidenceSource.conversationPhoto': '대화 사진',
+  'evidenceSource.conversationPhotoNotice':
+    '사진에서 보이는 모습을 짧게 적은 내용이에요. 진단이나 검사 결과가 아니에요.',
+  'evidenceSource.mealRecord': '식단 기록',
+  'evidenceSource.mealTime': '식사 시간',
+  'evidenceSource.mealSlot': '끼니',
   'evidenceSource.photoOmitted.missing': '전송한 사진 파일을 찾을 수 없음',
   'evidenceSource.photoOmitted.permission':
     '선택한 모델에 이 분석용 사진을 보낼 권한이 없음',

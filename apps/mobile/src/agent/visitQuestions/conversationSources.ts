@@ -67,6 +67,29 @@ async function current(
   }
 }
 
+/** Open a cited Conversation photo or meal for display. No image is read:
+ * a photo shows its saved label and kept description once its submission is
+ * still visible and owned; a meal shows its current time, slot and menus. A
+ * deleted, hidden or changed source reads as missing. */
+export async function readConversationEvidenceSource(
+  source: VisitQuestionConversationSource,
+  signal: AbortSignal,
+): Promise<
+  import('../../aiFeatures/integration/evidenceSourceDocument').EvidenceSourceReadResult
+> {
+  const fact = await current(source);
+  if (signal.aborted) return { status: 'unavailable' };
+  if (fact === undefined) return { status: 'missing' };
+  return {
+    status: 'available',
+    document: {
+      sourceKind: 'conversation_evidence',
+      source,
+      ...(fact ? { meal: fact } : {}),
+    },
+  };
+}
+
 /** Production checks for a cited Conversation photo or recorded meal. */
 export const visitConversationSources: VisitConversationSourcePort = {
   async validate(source) {

@@ -1,14 +1,5 @@
-import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { VisitQuestionCreateSchema } from '@orot/domain';
-import { insertMeal } from '@orot/storage';
-import {
-  food,
-  hash,
-  mealWith,
-  photo,
-} from '../../../../../../packages/storage/__tests__/mealStorageSupport';
 import { visitConversationSources } from '../../../agent/visitQuestions/conversationSources';
-import type { VisitQuestionEvidenceMetadata } from '../../../agent/visitQuestions/evidence';
 import {
   decoded,
   firstJPEG,
@@ -18,9 +9,11 @@ import {
   secondJPEG,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import {
-  runVisitWithConversationEvidence,
-  type VisitConversationEvidence,
-} from '../visitConversationEvidenceRun';
+  addMeal,
+  runVisit as visit,
+  sentImages,
+  visitNow as now,
+} from '../testSupport/visitConversationEvidenceFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { savedConversationCitations } from '../savedVisitQuestionConversationSources';
 import { lacksSourceSpan } from '../savedVisitQuestionValidation';
@@ -29,56 +22,6 @@ import { lacksSourceSpan } from '../savedVisitQuestionValidation';
 const attached = new Intl.DateTimeFormat('en-CA', {
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 }).format(new Date(period.fromInclusive));
-type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
-const now = () => period.toExclusive;
-const request = (signal: AbortSignal, limit = 6): EvidenceSearchRequest => ({
-  operationRunId: 'synthetic-run',
-  operationKey: 'synthetic-key',
-  input: { fromDate: '2026-12-01', toDate: '2026-12-07' },
-  allowedScope: { sourceKinds: ['personal_record'] },
-  resultLimit: limit,
-  maxPayloadBytes: 64 * 1024,
-  signal,
-});
-const sentImages = (f: Fixture) =>
-  f.photo.startPhotoResponse.mock.calls.map(([, , { directPhoto }]) =>
-    'jpegBase64s' in directPhoto
-      ? directPhoto.jpegBase64s.map(decoded)
-      : 'jpegBase64' in directPhoto
-        ? [decoded(directPhoto.jpegBase64)]
-        : [],
-  );
-
-/** A recorded meal whose menu photo is never part of the meal text. */
-async function addMeal(f: Fixture) {
-  const photos = [photo('lunch-1', 0, hash('a'))];
-  await insertMeal(
-    f.archive,
-    { ...mealWith('lunch-1', photos), menuItems: [food()] },
-    photos,
-  );
-}
-
-/** Run new visit questions with a synthetic workflow that calls the period tool once. */
-async function visit(f: Fixture, limit?: number) {
-  const metadata = new Map<string, VisitQuestionEvidenceMetadata>();
-  let seen: VisitConversationEvidence | undefined;
-  const items = await runVisitWithConversationEvidence({
-    selected: f.selected,
-    artifacts: false,
-    metadata,
-    signal: f.photo.controller.signal,
-    now,
-    run: async conversation => {
-      seen = conversation;
-      const batch = await conversation.tool?.search(
-        request(f.photo.controller.signal, limit),
-      );
-      return batch && 'items' in batch ? batch.items : [];
-    },
-  });
-  return { items, metadata, conversation: seen! };
-}
 
 test.each([
   [firstJPEG, '손등의 붉은 부위'],
