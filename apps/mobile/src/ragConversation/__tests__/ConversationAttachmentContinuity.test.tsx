@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import {
+  stagePhotoAndOpenMenu,
+  removePhotoAndCheckMenu,
+} from '../testSupport/attachmentPhotoAvailability';
 import {
   syntheticFileSelection,
   syntheticFileTransport,
@@ -87,15 +90,7 @@ async function choose(name: RegExp) {
 }
 
 async function stage(kind: string) {
-  if (kind === 'photo') {
-    await fireEvent.press(
-      screen.getByRole('button', { name: '첨부 항목 선택' }),
-    );
-    return () => {
-      expect(screen.getByTestId('conversation-photo-tray')).toBeTruthy();
-      expect(screen.getByTestId('conversation-attachment-sheet')).toBeTruthy();
-    };
-  }
+  if (kind === 'photo') return stagePhotoAndOpenMenu(choose);
   if (kind === 'file') {
     const selected = syntheticFileSelection(
       syntheticFileTransport(),
@@ -181,8 +176,6 @@ test.each(examples)(
     const send = jest.fn();
     const overview = route === 'overview';
     store.setDraft(id, draft);
-    if (kind === 'photo')
-      store.directPhotoDrafts.replace(id, [syntheticDirectJPEG]);
     const entry = Object.assign(() => AppState.currentState === 'active', {
       routeOwnsDraft: () => true,
     });
@@ -235,6 +228,7 @@ test.each(examples)(
         );
         expect(send).not.toHaveBeenCalled();
       }
+      if (kind === 'photo') await removePhotoAndCheckMenu();
     } finally {
       await view.unmount();
       store.dispose();
