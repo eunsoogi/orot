@@ -6,7 +6,7 @@ import {
 import type { SqlDatabase, SqlTransaction } from '@orot/storage';
 import { assessHealthEvidenceCoverage } from '../coverage';
 import { createLocalHealthEvidenceRepository } from '../localEvidenceRepository';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 
 const timestamp = '2026-10-07T00:00:00.000Z';
 
