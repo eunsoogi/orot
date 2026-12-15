@@ -11,6 +11,7 @@ import { appSpacing } from './appSpacing';
 export function SavedReportDetail({
   testID,
   kind,
+  title,
   focusKey,
   leading,
   metadata,
@@ -19,14 +20,19 @@ export function SavedReportDetail({
   hidden = false,
 }: {
   readonly testID: string;
-  readonly kind: keyof typeof generatedMaterialTitles;
   readonly focusKey?: string;
   readonly leading?: ReactNode;
   readonly metadata: ReactNode;
   readonly children: ReactNode;
   readonly interactive?: boolean;
   readonly hidden?: boolean;
-}) {
+} & (
+  | {
+      readonly kind: keyof typeof generatedMaterialTitles;
+      readonly title?: never;
+    }
+  | { readonly kind?: never; readonly title: string }
+)) {
   const active = !hidden && interactive;
   return (
     <View
@@ -47,7 +53,7 @@ export function SavedReportDetail({
           testID={testID + '-title'}
           accessibilityFocusKey={active ? focusKey : undefined}
         >
-          {generatedMaterialTitles[kind]}
+          {kind ? generatedMaterialTitles[kind] : title}
         </PageHeading>
         {metadata}
       </View>

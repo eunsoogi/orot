@@ -87,6 +87,13 @@ export function archivedCaptions(
 }
 
 /** Compact citations retain access to every actual source and its external provenance. */
+type LiveCitationPresentation = {
+  label: string;
+  caption: string;
+  hint?: string;
+  testID?: string;
+};
+
 export function ConversationSources({
   references,
   testIDPrefix,
@@ -95,10 +102,15 @@ export function ConversationSources({
   onLinkError,
   archived,
   controlsDisabled = false,
+  describeLive,
   wrap = false,
 }: {
   readonly testIDPrefix?: string;
   readonly citationTestIDs?: readonly string[];
+  readonly describeLive?: (
+    reference: EvidenceReference,
+    index: number,
+  ) => LiveCitationPresentation;
   readonly references: readonly EvidenceReference[];
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
@@ -125,14 +137,16 @@ export function ConversationSources({
     [archivedCitations],
   );
   const presentation = useMemo(() => {
-    const shown = new Map<number, ReturnType<typeof citationPresentation>>();
+    const shown = new Map<number, LiveCitationPresentation | undefined>();
     return (index: number) => {
       const reference = references[index];
-      if (reference && !shown.has(index))
-        shown.set(index, citationPresentation(reference));
+      if (reference && !shown.has(index)) {
+        const stock = citationPresentation(reference);
+        shown.set(index, stock && (describeLive?.(reference, index) ?? stock));
+      }
       return shown.get(index);
     };
-  }, [references]);
+  }, [describeLive, references]);
   const linkStyle = wrap
     ? [styles.source, styles.wrappedSource]
     : styles.source;
@@ -187,7 +201,9 @@ export function ConversationSources({
                 <ConversationSourcePill
                   key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
                   testID={
-                    citationTestIDs?.[index] ?? `${identity}-citation-${index}`
+                    citationTestIDs?.[index] ??
+                    text.testID ??
+                    `${identity}-citation-${index}`
                   }
                   label={text.label}
                   hint={text.hint}

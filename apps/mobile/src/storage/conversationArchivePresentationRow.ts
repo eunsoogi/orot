@@ -1,3 +1,7 @@
+import {
+  decodeSavedHealthPattern,
+  validSavedHealthPatternArtifact,
+} from './savedHealthPattern';
 import { stageMountedPairedDetails } from './archivedPairedDetailsOwner';
 import { dailyReportFields } from '../ragConversation/dailyReportSectionLayout';
 import {
@@ -38,6 +42,7 @@ export type ConversationHistoryPresentation = {
       readonly directPhoto?: true;
       readonly savedPossibilityNarrative?: true;
       readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
+      readonly healthPattern?: ConversationArtifact['healthPattern'];
       readonly healthSummary?: HealthSummaryResult;
       readonly dailyReport?: NonNullable<ConversationArtifact['dailyReport']>;
       readonly dailyReportSections?: ConversationArtifact['dailyReportSections'];
@@ -165,6 +170,11 @@ export function decodeOwnedArchiveRow(
     !value.answer.trim()
   )
     return null;
+  if (!validSavedHealthPatternArtifact(value)) return null;
+  const healthPattern =
+    row.request_id === row.id && row.completion_id === row.id
+      ? decodeSavedHealthPattern(value.healthPattern)
+      : undefined;
   const dailyReport =
     value.status === 'complete' &&
     validConversationReportTarget(value.dailyReport)
@@ -208,6 +218,7 @@ export function decodeOwnedArchiveRow(
             },
           }
         : {}),
+      ...(healthPattern ? { healthPattern } : {}),
       ...(archivedA2UIPresentation ? { archivedA2UIPresentation } : {}),
       id: row.id,
       sessionId,

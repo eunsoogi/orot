@@ -1,0 +1,190 @@
+import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
+import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
+import {
+  createSelectedPatternQuantityReader,
+  supportsSelectedHealthPatternPlan,
+} from './selectedPatternQuantityReader';
+import type {
+  ComparableHealthPattern,
+  HealthPatternRouteCapability,
+} from '../../routes/overview/healthPatternScreenTypes';
+import { presentOwnedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
+import {
+  sendSelectedHealthPatternChoice,
+  selectedHealthPatternTurn,
+} from './selectedHealthPatternTurn';
+import type { HealthPatternScreenOutcome } from '../../routes/overview/healthPatternScreenTypes';
+import { createSelectedHealthPatternService } from './selectedHealthPatternService';
+import type { PatternResult } from './selectedHealthPatternTypes';
+
+const cancelled = { status: 'cancelled' } as const;
+const changed = { status: 'changed' } as const;
+
+/** Borrow only the already-admitted stock owner. A step, plan or UI flag never opens a database. */
+export function createOwnedHealthPatternRoute(
+  dependencies: Parameters<typeof createSelectedHealthPatternService>[0],
+): HealthPatternRouteCapability {
+  return {
+    async acquire(scope) {
+      if (scope.signal.aborted || !scope.isCurrent()) return;
+      const native = createNativeProtectedDataWitness();
+      const confirmProtection = bindLocalProtectedDataGeneration();
+      const database = currentCanonicalEvidenceOwner();
+      if (!database || !native?.isForeground() || !confirmProtection) return;
+      let retired = false;
+      let stopProtection: (() => void) | undefined;
+      const current = () =>
+        !retired &&
+        !scope.signal.aborted &&
+        scope.isCurrent() &&
+        native.isForeground() &&
+        currentCanonicalEvidenceOwner() === database;
+      const dispose = () => {
+        if (retired) return;
+        retired = true;
+        stopProtection?.();
+        scope.signal.removeEventListener('abort', dispose);
+      };
+      const retire = () => {
+        dispose();
+        scope.retire();
+      };
+      const confirm = async () => {
+        if (current() && (await confirmProtection()) && current()) return true;
+        retire();
+        return false;
+      };
+      try {
+        scope.signal.addEventListener('abort', dispose, { once: true });
+        stopProtection = native.subscribeToLoss(retire);
+        if (!(await confirm())) {
+          dispose();
+          return;
+        }
+      } catch {
+        dispose();
+        return;
+      }
+      // A stock request writes to this same connection before it invokes the selected
+      // sender. Per-operation evidence owns its independent epoch, not this route.
+      const readSelectedSeries = createSelectedPatternQuantityReader(database, {
+        isCurrent: current,
+        protectedDataAvailable: confirm,
+      });
+      const service = createSelectedHealthPatternService({
+        ...dependencies,
+        requireOnDeviceSelectionWitness: true,
+      });
+      // A view model carries no source authority. Only the exact original result does.
+      const results = new WeakMap<ComparableHealthPattern, PatternResult>();
+      return {
+        isCurrent: current,
+        signal: scope.signal,
+        confirm,
+        dispose,
+        async launch(selected, window, operation) {
+          const active = () =>
+            !operation.signal.aborted && operation.isCurrent() && current();
+          if (
+            !active() ||
+            !supportsSelectedHealthPatternPlan(selected.plan) ||
+            !(await confirm()) ||
+            !active()
+          )
+            return cancelled;
+          // Each explicit retry gets a fresh, one-use service operation for the same reviewed option.
+          const question = Object.freeze({ ...selected });
+          if (
+            !service.prepare({
+              question,
+              window,
+              isCurrent: current,
+              readSelectedSeries,
+            })
+          )
+            return cancelled;
+          let presented: ComparableHealthPattern | undefined;
+          let settled: HealthPatternScreenOutcome | undefined;
+          let retainedAnswer: string | undefined;
+          const input: Parameters<typeof selectedHealthPatternTurn>[0] = {
+            service,
+            question,
+            isCurrent: active,
+            ...(operation.composerOrigin && {
+              authoredRequest: {
+                text: operation.composerOrigin.request,
+                observer: operation.composerOrigin.observer,
+              },
+            }),
+            present(result) {
+              presented = presentOwnedHealthPattern(
+                selected,
+                operation.weeks,
+                result,
+              );
+              if (!presented)
+                throw new Error('Pattern presentation was unavailable.');
+              // Persist the same app-authored projection, not provider prose or a UI-only success note.
+              retainedAnswer = [
+                presented.question,
+                presented.period,
+                presented.statement,
+                presented.comparison,
+                presented.rule,
+              ].join('\n\n');
+              return retainedAnswer;
+            },
+            settled(result) {
+              if (!active()) return;
+              if (
+                result.status !== 'ready' &&
+                result.status !== 'no-meaningful-difference'
+              ) {
+                settled = { status: result.status };
+              } else if (presented && retainedAnswer) {
+                const saved = Object.freeze({ ...presented, retainedAnswer });
+                results.set(saved, result);
+                settled = saved;
+              }
+            },
+          };
+          try {
+            const composer = operation.composerOrigin;
+            if (composer) {
+              // This already is the original explicit Send; never initiate another conversation turn.
+              await selectedHealthPatternTurn(input)(
+                composer.request,
+                [],
+                operation.signal,
+                composer.observer,
+              );
+            } else {
+              const session = scope.store.getSnapshot().activeId;
+              const request = sendSelectedHealthPatternChoice(
+                scope.store,
+                session,
+                input,
+              );
+              if (!request) return { status: 'failed' };
+              await request;
+            }
+            return active() ? (settled ?? { status: 'failed' }) : cancelled;
+          } catch {
+            return active() ? { status: 'failed' } : cancelled;
+          }
+        },
+        readSource(shown, reference, isCurrent, signal) {
+          const original = results.get(shown);
+          const active = () => !signal.aborted && current() && isCurrent();
+          return original && active()
+            ? service.openSource(original, reference, {
+                signal,
+                isCurrent: active,
+              })
+            : Promise.resolve(changed);
+        },
+      };
+    },
+  };
+}

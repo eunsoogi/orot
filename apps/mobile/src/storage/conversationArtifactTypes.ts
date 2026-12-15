@@ -48,6 +48,7 @@ export interface ConversationArtifact {
   /** Imported-document names and notices fixed at save; display only. */
   readonly medicalDocuments?: unknown;
   readonly citations?: readonly EvidenceReference[];
+  readonly healthPattern?: import('./savedHealthPattern').SavedHealthPattern;
   readonly healthSummary?: HealthSummaryReference;
   readonly visitQuestions?: ConversationVisitQuestionReference;
   readonly treatmentContext?: TreatmentContext;
