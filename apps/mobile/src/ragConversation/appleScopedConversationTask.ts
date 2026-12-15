@@ -1,5 +1,5 @@
 import type { EvidenceBatch, TaskResponderContract } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
 import { recordFirstResponsePrompt } from '../agent/execution/recordFirstResponsePrompt';
 import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
 import { conversationToolDeclarations } from '../conversationTools/conversationToolDeclarations';
@@ -87,8 +87,8 @@ export function scopeAppleConversationTask(
   const { provider, execution, tools } = options.workflow;
   if (
     execution?.remoteProcessing !== false ||
-    execution.providerId !== APPLE_PROVIDER_ID ||
-    provider?.id !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(execution.providerId) ||
+    execution.providerId !== provider?.id ||
     !Array.isArray(tools) ||
     !Object.hasOwn(bases, task.taskVersion)
   )
