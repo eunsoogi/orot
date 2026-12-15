@@ -7,6 +7,7 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { appDataReads } from '../conversationTools/appDataReads';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 import { priorDialogue } from './priorDialogue';
+import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
@@ -68,7 +69,7 @@ const compactFrameDescription =
 
 export function compactOrdinaryTask(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: '74' | '76' | '87',
+  taskVersion: '74' | '76' | '85' | '87' | '89',
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...base,
@@ -110,13 +111,11 @@ export const freshCompactOrdinaryConversationTask = compactOrdinaryTask(
 
 /** The serializer preserves authored field order, so answerKind precedes
  * answer. Only a closed discriminator in the real result envelope can stop it. */
-function withStreamedEvidenceLookup(
+export function withStreamedEvidenceLookup(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: string,
+  taskVersion: '84' | '88',
 ): TaskResponderContract<GroundedRagAnswer> {
-  return {
-    ...base,
-    taskVersion,
+  return withVersionedConversationPrompt(base, base.systemPrompt, taskVersion, {
     requiresEvidenceFromStream(raw) {
       return (
         extractPartialJsonStringAtPath(raw, ['type'], 'complete') ===
@@ -135,7 +134,11 @@ function withStreamedEvidenceLookup(
       const guidance = [
         'Choose one offered read-only tool for the question.',
         health &&
-          `Prefer ${appDataReads.health} for imported health summaries or trends. The default arguments are topics and detail=summary. Choose relevant topics from ${HEALTH_CONTEXT_TOPICS.join(', ')}. Omit days and window by default. Only for a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both.`,
+          `Prefer ${appDataReads.health} for imported health summaries or trends. The default arguments are topics and detail=summary. Choose relevant topics from ${HEALTH_CONTEXT_TOPICS.join(', ')}.`,
+        health &&
+          (taskVersion === '88'
+            ? 'Omit period by default. For a duration copy the count and unit in period.recent with mode "duration". Use mode "dates" and period.fixedDates only for explicit calendar dates.'
+            : 'Omit days and window by default. Only for a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both.'),
         health &&
           toolNames.includes(appDataReads.personal) &&
           'Use raw record search for individual entries. Skip view=health_overview when the health tool is available.',
@@ -149,7 +152,7 @@ function withStreamedEvidenceLookup(
         { role: 'user', content: request },
       ];
     },
-  };
+  });
 }
 
 // The ordinary composer has both an implicit route and an explicit Conversation
@@ -158,8 +161,8 @@ export const ordinaryEvidenceLookupTask = withStreamedEvidenceLookup(
   freshConversationTask,
   '84',
 );
-export const compactEvidenceLookupTask = withStreamedEvidenceLookup(
-  freshCompactOrdinaryConversationTask,
+export const compactEvidenceLookupTask = compactOrdinaryTask(
+  ordinaryEvidenceLookupTask,
   '85',
 );
 
