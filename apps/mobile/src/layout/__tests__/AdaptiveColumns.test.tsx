@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { AdaptiveColumns } from '../AdaptiveColumns';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 
 function StatefulPanel({
   name,
