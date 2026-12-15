@@ -1,3 +1,5 @@
+import type { SqlDatabase } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 
 /** Overview evidence binds a synthetic SHA-256 receipt to a live generation.
@@ -20,5 +22,28 @@ export function installOverviewMetricBridges(generation: () => string) {
   } catch (error) {
     restoreExecution();
     throw error;
+  }
+}
+
+/** Keep the chart clock, generation witness and real database alive for the
+ * same comparison, including late reads during a time-window change. */
+export async function withOverviewMetrics(
+  now: Date,
+  generation: () => string,
+  run: (database: SqlDatabase) => Promise<void>,
+) {
+  jest.useFakeTimers({
+    now,
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
+  try {
+    const restore = installOverviewMetricBridges(generation);
+    try {
+      await withMigratedDatabase(({ database }) => run(database));
+    } finally {
+      restore();
+    }
+  } finally {
+    jest.useRealTimers();
   }
 }

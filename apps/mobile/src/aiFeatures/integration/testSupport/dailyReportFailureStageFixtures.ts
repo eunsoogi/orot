@@ -1,6 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
@@ -67,7 +68,7 @@ export function reportService(
 }
 
 export async function prepareReportDatabase(database: SqlDatabase) {
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   await createRecordRepository(database).put(
     'health_observation',
     reportObservation,
