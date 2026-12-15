@@ -26,7 +26,7 @@ type Props = {
 /**
  * Diet home trigger for day photo classification. Starts scanning and batched
  * classification inline without opening an intro or progress modal, renders live
- * percentage progress inside the button label, and opens a sheet only when first-time
+ * percentage progress inside the same cancelable button, and opens a sheet only when first-time
  * consent, candidate review, or original download retry is needed.
  */
 export function DayClassification({ day, actions, manual, disabled }: Props) {
@@ -77,10 +77,13 @@ export function DayClassification({ day, actions, manual, disabled }: Props) {
           titleStyle={running ? styles.tabular : undefined}
           variant="secondary"
           busy={running}
-          disabled={disabled}
+          pressableWhileBusy={running}
+          disabled={!running && disabled}
           title={buttonLabel}
           accessibilityRole="button"
-          accessibilityLabel={buttonLabel}
+          accessibilityLabel={
+            running ? t('diet.day.cancelActive') : buttonLabel
+          }
           accessibilityHint={running ? undefined : t('diet.day.startHint')}
           accessibilityValue={
             running
@@ -88,21 +91,14 @@ export function DayClassification({ day, actions, manual, disabled }: Props) {
               : undefined
           }
           onPress={() => {
-            if (!disabled && !running) {
+            if (running) {
+              flow.cancel();
+            } else if (!disabled) {
               setExpandSheet(false);
               flow.run(false);
             }
           }}
         />
-        {running ? (
-          <AppButton
-            testID="diet-day-classification-cancel"
-            variant="cancel"
-            size="compact"
-            title={t('diet.cancel')}
-            onPress={flow.cancel}
-          />
-        ) : null}
       </View>
       {showInlineNotice ? (
         <View
