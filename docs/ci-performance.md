@@ -4,14 +4,16 @@ Current execution procedures are in [development.md](development.md), and replac
 
 ## Required iOS app compile
 
-The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` target in Release for `generic/platform=iOS` with pinned Xcode 27.2 build 27B52, without signing, Simulator, tests or JavaScript bundle. Both measured runs were on pull request #3845 and selected the Mac compile because the change touched `scripts/ci/**` and the workflow.
+The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` target with Release compilation conditions for `generic/platform=iOS` with pinned Xcode 27.2 build 27B52, without signing, Simulator, tests or JavaScript bundle. Every measured run was on pull request #3845 and selected the Mac compile because the change touched `scripts/ci/**` and the workflow. Rows 3 and 4 temporarily restored the `fa0ab3e3` version of `MealPhotoDayPreview.swift`; both failed with `MealPhotoDayPreview.swift:75:47: error: generic parameter 'Output' could not be inferred` in the job log.
 
-| Hosted run | Source | pnpm store and lockfile verification | ONNX archives | Mac job | Toolchain and Pods | Compile step | Result |
+| Hosted run | Source | Compiler settings | pnpm store and lockfile verification | Mac job | Toolchain, Pods | Compile step | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [49426794848](https://github.com/eunsoogi/orot/actions/runs/49426794848) | `136aa9a1` | Missed, saved after the job | Hit | 15m30s | 49s and 1m51s | 11m30s | Passed |
-| [49429876827](https://github.com/eunsoogi/orot/actions/runs/49429876827) | `3cbec079`, temporary restore of the `fa0ab3e3` `MealPhotoDayPreview.swift` | Hit | Hit | 14m41s | 52s and 1m41s | 11m27s | Failed with `MealPhotoDayPreview.swift:75:47: error: generic parameter 'Output' could not be inferred` |
+| [49426794848](https://github.com/eunsoogi/orot/actions/runs/49426794848) | `136aa9a1` | Release defaults | Missed, saved after the job | 15m30s | 49s, 1m51s | 11m30s | Passed |
+| [49432574980](https://github.com/eunsoogi/orot/actions/runs/49432574980) | `b13b2b70` | Release defaults | Hit | 15m43s | 54s, 1m58s | 12m11s | Passed |
+| [49429876827](https://github.com/eunsoogi/orot/actions/runs/49429876827) | `3cbec079`, temporary restore | Release defaults | Hit | 14m41s | 52s, 1m41s | 11m27s | Failed as intended |
+| [49435402407](https://github.com/eunsoogi/orot/actions/runs/49435402407) | `036e9d34`, temporary restore | `-Onone`, single-file Swift, no dSYM | Hit | 13m08s | 46s, 1m44s | 9m57s | Failed as intended |
 
-The cold dependency cache cost about 50s; the warm Mac job stayed under the 15-minute target by 19s. Xcode compilation dominates and has no cross-run cache: CocoaPods targets and the app are rebuilt on every selected run, and the failing run reached the app's Swift error only after compiling the Pods. The Ubuntu selection and aggregate jobs took 10s and 3s; a pull request without native inputs allocates no Mac. Queue time before each job is not included. A later Xcode compilation cache would need its own hosted cold and warm measurements.
+ONNX SwiftPM archives hit in every run. The cold pnpm cache cost little; Xcode compilation dominates and has no cross-run cache, so CocoaPods targets and the app are rebuilt on every selected run and a Swift error in the app is reported only after the Pods compile. With Release optimization the warm successful job missed the 15-minute target, so the check keeps Release compilation conditions but compiles without the optimizer, whole-module Swift or dSYM generation. Optimizer-only failures remain outside this check. The Ubuntu selection and aggregate jobs take seconds; a pull request without native inputs allocates no Mac, as probe run [49432599234](https://github.com/eunsoogi/orot/actions/runs/49432599234) showed with the compile job skipped. Queue time before each job is not included.
 
 ## Paged-list visibility failure after successful producer builds
 
