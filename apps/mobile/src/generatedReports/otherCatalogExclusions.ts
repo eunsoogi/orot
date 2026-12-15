@@ -1,3 +1,4 @@
+import { isConversationMaterialKind } from './conversationMaterialKind';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { recentSummaryStamp, recentRemovalSelection } from './catalogRowOwner';
 import { stampRecentVisitRows } from './recentVisitStamp';
@@ -9,7 +10,8 @@ import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQues
 /** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
   if (row.unavailable || row.key !== `${row.origin}:${row.id}`) return false;
-  if (row.origin === 'conversation') return row.kind === 'possibilities';
+  if (row.origin === 'conversation')
+    return isConversationMaterialKind(row.kind);
   if (!row.removalVersion) return false;
   return row.origin === 'summary'
     ? row.kind === 'possibilities' ||

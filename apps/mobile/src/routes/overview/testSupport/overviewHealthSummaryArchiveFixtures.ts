@@ -94,7 +94,7 @@ export async function expectPatternFinderAndSavedSummary(
   const archive = within(await screen.findByTestId('summary-history-screen'));
   await fireEvent.press(
     await archive.findByRole('button', {
-      name: `${new Date(createdAt).toLocaleString('ko-KR')} · ${modelName}`,
+      name: `${new Date(createdAt).toLocaleString('ko-KR')} ${modelName}`,
     }),
   );
   const selected = within(
