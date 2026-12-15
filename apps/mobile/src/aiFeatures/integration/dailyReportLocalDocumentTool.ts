@@ -1,5 +1,5 @@
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -40,7 +40,7 @@ export function bindDailyReportLocalDocumentTool(input: {
   const witness = selected.onDeviceSelectionWitness;
   if (
     selected.remoteProcessing ||
-    selected.provider.id !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(selected.provider.id) ||
     !selected.provider.capabilities.toolCalling ||
     selected.option.privacyBoundary !== 'on-device' ||
     selected.option.availability.status !== 'available' ||

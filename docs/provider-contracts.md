@@ -38,6 +38,56 @@ Foundation Models stopped underlying inference. ChatGPT Simulator cancellation
 uses a synthetic account and intercepted HTTP responses, so it does not prove a
 live service stopped processing a request.
 
+## Processing location and app-data permissions
+
+`LanguageModelCapabilities.processing` declares where an adapter processes
+request content: `on-device` or `remote`. An adapter that declares nothing is
+remote (`providerProcessingLocation`). Apple Foundation Models on the device
+declares `on-device`; Private Cloud Compute, the ChatGPT plan, the Claude and
+Gemini API adapters and Calendar Decisions are remote. For every existing
+option the declared location equals the `remoteProcessing` value that provider
+selection already derives from `privacyBoundary`, and
+`agent/execution/__tests__/appDataModelAllowlist.test.ts` checks this.
+
+The declaration describes a processing boundary only. It never grants a local
+write, an app-data read, a recipient, an account or consent. The paths that do
+need such a permission compare the provider through one planning-owned
+allowlist in `apps/mobile/src/agent/execution/appDataModelAllowlist.ts`, and
+each keeps the rest of its gate (model id, selection witness, lease, consent)
+unchanged:
+
+| Path | Allowlist today |
+| --- | --- |
+| Saving memory from a conversation, including the local note and archived answer memory | Apple on-device |
+| Remote answer memory proven by the native plan owner | ChatGPT plan |
+| Bookmarking Visit Questions | Apple on-device |
+| Remembering a Health Summary section and classifying that request | Apple on-device |
+| Generating a recording title on the device | Apple on-device |
+| Local Daily document and its report bookmark | Apple on-device, exact app instance for the document |
+| Protected local input when a conversation resolves its voice selection | Apple on-device |
+
+A test-only adapter that declares `processing: 'on-device'` and every text
+capability is refused on these paths with no model dispatch, no confirmation
+and no storage write (`appDataModelAllowlistPaths.test.ts`, the
+`unlisted-on-device-provider` authored memory case and the `declared on-device
+provider` recording title case). Adding a provider to a list is a planning
+decision.
+
+## Feature vendor boundary check
+
+`apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts` scans
+feature source outside `src/providers` for imports of vendor adapters and for
+vendor provider id comparisons. Every match must appear in
+`providers/testSupport/featureVendorAllowlist.ts` with a reason, and every entry
+must still match, so the list can only shrink as paths move behind adapters.
+`policy` entries are documented exceptions that stay: the app-data allowlist
+module and the consent recipient and credential owners, whose wording, scope
+and stored grants do not change. `pending` entries are dispatch, selection,
+diagnostic or presentation paths that later migration steps move: small
+context window branches wait for the shared context window capability, and the
+conversation photo, local Daily handoff, recording recap, Calendar Decisions,
+encounter page and recording selection paths each have their own step.
+
 ## Visit-question workflow boundaries
 
 The app's visit-question route enters `runVisitQuestionWorkflow`, which invokes

@@ -14,6 +14,7 @@ import {
   source,
 } from '../../transcription/testSupport/transcriptEvidenceServiceFixtures';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { testOnDeviceProvider } from '../../providers/testSupport/testOnDeviceProvider';
 import { subscribeRecordingTitleCommitted } from '../recordingTitleCommit';
 import { createRecordingTitleGeneration } from '../recordingTitleGeneration';
 
@@ -27,6 +28,7 @@ test.each([
   'provider changed',
   'locked',
   'remote',
+  'declared on-device provider',
 ] as const)('exact current app-owned recording title: %s', async scenario => {
   const committed = jest.fn();
   const unsubscribe = subscribeRecordingTitleCommitted(committed);
@@ -64,11 +66,15 @@ test.each([
         finishReason: 'complete' as const,
       });
     });
-    const provider = { ...apple.provider, id: APPLE_PROVIDER_ID, generate };
+    // An unlisted adapter may declare on-device processing; it still gets no title path.
+    const unlisted = scenario === 'declared on-device provider';
+    const provider = unlisted
+      ? Object.assign(testOnDeviceProvider(), { generate })
+      : { ...apple.provider, id: APPLE_PROVIDER_ID, generate };
     const start = createRecordingTitleGeneration({
       readSelection: async () => ({
         providerId:
-          scenario === 'remote' ? 'chatgpt-plan:synthetic' : APPLE_PROVIDER_ID,
+          scenario === 'remote' ? 'chatgpt-plan:synthetic' : provider.id,
         modelId: apple.modelId,
       }),
       storage: async () => ({
@@ -101,7 +107,7 @@ test.each([
       () => true,
       scenario === 'return' || scenario === 'replacement',
     );
-    if (scenario === 'remote') {
+    if (scenario === 'remote' || unlisted) {
       expect(result).toBeUndefined();
       expect(generate).not.toHaveBeenCalled();
       expect(committed).not.toHaveBeenCalled();

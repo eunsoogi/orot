@@ -1,6 +1,7 @@
 import type { LanguageModelExecutionOptions } from './execution-options';
 export type { LanguageModelExecutionOptions } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
+import type { ProviderProcessingLocation } from './processing';
 
 export type ProviderId = string;
 
@@ -51,6 +52,8 @@ export interface ProviderCapabilities {
 }
 
 export interface LanguageModelCapabilities extends ProviderCapabilities {
+  /** Processing boundary only; omitted means remote. It grants no data access. */
+  readonly processing?: ProviderProcessingLocation;
   /** True only when this selected transport/model can receive input during an active response. */
   readonly midTurnSteering?: boolean;
   readonly streaming: boolean;

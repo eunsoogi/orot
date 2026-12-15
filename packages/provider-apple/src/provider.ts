@@ -29,25 +29,17 @@ import {
 } from './nativeHandoff';
 import { textUpdate } from './streamTextUpdate';
 import { AppleToolLifetime } from './toolLifetime';
+import { APPLE_PCC_PROVIDER_CAPABILITIES, APPLE_PROVIDER_CAPABILITIES } from './capabilities';
 
 export const APPLE_PROVIDER_ID = 'apple-foundation-models';
 export const APPLE_PCC_PROVIDER_ID = 'apple-private-cloud-compute';
 
-export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
-  inputTypes: ['text'],
-  streaming: true,
-  structuredOutput: true,
-  toolCalling: true,
-  nativeToolIntegerMinimum: true,
-  requestControls: ['maxOutputTokens', 'temperature'],
-  structuredOutputStreaming: true,
-};
 let requestSequence = 0;
 export class AppleFoundationModelsProvider implements LanguageModelProvider {
   readonly kind = 'language-model' as const;
   readonly id: string;
   readonly displayName: string;
-  readonly capabilities = APPLE_PROVIDER_CAPABILITIES;
+  readonly capabilities: LanguageModelCapabilities;
   private readonly toolLifetime: AppleToolLifetime;
   constructor(
     private readonly native: AppleFoundationModelsNativeBridge,
@@ -55,6 +47,8 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
   ) {
     // Model identities never share persisted selection or native tool continuations.
     this.id = route === 'on-device' ? APPLE_PROVIDER_ID : APPLE_PCC_PROVIDER_ID;
+    this.capabilities =
+      route === 'on-device' ? APPLE_PROVIDER_CAPABILITIES : APPLE_PCC_PROVIDER_CAPABILITIES;
     this.displayName =
       route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence · PCC';
     this.toolLifetime = new AppleToolLifetime((id) => native.cancel(id));

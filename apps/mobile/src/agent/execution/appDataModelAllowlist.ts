@@ -1,0 +1,55 @@
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { appleFoundationModelsProvider } from '../../providers/apple';
+
+/**
+ * The single place that names which providers may take part in app-data writes
+ * and protected local reads: saving memory from a conversation, bookmarking Visit
+ * Questions, remembering a Health Summary section, generating a recording title on
+ * the device, the local Daily document and protected local conversation input.
+ *
+ * These lists are planning decisions, not capabilities. A provider that declares
+ * `processing: 'on-device'` still gets none of these permissions until it is added
+ * here, so a new adapter cannot authorize a local write or an app-data read by
+ * describing itself. Each feature keeps its other gate conditions (model id,
+ * selection witness, consent, lease) exactly as before; this module replaces only
+ * the provider identity comparison.
+ */
+const onDeviceAppDataProviderIds: ReadonlySet<string> = new Set([
+  APPLE_PROVIDER_ID,
+]);
+
+/** The ChatGPT plan's native owner can prove a remote answer-memory write; its
+ * provider ids carry the issued client and model after this prefix. */
+const remoteAnswerMemoryProviderPrefix = 'chatgpt-plan:';
+
+/** Whether this provider id may use the on-device app-data paths listed above. */
+export function isOnDeviceAppDataProvider(
+  providerId: string | undefined,
+): boolean {
+  return providerId !== undefined && onDeviceAppDataProviderIds.has(providerId);
+}
+
+/** An allowlisted provider id whose resolved selection also stays on the device. */
+export function isOnDeviceAppDataSelection(selected: {
+  readonly provider: Pick<LanguageModelProvider, 'id'>;
+  readonly remoteProcessing: boolean;
+}): boolean {
+  return (
+    isOnDeviceAppDataProvider(selected.provider.id) &&
+    !selected.remoteProcessing
+  );
+}
+
+/** The local Daily document also requires the app's own on-device provider
+ * instance, so a wrapper or copy with an allowlisted id cannot open it. */
+export function isOnDeviceAppDataInstance(
+  provider: LanguageModelProvider,
+): boolean {
+  return provider === appleFoundationModelsProvider;
+}
+
+/** Whether a remote provider's native owner may prove an answer-memory write. */
+export function isRemoteAnswerMemoryProvider(providerId: string): boolean {
+  return providerId.startsWith(remoteAnswerMemoryProviderPrefix);
+}

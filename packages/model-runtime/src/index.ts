@@ -1,4 +1,6 @@
 export * from './contracts';
+export { providerProcessingLocation } from './processing';
+export type { ProviderProcessingLocation } from './processing';
 export type {
   PublicWebSearch,
   PublicWebSearchRequest,

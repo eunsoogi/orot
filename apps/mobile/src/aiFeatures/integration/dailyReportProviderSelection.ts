@@ -1,5 +1,5 @@
-import { appleFoundationModelsProvider } from '../../providers/apple';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
+import { isOnDeviceAppDataInstance } from '../../agent/execution/appDataModelAllowlist';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import {
   resolveSelectedAiProvider,
@@ -42,7 +42,7 @@ export async function selectDailyReportProvider(
         selected.status === 'ready' &&
         resolved.status === 'ready' &&
         !resolved.remoteProcessing &&
-        resolved.provider === appleFoundationModelsProvider &&
+        isOnDeviceAppDataInstance(resolved.provider) &&
         resolved.option.provider === resolved.provider
       )
         localSelections.set(selected, selected.provider);
