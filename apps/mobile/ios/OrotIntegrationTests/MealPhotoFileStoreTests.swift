@@ -148,6 +148,47 @@ final class MealPhotoFileStoreTests: XCTestCase {
         XCTAssertThrowsError(try MealPhotoFileStore(rootDirectory: root).store(display: display, thumbnail: thumbnail, id: "not-a-uuid"))
     }
 
+    /// Files written before the shared lifecycle, under the literal names and attributes that
+    /// version used, are still found, restored and reconciled with their bytes and flags kept.
+    func testFilesWrittenBeforeSharedLifecycleAreStillFound() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let (kept, staged, orphan) = ("00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b", "00000000-0000-4000-8000-00000000000c")
+        let legacy: [(String, Data, Bool)] = [
+            ("\(kept).jpg", display, false), ("\(kept).thumb.jpg", thumbnail, false), ("\(kept).capture-v2.jpg", Data("stamp".utf8), true),
+            (".pending-delete-\(staged).jpg", display, false), (".pending-delete-\(staged).thumb.jpg", thumbnail, false),
+            ("\(orphan).jpg", display, false), ("\(orphan).stamped.jpg", Data("old".utf8), true), (".recovery-\(kept).capture-v2.jpg", Data("part".utf8), true),
+        ]
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        for (name, data, excluded) in legacy {
+            var url = root.appendingPathComponent(name)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = excluded
+            try url.setResourceValues(values)
+        }
+        let store = MealPhotoFileStore(rootDirectory: root)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept.uppercased(), .display)), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .thumbnail)), thumbnail)
+
+        try store.reconcile(retainedIDs: [kept, staged])
+
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), [
+            "\(kept).jpg", "\(kept).thumb.jpg", "\(kept).capture-v2.jpg", "\(staged).jpg", "\(staged).thumb.jpg",
+        ])
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(staged, .display)), display)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(staged, .thumbnail)), thumbnail)
+        for (id, variant, excluded) in [(kept, MealPhotoFileStore.Variant.stamped, true), (staged, .display, false), (staged, .thumbnail, false)] {
+            let url = try store.existingFileURL(id, variant)
+            try assertMedicalDocumentCompleteProtection(url)
+            XCTAssertEqual(try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, excluded)
+        }
+        try store.stage(kept)
+        try store.restore(kept)
+        XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .stamped)), Data("stamp".utf8))
+    }
+
     private func temporaryRoot() -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("meal-photo-store-\(UUID().uuidString)", isDirectory: true)
