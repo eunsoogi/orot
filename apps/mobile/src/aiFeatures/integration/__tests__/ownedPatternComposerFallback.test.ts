@@ -50,13 +50,12 @@ test('an unmatched explicit comparison uses the existing current Pattern clarifi
   });
   expect(p.f.generate).toHaveBeenCalledTimes(1);
   expect(p.readDetails).not.toHaveBeenCalled();
-  const request = p.f.generate.mock.calls[0]?.[0];
-  expect(request?.messages[0]?.content).toContain(
+  const system = p.f.generate.mock.calls[0]?.[0]?.messages[0];
+  const guidance = system?.role === 'system' ? system.content : undefined;
+  expect(guidance).toContain(
     'choose health-pattern-clarify when zero or multiple offered plans match',
   );
-  expect(request?.messages[0]?.content).toContain(
-    'Do not use clarification for an ordinary lookup',
-  );
+  expect(guidance).toContain('Do not use clarification for an ordinary lookup');
 });
 
 test('ordinary and retired offers cannot dispatch a Pattern clarification', async () => {

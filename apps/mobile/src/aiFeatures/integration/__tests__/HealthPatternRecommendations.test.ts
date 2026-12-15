@@ -16,7 +16,6 @@ import {
 import { prepareHealthPatternQuestion } from '../../../routes/overview/healthPatternQuestionLabels';
 import { createPatternRecommendations } from '../healthPatternRecommendations';
 import type { requireSelectedAi } from '../provider';
-
 const deterministic = HEALTH_PATTERN_CATALOG[0]!;
 const novel = healthPatternPlanFor(
   'first-recorded-meal-clock',
@@ -24,7 +23,6 @@ const novel = healthPatternPlanFor(
   'same_civil_day',
   'earlier_vs_later_observed',
 )!;
-
 function makePlan({
   exposure,
   outcome,
@@ -33,29 +31,33 @@ function makePlan({
 }: typeof deterministic) {
   return { exposure, outcome, alignment, group };
 }
-
 function example(
   remoteProcessing = false,
   settings?: ExecutionConsentPort,
   questionAst?: readonly string[],
+  limits?: { selected?: number; adapter?: number; native?: true },
 ) {
   const native = { isCurrent: () => true, subscribe: () => () => {} };
-  const generate = jest.fn(async (_request: LanguageModelRequest) =>
-    providerSuccess<LanguageModelResponse>({
-      text: JSON.stringify({
-        type: 'result',
-        value: {
-          plans: [
-            { ...makePlan(novel), questionAst },
-            makePlan(deterministic),
-            makePlan(novel),
-          ],
-        },
-        citations: [],
+  const generate = jest.fn(
+    async (
+      _request: LanguageModelRequest,
+      _options?: Parameters<LanguageModelProvider['generate']>[1],
+    ) =>
+      providerSuccess<LanguageModelResponse>({
+        text: JSON.stringify({
+          type: 'result',
+          value: {
+            plans: [
+              { ...makePlan(novel), questionAst },
+              makePlan(deterministic),
+              makePlan(novel),
+            ],
+          },
+          citations: [],
+        }),
+        toolCalls: [],
+        finishReason: 'complete',
       }),
-      toolCalls: [],
-      finishReason: 'complete',
-    }),
   );
   const modelId = 'fixture-model';
   const provider: LanguageModelProvider = {
@@ -67,6 +69,8 @@ function example(
       streaming: false,
       structuredOutput: false,
       toolCalling: false,
+      requestControls: ['maxOutputTokens'],
+      contextWindowTokens: limits?.adapter,
     },
     generate,
   };
@@ -78,6 +82,8 @@ function example(
       modelId,
       displayName: provider.displayName,
       availability: { status: 'available' },
+      contextWindowTokens: limits?.selected,
+      nativeContextAdmission: limits?.native,
       privacyBoundary: remoteProcessing
         ? 'selected-context-remote'
         : 'on-device',
@@ -143,7 +149,6 @@ function example(
     },
   };
 }
-
 test('one shared graph call ranks a stronger attested proposal before the retained catalog choice', async () => {
   const fixture = example();
   expect(HEALTH_PATTERN_CATALOG).not.toContain(novel);
@@ -217,3 +222,29 @@ test('rejects extra metric, period and clinical wording from the visible questio
   ).toBe(true);
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  [1280, 8192],
+  [8192, 1280],
+])('keeps local only with caps %i/%i', async (selected, adapter) => {
+  const f = example(false, undefined, undefined, { selected, adapter });
+  expect(await f.recommend()).toEqual([deterministic]);
+  expect(f.generate).not.toHaveBeenCalled();
+});
+
+test.each([undefined, true] as const)(
+  'preserves the 8K and native admission path (%s)',
+  async native => {
+    const f = example(false, undefined, undefined, {
+      selected: 8192,
+      adapter: 16384,
+      native,
+    });
+    expect(await f.recommend()).toEqual([novel, deterministic]);
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    const [wire, options] = f.generate.mock.calls[0]!;
+    expect(wire.maxOutputTokens).toBe(384);
+    expect(wire.tools ?? []).toHaveLength(0);
+    expect(options?.analysisContextWindow).toBe(native ? 8192 : undefined);
+  },
+);

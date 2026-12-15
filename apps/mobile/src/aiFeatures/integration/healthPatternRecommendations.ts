@@ -3,6 +3,7 @@ import {
   runMultiAgentWorkflow,
   type ExecutionConsentPort,
 } from '@orot/agent-runtime';
+import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import {
   eligibleHealthPatternPlans,
@@ -63,6 +64,8 @@ export function createPatternRecommendations(
           ? isSettingsOnlyExecutionConsent(consent)
           : selected.onDeviceSelectionWitness?.isCurrent() === true);
       if (!selectedCurrent()) return await fallback();
+      const { contextProfile, contextWindowTokens, nativeContextAdmission } =
+        analysisWorkflowBudget(selected.option);
       const result = await runMultiAgentWorkflow(
         {
           ...task,
@@ -81,6 +84,9 @@ export function createPatternRecommendations(
             allowedScope: { sourceKinds: ['personal_record'] },
             budget: {
               ...DEFAULT_MULTI_AGENT_BUDGET,
+              contextProfile,
+              contextWindowTokens,
+              nativeContextAdmission,
               maxModelCalls: 1,
               maxPayloadBytes: 8 * 1024,
               maxOutputTokens: 384,
