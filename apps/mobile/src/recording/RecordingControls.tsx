@@ -24,6 +24,7 @@ export default function RecordingControls({
   onOpenSavedRecordings,
   stateReady,
   status,
+  retryStop,
   durationMs,
   amplitude,
   consentAcknowledged,
@@ -153,6 +154,7 @@ export default function RecordingControls({
           header={header}
           session={{
             status,
+            retryStop,
             durationMs,
             amplitude,
             controlsBusy:
@@ -165,12 +167,21 @@ export default function RecordingControls({
             onStop,
           }}
           secondary={
-            <RecordingGuidancePanel
-              status={status}
-              consentAcknowledged={consentAcknowledged}
-              controlsBusy={controlsBusy}
-              onToggleConsent={onToggleConsent}
-            />
+            retryStop ? (
+              <Text
+                accessibilityRole="alert"
+                style={recordingControlStyles.status}
+              >
+                {t('recording.closedTakeHint')}
+              </Text>
+            ) : (
+              <RecordingGuidancePanel
+                status={status}
+                consentAcknowledged={consentAcknowledged}
+                controlsBusy={controlsBusy}
+                onToggleConsent={onToggleConsent}
+              />
+            )
           }
           testID="recording-content-columns"
           edge={edge}
