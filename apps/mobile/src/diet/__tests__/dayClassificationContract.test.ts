@@ -41,9 +41,11 @@ async function run(text: string) {
     new AbortController().signal,
     () => {},
     async () => model,
-    { has: async () => true } as ReturnType<
-      typeof import('../classifyDayPhotos').dayConsent
-    >,
+    {
+      has: async () => true,
+      hasDigest: async () => true,
+      grant: async () => null,
+    },
   );
   expect(send).toHaveBeenCalledTimes(1);
   return outcome;
