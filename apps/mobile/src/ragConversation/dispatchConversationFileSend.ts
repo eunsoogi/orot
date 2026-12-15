@@ -8,6 +8,7 @@ import {
   consumeVerifiedConversationFile,
   type ConversationFileReceipt,
 } from './conversationFileNativeModule';
+import { ownConversationFileDraft } from './conversationFileDraftOwner';
 import { conversationSelectedFilePorts } from './conversationSelectedFileAuthorization';
 import type { ConversationSessions } from './conversationSessionTypes';
 
@@ -122,11 +123,12 @@ export async function dispatchConversationFileSend(input: {
   };
   if (session()?.draft !== rawDraft) return { status: 'cancelled' };
   if (!prompt) store.setDraft(id, selectedLabel);
-  await store.send(id, sender);
-
-  // The store puts back only the trimmed question. Restore the exact input for
-  // this turn, including after removal or cancel aborted the send, but never
-  // over newer typing or a replacement turn that already changed the draft.
-  if (!answered && session()?.draft === question) store.setDraft(id, rawDraft);
+  // Trimming applies only to the sent text; the turn owns the exact draft.
+  const draft = ownConversationFileDraft(store, id, question, rawDraft);
+  try {
+    await store.send(id, sender);
+  } finally {
+    draft.settle(answered);
+  }
   return outcome;
 }
