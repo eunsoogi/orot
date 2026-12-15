@@ -140,6 +140,7 @@ test.each([false, true])(
       if (corrupt)
         await f.database.execute(
           "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.id','wrong') WHERE id='newer'",
+          [],
         );
       const stamp = { artifactId: 'older', createdAt: older };
       const read = f.read(stamp);
