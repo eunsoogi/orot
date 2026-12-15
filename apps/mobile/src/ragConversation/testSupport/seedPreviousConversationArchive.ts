@@ -1,12 +1,8 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
 
 export const plan = {
@@ -42,7 +38,7 @@ export async function seedPreviousConversationArchive(
     signal: AbortSignal;
   },
 ) {
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const repository = createRecordRepository(database);
   const observedAt = '2026-10-01T01:00:00Z';
   const related = healthObservation('related', 'heart_rate', observedAt);

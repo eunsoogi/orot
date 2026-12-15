@@ -1,5 +1,6 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { type ReactNode, useSyncExternalStore } from 'react';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
@@ -19,8 +20,8 @@ export async function fixture(
     storage: ReturnType<typeof createConversationArtifactStorage>,
   ) => Promise<void>,
 ) {
-  const f = openSqliteTestDatabase(':memory:');
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   let check = false;
   const forbidden = jest.fn();
   const query = (sql: string) => {
