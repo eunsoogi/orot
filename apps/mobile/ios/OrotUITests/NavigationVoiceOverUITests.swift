@@ -117,10 +117,11 @@ extension RootNavigationUITests {
             XCTAssertTrue(service.isEnabled)
             app.launch()
             NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-            let conversation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation").control
-            try focusWithVoiceOver(conversation, expected: "대화 탭", service: service, observationApp: app)
-            // The five existing root actions form a single ordered navigation group in both Duo states.
-            for label in ["한눈에 탭", "기록 탭", "일정 탭", "설정 탭"] {
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
+            let overview = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control
+            try focusWithVoiceOver(overview, expected: "한눈에 탭", service: service, observationApp: app)
+            // The four existing root actions form a single ordered navigation group in both Duo states.
+            for label in ["식단 탭", "기록 탭", "설정 탭"] {
                 try assertVoiceOverSpeech("root-forward-\(label)", expected: label) { try service.moveForward() }
             }
             let settings = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control

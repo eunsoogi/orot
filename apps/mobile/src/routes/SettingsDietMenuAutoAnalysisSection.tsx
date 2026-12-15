@@ -125,7 +125,7 @@ export function SettingsDietMenuAutoAnalysisSection({
   const pending = state.status !== 'checking' && state.on && !on;
   const status =
     state.status === 'checking'
-      ? null
+      ? t('settings.dietMenuAuto.checking')
       : state.status === 'unsupported'
         ? t('settings.dietMenuAuto.unsupported')
         : state.status === 'unavailable'

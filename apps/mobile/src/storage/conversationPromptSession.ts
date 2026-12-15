@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlValue } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { PROMPT_CHECKPOINT_TABLE as table } from './conversationPromptCheckpointSchema';
 import {
   MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES,
@@ -49,7 +49,6 @@ const columns = [
   'created_at',
 ] as const;
 const insert = `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
-type SqlRow = Record<string, SqlValue>;
 
 /** Thrown only to roll back an interrupted checkpoint write. */
 const interrupted = new Error('Prompt checkpoint write interrupted.');
@@ -89,8 +88,6 @@ export function createConversationPromptCheckpoints(
       await ensure();
       // Assigned inside the transaction callback; keep the declared unions.
       let result = 'cancelled' as PromptCheckpointPublication;
-      let previous = null as SqlRow | null;
-      let written: SqlValue[] = [];
       await database
         .transaction(async tx => {
           if (signal.aborted) return;
@@ -108,69 +105,33 @@ export function createConversationPromptCheckpoints(
             return;
           }
           if (signal.aborted) return;
-          previous =
-            (
-              await tx.execute(
-                `SELECT ${columns.join(', ')} FROM ${table} WHERE session_id=? AND route_key=?`,
-                [input.sessionId, input.routeKey],
-              )
-            ).rows[0] ?? null;
           const cutoff = input.prefix.entries[input.prefix.count - 1]!;
-          await tx.execute(
-            insert,
-            (written = [
-              input.sessionId,
-              input.version,
-              input.routeKey,
-              input.prefix.count,
-              cutoff.createdAt,
-              cutoff.id,
-              JSON.stringify(input.prefix.entries),
-              input.payloadKind,
-              input.payload,
-              input.createdAt,
-            ]),
-          );
-          // Retirement or cancellation before commit must leave no new row:
-          // throwing rolls the write back and keeps any earlier checkpoint.
+          await tx.execute(insert, [
+            input.sessionId,
+            input.version,
+            input.routeKey,
+            input.prefix.count,
+            cutoff.createdAt,
+            cutoff.id,
+            JSON.stringify(input.prefix.entries),
+            input.payloadKind,
+            input.payload,
+            input.createdAt,
+          ]);
+          // The final cancellation and ownership check and the commit run in
+          // one synchronous step: no other task can interleave, so a write is
+          // either committed while both still hold or rolled back unseen.
           if (signal.aborted || !isCurrent()) {
             result = signal.aborted ? 'cancelled' : 'owner_changed';
             throw interrupted;
           }
+          tx.commit();
           result = 'published';
         })
         .catch(error => {
           if (error !== interrupted) throw error;
         });
-      if (result !== 'published') return result;
-      // Cancellation or retirement can land after the last in-transaction
-      // check but before the commit settles. Confirm the committed row, then
-      // decide synchronously: either report it, or undo it below.
-      const mine = await database.execute(
-        `SELECT 1 FROM ${table} WHERE ${columns.map(c => `${c}=?`).join(' AND ')}`,
-        written,
-      );
-      if (!signal.aborted && isCurrent())
-        return mine.rows.length ? 'published' : 'prefix_changed';
-      await database.transaction(async tx => {
-        // Undo only our own row; a later writer or an invalidation wins.
-        const still = await tx.execute(
-          `SELECT 1 FROM ${table} WHERE ${columns.map(c => `${c}=?`).join(' AND ')}`,
-          written,
-        );
-        if (!still.rows.length) return;
-        if (previous)
-          await tx.execute(
-            insert,
-            columns.map(c => previous![c]!),
-          );
-        else
-          await tx.execute(
-            `DELETE FROM ${table} WHERE session_id=? AND route_key=?`,
-            [input.sessionId, input.routeKey],
-          );
-      });
-      return signal.aborted ? 'cancelled' : 'owner_changed';
+      return result;
     },
 
     /** Return the route's checkpoint with the exact uncompressed tail, or the

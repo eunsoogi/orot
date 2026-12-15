@@ -30,11 +30,11 @@ function interruptAfterInsert(database: SqlDatabase, afterInsert: () => void) {
   } as SqlDatabase;
 }
 
-/** Runs `beforeCommit` after the publish callback's last check returns and
- * before the transaction commits: the gap between check and commit. */
-function interruptBeforeCommit(
+/** Runs `afterCallback` once the publish callback returned. The callback
+ * commits synchronously right after its last check, so this is after commit. */
+function interruptAfterCallback(
   database: SqlDatabase,
-  beforeCommit: () => void,
+  afterCallback: () => void,
 ) {
   return {
     ...database,
@@ -42,7 +42,7 @@ function interruptBeforeCommit(
     transaction: operation =>
       database.transaction(async tx => {
         await operation(tx);
-        beforeCommit();
+        afterCallback();
       }),
   } as SqlDatabase;
 }
@@ -54,14 +54,9 @@ async function storedPayload(database: SqlDatabase) {
   return rows.map(row => row.payload);
 }
 
-test.each([
-  ['owner retirement', 'after insert'],
-  ['cancellation', 'after insert'],
-  ['owner retirement', 'between the last check and commit'],
-  ['cancellation', 'between the last check and commit'],
-] as const)(
-  'keeps the earlier checkpoint when %s happens %s',
-  async (interruption, moment) => {
+test.each(['owner retirement', 'cancellation'] as const)(
+  'keeps the earlier checkpoint when %s happens after insert',
+  async interruption => {
     const { fixture, storage, session, append } = await sessionFixture();
     try {
       for (let n = 1; n <= 6; n++) await append(`turn-${n}`, n);
@@ -78,9 +73,7 @@ test.each([
           ? (current = false)
           : controller.abort();
       const store = createConversationPromptCheckpoints(
-        moment === 'after insert'
-          ? interruptAfterInsert(fixture.database, interrupt)
-          : interruptBeforeCommit(fixture.database, interrupt),
+        interruptAfterInsert(fixture.database, interrupt),
         async () => {},
         () => current,
       );
@@ -102,6 +95,53 @@ test.each([
       // The earlier committed checkpoint is preserved unchanged.
       expect(await storedPayload(fixture.database)).toEqual([
         'Synthetic summary of the covered prefix.',
+      ]);
+    } finally {
+      fixture.close();
+    }
+  },
+);
+
+test.each(['owner retirement', 'cancellation'] as const)(
+  'keeps a committed replacement when %s only happens after commit',
+  async interruption => {
+    const { fixture, storage, session, append } = await sessionFixture();
+    try {
+      for (let n = 1; n <= 6; n++) await append(`turn-${n}`, n);
+      expect(await publishPrefix(storage, session, 2)).toBe('published');
+      const turns = await storage.readEligiblePromptSession(
+        session.id,
+        session.version,
+        signal,
+      );
+      let current = true;
+      const controller = new AbortController();
+      const store = createConversationPromptCheckpoints(
+        interruptAfterCallback(fixture.database, () =>
+          interruption === 'owner retirement'
+            ? (current = false)
+            : controller.abort(),
+        ),
+        async () => {},
+        () => current,
+      );
+      const result = await store.publishPromptCheckpoint(
+        {
+          sessionId: session.id,
+          version: session.version,
+          routeKey: route,
+          prefix: promptPrefixWitness(turns!, 4),
+          payloadKind: 'local_summary',
+          payload: 'Replacement synthetic summary.',
+          createdAt: '2026-12-15T00:00:00.000Z',
+        },
+        controller.signal,
+      );
+      // The check and commit were one step, so the result matches what other
+      // connections can already read.
+      expect(result).toBe('published');
+      expect(await storedPayload(fixture.database)).toEqual([
+        'Replacement synthetic summary.',
       ]);
     } finally {
       fixture.close();

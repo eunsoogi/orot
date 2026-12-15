@@ -13,7 +13,7 @@ test('both App-backed Routes cases prepare appearance before route assertions, n
     const launch = body.indexOf('app.launch()');
     const prepare = body.indexOf('try RoutesAppearanceUITestConditions.prepare(app)');
     const firstRoute = body.search(
-      /try NavigationUITestConditions.openTab|XCTAssertTrue\(UITestConditions.exists\(node\(app, "rag-conversation-screen"/,
+      /try NavigationUITestConditions\.(?:openTab|openOverviewConversation)|XCTAssertTrue\(UITestConditions.exists\(node\(app, "rag-conversation-screen"/,
     );
     assert.ok(launch >= 0 && prepare > launch && firstRoute > prepare);
     assert.ok(body.includes('"ai-feature-visit-questions"'));
@@ -116,7 +116,7 @@ test('the Settings return uses the visible root row, selected tab and dismissed 
     root,
   );
   const conversation = body.indexOf(
-    'try NavigationUITestConditions.openTab(app, "conversation"',
+    'try NavigationUITestConditions.openOverviewConversation(app)',
     root,
   );
   assert.ok(back >= 0 && root > back && conversation > root);
