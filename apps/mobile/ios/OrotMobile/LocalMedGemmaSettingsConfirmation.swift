@@ -89,7 +89,7 @@ final class LocalMedGemmaSettingsControl: UIView {
         }
     }
 
-    /// Only this native action can reach the fixed, single-use UIKit confirmation.
+    /// Only this visible native tap can authorize download or begin the preparation review.
     @objc private func reviewSetup() {
         if let active = accepted.active {
             accepted.cancelTransfer(active.review.context.id); return
@@ -119,23 +119,22 @@ final class LocalMedGemmaSettingsControl: UIView {
         ), !binding.isRetired else { return }
 
         let ttl: TimeInterval = 120
-        let sheet = LocalMedGemmaReviewSheetHandle.make(
-            intent: intent, mayOpenOfficialPage: { [weak self] in
-                guard let self, let pending, pending.context.id == id else { return false }
-                return LocalMedGemmaDownloadAdmission.current && isLiveReview(pending)
-            },
-            decision: { [weak self] decision in self?.finish(id, decision: decision, dismiss: false) },
-        )
+        let sheet = intent == .prepare
+            ? LocalMedGemmaReviewSheetHandle.makePreparation(
+                decision: { [weak self] decision in self?.finish(id, decision: decision, dismiss: false) },
+            ) : nil
         let work = Review(.init(
             id: id, intent: intent, anchor: anchor, scene: scene, root: root, sheet: sheet,
             binding: binding, deadline: ProcessInfo.processInfo.systemUptime + ttl,
         ))
-        pending = work
         work.schedule.start(
-            window: anchor.window, ttl: ttl,
+            window: anchor.window, ttl: sheet == nil ? nil : ttl,
             onKeyLoss: { [weak self] in self?.retire(id) },
             onDeadline: { [weak self] in self?.finish(id, decision: nil, dismiss: true) },
         )
+        // The owned visible Download tap itself is the one-shot authorization.
+        guard let sheet else { startDownload(work); return }
+        pending = work
         anchor.present(sheet.controller) { [weak self, closeIfOwned = sheet.closeIfOwned] presented in
             guard let self, let pending, pending.context.id == id else {
                 // UIKit may attach the old controller after its route was lost.
@@ -155,22 +154,23 @@ final class LocalMedGemmaSettingsControl: UIView {
     }
 
     private func isLiveReview(_ work: Review) -> Bool {
-        work.presented && !work.context.binding.isRetired &&
+        guard let sheet = work.context.sheet else { return false }
+        return work.presented && !work.context.binding.isRetired &&
             ProcessInfo.processInfo.systemUptime < work.context.deadline &&
             isCurrent(window: work.context.anchor.window, scene: work.context.scene, root: work.context.root) &&
-            work.context.anchor.presentationRelationshipMatches(work.context.sheet.controller) &&
-            work.context.anchor.presentedControllerSharesWindow(work.context.sheet.controller) &&
-            work.context.anchor.presentationIsFrontmost(work.context.sheet.controller)
+            work.context.anchor.presentationRelationshipMatches(sheet.controller) &&
+            work.context.anchor.presentedControllerSharesWindow(sheet.controller) &&
+            work.context.anchor.presentationIsFrontmost(sheet.controller)
     }
 
     private func finish(_ id: UUID, decision: SetupDecision?, dismiss: Bool) {
         guard let work = pending, work.context.id == id else { return }
         pending = nil
         work.schedule.cancelDeadline()
-        work.context.sheet.invalidateAuthorization()
+        work.context.sheet?.invalidateAuthorization()
         defer {
             if dismiss {
-                work.context.sheet.closeIfOwned()
+                work.context.sheet?.closeIfOwned()
             }
         }
 
@@ -179,17 +179,16 @@ final class LocalMedGemmaSettingsControl: UIView {
         switch (work.context.intent, decision) {
         case (.prepare, .prepare) where LocalMedGemmaDownloadAdmission.preparationAdmitted:
             startPreparation(work)
-        case let (.download, .download(bearer)) where LocalMedGemmaDownloadAdmission.current:
-            startDownload(work, bearer: bearer)
         default:
             release(work)
         }
     }
 
-    private func startDownload(_ work: Review, bearer: String) {
+    private func startDownload(_ work: Review) {
+        guard LocalMedGemmaDownloadAdmission.current else { release(work); return }
         accepted.startDownload(work) { notify in
             try LocalMedGemmaArtifactTransfer.begin(
-                binding: work.context.binding, bearer: bearer,
+                binding: work.context.binding,
                 directory: LocalMedGemmaReceivedInventory.appDirectory(), notify: notify,
             )
         }

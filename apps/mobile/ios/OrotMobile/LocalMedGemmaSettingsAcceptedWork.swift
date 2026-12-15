@@ -44,7 +44,7 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
             }
             active = (work, transfer)
             hooks.setActionTitle(String(localized: "Cancel download"))
-            hooks.setStatus(String(localized: "Connecting to model publisher"))
+            hooks.setStatus(String(localized: "Starting model download"))
         } catch LocalMedGemmaTransferError.alreadyReceived {
             guard hooks.isCurrent(work), hooks.mayReportPreflightFailure(work) else { hooks.release(work); return }
             hooks.display(.received)
@@ -84,7 +84,7 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         guard hooks.isCurrent(work), !hooks.isRetired(work) else { return false }
         if capacity == Int32(OrotLocalMedGemmaCapacityInsufficient) {
             // A later tap should verify the destination before asking for
-            // another token; an earlier publication may now be visible.
+            // another transfer; an earlier publication may now be visible.
             if includesDownload {
                 hooks.display(.recheck)
             }
@@ -172,7 +172,7 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
         case let .failed(reason):
             switch reason {
             case .accessRequired:
-                hooks.setStatus(String(localized: "Hugging Face model access is required. Nothing was downloaded."))
+                hooks.setStatus(String(localized: "The model download is unavailable. Nothing was downloaded."))
             case .storageFull:
                 hooks.setStatus(String(localized: "The download stopped because device storage is full. Free up space and try again."))
             default:
@@ -180,7 +180,7 @@ final class LocalMedGemmaSettingsAcceptedWork<Review> {
             }
             hooks.release(active.review)
             self.active = nil
-            hooks.setActionTitle(String(localized: "Review setup"))
+            hooks.setActionTitle(String(localized: "Download model"))
         }
     }
 

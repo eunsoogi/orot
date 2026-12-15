@@ -141,7 +141,7 @@ final class LocalMedGemmaSettingsReview {
         let anchor: WindowPresentationAnchor
         let scene: UIWindowScene
         let root: UIViewController
-        let sheet: LocalMedGemmaReviewSheetHandle
+        let sheet: LocalMedGemmaReviewSheetHandle?
         let binding: LocalMedGemmaSettingsRetirement.Binding
         let deadline: TimeInterval
     }

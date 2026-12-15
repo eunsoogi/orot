@@ -171,7 +171,7 @@ final class LocalMedGemmaSettingsStatus: NSObject {
                 return
             }
             status.text = String(localized: "MedGemma 2 · About 4.7 GB to download")
-            button.configuration?.title = String(localized: "Review download")
+            button.configuration?.title = String(localized: "Download model")
         case .received:
             guard LocalMedGemmaDownloadAdmission.preparationAdmitted else {
                 status.text = String(localized: "Downloaded on this device. Preparation is not available in this build.")

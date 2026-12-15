@@ -6,21 +6,12 @@ typealias LocalMedGemmaLiteratureConsentSender =
 /// Copy and layout only. The review controller still owns actions and authorization.
 @MainActor
 enum LocalMedGemmaReviewPresentation {
-    static func title(isPreparing: Bool) -> String {
-        isPreparing
-            ? String(localized: "Prepare the downloaded MedGemma 2")
-            : String(localized: "Review MedGemma 2 download")
+    static var title: String { String(localized: "Prepare the downloaded MedGemma 2") }
+    static var explanation: String {
+        String(localized: "This checks and copies the downloaded model into protected on-device storage. It needs about 4.8 GB of additional free space during preparation. It does not download again, select the model, or activate it.")
     }
 
-    static func explanation(isPreparing: Bool) -> String {
-        isPreparing
-            ? String(localized: "This checks and copies the downloaded model into protected on-device storage. It needs about 4.8 GB of additional free space during preparation. It does not download again, select the model, or activate it.")
-            : String(localized: "First request access on the official model page. Create a fine-grained read token for this model. When you return to Orot, open Review download again and paste the token to request the download. Orot sends the token only to Hugging Face and does not save it. The download uses about 4.7 GB of data. About 9.5 GB of free storage is needed for download and later preparation. Your selected provider does not change.")
-    }
-
-    static func nextAction(isPreparing: Bool) -> String {
-        isPreparing ? String(localized: "Prepare model") : String(localized: "Download model")
-    }
+    static var nextAction: String { String(localized: "Prepare model") }
 
     static func installRows(_ rows: [UIView], in view: UIView) {
         let scroll = UIScrollView()

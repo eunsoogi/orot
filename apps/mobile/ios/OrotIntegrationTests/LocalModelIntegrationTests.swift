@@ -85,3 +85,62 @@ final class LocalModelIntegrationTests: OrotFailFastTestCase {
         return value
     }
 }
+
+/// Metadata/request probes only: the reserved test host is never contacted.
+final class LocalMedGemmaDownloadRequestTests: XCTestCase {
+    private let host = "download.example.invalid"
+    private let path = "/\(LocalMedGemmaPublisherTransfer.revision)/medgemma-2-e4b-it.litertlm"
+
+    func testOnlyAnImmutableCredentialFreeOriginIsAdmitted() throws {
+        let raw = "https://\(host)\(path)"
+        let artifact = try XCTUnwrap(LocalMedGemmaPublisherTransfer.artifactURL(raw))
+        let request = LocalMedGemmaPublisherTransfer.request(artifact)
+        XCTAssertEqual(request.url?.absoluteString, raw)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept-Encoding"), "identity")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Proxy-Authorization"))
+        XCTAssertFalse(request.httpShouldHandleCookies)
+
+        for candidate in [
+            "",
+            "http://\(host)\(path)",
+            "https://user:password@\(host)\(path)",
+            "https://\(host):8080\(path)",
+            "\(raw)?",
+            "\(raw)?key=synthetic",
+            "\(raw)#artifact",
+            "https://\(host)/main/medgemma-2-e4b-it.litertlm",
+            "https://\(host)/account\(path)",
+        ] {
+            XCTAssertNil(LocalMedGemmaPublisherTransfer.artifactURL(candidate))
+        }
+        XCTAssertNil(LocalMedGemmaPublisherTransfer.artifactURL(nil))
+    }
+
+    func testExactResponseSupportsOptionalDigestButRejectsCredentialsAndPartialBytes() throws {
+        let url = try XCTUnwrap(LocalMedGemmaPublisherTransfer.artifactURL("https://\(host)\(path)"))
+        func mock(_ status: Int, _ extra: [String: String] = [:], responseURL: URL? = nil) throws -> HTTPURLResponse {
+            let headers = ["Content-Length": "5", "Content-Type": "application/octet-stream"]
+                .merging(extra) { _, supplied in supplied }
+            return try XCTUnwrap(
+                HTTPURLResponse(url: responseURL ?? url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers),
+            )
+        }
+        func receive(_ response: HTTPURLResponse) throws -> (length: Int64, digest: String?) {
+            try LocalMedGemmaResponseMetadata.receive(response, expectedURL: url, maximumBytes: 5)
+        }
+        XCTAssertEqual(try receive(mock(200)).length, 5)
+        XCTAssertNil(try receive(mock(200)).digest)
+        let supplied = String(repeating: "a", count: 64)
+        XCTAssertEqual(try receive(mock(200, ["X-Content-SHA256": supplied])).digest, supplied)
+        XCTAssertThrowsError(try receive(mock(200, ["X-Content-SHA256": "invalid"])))
+        XCTAssertThrowsError(try receive(mock(206, ["Content-Range": "bytes 0-4/5"])))
+        XCTAssertThrowsError(try receive(mock(401)))
+        XCTAssertThrowsError(try receive(mock(200, ["Content-Encoding": "gzip"])))
+        XCTAssertThrowsError(try receive(mock(200, ["Content-Length": "6"])))
+        let another = try XCTUnwrap(URL(string: "https://other.example.invalid\(path)"))
+        XCTAssertThrowsError(try receive(mock(200, responseURL: another)))
+    }
+}

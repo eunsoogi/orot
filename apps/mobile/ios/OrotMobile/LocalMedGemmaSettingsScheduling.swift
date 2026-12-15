@@ -34,7 +34,7 @@ enum LocalMedGemmaDownloadAdmission {
     }
 
     static var current: Bool {
-        availability == .eligible
+        availability == .eligible && LocalMedGemmaPublisherTransfer.configuredArtifact != nil
     }
 
     static var preparationAdmitted: Bool {
@@ -42,7 +42,7 @@ enum LocalMedGemmaDownloadAdmission {
             // This profile only selects an already prepared installation.
             false
         #elseif OROT_LITERT_SIGNED_PRODUCT_SETUP && OROT_LITERT_LLGUIDANCE_SIGNED_ATTESTATION
-            current
+            availability == .eligible
         #else
             true
         #endif
@@ -51,7 +51,7 @@ enum LocalMedGemmaDownloadAdmission {
     static var unavailableMessage: String? {
         switch availability {
         case .eligible:
-            nil
+            current ? nil : String(localized: "Model download is not configured for this build.")
         case .setupDisabled:
             String(localized: "Model download is not available in this build.")
         case .unsupportedTarget:
@@ -144,7 +144,7 @@ final class LocalMedGemmaReviewSchedule {
     private var keyWindowObserver: NSObjectProtocol?
 
     func start(
-        window: UIWindow, ttl: TimeInterval,
+        window: UIWindow, ttl: TimeInterval?,
         onKeyLoss: @escaping @MainActor @Sendable () -> Void,
         onDeadline: @escaping @MainActor @Sendable () -> Void,
     ) {
@@ -154,6 +154,7 @@ final class LocalMedGemmaReviewSchedule {
             // Observe the loss, not a later foreground sample that might already be active.
             MainActor.assumeIsolated { onKeyLoss() }
         }
+        guard let ttl else { return }
         let timeout = DispatchWorkItem(block: onDeadline)
         self.timeout = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + ttl, execute: timeout)

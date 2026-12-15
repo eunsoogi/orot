@@ -1,10 +1,11 @@
 import Foundation
 
-/// Validates only final response metadata. It cannot request a transfer or issue a receipt.
+/// Validates only the exact configured artifact response. A publisher SHA-256 is
+/// optional; the existing local seal still verifies the received bytes.
 enum LocalMedGemmaResponseMetadata {
     static func receive(
-        _ response: HTTPURLResponse, expectedURL: URL, publisherURL: URL, revision: String,
-        maximumBytes: Int64, linkedLength: Int64?, exactDigest: String?,
+        _ response: HTTPURLResponse, expectedURL: URL,
+        maximumBytes: Int64,
     ) throws -> (length: Int64, digest: String?) {
         if [401, 403].contains(response.statusCode) {
             throw LocalMedGemmaTransferError.accessRequired
@@ -15,14 +16,14 @@ enum LocalMedGemmaResponseMetadata {
               ["application/octet-stream", "binary/octet-stream"].contains(response.mimeType ?? "")
         else { throw LocalMedGemmaTransferError.invalidResponse }
 
-        if response.url == publisherURL,
-           let commit = response.value(forHTTPHeaderField: "X-Repo-Commit"), commit != revision
-        {
-            throw LocalMedGemmaTransferError.invalidResponse
-        }
         let length = response.expectedContentLength
-        guard length > 0, length <= maximumBytes, linkedLength == nil || linkedLength == length
-        else { throw LocalMedGemmaTransferError.invalidSize }
-        return (length, exactDigest)
+        guard length > 0, length <= maximumBytes else { throw LocalMedGemmaTransferError.invalidSize }
+        let digest = response.value(forHTTPHeaderField: "X-Content-SHA256")?.lowercased()
+        if let digest {
+            guard digest.utf8.count == 64,
+                  digest.utf8.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) })
+            else { throw LocalMedGemmaTransferError.integrity }
+        }
+        return (length, digest)
     }
 }

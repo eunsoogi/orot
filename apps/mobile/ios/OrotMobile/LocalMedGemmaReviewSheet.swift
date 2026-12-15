@@ -5,7 +5,7 @@ enum SetupIntent: Equatable {
 }
 
 enum SetupDecision {
-    case download(String), prepare
+    case prepare
 }
 
 /// Only the creating control receives the teardown handles for this sheet.
@@ -15,14 +15,8 @@ struct LocalMedGemmaReviewSheetHandle {
     let closeIfOwned: () -> Void
     let invalidateAuthorization: () -> Void
 
-    static func make(
-        intent: SetupIntent,
-        mayOpenOfficialPage: @escaping () -> Bool,
-        decision: @escaping (SetupDecision?) -> Void,
-    ) -> Self {
-        let sheet = LocalMedGemmaSetupReviewSheet(
-            intent: intent, mayOpenOfficialPage: mayOpenOfficialPage, decision: decision,
-        )
+    static func makePreparation(decision: @escaping (SetupDecision?) -> Void) -> Self {
+        let sheet = LocalMedGemmaSetupReviewSheet(decision: decision)
         return Self(
             controller: sheet,
             closeIfOwned: { [weak sheet] in sheet?.closeIfOwned() },
@@ -46,17 +40,10 @@ struct LocalMedGemmaReviewSheetHandle {
 /// native action while its exact presentation is still attached and frontmost.
 private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     private var decision: ((SetupDecision?) -> Void)?
-    private let intent: SetupIntent?
+    private let isPreparing: Bool
     private var literatureDecision: ((Bool) -> Void)?
-    private let mayOpenOfficialPage: () -> Bool
-    private let token = UITextField()
-    private let validation = UILabel()
-
-    init(intent: SetupIntent, mayOpenOfficialPage: @escaping () -> Bool,
-         decision: @escaping (SetupDecision?) -> Void)
-    {
-        self.intent = intent
-        self.mayOpenOfficialPage = mayOpenOfficialPage
+    init(decision: @escaping (SetupDecision?) -> Void) {
+        isPreparing = true
         self.decision = decision
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .formSheet
@@ -64,8 +51,7 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
 
     #if OROT_LITERT_TYPED_PRODUCT_ADMISSION
         init(literatureDecision: @escaping (Bool) -> Void) {
-            intent = nil
-            mayOpenOfficialPage = { false }
+            isPreparing = false
             self.literatureDecision = literatureDecision
             super.init(nibName: nil, bundle: nil)
             modalPresentationStyle = .formSheet
@@ -80,7 +66,7 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        guard let intent else {
+        guard isPreparing else {
             let title = adaptiveLabel(String(localized: "Allow Europe PMC literature searches?"), style: .title2)
             title.accessibilityTraits.insert(.header)
             let body = adaptiveLabel(
@@ -92,34 +78,12 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
             LocalMedGemmaReviewPresentation.installRows([title, body, accept, decline], in: view)
             return
         }
-        let title = adaptiveLabel(LocalMedGemmaReviewPresentation.title(isPreparing: intent == .prepare), style: .title2)
+        let title = adaptiveLabel(LocalMedGemmaReviewPresentation.title, style: .title2)
         title.accessibilityTraits.insert(.header)
-        let body = adaptiveLabel(
-            LocalMedGemmaReviewPresentation.explanation(isPreparing: intent == .prepare),
-            style: .body,
-        )
-        let model = action(String(localized: "Open official model access"), selector: #selector(openModelAccess))
-        let tokens = action(String(localized: "Open official token settings"), selector: #selector(openTokenSettings))
-        token.isSecureTextEntry = true
-        token.autocorrectionType = .no
-        token.autocapitalizationType = .none
-        token.textContentType = nil
-        token.font = .preferredFont(forTextStyle: .body)
-        token.adjustsFontForContentSizeCategory = true
-        token.borderStyle = .roundedRect
-        token.placeholder = String(localized: "Hugging Face read token")
-        token.accessibilityLabel = String(localized: "Hugging Face read token")
-        token.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        validation.font = .preferredFont(forTextStyle: .footnote)
-        validation.adjustsFontForContentSizeCategory = true
-        validation.numberOfLines = 0
-        validation.textColor = .systemRed
+        let body = adaptiveLabel(LocalMedGemmaReviewPresentation.explanation, style: .body)
         let cancel = action(String(localized: "Cancel"), selector: #selector(cancelReview))
-        let next = action(LocalMedGemmaReviewPresentation.nextAction(isPreparing: intent == .prepare),
-                          selector: #selector(continueReview))
-        let rows: [UIView] = intent == .prepare
-            ? [title, body, next, cancel] : [title, body, model, tokens, token, validation, next, cancel]
-        LocalMedGemmaReviewPresentation.installRows(rows, in: view)
+        let next = action(LocalMedGemmaReviewPresentation.nextAction, selector: #selector(continueReview))
+        LocalMedGemmaReviewPresentation.installRows([title, body, next, cancel], in: view)
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -138,53 +102,23 @@ private final class LocalMedGemmaSetupReviewSheet: UIViewController {
     }
 
     @objc private func continueReview() {
-        if intent == nil {
+        if !isPreparing {
             decideLiterature(true)
             closeIfOwned()
             return
         }
-        if intent == .prepare {
-            decide(.prepare, dismiss: true)
-            return
-        }
-        guard let value = token.text, LocalMedGemmaPublisherTransfer.validTokenShape(value) else {
-            validation.text = String(localized: "Enter a Hugging Face read token to continue.")
-            clearAuthorizationInput()
-            return
-        }
-        decide(.download(value), dismiss: true)
-    }
-
-    @objc private func openModelAccess() {
-        openPublisherPage(LocalMedGemmaPublisherTransfer.repository)
-    }
-
-    @objc private func openTokenSettings() {
-        // Official links do not transmit a token or automate any account or terms action.
-        openPublisherPage(URL(string: "https://huggingface.co/settings/tokens")!)
-    }
-
-    private func openPublisherPage(_ url: URL) {
-        guard intent == .download, decision != nil, mayOpenOfficialPage() else { return }
-        decide(nil, dismiss: true)
-        UIApplication.shared.open(url)
+        decide(.prepare, dismiss: true)
     }
 
     func invalidateAuthorization() {
         decision = nil
         literatureDecision = nil
-        clearAuthorizationInput()
-    }
-
-    private func clearAuthorizationInput() {
-        token.text = nil
     }
 
     private func decide(_ result: SetupDecision?, dismiss: Bool) {
         decideLiterature(false)
         let callback = decision
         decision = nil
-        clearAuthorizationInput()
         callback?(result)
         if dismiss {
             closeIfOwned()
