@@ -18,12 +18,12 @@ export function expectDailyQuoteExchange({
   expect(requests).toHaveLength(3);
   expect(JSON.stringify(requests[0])).not.toContain(preview);
   expect(JSON.stringify(requests[0])).not.toContain(tail);
-  expect(requests[1]?.tools?.map(t => t.name)).toEqual([
+  // The quote request closes over the authorized callback without offering a second read.
+  expect(requests[1]?.tools).toBeUndefined();
+  expect(requests[2]?.tools?.map(tool => tool.name)).toEqual([
     'local-health-context',
   ]);
-  expect(requests[1]?.responseFormat?.name).toBe(
-    'DailyDocumentQuoteRanges',
-  );
+  expect(requests[1]?.responseFormat?.name).toBe('DailyDocumentQuoteRanges');
   expect(requests[1]?.messages).toContainEqual({
     role: 'tool',
     toolCallId: 'synthetic-native-call',
@@ -34,9 +34,9 @@ export function expectDailyQuoteExchange({
   expect(JSON.stringify(requests[2])).toContain('exactExcerptQuotes');
   expect(JSON.stringify(requests[2])).toContain(tail);
   expect(JSON.stringify(requests[2])).not.toContain(preview);
-  expect(
-    requests[2]?.messages.some(message => message.role === 'tool'),
-  ).toBe(false);
+  expect(requests[2]?.messages.some(message => message.role === 'tool')).toBe(
+    false,
+  );
 }
 
 /** Select the exact synthetic quote from the authorized original, not metadata. */

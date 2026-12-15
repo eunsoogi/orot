@@ -1,4 +1,7 @@
-import { compactRoutedHealthEvidence } from './compactRoutedHealthEvidence';
+import {
+  compactRoutedHealthEvidence,
+  shareCanonicalHealthRows,
+} from './compactRoutedHealthEvidence';
 import type {
   EvidenceItem,
   MultiAgentBudget,
@@ -59,6 +62,11 @@ const compactRoutedPossibilityPrompt =
 const narrowFinalResult =
   'JSON only: {"type":"result","value":{"answerKind":"grounded","answer":{"observations":"...","explanations":"...","evidence":"...","unknowns":"...","nextSteps":"..."}},"citations":["used evidenceId strings"]}. Include all five nonempty Korean body sections, no headings. Clarification or safety refusal: answerKind="conversation", answer is a string, citations=[]. Earlier output: answerKind="prior_output", answer is a string, citations link to its artifacts.';
 
+// Documentary limits remain present even when native schema guidance is
+// redundant. The local decoder and original-source receipt are unchanged.
+const narrowDocumentPolicy =
+  ' For imported documents name title and confirmed exam date, otherwise say unconfirmed and keep separate from dated trends. Never substitute print, capture or import date. Copy supplied values and units exactly. Do not infer missing text, estimates or diagnoses.';
+
 /** Fresh analysis rendering only. These replace prose, not schemas, tool identity or dispatch. */
 const compactRoutedPossibilityToolDescriptions = Object.freeze({
   'local-health-context':
@@ -95,6 +103,7 @@ export function withRoutedPossibilityAnalysisTask<T>(
   budget: MultiAgentBudget,
   version: RoutedPossibilityTaskVersion = routedPossibilityAnalysisVersion,
   ownsHealth?: (item: EvidenceItem) => boolean,
+  ownsDocument?: (item: EvidenceItem) => boolean,
 ) {
   if (
     !supportedClinicalVersions.has(task.taskVersion) ||
@@ -103,6 +112,10 @@ export function withRoutedPossibilityAnalysisTask<T>(
   )
     return task;
   const staged = usesStagedRoutedPossibility(version);
+  const narrow = version === routedStagedNarrowVersion;
+  const ownsNarrowFacts = (items: readonly EvidenceItem[]) =>
+    items.length > 0 &&
+    items.every(item => ownsHealth?.(item) || ownsDocument?.(item));
   return {
     ...task,
     taskVersion: version,
@@ -110,15 +123,18 @@ export function withRoutedPossibilityAnalysisTask<T>(
       ? { portableResearchPlanner: true as const }
       : {}),
     ...(staged ? { stagedNativeAnalysis: true as const } : {}),
-    ...(version === routedStagedNarrowVersion && ownsHealth
+    ...(narrow && (ownsHealth || ownsDocument)
       ? {
           closedPortableResultInstructions(request: TaskResponderInput) {
-            // Only canonical health has an exact compact projection. Other
-            // records and mixed inputs keep the complete guided contract.
-            return request.evidence.items.length &&
-              request.evidence.items.every(ownsHealth)
-              ? narrowFinalResult
-              : undefined;
+            const items = request.evidence.items;
+            // Externals and any unproved input keep the full guided contract.
+            if (!ownsNarrowFacts(items)) return;
+            return (
+              narrowFinalResult +
+              (ownsDocument && items.some(ownsDocument)
+                ? narrowDocumentPolicy
+                : '')
+            );
           },
         }
       : {}),
@@ -128,6 +144,10 @@ export function withRoutedPossibilityAnalysisTask<T>(
       ? compactNativeCatalogDescriptions
       : compactRoutedPossibilityToolDescriptions,
     createMessages(request: TaskResponderInput) {
+      const narrowClosed =
+        narrow &&
+        request.research?.canRequestEvidence === false &&
+        ownsNarrowFacts(request.evidence.items);
       return task.createMessages(request).map(message => {
         if (
           message.role !== 'user' ||
@@ -147,20 +167,31 @@ export function withRoutedPossibilityAnalysisTask<T>(
         delete retained.answerRequirements;
         delete retained.temporalRequirements;
         delete retained.reportRelevance;
-        if (
-          staged &&
-          ownsHealth &&
-          Array.isArray(retained.evidence)
-        ) {
+        // The existing portable final contract already names all sections,
+        // answer variants and heading policy. Keep it on any guided request.
+        if (narrowClosed) delete retained.answerTemplate;
+        if (staged && ownsHealth && Array.isArray(retained.evidence)) {
           const evidence = compactRoutedHealthEvidence(
             retained.evidence,
             request.evidence.items,
             ownsHealth,
+            narrow,
           );
           if (evidence !== retained.evidence) {
             retained.evidence = evidence;
             retained.dayTableLayout =
               'Shared fields apply to every row; columns name values in order.';
+            if (narrow) {
+              // Only adapter-produced canonical objects can enter this helper.
+              // Raw and unwitnessed source content remains a string.
+              const shared = shareCanonicalHealthRows(evidence);
+              if (shared) {
+                retained.evidence = shared.evidence;
+                retained.healthContextShared = shared.shared;
+                retained.dayTableLayout +=
+                  ' healthContextShared applies to each cited health_context.';
+              }
+            }
           }
         }
         for (const key of [
@@ -181,8 +212,12 @@ export function withRoutedPossibilityAnalysisTask<T>(
             ...retained,
             reportRelevance:
               'Symptoms, trends, clinical findings and actual intake only; no schedules, registrations or archives. Use actual dose time. Without observations ask onset.',
-            answerTemplate:
-              'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Clarification/refusal/prior output: string.',
+            ...(!narrowClosed
+              ? {
+                  answerTemplate:
+                    'Report: observations, explanations, evidence, unknowns, nextSteps without headings. Clarification/refusal/prior output: string.',
+                }
+              : {}),
           }),
         };
       });

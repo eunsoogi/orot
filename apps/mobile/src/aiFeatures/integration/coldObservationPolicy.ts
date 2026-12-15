@@ -9,6 +9,7 @@ import {
   providerRecordFacts,
   providerJsonContent,
 } from './providerObservationEvidence';
+import { registerCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 
 export type RecoveredPeriodObserver = (
@@ -38,6 +39,11 @@ export async function validateColdObservationPolicy(
     if (source.document.sourceKind === 'health_context_period')
       recoveredPeriod?.(item, source.document);
     if (source.document.sourceKind !== 'personal_record') continue;
+    registerCanonicalDocumentPromptEvidence(
+      registry,
+      item,
+      source.document.records,
+    );
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.
     if (!source.document.records.some(isBulkSensorObservation)) continue;

@@ -7,6 +7,13 @@ import {
   resolveOverviewSelections,
 } from './summaryOverviewSelections';
 import { noteOmittedSummaryContent } from './summaryPartialValidation';
+import {
+  closedOverview,
+  closedOverviewPrompt,
+  closedOverviewResult,
+  overviewObject,
+  shareSensorFields,
+} from './summaryOverviewWritingPrompt';
 
 /** Production wrapper binds supported grouped quantities to source rows before the normal safety validator. */
 export function withSourceBoundOverview(
@@ -20,10 +27,44 @@ export function withSourceBoundOverview(
       const schema = base.createResultSchema?.(input) ?? base.resultSchema;
       return overviewSelectionSchema(input, schema) ?? schema;
     },
+    closedPortableResultInstructions(input) {
+      return closedOverview(input)
+        ? closedOverviewResult
+        : base.closedPortableResultInstructions?.(input);
+    },
+    scopedFinalSystemPrompt(input) {
+      return closedOverview(input)
+        ? closedOverviewPrompt
+        : base.scopedFinalSystemPrompt?.(input);
+    },
     createMessages(input) {
       const messages = base.createMessages(input);
       const sources = overviewSelectionSources(input);
       if (!sources) return messages;
+      if (closedOverview(input))
+        return [
+          {
+            role: 'user',
+            content: JSON.stringify({
+              request: input.request,
+              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              sourceKind: 'personal_record',
+              // Every row remains in the exact source batch. Share only equal
+              // wire fields and avoid quoting typed facts inside a JSON string.
+              records: input.evidence.items.map(item => [
+                item.evidenceId,
+                item.effectiveTime,
+                shareSensorFields(overviewObject(item.content)!),
+              ]),
+              coverage: input.evidence.coverage,
+              conflicts: input.evidence.conflicts,
+              rowOptions: sources.map(source => [
+                source.item.evidenceId,
+                source.rows.map(row => row.label),
+              ]),
+            }),
+          },
+        ];
       return [
         ...messages,
         {

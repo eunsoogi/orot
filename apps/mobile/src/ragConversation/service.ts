@@ -78,6 +78,9 @@ export interface RagConversationRunOptions {
   readonly publicEvidence?: EvidenceBatch;
   readonly resolveLocalEvidenceIdentity?: LocalEvidenceIdentityResolver;
   readonly proveCanonicalHealthPromptEvidence?: (item: EvidenceItem) => boolean;
+  readonly proveCanonicalDocumentPromptEvidence?: (
+    item: EvidenceItem,
+  ) => boolean;
   readonly readHistoricalArtifact?: (
     reference: EvidenceReference,
     signal: AbortSignal,
@@ -138,7 +141,8 @@ export async function runRagConversationTurn(
       selectedWindow !== undefined &&
       !execution.remoteProcessing &&
       provider.capabilities.toolCalling &&
-      (provider.capabilities.contextWindowTokens ?? Infinity) >= selectedWindow &&
+      (provider.capabilities.contextWindowTokens ?? Infinity) >=
+        selectedWindow &&
       !actions?.length
         ? selectedWindow === 4096
           ? routedStagedNarrowVersion
@@ -178,6 +182,7 @@ export async function runRagConversationTurn(
                 stagedVersion
                   ? options.proveCanonicalHealthPromptEvidence
                   : undefined,
+                options.proveCanonicalDocumentPromptEvidence,
               )
             : conversationTask,
           options.proveCanonicalHealthPromptEvidence,

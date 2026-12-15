@@ -2,6 +2,7 @@ import {
   withRoutedPossibilityBudget,
   type AnalysisBudgetOption,
 } from './routedPossibilityBudget';
+import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 export { conversationRetentionHistoryOptions } from './freshConversationDialogue';
 import {
@@ -141,6 +142,8 @@ export function conversationRunRequest(input: {
         : {}),
       proveCanonicalHealthPromptEvidence: item =>
         ownsCanonicalHealthPromptEvidence(input.registry, item),
+      proveCanonicalDocumentPromptEvidence: item =>
+        ownsCanonicalDocumentPromptEvidence(input.registry, item),
       resolveLocalEvidenceIdentity: reference =>
         input.registry.resolve(reference),
       readHistoricalArtifact: (reference, signal) =>
