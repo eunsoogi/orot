@@ -23,16 +23,21 @@ export function useCommittedHealthPatternRecommendations({
   window,
   isCurrent,
   readCommitted,
+  retainOnInactive = false,
   recommend,
 }: {
   readonly window?: HealthContextWindow;
   readonly isCurrent: () => boolean;
   readonly readCommitted?: ReadCommittedHealthPatternSummary;
+  readonly retainOnInactive?: boolean;
   readonly recommend?: AiFeatureServices['recommendHealthPatterns'];
 }) {
   const [loaded, setLoaded] = useState<Loaded>();
+  const matching =
+    loaded?.window === window && loaded?.reader === readCommitted;
+  const settled = retainOnInactive && matching;
   useEffect(() => {
-    if (!window || !readCommitted || !isCurrent()) return;
+    if (!window || !readCommitted || !isCurrent() || settled) return;
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && isCurrent();
     Promise.resolve()
@@ -55,14 +60,16 @@ export function useCommittedHealthPatternRecommendations({
         // No current aggregate is preferable to reopening detail or old data.
       });
     return () => controller.abort();
-  }, [isCurrent, readCommitted, window]);
+  }, [isCurrent, readCommitted, settled, window]);
 
   const summary =
-    loaded &&
-    loaded.window === window &&
-    loaded.owner === isCurrent &&
-    loaded.reader === readCommitted
+    loaded && matching && (retainOnInactive || loaded.owner === isCurrent)
       ? loaded.summary
       : undefined;
-  return useHealthPatternRecommendations({ summary, isCurrent, recommend });
+  return useHealthPatternRecommendations({
+    summary,
+    isCurrent,
+    recommend,
+    retainOnInactive,
+  });
 }

@@ -80,12 +80,24 @@ export function ConversationMessageReceipt({
     </AppText>
   );
 }
-/** The report's visible provenance is independent from the copyable prose. */
-export function ConversationDailyReportIdentity({
-  report,
+/** Keep a dedicated analysis identity separate from the copyable prose. */
+export function ConversationAnalysisIdentity({
+  message,
 }: {
-  readonly report: NonNullable<DisplayMessage['dailyReport']>;
+  readonly message: DisplayMessage;
 }) {
+  if (message.localClarification)
+    return (
+      <AppText
+        accessibilityRole="header"
+        testID="conversation-visit-clarification"
+      >
+        {t('overview.artifact.visitTitle')}
+      </AppText>
+    );
+
+  const report = message.dailyReport;
+  if (!report) return null;
   return (
     <AppText>
       {t('dailyReport.followUpIdentity', {

@@ -25,7 +25,7 @@ import {
   ConversationBubbleBody,
 } from './ConversationMessageBubbles';
 import { ConversationToolEvents } from './ConversationToolEvents';
-import { ConversationDailyReportIdentity } from './ConversationMessageReceipt';
+import { ConversationAnalysisIdentity } from './ConversationMessageReceipt';
 import { HealthSummaryCard } from './HealthSummaryCard';
 import type { ResolveConversationToolSource } from './ConversationToolEventSources';
 import { t } from '../i18n';
@@ -120,9 +120,7 @@ export function ConversationMessage({
               ]
         }
       >
-        {!user && message.dailyReport ? (
-          <ConversationDailyReportIdentity report={message.dailyReport} />
-        ) : null}
+        {!user ? <ConversationAnalysisIdentity message={message} /> : null}
         <ConversationBubbleBody
           user={user}
           compactStreaming={activityBeforeText}
