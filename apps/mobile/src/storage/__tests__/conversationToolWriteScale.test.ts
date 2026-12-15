@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -16,7 +16,7 @@ const { hrtime } = require('node:process') as {
 test('profiles terminal tool writes with all retained record dependencies', async () => {
   for (const count of [1000, 4000]) {
     const { database, close } = openSqliteTestDatabase(':memory:');
-    const prior = NativeModules.OrotProviderDiagnostics;
+
     let acquiredAt = 0n;
     let acquiredMs = 0;
     const report = jest.fn(
@@ -27,7 +27,7 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
           acquiredMs = Number(hrtime.bigint() - acquiredAt) / 1e6;
       },
     );
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const prepare = lineageIndex.prepareToolLineageIndex;
     const preparation = jest.spyOn(lineageIndex, 'prepareToolLineageIndex');
     try {
@@ -203,7 +203,7 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
       expect(indexed.rows[0]?.count).toBe(count + 2);
     } finally {
       preparation.mockRestore();
-      NativeModules.OrotProviderDiagnostics = prior;
+      restoreDiagnostics();
       close();
     }
   }

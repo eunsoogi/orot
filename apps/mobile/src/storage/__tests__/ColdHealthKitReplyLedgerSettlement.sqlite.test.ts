@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
@@ -28,9 +28,9 @@ test('a cold notification ledger can initialize alongside the stock typed Health
       observe('committed');
     },
   );
-  const previousDiagnostics = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const waiting = gate();
   const release = gate();
   try {
@@ -87,7 +87,7 @@ test('a cold notification ledger can initialize alongside the stock typed Health
     expect(await repo.getSyncCheckpoint(checkpoint.key)).toEqual(checkpoint);
     expect(await ledger.retries()).toEqual([]);
   } finally {
-    NativeModules.OrotProviderDiagnostics = previousDiagnostics;
+    restoreDiagnostics();
     release.release();
     await file.close();
   }

@@ -1,7 +1,8 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { createSecureOverviewReader } from '../secureOverviewReader';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
@@ -178,14 +179,17 @@ test.each([
         fresh?.dispose();
         const signal = new AbortController().signal;
         const initialPhase = AppState.currentState;
-        const initialBridge = NativeModules.ConversationExecutionModule;
+
         const confirm = jest.fn(async () => true);
         AppState.currentState = 'active';
-        NativeModules.ConversationExecutionModule = {
-          protectedDataAvailable: confirm,
-          addListener: jest.fn(),
-          removeListeners: jest.fn(),
-        };
+        const restoreExecution = installNativeModule(
+          'ConversationExecutionModule',
+          {
+            protectedDataAvailable: confirm,
+            addListener: jest.fn(),
+            removeListeners: jest.fn(),
+          },
+        );
         try {
           const chart = createSecureOverviewReader(
             async () => {},
@@ -218,7 +222,7 @@ test.each([
           expect(records.map(row => row.id)).toEqual(['synthetic-import']);
         } finally {
           AppState.currentState = initialPhase;
-          NativeModules.ConversationExecutionModule = initialBridge;
+          restoreExecution();
         }
       } else {
         expect(controls).not.toContain('ROLLBACK;');

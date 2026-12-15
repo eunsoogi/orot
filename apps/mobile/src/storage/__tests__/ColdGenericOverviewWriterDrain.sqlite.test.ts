@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import { createReplyNotificationLedger } from '../../replyNotifications/replyNotificationLedger';
 import { readIndependentOverviewSnapshot } from '../../routes/overview/independentOverviewSnapshot';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
@@ -29,9 +29,9 @@ test.each([
   async (lane, closed) => {
     const f = openOpSqliteFileQueue();
     const owner = guardedNativeDatabase(f.database);
-    const diagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const db = observeSharedDatabase(owner);
     const ledger = createReplyNotificationLedger(db);
     const entered = gate();
@@ -151,7 +151,7 @@ test.each([
           : [['storage_settlement', 'reader_close', 'native_unconfirmed']],
       );
     } finally {
-      NativeModules.OrotProviderDiagnostics = diagnostics;
+      restoreDiagnostics();
       release.release();
       await reader;
       await f.close();

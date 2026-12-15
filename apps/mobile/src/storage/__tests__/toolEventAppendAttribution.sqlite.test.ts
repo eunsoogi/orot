@@ -1,5 +1,5 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -15,6 +15,9 @@ import {
 } from '../testSupport/toolAppendAttributionFixture';
 
 // Measure the incoming projection before setup, excluding later reads of stored events.
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
 type Project = typeof inspectConversationToolEvent;
 let mockObserveProjection:
   ((actual: () => ReturnType<Project>) => ReturnType<Project>) | undefined;
@@ -48,7 +51,7 @@ test('attributes a terminal append to owned phases and separates awaited SQL fro
     afterSql,
     settlement,
   );
-  const priorDiagnostics = NativeModules.OrotProviderDiagnostics;
+
   let blocker: Promise<void> | undefined;
   let append: Promise<void> | undefined;
   const report = jest.fn((feature: string, stage: string, outcome: string) => {
@@ -94,7 +97,7 @@ test('attributes a terminal append to owned phases and separates awaited SQL fro
       locator: null,
     };
     const storage = createConversationArtifactStorage(observer.observed);
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    setDiagnostics({ enabled: true, report });
     f.delayWorker(async sql => {
       if (observer.isHeldQuery(sql)) await query.wait();
     });
@@ -215,7 +218,7 @@ test('attributes a terminal append to owned phases and separates awaited SQL fro
     mockObserveProjection = undefined;
     f.delayWorker();
     await Promise.allSettled([append, blocker]);
-    NativeModules.OrotProviderDiagnostics = priorDiagnostics;
+    setDiagnostics.restore();
     await f.close();
   }
 });

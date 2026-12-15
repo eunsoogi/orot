@@ -1,11 +1,13 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   prepareBorrowedDatabase,
   withMigratedDatabase,
 } from '../../../test-support/withMigratedDatabase';
-import { NativeModules } from 'react-native';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
@@ -186,9 +188,9 @@ test('a late tool callback cannot recreate events for a deleted conversation tur
 // A rejected entry must not reach schema setup or expose the offending value.
 test('reports only the first rejected tool write field before setup', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');
-  const prior = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   try {
     const storage = createConversationArtifactStorage(database);
     const invalid = 'x'.repeat(201);
@@ -232,14 +234,14 @@ test('reports only the first rejected tool write field before setup', async () =
     await expect(
       storage.appendToolEvent({ ...input, event, messageId: invalid }),
     ).rejects.toThrow('Invalid conversation tool identity.');
-    NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+    setDiagnostics({ enabled: false, report });
     report.mockClear();
     await expect(
       storage.appendToolEvent({ ...input, event, messageId: invalid }),
     ).rejects.toThrow('Invalid conversation tool identity.');
     expect(report).not.toHaveBeenCalled();
   } finally {
-    NativeModules.OrotProviderDiagnostics = prior;
+    setDiagnostics.restore();
     close();
   }
 });

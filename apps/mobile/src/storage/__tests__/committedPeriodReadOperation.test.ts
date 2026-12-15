@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { committedPeriodReadOperation } from '../committedPeriodReadOperation';
@@ -173,13 +173,9 @@ test.each([
       if (mode === 'sink-error' && event[1] === 'artifact_period_transaction')
         throw new Error('Synthetic diagnostic failure');
     });
-    const prior = Object.getOwnPropertyDescriptor(
-      NativeModules,
-      'OrotProviderDiagnostics',
-    );
-    Object.defineProperty(NativeModules, 'OrotProviderDiagnostics', {
-      configurable: true,
-      value: { historyValidationCostEnabled: mode !== 'disabled', report },
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      historyValidationCostEnabled: mode !== 'disabled',
+      report,
     });
     const scope = committedPeriodReadOperation(f.database);
     const observed = f.database.transaction.bind(f.database);
@@ -215,9 +211,7 @@ test.each([
     } finally {
       scope.dispose();
       f.close();
-      if (prior)
-        Object.defineProperty(NativeModules, 'OrotProviderDiagnostics', prior);
-      else Reflect.deleteProperty(NativeModules, 'OrotProviderDiagnostics');
+      restoreDiagnostics();
     }
   },
 );

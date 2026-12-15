@@ -1,7 +1,8 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readDuringStartupWriter } from '../__fixtures__/readDuringStartupWriter';
 import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
 import {
   getGenericPassword,
   setGenericPassword,
@@ -59,14 +60,13 @@ test.each([
     let current = true;
     const controller = new AbortController();
     const priorPhase = AppState.currentState;
-    const priorNative = NativeModules.ConversationExecutionModule;
     AppState.currentState =
       mode === 'readable before foreground activation' ? 'inactive' : 'active';
-    NativeModules.ConversationExecutionModule = {
+    const restore = installNativeModule('ConversationExecutionModule', {
       protectedDataAvailable: async () => false,
       addListener: () => {},
       removeListeners: () => {},
-    };
+    });
     const stored =
       mode === 'different model'
         ? { ...selection, modelId: 'synthetic-other-model' }
@@ -243,7 +243,7 @@ test.each([
       controller.abort();
       await f.close();
       AppState.currentState = priorPhase;
-      NativeModules.ConversationExecutionModule = priorNative;
+      restore();
       jest.clearAllMocks();
     }
   },
