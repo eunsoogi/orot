@@ -1,4 +1,5 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -7,10 +8,6 @@ import { t } from '../../i18n';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { ConversationScreen } from '../ConversationScreen';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 beforeEach(() => openDatabase.mockReset());

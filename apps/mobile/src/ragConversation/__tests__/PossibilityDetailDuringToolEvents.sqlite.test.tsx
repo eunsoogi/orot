@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -37,17 +38,10 @@ jest.mock('../../generatedReports/readers', () => {
     },
   };
 });
-jest.mock('../conversationExecutionNative');
 jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').retainedSourceDatabaseMock(),
+);
 // A Conversation-generated Possibilities report opened in the Records detail
 // stays visible while another Conversation records a tool event, and a real
 // source deletion still removes it.

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -27,7 +28,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     grant: jest.fn(),
   },
 }));
-jest.mock('../conversationExecutionNative');
 
 test.each([
   { count: 1, terminal: 'reply' },

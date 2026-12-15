@@ -1,4 +1,5 @@
 // Preserve legacy reopen safety/storage assertions without restoring the retired app UI.
+import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -20,10 +21,6 @@ import { ConversationHistoryScreen } from '../ConversationHistoryScreen';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('a saved treatment task is selected from restored history and reopened after explicit safety input', async () => {
   const { mkdtempSync, rmSync } = require('node:fs');

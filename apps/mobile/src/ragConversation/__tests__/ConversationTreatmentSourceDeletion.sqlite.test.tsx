@@ -1,4 +1,5 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -9,10 +10,6 @@ import { t } from '../../i18n';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { ConversationScreen } from '../ConversationScreen';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('a source deletion notification removes a visible treatment explanation', async () => {
   const connection = openSqliteTestDatabase(':memory:');

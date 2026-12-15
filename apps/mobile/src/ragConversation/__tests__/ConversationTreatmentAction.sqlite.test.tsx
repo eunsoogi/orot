@@ -1,4 +1,5 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -14,10 +15,6 @@ import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createTreatmentSourceResolver } from '../../aiFeatures/integration/resolveTreatmentSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 beforeEach(() => openDatabase.mockReset());

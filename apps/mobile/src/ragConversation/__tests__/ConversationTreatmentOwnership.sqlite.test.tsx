@@ -1,4 +1,5 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -27,10 +28,6 @@ import {
 } from '../ConversationSessionsContext';
 import type { ConversationSessions } from '../conversationSessions';
 import type { EvidenceReference } from '@orot/agent-runtime';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 

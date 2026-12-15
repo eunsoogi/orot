@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
   fireEvent,
@@ -27,7 +29,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     grant: jest.fn(),
   },
 }));
-jest.mock('../conversationExecutionNative');
 
 function Tab({ overview }: { overview: boolean }) {
   const route = () => overview;
@@ -47,11 +48,6 @@ function Tab({ overview }: { overview: boolean }) {
     <Text>Records fixture</Text>
   );
 }
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({

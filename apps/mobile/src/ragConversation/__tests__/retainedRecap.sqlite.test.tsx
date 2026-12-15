@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   act,
   fireEvent,
@@ -25,9 +26,6 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../recording/recordingService', () => ({
   recordingService: { playRange: jest.fn(async () => ({})) },
 }));

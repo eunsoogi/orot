@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -26,7 +27,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
     grant: jest.fn(),
   },
 }));
-jest.mock('../conversationExecutionNative');
 
 test('a native photo send failure while Overview is away clears the pending turn without consuming the next draft', async () => {
   const previousPhase = AppState.currentState;

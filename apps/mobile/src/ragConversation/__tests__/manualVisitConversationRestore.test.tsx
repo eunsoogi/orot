@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import {
   act,
   fireEvent,
@@ -42,7 +43,6 @@ import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedV
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { RestoredVisitDestinations } from '../testSupport/RestoredVisitDestinations';
 import { AppState } from 'react-native';
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 import {
   ConversationSessionsProvider,
   useConversationSessions,
