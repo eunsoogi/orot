@@ -1,3 +1,4 @@
+import { scopeAppleConversationTask } from './appleScopedConversationTask';
 import {
   routedPortableResearchVersion,
   routedStagedNativeVersion,
@@ -205,7 +206,8 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          recovery?.task(reportTask) ?? reportTask,
+          recovery?.task(reportTask) ??
+            scopeAppleConversationTask(reportTask, options, initialEvidence),
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,

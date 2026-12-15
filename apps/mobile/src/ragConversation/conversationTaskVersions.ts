@@ -1,3 +1,4 @@
+import { restoreScopedAppleConversationTask } from './appleScopedConversationTask';
 import {
   compactOrdinaryConversationTask,
   freshCompactOrdinaryConversationTask,
@@ -49,6 +50,8 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
+  if (identity.taskVersion.startsWith('79:'))
+    return restoreScopedAppleConversationTask(identity.taskVersion);
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
   if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
     return freshPossibilityMeasuredEvidenceTask;
