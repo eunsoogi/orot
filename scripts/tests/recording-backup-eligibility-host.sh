@@ -11,9 +11,23 @@ swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingBackupEligibility.swift" \
   "$repository_root/scripts/tests/HostProtectedFiles.swift" \
+  "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostRegression.swift" \
   -o "$orot_test_root/RecordingBackupEligibilityHostRegression"
 
-mkdir "$orot_test_root/home"
-env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home" \
-  "$orot_test_root/RecordingBackupEligibilityHostRegression"
+# A flag that stays excluded after the clear: the same store with a generated readback copy.
+(cd "$repository_root" && node scripts/tests/extract-recording-backup-stuck-host.mjs \
+  "$orot_test_root/RecordingBackupEligibilityStuck.swift")
+swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
+  "$orot_test_root/RecordingBackupEligibilityStuck.swift" \
+  "$repository_root/scripts/tests/HostProtectedFiles.swift" \
+  "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
+  "$repository_root/scripts/tests/RecordingBackupEligibilityStuckHostRegression.swift" \
+  -o "$orot_test_root/RecordingBackupEligibilityStuckHostRegression"
+
+for regression in RecordingBackupEligibilityHostRegression RecordingBackupEligibilityStuckHostRegression; do
+  mkdir "$orot_test_root/home-$regression"
+  env TMPDIR="$orot_test_root" CFFIXED_USER_HOME="$orot_test_root/home-$regression" \
+    "$orot_test_root/$regression"
+done
