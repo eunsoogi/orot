@@ -1,3 +1,4 @@
+import { savedHistoryReceipt } from '../../providers/selection/savedSelectionRecord';
 import type { HistoricalDialogueParent } from '../../storage/protectedPromptHistory';
 import type { PromptPrefixEntry } from '../../storage/conversationPromptTurns';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
@@ -31,8 +32,13 @@ export async function remoteDialogueOwner(selected: Selected) {
     selected,
     async () => credential,
   );
+  const choice = savedHistoryReceipt(selected.selection);
   if (routeKey && credential)
-    return { routeKey, isCurrent: credential.isCurrent };
+    return {
+      routeKey,
+      isCurrent: () =>
+        credential.isCurrent() && (!choice || choice.isCurrent()),
+    };
 }
 
 export function remoteDialogueProof(

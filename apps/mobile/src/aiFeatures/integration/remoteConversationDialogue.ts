@@ -20,7 +20,7 @@ import {
 } from './remoteConversationBudget';
 import {
   remoteDialogueGuard,
-  remoteDialogueOwner,
+  type remoteDialogueOwner,
   remoteDialogueProof,
 } from './remoteDialogueGuard';
 
@@ -43,13 +43,14 @@ export async function remoteConversationDialogue(
   previous: FreshConversationHistory,
   selected: Parameters<typeof remoteDialogueOwner>[0],
   execution: Parameters<typeof createConversationSummarizer>[0],
+  owner: NonNullable<Awaited<ReturnType<typeof remoteDialogueOwner>>>,
 ): Promise<FreshConversationHistory> {
   const { session, data, signal, registry } = input;
   if (!session || !selected.remoteProcessing) return previous;
-  const owner = await remoteDialogueOwner(selected);
-  if (!owner) return previous;
   const storage = await data.openConversationArtifactStorage?.();
   if (!storage?.readPromptCheckpoint) return previous;
+  if (!owner.isCurrent())
+    throw new ConversationHistoryFailure('history_session_changed');
   const limit = remoteConversationHistoryBudget(
     selected.provider.id,
     selected.option,

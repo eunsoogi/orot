@@ -1,3 +1,5 @@
+import '../testSupport/remoteConversationKeychain';
+import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import {
   estimatedTextTokens,
   type OutboundProcessingRequest,
@@ -23,7 +25,7 @@ const modelId = 'synthetic-model-1m';
 const providerId = 'chatgpt-plan:' + account.issuedClientID + ':' + modelId;
 afterEach(() => jest.restoreAllMocks());
 
-test.each([50000, 50001])(
+test.each([49999, 50000, 50001])(
   'ChatGPT Plan sends %i estimated history tokens using its own saved account only',
   async cost => {
     await withPromptSessionConnections(async (_first, { session, storage }) => {
@@ -57,9 +59,11 @@ test.each([50000, 50001])(
         sources: [],
         citations: [],
       });
+      const selectionStore = new KeychainProviderSelectionStore();
+      await selectionStore.save({ providerId, modelId });
       const bridge = new FakeBridge(async (requestId, target) => {
         const text =
-          compact && target.started.length === 1
+          compact && [1, 4].includes(target.started.length)
             ? summaryText
             : JSON.stringify({
                 type: 'result',
@@ -95,11 +99,7 @@ test.each([50000, 50001])(
         { authorize },
         {
           selectedAi: {
-            selectionStore: {
-              load: async () => ({ providerId, modelId }),
-              save: jest.fn(),
-              clear: jest.fn(),
-            },
+            selectionStore,
             chatGPTServices: {
               ...nativeChatGPTSelectionServices,
               listAccounts: async () => [account],
@@ -127,10 +127,25 @@ test.each([50000, 50001])(
         expect(first.tools).toBeUndefined();
         expect(JSON.stringify(first.messages)).toContain(question);
         expect(JSON.stringify(first.messages)).not.toContain(
+          'selectionGeneration',
+        );
+        expect(JSON.stringify(first.messages)).not.toContain(
           'Synthetic question turn-17',
         );
         expect(await send()).toMatchObject({ status: 'answer' });
         expect(sent).toHaveBeenCalledTimes(3);
+        // No turn is sent on the other account, but the previous summary
+        // must still be retired by the time the original selection returns.
+        await selectionStore.save({
+          providerId: 'chatgpt-plan:another-account:' + modelId,
+          modelId,
+        });
+        await selectionStore.save({ providerId, modelId });
+        expect(await send()).toMatchObject({ status: 'answer' });
+        expect(sent).toHaveBeenCalledTimes(5);
+        expect(JSON.stringify(bridge.started[3]!.request.messages)).toContain(
+          question,
+        );
       }
       for (const [, client, request] of sent.mock.calls) {
         expect(client).toBe(account.issuedClientID);

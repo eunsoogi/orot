@@ -1,6 +1,72 @@
+import { createConsentGeneration } from '../../agent/execution/consentGeneration';
+import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { parseTitle } from './savedSelectionTitle';
 import { declaredContextWindow } from './contextWindow';
-import type { ProviderSelection, SavedTextModel } from './types';
+import type {
+  ProviderSelection,
+  SavedSelectionTitle,
+  SavedTextModel,
+} from './types';
+
+export function remoteConversationModel(providerId: string) {
+  return (
+    providerId.startsWith('chatgpt-plan:') ||
+    apiKeyProviderDescriptor(providerId) !== undefined
+  );
+}
+
+type RecordFields = {
+  selection: ProviderSelection | null;
+  historyGeneration?: string;
+  title?: SavedSelectionTitle;
+  textModel?: SavedTextModel;
+};
+
+// The exact loaded pair carries a host-only receipt. It never adds fields to
+// the selection used by consent, model requests or archived answers.
+const receipts = new WeakMap<
+  ProviderSelection,
+  {
+    generation?: string;
+    isCurrent: () => boolean;
+  }
+>();
+
+export function bindSavedSelection(
+  record: RecordFields,
+  current: (() => boolean) | null,
+) {
+  if (record.selection)
+    receipts.set(record.selection, {
+      generation: record.historyGeneration,
+      isCurrent: current ?? (() => false),
+    });
+  return record.selection;
+}
+
+export function savedHistoryReceipt(selection: ProviderSelection) {
+  return receipts.get(selection);
+}
+
+/** Bind the lifetime to the durable choice, including a switch away and back
+ * without a single send on the other model. Refreshes preserve the receipt. */
+export function encodeSelection(
+  selection: ProviderSelection,
+  previous?: RecordFields,
+) {
+  const same = previous && sameSelection(previous.selection, selection);
+  const historyGeneration = same
+    ? previous.historyGeneration
+    : previous && remoteConversationModel(selection.providerId)
+      ? createConsentGeneration()
+      : undefined;
+  return JSON.stringify({
+    ...selection,
+    historyGeneration,
+    presentation: same ? previous.title : undefined,
+    textModel: same ? previous.textModel : undefined,
+  });
+}
 
 /** Parse optional facts separately. A malformed capacity cannot invalidate
  * the selected pair or smuggle other fields into durable settings. */
@@ -46,7 +112,13 @@ export function parseSelection(value: string) {
     if (
       keys.some(
         key =>
-          !['providerId', 'modelId', 'presentation', 'textModel'].includes(key),
+          ![
+            'providerId',
+            'modelId',
+            'presentation',
+            'textModel',
+            'historyGeneration',
+          ].includes(key),
       ) ||
       !keys.includes('providerId') ||
       !keys.includes('modelId') ||
@@ -61,6 +133,11 @@ export function parseSelection(value: string) {
     };
     return {
       selection,
+      historyGeneration:
+        typeof record.historyGeneration === 'string' &&
+        /^[a-f0-9]{64}$/.test(record.historyGeneration)
+          ? record.historyGeneration
+          : undefined,
       title: parseTitle(record.presentation, selection),
       textModel: parseTextModel(record.textModel),
     };

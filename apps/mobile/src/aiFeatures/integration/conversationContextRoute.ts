@@ -1,7 +1,10 @@
 import { stableJson } from './evidenceUtils';
 import { coldSelectedModelIdentity } from './coldSelectedModelIdentity';
 import type { SelectedAiResolution } from './provider';
-import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
+import {
+  remoteConversationModel,
+  savedHistoryReceipt,
+} from '../../providers/selection/savedSelectionRecord';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 
 type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -9,12 +12,7 @@ type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 /** Remote text routes that use the app-owned summary path (planning decision
  * on #2627): ChatGPT Plan and every registered API-key text route.
  * Apple on-device and Private Cloud Compute keep their own path. */
-export function usesAppOwnedConversationSummary(providerId: string) {
-  return (
-    providerId.startsWith('chatgpt-plan:') ||
-    apiKeyProviderDescriptor(providerId) !== undefined
-  );
-}
+export const usesAppOwnedConversationSummary = remoteConversationModel;
 
 /**
  * The checkpoint identity of one route: saved selection, provider, model,
@@ -30,7 +28,9 @@ export async function conversationContextRouteKey(
   if (!usesAppOwnedConversationSummary(selected.provider.id)) return null;
   const credential = await readCredential(selected.provider.id);
   if (!credential?.isCurrent()) return null;
+  const generation = savedHistoryReceipt(selected.selection)?.generation;
   return stableJson({
+    ...(generation ? { selectionGeneration: generation } : {}),
     route: coldSelectedModelIdentity(selected),
     credentialEpoch: credential.epoch,
   });

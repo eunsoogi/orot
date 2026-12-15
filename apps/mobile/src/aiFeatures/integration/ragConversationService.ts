@@ -100,7 +100,7 @@ export function createRagConversationService(
         },
         report,
         { entry: entryContext, hasPhoto: !!photo, question: request },
-        selected.provider.id,
+        selected,
       );
       const prepared =
         (await preparedHistory.prepareAfterOpening(opening)) ?? preparedHistory;
@@ -161,7 +161,7 @@ export function createRagConversationService(
         external,
       });
       const { history, historyIsCurrent, guardHistory } =
-        await preparedHistory.forExecution(selected, baseExecution);
+        await preparedHistory.forExecution(baseExecution);
       const retention = createConversationRetentionBridge({
         observer,
         registry,

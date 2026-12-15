@@ -3,7 +3,7 @@ import {
   type FreshConversationHistory,
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
-import { usesAppOwnedConversationSummary } from './conversationContextRoute';
+import { remoteDialogueOwner } from './remoteDialogueGuard';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
 import { conversationInputsAreCurrent } from './conversationEntryTargets';
@@ -23,7 +23,7 @@ export async function prepareConversationHistory(
     hasPhoto: boolean;
     question?: string;
   },
-  providerId?: string,
+  selected?: Parameters<typeof remoteDialogueOwner>[0],
 ) {
   // A target-specific request must not substitute another report, visit or photo.
   // A consumed daily-report task can leave reportRequest metadata on the next
@@ -42,13 +42,14 @@ export async function prepareConversationHistory(
     );
   // Bind one protected reader, including for an older discovery adapter. A
   // retry must not adopt a replacement database while a preview is pending.
+  const owner =
+    input.session && recoverImplicitHistory && selected
+      ? await remoteDialogueOwner(selected)
+      : undefined;
   const openStorage = input.data.openConversationArtifactStorage;
   let storage = input.session && openStorage ? await openStorage() : undefined;
   if (
-    input.session &&
-    recoverImplicitHistory &&
-    providerId &&
-    usesAppOwnedConversationSummary(providerId) &&
+    owner &&
     !storage?.readProtectedPromptHistory &&
     input.data.conversationArtifactDiscovery
   )
@@ -128,15 +129,15 @@ export async function prepareConversationHistory(
     // Bind the summary only after the preview has settled and only to the
     // actual responder's provider, execution identity and consent port.
     async forExecution(
-      selected: Parameters<typeof remoteConversationDialogue>[2],
       execution: Parameters<typeof remoteConversationDialogue>[3],
     ) {
-      if (recoverImplicitHistory)
+      if (owner && selected)
         history = await remoteConversationDialogue(
           boundInput,
           history,
           selected,
           execution,
+          owner,
         );
       return prepare();
     },

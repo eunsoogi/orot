@@ -1,4 +1,7 @@
 import {
+  bindSavedSelection,
+  encodeSelection,
+  remoteConversationModel,
   requireSelection,
   sameSelection,
   parseSelection,
@@ -52,8 +55,8 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
   /** Each feature owns its selection; credentials are never stored in this item. */
   constructor(private readonly service = KEYCHAIN_SERVICE) {}
   async load(): Promise<ProviderSelection | null> {
-    const inspected = await this.inspect();
-    return inspected.selection;
+    const current = this.liveWitness();
+    return bindSavedSelection(await this.inspect(), current);
   }
 
   subscribeChanges(listener: () => void) {
@@ -69,6 +72,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     const parsed = parseSelection(credentials.password);
     return {
       selection: parsed?.selection ?? null,
+      historyGeneration: parsed?.historyGeneration,
       title: parsed?.title,
       textModel: parsed?.textModel,
       readable: parsed !== null,
@@ -77,8 +81,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
 
   private async write(
     value: ProviderSelection | null,
-    title?: SavedSelectionTitle,
-    textModel?: SavedTextModel,
+    previous?: Parameters<typeof encodeSelection>[1],
   ) {
     if (value === null) {
       if (!(await resetGenericPassword({ service: this.service })))
@@ -87,7 +90,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     }
     const saved = await setGenericPassword(
       KEYCHAIN_ACCOUNT,
-      JSON.stringify({ ...value, presentation: title, textModel }),
+      encodeSelection(value, previous),
       {
         service: this.service,
         accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -104,7 +107,14 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
 
   async save(value: ProviderSelection): Promise<void> {
     const selection = requireSelection(value);
-    await this.mutate(() => this.write(selection));
+    await this.mutate(async () => {
+      const previous =
+        this.service === KEYCHAIN_SERVICE &&
+        remoteConversationModel(selection.providerId)
+          ? await this.inspect()
+          : undefined;
+      await this.write(selection, previous);
+    });
   }
 
   /** Return only catalog metadata for the unchanged pair, never a grant. */
@@ -161,7 +171,7 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
         JSON.stringify([stored.title, stored.textModel])
       )
         return;
-      await this.write(stored.selection, title, textModel);
+      await this.write(stored.selection, { ...stored, title, textModel });
     });
   }
 
@@ -219,7 +229,10 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
           !sameSelection(inspected.selection, want)
         )
           return false;
-        await this.write(replacement);
+        await this.write(
+          replacement,
+          this.service === KEYCHAIN_SERVICE ? inspected : undefined,
+        );
         return true;
       });
       if (!changed || invalidated) return null;
