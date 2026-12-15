@@ -24,7 +24,6 @@ export async function runTranscriptToolFlow(input: {
     requests.push(request);
     const first = request.messages[0];
     const scout =
-      !input.summary &&
       first?.role === 'system' &&
       typeof first.content === 'string' &&
       first.content.startsWith('Pick one available read');

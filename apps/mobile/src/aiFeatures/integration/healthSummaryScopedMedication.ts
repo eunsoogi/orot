@@ -1,4 +1,9 @@
-import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
+import {
+  ANALYSIS_CONTEXT_TOKENS,
+  fitsAnalysisContext,
+  type EvidenceItem,
+  type TaskResponderInput,
+} from '@orot/agent-runtime';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { isObject } from '../../ragConversation/taskHistory';
 
@@ -53,7 +58,9 @@ export function compactScopedMedicationSchema(
         /^m\d+$/u.test(key) &&
         isObject(field) &&
         field.type === 'string' &&
-        Array.isArray(field.enum),
+        Array.isArray(field.enum) &&
+        field.enum.length > 0 &&
+        field.enum.every(value => typeof value === 'string'),
     )
   )
     return schema;
@@ -71,6 +78,8 @@ export function compactScopedMedicationSchema(
               Object.entries(selector.properties).map(([key, field]) => {
                 const constraints = { ...(field as JsonObject) };
                 delete constraints.description;
+                // A non-empty all-string enum already implies type=string.
+                delete constraints.type;
                 return [key, constraints];
               }),
             ),
@@ -81,17 +90,118 @@ export function compactScopedMedicationSchema(
   };
 }
 
-export function medicationSelectionGuide(
+/** Charge shared status/schedule/count cells once, not once per scheduled
+ * profile. Each retained row can be reconstructed exactly from defaults and
+ * its overrides; original evidence and the ordinal selector are unchanged. */
+function sparseMedicationFacts(facts: Record<string, unknown>) {
+  const { medicationFields: columns, medications: rows, ...rest } = facts;
+  if (
+    !Array.isArray(columns) ||
+    !columns.every((key): key is string => typeof key === 'string') ||
+    new Set(columns).size !== columns.length ||
+    !Array.isArray(rows) ||
+    rows.length < 4 ||
+    !rows.every(
+      row =>
+        Array.isArray(row) &&
+        row.length === columns.length &&
+        row.every(
+          cell =>
+            cell === null ||
+            typeof cell === 'string' ||
+            typeof cell === 'boolean' ||
+            (typeof cell === 'number' && Number.isFinite(cell)),
+        ),
+    )
+  )
+    return;
+  const defaults = new Map<number, unknown>();
+  for (const [index] of columns.entries()) {
+    const frequencies = new Map<unknown, number>();
+    let highest = 1;
+    for (const row of rows) {
+      const cell = row[index];
+      const count = (frequencies.get(cell) ?? 0) + 1;
+      frequencies.set(cell, count);
+      if (count > highest) {
+        highest = count;
+        defaults.set(index, cell);
+      }
+    }
+  }
+  if (!defaults.size) return;
+  return {
+    ...rest,
+    medicationDefaults: Object.fromEntries(
+      [...defaults].map(([index, value]) => [columns[index]!, value]),
+    ),
+    medications: rows.map(row =>
+      Object.fromEntries(
+        columns.flatMap((key, i) =>
+          defaults.has(i) && Object.is(defaults.get(i), row[i])
+            ? []
+            : [[key, row[i]]],
+        ),
+      ),
+    ),
+  };
+}
+
+type MedicationPrompt = {
+  readonly facts: Record<string, unknown>;
+  readonly guide: string;
+};
+
+function strictlySmallerMedicationPrompt(
+  original: MedicationPrompt,
+  candidate: MedicationPrompt,
+) {
+  const visible = ({ facts, guide }: MedicationPrompt) => ({
+    messages: [
+      {
+        role: 'user' as const,
+        content: JSON.stringify({ content: facts, recordIndexes: guide }),
+      },
+    ],
+  });
+  const before = visible(original);
+  const after = visible(candidate);
+  let high = ANALYSIS_CONTEXT_TOKENS;
+  let low = 1;
+  if (!fitsAnalysisContext(before, high, high)) return false;
+  while (low < high) {
+    const boundary = Math.floor((low + high) / 2);
+    if (fitsAnalysisContext(before, boundary, boundary)) high = boundary;
+    else low = boundary + 1;
+  }
+  return low > 1 && fitsAnalysisContext(after, low - 1, low - 1);
+}
+
+export function scopedMedicationPrompt(
   selectorId: string | undefined,
   evidenceId: string,
   facts: Record<string, unknown>,
-): string | undefined {
+): MedicationPrompt | undefined {
   if (evidenceId !== selectorId || facts.quantities !== undefined) return;
-  return (
-    'mN=medications[N] (zero-based); ' +
-    (Object.hasOwn(facts, 'medicationFields')
-      ? 'columns: medicationFields. '
-      : 'named fields. ') +
-    'Null is unknown; period and limitation indexes are zero-based.'
-  );
+  const heading = 'mN=medications[N] (zero-based); ';
+  const footer =
+    'Null is unknown; period and limitation indexes are zero-based.';
+  const original = {
+    facts,
+    guide:
+      heading +
+      (Object.hasOwn(facts, 'medicationFields')
+        ? 'columns: medicationFields. '
+        : 'named fields. ') +
+      footer,
+  };
+  const sparse = sparseMedicationFacts(facts);
+  if (!sparse) return original;
+  const candidate = {
+    facts: sparse,
+    guide: heading + 'overlay each row on medicationDefaults. ' + footer,
+  };
+  return strictlySmallerMedicationPrompt(original, candidate)
+    ? candidate
+    : original;
 }

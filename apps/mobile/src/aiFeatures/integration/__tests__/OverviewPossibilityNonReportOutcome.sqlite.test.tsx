@@ -146,13 +146,27 @@ test('a positive Analyze tap does not accept a plain answer as a report, and del
     expect(model.finals()).toBe(2);
     replaceFinal = true;
     await press();
-    await waitFor(() =>
-      expect({ returnedPlain, attempts, wires }).toEqual({
-        returnedPlain: 2,
-        attempts: expect.any(Array),
-        wires: expect.any(Array),
-      }),
-    );
+    try {
+      await waitFor(() => expect(returnedPlain).toBe(2));
+    } catch {
+      // Jest formats matching asymmetric arrays as Any<Array>, so attach the
+      // content-free finite stage values explicitly only on this regression.
+      const knownFailure = (
+        [
+          'budget_exceeded',
+          'retrieval_failed',
+          'validation_failed',
+          'unavailable',
+          'consent_required',
+        ] as const
+      ).find(
+        kind =>
+          screen.queryAllByText(getRagConversationFailureCopy(kind)).length > 0,
+      );
+      throw new Error(
+        JSON.stringify({ returnedPlain, attempts, wires, knownFailure }),
+      );
+    }
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     expect(await widget().findByText(answer.observations)).toBeVisible();
     expect(await feature.storage().listCompletionIdentities()).toEqual([

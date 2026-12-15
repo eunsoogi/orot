@@ -1,17 +1,34 @@
-import type { TaskResponderInput } from '@orot/agent-runtime';
+import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import { publicSummaryTask } from '../publicSummaryTask';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
 import { factorGeneratedPublicSections } from '../publicSummaryGeneratedSections';
 
+function evidenceItem(
+  sourceKind: EvidenceItem['sourceKind'],
+  evidenceId: string,
+): EvidenceItem {
+  return {
+    sourceKind,
+    sourceId: `synthetic-${evidenceId}`,
+    sourceRevision: 'source-revision',
+    evidenceId,
+    evidenceRevision: 'evidence-revision',
+    locator: { kind: 'local-evidence', token: evidenceId },
+    effectiveTime: null,
+    reviewState: 'unknown',
+    content: 'Synthetic evidence',
+  };
+}
+
 const input: TaskResponderInput = {
   request: '건강 기록 요약',
   evidence: {
     items: [
-      { sourceKind: 'external_medical', evidenceId: 'web-result-1' },
-      { sourceKind: 'generated_artifact', evidenceId: 'e1' },
-      { sourceKind: 'generated_artifact', evidenceId: 'e2' },
-    ] as TaskResponderInput['evidence']['items'],
+      evidenceItem('external_medical', 'web-result-1'),
+      evidenceItem('generated_artifact', 'e1'),
+      evidenceItem('generated_artifact', 'e2'),
+    ],
     coverage: [],
     conflicts: [],
   },

@@ -1,4 +1,4 @@
-import { medicationSelectionGuide } from './healthSummaryScopedMedication';
+import { scopedMedicationPrompt } from './healthSummaryScopedMedication';
 import { computedSummaryLimitations } from '../../diseaseHypotheses/computedSummaryLimitations';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { compactSummaryMedicationPromptRows } from './healthSummaryMedicationPresentation';
@@ -197,16 +197,17 @@ export function compactOwnedSummaryFacts(
           source,
           scopedTopic && deferMedicationNames,
         );
-        medicationGuide = medicationSelectionGuide(
+        const medication = scopedMedicationPrompt(
           medicationSelectorId,
           record.evidenceId,
           projected,
         );
+        medicationGuide = medication?.guide;
         return {
           ...row,
           ...(effectiveTime == null ? {} : { effectiveTime }),
           content: {
-            ...projected,
+            ...(medication?.facts ?? projected),
             periodIndex: index(periods, source.period),
             limitationIndexes: (perTopic
               ? computedSummaryLimitations(source)
@@ -216,7 +217,6 @@ export function compactOwnedSummaryFacts(
         };
       });
       if (!periods.length) return [message];
-      // The schema and system prompt already carry the selector instructions.
       compactRecordOnlyPlan =
         oneFactsAndPlan &&
         message === users[0] &&

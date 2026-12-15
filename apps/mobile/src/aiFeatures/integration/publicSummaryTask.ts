@@ -4,13 +4,16 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import {
   ANALYSIS_CONTEXT_TOKENS,
-  type MultiAgentBudget,
   type TaskResponderInput,
   type TaskResponderContract,
 } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { isObject } from '../../ragConversation/taskHistory';
+import {
+  compactLocalSummaryTask,
+  type PublicSummaryRoute,
+} from './compactLocalSummaryTask';
 import { stableJson } from './evidenceUtils';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
@@ -60,16 +63,6 @@ function concisePublicSectionSchema(schema: JsonObject): JsonObject {
   };
 }
 
-type PublicSummaryRoute = {
-  readonly budget: Pick<
-    MultiAgentBudget,
-    'contextProfile' | 'contextWindowTokens'
-  >;
-  readonly providerWindowTokens?: number;
-  readonly remoteProcessing: boolean;
-  readonly authorizedPublicContext: boolean;
-};
-
 function supportsBoundedPublicSummary(route?: PublicSummaryRoute): boolean {
   if (
     route?.budget.contextProfile !== 'analysis_8k' ||
@@ -91,6 +84,8 @@ export function publicSummaryTask(
   base: TaskResponderContract<DiseaseHypothesisAnalysis>,
   route?: PublicSummaryRoute,
 ): TaskResponderContract<DiseaseHypothesisAnalysis> {
+  const local = compactLocalSummaryTask(base, route);
+  if (local) return local;
   const bounded = supportsBoundedPublicSummary(route);
   const sectionSchema = (input: TaskResponderInput, jsonPrompt?: true) => {
     const schema =

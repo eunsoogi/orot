@@ -23,7 +23,10 @@ import type {
   EvidenceItem,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import { createScopedSummaryDocumentCoverageWitness } from './scopedSummaryDocumentCoverageWitness';
+import {
+  createScopedSummaryDocumentCoverageWitness,
+  createScopedSummaryMergeWitness,
+} from './scopedSummaryDocumentCoverageWitness';
 import type { JsonObject } from '@orot/model-runtime';
 import {
   compactScopedMedicationSchema,
@@ -75,6 +78,7 @@ export function localOnlyHealthSummaryTask(
   const useScopedPhases =
     Boolean(registry) && context?.nativeContextAdmission !== true;
   const documentCoverage = createScopedSummaryDocumentCoverageWitness();
+  const scopedMerge = createScopedSummaryMergeWitness();
   const original = healthSummaryTaskForProvider(providerId, diagnosticFeature);
   const owns = (item: EvidenceItem) =>
     Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
@@ -126,9 +130,13 @@ export function localOnlyHealthSummaryTask(
         const schema = medication
           ? compactScopedMedicationSchema(originalSchema, medication.evidenceId)
           : originalSchema;
-        if (canProveSummarySymptomCoverage(input.evidence.items)) return schema;
-        // The service only offers notes its evidence validator can prove,
-        // regardless of which transport encodes the response schema.
+        if (
+          !scopedMerge.owns(input, owns) &&
+          canProveSummarySymptomCoverage(input.evidence.items)
+        )
+          return schema;
+        // Optional notes belong to the complete scope, never to private
+        // writer slices that the existing merge contract discards.
         const properties = { ...(schema.properties as JsonObject) };
         delete properties.coverageNotes;
         return { ...schema, properties };
@@ -173,13 +181,15 @@ export function localOnlyHealthSummaryTask(
                 owns,
                 context?.ownsDocument,
               );
-              if (partition)
+              if (partition) {
+                scopedMerge.remember(input, partition);
                 documentCoverage.remember(
                   input,
                   partition.ids,
                   owns,
                   context?.ownsDocument,
                 );
+              }
               return partition;
             },
             scopedFinalSystemPrompt(input: TaskResponderInput) {
