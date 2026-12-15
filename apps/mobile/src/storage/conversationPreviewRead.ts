@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
+import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
 import { conversationPreviewSchemaSnapshot } from './conversationPreviewSchema';
 import type { Lease, Template } from './conversationPreviewStorage';
 import { eligibleConversationPreviewSources } from './conversationPreviewSources';
@@ -16,18 +17,14 @@ export async function deleteConversationPreview(
   );
 }
 
-/** Validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
-export async function verifyConversationPreviewBody(
-  tx: SqlExecutor,
-  database: SqlDatabase,
-  lease: Lease,
-  preview: {
-    readonly createdAt: unknown;
-    readonly question: unknown;
-    readonly template: Template;
-    readonly body: string;
-  },
-): Promise<boolean> {
+type PreviewInput = {
+  readonly createdAt: unknown;
+  readonly question: unknown;
+  readonly template: Template;
+  readonly body: string;
+};
+
+function decodePreview(lease: Lease, preview: PreviewInput) {
   const decoded = decodeConversationArtifact(
     JSON.stringify({
       id: lease.requestId,
@@ -40,7 +37,20 @@ export async function verifyConversationPreviewBody(
       citations: [],
     }),
   );
-  if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
+  return decoded && eligibleConversationPreviewSources(decoded.sources)
+    ? decoded
+    : undefined;
+}
+
+/** Write boundary: validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
+export async function verifyConversationPreviewBody(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  lease: Lease,
+  preview: PreviewInput,
+): Promise<boolean> {
+  const decoded = decodePreview(lease, preview);
+  if (!decoded) {
     await deleteConversationPreview(tx, lease.requestId);
     return false;
   }
@@ -53,7 +63,25 @@ export async function verifyConversationPreviewBody(
   return true;
 }
 
-/** Restore only a source-checked, interrupted preview. */
+/** Display boundary (#3144): the preview was validated when it was written.
+ * Showing it again checks only durable deletion markers of its sources; no
+ * source body, revision, snapshot or period aggregate is read. */
+async function previewSourcesRemoved(
+  tx: SqlExecutor,
+  lease: Lease,
+  preview: PreviewInput,
+) {
+  const decoded = decodePreview(lease, preview);
+  if (!decoded) return true;
+  try {
+    await assertConversationSourcesNotRemoved(tx, decoded);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** Restore an interrupted preview as it was written. */
 export function createConversationPreviewReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
@@ -89,14 +117,16 @@ export function createConversationPreviewReader(
           return;
         }
         if (
-          !(await verifyConversationPreviewBody(tx, database, lease, {
+          await previewSourcesRemoved(tx, lease, {
             createdAt: row.created_at,
             question: row.question,
             template,
             body: row.body,
-          }))
-        )
+          })
+        ) {
+          await deleteConversationPreview(tx, lease.requestId);
           return;
+        }
         body = row.body;
       });
       return body;

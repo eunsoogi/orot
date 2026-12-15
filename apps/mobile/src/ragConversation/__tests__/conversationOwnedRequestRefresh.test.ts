@@ -63,7 +63,10 @@ test('refresh is bound to its private completed identity and fails closed on rea
   }
 });
 
-test('source deletion after completion revokes the same handle without replaying its request', async () => {
+// #3144: the completed answer was validated when it was saved and is shown
+// as saved. An aggregate-only change keeps it; hiding the conversation still
+// revokes it through the session visibility path.
+test('aggregate-only deletion keeps the completed answer and hiding the conversation revokes it without replaying its request', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -94,11 +97,20 @@ test('source deletion after completion revokes the same handle without replaying
       };
     });
     const handle = sessions.sendOwnedPrompt(1, 'Synthetic request', sender);
-    expect(await handle.completion).toMatchObject({ status: 'completed' });
+    const result = await handle.completion;
+    if (result.status !== 'completed')
+      throw new Error('Expected synthetic completion');
     expect(await handle.readCurrentCompletion()).toBe(
       'Synthetic source-backed answer',
     );
     await f.repository.delete('health_observation', f.inside.id);
+    expect(await handle.readCurrentCompletion()).toBe(
+      'Synthetic source-backed answer',
+    );
+    await storage.hideSession(
+      result.identity.sessionId,
+      result.identity.sessionVersion,
+    );
     expect(await handle.readCurrentCompletion()).toBeNull();
     expect(sender).toHaveBeenCalledTimes(1);
     sessions.dispose();
