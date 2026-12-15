@@ -4,6 +4,7 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
+import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type {
   NutritionReferenceFood,
@@ -15,22 +16,8 @@ import { menuNameKey } from './mealMenuRecognitionResponse';
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
+  hints?: Readonly<Record<string, string>>,
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
-
-const icedCoffeeNames = new Set([
-  '아이스커피',
-  '커피아이스',
-  '냉커피',
-  'icedcoffee',
-  'coffeeiced',
-  'icecoffee',
-]);
-
-/** Unlike a typed search, comparison for an automatic choice must keep every
- * bracketed word: e.g. a 참치 variant is not plain 김밥. */
-function completeFoodName(name: string): string {
-  return foodSearchName(name.replace(/[()[\]{}]/gu, ' '));
-}
 
 function catalogServing(
   food: NutritionReferenceFood,
@@ -53,11 +40,11 @@ function genericLiquidCoffee(foods: readonly NutritionReferenceFood[]) {
     if (
       food.kind !== 'processed' ||
       food.manufacturer !== null ||
-      completeFoodName(food.name) !== '커피' ||
+      foodSearchName(food.name) !== '커피' ||
       food.representativeName === null ||
-      completeFoodName(food.representativeName) !== '액상커피' ||
+      foodSearchName(food.representativeName) !== '액상커피' ||
       food.category === null ||
-      completeFoodName(food.category) !== '음료류'
+      foodSearchName(food.category) !== '음료류'
     )
       continue;
     const item = catalogServing(food);
@@ -65,62 +52,49 @@ function genericLiquidCoffee(foods: readonly NutritionReferenceFood[]) {
   }
 }
 
-function rankCatalogDish(
+const coldCoffee =
+  /^(?:아이스커피|커피아이스|냉커피|icedcoffee|coffeeiced|icecoffee)$/u;
+
+function rank(
   name: string,
   foods: readonly NutritionReferenceFood[],
+  generic?: MealMenuItem,
 ) {
-  const wanted = completeFoodName(name);
-  const icedCoffee = icedCoffeeNames.has(wanted);
-  const preferredUnit = icedCoffee
-    ? 'ml'
-    : wanted.endsWith('김밥')
-      ? 'g'
-      : null;
-  let winner:
-    { item: MealMenuItem; nameRank: number; unitRank: number } | undefined;
+  let best: { score: number; item: MealMenuItem } | undefined = generic
+    ? { score: 89, item: generic }
+    : undefined;
+  const rolls = foodSearchName(name).endsWith('김밥');
+  const seen = new Set<string>();
   for (const food of foods) {
-    if (food.kind !== 'dish' || food.manufacturer !== null) continue;
-    const candidate = completeFoodName(food.name);
-    const nameRank =
-      menuNameKey(food.name) === menuNameKey(name)
-        ? 0
-        : candidate === wanted
-          ? 1
-          : icedCoffee && icedCoffeeNames.has(candidate)
-            ? 2
-            : 3;
-    if (nameRank === 3) continue;
+    if (seen.has(food.code)) continue;
+    seen.add(food.code);
+    const match = catalogSimilarity(name, food);
+    if (!match) continue;
     const item = catalogServing(food);
     if (!item) continue;
-    const unitRank =
-      preferredUnit && item.servingUnit !== preferredUnit ? 1 : 0;
-    // An exact source name beats equivalent spelling. For otherwise identical
-    // rolls/drinks prefer a natural basis; remaining ties keep catalog order.
-    if (
-      !winner ||
-      nameRank < winner.nameRank ||
-      (nameRank === winner.nameRank && unitRank < winner.unitRank)
-    )
-      winner = { item, nameRank, unitRank };
+    const score = match + (rolls && item.servingUnit === 'g' ? 2 : 0);
+    // Do not replace a tie: keep the ordering from the existing catalog.
+    if (!best || score > best.score) best = { score, item };
   }
-  return winner?.item;
+  return best;
 }
 
-/** Photo analysis uses the strongest credible unbranded catalog dish and its
- * source serving. No result is assumed to be a measured plate or a specific café. */
+/** Match locally after the photo responder, storing the catalog's reference
+ * serving rather than inferring the name, brand, recipe or quantity eaten. */
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current) => {
+  return async (names, current, hintByName) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
     if (!reference) return matches;
-    const exact = (query: string, kind: 'dish' | 'processed' = 'dish') =>
+    const search = (query: string, shortHint = false) =>
       reference
         .search(query, {
-          kind,
-          exactUnbranded: true,
+          ...(shortHint && /^[가-힣]$/u.test(foodSearchName(query))
+            ? { kind: 'dish' as const }
+            : {}),
           limit: NUTRITION_REFERENCE_RESULT_LIMIT,
         })
         .catch(() => []);
@@ -128,23 +102,41 @@ export function createMealMenuCatalogResolver(
       if (!current()) break;
       const key = menuNameKey(name);
       if (matches.has(key)) continue;
-      const foods = await exact(name);
+      const request =
+        hintByName && Object.hasOwn(hintByName, name)
+          ? (hintByName[name] ?? name)
+          : name;
+      const [query, ...hints] = catalogQueries(request);
+      const alternativesToSearch =
+        request === name ? hints : [name, ...hints.slice(0, 3)];
+      const primary = await search(query ?? request);
       if (!current()) break;
-      let item = rankCatalogDish(name, foods);
-      // The index drops bracketed words. A literal cold-coffee equivalent may
-      // be indexed as plain 커피, but its display name must still say iced coffee.
-      if (!item && icedCoffeeNames.has(completeFoodName(name))) {
-        const [wordOrder, indexedAsCoffee, generic] = await Promise.all([
-          exact('커피 아이스'),
-          exact('커피'),
-          exact('커피', 'processed'),
-        ]);
+      let winner = rank(request, primary);
+      // Typed search's high-confidence source already wins. Otherwise query
+      // at most four narrower terms and re-rank the same bounded references.
+      if (!winner || winner.score < 110) {
+        const distinct = new Map(
+          alternativesToSearch.map(term => [foodSearchName(term), term]),
+        );
+        const alternatives = await Promise.all(
+          [...distinct.values()].map(term => search(term, true)),
+        );
         if (!current()) break;
-        item =
-          rankCatalogDish(name, [...wordOrder, ...indexedAsCoffee]) ??
-          genericLiquidCoffee(generic);
+        const generic = coldCoffee.test(foodSearchName(name))
+          ? genericLiquidCoffee(
+              await reference
+                .search('커피', {
+                  kind: 'processed',
+                  exactUnbranded: true,
+                  limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+                })
+                .catch(() => []),
+            )
+          : undefined;
+        if (!current()) break;
+        winner = rank(request, [...primary, ...alternatives.flat()], generic);
       }
-      if (item) matches.set(key, item);
+      if (winner) matches.set(key, winner.item);
     }
     return matches;
   };

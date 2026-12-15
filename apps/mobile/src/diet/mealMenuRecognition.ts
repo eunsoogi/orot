@@ -148,7 +148,7 @@ async function recognizeMeal(
     if (parsed.status === 'names') {
       const current = () => run.live() && run.consentValid();
       const catalog = await input
-        .resolveCatalog?.(parsed.catalogNames ?? parsed.names, current)
+        .resolveCatalog?.(parsed.names, current, parsed.catalogHints)
         .catch(() => undefined);
       const fill = current()
         ? await input.store.complete(mealId, parsed.names, now(), {
