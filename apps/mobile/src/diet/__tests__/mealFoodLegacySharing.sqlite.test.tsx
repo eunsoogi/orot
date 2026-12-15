@@ -60,9 +60,11 @@ test.each([
       screen.getByTestId('diet-food-portion-macro-energyKcal'),
     ).toHaveTextContent(`열량${calories} kcal`);
     const saved = await editor.saveAndRefresh();
-    expect(saved).toMatchObject({ portion, shareTotal, sharePeople: 2 });
-    expect(saved?.enteredQuantity).toEqual(
-      switchUnit ? { unit: 'ml', value: shareTotal * 100 } : undefined,
+    expect(saved).toEqual(previous);
+    expect(saved?.enteredQuantity).toBeUndefined();
+    await openAmount(`합성 음료, ${portion}인분, ${calories}킬로칼로리`);
+    expect(screen.getByLabelText(portionLabel)).toHaveDisplayValue(
+      String(shareTotal),
     );
   },
 );
@@ -86,5 +88,24 @@ test('a real share edit still validates each serving preset and saves the new sp
     portion: 2,
     shareTotal: 6,
     sharePeople: 3,
+    enteredQuantity: { unit: 'servings', value: 6 },
+  });
+});
+
+test('an explicit measured edit after a legacy unit-only preview records the new amount', async () => {
+  const editor = await seedMealFoodPortionEditor(connection.database, 'meal', [
+    { ...food, portion: 1.5, shareTotal: 4, sharePeople: 2 },
+  ]);
+  await openAmount('합성 음료, 1.5인분, 150킬로칼로리');
+  await changeUnit(1);
+  expect(screen.getByLabelText(portionLabel)).toHaveDisplayValue('400');
+  personalAmount('150 mL');
+  await fireEvent.changeText(screen.getByLabelText(portionLabel), '600');
+  personalAmount('300 mL');
+  expect(await editor.saveAndRefresh()).toMatchObject({
+    portion: 3,
+    shareTotal: 6,
+    sharePeople: 2,
+    enteredQuantity: { unit: 'ml', value: 600 },
   });
 });

@@ -4,7 +4,10 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { t } from '../i18n';
-import { hasLegacyMealShareMismatch } from './mealFoodPortion';
+import {
+  hasLegacyMealShareMismatch,
+  type MealFoodAmountUnit,
+} from './mealFoodPortion';
 
 export function mealFoodUnitLabel(unit: 'g' | 'ml'): 'g' | 'mL' {
   return unit === 'ml' ? 'mL' : 'g';
@@ -42,22 +45,25 @@ export function mealFoodEnergyLabel(
 export function mealFoodPortionLabel(
   item: MealMenuItem,
   spoken = false,
+  previewUnit?: MealFoodAmountUnit,
 ): string {
   const quantity = item.enteredQuantity;
-  const physical = quantity?.unit === 'ml' || quantity?.unit === 'g';
   const legacy = hasLegacyMealShareMismatch(item);
+  // A legacy unit-only preview is not an authored, stored quantity.
+  const unit = quantity?.unit ?? (legacy ? previewUnit : undefined);
+  const physical = unit === 'ml' || unit === 'g';
   const value = legacy
     ? physical
-      ? item.servingUnit === quantity.unit && item.servingAmount !== null
+      ? item.servingUnit === unit && item.servingAmount !== null
         ? Number((item.portion * item.servingAmount).toPrecision(8))
         : undefined
       : item.portion
     : quantity && item.sharePeople && item.sharePeople > 1
       ? Number((quantity.value / item.sharePeople).toPrecision(8))
       : quantity?.value;
-  if (!quantity || value === undefined)
+  if (!unit || value === undefined)
     return t('diet.food.portionCount', { portion: item.portion });
-  return quantity.unit === 'servings'
+  return unit === 'servings'
     ? t('diet.food.portionCount', { portion: value })
-    : `${value} ${spoken ? t(quantity.unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams') : mealFoodUnitLabel(quantity.unit)}`;
+    : `${value} ${spoken ? t(unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams') : mealFoodUnitLabel(unit)}`;
 }

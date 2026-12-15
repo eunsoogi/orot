@@ -202,6 +202,8 @@ export function selectMealFoodAmount(
   if (!edited && !selected) return { ...item, ...next };
   const value = quantityInUnit(item, draft, unit);
   if (value === null) return null;
+  if (!edited && !item.enteredQuantity && hasLegacyMealShareMismatch(item))
+    return item;
   const enteredQuantity: EnteredQuantity = { value, unit };
   return { ...item, ...next, enteredQuantity };
 }

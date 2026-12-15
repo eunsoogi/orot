@@ -93,7 +93,7 @@ export function MealFoodPortionPanel({
     sharedWith,
     editedQuantity,
   );
-  const personal = next ? mealFoodPortionLabel(next) : '—';
+  const personal = next ? mealFoodPortionLabel(next, false, unit) : '—';
   const amountLabel = t('diet.food.amountSection');
   const spokenUnit =
     unit === 'servings'
@@ -118,7 +118,7 @@ export function MealFoodPortionPanel({
     sharing ? t('diet.food.peopleCount', { people }) : t('diet.food.eatAlone'),
     next
       ? t('diet.food.savedPortion', {
-          count: mealFoodPortionLabel(next, true),
+          count: mealFoodPortionLabel(next, true, unit),
         })
       : '',
   ]
