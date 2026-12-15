@@ -1,14 +1,5 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
-
-// Resolve the graph package from its owner. Mobile intentionally has no direct
-// LangGraph dependency. The spies call through to the installed implementations.
-const { resolve } = require as unknown as {
-  resolve(id: string, options?: { paths: string[] }): string;
-};
-const { dirname } = require('node:path') as { dirname(path: string): string };
-const graphModule = resolve('@langchain/langgraph/web', {
-  paths: [dirname(resolve('@orot/agent-runtime'))],
-});
+import { createStatefulTwoNodeGraph } from '@orot/agent-runtime';
 
 type Runnable = {
   invoke(input: unknown, config?: unknown): Promise<unknown>;
@@ -16,10 +7,10 @@ type Runnable = {
 type Graph = Runnable & { nodes: Record<string, { bound: Runnable }> };
 
 export function observeConversationGraph() {
-  const { CompiledStateGraph } = jest.requireActual<{
-    CompiledStateGraph: { prototype: Graph };
-  }>(graphModule);
-  const prototype = CompiledStateGraph.prototype;
+  // Obtain the installed LangGraph prototype through the owning package's
+  // existing fixture. We never invoke the fixture. Only the feature workflow
+  // can run the named responder or photo nodes observed below.
+  const prototype: Graph = Object.getPrototypeOf(createStatefulTwoNodeGraph());
   const invoke = prototype.invoke;
   const steps = new Map<string, jest.SpiedFunction<Runnable['invoke']>>();
   const graph = jest.spyOn(prototype, 'invoke').mockImplementation(function (
