@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { listGeneratedReports } from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
@@ -17,7 +18,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test('Overview proves the full same-session parent lineage of a display-only Possibility', async () => {

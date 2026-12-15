@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import {
   act,
   fireEvent,
@@ -13,10 +14,6 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 import type { OverviewMetricProjection } from './metricProjection';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 jest.mock('react-native-chart-kit/v2', () => ({
   ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
   LineChart: () => null,

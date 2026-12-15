@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -27,7 +28,6 @@ import {
   identity,
 } from './overviewDailyArtifactTestFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('../../aiFeatures/integration/openDailyReportDatabase');
 

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { readOverviewEarlierSessionPossibility } from './readOverviewEarlierSessionPossibility';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
@@ -22,13 +24,6 @@ import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 let app: ReturnType<typeof captureOverviewAppState>;
 beforeAll(() => {

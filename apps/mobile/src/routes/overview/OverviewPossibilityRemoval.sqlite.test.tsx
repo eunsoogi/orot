@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, cleanup, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import {
@@ -13,10 +14,6 @@ jest.mock('../../generatedReports/readers', () => ({
   openGeneratedReportReader: jest.fn(),
 }));
 jest.mock('../../encounterReview/localEncounterProtection');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 registerOverviewNativeSceneFixture();
 
 test.each([

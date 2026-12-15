@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -27,12 +29,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import { overviewMetricStyles } from './overviewMetricStyles';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('the real Home owner gives a protected committed possibility the shared widget heading', async () => {
   const f = await healthContextFixture();

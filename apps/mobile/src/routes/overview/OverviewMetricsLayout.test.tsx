@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import {
   fireEvent,
   render,
@@ -15,10 +16,6 @@ import {
 } from './overviewMetricLayoutFixtures';
 
 jest.mock('./useOverviewMetrics');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 const mocked = jest.mocked(useOverviewMetrics);
 
 const allOverviewMetrics: readonly OverviewMetric[] = [
