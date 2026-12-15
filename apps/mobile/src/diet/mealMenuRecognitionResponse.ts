@@ -5,7 +5,7 @@ import { MEAL_LIMITS } from '@orot/domain';
  * no meal time, slot, party size, existing menu, health record or earlier
  * conversation is ever added (privacy boundary of the meal menu lookup). It asks for
  * food names only; calories, nutrients, amounts and judgments are neither requested
- * nor stored.
+ * nor stored from the model. Reference nutrition is looked up locally afterward.
  */
 export const MEAL_MENU_RECOGNITION_PROMPT = [
   '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',
@@ -18,7 +18,12 @@ export const MEAL_MENU_RECOGNITION_PROMPT = [
 export const MEAL_MENU_RECOGNITION_MAX_NAMES = 8;
 
 export type MealMenuRecognitionParse =
-  | { readonly status: 'names'; readonly names: readonly string[] }
+  | {
+      readonly status: 'names';
+      readonly names: readonly string[];
+      /** Local-only recipe hints keyed by the unchanged detected menu name. */
+      readonly catalogHints?: Readonly<Record<string, string>>;
+    }
   /** Empty answer, refusal, "none", or only prose. */
   | { readonly status: 'not_found' }
   /** Lines were present but none had the expected one-name shape. */
@@ -43,6 +48,10 @@ const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
  */
 const TRAILING_AMOUNT =
   /(?:\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)|\s+(?:약\s*)?\d[\d.,]*)\s*$/iu;
+/** Explicit nutrient commentary after a separator is not a recipe ingredient.
+ * Only the complete label-and-value/judgment form qualifies. */
+const NUTRIENT_COMMENT =
+  /^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)\s*(?:함량\s*)?(?:높음|낮음|많음|적음|보통|(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|킬로칼로리|칼로리|g|mg|그램|%))$/iu;
 /** An introduction such as "사진 속 음식:" or "Here are the foods:" heads a list. */
 const HEADING = /[:：]\s*$/u;
 /** Polite or plain Korean sentence endings mark prose, a refusal or an explanation. */
@@ -86,7 +95,10 @@ function jsonLines(reply: string): string[] | null {
 /** Classifies one line as a food name, prose, or neither. */
 function readLine(
   raw: string,
-): { kind: 'name'; name: string } | { kind: 'prose' } | { kind: 'other' } {
+):
+  | { kind: 'name'; name: string; catalogHint?: string }
+  | { kind: 'prose' }
+  | { kind: 'other' } {
   const line = stripQuotes(
     raw
       .replace(LIST_MARKER, '')
@@ -104,8 +116,26 @@ function readLine(
     (SENTENCE_PUNCTUATION.test(line) && words >= 3)
   )
     return { kind: 'prose' };
-  let name =
-    line.replace(/[.!。！]+$/u, '').split(DESCRIPTION_SEPARATOR)[0] ?? '';
+  const [first, ...descriptions] = line
+    .replace(/[.!。！]+$/u, '')
+    .split(DESCRIPTION_SEPARATOR);
+  let name = first ?? '';
+  const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
+    part.slice(1, -1),
+  );
+  // Short ingredient/flavor words can help rank a catalog variant. Any
+  // measured amount, nutrient judgment, or explanatory prose stays discarded.
+  const hints = [...descriptions, ...qualifiers]
+    .map(part => part.trim().replace(TRAILING_AMOUNT, '').trim())
+    .filter(
+      part =>
+        /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part) &&
+        !NUTRIENT_COMMENT.test(part) &&
+        !/^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)(?:\s|$)/u.test(
+          part,
+        ) &&
+        !KOREAN_SENTENCE_ENDING.test(part),
+    );
   for (let previous = ''; previous !== name;) {
     previous = name;
     name = name.replace(BRACKETED, ' ');
@@ -117,7 +147,14 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  return { kind: 'name', name };
+  const hint = hints.length ? `${name} ${hints.join(' ')}` : undefined;
+  return {
+    kind: 'name',
+    name,
+    ...(hint && hint.length <= MEAL_LIMITS.menuNameLength
+      ? { catalogHint: hint }
+      : {}),
+  };
 }
 
 /** Name comparison ignores spacing and letter case only. */
@@ -141,6 +178,7 @@ export function parseMealMenuRecognitionReply(
   if (!lines.length) return { status: 'not_found' };
   const names: string[] = [];
   const seen = new Set<string>();
+  const catalogHints = new Map<string, string>();
   let prose = 0;
   for (const line of lines) {
     const read = readLine(line);
@@ -149,10 +187,18 @@ export function parseMealMenuRecognitionReply(
     const key = menuNameKey(read.name);
     if (seen.has(key)) continue;
     seen.add(key);
+    if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);
     names.push(read.name);
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
   }
-  if (names.length) return { status: 'names', names };
+  if (names.length)
+    return {
+      status: 'names',
+      names,
+      ...(catalogHints.size
+        ? { catalogHints: Object.fromEntries(catalogHints) }
+        : {}),
+    };
   return prose === lines.length
     ? { status: 'not_found' }
     : { status: 'invalid_response' };

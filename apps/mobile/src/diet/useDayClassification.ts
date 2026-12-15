@@ -11,7 +11,6 @@ import {
   runDayPhotoBatches,
   unavailableInline,
   type DayInlineOutcome,
-  type DayPhotoVerdict,
   type DayScanInfo,
   type DayUiState,
 } from './dayClassificationState';
@@ -31,10 +30,9 @@ type PendingSend = {
 type FlowData = {
   scan?: DayScanInfo;
   target?: SupportedPhotoInput;
-  results?: Map<string, DayPhotoVerdict>;
-  checked: Set<string>;
+  foodIds?: Set<string>;
 };
-const emptyData: FlowData = { checked: new Set() };
+const emptyData: FlowData = {};
 
 /**
  * Manages inline day-photo classification on Diet home: immediate scan and batched
@@ -60,6 +58,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     () => {
       pendingSend.current = null;
       discardRef.current();
+      setData(emptyData);
       setUi(idleUi);
     },
   );
@@ -73,7 +72,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   function closeSheet() {
     if (ui.phase === 'saving') return;
     imports.discard();
-    setUi(prev => ({ ...prev, phase: 'idle', sheetOpen: false }));
+    setUi(idleUi);
   }
 
   const imports = useDayImport({
@@ -81,15 +80,20 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     repository,
     actions,
     session,
-    close: () => setUi(idleUi),
+    close: () => {
+      setData(emptyData);
+      setUi(idleUi);
+    },
     active,
     controller,
     locked,
     registered: data.scan?.registered ?? 0,
     saving: () =>
       setUi(prev => ({ ...prev, phase: 'saving', sheetMessage: '' })),
-    finished: (error: boolean) =>
-      setUi(phaseUi('result', true, error ? t('diet.day.saveError') : '')),
+    finished: (error: boolean) => {
+      if (!error) return setUi(phaseUi('result', true));
+      finishInline({ kind: 'error', message: t('diet.day.saveError') });
+    },
   });
   discardRef.current = imports.discard;
 
@@ -115,30 +119,23 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     if (signal.aborted && controller.current.signal === signal)
       controller.current = new AbortController();
     if (!active()) return;
+    // A provider can resolve after the button requested cancellation; never open review then.
+    if (signal.aborted) return finishInline(cancelledInline);
     const resolved = resolveDayBatchOutcome(batch, isToday);
     if (resolved.kind === 'accessChanged') {
-      setData(prev => ({ ...prev, scan: undefined, checked: new Set() }));
+      setData(prev => ({ ...prev, scan: undefined, foodIds: undefined }));
       return finishInline(resolved.outcome);
     }
     if (resolved.kind === 'sheet') {
       setData(prev => ({
         ...prev,
-        results: resolved.verdicts,
-        checked: new Set(resolved.foodIds),
+        foodIds: new Set(resolved.foodIds),
       }));
-      setUi(phaseUi('result', true, resolved.message));
+      setUi(phaseUi('result', false, resolved.message));
       return;
-    }
-    if (resolved.verdicts) {
-      setData(prev => ({
-        ...prev,
-        results: resolved.verdicts,
-        checked: new Set(),
-      }));
     }
     finishInline(resolved.outcome);
   }
-
   const run = (again = false, extend = false) =>
     withJob(
       async job => {
@@ -160,14 +157,12 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
           setData({
             scan: prepared.info,
             target: prepared.model,
-            checked: new Set(),
           });
           return finishInline(prepared.stop);
         }
         setData({
           scan: prepared.info,
           target: prepared.model,
-          checked: new Set(),
         });
         setProgress({ count: 0, total: prepared.info.fresh.length });
         if (!prepared.hasConsent) {
@@ -214,33 +209,32 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     pendingSend.current = null;
     setUi(idleUi);
   };
-
   return {
     run,
     acceptConsent,
     declineConsent,
-    openAllResults: () => data.results?.size && setUi(phaseUi('result', true)),
     closeSheet,
-    cancel: () =>
-      ui.phase === 'consent' ? declineConsent() : controller.current.abort(),
+    cancel: () => {
+      if (ui.phase === 'consent') return declineConsent();
+      if (locked.current && !controller.current.signal.aborted)
+        controller.current.abort();
+    },
     imports,
+    // Registration can edit selected food photos; no nonfood/uncertain photo reaches staging.
     review: () =>
-      data.results &&
+      data.foodIds?.size &&
       imports.prepare(
-        photos.filter(p => data.results?.has(p.assetLocalId)),
-        data.checked,
+        photos.filter(photo => data.foodIds?.has(photo.assetLocalId)),
+        data.foodIds,
       ),
+    candidateCount: data.foodIds?.size ?? 0,
     scan: data.scan,
     target: data.target,
-    results: data.results,
-    checked: data.checked,
-    setChecked: (checked: Set<string>) =>
-      setData(prev => ({ ...prev, checked })),
     phase: ui.phase,
     sheetOpen: ui.sheetOpen,
     inlineKind: ui.inline.kind,
     errorReason: ui.inline.reason,
-    message: ui.sheetOpen ? ui.sheetMessage : ui.inline.message,
+    message: ui.sheetMessage || ui.inline.message,
     count: progress.count,
     total: progress.total,
   };

@@ -87,7 +87,11 @@ export type NutritionReferenceSearch = {
   readOrigin(code: string, version: string): Promise<string | null>;
   search(
     input: string,
-    options?: { kind?: NutritionReferenceKind; limit?: number },
+    options?: {
+      kind?: NutritionReferenceKind;
+      limit?: number;
+      exactUnbranded?: true;
+    },
   ): Promise<NutritionReferenceFood[]>;
 };
 

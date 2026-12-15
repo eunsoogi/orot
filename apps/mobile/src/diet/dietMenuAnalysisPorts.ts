@@ -9,6 +9,10 @@ import {
   runMealMenuRecognition,
   type MealMenuRecognitionRun,
 } from './mealMenuRecognition';
+import {
+  createMealMenuCatalogResolver,
+  type ResolveMealMenuCatalog,
+} from './mealMenuCatalog';
 import type { MealMenuRecognitionConsent } from './mealMenuRecognitionConsent';
 import {
   checkMealMenuRecognition,
@@ -46,6 +50,7 @@ export interface DietMenuAnalysisDependencies {
   readonly setting: MealMenuAutoAnalysisStore;
   readonly consent: MealMenuRecognitionConsent;
   readonly store: MealMenuRecognitionStore;
+  readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
   /**
    * Captured when a check resolves a model; the returned function turns false once the
@@ -85,6 +90,7 @@ export function createDietMenuAnalysisPorts(
         photoInput,
         consent: deps.consent,
         store: deps.store,
+        resolveCatalog: deps.resolveCatalog,
         photos: deps.photos,
         signal,
         isCurrent: fences.get(photoInput) ?? (() => false),
@@ -129,6 +135,11 @@ export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
     setting: mealMenuAutoAnalysisStore,
     consent: localMealMenuRecognitionConsent(),
     store: localMealMenuRecognitionStore(),
+    resolveCatalog: createMealMenuCatalogResolver(async () =>
+      (
+        await import('../nutritionReference/openBundledNutritionReference')
+      ).openBundledNutritionReference(),
+    ),
     photos: nativeMealMenuRecognitionPhotos,
     fence: () => {
       const selection = providerSelectionStore.liveWitness();

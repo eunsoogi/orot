@@ -59,6 +59,24 @@ describe('reply parsing keeps food names only', () => {
     });
   });
 
+  test('recipe terms guide the local lookup without retaining nutrient commentary', () => {
+    expect(
+      parseMealMenuRecognitionReply(
+        [
+          '된장국: 나트륨 높음',
+          '볶음밥: 지방 10g',
+          '아이스 커피 (바닐라)',
+          '김밥: 참치',
+          '샐러드: 당류 낮음 사과',
+        ].join('\n'),
+      ),
+    ).toEqual({
+      status: 'names',
+      names: ['된장국', '볶음밥', '아이스 커피', '김밥', '샐러드'],
+      catalogHints: { '아이스 커피': '아이스 커피 바닐라', 김밥: '김밥 참치' },
+    });
+  });
+
   test.each([
     ['empty', ''],
     ['nothing', null],

@@ -12,6 +12,7 @@ import {
   planMealMenuRecognitionPhotos,
   type MealMenuRecognitionPhotoSource,
 } from './mealMenuRecognitionPhotos';
+import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
 import { analyzeMealPhotos } from './mealMenuRecognitionSend';
 import { parseMealMenuRecognitionReply } from './mealMenuRecognitionResponse';
 import type {
@@ -57,6 +58,7 @@ export interface MealMenuRecognitionInput {
   readonly photoInput: SupportedPhotoInput;
   readonly consent: MealMenuRecognitionConsent;
   readonly store: MealMenuRecognitionStore;
+  readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
   /** Aborted by "건너뛰기", back, app lock or background. */
   readonly signal: AbortSignal;
@@ -144,7 +146,20 @@ async function recognizeMeal(
   } else if (reply.status === 'text') {
     const parsed = parseMealMenuRecognitionReply(reply.text);
     if (parsed.status === 'names') {
-      const fill = await input.store.complete(mealId, parsed.names, now());
+      const current = () => run.live() && run.consentValid();
+      const catalog = await input
+        .resolveCatalog?.(parsed.names, current, parsed.catalogHints)
+        .catch(() => undefined);
+      const fill = current()
+        ? await input.store.complete(mealId, parsed.names, now(), {
+            catalog,
+            current,
+          })
+        : null;
+      if (!fill && !current()) {
+        await input.store.clear(mealId);
+        return run.consentValid() ? 'skipped' : 'not_consented';
+      }
       outcome = fill
         ? {
             mealId,
