@@ -1,7 +1,4 @@
-import {
-  ownedPossibilityFixture,
-  savedAnswer,
-} from '../../generatedReports/testSupport/ownedPossibilityFixture';
+import { ownedConversationMaterialFixture } from '../../generatedReports/testSupport/ownedPossibilityFixture';
 import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
@@ -60,7 +57,7 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-describe.each(['Summary', 'Possibility'])('%s', kind => {
+describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
   test.each([
     ['catalog', 'commit'],
     ['recent', 'commit'],
@@ -91,7 +88,7 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
       const f =
         kind === 'Summary'
           ? await standaloneHealthSummaryFixture()
-          : await ownedPossibilityFixture();
+          : await ownedConversationMaterialFixture(kind === 'Pattern');
       const { generation, restore } = installReportProtection();
       try {
         jest
@@ -127,7 +124,7 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
         await waitFor(() =>
           expect(
             screen.getByText(
-              kind === 'Summary' ? historicalSummaryText : savedAnswer,
+              'expectedText' in f ? f.expectedText : historicalSummaryText,
             ),
           ).toBeVisible(),
         );
@@ -184,7 +181,7 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
         if (outcome === 'lock' || outcome === 'stale') {
           if (outcome === 'stale')
             await f.database.execute(
-              kind === 'Possibility'
+              kind !== 'Summary'
                 ? 'UPDATE conversation_artifact_sessions SET version=version+1 WHERE id=(SELECT session_id FROM conversation_artifacts WHERE id=?)'
                 : "UPDATE symptom_summary_runs SET model_name='changed' WHERE id=?",
               [f.row.id],

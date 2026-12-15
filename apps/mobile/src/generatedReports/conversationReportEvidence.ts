@@ -1,3 +1,8 @@
+import {
+  conversationMaterialKind,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
+import { readSavedPatternDetail } from './readSavedPatternDetail';
 import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { isConversationPhotoSource } from '../conversationTools/conversationArtifactSources';
@@ -48,7 +53,8 @@ export async function readConversationReportEvidence(
     selected?.() !== false &&
     (!admission || admission.isCurrentDatabase(database));
   if (
-    row.kind !== 'possibilities' ||
+    row.origin !== 'conversation' ||
+    !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
     !current()
@@ -66,8 +72,8 @@ export async function readConversationReportEvidence(
        FROM conversation_artifacts a
        JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ? AND a.created_at = ?`,
-    [row.id, row.createdAt],
+       WHERE a.id = ? AND a.created_at = ? AND (${conversationMaterialKind()})=?`,
+    [row.id, row.createdAt, row.kind],
   );
   const sessionId = lease.rows[0]?.session_id;
   const sessionVersion = lease.rows[0]?.version;
@@ -79,6 +85,14 @@ export async function readConversationReportEvidence(
     !current()
   )
     return null;
+  if (row.kind === 'health_pattern')
+    return readSavedPatternDetail(
+      storage,
+      row,
+      sessionId,
+      sessionVersion,
+      current,
+    );
   const typed = lease.rows[0]?.typed_original != null;
   const proof = typed
     ? (retainedDisplayOwner(database, signal, admission) ??

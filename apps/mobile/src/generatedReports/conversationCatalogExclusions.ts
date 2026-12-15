@@ -1,4 +1,8 @@
 import {
+  conversationMaterialKind,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
+import {
   canRetainRemovedMaterialQuestion,
   proveRemovedMaterialQuestion,
   saveRemovedMaterialQuestion,
@@ -17,21 +21,12 @@ import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAn
 export const conversationCatalogExclusions =
   'generated_conversation_catalog_exclusions';
 
-// This catalog material is the persistent answer itself. Use the archive's
-// deletion triggers to revoke its dependents and fence replay of the same ID.
-export const conversationCatalogArtifactPredicate = `
-  json_valid(a.result_json) AND json_extract(a.result_json,'$.status')='complete'
-  AND json_extract(a.result_json,'$.entryIntent')='possibilities'
-  AND json_type(a.result_json,'$.healthSummary') IS NULL
-  AND json_type(a.result_json,'$.dailyReport') IS NULL
-  AND json_type(a.result_json,'$.visitQuestions') IS NULL`;
-
 const exactArtifact = `
   FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND g.generation=s.generation
   WHERE a.id=? AND a.created_at=?
-  AND (${conversationCatalogArtifactPredicate})
+  AND (${conversationMaterialKind()})=?
   AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
   AND NOT EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)`;
 
@@ -49,7 +44,7 @@ export async function prepareConversationCatalogRemoval(
 ): Promise<(() => Promise<boolean>) | undefined> {
   if (
     row.origin !== 'conversation' ||
-    row.kind !== 'possibilities' ||
+    !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
     !authority.current() ||
@@ -61,7 +56,7 @@ export async function prepareConversationCatalogRemoval(
   const createdAt = row.createdAt;
   const setup = await database.execute(
     `SELECT s.id, s.version, s.generation ${exactArtifact}`,
-    [id, createdAt],
+    [id, createdAt, row.kind],
   );
   if (!authority.current() || setup.rows.length !== 1) return;
   const lease = setup.rows[0];
@@ -77,7 +72,7 @@ export async function prepareConversationCatalogRemoval(
     row.removalVersion !== JSON.stringify([sessionId, version, generation])
   )
     return;
-  const args = [id, createdAt, sessionId, version, generation];
+  const args = [id, createdAt, row.kind, sessionId, version, generation];
   const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`;
   const plain = await canRetainRemovedMaterialQuestion(
     database,
