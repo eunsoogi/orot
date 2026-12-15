@@ -41,12 +41,11 @@ test('delivers exact numeric guidance before the first answer and accepts a supp
   expect(requests).toHaveLength(1);
   const request = JSON.stringify(requests[0]);
   expect(request).toContain('In both questionText and rationale');
-  expect(request).toContain('complete units from the same cited evidence item');
+  expect(request).toContain('full units from the same cited item');
   expect(request).toContain(
-    'Do not round, convert units, calculate new quantities',
+    'keep denominators, never round, convert or calculate',
   );
-  expect(request).toContain('including its denominator');
-  expect(request).toContain('without a numeric claim');
+  expect(request).toContain('Omit unsupported numbers');
 });
 
 test('still rejects an unsupported value after the single bounded correction', async () => {

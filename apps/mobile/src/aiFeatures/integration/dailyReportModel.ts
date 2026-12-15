@@ -16,20 +16,16 @@ import {
   type ReportModelAnalysis,
 } from './dailyReportModelAnalysis';
 import {
+  type ConsentDecision,
+  type ExecutionConsentPort,
   guardProviderAuthorization,
   isExecutionConsentCurrent,
-} from '@orot/agent-runtime';
-import type {
-  ConsentDecision,
-  ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
 import { stableJson } from './evidenceUtils';
-import {
-  providerDiagnostic,
-  reportProviderException,
-} from '../../providers/diagnostics';
+import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyProviderFailure } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
   DailyReportModelFailureCode as Failure,
@@ -44,6 +40,8 @@ export async function selectDailyReportFacts(input: {
   allowAnalysis?: boolean;
   reportContext?: ReportModelContext;
   includesSystemCalendar?: boolean;
+  includesMeals?: boolean;
+  supplementCurrent?: () => boolean;
   signal: AbortSignal;
   timeoutMs: number | null;
   deadlineContext: DailyReportDeadlineContext;
@@ -106,13 +104,14 @@ export async function selectDailyReportFacts(input: {
   const outbound = dailyReportConsentRequest(
     input.selected,
     input.runId,
-    input.includesSystemCalendar === true,
+    input,
     request,
     controller.signal,
   );
   const consentCurrent = () =>
-    !input.selected.remoteProcessing ||
-    isExecutionConsentCurrent(input.consent, outbound);
+    input.supplementCurrent?.() !== false &&
+    (!input.selected.remoteProcessing ||
+      isExecutionConsentCurrent(input.consent, outbound));
   try {
     // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();
@@ -192,7 +191,7 @@ export async function selectDailyReportFacts(input: {
       if (isDailyContextFailure(error))
         return { status: 'failed', code: 'budget_exceeded' };
       providerDiagnostic('daily_report', 'provider_error', 'failed');
-      reportProviderException('daily_report', error);
+      reportDailyProviderFailure(error);
       return {
         status: 'failed',
         code: partial() ? 'partial_stream' : 'provider_unavailable',
@@ -235,7 +234,7 @@ export async function selectDailyReportFacts(input: {
   } catch (error) {
     if (!controller.signal.aborted) {
       providerDiagnostic('daily_report', 'provider_error', 'failed');
-      reportProviderException('daily_report', error);
+      reportDailyProviderFailure(error);
     }
     return controller.signal.aborted
       ? cancelled()

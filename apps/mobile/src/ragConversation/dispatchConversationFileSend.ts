@@ -8,6 +8,7 @@ import {
   consumeVerifiedConversationFile,
   type ConversationFileReceipt,
 } from './conversationFileNativeModule';
+import { ownConversationFileDraft } from './conversationFileDraftOwner';
 import { conversationSelectedFilePorts } from './conversationSelectedFileAuthorization';
 import type { ConversationSessions } from './conversationSessionTypes';
 
@@ -77,11 +78,10 @@ export async function dispatchConversationFileSend(input: {
   ) => {
     // Session preparation may have yielded after the user changed the question.
     if (submitted !== question) return { status: 'unavailable' as const };
-    const stillCurrent = () =>
-      current() &&
-      !storeSignal?.aborted &&
-      authorization.current() &&
-      grant.current();
+    // Ownership is only this composer turn. The route and the Settings grant are
+    // checked separately: a saved model change lapses both, and the user should
+    // learn the route changed, while a replaced turn or unmount stays silent.
+    const stillCurrent = () => current() && !storeSignal?.aborted;
     const run = createConversationSelectedFileSend({
       selected: authorization.selected,
       fileExtension: receipt.mediaType === 'application/pdf' ? 'pdf' : 'txt',
@@ -90,6 +90,8 @@ export async function dispatchConversationFileSend(input: {
       prompt,
       signal,
       isCurrent: stillCurrent,
+      isRouteCurrent: authorization.current,
+      isConsentCurrent: grant.current,
       readVerifiedOriginal: () =>
         consumeVerifiedConversationFile(draftKey, receipt),
       subscribeInvalidation: listener => {
@@ -121,10 +123,12 @@ export async function dispatchConversationFileSend(input: {
   };
   if (session()?.draft !== rawDraft) return { status: 'cancelled' };
   if (!prompt) store.setDraft(id, selectedLabel);
-  await store.send(id, sender);
-
-  // Restore original whitespace only for this turn, never over newer typing.
-  if (!answered && current() && session()?.draft === question)
-    store.setDraft(id, rawDraft);
+  // Trimming applies only to the sent text; the turn owns the exact draft.
+  const draft = ownConversationFileDraft(store, id, question, rawDraft);
+  try {
+    await store.send(id, sender);
+  } finally {
+    draft.settle(answered);
+  }
   return outcome;
 }

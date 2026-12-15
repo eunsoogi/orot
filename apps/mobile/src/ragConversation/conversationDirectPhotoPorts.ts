@@ -4,7 +4,7 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { optionalMedicalDocumentImportModule } from '../medicalDocuments/medicalDocumentNativeBridge';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';

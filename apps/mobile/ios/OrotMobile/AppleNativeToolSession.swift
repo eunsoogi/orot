@@ -13,15 +13,21 @@ import Foundation
             let name: String
             let description: String
             let parameters: GenerationSchema
-            let generation: AppleNativeToolGeneration
+            let callback: AppleNativeToolCallback
 
             func call(arguments: GeneratedContent) async throws -> String {
+                guard let generation = callback.generation else { throw CancellationError() }
                 guard let data = arguments.jsonString.data(using: .utf8),
                       let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 else { throw AppleNativeToolGeneration.failure("Tool arguments must be an object.", category: .toolArguments) }
                 AppleNativeToolTrace.record("sdk_callback_entered", generation: generation, bytes: data.count)
                 let result = try await generation.invoke(name: name, arguments: value)
                 AppleNativeToolTrace.record("sdk_callback_returned", generation: generation, bytes: result.utf8.count)
+                // iOS 26 has no output hook or transcript rollback. End inside the
+                // callback after receipt, and let the next request use a fresh session.
+                if #unavailable(iOS 27.0, macOS 27.0) {
+                    try generation.didReturnToolOutput()
+                }
                 return result
             }
         }
@@ -30,15 +36,24 @@ import Foundation
         private struct CallbackProfile: LanguageModelSession.DynamicProfile {
             let tools: [any Tool]
             let instructions: String
-            let generation: AppleNativeToolGeneration
+            let callback: AppleNativeToolCallback
             let required: Bool
             let privateCloud: Bool
 
             var body: some LanguageModelSession.DynamicProfile {
                 if privateCloud {
                     content.model(PrivateCloudComputeLanguageModel())
-                } else {
+                } else if required {
                     content
+                } else {
+                    // The JS request following a lookup contains the entire revised prompt
+                    // and citation schema. Roll back just this unfinished response, so the
+                    // session can reuse the common prefix without retaining stale evidence.
+                    content.transcriptErrorHandlingPolicy(.revertTranscript)
+                        .onToolOutput {
+                            guard let generation = callback.generation else { throw CancellationError() }
+                            try generation.didReturnToolOutput()
+                        }
                 }
             }
 
@@ -51,7 +66,7 @@ import Foundation
                 // while the common runtime is waiting for the obsolete acknowledgement.
                 .toolCallingMode(AppleFoundationModelsCodec.nativeToolOptions(
                     ["nativeToolChoice": required ? "required" : "auto"],
-                    hasInvokedTool: generation.hasInvokedTool(),
+                    hasInvokedTool: callback.generation?.hasInvokedTool() ?? true,
                 ).toolCallingMode)
             }
         }
@@ -61,6 +76,8 @@ import Foundation
         {
             try AppleFoundationModelsSession.validateRoute(request)
             let definitions = request["nativeTools"] as? [[String: Any]] ?? []
+            let callback = AppleNativeToolCallback()
+            callback.bind(generation)
             let tools = try definitions.map { definition -> BridgeTool in
                 guard let name = definition["name"] as? String,
                       let description = definition["description"] as? String,
@@ -68,7 +85,7 @@ import Foundation
                 else { throw AppleNativeToolGeneration.failure("Native tool definition was invalid.") }
                 return try BridgeTool(name: name, description: description,
                                       parameters: GenerationSchema(root: AppleFoundationModelsCodec.schema(parameters), dependencies: []),
-                                      generation: generation)
+                                      callback: callback)
             }
             let required = request["nativeToolChoice"] as? String == "required"
             guard !required || !tools.isEmpty,
@@ -84,11 +101,19 @@ import Foundation
             }
             let session: LanguageModelSession
             var options = AppleFoundationModelsCodec.nativeToolOptions(request)
+            let privateCloud = request["modelRoute"] as? String == "private-cloud-compute"
             if #available(iOS 27.0, macOS 27.0, *) {
-                session = LanguageModelSession(profile: CallbackProfile(
-                    tools: tools, instructions: instructions, generation: generation, required: required,
-                    privateCloud: request["modelRoute"] as? String == "private-cloud-compute",
-                ))
+                // An empty rolled-back history leaves exactly the same room as a fresh
+                // session. Never send twice or retry an over-budget or refused request.
+                session = try AppleNativeToolHandoff.bind(
+                    generation: generation, instructions: instructions, definitions: definitions,
+                    callback: callback, canResume: { !$0.isResponding && $0.transcript.history.isEmpty },
+                ) {
+                    LanguageModelSession(profile: CallbackProfile(
+                        tools: tools, instructions: instructions, callback: callback, required: required,
+                        privateCloud: privateCloud,
+                    ))
+                }
                 // Per-request options must not override the profile's dynamic exit condition.
                 options.toolCallingMode = nil
             } else {
@@ -97,8 +122,7 @@ import Foundation
             if !tools.isEmpty {
                 AppleNativeToolTrace.record("sdk_tools_registered", generation: generation)
             }
-            // Each common model request starts one SDK generation. The prior generation
-            // drains first; this new session receives the updated evidence and citation schema.
+            // Never reuse an earlier citation schema: the lookup may have introduced IDs.
             let raw = request["nativeResponseSchema"] as? [String: Any]
             let schema: GenerationSchema? = if required {
                 try GenerationSchema(root: DynamicGenerationSchema(name: "ToolAcknowledgement", properties: [
@@ -120,28 +144,34 @@ import Foundation
                     }) else { throw CancellationError() }
                 }
             }
+            try Task.checkCancellation()
             var finalText: String?
-            if let snapshot {
-                if let schema {
-                    for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                        let text = value.rawContent.jsonString
-                        finalText = text
-                        if !required, generation.permitsSnapshot(), !snapshot(text) {
-                            throw CancellationError()
+            do {
+                if let snapshot {
+                    if let schema {
+                        for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
+                            let text = value.rawContent.jsonString
+                            finalText = text
+                            if !required, generation.permitsSnapshot(), !snapshot(text) {
+                                throw CancellationError()
+                            }
+                        }
+                    } else {
+                        for try await value in session.streamResponse(to: prompt, options: options) {
+                            finalText = value.content
+                            if generation.permitsSnapshot(), !snapshot(value.content) {
+                                throw CancellationError()
+                            }
                         }
                     }
+                } else if let schema {
+                    finalText = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
                 } else {
-                    for try await value in session.streamResponse(to: prompt, options: options) {
-                        finalText = value.content
-                        if generation.permitsSnapshot(), !snapshot(value.content) {
-                            throw CancellationError()
-                        }
-                    }
+                    finalText = try await session.respond(to: prompt, options: options).content
                 }
-            } else if let schema {
-                finalText = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
-            } else {
-                finalText = try await session.respond(to: prompt, options: options).content
+            } catch let failure as LanguageModelSession.ToolCallError where failure.underlyingError is AppleNativeToolGeneration.ResultDelivered {
+                // Legacy SDKs wrap errors thrown by Tool.call. Unwrap only our private exit.
+                throw failure.underlyingError
             }
             guard !required || generation.hasInvokedTool() else {
                 throw AppleNativeToolGeneration.failure("Apple model completed without the required native tool call.", category: .requiredToolMissing)

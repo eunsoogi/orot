@@ -194,6 +194,7 @@ export function useDailyReportConversationSourcePanel({
           runId,
           revision,
           slot.controller.signal,
+          'saved-source',
         );
         if (!current(slot)) return;
         if (result.status === 'stale' || result.status === 'deleted')

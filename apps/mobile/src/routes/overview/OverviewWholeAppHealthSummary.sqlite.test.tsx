@@ -1,3 +1,4 @@
+import { AiFeatureRoute } from '../../aiFeatures/integration/AiFeatureRoute';
 import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -14,7 +15,6 @@ import type { ConversationExecutionEvent } from '../../ragConversation/conversat
 import App from '../../../App';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
-import { openOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
   openLocalAgentMemoryDatabase,
@@ -23,6 +23,9 @@ import {
 
 import {
   quarantineOverviewHealthSummary,
+  expectPatternFinderAndSavedSummary,
+  legacySummaryDependencies,
+  expectSavedSummaryNotRelabelled,
   seedLegacyOverviewHealthSummary,
 } from './testSupport/overviewHealthSummaryArchiveFixtures';
 
@@ -83,8 +86,9 @@ test.each([
   'exact-projection-rejected',
   'in-period-stock-write',
   'outside-period-stock-write',
+  'pattern finder with saved archive',
 ] as const)(
-  'whole App shows the owned Summary during generation and on cold remount: %s',
+  'whole App preserves the owned Summary and its archive: %s',
   async reason => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
@@ -97,15 +101,15 @@ test.each([
       .mocked(isCurrentLocalAgentMemoryDatabase)
       .mockImplementation(candidate => candidate === owner);
     const appointments = createAppointmentStore();
-    const mount = () =>
+    const mount = (dependencies = legacySummaryDependencies(f.dependencies)) =>
       render(
         <App
           loadAppointments={async () => appointments.repository}
           loadRecordings={async () => []}
-          aiFeatureServiceDependencies={f.dependencies}
+          aiFeatureServiceDependencies={dependencies}
         />,
       );
-    const pending = [];
+    const pending: Array<() => void | Promise<void>> = [];
     try {
       const live = await mount();
       pending.push(live.unmount);
@@ -166,39 +170,34 @@ test.each([
           recordedAt: date,
           ingestedAt: f.inside.ingestedAt,
         });
-        // A Summary was valid when it was saved. A later reading inside or
-        // outside its period neither invalidates it nor labels it changed.
-        const invalid = await f.database.execute(
-          'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
-          [saved[0]!.id],
-        );
-        expect(invalid.rows).toHaveLength(0);
-        const read = await openOverviewHealthSummaryStorage();
-        expect(
-          (await read.newestSummary?.({ id: sessionId, version }))?.id,
-        ).toBe(id);
-        const [row] = await read.readSessionPresentationMany(
+        await expectSavedSummaryNotRelabelled(f.database, saved[0]!.id, {
+          id,
           sessionId,
           version,
-          [id],
-        );
-        expect(row?.id).toBe(id);
-        if (row?.status !== 'complete')
-          throw new Error('Synthetic row is not complete');
-        expect(row.healthSummary?.analysis.savedSummary).toEqual(
-          expect.objectContaining({ status: 'saved' }),
-        );
-        expect(
-          row.healthSummary?.analysis.savedSummary?.status === 'saved' &&
-            row.healthSummary.analysis.savedSummary.sourceChanged === true,
-        ).toBe(false);
+        });
       }
       if (reason === 'native-denied') protect(false);
-      const cold = await mount();
+      const showsPattern = reason === 'pattern finder with saved archive';
+      const cold = await mount(showsPattern ? f.dependencies : undefined);
       pending.push(cold.unmount);
       await fireEvent.press(
         await screen.findByTestId('overview-open-analysis-health-summary'),
       );
+      if (showsPattern) {
+        await expectPatternFinderAndSavedSummary(saved[0]!, body, async () => {
+          await pending.pop()!();
+          const archive = await render(
+            <AiFeatureRoute
+              initialRoute="saved-analysis"
+              onBack={jest.fn()}
+              serviceDependencies={f.dependencies}
+            />,
+          );
+          pending.push(archive.unmount);
+        });
+        expect(f.synthesize).toHaveBeenCalledTimes(1);
+        return;
+      }
       const summary = within(
         screen.getByTestId('overview-artifact-health-summary'),
       );

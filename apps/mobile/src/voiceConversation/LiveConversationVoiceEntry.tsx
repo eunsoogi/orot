@@ -3,16 +3,12 @@ import { useLiveActionConfirmation } from './LiveActionConfirmation';
 import { bindLiveCommonConversationStartup } from './liveCommonConversationStartup';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { liveModel } from '../voiceSettings/liveVoicePreferences';
-import { loadLiveCallSettings } from '../voiceSettings/liveVoicePreferencesKeychain';
+import type { LiveVoiceTransport } from '../providers/selection/liveVoiceTransport';
 import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import type { ConversationVoiceProps } from './conversationVoiceDependencies';
 import { createRealtimeSettingsPermission } from './createRealtimeSettingsPermission';
-import {
-  nativeLiveVoice,
-  type RealtimeTranscript,
-} from './nativeRealtimeVoice';
+import type { RealtimeTranscript } from './nativeRealtimeVoiceTypes';
 import { createRealtimeVoiceSession } from './realtimeVoiceSession';
 import { RealtimeVoiceSurface } from './RealtimeVoiceSurface';
 import { initialVoiceState } from './voiceTurn';
@@ -22,9 +18,11 @@ import { voiceStatus } from './voiceStatus';
 /** Owned Live audio under its exact saved audio permission; never uses legacy Realtime. */
 export function LiveConversationVoiceEntry(
   props: ConversationVoiceProps & {
+    readonly transport: LiveVoiceTransport;
     readonly onStatusChange?: (value: string) => void;
   },
 ) {
+  const { transport } = props;
   const { confirm, decision } = useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
@@ -90,9 +88,9 @@ export function LiveConversationVoiceEntry(
         );
       },
       current: () => current() && permission.current(),
-      credentials: loadLiveCallSettings,
+      credentials: transport.credentials,
     });
-    const native = nativeLiveVoice(
+    const native = transport.create(
       id => props.store.captureVoiceEnd?.(props.sessionId, id),
       common.registration,
     );
@@ -104,7 +102,7 @@ export function LiveConversationVoiceEntry(
     setAvailable(true);
     const session = createRealtimeVoiceSession({
       native,
-      model: liveModel,
+      model: transport.model,
       liveAudioOnly: true,
       sessionId: props.sessionId,
       credentials: common.credentials,
@@ -167,6 +165,7 @@ export function LiveConversationVoiceEntry(
     props.sessionId,
     props.store,
     props.liveCommonTools,
+    transport,
     permission,
     confirm,
   ]);
@@ -185,7 +184,9 @@ export function LiveConversationVoiceEntry(
       return;
     starting.current = true;
     try {
-      if (!(await permission.authorize(liveModel, () => session.stop()))) {
+      if (
+        !(await permission.authorize(transport.model, () => session.stop()))
+      ) {
         if (owner.current === session)
           setState({ ...initialVoiceState, phase: 'error', error: 'consent' });
         return;
@@ -228,7 +229,7 @@ export function LiveConversationVoiceEntry(
       visible={visible}
       state={state}
       status={status}
-      model={liveModel}
+      model={transport.model}
       transcripts={transcripts.filter(
         item =>
           state.identity?.sessionId === props.sessionId &&

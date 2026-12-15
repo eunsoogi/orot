@@ -128,9 +128,7 @@ test('regeneration uses the same decision prompt and bounded quality correction 
     expect(initialMessages).toContain(
       'A single measurement or partial search does not establish abnormality, increase, decrease or trend.',
     );
-    expect(initialMessages).toContain(
-      'Describe a change only with comparable times and conditions;',
-    );
+    expect(initialMessages).toContain('Workout overlap proves only timing.');
     expect(JSON.stringify(requests[1]!.messages)).toContain(
       'Never invent a concern or pad a count',
     );

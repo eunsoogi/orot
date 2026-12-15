@@ -21,6 +21,7 @@ export interface ConversationRetentionCandidate {
   readonly answer: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
   readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
+  readonly possibilityPhotoSources?: import('../diseaseHypotheses/possibilityPhotoSources').PossibilityPhotoSources;
   /** Local layout only; not provider history or authority. */
   readonly archivedA2UILayout?:
     | ArchivedA2UILayout
@@ -45,6 +46,7 @@ export interface ConversationRetentionCandidate {
   readonly status?: 'complete' | 'partial';
   readonly sources: readonly ConversationArtifactSource[];
   readonly citations: readonly EvidenceReference[];
+  readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly healthSummary?: HealthSummaryReference;
   readonly treatmentContext?: import('../treatmentContext/types').TreatmentContext;
   readonly visitQuestions?: import('./conversationVisitQuestionReference').ConversationVisitQuestionReference;

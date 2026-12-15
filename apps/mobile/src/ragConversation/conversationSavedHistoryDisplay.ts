@@ -10,7 +10,7 @@ import { restoredConversationInterruptionCopy } from './restoredConversationInte
 import type { ConversationRecoveryReason } from './conversationExecutionLease';
 import type { RetainedConversationTask } from './conversationTaskState';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
-
+import { savedAnswerText } from '../routes/overview/healthPatternWeekpartRule';
 /** Persisted history is display-only, including explicitly incomplete state. */
 export type SavedHistoryDisplayRow = {
   readonly id: string;
@@ -26,6 +26,7 @@ export type SavedHistoryDisplayRow = {
       readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
       readonly interruptionReason?: ConversationRecoveryReason;
       readonly partial?: true;
+      readonly healthPattern?: DisplayMessage['healthPattern'];
       readonly healthSummary?: NonNullable<DisplayMessage['healthSummary']>;
       readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
       readonly dailyReportSections?: DisplayMessage['dailyReportSections'];
@@ -145,7 +146,7 @@ export function savedHistoryTranscript(
         ...(row.kind === 'answer' && row.answerCreatedAt
           ? { answerCreatedAt: row.answerCreatedAt }
           : {}),
-        content: row.kind === 'answer' ? row.answer : '',
+        content: row.kind === 'answer' ? savedAnswerText(row) : '',
         ...(row.kind === 'answer' &&
         !incomplete &&
         !directPhoto &&
@@ -164,6 +165,12 @@ export function savedHistoryTranscript(
           ? { initialResponse: row.initialResponse }
           : {}),
         ...(activity ? { activity } : {}),
+        ...(row.kind === 'answer' &&
+        !incomplete &&
+        !directPhoto &&
+        row.healthPattern
+          ? { healthPattern: row.healthPattern }
+          : {}),
         ...(row.kind === 'answer' && row.healthSummary
           ? { healthSummary: row.healthSummary }
           : {}),

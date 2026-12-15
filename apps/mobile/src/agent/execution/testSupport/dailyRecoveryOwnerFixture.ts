@@ -18,7 +18,10 @@ let mockSelected = {
   providerId: 'openai-api-decisions',
   modelId: 'synthetic-model',
 };
+// Keep the store class: a new report's image step loads the Settings consent
+// readers, whose module graph constructs other selection stores.
 jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
+  ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
   providerSelectionStore: {
     load: async () => mockSelected,
     liveWitness: () => mockSelection.capture(),

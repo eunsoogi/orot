@@ -13,7 +13,7 @@ import {
   validateEncounterCandidates,
 } from './validation';
 import { withCheckpointThreadLock } from '../multiAgent/workflowCheckpoint';
-import { EncounterPrivateCallbacks } from './privateCallbacks';
+import { PrivateGraphCallbacks } from '../langchain/privateCallbacks';
 
 const State = Annotation.Root({
   sourceId: Annotation<string>(),
@@ -62,7 +62,7 @@ export async function runEncounterProcessingGraph(
   const config = {
     configurable: { thread_id: threadId },
     durability: 'sync' as const,
-    callbacks: new EncounterPrivateCallbacks(),
+    callbacks: new PrivateGraphCallbacks(),
   };
   const locked = await withCheckpointThreadLock(
     threadId,

@@ -1,3 +1,4 @@
+import { rememberTextModel } from './savedTextModel';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,
@@ -25,6 +26,7 @@ export function useConversationModelConfirmation({
   currentPendingOption,
   confirmationOption,
   searchChoices,
+  mealRecords,
   saving,
   setSaving,
   setSaveError,
@@ -43,6 +45,7 @@ export function useConversationModelConfirmation({
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
   searchChoices: SettingsSearchChoices;
+  mealRecords: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -67,6 +70,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
+      mealRecords,
       selectedFile.enabled,
     ]),
     selectionStore,
@@ -107,17 +111,21 @@ export function useConversationModelConfirmation({
       const saved = await consent.review(
         currentPendingOption,
         search,
-        (isCurrent, reviewedPhoto, reviewedSelectedFile) =>
-          saveConsent(
-            currentPendingOption,
-            search,
-            isCurrent,
-            reviewedPhoto,
-            reviewedSelectedFile,
-          ),
-        unifiedReview ? selectedFile.enabled : undefined,
+        (isCurrent, reviewed) =>
+          saveConsent(currentPendingOption, search, isCurrent, reviewed),
+        {
+          mealRecords: unifiedReview && remote && mealRecords,
+          selectedFile: unifiedReview ? selectedFile.enabled : undefined,
+        },
       );
       if (!saved) return;
+      // Both the regular and joint review paths have now committed the pair.
+      // Optional catalog metadata cannot grant consent or undo that choice.
+      await rememberTextModel(
+        selectionStore,
+        currentPendingOption,
+        () => true,
+      ).catch(() => undefined);
       // Capture the selected row only after explicit confirmation, under the
       // original account mutation witness. Copy failure must not undo consent.
       if (titleOwner?.() && selectionStore.rememberTitle) {

@@ -18,8 +18,8 @@ const owner = `SELECT s.id FROM conversation_artifact_sessions s
 const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{}' END`;
 // An answer kept after a cited source was deleted or changed (#3158) is
 // never sent back to a model: its stored text may repeat the removed data.
-// Exclude typed heart-rate turns (both period-scoped and Overview locator kinds)
-// so follow-up priorDialogue cannot reuse prior readings without fresh consent.
+// Exclude heart-rate category and Overview heart-rate turns: their answers
+// stay readable but are not reused as priorDialogue (see heartRateAnswerReuse).
 const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
@@ -42,6 +42,12 @@ const eligibleText = `${visible}
  AND json_extract(${document}, '$.status')='complete'
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
+
+/** Shared with the full-session prompt reader so both apply the same owner
+ * and committed text eligibility. Alias `a` is a `conversation_artifacts` row. */
+export const PROTECTED_PROMPT_OWNER_SQL = owner;
+export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
+export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
 
 export function createProtectedPromptHistory(
   database: SqlExecutor,

@@ -67,12 +67,6 @@ export type RagConversationObserver = Pick<
     text: string,
     signal: AbortSignal,
   ) => Promise<boolean>;
-  /** Express approval of this selected metric and period, not broad health access. */
-  readonly confirmTypedHeartRate?: (
-    scope: import('../aiFeatures/integration/conversationHeartRateRequest').ConversationHeartRateRequest,
-    recipient: import('../aiFeatures/integration/conversationHeartRateModelOwner').TypedHeartRateRecipient,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
   /** Opt-in is from the composer dispatch, never inferred from typed route or model output. */
   /** Exact standing local enrollment for a fresh human composer, not model policy. */
   readonly authorizeStandingAuthoredMemory?: (
@@ -116,6 +110,8 @@ export type RagConversationObserver = Pick<
     readonly visitFollowup?: { readonly appointmentId: string };
     readonly prepareVisit?: import('./ConversationScreenProps').ConversationScreenProps['prepareVisitQuestions'];
   };
+  /** Runtime-only admission captured from the current Pattern Finder route, never restored from chat history. */
+  readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;

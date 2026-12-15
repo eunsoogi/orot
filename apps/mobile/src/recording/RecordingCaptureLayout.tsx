@@ -46,6 +46,7 @@ export function RecordingCaptureLayout({
   const primary = (
     <RecordingSessionPanel
       status={session.status}
+      retryStop={session.retryStop}
       durationMs={durationMs}
       amplitude={amplitude}
       compact={compact}

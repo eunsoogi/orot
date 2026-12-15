@@ -1,3 +1,4 @@
+import type { ConversationPossibilityRollbackPort } from './conversationPossibilityRollbackPort';
 import type { ConversationEntryContext } from '../aiFeatures/integration/conversationIntent';
 import type { ConversationPendingMessage } from './conversationPendingMessage';
 import type { DisplayMessage } from './ConversationMessage';
@@ -9,15 +10,13 @@ import type {
 import type { ArtifactContinuation } from './artifactContinuation';
 import type { createConversationSessionRetention } from './conversationSessionRetention';
 import type { EvidenceReference } from '@orot/agent-runtime';
-
 export type ConversationSessions = ReturnType<
   typeof import('./conversationSessions').createConversationSessions
 >;
-
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
-
 type Retention = ReturnType<typeof createConversationSessionRetention>;
 export interface ConversationSessionOptions {
+  readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
@@ -105,6 +104,8 @@ export interface ConversationSessionOptions {
     | 'readCommittedCompletion'
     | 'adoptTurn'
     | 'releaseAdoptedTurn'
+    | 'prepareInitialPossibilityHide'
+    | 'readmitExactPossibilityRollback'
   > &
     Partial<
       Pick<
@@ -117,6 +118,8 @@ export interface ConversationSessionOptions {
         | 'readCommittedCompletion'
         | 'adoptTurn'
         | 'releaseAdoptedTurn'
+        | 'prepareInitialPossibilityHide'
+        | 'readmitExactPossibilityRollback'
       >
     >;
   readonly restoreSession?: (
@@ -146,7 +149,6 @@ export interface ConversationSessionOptions {
     }[]
   >;
 }
-
 export type DeletedConversation = {
   session: ConversationSession;
   index: number;
@@ -215,6 +217,7 @@ export interface ConversationSession {
   readonly error: string;
   readonly errorSurface?: 'composerPreflight';
   readonly unsavedCount?: number;
+  readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;
@@ -229,6 +232,10 @@ export interface ConversationSession {
   readonly modelSelectionFailed?: boolean;
   readonly deletionError?: string;
   readonly quarantined?: boolean;
+  readonly possibilityRollbackStamp?: Readonly<{
+    artifactId: string;
+    createdAt: string;
+  }>;
   readonly restoreAfterRetry?: boolean;
   readonly artifactContinuation?: ArtifactContinuation | null;
   readonly entryIntent?: 'possibilities';

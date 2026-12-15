@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, RefObject } from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -19,11 +19,15 @@ export function ComposerInlineAction({
   testID,
   disabled = false,
   glyphStyle,
+  anchorRef,
 }: ComponentProps<typeof GlassIconButton> & {
+  readonly anchorRef?: RefObject<React.ComponentRef<typeof View> | null>;
   readonly glyphStyle?: StyleProp<ViewStyle>;
 }) {
   return (
     <Pressable
+      ref={anchorRef}
+      collapsable={anchorRef ? false : undefined}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

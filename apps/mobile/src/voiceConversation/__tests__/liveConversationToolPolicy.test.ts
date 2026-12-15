@@ -16,7 +16,6 @@ import {
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
 import { conversationActionCatalog } from '../testSupport/conversationActionCatalogFixture';
-import { createConversationHeartRateTool } from '../../aiFeatures/integration/conversationHeartRateTool';
 import {
   conversationToolDeclarations,
   conversationToolIds,
@@ -35,7 +34,7 @@ const policyIds = (kind: 'read' | 'action') =>
     .sort();
 
 /** The widest text catalog the fixtures can build: every discovery, the
- * recording selector, both external reads and the typed heart-rate read. */
+ * recording selector and both external reads. */
 function widestTextTools() {
   const base = fixture(true);
   const data = {
@@ -69,16 +68,7 @@ function widestTextTools() {
       'synthetic',
     ),
   }).tools;
-  // The typed route only adds this tool behind an Apple local model owner and
-  // a composer confirmation; synthetic owners build it without running it.
-  const typedHeartRate = createConversationHeartRateTool({
-    owner: {
-      operationRunId: 'synthetic',
-      signal: new AbortController().signal,
-    },
-    observer: {},
-  } as never);
-  return [...local, ...external, typedHeartRate];
+  return [...local, ...external];
 }
 
 test('names every text Conversation read tool with a Live state', () => {

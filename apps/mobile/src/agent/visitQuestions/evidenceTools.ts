@@ -32,9 +32,9 @@ const QUERY_SCHEMA: JsonObject = {
   properties: { query: QUERY_FIELD },
 };
 
-// Apple's native schema cannot encode string-length bounds. The named field's
+// A guided native tool schema cannot encode string-length bounds. The named field's
 // description survives the serializer and still leaves enforcement to parseQuery.
-const APPLE_QUERY_SCHEMA: JsonObject = {
+const GUIDED_QUERY_SCHEMA: JsonObject = {
   ...QUERY_SCHEMA,
   properties: {
     query: {
@@ -99,7 +99,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   ) => Promise<VisitQuestionEvidenceCollection>;
   readonly initialEvidenceCount: number;
   readonly maxEvidenceItems: number;
-  readonly appleNativeQueryGuidance?: boolean;
+  readonly nativeQueryGuidance?: boolean;
   readonly healthContextTool?: EvidenceSearchTool;
   readonly notePeriodEvidence?: (item: EvidenceBatch['items'][number]) => void;
   readonly generatedTools?: readonly EvidenceSearchTool[];
@@ -142,9 +142,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
           MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
           MEDICAL_DOCUMENT_USE_GUIDANCE
         : 'Search source-linked Rememori memories. Preserve each item reviewState: user-stated entries are dated unreviewed statements, not verified diagnoses or current facts.',
-    inputSchema: input.appleNativeQueryGuidance
-      ? APPLE_QUERY_SCHEMA
-      : QUERY_SCHEMA,
+    inputSchema: input.nativeQueryGuidance ? GUIDED_QUERY_SCHEMA : QUERY_SCHEMA,
     parseInput: parseQuery,
     async search(request, runtime) {
       if (!request.allowedScope.sourceKinds.includes(sourceKind)) {

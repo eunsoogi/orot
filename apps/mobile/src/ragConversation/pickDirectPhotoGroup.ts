@@ -1,4 +1,4 @@
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import { captureDirectPhotoGroup } from '@orot/model-runtime';
 
 /** Cancellation preserves the previous settled group; a partial replacement never becomes sendable. */
 export async function pickDirectPhotoGroup(

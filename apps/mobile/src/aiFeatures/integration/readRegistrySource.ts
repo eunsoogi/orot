@@ -7,25 +7,41 @@ import { validationContext } from './evidenceValidationContext';
 import { periodCaptureReaders } from './periodCaptureReaders';
 import type { CapturePeriodReads } from './conversationPeriodReadLease';
 
-/** The live registry algorithm is unchanged; only issued period calculations may
- * use an explicitly supplied capture context. No context is installed globally. */
+/** A clicked generated citation is the only read that can use a saved proof.
+ * A normal read (even without period capture) retains the live validator. */
 export async function readRegistrySource(
   registry: LocalEvidenceReferenceRegistry,
   entry: RegistryEntry | undefined,
   signal: AbortSignal,
-  scope?: CapturePeriodReads,
+  scope?: CapturePeriodReads | 'saved-source',
 ): Promise<EvidenceSourceReadResult> {
   if (!entry || signal.aborted) return { status: 'unavailable' };
   try {
-    const readers = () => periodCaptureReaders(registry, entry, scope);
-    const current = await readers().readSource(signal);
+    const saved =
+      scope === 'saved-source' &&
+      entry.original.sourceKind === 'generated_artifact';
+    const readers = () =>
+      periodCaptureReaders(
+        registry,
+        entry,
+        scope === 'saved-source' ? undefined : scope,
+      );
+    const read = () =>
+      saved
+        ? readers().readSource(signal, 'saved-source')
+        : readers().readSource(signal);
+    const current = await read();
     if (current.status !== 'available') return current;
     if (signal.aborted) return { status: 'unavailable' };
     const selected = readers();
+    const context = validationContext([selected.validate]);
     if (
-      !(await selected.validate(signal, validationContext([selected.validate])))
+      !(await selected.validate(
+        signal,
+        saved ? { ...context, savedSource: true } : context,
+      ))
     ) {
-      const latest = await readers().readSource(signal);
+      const latest = await read();
       return latest.status === 'missing' || latest.status === 'unavailable'
         ? latest
         : { status: 'changed' };

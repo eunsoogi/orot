@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react-native';
+import { expectExactAnswerBody } from '../testSupport/expectExactAnswerBody';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { conversationA2UICatalog } from '../conversationA2UI';
 import {
@@ -204,6 +205,9 @@ test.each(['accepted layout', 'mismatched order'] as const)(
           messageProps={{ onOpenSource: jest.fn(), onLinkError: jest.fn() }}
         />,
       );
+      expect(
+        screen.getAllByTestId('conversation-assistant-message'),
+      ).toHaveLength(1);
       const body = within(screen.getByTestId('rag-conversation-answer-body'));
       if (mode === 'accepted layout') {
         expect(presentation?.component).toBe('Column');
@@ -222,7 +226,7 @@ test.each(['accepted layout', 'mismatched order'] as const)(
         );
       } else {
         expect(presentation).toBeUndefined();
-        expect(body.getByText(answer)).toBeTruthy();
+        expectExactAnswerBody(answer);
       }
       await view.unmount();
       expect(model.generate).toHaveBeenCalledTimes(1);

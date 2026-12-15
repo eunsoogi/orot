@@ -1,0 +1,44 @@
+const PROMOTION =
+  /\s+(?:[&|/–—-]\s*)?(?:열량|칼로리|당류?|나트륨)\s*(?:함량\s*)?(?:감소|절감|다운)(?=\s|\d|$)/iu;
+const INGREDIENT_SEPARATOR = /\s*[,;，；]\s*/u;
+const FINISHED_DISH =
+  /(?:국수|찌개|스튜|국|탕|전골|덮밥|비빔밥|볶음밥|김밥|잡곡밥|공기밥|볶음|조림|구이|찜|무침|젓갈|젓|전|샐러드)$/u;
+
+export function stripMenuPromotion(line: string): string {
+  return line.split(PROMOTION, 1)[0]?.trim() ?? '';
+}
+
+/** Keep a complete prepared-food head, never invent dishes from ingredients. */
+export function headOfMenuName(name: string, bracketed: RegExp): string {
+  const [head = '', ...ingredients] = name.split(INGREDIENT_SEPARATOR);
+  if (!ingredients.length) return head;
+  if (
+    !FINISHED_DISH.test(head.replace(bracketed, '').trim()) ||
+    ingredients.some(piece => FINISHED_DISH.test(piece))
+  )
+    return '';
+  return head;
+}
+
+const PRINTED_VARIANT =
+  /^(?:제로(?:[ -]?(?:슈가|슈거|sugar))?|무설탕|무카페인|디카페인|라임향?|레몬향?|zero(?:[ -]sugar)?|sugar[ -]?free|decaf)$/iu;
+
+/** Keep an apparent factual label as identity, not a recipe or marketing hint. */
+export function keepPrintedMenuVariants(line: string): string {
+  return line
+    .replace(
+      /\(([^()]+)\)|（([^（）]+)）|\[([^[\]]+)\]/gu,
+      (
+        label,
+        round: string | undefined,
+        wide: string | undefined,
+        square: string | undefined,
+      ) => {
+        const word = (round ?? wide ?? square ?? '').trim();
+        return PRINTED_VARIANT.test(word) ? ` ${word} ` : label;
+      },
+    )
+    .replace(/\s+[-–—]\s+([^:]+)$/u, (label, ending: string) =>
+      PRINTED_VARIANT.test(ending.trim()) ? ` ${ending.trim()}` : label,
+    );
+}

@@ -166,11 +166,13 @@ export function createArchivedCitationService(
           [entry.source],
           registry,
           entry.data,
-          'omit',
+          { saved: 'omit' },
+          undefined,
+          { signal, scope: 'heart-rate' },
         );
         const alias = result.mapping.get(stableJson(entry.source.reference));
         if (!alias || result.sourceChanged || signal.aborted) return;
-        return registry.readSource(alias, signal);
+        return registry.readSource(alias, signal, 'saved-source');
       };
       const document = await readDocument();
       if (!document) return unavailable;

@@ -10,7 +10,8 @@ import type { ConversationEntryContext } from './conversationIntent';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 export interface ColdRagCompletion {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
+  remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   entryContext: ConversationEntryContext | null;
   priorDialogue: readonly { question: string; answer: string }[];
@@ -31,7 +32,7 @@ export async function readColdRagCompletion(
   const saved = reconstruction.completion as unknown as ColdRagCompletion;
   if (
     !saved ||
-    (saved.version !== 1 && saved.version !== 2) ||
+    ![1, 2, 3].includes(saved.version) ||
     !Array.isArray(saved.priorDialogue) ||
     saved.priorDialogue.some(
       turn =>
@@ -60,11 +61,15 @@ export async function readColdRagCompletion(
     throw new Error('Cold completion inputs unavailable.');
   if (saved.version === 1 && saved.historicalDialogueParents !== undefined)
     throw new Error('Unexpected legacy dialogue scope.');
-  if (saved.version === 2) {
+  if (saved.version !== 1) {
+    const covered = saved.version === 3 ? saved.remoteDialogue?.covered : 0;
     const parents = parseColdDialogueParents(saved.historicalDialogueParents);
     if (
       !parents ||
-      parents.length !== saved.priorDialogue.length ||
+      typeof covered !== 'number' ||
+      !Number.isSafeInteger(covered) ||
+      covered < 0 ||
+      parents.length !== saved.priorDialogue.length + covered ||
       saved.historySources.length ||
       !dialogueCurrent ||
       !(await dialogueCurrent(signal, parents))

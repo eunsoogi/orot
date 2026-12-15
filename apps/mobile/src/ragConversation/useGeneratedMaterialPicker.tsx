@@ -1,3 +1,4 @@
+import { ownsAttachment } from './conversationAttachmentRoute';
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
@@ -26,6 +27,7 @@ type Ticket = {
   sending?: AbortController;
   catalog?: Catalog;
   selection?: Selection;
+  picking?: symbol;
 };
 function label(row: Row) {
   switch (row.kind) {
@@ -60,36 +62,46 @@ export function useGeneratedMaterialPicker(
     setSelected(undefined);
     setPage(undefined);
   }, []);
-  const current = useCallback(() => {
-    const snapshot = store.getSnapshot();
-    const session = snapshot.sessions.find(s => s.id === id);
-    return (
-      enabled &&
-      snapshot.activeId === id &&
-      !!session &&
-      !session.restoreFailed &&
-      !session.quarantined &&
-      !session.leaseRefreshRequired &&
-      (!!active.current?.sending ||
-        (!session.busy && !session.preparingSend)) &&
-      !session.modelSelectionPending &&
-      !session.modelSelectionFailed &&
-      !session.dailyReport &&
-      !session.entryIntent &&
-      !store.directPhotoDrafts.paused() &&
-      !store.directPhotoDrafts.read(id) &&
-      store.photoDrafts.get(id).status === 'empty' &&
-      (entry.current?.() ?? true)
-    );
-  }, [enabled, store, id]);
+  const current = useCallback(
+    (purpose?: 'display') => {
+      const snapshot = store.getSnapshot();
+      const session = snapshot.sessions.find(s => s.id === id);
+      return (
+        enabled &&
+        snapshot.activeId === id &&
+        !!session &&
+        !session.restoreFailed &&
+        !session.quarantined &&
+        !session.leaseRefreshRequired &&
+        (!!active.current?.sending ||
+          (!session.busy && !session.preparingSend)) &&
+        !session.modelSelectionPending &&
+        !session.modelSelectionFailed &&
+        !session.dailyReport &&
+        !session.entryIntent &&
+        !store.directPhotoDrafts.read(id) &&
+        store.photoDrafts.get(id).status === 'empty' &&
+        ownsAttachment(store.directPhotoDrafts, entry.current, purpose)
+      );
+    },
+    [enabled, store, id],
+  );
   useLayoutEffect(() => {
     if (!enabled) return;
     const observe = () => {
-      if (active.current && !current()) clear();
+      if (active.current && !current('display')) clear();
     };
     const stops = [
       store.subscribe(observe),
-      store.directPhotoDrafts.interrupt(clear),
+      store.directPhotoDrafts.interrupt(clear, () => {
+        const ticket = active.current;
+        if (!ticket?.catalog || ticket.sending) clear();
+        else if (ticket.picking) {
+          ticket.catalog.remove();
+          ticket.picking = undefined;
+          setPage(ticket.catalog);
+        }
+      }),
       store.directPhotoDrafts.subscribe(observe),
       store.photoDrafts.subscribe(observe),
       subscribeLocalDataClear(clear),
@@ -135,12 +147,21 @@ export function useGeneratedMaterialPicker(
       !ticket?.catalog ||
       ticket.catalog !== page ||
       ticket.selection ||
+      ticket.picking ||
       !current()
     )
       return;
     setPage('loading');
-    const chosen = await ticket.catalog.pick(row);
-    if (active.current !== ticket || ticket.selection) return;
+    const choosing = Symbol();
+    ticket.picking = choosing;
+    const chosen = await ticket.catalog.pick(row).catch(() => undefined);
+    if (
+      active.current !== ticket ||
+      ticket.selection ||
+      ticket.picking !== choosing
+    )
+      return;
+    ticket.picking = undefined;
     if (!chosen || !current()) {
       setPage('failed');
       return;

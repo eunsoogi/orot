@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { QuestionCard } from '../../nextVisitQuestions/QuestionCard';
 import { VisitQuestionTemplate } from '../../nextVisitQuestions/VisitQuestionTemplate';
@@ -15,7 +15,7 @@ import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSa
 import { styles } from '../../ragConversation/ConversationScreen.styles';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { useConversationScreenLayout } from '../../ragConversation/useConversationScreenLayout';
-import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
+import { ConversationReadOnlyFooter } from './ConversationReadOnlyFooter';
 import { ConversationSourcePresentationScopes } from './ConversationSourcePresentationScopes';
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
@@ -215,31 +215,13 @@ export function ConversationReadOnlyRoute({
                 ) : null
               }
               footer={
-                canPaint &&
-                services.dailyReport &&
-                session.taskCards?.map(({ task, id: cardId }) => {
-                  if (task.kind !== 'daily_report' || !task.report) return null;
-                  const { report } = task;
-                  if (
-                    messages.some(
-                      message =>
-                        message.dailyReport?.identity.key ===
-                          report.identity.key &&
-                        message.dailyReport.runId === report.runId &&
-                        message.dailyReport.revision === report.revision,
-                    )
-                  )
-                    return null;
-                  return (
-                    <Fragment key={cardId}>
-                      <ConversationSavedReportMessage
-                        target={report}
-                        services={services}
-                        onOpenSource={sources.onOpenSource}
-                      />
-                    </Fragment>
-                  );
-                })
+                <ConversationReadOnlyFooter
+                  canPaint={canPaint}
+                  messages={messages}
+                  onOpenSource={sources.onOpenSource}
+                  services={services}
+                  taskCards={session.taskCards}
+                />
               }
             />
           </ConversationWorkspace>

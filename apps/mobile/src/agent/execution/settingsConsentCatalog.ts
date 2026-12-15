@@ -1,3 +1,9 @@
+import { isRemotePlatformImageTarget } from '../../providers/imageInputPort';
+import {
+  analysisPhotoPermissions,
+  analysisPhotoUse,
+  isExactAnalysisPhotoPermission,
+} from './analysisPhotoScope';
 import {
   directPhotoPermission,
   isDirectPhotoConsentScope,
@@ -23,7 +29,13 @@ import {
   liveResponsesProviderId,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
-import { conversationSettingsPermissions } from './conversationSettingsPermissions';
+import type { ReviewedModelInputs } from './reviewedModelInputs';
+import {
+  baseConversationPermissions,
+  conversationSettingsPermissions,
+  exactMealRecordPermission,
+} from './conversationSettingsPermissions';
+export type { ReviewedModelInputs } from './reviewedModelInputs';
 import {
   apiKeyProviderDescriptor,
   providerSupportsApiKeyFeature,
@@ -100,20 +112,27 @@ export const publicSearchSettingsPermissions = {
 export function settingsPermissionsForFeature(
   feature: SettingsConsentFeature,
   providerId?: string,
-  reviewedDirectPhoto = false,
-  reviewedSelectedFile = false,
+  reviewed: ReviewedModelInputs = {},
 ): readonly SettingsConsentPermission[] {
+  const direct =
+    feature === 'conversation' &&
+    (reviewed.directPhoto || reviewed.analysisPhotos) &&
+    providerId &&
+    (providerId.startsWith('chatgpt-plan:') ||
+      apiKeyProviderDescriptor(providerId)?.wire.photoRequest);
   const values =
     feature === 'conversation'
       ? [
-          ...conversationSettingsPermissions,
-          ...(reviewedDirectPhoto &&
+          ...(reviewed.mealRecords
+            ? conversationSettingsPermissions
+            : baseConversationPermissions),
+          ...(reviewed.directPhoto && direct ? [directPhotoPermission] : []),
+          ...(reviewed.analysisPhotos &&
           providerId &&
-          (providerId.startsWith('chatgpt-plan:') ||
-            apiKeyProviderDescriptor(providerId)?.wire.photoRequest)
-            ? [directPhotoPermission]
+          (direct || isRemotePlatformImageTarget(providerId))
+            ? analysisPhotoPermissions
             : []),
-          ...(reviewedSelectedFile &&
+          ...(reviewed.selectedFile &&
           providerId &&
           apiKeyProviderDescriptor(providerId)?.wire.documentRequest
             ? [selectedFilePermission]
@@ -144,12 +163,16 @@ export function settingsPermissionsForFeature(
 /** A durable row cannot introduce arbitrary purpose/category names under a known
  * catalog version. Exact recipient/account ownership is checked separately. */
 export function isCatalogPermission(value: SettingsConsentPermission): boolean {
+  if (analysisPhotoUse(value.purpose))
+    return isExactAnalysisPhotoPermission(value);
   if (isDirectPhotoConsentScope(value.purpose, value.policyVersion))
     return isExactDirectPhotoPermission(value);
   if (isSelectedFileConsentScope(value.purpose, value.policyVersion))
     return isExactSelectedFilePermission(value);
+  const meal = exactMealRecordPermission(value);
+  if (meal !== undefined) return meal;
   return [
-    ...conversationSettingsPermissions,
+    ...baseConversationPermissions,
     ...calendar,
     ...voice,
     ...liveVoice,
@@ -188,7 +211,12 @@ export function isCatalogDomainPermission(
             ...liveResponsesCommonToolsPermissions,
             liveResponsesSearchResultPermission,
           ]
-        : settingsPermissionsForFeature(feature, providerId, true, true)
+        : settingsPermissionsForFeature(feature, providerId, {
+            directPhoto: true,
+            mealRecords: true,
+            analysisPhotos: true,
+            selectedFile: true,
+          })
       : feature !== 'conversation'
         ? []
         : domain === 'public-web'

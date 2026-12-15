@@ -9,14 +9,17 @@ import {
   type ConversationSubmittedInput,
 } from '../ragConversation/conversationSubmittedInput';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
+import {
+  publishConversationRequestAdmission,
+  retainConversationRequestAdmission,
+  type ConversationRequestAdmission,
+} from './conversationRequestAdmission';
+import { fenceConversationRequest } from './conversationRequestFence';
 import { createConversationRequestSources } from './conversationRequestSources';
 import { createReviewedOpeningStorage } from './conversationReviewedOpeningStorage';
 import { createConversationRequestReader } from './conversationRequestRead';
 import { createConversationLocalOutcomeStorage } from './conversationLocalOutcomeStorage';
-
-// Multiple adapters may share one connection; reopening an adapter is not a process restart.
 const recoveries = new WeakMap<SqlDatabase, Promise<void>>();
-
 /** Called inside the answer transaction so a completion never precedes its saved answer. */
 export async function commitConversationRequest(
   tx: SqlExecutor,
@@ -74,7 +77,6 @@ export async function commitConversationRequest(
       throw new Error('Conversation completion ownership changed.');
     return;
   }
-  // Only a byte-identical retained partial can be retried after interruption.
   if (row.status === 'interrupted') return;
   if (value.status !== 'complete') {
     await tx.execute(
@@ -92,7 +94,6 @@ export async function commitConversationRequest(
     [value.id, value.sessionId, value.id],
   );
 }
-
 /** Text-only checkpoint: attachment and transmitted OCR references require a separate input contract.
  * Checkpoints cannot resurrect a hidden, removed, or replaced session lease.
  */
@@ -115,6 +116,7 @@ export function createConversationRequestStorage(
       question: string;
       createdAt: string;
       submittedInput?: ConversationSubmittedInput;
+      onCommittedAdmission?: (receipt: ConversationRequestAdmission) => void;
     }) {
       const { id, sessionId, sessionVersion, question, createdAt } = input;
       let submitted: ConversationSubmittedInput | null | undefined;
@@ -149,9 +151,10 @@ export function createConversationRequestStorage(
       )
         throw new Error('Invalid conversation request.');
       await ensure();
+      let receipt: ConversationRequestAdmission | undefined;
       await database.transaction(async tx => {
         const session = await tx.execute(
-          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0 AND s.version = ?',
+          'SELECT s.id, g.generation FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0 AND s.version = ?',
           [sessionId, sessionVersion],
         );
         if (!session.rows.length)
@@ -164,7 +167,6 @@ export function createConversationRequestStorage(
           if (removed.rows.length)
             throw new Error('Conversation attachment is unavailable.');
         }
-        // A turn identity already associated with an answer or its tombstone cannot be repurposed.
         const occupied = await tx.execute(
           'SELECT id FROM conversation_artifacts WHERE id = ? UNION ALL SELECT id FROM conversation_deleted_artifacts WHERE id = ? UNION ALL SELECT message_id FROM conversation_tool_events WHERE message_id = ? LIMIT 1',
           [id, id, id],
@@ -192,7 +194,14 @@ export function createConversationRequestStorage(
             'INSERT INTO conversation_request_sources (request_id, source_id) VALUES (?, ?)',
             [id, submitted.ocr.source.id],
           );
+        if (input.onCommittedAdmission)
+          receipt = retainConversationRequestAdmission(
+            database,
+            input,
+            session.rows[0]?.generation,
+          );
       });
+      publishConversationRequestAdmission(receipt, input.onCommittedAdmission);
     },
     async interruptRequest(
       id: string,
@@ -204,22 +213,13 @@ export function createConversationRequestStorage(
       if (reason !== undefined && !decodeConversationRecoveryReason(reason))
         throw new Error('Invalid interruption reason.');
       await ensure();
-      // Explicit Stop/abandon also fences a safely paused request. Automatic late
-      // failures must not replace the saved pause reason or the user's stop intent.
-      await database.execute(
-        "UPDATE conversation_requests SET interruption_reason = ?, status = ?, question = CASE WHEN ? = 'cancelled' THEN '' ELSE question END, input_json = CASE WHEN ? = 'cancelled' THEN NULL ELSE input_json END, reviewed_opening_json = CASE WHEN ? = 'cancelled' THEN NULL ELSE reviewed_opening_json END WHERE id = ? AND session_id = ? AND session_version = ? AND (status = 'active' OR (status = 'interrupted' AND (? = 'cancelled' OR ? = 'user-stopped')))",
-        [
-          status === 'cancelled' ? null : (reason ?? null),
-          status,
-          status,
-          status,
-          status,
-          id,
-          sessionId,
-          version,
-          status,
-          reason ?? null,
-        ],
+      await fenceConversationRequest(
+        database,
+        id,
+        sessionId,
+        version,
+        status,
+        reason,
       );
     },
     /** Call once on app startup before a new request starts; no provider is resubmitted. */

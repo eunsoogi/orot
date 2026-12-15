@@ -44,6 +44,7 @@ export function conversationWorkflowContext(
     !options.suppressA2UIPresentation &&
     !options.photoEvidence?.length &&
     !priorDialogue?.length &&
+    !options.priorDialogueSummary &&
     !options.priorDialogueOmitted
   )
     return history as unknown as JsonValue;
@@ -68,8 +69,19 @@ export function conversationWorkflowContext(
     !options.photoEvidence?.length
       ? { explicitPossibilityChoice: true }
       : {}),
+    // Earlier photos only support a report; a new photo turn never gets them.
+    ...(options.entryIntent === 'possibilities' &&
+    options.conversationPhotoContext?.length &&
+    !options.photoEvidence?.length
+      ? { conversationPhotoContext: [...options.conversationPhotoContext] }
+      : {}),
     ...(priorDialogue?.length ? { priorDialogue } : {}),
+    ...(options.priorDialogueSummary
+      ? { priorDialogueSummary: options.priorDialogueSummary }
+      : {}),
     ...(options.priorDialogueOmitted ? { priorDialogueOmitted: true } : {}),
+    // Local marker only; the task projection never sends it to the model.
+    ...(options.priorDialogueBudgeted ? { priorDialogueBudgeted: true } : {}),
     ...(options.targetVisitEvidence
       ? { targetEvidenceId: options.targetVisitEvidence.evidenceId }
       : {}),

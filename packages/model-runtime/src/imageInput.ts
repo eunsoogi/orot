@@ -6,7 +6,7 @@ import type { LanguageModelProvider, ProviderError } from './contracts';
  * "can this exact provider instance take these photos now?", and never branches on
  * vendor or model names. Each adapter keeps its own wire serialization, admission
  * and transport; this contract only carries already normalized, metadata-free
- * JPEGs and a fixed instruction.
+ * JPEGs and an approved instruction or caption.
  *
  * Holding a port is not consent. Callers keep their own disclosed consent scope and
  * call `send` only after it is granted.
@@ -22,13 +22,16 @@ export type ImageInputDestination = 'on-device' | 'remote';
 export type ImageInputSupport = 'supported' | 'model-unsupported' | 'unavailable';
 
 export interface ImageInputRequest {
-  /** A fixed instruction of at most 4000 characters; never records or history. */
+  /** An instruction or caption of at most 4000 characters, without history. */
   readonly text: string;
   /** One to three bounded inline JPEGs, already normalized and free of metadata. */
   readonly jpegBase64s: readonly string[];
   readonly signal: AbortSignal;
   /** Selection, account, owner and consent fence, sampled up to the native start. */
   readonly isCurrent: () => boolean;
+  /** Account adapters call this once after credential lookup, immediately before
+   * transport. A false result refuses the handoff without sending any bytes. */
+  readonly beforeNativeStart?: () => boolean;
   /** Optional observer for closed failure codes; the send still resolves `null`. */
   readonly onFailure?: (error: ProviderError) => void;
 }
@@ -50,7 +53,11 @@ const ports = new WeakMap<LanguageModelProvider, ImageInputPort>();
 /** Binds by provider instance: a copied or synthetic provider with the same id
  * cannot inherit a platform image route. */
 export function bindImageInputPort(provider: LanguageModelProvider, port: ImageInputPort) {
-  ports.set(provider, Object.freeze({ ...port }));
+  // Account adapters retain this exact identity alongside the approved recipient.
+  // A later binding cannot inherit the original account's permission.
+  const bound = Object.freeze({ ...port });
+  ports.set(provider, bound);
+  return bound;
 }
 
 export function boundImageInputPort(provider: LanguageModelProvider): ImageInputPort | undefined {

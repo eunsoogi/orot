@@ -8,13 +8,13 @@ import {
   widestLiveCommonPolicy,
 } from '../../../voiceSettings/liveResponsesSettingsIdentity';
 
-// Golden output of main 222f8b0f9 (#3895 AC7, AC9). These literals are the
-// one stated place that restates the current tools: a change here is a
+// Golden output of main 222f8b0f9 (#3895 AC7, AC9), less the separate
+// heart-rate read that local-health-context now covers. These literals are
+// the one stated place that restates the current tools: a change here is a
 // user-visible or Live registration change and needs its own review.
 // prettier-ignore
 const golden = [
   ['health', 'local-health-context', 'health', 'read', 'available', 'available'],
-  ['health', 'local-typed-heart-rate', 'heartRate', 'read', 'available', 'text-only'],
   ['records', 'local-personal-records', 'records', 'read', 'available', 'available'],
   ['records', 'local-medical-documents', 'documents', 'read', 'available', 'available'],
   ['records', 'artifact-personal-source', 'recordSource', 'read', 'available', 'available'],
@@ -67,7 +67,7 @@ test('projects the same catalog and gap sentence as before', () => {
   ]);
   const gap = `${t('settings.aiTools.liveGap', { count: catalog.liveUnavailable })} ${t('settings.aiTools.livePending', { count: catalog.livePending })}`;
   expect(gap).toBe(
-    '음성 통화에서는 도구 10개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+    '음성 통화에서는 도구 9개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
   );
 });
 

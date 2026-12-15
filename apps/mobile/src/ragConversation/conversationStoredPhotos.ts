@@ -3,7 +3,7 @@ import {
   optionalConversationStoredPhotoModule,
   type ConversationStoredPhotoFiles,
 } from './conversationStoredPhotoNativeModule';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { storedPhotoReplyID } from '../storage/conversationStoredPhotoLinks';
 import {

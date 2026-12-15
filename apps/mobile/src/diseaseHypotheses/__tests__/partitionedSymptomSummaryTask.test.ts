@@ -1,4 +1,9 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { testOnDeviceProvider } from '../../providers/testSupport/testOnDeviceProvider';
+import { localAnalysisWindow } from '../../providers/selection/analysisWindow';
+import {
+  localSummaryOption,
+  remoteSummaryOption,
+} from '../../providers/testSupport/summaryOptions';
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import {
   partitionedSymptomSummaryTask,
@@ -7,8 +12,8 @@ import {
 import type { TaskResponderInput } from '@orot/agent-runtime';
 
 test('only the on-device provider uses source-group generation', () => {
-  const apple = symptomSummaryTaskForProvider(APPLE_PROVIDER_ID);
-  const cloud = symptomSummaryTaskForProvider('openai');
+  const apple = symptomSummaryTaskForProvider(localSummaryOption);
+  const cloud = symptomSummaryTaskForProvider(remoteSummaryOption);
   expect(apple.finalResultPartition?.by).toBe('source_kind');
   expect(cloud.finalResultPartition).toBeUndefined();
   expect(apple.systemPrompt).toBe(partitionedSymptomSummaryTask.systemPrompt);
@@ -75,3 +80,45 @@ test('limits group sections by supplied sources and keeps citation guidance rest
     properties: { sections: { maxItems: 8 } },
   });
 });
+
+test.each([
+  [4096, 8192, 4096],
+  [8192, 16384, 8192],
+  [8192, 2048, 2048],
+  [undefined, 4096, 4096],
+  [undefined, undefined, undefined],
+  [8192, 0, undefined],
+] as const)(
+  'a selected local report sizes its prompt using the option %s and adapter %s',
+  (selected, adapter, limit) => {
+    const provider = testOnDeviceProvider();
+    const option = {
+      ...localSummaryOption,
+      contextWindowTokens: selected,
+      provider: {
+        ...provider,
+        generate: provider.generate.bind(provider),
+        capabilities: {
+          ...provider.capabilities,
+          contextWindowTokens: adapter,
+        },
+      },
+    };
+    expect(localAnalysisWindow(option)).toBe(limit);
+    expect(symptomSummaryTaskForProvider(option).finalResultPartition?.by).toBe(
+      limit ? 'source_kind' : undefined,
+    );
+    expect(
+      localAnalysisWindow({
+        ...option,
+        privacyBoundary: 'selected-context-remote',
+      }),
+    ).toBeUndefined();
+    expect(
+      localAnalysisWindow({
+        ...option,
+        provider: remoteSummaryOption.provider,
+      }),
+    ).toBeUndefined();
+  },
+);

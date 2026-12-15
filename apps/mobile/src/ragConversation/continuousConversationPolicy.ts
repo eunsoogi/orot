@@ -222,9 +222,9 @@ export function continuousConversationPolicy<
       if (store.getSnapshot().activeId === id) abandonInitial();
       store.cancel(id);
     },
-    remove(id: number) {
-      if (store.getSnapshot().activeId === id) abandonInitial();
-      return store.remove(id);
+    remove(...args: Parameters<ContinuousConversationStore['remove']>) {
+      if (store.getSnapshot().activeId === args[0]) abandonInitial();
+      return store.remove(...args);
     },
     refreshAfterSourceDeletion(...event: SourceDeletionEvent) {
       const deferReloadId = abandonInitial(true);

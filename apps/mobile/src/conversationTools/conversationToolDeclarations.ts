@@ -12,9 +12,8 @@ export type ConversationToolGroup = (typeof conversationToolGroups)[number];
 /** Why a canonical Conversation tool is not yet registered on a Live call.
  * Each reason names the missing owner, not a weaker Voice variant. */
 export type LiveToolExclusion =
-  /** The tool requires a typed-composer prerequisite (recording selector,
-   * typed heart-rate confirmation, or current-turn sidecar sentence index)
-   * that a Live call lacks. */
+  /** The tool requires a typed-composer prerequisite (recording selector or
+   * current-turn sidecar sentence index) that a Live call lacks. */
   | 'composer-prerequisite'
   /** The tool requires an Apple on-device or ChatGPT plan owner plus
    * typed-composer prerequisites that remote Live Responses calls lack. */
@@ -78,7 +77,6 @@ export const conversationToolDeclarations = Object.freeze({
     'records',
     'composer-prerequisite',
   ),
-  heartRate: read('local-typed-heart-rate', 'health', 'composer-prerequisite'),
   web: read('public-web-search', 'search', 'registered-with-search-consent'),
   literature: read(
     'europe-pmc-publication-search',

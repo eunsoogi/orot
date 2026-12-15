@@ -130,9 +130,8 @@ test.each(withdrawn)(
       );
       expect(opened.lookupWrites).toBe(0);
       expect(await opened.open()).toEqual(shown);
-      // The visit question's Daily citation and the Daily's own sources each
-      // start their own opening; in `lost during proof` each one's first
-      // range read has access and its proof read is denied.
+      // The strict lookup above proved the sync boundary. Opening either
+      // saved link must never start another range read, even without a notice.
       const readsBefore = opened.readsSince();
       expect(
         await openSavedCalendarSources(
@@ -142,8 +141,8 @@ test.each(withdrawn)(
           opened.arm,
         ),
       ).toEqual(['available', 'current']);
-      if (how === 'lost during proof')
-        expect(opened.readsSince() - readsBefore).toBeGreaterThanOrEqual(4);
+      expect(opened.readsSince()).toBe(readsBefore);
+      opened.arm(false);
       // No invalid marker, no cascade: the visit question is still saved.
       expect(await opened.writes()).toBe(opened.before);
       expect(await opened.invalidated()).toBe(0);
@@ -172,13 +171,14 @@ test.each(changed)(
 );
 
 test.each(['visit question citation', 'Daily original source'] as const)(
-  'access lost during the proof of the %s opening alone writes nothing and keeps it openable',
+  'an unobserved access change cannot start a Calendar read when opening the saved %s',
   async path => {
     const opened = await openAfter('lost during proof', false);
     try {
       // Only this path's first read has access; the other one is denied.
       let index = 0;
       const target = path === 'visit question citation' ? 0 : 1;
+      const beforeReads = opened.readsSince();
       const statuses = await openSavedCalendarSources(
         opened.database,
         opened.repository,
@@ -187,6 +187,7 @@ test.each(['visit question citation', 'Daily original source'] as const)(
           opened.arm(index++ === target);
         },
       );
+      expect(opened.readsSince()).toBe(beforeReads);
       expect(statuses[target]).toBe(target === 0 ? 'available' : 'current');
       expect(statuses).toEqual(['available', 'current']);
       expect(await opened.writes()).toBe(opened.before);

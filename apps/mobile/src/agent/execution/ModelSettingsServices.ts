@@ -1,5 +1,5 @@
 import { prepareJointCalendarReview } from './prepareJointCalendarReview';
-import { createCalendarDecisionsOption } from '../../calendarModelSettings/decisionsProvider';
+import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import type { saveReviewedOpenAiVoicePair } from '../../voiceSettings/saveReviewedOpenAiVoicePair';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { createContext, useContext } from 'react';

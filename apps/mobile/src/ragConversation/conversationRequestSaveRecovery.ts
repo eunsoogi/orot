@@ -4,6 +4,7 @@ import type { ConversationSession } from './conversationSessionTypes';
 import type { PendingTurn } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
 import { t } from '../i18n';
+import type { ExactOwnedSaveRetry } from './conversationRetrySave';
 
 type Turn = ReturnType<typeof createConversationTurnRetention>;
 
@@ -13,6 +14,7 @@ export function createConversationRequestSaveRecovery(
   find: (id: number) => ConversationSession | undefined,
 ) {
   const pending = new Map<number, Turn[]>();
+  const exactPossibilities = new WeakSet<Turn>();
   const retrying = new Map<number, AbortController>();
   const observed = new Map<number, Set<Turn>>();
   const suspended = new Set<number>();
@@ -22,6 +24,13 @@ export function createConversationRequestSaveRecovery(
     if (turns.length) pending.set(id, turns);
     update(id, {
       unsavedCount: turns.length,
+      unsavedOverviewPossibilityTurnId:
+        turns.length === 1 &&
+        turns[0] &&
+        exactPossibilities.has(turns[0]) &&
+        turns[0].canRetry()
+          ? turns[0].toolMessageId
+          : undefined,
       error: turns.length
         ? t('ragConversation.conversation.answerSaveFailed')
         : t('ragConversation.conversation.answerSaveSourceUnavailable'),
@@ -46,11 +55,20 @@ export function createConversationRequestSaveRecovery(
       observed.set(id, turns);
       return {
         async onRetentionCandidate(candidate, signal) {
+          if (
+            candidate.entryIntent === 'possibilities' &&
+            (candidate.status === undefined ||
+              candidate.status === 'complete') &&
+            (candidate.possibilityOriginal ||
+              candidate.possibilityOverviewOriginal)
+          )
+            exactPossibilities.add(turn);
           request.saving = true;
           try {
             await finalize('conversation_save', () =>
               turn.save(candidate, signal),
             );
+            exactPossibilities.delete(turn);
             request.committed = true;
           } finally {
             request.saving = false;
@@ -62,9 +80,19 @@ export function createConversationRequestSaveRecovery(
         },
       };
     },
-    async retry(id: number) {
+    async retry(id: number, expected?: ExactOwnedSaveRetry) {
       const turns = pending.get(id);
       if (!turns?.length || retrying.has(id) || suspended.has(id)) return;
+      if (
+        expected &&
+        (expected.signal.aborted ||
+          !expected.current() ||
+          turns.length !== 1 ||
+          turns[0]?.toolMessageId !== expected.turnId ||
+          !exactPossibilities.has(turns[0]) ||
+          !turns[0].canRetry())
+      )
+        return;
       while (turns.length && !turns[0]!.hasPending()) turns.shift();
       if (!turns.length) {
         pending.delete(id);
@@ -73,9 +101,13 @@ export function createConversationRequestSaveRecovery(
       }
       const turn = turns[0]!;
       const controller = new AbortController();
+      const stop = () => controller.abort();
+      expected?.signal.addEventListener('abort', stop, { once: true });
+      if (expected?.signal.aborted) stop();
       retrying.set(id, controller);
       update(id, { retryingSave: true });
       try {
+        if (controller.signal.aborted) return;
         const stamp = await turn.retry(controller.signal);
         if (pending.get(id) !== turns) return;
         const index = turns.indexOf(turn);
@@ -84,7 +116,9 @@ export function createConversationRequestSaveRecovery(
         const session = find(id);
         update(id, {
           // Bind the committed retry to the existing bubble without changing its content.
-          ...(session && !session.quarantined
+          ...(session &&
+          !session.quarantined &&
+          (!expected || (!expected.signal.aborted && expected.current()))
             ? {
                 messages: session.messages.map(message =>
                   message.role === 'assistant' &&
@@ -118,17 +152,19 @@ export function createConversationRequestSaveRecovery(
           });
         }
       } finally {
+        expected?.signal.removeEventListener('abort', stop);
         if (retrying.get(id) === controller) {
           retrying.delete(id);
           update(id, { retryingSave: false });
         }
       }
     },
-    suspend(id: number) {
+    suspend(id: number, exclude?: Turn) {
       suspended.add(id);
       const turns = pending.get(id) ?? [];
       for (const turn of observed.get(id) ?? []) {
-        if (turn.hasPending() && !turns.includes(turn)) turns.push(turn);
+        if (turn !== exclude && turn.hasPending() && !turns.includes(turn))
+          turns.push(turn);
       }
       if (turns.length) pending.set(id, turns);
       retrying.get(id)?.abort();

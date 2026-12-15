@@ -6,7 +6,10 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
-import { readLocalConversationWorkoutPeriod } from '../../healthkit/ownedWorkoutPeriodRead';
+import {
+  readLocalConversationWorkoutPeriod,
+  sameWorkoutPeriodMeasurements,
+} from '../../healthkit/ownedWorkoutPeriodRead';
 import type {
   PeriodWorkout,
   WorkoutPeriod,
@@ -29,7 +32,7 @@ type ReadOwner = {
 
 /** Normalize to the native bridge's millisecond format without widening or
  * narrowing the user's approved instants. Sub-millisecond bounds fail closed. */
-function provedWorkoutPeriod(
+export function provedWorkoutPeriod(
   approved: WorkoutPeriod,
 ): WorkoutPeriod | undefined {
   try {
@@ -119,7 +122,9 @@ export async function readApprovedOverviewWorkoutHeartRate(
         ...period,
         meanBpm: Math.trunc(result.mean),
       },
-      membershipRevision: result.membershipRevision,
+      // Keep the original count, unrounded mean and sample bounds local.
+      // The displayed integer alone cannot establish continuity after edits.
+      measurements: result,
       cohort: JSON.stringify(
         [...cohort].sort((a, b) => a.id.localeCompare(b.id)),
       ),
@@ -160,7 +165,7 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
     dependencies: initial.dependencies,
     revisionInput: stableJson([
       initial.fact,
-      initial.membershipRevision,
+      initial.measurements.membershipRevision,
       initial.selectionWitness,
       initial.cohort,
       initial.dependencyRevision,
@@ -193,12 +198,12 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
           !fresh ||
           attempt.signal.aborted ||
           fresh.selectionWitness !== initial.selectionWitness ||
-          fresh.membershipRevision !== initial.membershipRevision ||
+          !sameWorkoutPeriodMeasurements(
+            initial.measurements,
+            fresh.measurements,
+          ) ||
           fresh.cohort !== initial.cohort ||
-          fresh.dependencyRevision !== initial.dependencyRevision ||
-          fresh.fact.fromInclusive !== initial.fact.fromInclusive ||
-          fresh.fact.toExclusive !== initial.fact.toExclusive ||
-          fresh.fact.meanBpm !== initial.fact.meanBpm;
+          fresh.dependencyRevision !== initial.dependencyRevision;
         return !retired;
       } finally {
         owner.signal.removeEventListener('abort', cancel);

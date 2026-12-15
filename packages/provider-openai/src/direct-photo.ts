@@ -1,36 +1,27 @@
-import { captureDirectPhotoGroup } from './direct-photo-group';
-export { isBoundedInlineJPEG } from './direct-photo-jpeg';
 import {
   bindImageInputPort,
+  captureDirectPhotoGroup,
+  type ImageInputPort,
+  type ImageInputRequest,
   type LanguageModelProvider,
-  type ProviderError,
 } from '@orot/model-runtime';
 import { CompletedContinuationCache } from './completed-continuation';
 import { cancellableStream } from './cancellable-stream';
 import type { ChatGPTPlanProviderOptions } from './provider';
 import { createChatGPTPlanStream } from './stream';
 
-export type ApprovedPhoto = Readonly<{
-  text: string;
-  jpegBase64?: string;
-  jpegBase64s?: readonly string[];
-  signal: AbortSignal;
-  /** Synchronous exact request/selection/credential fence at native admission. */
-  isCurrent: () => boolean;
-  /** Optional app-owned state handoff after the last JavaScript ownership check. */
-  beforeNativeStart?: () => boolean;
-  /**
-   * Optional failure observer. The send still resolves `null`; this only lets a caller
-   * tell sign-in, usage-limit and offline failures apart without reading response text.
-   */
-  onFailure?: (error: ProviderError) => void;
-}>;
+/** The legacy single-photo API and the normalized group share the same wire. */
+export type ApprovedPhoto = Omit<ImageInputRequest, 'jpegBase64s'> &
+  Readonly<{
+    jpegBase64?: string;
+    jpegBase64s?: readonly string[];
+  }>;
 
 export type DirectPhotoSender = (input: ApprovedPhoto) => Promise<string | null>;
 
 const senders = new WeakMap<
   LanguageModelProvider,
-  Readonly<{ model: string; send: DirectPhotoSender }>
+  Readonly<{ model: string; send: DirectPhotoSender; port: ImageInputPort }>
 >();
 /** An ordinary language-model provider (or shallow copy) has no image dispatch port. */
 export function chatGPTPlanDirectPhoto(provider: LanguageModelProvider) {
@@ -115,5 +106,6 @@ export function registerChatGPTPlanDirectPhoto(
     }
     return null;
   };
-  senders.set(provider, Object.freeze({ model, send }));
+  const port = bindImageInputPort(provider, { model, destination: 'remote', send });
+  senders.set(provider, Object.freeze({ model, send, port }));
 }

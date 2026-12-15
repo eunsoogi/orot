@@ -3,7 +3,7 @@ import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { createDailyReportService } from '../dailyReportService';
-import type { SelectedAiResolution } from '../provider';
+import { selectedTextProvider as selectedReportProvider } from '../../../providers/testSupport/selectedTextProvider';
 
 /** Synthetic data exercises the production SQLite, service, and provider adapter boundaries. */
 export const reportObservation = HealthObservationSchema.parse({
@@ -25,28 +25,7 @@ export function reportProvider(response = '{"indexes":[0]}') {
   });
 }
 
-export function selectedReportProvider(
-  model: ReturnType<typeof reportProvider>,
-  remoteProcessing = false,
-): SelectedAiResolution {
-  return {
-    status: 'ready',
-    provider: model,
-    modelId: 'synthetic',
-    recipient: 'synthetic recipient',
-    remoteProcessing,
-    selection: { providerId: model.id, modelId: 'synthetic' },
-    option: {
-      provider: model,
-      modelId: 'synthetic',
-      displayName: 'synthetic',
-      privacyBoundary: remoteProcessing
-        ? 'selected-context-remote'
-        : 'on-device',
-      availability: { status: 'available' },
-    },
-  };
-}
+export { selectedReportProvider };
 
 export function reportService(
   database: SqlDatabase,

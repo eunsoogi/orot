@@ -1,18 +1,18 @@
 import {
   bindImageInputPort,
+  captureDirectPhotoGroup,
   type ImageInputPort,
   type ImageInputSupport,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import { appleNativeFailure } from '@orot/provider-apple';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
 import { APPLE_PCC_MODEL_ID } from '../selection/privateCloudCompute';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../selection/options';
 import {
   appleFoundationModelsProvider,
   applePrivateCloudComputeProvider,
 } from '.';
-import { appleImageNative } from './nativeBridge';
+import { appleFoundationModelsNative } from './nativeBridge';
 
 /**
  * Apple Intelligence image input (iOS 27 Foundation Models). The two routes are
@@ -96,7 +96,7 @@ export function createAppleImageInputPort(
 
 /** Binds each route to its own provider instance and exact selection model id. */
 export function bindAppleImageInput(
-  native: () => AppleImageNative | undefined = appleImageNative,
+  native: () => AppleImageNative | undefined = appleFoundationModelsNative,
   providers: {
     onDevice: LanguageModelProvider;
     privateCloud: LanguageModelProvider;

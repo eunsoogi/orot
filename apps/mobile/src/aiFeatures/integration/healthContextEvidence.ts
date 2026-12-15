@@ -15,6 +15,8 @@ import {
   LocalEvidenceReferenceRegistry,
   type EvidenceSourceReadResult,
 } from './evidenceRegistry';
+import { unavailableNumericFacts } from '../../healthEvidence/healthContext/numericRequest';
+import type { HealthNumericRequests } from '../../healthEvidence/healthContext/numericProjection';
 import { compactReportToolFacts } from '../../healthEvidence/healthContext/reportToolProjection';
 import { fingerprint } from './evidenceUtils';
 import { isImmutableReportSnapshot } from '../../healthEvidence/healthContext/committedReportScope';
@@ -29,11 +31,15 @@ export function healthContextContent(
   report: HealthContextReport,
   detail: HealthContextDetail = 'summary',
   compactReport = false,
+  numeric?: HealthNumericRequests,
 ) {
   // Restoring aliases and reviewing saved prose use the same summary. Share
   // that pure projection only for an immutable report, never source validity.
   const reusable =
-    !compactReport && detail === 'summary' && isImmutableReportSnapshot(report);
+    !numeric &&
+    !compactReport &&
+    detail === 'summary' &&
+    isImmutableReportSnapshot(report);
   const cached = reusable ? summaryContent.get(report) : undefined;
   if (cached?.topic === scope.topic) return cached.content;
   if (scope.window.typedHeartRateCategory !== undefined) {
@@ -51,10 +57,11 @@ export function healthContextContent(
         unit,
         meanBpm,
         sampleCount,
+        ...unavailableNumericFacts(numeric, {}, true),
       })
     );
   }
-  const projected = projectHealthContext(report, detail);
+  const projected = projectHealthContext(report, detail, numeric);
   const { period, calendarDays, partialDates, limitations } = projected;
   const facts =
     compactReport && detail === 'summary' && !projected.doseHistory
@@ -72,6 +79,10 @@ export function healthContextContent(
       calendarDays,
       partialDates,
       ...facts,
+      ...unavailableNumericFacts(numeric, facts),
+      ...(projected.detailRowsOmitted
+        ? { detailRowsOmitted: projected.detailRowsOmitted }
+        : {}),
       ...(scope.topic === 'medications' && projected.doseHistory
         ? { doseHistory: projected.doseHistory }
         : {}),
@@ -123,6 +134,7 @@ export function registerHealthContextEvidence(input: {
   readonly report: HealthContextReport;
   readonly detail?: HealthContextDetail;
   readonly compactReport?: boolean;
+  readonly numeric?: HealthNumericRequests;
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
 }) {
@@ -195,6 +207,7 @@ export function registerHealthContextEvidence(input: {
       report,
       input.detail,
       input.compactReport,
+      input.numeric,
     ),
     ...readers,
   });

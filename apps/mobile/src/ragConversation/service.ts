@@ -38,7 +38,7 @@ import type { RagConversationOutcome } from './outcome';
 import type { ConversationIntent } from '../aiFeatures/integration/conversationIntent';
 import { bufferPossibilityStream } from './possibilityStreamBoundary';
 import { validConversationPhotoRun } from './conversationPhotoRunValidation';
-import { conversationA2UIPlanEnvelopeProbe } from './conversationA2UIFinalDiagnostic';
+import { conversationA2UIEnvelopeProbe } from './conversationA2UIFinalDiagnostic';
 
 export type {
   RagConversationFailureKind,
@@ -63,13 +63,20 @@ export interface RagConversationRunOptions {
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
   readonly photoEvidence?: readonly EvidenceItem[];
+  /** Dated observations of earlier Conversation photos for a routed report; never citable. */
+  readonly conversationPhotoContext?: readonly string[];
   readonly previousMessages: readonly RagConversationMessage[];
   /** Locally revalidated prior turns; assistant text is dialogue context, not medical evidence. */
   readonly validatedPriorTurns?: readonly {
     question: string;
     answer: string;
   }[];
+  readonly priorDialogueSummary?: string;
   readonly priorDialogueOmitted?: boolean;
+  /** The prior dialogue was admitted by the route's own history budget (the
+   * conversation context workflow). Serializers must not trim it again, so
+   * the model receives what the omission notice describes. */
+  readonly priorDialogueBudgeted?: boolean;
   readonly loadCurrentEvidence: (
     question: string,
     signal: AbortSignal,
@@ -193,7 +200,7 @@ export async function runRagConversationTurn(
           }
           providerDiagnostic('rag', 'validation', code);
         },
-        decodedPropertyProbe: conversationA2UIPlanEnvelopeProbe(
+        decodedPropertyProbe: conversationA2UIEnvelopeProbe(
           options.workflow,
           context,
         ),

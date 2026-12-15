@@ -29,6 +29,7 @@ test.each([
   ['daily_report', 'summary', '보관 위치: 저장된 분석'],
   ['health_summary', 'summary', '보관 위치: 저장된 분석'],
   ['possibilities', 'conversation', '보관 위치: 대화'],
+  ['health_pattern', 'conversation', '보관 위치: 대화'],
   ['visit_questions', 'visit', '보관 위치: 저장된 진료 질문'],
 ] as const)(
   'leads with the actual %s material title, not collection framing',

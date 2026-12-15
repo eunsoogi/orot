@@ -3,7 +3,10 @@ import { DEFAULT_MULTI_AGENT_BUDGET } from '../src/multiAgent/contracts';
 import { callModel } from '../src/multiAgent/modelCall';
 import { makeProvider } from './multiAgent-external-evidence-fixtures';
 import { authorizeModelCall } from '../src/multiAgent/modelAuthorization';
-import { fitsAnalysisContext } from '../src/multiAgent/analysisContextBudget';
+import {
+  analysisContextWindow,
+  fitsAnalysisContext,
+} from '../src/multiAgent/analysisContextBudget';
 
 const initial = {
   messages: [
@@ -193,3 +196,23 @@ it('forwards the stricter adapter limit to positive native admission without cha
   ).resolves.toEqual({ status: 'budget_exceeded' });
   expect(generate).not.toHaveBeenCalled();
 });
+
+it.each([
+  [undefined, undefined, undefined],
+  [4096, undefined, 4096],
+  [16384, 4096, 4096],
+  [2048, 8192, 2048],
+  [16384, 32768, 8192],
+  [0, 8192, undefined],
+  [4096, NaN, undefined],
+  [8192, 0.5, undefined],
+] as const)(
+  'uses the same trusted window for prompts and admission (%s, %s)',
+  (adapter, selected, expected) => {
+    expect(analysisContextWindow(adapter, selected)).toBe(expected);
+    const admitted = fitsAnalysisContext(initial, adapter, selected);
+    expect(admitted).toBe(
+      expected !== undefined || (adapter === undefined && selected === undefined),
+    );
+  },
+);
