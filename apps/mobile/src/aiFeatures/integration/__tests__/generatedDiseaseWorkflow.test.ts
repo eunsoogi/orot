@@ -3,7 +3,7 @@ import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { openMigratedMemoryDatabase } from '../../../../test-support/withMigratedDatabase';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { createConversationArtifactStorage as createConversations } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
@@ -28,9 +28,7 @@ test.each([
   async mode => {
     const connection = await openMigratedMemoryDatabase();
     try {
-      const conversations = createConversationArtifactStorage(
-        connection.database,
-      );
+      const conversations = createConversations(connection.database);
       await conversations.createSession(
         'session',
         await conversations.currentGeneration(),

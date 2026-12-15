@@ -1,7 +1,7 @@
 import { createTypedHeartRateDispatch } from '../typedHeartRateReusePolicy';
 import { guardTypedHeartRateProvider } from '../typedHeartRateProviderGuard';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple } from '../testSupport/featureServiceFixtures';
+import { apple } from '../featureServiceFixtures';
 import {
   providerSuccess,
   type LanguageModelRequest,
