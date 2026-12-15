@@ -1,6 +1,8 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import { createConversationRequestLifetime } from '../conversationRequestLifetime';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 function held<T>() {
   let release!: (value: T) => void;
@@ -10,14 +12,10 @@ function held<T>() {
   return { result, release };
 }
 
-const nativeBefore = NativeModules.OrotProviderDiagnostics;
 const report = jest.fn();
 beforeEach(() => {
   report.mockClear();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
-});
-afterEach(() => {
-  NativeModules.OrotProviderDiagnostics = nativeBefore;
+  setDiagnostics({ enabled: true, report });
 });
 
 function setup(test: 'success' | 'stop' | 'write-error') {
@@ -122,7 +120,7 @@ test('write failure preserves the exact error and never logs its message', async
 });
 
 test('native refusal does not become a dispatch, and opt-out emits no markers', async () => {
-  NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+  setDiagnostics({ enabled: false, report });
   const f = setup('success');
   const pending = f.start();
   f.write.release();
