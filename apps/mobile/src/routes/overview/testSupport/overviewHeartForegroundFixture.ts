@@ -1,3 +1,4 @@
+import type { OverviewMetricProjection } from '../metricProjection';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { act, screen, waitFor, within } from '@testing-library/react-native';
 import {
@@ -154,6 +155,29 @@ export function captureOverviewNativeExecution() {
       add.mockRestore();
       restoreExecution();
       expect(listeners.size).toBe(0);
+    },
+  };
+}
+
+export function comparisonMetric(
+  name: 'heartRate' | 'sleep',
+  latest: number,
+): OverviewMetricProjection {
+  return {
+    metric: name,
+    unit: name === 'sleep' ? 'min' : 'count/min',
+    timeZone: 'UTC',
+    source: 'Synthetic',
+    measuredAt: null,
+    days: [],
+    latest: { date: '2035-01-14', value: latest },
+    comparison: {
+      previous: latest - 3,
+      recent: latest,
+      previousCoverage: 1,
+      recentCoverage: 1,
+      previousDates: ['2035-01-07'],
+      recentDates: ['2035-01-14'],
     },
   };
 }
