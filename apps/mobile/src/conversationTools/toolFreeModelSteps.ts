@@ -75,6 +75,13 @@ export const toolFreeModelSteps: readonly IntentionalStep[] = Object.freeze([
     reason: 'The user confirms the menu derived from the meal photos.',
   },
   {
+    step: 'observations from previously sent photos',
+    module: mobile + 'healthEvidence/conversationPhotoAnalysis.ts',
+    use: 'input-to-later-step',
+    reason:
+      'A later analysis uses the filtered observations as evidence. The photo step produces no answer.',
+  },
+  {
     step: 'calendar appointment classification',
     module: mobile + 'medicalAppointments/classificationWorkflow.ts',
     use: 'owner-exception',

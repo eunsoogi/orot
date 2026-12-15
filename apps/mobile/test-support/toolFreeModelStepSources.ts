@@ -52,7 +52,7 @@ export function toolFreeStepSites(
   lookup?: SourceLookup,
 ): number[] {
   if (
-    !/\b(?:runMultiAgentWorkflow|invokeProductionRequest|callModel|invokeDailyAnalysis|generate|stream|send|invoke)\b/u.test(
+    !/\b(?:runMultiAgentWorkflow|invokeProductionRequest|callModel|invokeDailyAnalysis|generate|stream|send|sendPhotosThroughModel|invoke)\b/u.test(
       code,
     )
   )
@@ -68,7 +68,11 @@ export function toolFreeStepSites(
   function examine(call: ts.CallExpression) {
     const kind = callName(call);
     const workflow = kind === 'runMultiAgentWorkflow';
+    // The shared image adapter accepts a port before the request. Only its
+    // caller owns the prompt, not a wrapper forwarding a request parameter.
+    const photo = kind === 'sendPhotosThroughModel';
     const adapter =
+      photo ||
       kind === 'callModel' ||
       kind === 'invokeProductionRequest' ||
       kind === 'invokeDailyAnalysis';
@@ -83,7 +87,7 @@ export function toolFreeStepSites(
     if (request) {
       if (workflow) {
         if (ownsWorkflowInput(request)) inspect(request, call);
-      } else if (kind === 'send') {
+      } else if (photo || kind === 'send') {
         // The transport forwards an existing prompt, converting only the JPEG list.
         if (
           sendsMedia(request) &&

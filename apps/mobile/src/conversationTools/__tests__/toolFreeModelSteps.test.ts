@@ -71,6 +71,28 @@ test('the migration list can only shrink and each step retains its owner', () =>
   }
 });
 
+test('each internal step has a reviewed use for its output', () => {
+  // Keep the feature's direct answer distinct from the observation that a
+  // later analysis consumes. Adding a helper requires reviewing its output.
+  const helpers = toolFreeModelSteps.filter(
+    step => step.use !== 'owner-exception',
+  );
+  expect(
+    Object.fromEntries(helpers.map(step => [step.module, step.use])),
+  ).toEqual({
+    [runtime + 'multiAgent/conversationTemplateProposal.ts']:
+      'choose-next-step',
+    [runtime + 'multiAgent/contextualInitialReply.ts']: 'checked-opening',
+    [runtime + 'conversationContext/summaryRequest.ts']: 'input-to-later-step',
+    [integration + 'classifyHealthSummaryMemory.ts']: 'choose-next-step',
+    [integration + 'rememberHealthSummarySection.ts']: 'choose-next-step',
+    [mobile + 'diet/classifyDayPhotos.ts']: 'confirmed-photo',
+    [mobile + 'diet/mealMenuRecognitionSend.ts']: 'confirmed-photo',
+    [mobile + 'healthEvidence/conversationPhotoAnalysis.ts']:
+      'input-to-later-step',
+  });
+});
+
 test('only the two named user decisions allow a feature result without tools', () => {
   const exceptions = [];
   for (const helper of toolFreeModelSteps) {
@@ -109,6 +131,7 @@ test.each([
   'provider.stream({ messages, tools: undefined })',
   'const request = { messages, tools: enabled ? reads : [] }; callModel(provider, request)',
   'photo.send({ jpegBase64s, prompt })',
+  'sendPhotosThroughModel(route.port, { prompt, jpegBase64s, signal }, beforeNativeStart)',
   'files.send({ text: prompt, document })',
 ])('finds an unlisted feature request in %s', code => {
   expect(toolFreeStepSites('feature.ts', code)).toHaveLength(1);
@@ -123,6 +146,8 @@ test('preserves multiple steps in one module, ignores wrappers and real tools', 
     'runMultiAgentWorkflow({ request, tools: [read] });',
     'provider.generate({ messages });',
     'file.send({ text, document });',
+    'function forward(port, input) { return sendPhotosThroughModel(port, input); }',
+    'sendPhotosThroughModel(port, { prompt, jpegBase64s, tools: [read] });',
   ].join('\n');
   expect(toolFreeStepSites('feature.ts', code)).toEqual([6, 7]);
 });
