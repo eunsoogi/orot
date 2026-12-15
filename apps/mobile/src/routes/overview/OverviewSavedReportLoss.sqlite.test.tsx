@@ -19,7 +19,7 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   installProtection,

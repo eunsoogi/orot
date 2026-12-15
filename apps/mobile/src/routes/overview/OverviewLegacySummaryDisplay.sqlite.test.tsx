@@ -9,7 +9,7 @@ import {
   withScene,
 } from './testSupport/savedReportDisplayScene';
 import { screen } from '@testing-library/react-native';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 let app: ReturnType<typeof captureOverviewAppState>;
 beforeAll(() => {

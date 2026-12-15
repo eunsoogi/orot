@@ -16,7 +16,7 @@ import {
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 import { AppRuntimeActivation } from '../../appEntry/AppRuntimeActivation';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { expectOverviewSavedReportDate } from '../../aiFeatures/integration/testSupport/expectOverviewSavedReportDate';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';

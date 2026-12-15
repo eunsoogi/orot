@@ -13,7 +13,7 @@ import type { OverviewMetricProjection } from './metricProjection';
 import {
   createComparedMetric,
   createMetric,
-} from './overviewMetricLayoutFixtures';
+} from './testSupport/overviewMetricLayoutFixtures';
 
 jest.mock('./useOverviewMetrics');
 const mocked = jest.mocked(useOverviewMetrics);

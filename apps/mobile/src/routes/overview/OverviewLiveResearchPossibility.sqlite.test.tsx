@@ -18,7 +18,7 @@ import * as AppAi from '../AppConversationScene';
 import * as possibilityCard from './OverviewPossibilityArtifact';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import * as possibility from '../../generatedReports/readLatestOwnedPossibility';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';

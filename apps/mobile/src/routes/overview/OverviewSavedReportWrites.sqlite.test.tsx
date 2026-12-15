@@ -18,7 +18,7 @@ import { ensureConversationArtifactSchema } from '../../storage/conversationArti
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { measureWritesResponsiveness } from './testSupport/hostResponsiveness';
 import type { SqlDatabase } from '@orot/storage';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   installProtection,

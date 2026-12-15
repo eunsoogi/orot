@@ -13,7 +13,7 @@ import {
   ResolveArchivedCitationContext,
   type ResolveArchivedCitation,
 } from '../../ragConversation/useArchivedCitationOpen';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';

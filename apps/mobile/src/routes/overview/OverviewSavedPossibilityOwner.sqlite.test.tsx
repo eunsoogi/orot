@@ -19,7 +19,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { prepareConversationCatalogRemoval } from '../../generatedReports/conversationCatalogExclusions';
 import { listGeneratedReports } from '../../generatedReports/catalog';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   isCurrentLocalAgentMemoryDatabase,

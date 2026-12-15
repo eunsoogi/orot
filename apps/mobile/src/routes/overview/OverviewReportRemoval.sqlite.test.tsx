@@ -29,8 +29,8 @@ import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase'
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {

@@ -11,7 +11,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 import type { OverviewMetricProjection } from './metricProjection';
 
 jest.mock('../../ui/charts', () => ({

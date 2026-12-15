@@ -13,7 +13,7 @@ import {
   keyboardHeight,
   rootPadding,
   windowHeight,
-} from '../../navigation/__fixtures__/keyboardReturnHarness';
+} from '../../navigation/testSupport/keyboardReturnHarness';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';

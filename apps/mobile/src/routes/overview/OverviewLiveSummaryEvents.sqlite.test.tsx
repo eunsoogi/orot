@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -24,7 +24,7 @@ import {
   startedToolEvent,
   syntheticTurn,
 } from '../../storage/testSupport/toolAppendAttributionFixture';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import * as reportReader from './overviewHealthSummaryRead';
 import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -39,8 +39,9 @@ jest.mock('../../backup/backupSupport', () => ({
 }));
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
+    consent:
+      require('../../aiFeatures/integration/testSupport/featureServiceFixtures')
+        .consent,
     disclosureSheet: null,
   }),
 }));

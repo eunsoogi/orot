@@ -12,7 +12,7 @@ import {
 import { AppState, NativeModules } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';

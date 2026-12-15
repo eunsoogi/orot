@@ -6,7 +6,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { t } from '../../i18n';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,

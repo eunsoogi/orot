@@ -22,7 +22,7 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import { locateLatestOverviewPossibilitySession } from '../../generatedReports/readLatestOwnedPossibility';
 import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 
 let app: ReturnType<typeof captureOverviewAppState>;

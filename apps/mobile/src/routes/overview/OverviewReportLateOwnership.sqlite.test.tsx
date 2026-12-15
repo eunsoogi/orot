@@ -5,7 +5,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { t } from '../../i18n';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   installProtection,
   now,
