@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
@@ -6,8 +7,6 @@ import {
   overviewTraceDatabase,
   renderOverviewVisitCard,
 } from './testSupport/overviewTraceScene';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {

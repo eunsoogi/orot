@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -21,8 +22,6 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 const card = 'overview-artifact-visit-questions';
 const services = {

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/localStorage';
 import {
   act,
   render,
@@ -27,10 +29,6 @@ import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsAr
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 
 jest.mock('../../agent/localRecordQuery');
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 
 test.each(['saved', 'empty', 'primary-failed'] as const)(
   'confirmed startup awaits the exact local appointment and supports %s saved questions without an agent query',

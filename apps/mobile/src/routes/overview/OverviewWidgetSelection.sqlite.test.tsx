@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/localStorage';
 import {
   fireEvent,
   render,
@@ -14,15 +16,11 @@ import {
   widgetSelectionKey,
 } from './metricSelection';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   useNavigationRouteScrollSuspension: () => undefined,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
 }));
 
 test('the stock editor keeps health order and ignores old report IDs without rewriting their sidecar', async () => {

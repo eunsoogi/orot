@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { AiFeatureRoute } from '../../aiFeatures/integration/AiFeatureRoute';
 import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -29,7 +31,6 @@ import {
   seedLegacyOverviewHealthSummary,
 } from './testSupport/overviewHealthSummaryArchiveFixtures';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic',
@@ -39,10 +40,6 @@ jest.mock('@op-engineering/op-sqlite', () => ({
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: () => ({
     consent: require('../../aiFeatures/integration/featureServiceFixtures')
@@ -50,11 +47,9 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     disclosureSheet: null,
   }),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
+);
 
 function protection() {
   const watchers = new Set<(event: ConversationExecutionEvent) => void>();

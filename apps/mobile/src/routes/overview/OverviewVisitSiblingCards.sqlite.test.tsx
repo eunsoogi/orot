@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -26,7 +28,6 @@ import {
 } from '../../storage/secureDatabase';
 import { openVisitWidgetJoinFixture } from './overviewVisitWidgetJoinFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
   startContextualConversationOpening: () => ({
@@ -39,10 +40,6 @@ jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
     loadAppointment: jest.fn(),
     generate: jest.fn(),
   },
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 jest.setTimeout(60_000);

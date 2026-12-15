@@ -1,15 +1,9 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { NativeModules } from 'react-native';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { readOverviewHeartWorkout } from './readOverviewHeartWorkout';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 // Unrelated writers during the shared proof and decode keep the first native
 // result and spend no recovery. A deletion reaches the card as an event
