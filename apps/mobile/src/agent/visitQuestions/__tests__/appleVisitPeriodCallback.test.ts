@@ -95,6 +95,7 @@ test.each(appleVisitPeriodCases)(
         'period',
         'topics',
         'detail',
+        'numeric',
       ]);
       const period = parameters.properties[0];
       expect(period?.optional).toBe(true);
