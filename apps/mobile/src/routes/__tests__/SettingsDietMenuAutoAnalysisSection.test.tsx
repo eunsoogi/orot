@@ -36,7 +36,7 @@ async function renderSection(
       </DietMenuAnalysisContext.Provider>
     </DietSessionContext.Provider>,
   );
-  await screen.findByTestId('settings-diet-menu-auto-status');
+  await screen.findByTestId('settings-diet-menu-auto-toggle');
   return { ports, onOpenConsent };
 }
 
@@ -150,3 +150,32 @@ test.each([
     }
   },
 );
+
+test('while checking, the row keeps a disabled neutral control and a checking status', async () => {
+  const ports = fakeDietMenuAnalysis({
+    gate: passedGate('ready'),
+    automatic: true,
+  });
+  ports.check.mockImplementation(() => new Promise(() => {}));
+  await render(
+    <DietSessionContext.Provider value={session}>
+      <DietMenuAnalysisContext.Provider
+        value={() => ports as DietMenuAnalysisPorts}
+      >
+        <SettingsDietMenuAutoAnalysisSection />
+      </DietMenuAnalysisContext.Provider>
+    </DietSessionContext.Provider>,
+  );
+  const checking = t('settings.dietMenuAuto.checking');
+  expect(status()).toHaveTextContent(checking);
+  expect(screen.queryByTestId('settings-diet-menu-auto-toggle')).toBeNull();
+  const control = screen.getByTestId('settings-diet-menu-auto-recover');
+  expect(control).toBeDisabled();
+  expect(control.props.accessibilityLabel).toBe(
+    `${t('settings.dietMenuAuto.title')}, ${checking}`,
+  );
+  expect(control.props.accessibilityValue?.text).toBeUndefined();
+  await fireEvent.press(control);
+  expect(ports.decline).not.toHaveBeenCalled();
+  expect(ports.agree).not.toHaveBeenCalled();
+});

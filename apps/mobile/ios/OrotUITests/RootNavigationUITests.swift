@@ -149,7 +149,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
             app.terminate()
         }
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
         let action = UITestConditions.element(app, "conversation-saved-visit-questions")
