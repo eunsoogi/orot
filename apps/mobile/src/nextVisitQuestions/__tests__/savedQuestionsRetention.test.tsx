@@ -1,5 +1,11 @@
 import { Alert } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { NextVisitQuestionsScreen } from '../NextVisitQuestionsScreen';
 import type { GenerationOutcome, NextVisitEvidenceReference } from '../types';
 import {
@@ -59,6 +65,7 @@ test.each([
     await screen.findByTestId('next-visit-generation-message'),
   ).toHaveTextContent(outcome.message);
   expect(screen.getByTestId('next-visit-saved-list')).toBeTruthy();
+  expect(screen.queryByText('저장됨')).toBeNull();
   expect(
     screen.getByText(savedQuestions.questions[0]!.questionText),
   ).toBeTruthy();
@@ -138,4 +145,21 @@ test('retains prior saved questions when a cancelled generation resolves late', 
   ).toBeTruthy();
   expect(screen.queryByTestId('next-visit-review-list')).toBeNull();
   expect(onSaveReviewedQuestions).not.toHaveBeenCalled();
+});
+
+test('a saved Visit question opens its source from the sibling pills, not its body', async () => {
+  const onOpenSource = jest.fn();
+  await render(
+    <NextVisitQuestionsScreen
+      {...makeProps({ savedQuestions, onOpenSource })}
+    />,
+  );
+  const saved = screen.getByTestId('next-visit-saved-list');
+  const card = within(saved).getByTestId('next-visit-question-0');
+  const citation = savedQuestions.questions[0]!.citations[0];
+  expect(citation).toBeDefined();
+  expect(within(card).queryByTestId('next-visit-source-0-0')).toBeNull();
+  const list = within(saved).getByTestId('next-visit-sources-0');
+  await fireEvent.press(within(list).getByTestId('next-visit-source-0-0'));
+  expect(onOpenSource).toHaveBeenCalledWith(citation);
 });

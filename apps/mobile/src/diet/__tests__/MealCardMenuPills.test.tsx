@@ -4,8 +4,10 @@ import { appColors } from '../../layout/appColors';
 import { appTypography } from '../../layout/appTypography';
 import {
   MealCardMenuPills,
+  MealCardPill,
   mealCardMenuAccessibilityLabel,
 } from '../MealCardMenuPills';
+import { partyLabel } from '../dietFormat';
 import { manualMenuItem } from '../mealEdits';
 
 jest.mock('../../layout/AppSymbol', () => {
@@ -56,4 +58,39 @@ test('uses the same text and insets for manual and AI menu pills without removin
     }).props.style,
   ).toBeUndefined();
   expect(mealCardMenuAccessibilityLabel(ai)).toMatch(/AI가 찾은 메뉴/);
+});
+
+test.each([
+  { width: 160, count: 1 },
+  { width: 392, count: 4 },
+])('matches pill sizes at $width pt', async ({ width, count }) => {
+  const party = partyLabel(count)!;
+  const manual = manualMenuItem('합성 재료가 여러 가지 들어간 긴 이름의 수프');
+  const ai = { ...manual, name: '합성 샐러드', nameSource: 'ai' as const };
+  await render(
+    <View style={{ width, flexDirection: 'row', flexWrap: 'wrap' }}>
+      <MealCardPill kind="party">{party}</MealCardPill>
+      <MealCardMenuPills items={[manual, ai]} />
+    </View>,
+  );
+  const partyPill = screen.getByTestId('diet-card-party');
+  const partyText = within(partyPill).getByText(party);
+  const partyBox = StyleSheet.flatten(partyPill.props.style);
+  const partyType = StyleSheet.flatten(partyText.props.style);
+  expect(partyBox.backgroundColor).toBe(appColors.primarySoft);
+  expect(partyType.color).toBe(appColors.primaryText);
+  expect(partyText.props.allowFontScaling).not.toBe(false);
+  expect(partyText.props.numberOfLines).toBeUndefined();
+  for (const [id, name, tint] of [
+    ['diet-card-menu', manual.name, appColors.background],
+    ['diet-card-menu-ai', ai.name, appColors.purpleSoft],
+  ] as const) {
+    const pill = screen.getByTestId(id);
+    const text = within(pill).getByText(name, { exact: false });
+    const box = StyleSheet.flatten(pill.props.style);
+    const type = StyleSheet.flatten(text.props.style);
+    expect(box.backgroundColor).toBe(tint);
+    expect(box).toEqual({ ...partyBox, backgroundColor: tint });
+    expect(type).toEqual({ ...partyType, color: appColors.text });
+  }
 });

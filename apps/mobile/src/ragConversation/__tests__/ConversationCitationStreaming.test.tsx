@@ -60,6 +60,8 @@ test('active text previews do not reformat settled citation labels or change act
     expect(screen.getAllByLabelText(/원문 근거 열기/u)).toHaveLength(16);
     await send('Active question');
     await act(async () => observer?.onProviderReceipt?.('response_started'));
+    const sources = () => screen.getAllByLabelText(/원문 근거 열기/u);
+    const stableIDs = sources().map(source => source.props.testID);
     const calls: number[] = [];
     for (let n = 0; n < 12; n++) {
       const before = citationCalls();
@@ -73,6 +75,7 @@ test('active text previews do not reformat settled citation labels or change act
       expect(screen.getByTestId('rag-conversation-stream')).toHaveTextContent(
         new RegExp(`token${n}$`),
       );
+      expect(sources().map(source => source.props.testID)).toEqual(stableIDs);
       calls.push(citationCalls() - before);
     }
     expect(signal?.aborted).toBe(false);

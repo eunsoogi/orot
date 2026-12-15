@@ -23,7 +23,7 @@ import {
 const original = Dimensions.get('window');
 afterEach(() => Dimensions.set({ window: original }));
 
-test('a saved summary reads title, prose, notes, whole evidence counts, then sources from one left edge', async () => {
+test('a saved summary keeps title, prose and notes in the card and sources in the sibling row', async () => {
   const onOpenSource = jest.fn();
   await renderCard(summary(), onOpenSource);
   const card = screen.getByTestId('health-summary-card');
@@ -67,23 +67,19 @@ test('a saved summary reads title, prose, notes, whole evidence counts, then sou
   expect(at(longTitle)).toBeLessThan(at(longParagraph));
   expect(at(longParagraph)).toBeLessThan(at('합성 불확실성'));
   expect(at('합성 불확실성')).toBeLessThan(at('합성 빠진 기록'));
-  expect(at('합성 빠진 기록')).toBeLessThan(at('뒷받침 근거 2개'));
-  expect(at('뒷받침 근거 2개')).toBeLessThan(at('반대 근거 1개'));
-  expect(at('반대 근거 1개')).toBeLessThan(at('건강 기록 2026-10-01'));
-
-  // Each count is its own text in a wrapping row, never split mid-count.
-  const row = within(sections[0]!).getByTestId('report-evidence-labels');
-  expect(flat(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-  expect(within(row).getByText('뒷받침 근거 2개')).toBeVisible();
-  expect(within(row).getByText('반대 근거 1개')).toBeVisible();
-  expect(within(row).queryByText(/·/)).toBeNull();
-
-  // Sources wrap at the left edge instead of scrolling sideways.
-  const strip = within(sections[0]!).getByTestId('rag-conversation-sources');
+  expect(at('합성 빠진 기록')).toBeGreaterThan(at('합성 불확실성'));
+  for (const section of sections) {
+    expect(within(section).queryByTestId('report-evidence-labels')).toBeNull();
+    expect(
+      within(section).queryByTestId('rag-conversation-sources'),
+    ).toBeNull();
+  }
+  expect(within(card).queryByTestId('rag-conversation-sources')).toBeNull();
+  const strip = screen.getByTestId('rag-conversation-sources');
   expect(strip.type).not.toBe('RCTScrollView');
   expect(strip.props.horizontal).toBeUndefined();
   expect(flat(strip)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-  const pill = within(sections[0]!).getByTestId(
+  const pill = within(strip).getByTestId(
     'overview-artifact-health-summary-section-0-citation-0',
   );
   expect(flat(pill)).toMatchObject({ minHeight: 44, maxWidth: '100%' });
@@ -94,19 +90,19 @@ test('a saved summary reads title, prose, notes, whole evidence counts, then sou
   expect(pill.props.accessibilityRole).toBe('button');
   expect(pill.props.accessibilityLabel).toMatch(/원문 근거 열기/);
   await fireEvent.press(
-    within(sections[0]!).getByTestId(
+    within(strip).getByTestId(
       'overview-artifact-health-summary-section-0-citation-1',
     ),
   );
   expect(onOpenSource).toHaveBeenCalledWith(second);
   // The third source is behind the same "+1" control as before, now wrapping.
-  const more = within(sections[0]!).getByRole('button', {
+  const more = within(strip).getByRole('button', {
     name: '근거 1개 더 보기',
   });
   expect(flat(more)).toMatchObject({ minHeight: 44, maxWidth: '100%' });
   await fireEvent.press(more);
   await fireEvent.press(
-    within(sections[0]!).getByTestId(
+    within(strip).getByTestId(
       'overview-artifact-health-summary-section-0-citation-2',
     ),
   );
@@ -131,9 +127,8 @@ test('the reading layout sets no font cap, fixed size or horizontal scroll at th
       if (typeof size === 'number') expect(size).toBeLessThanOrEqual(24);
     expect(node.props.horizontal).not.toBe(true);
   }
-  // Evidence labels wrap within the icon's adjacent flexible group.
-  for (const group of within(card).getAllByTestId('report-evidence-labels'))
-    expect(flat(group)).toMatchObject({ flexWrap: 'wrap', flexShrink: 1 });
+  expect(within(card).queryByTestId('report-evidence-labels')).toBeNull();
+  expect(within(card).queryByTestId('rag-conversation-sources')).toBeNull();
 });
 
 test('an unsaved or failed summary keeps its plain text without the reading layout', async () => {

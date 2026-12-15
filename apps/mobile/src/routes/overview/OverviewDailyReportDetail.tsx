@@ -156,6 +156,7 @@ export function OverviewDailyReportContent({
         report={report}
         savedSources={savedSources}
         timeZone={sourceTimeZone}
+        showSourceMetadata={!sources}
       />
       {sources}
       {onRegenerate ? (

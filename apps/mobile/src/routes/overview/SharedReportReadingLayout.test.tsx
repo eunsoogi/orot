@@ -164,6 +164,7 @@ test.each([
     await act(() => jest.advanceTimersByTime(320));
     // The same saved revision uses the same selectable narrative and
     // source snapshot in the active scene and the read-only Records scene.
+    // The source strip is outside the reading body in both.
     for (const id of [
       'overview-analysis-daily-summary',
       'generated-material-detail',
@@ -171,7 +172,10 @@ test.each([
       const detail = within(screen.getByTestId(id));
       const body = within(detail.getByTestId('saved-template-text-surface'));
       expect(body.getByText(paragraph)).toBeVisible();
-      expect(body.getByText(t('dailyReport.source.health'))).toBeVisible();
+      const sourceLabel = t('dailyReport.source.health');
+      expect(body.queryByText(sourceLabel)).toBeNull();
+      const sources = detail.getByTestId('rag-conversation-sources');
+      expect(within(sources).getByText(sourceLabel)).toBeVisible();
     }
 
     const summary = screen.getByTestId('overview-artifact-health-summary');

@@ -32,8 +32,16 @@ export async function verifyMixedEvidenceReportSources(
   expect(
     report.getByText(paperClaim.resultSpan, { exact: false }),
   ).toBeTruthy();
-  const buttons = report.getAllByRole('button');
-  expect(buttons).toHaveLength(1);
-  await fireEvent.press(buttons[0]!);
+  expect(report.queryAllByRole('button')).toHaveLength(0);
+  const [localSource, literatureSource] = screen.getAllByTestId(
+    /^rag-conversation-message-1-citation-/u,
+  );
+  expect(screen.getAllByRole('button')).toEqual([
+    localSource,
+    literatureSource,
+  ]);
+  expect(literatureSource).toBeEnabled();
+  await fireEvent.press(localSource!);
+  expect(open).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(result.citations[0]);
 }

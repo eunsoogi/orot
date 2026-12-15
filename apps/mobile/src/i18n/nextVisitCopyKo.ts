@@ -123,7 +123,6 @@ export const nextVisitCopyKo = {
   'nextVisit.review.count': '{count}개 질문',
   'nextVisit.saved.heading': '저장된 질문',
   'nextVisit.saved.introduction': '진료 때 물어볼 내용을 모아뒀어요.',
-  'nextVisit.saved.status': '저장됨',
   'nextVisit.saved.loading': '저장된 질문을 불러오고 있어요.',
   'nextVisit.saved.error': '저장된 질문을 불러오지 못했어요.',
   'nextVisit.saved.empty': '아직 검토해 저장한 질문이 없어요.',

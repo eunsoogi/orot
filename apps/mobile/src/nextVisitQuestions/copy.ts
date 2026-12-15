@@ -72,7 +72,6 @@ export const nextVisitQuestionsCopy = {
   saved: {
     heading: t('nextVisit.saved.heading'),
     introduction: t('nextVisit.saved.introduction'),
-    status: t('nextVisit.saved.status'),
     loading: t('nextVisit.saved.loading'),
     error: t('nextVisit.saved.error'),
     empty: t('nextVisit.saved.empty'),

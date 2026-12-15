@@ -56,9 +56,13 @@ test('dedicated saved Health Summary reuses Disease Possibility chrome without m
   const savedKey = health.getByTestId('conversation-a2ui-card');
   expect(flat(savedKey)).toEqual(flat(disease));
   expect(health.getByText(longParagraph).props.selectable).toBe(true);
-  await fireEvent.press(
-    health.getByTestId('shared-reader-health-summary-section-0-citation-1'),
-  );
+  const citationID = 'shared-reader-health-summary-section-0-citation-1';
+  expect(health.queryByTestId(citationID)).toBeNull();
+  const sources = within(screen.getByTestId('rag-conversation-sources'));
+  const citation = sources.getByTestId(citationID);
+  expect(citation).toHaveProp('accessibilityRole', 'button');
+  expect(onOpenSource).not.toHaveBeenCalled();
+  await fireEvent.press(citation);
   expect(onOpenSource).toHaveBeenCalledTimes(1);
   expect(onOpenSource).toHaveBeenCalledWith(second);
 

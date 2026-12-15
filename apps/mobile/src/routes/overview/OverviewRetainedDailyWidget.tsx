@@ -5,7 +5,10 @@ import {
   dailyReportOverviewTakeaway,
   dailyReportPresentation,
 } from '../../aiFeatures/integration/conversationDailyReportText';
-import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
+import {
+  DailyReportSourceLinks,
+  hasDailyReportCitations,
+} from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
@@ -99,13 +102,13 @@ export function OverviewRetainedDailyWidget({
     intent,
     read.status === 'saved' ? 'settled' : read.status,
   );
+  const hasSources = saved && hasDailyReportCitations(saved.report);
   const sourceLinks = (
     onOpen: ((source: EvidenceReference) => void) | undefined,
     suffix = '',
   ) =>
-    saved && onOpen && dailyReportSources ? (
+    saved && hasSources && onOpen && dailyReportSources ? (
       <DailyReportSourceLinks
-        transcript
         overview
         identity={saved.context.identity}
         runId={saved.runId}
@@ -119,6 +122,7 @@ export function OverviewRetainedDailyWidget({
         testIDPrefix={`overview-daily-report-source${suffix}`}
       />
     ) : undefined;
+  const footer = sourceLinks(onOpenSource);
   return (
     <View style={cardStyle} testID={testID}>
       <View style={styles.heading} testID={`${testID}-header-row`}>
@@ -200,7 +204,7 @@ export function OverviewRetainedDailyWidget({
           />
         )}
       </View>
-      {saved && <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
       {openHealthSettings ? (
         <AppButton
           title={t('dailyReport.overview.connect')}

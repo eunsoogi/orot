@@ -3,9 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { sourceLabel } from '../aiFeatures/integration/dailyReportCoveragePresentation';
 import { formatDate, t } from '../i18n';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
+import {
+  ConversationCitationList,
+  ConversationSourceMetadataPill,
+} from '../ragConversation/ConversationSourcePill';
 
 type Extent = { first: number; last: number };
 
@@ -105,25 +108,23 @@ export function SavedDailyReportSources({
       <AppText accessibilityRole="header" style={appTypography.bodyStrong}>
         {t('dailyReport.overview.detailSources')}
       </AppText>
-      {rows.map(({ label, period }) => (
-        <View key={label} style={styles.row}>
-          <AppText style={styles.name}>{label}</AppText>
-          {period ? <AppText style={styles.period}>{period}</AppText> : null}
-        </View>
-      ))}
+      <ConversationCitationList count={rows.length} wrap>
+        {visible =>
+          rows
+            .slice(0, visible)
+            .map(({ label, period }) => (
+              <ConversationSourceMetadataPill
+                key={label}
+                caption={label}
+                detail={period}
+              />
+            ))
+        }
+      </ConversationCitationList>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: appSpacing.sm },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: appSpacing.xs,
-  },
-  name: { flexShrink: 1 },
-  period: { color: appColors.secondary, flexShrink: 1 },
 });
