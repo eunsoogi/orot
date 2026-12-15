@@ -40,6 +40,16 @@ test('seven lines or 69 tokens do not meet the two independent thresholds', asyn
   assert.equal((await scan([sixtyNine + ';', sixtyNine + ';'])).duplicates[0].tokens, 70);
 });
 
+test('repeated token windows preserve both full ranges and cannot extend a short original', async () => {
+  const line = 'rows.push(next(1 + 2));\n';
+  const eight = line.repeat(8);
+  const { duplicates } = await scan([eight, eight]);
+  assert.equal(duplicates.length, 1);
+  assert.deepEqual(duplicates[0].firstFile, { name: 'file1.ts', start: 1, end: 8 });
+  assert.deepEqual(duplicates[0].secondFile, { name: 'file0.ts', start: 1, end: 8 });
+  assert.equal((await scan([line.repeat(6), eight])).duplicates.length, 0);
+});
+
 test('one file can contain both copies, including the last token in the file', async () => {
   const { duplicates } = await scan([block + '\n' + block]);
   assert.equal(duplicates.length, 1);

@@ -66,8 +66,37 @@ function inclusiveMap(id, text, tokens, format, options) {
   };
 }
 
-function location({ sourceId, start, end }) {
-  return { name: sourceId, start: start.line, end: end.line };
+// A repeated token window can point back to an earlier occurrence. jscpd's
+// last stored window is then not the end of the original. Verify the contiguous
+// tokens from its first hit before counting lines or granting an allowance.
+function confirmedPair({ duplicationA: a, duplicationB: b, format }, tokens, sources, config) {
+  const original = sources.get(b.sourceId).findLast(({ offset }) => offset < b.start.line).tokens;
+  const matched = [];
+  for (let index = a.start.position; index <= a.end.position; index++) {
+    const token = tokens[index];
+    const other = original[b.start.position + matched.length];
+    if (token.type !== other?.type || token.value !== other.value) break;
+    matched.push([token.type, token.value]);
+  }
+  if (matched.length < config.minTokens) return;
+
+  const location = ({ sourceId, start }, stream) => ({
+    name: sourceId,
+    start: start.line,
+    end: stream[start.position + matched.length - 1].loc.end.line,
+  });
+  const firstFile = location(a, tokens);
+  const secondFile = location(b, original);
+  const lines = firstFile.end - firstFile.start + 1;
+  if (Math.min(lines, secondFile.end - secondFile.start + 1) < config.minLines) return;
+  return {
+    format,
+    firstFile,
+    secondFile,
+    lines,
+    tokens: matched.length,
+    fingerprint: digest(JSON.stringify(matched)),
+  };
 }
 
 // Process a stable path order so a three-way match has the same first source
@@ -77,7 +106,7 @@ export async function detectDuplicates(files, config) {
   const problems = [];
   const store = new MemoryStore();
   const mode = getModeHandler(config.mode);
-  let sources = 0;
+  const sources = new Map();
   let lines = 0;
   const options = {
     // The core validator uses end - start, while report ranges are inclusive.
@@ -86,7 +115,8 @@ export async function detectDuplicates(files, config) {
     hashFunction: digest,
   };
   for (const { path, format, content } of files) {
-    sources++;
+    const streams = [];
+    sources.set(path, streams);
     const { blocks, problems: invalid } = sourceBlocks(path, content);
     problems.push(...invalid);
     if (invalid.length) continue;
@@ -100,6 +130,7 @@ export async function detectDuplicates(files, config) {
           loc.position = index;
         }
       }
+      streams.push({ offset, tokens });
       // TSX and TS use their own grammars but share a TypeScript match index.
       const language = format === 'tsx' ? 'typescript' : format;
       const tokenizer = {
@@ -107,22 +138,21 @@ export async function detectDuplicates(files, config) {
       };
       const detector = new Detector(tokenizer, store, [], { ...options });
       const clones = await detector.detect(path, text, language);
-      for (const { duplicationA: a, duplicationB: b } of clones) {
-        const matched = tokens.slice(a.start.position, a.end.position + 1);
-        duplicates.push({
-          format: language,
-          firstFile: location(a),
-          secondFile: location(b),
-          lines: a.end.line - a.start.line + 1,
-          tokens: matched.length,
-          fingerprint: digest(JSON.stringify(matched.map(({ type, value }) => [type, value]))),
-        });
+      for (const clone of clones) {
+        const pair = confirmedPair(clone, tokens, sources, config);
+        if (pair) duplicates.push(pair);
       }
     }
   }
   store.close();
   const duplicatedLines = duplicates.reduce((sum, pair) => sum + pair.lines, 0);
   const percentage = lines ? Number(((100 * duplicatedLines) / lines).toFixed(2)) : 0;
-  const total = { sources, lines, duplicatedLines, clones: duplicates.length, percentage };
+  const total = {
+    sources: sources.size,
+    lines,
+    duplicatedLines,
+    clones: duplicates.length,
+    percentage,
+  };
   return { statistics: { total }, duplicates, problems };
 }
