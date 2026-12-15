@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
@@ -11,9 +10,7 @@ import { localData } from '../featureServiceFixtures';
 
 // Synthetic generated parent, real registration/capture and SQLite retention contracts.
 test('an unregistered generated visit source keeps its durable parent identity behind opaque aliases', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('parent', generation);
@@ -104,7 +101,5 @@ test('an unregistered generated visit source keeps its durable parent identity b
         'child',
       ),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

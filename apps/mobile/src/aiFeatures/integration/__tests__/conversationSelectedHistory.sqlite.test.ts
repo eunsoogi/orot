@@ -1,8 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -24,9 +23,7 @@ test.each([
 ] as const)(
   'isolates unrelated history while preserving selected %s guards',
   async state => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    await withMigratedDatabase(async db => {
       const storage = createConversationArtifactStorage(db.database);
       await storage.createSession('session', await storage.currentGeneration());
       for (const id of ['selected', 'unrelated', 'current']) {
@@ -231,8 +228,6 @@ test.each([
         expect(generate).toHaveBeenCalledTimes(state === 'valid' ? 4 : 0);
         if (races) expect(fixture.authorize).toHaveBeenCalledTimes(1);
       }
-    } finally {
-      db.close();
-    }
+    });
   },
 );

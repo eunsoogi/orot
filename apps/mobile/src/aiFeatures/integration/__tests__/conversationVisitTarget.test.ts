@@ -1,12 +1,11 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createResearchInputTracker } from '../researchInputTracker';
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -18,9 +17,7 @@ import {
 } from '../conversationNextAppointment';
 
 test('binds the exact current appointment, redacts its identifiers and rejects later changes', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const appointment = {
       id: 'private-appointment-id',
@@ -232,7 +229,5 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
         now,
       }),
     ).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });

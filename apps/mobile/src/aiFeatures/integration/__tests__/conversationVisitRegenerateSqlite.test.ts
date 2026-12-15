@@ -1,14 +1,8 @@
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { regenerateVisitQuestions } from '../../../ragConversation/conversationVisitRegenerate';
 import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import type { ConversationSender } from '../../../ragConversation/conversationSessionTypes';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
 import {
   citation,
   evidenceSpan,
@@ -31,11 +25,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
 test('regenerate button retains a distinct second tool turn with the same live registry', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-visit-tool-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let records = createRecordRepository(connection.database);
     await records.put('source_record', sourceRecord as never);
     await records.put('evidence_span', evidenceSpan as never);
@@ -183,8 +173,5 @@ test('regenerate button retains a distinct second tool turn with the same live r
       repeated.every(turn => turn.toolEvents[0]?.status === 'completed'),
     ).toBe(true);
     sessions.dispose();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

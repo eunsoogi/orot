@@ -1,11 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   citation,
   evidenceSpan,
@@ -28,11 +22,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
 test('real visit runtime events retain SQLite source lineage and reopen in the same call', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-visit-tool-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let records = createRecordRepository(connection.database);
     await records.put('source_record', sourceRecord as never);
     await records.put('evidence_span', evidenceSpan as never);
@@ -119,8 +109,7 @@ test('real visit runtime events retain SQLite source lineage and reopen in the s
     ]);
     expect(JSON.stringify(rows)).not.toContain('최근 검사 결과');
     sessions.dispose();
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     records = createRecordRepository(connection.database);
     storage = createConversationArtifactStorage(connection.database);
     const fresh = new LocalEvidenceReferenceRegistry();
@@ -157,8 +146,5 @@ test('real visit runtime events retain SQLite source lineage and reopen in the s
         scope,
       ),
     ).toBeUndefined();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

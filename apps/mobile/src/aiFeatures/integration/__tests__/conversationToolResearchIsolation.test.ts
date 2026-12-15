@@ -1,6 +1,5 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createPublicWebEvidence } from '../publicWebEvidence';
@@ -9,9 +8,7 @@ import { localData } from '../featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('identical public tool call ids in separate conversations retain separate research results', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const conversations = createConversationArtifactStorage(db.database);
     const research = createResearchArtifactStorage(db.database);
     const data = {
@@ -52,7 +49,5 @@ test('identical public tool call ids in separate conversations retain separate r
       'first',
       'second',
     ]);
-  } finally {
-    db.close();
-  }
+  });
 });

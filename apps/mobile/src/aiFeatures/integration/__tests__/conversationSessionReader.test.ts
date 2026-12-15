@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -9,9 +8,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
 test('attaches all saved pages in chronological order and rejects a mid-read deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('saved', await storage.currentGeneration());
     for (const id of ['1', '2', '3'])
@@ -87,15 +84,11 @@ test('attaches all saved pages in chronological order and rejects a mid-read del
     await expect(racing('saved', new AbortController().signal)).rejects.toThrow(
       'changed',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('checks an empty session lease in the same final snapshot', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('empty', await storage.currentGeneration());
     const discovery = createConversationArtifactDiscovery({
@@ -114,7 +107,5 @@ test('checks an empty session lease in the same final snapshot', async () => {
     await expect(
       reader('empty', new AbortController().signal),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
@@ -13,9 +12,7 @@ import { localData } from '../featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('actual public search adapters bind their returned identities to exact retained research rows', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const conversations = createConversationArtifactStorage(db.database);
     const research = createResearchArtifactStorage(db.database);
     await conversations.createSession(
@@ -161,7 +158,5 @@ test('actual public search adapters bind their returned identities to exact reta
         ),
       ).toBeUndefined();
     }
-  } finally {
-    db.close();
-  }
+  });
 });
