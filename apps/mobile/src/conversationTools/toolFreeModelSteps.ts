@@ -33,4 +33,18 @@ export const toolFreeModelSteps: readonly ToolFreeModelStep[] = Object.freeze([
       'Each batch of calendar events is the whole input, given as initial evidence under the calendar consent scope; the step classifies only those events.',
     decidedBy: 108,
   },
+  {
+    step: 'health pattern answer presentation',
+    module: 'aiFeatures/integration/healthPatternAnswerTask.ts',
+    reason:
+      'The app computes the pattern comparison before the model runs and gives it as one scoped receipt; the step only chooses an app-authored layout for that result.',
+    decidedBy: 3811,
+  },
+  {
+    step: 'health pattern question recommendation',
+    module: 'aiFeatures/integration/healthPatternRecommendations.ts',
+    reason:
+      'The prepared health pattern summary is the whole input and holds no detailed records; the step only picks among app-eligible pattern questions.',
+    decidedBy: 3811,
+  },
 ]);
