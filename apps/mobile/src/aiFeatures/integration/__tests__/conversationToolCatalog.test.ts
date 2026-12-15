@@ -108,7 +108,7 @@ test('follows a wider Live registration without a catalog change', () => {
   const added = [
     // A text-only write, a composer read and a pending write.
     conversationToolIds.answer,
-    conversationToolIds.heartRate,
+    conversationToolIds.recordingTranscript,
     conversationToolIds.statedMemory,
   ];
   const wider = conversationToolCatalog([...widestLive(), ...added]);

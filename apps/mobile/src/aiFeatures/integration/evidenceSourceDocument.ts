@@ -24,6 +24,12 @@ export type EvidenceSourceDocument =
        * meal shows its current time, slot and menu names. */
       readonly sourceKind: 'conversation_evidence';
       readonly source: import('@orot/domain').VisitQuestionConversationSource;
+      /** Ephemeral route-owned reader; never part of a saved result or tool payload. */
+      readonly photo?: {
+        readonly current: () => boolean;
+        readonly subscribe: (retire: () => void) => () => void;
+        readonly read: (signal: AbortSignal) => Promise<string | undefined>;
+      };
       readonly meal?: {
         readonly time: string;
         readonly slot: string;

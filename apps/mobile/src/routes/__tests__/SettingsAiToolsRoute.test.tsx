@@ -60,7 +60,7 @@ test('shows grouped, read-only tools with both route states', async () => {
   );
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
-    '음성 통화에서는 도구 10개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+    '음성 통화에서는 도구 9개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
   );
   // Text-only tools carry no promise of coming to Live.
   expect(gap).not.toHaveTextContent(/아직/);
@@ -92,20 +92,27 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
   ).toMatch(/음성 통화: 글 대화에서만\.$/);
-  // Every Live gap has its own row state: eight saves and two composer reads.
+  // Every Live gap has its own row state: eight saves and one composer read.
   const rowLabels = screen
     .getAllByTestId(/^settings-ai-tool-/)
     .map(row => row.props.accessibilityLabel as string);
   expect(
     rowLabels.filter(label => /음성 통화: 글 대화에서만\.$/.test(label)),
-  ).toHaveLength(9);
+  ).toHaveLength(8);
   expect(
     rowLabels.filter(label => /음성 통화: 준비 중\.$/.test(label)),
   ).toHaveLength(1);
-  for (const key of ['recordingTranscript', 'heartRate'])
-    expect(
-      screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
-    ).toMatch(/음성 통화: 글 대화에서만\.$/);
+  expect(
+    screen.getByTestId('settings-ai-tool-recordingTranscript').props
+      .accessibilityLabel,
+  ).toMatch(/음성 통화: 글 대화에서만\.$/);
+  // Heart rate is read through the health record row, not a row of its own.
+  expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();
+  expect(
+    within(screen.getByTestId('settings-ai-tools-group-health')).getAllByTestId(
+      /^settings-ai-tool-/,
+    ),
+  ).toHaveLength(1);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
 });
 

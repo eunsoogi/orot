@@ -150,7 +150,12 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
-      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
+      <ConversationPhotosUsed
+        analysis={detail.analysis}
+        archived={detail.archivedPossibilityPhotos}
+        disabled={controlsDisabled}
+        lines={detail.analysis?.conversationPhotos}
+      />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}

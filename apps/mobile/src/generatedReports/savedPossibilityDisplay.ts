@@ -1,3 +1,4 @@
+import { bindPossibilityPhotoDisplay } from '../aiFeatures/integration/ownedPossibilityPhotoDisplay';
 import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { hasCompleteSummaryLineage } from '../diseaseHypotheses/savedSummaries';
@@ -39,5 +40,17 @@ export async function readSavedPossibilityDisplay(
       modelName: saved.modelName,
     },
   };
+  if (!status.sourceChanged && analysis.possibilityPhotoSources) {
+    const { isCurrentLocalAgentMemoryDatabase } =
+      require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
+    if (current?.() === false) return null;
+    bindPossibilityPhotoDisplay(
+      analysis,
+      saved,
+      storage,
+      () =>
+        current?.() !== false && isCurrentLocalAgentMemoryDatabase(database),
+    );
+  }
   return { analysis, revision: fingerprint(saved) };
 }

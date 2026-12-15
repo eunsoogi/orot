@@ -1,3 +1,4 @@
+import { routedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount';
 import { conversationPossibilityRetention } from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
@@ -41,6 +42,7 @@ export function createConversationRetentionBridge(input: {
       references = value;
     },
     async finish(outcome) {
+      const retainedPhotos = routedPossibilityPhotos(outcome);
       if (
         outcome.status === 'answer' &&
         (outcome.committedAnswerMemory || outcome.alreadySavedAnswerMemory)
@@ -163,6 +165,7 @@ export function createConversationRetentionBridge(input: {
             citations,
             !input.submittedInput &&
               input.entryContext?.intent === 'possibilities',
+            retainedPhotos,
           ),
           ...(archivedA2UILayout ? { archivedA2UILayout } : {}),
           ...(input.submittedInput

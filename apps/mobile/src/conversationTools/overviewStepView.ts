@@ -25,14 +25,14 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../aiFeatures/integration/overviewStepEvidence';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
-import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
+import type { ConversationToolPreparationOwner } from './conversationToolContext';
 
 const view = 'overview_steps';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
 const durationView = 'overview_workout_duration';
 
-// The heart-rate comparison is admitted only by the consent-bound typed tool.
+// The heart-rate comparison belongs to the health-context heart-rate view.
 const generalComparisons = Object.keys(overviewComparisonMetrics).filter(
   kind => kind !== overviewHeartRateComparisonView,
 );

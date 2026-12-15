@@ -9,22 +9,14 @@ import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
-import { acquireIndependentReadEpoch } from '../../../storage/protectedReadEpoch';
-import { createConversationHeartRateTool } from '../conversationHeartRateTool';
+import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { withOverviewHeartRateView } from '../../../conversationTools/overviewHeartRateView';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
-import { guardTypedHeartRateProvider } from '../typedHeartRateProviderGuard';
-import { apple } from '../featureServiceFixtures';
-import {
-  providerSuccess,
-  type LanguageModelRequest,
-  type LanguageModelResponse,
-} from '@orot/model-runtime';
-import {
-  createTypedHeartRateDispatch,
-  hasTypedHeartRateSource,
-} from '../typedHeartRateReusePolicy';
+import { hasHeartRateAnswerSource } from '../heartRateAnswerReuse';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
+import type { AiFeatureLocalData } from '../localData';
+import type { JsonObject } from '@orot/model-runtime';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -35,18 +27,15 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each([
-  'approved',
-  'approved-narrow-period',
-  'denied',
+  'current',
+  'narrow-period',
   'healthkit-revoked',
   'device-locked',
   'source-replaced',
-  'generation-during-recipient-recheck',
 ] as const)(
-  'the registered Overview workout evidence admits provider dispatch only while current (%s)',
+  'local-health-context reads Overview workout heart rate only from its proven association (%s)',
   async scenario => {
-    const approved = scenario !== 'denied';
-    const narrow = scenario === 'approved-narrow-period';
+    const narrow = scenario === 'narrow-period';
     const lane = await setup();
     const before = NativeModules.OrotConsentFingerprint;
     NativeModules.OrotConsentFingerprint = {
@@ -56,18 +45,14 @@ test.each([
     const originalBridge = NativeModules.ConversationExecutionModule;
     let deviceUnlocked = true;
     let nativeAuthorized = true;
-    let generation = '00000000-0000-0000-0000-000000000001';
-    let dispatching = false;
     NativeModules.ConversationExecutionModule = {
       encounterProtectedDataGeneration: async () =>
-        deviceUnlocked ? generation : null,
+        deviceUnlocked ? '00000000-0000-0000-0000-000000000001' : null,
     };
     const { period } = overviewWorkoutReadWindow();
     const abort = new AbortController();
     const operationRunId = 'overview-workout-test';
     const registry = new LocalEvidenceReferenceRegistry();
-    const dispatch = createTypedHeartRateDispatch();
-    const confirm = jest.fn(async () => approved);
     const generic = jest.fn(async () => {
       throw new Error('Unexpected generic heart rate read.');
     });
@@ -98,41 +83,21 @@ test.each([
     );
     try {
       const database = await openLocalAgentMemoryDatabase();
-      const tool = createConversationHeartRateTool({
-        read: generic,
-        readOverviewWorkoutHeartRate:
+      const data = {
+        readOverviewWorkoutHeartRateSource:
           createProtectedOverviewWorkoutHeartRateSource(
             database,
             isCurrentLocalAgentMemoryDatabase,
           ),
-        protectedDataAvailable: async () => deviceUnlocked,
-        acquireSourceEpoch: () => acquireIndependentReadEpoch(database),
+      } as AiFeatureLocalData;
+      const tool = withOverviewHeartRateView(
+        createHealthContextTool(generic, registry, 'rag'),
+        data,
         registry,
-        owner: { operationRunId, signal: abort.signal },
-        observer: { confirmTypedHeartRate: confirm },
-        dispatch,
-        model: {
-          current: () => true,
-          recheck: async () => {
-            if (
-              dispatching &&
-              scenario === 'generation-during-recipient-recheck'
-            ) {
-              await Promise.resolve();
-              generation = '00000000-0000-0000-0000-000000000002';
-            }
-            return true;
-          },
-          details: {
-            providerId: 'synthetic',
-            modelId: 'fixture',
-            modelName: 'Fixture',
-            recipient: 'This device',
-            remoteProcessing: false,
-          },
-        },
-      });
-      const approvedPeriod = narrow
+        { operationRunId, signal: abort.signal },
+        () => true,
+      );
+      const requested = narrow
         ? {
             fromInclusive: new Date(workoutStart - 15 * 60_000).toISOString(),
             toExclusive: new Date(workoutStart + 15 * 60_000).toISOString(),
@@ -143,41 +108,47 @@ test.each([
               Date.parse(period.toExclusive) + 60_000,
             ).toISOString(),
           };
-      const proposed = { category: 'workout_heart_rate', ...approvedPeriod };
-      expect(tool.parseInput(proposed)).toBeUndefined();
-      const scoped = { ...proposed, view: 'overview_heart_rate' };
-      const input = tool.parseInput(scoped);
-      if (!input) throw new Error('Missing approved Overview workout scope.');
-      const result = await tool.search({
+      const window = {
+        ...requested,
+        timeZone: 'UTC',
+        heartRate: 'workout_heart_rate',
+      };
+      const request = (input: JsonObject) => ({
         operationRunId,
         operationKey: 'workout-overview',
         input,
         signal: abort.signal,
-        allowedScope: { sourceKinds: ['personal_record'] },
+        allowedScope: { sourceKinds: ['personal_record' as const] },
         resultLimit: 1,
         maxPayloadBytes: 4096,
       });
-      expect(confirm).toHaveBeenCalledWith(
-        scoped,
-        expect.anything(),
-        abort.signal,
-      );
+      // Without the Overview association the category is refused, not substituted.
+      const plain = tool.parseInput({ window });
+      if (!plain) throw new Error('Missing plain workout category input.');
+      await expect(tool.search(request(plain))).resolves.toMatchObject({
+        items: [],
+        coverage: [
+          { gaps: ['workout_heart_rate_exact_association_unavailable'] },
+        ],
+      });
+      expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+      const input = tool.parseInput({ window, view: 'overview_heart_rate' });
+      if (!input) throw new Error('Missing Overview workout input.');
+      const result = await tool.search(request(input));
       expect(generic).not.toHaveBeenCalled();
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
-      if (!approved) {
-        expect(result).toEqual({ status: 'consent_required' });
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        expect(registry.snapshot().entries).toEqual([]);
-        return;
-      }
       if (!('items' in result)) throw new Error('Missing workout evidence.');
       expect(result.items).toHaveLength(1);
-      const expectedFact = { ...proposed, meanBpm: narrow ? 100 : 120 };
+      const expectedFact = {
+        category: 'workout_heart_rate',
+        ...requested,
+        meanBpm: narrow ? 100 : 120,
+      };
       expect(result.items[0]?.content).toBe(
         'overview_workout_heart_rate: ' + JSON.stringify(expectedFact),
       );
       expect(JSON.stringify(result)).not.toContain(one.toLowerCase());
-      expect(hasTypedHeartRateSource(result.items, registry)).toBe(true);
+      expect(hasHeartRateAnswerSource(result.items, registry)).toBe(true);
       const reprove = () =>
         revalidateWithLocalDeletionGuard(
           result.items,
@@ -186,59 +157,24 @@ test.each([
           registry.resolve.bind(registry),
         );
       await expect(reprove()).resolves.toBe(true);
-      const nativeReadsBeforeDispatch =
-        lane.queryWorkoutPeriodHeartRate.mock.calls.length;
-      // The tool already registered evidence. Change only the native boundary
-      // before dispatch, preserving the same mean for the membership replacement.
-      if (scenario === 'healthkit-revoked') nativeAuthorized = false;
-      if (scenario === 'device-locked') deviceUnlocked = false;
-      if (scenario === 'source-replaced') revision = 'v1:' + 'b'.repeat(64);
-      const generate = jest.fn(async () =>
-        providerSuccess<LanguageModelResponse>({
-          text: 'fixture',
-          finishReason: 'complete',
-          toolCalls: [],
-        }),
-      );
-      const guarded = guardTypedHeartRateProvider(
-        { ...apple.provider, generate },
-        dispatch,
-      );
-      const request: LanguageModelRequest = {
-        messages: [{ role: 'user', content: result.items[0]!.content }],
-      };
-      dispatching = true;
-      const dispatched = await guarded.generate(request, {
-        signal: abort.signal,
-      });
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        nativeReadsBeforeDispatch + (scenario === 'device-locked' ? 0 : 1),
-      );
       if (narrow) {
-        // The tool, local reproof and dispatch check must use the same approved bounds
-        // and leave the older workout out of the native cohort.
+        // The read and its reproof use the requested bounds and leave the
+        // older workout out of the native cohort.
         const calls = lane.queryWorkoutPeriodHeartRate.mock.calls;
         expect(calls.length).toBeGreaterThan(1);
-        for (const [workoutQuery] of calls) {
+        for (const [workoutQuery] of calls)
           expect(workoutQuery).toMatchObject({
-            ...approvedPeriod,
+            ...requested,
             workoutCohortPolicy: 'exact-visible-native-cohort',
             workouts: [expect.objectContaining({ id: one.toLowerCase() })],
           });
-        }
       }
-      if (scenario === 'approved' || narrow) {
-        expect(dispatched).toMatchObject({ ok: true });
-        expect(generate).toHaveBeenCalledTimes(1);
-      } else {
-        expect(dispatched).toMatchObject({ ok: false });
-        expect(generate).not.toHaveBeenCalled();
-        dispatching = false;
-        nativeAuthorized = true;
-        deviceUnlocked = true;
-        revision = 'v1:' + 'a'.repeat(64);
-        await expect(reprove()).resolves.toBe(false);
-      }
+      // A change at the native boundary after the read retires the evidence
+      // before any answer can be grounded on it.
+      if (scenario === 'healthkit-revoked') nativeAuthorized = false;
+      if (scenario === 'device-locked') deviceUnlocked = false;
+      if (scenario === 'source-replaced') revision = 'v1:' + 'b'.repeat(64);
+      await expect(reprove()).resolves.toBe(scenario === 'current' || narrow);
     } finally {
       NativeModules.OrotConsentFingerprint = before;
       NativeModules.ConversationExecutionModule = originalBridge;
