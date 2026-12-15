@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -8,7 +9,6 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createMedicalDocumentDeletion } from '../../medicalDocuments/medicalDocumentDeletion';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -32,7 +32,7 @@ test('catalog re-entry cannot revive an old tap or a genuinely deleted source', 
   AppState.currentState = 'active';
   const fixture = openOpSqliteFileQueue();
   try {
-    await runMigrations(fixture.database);
+    await prepareBorrowedDatabase(fixture.database);
     const { service, repository } = await seedImportedMedicalDocuments(
       fixture.database,
     );

@@ -1,8 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
 import type { RecentMaterialRow } from '../../generatedReports/catalog';
@@ -56,7 +57,7 @@ test('built-in Records exposes only the certified summary', async () => {
       index < 12 ? '2026-11-22T18:32:00.000+09:00' : '2026-11-22T09:30:30.000Z',
   }));
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const records = createRecordRepository(f.database);
     const app = recentRouteProps();
     await seedIndexedRecentSources(records, app.recordings[0]!, timestamp);

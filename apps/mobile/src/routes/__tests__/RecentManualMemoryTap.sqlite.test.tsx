@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   openLocalStorage,
   openLocalAgentMemoryDatabase,
@@ -27,7 +28,6 @@ import { AccessibilityInfo, AppState, NativeModules } from 'react-native';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppRootTab } from '../../navigation/rootTabs';
@@ -122,7 +122,7 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
         })),
       );
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await completeCanonicalLocalStorageSetup(database, repo, () => true);
       await seedIndexedRecentSources(
         repo,

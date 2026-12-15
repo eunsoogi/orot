@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -6,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import {
@@ -144,8 +145,8 @@ const save = () => screen.getByTestId('overview-metric-selection-save');
 const cancel = () => screen.getByTestId('overview-metric-selection-cancel');
 
 test('separate editor discards Cancel and saves all five ordered cards into the real local checkpoint', async () => {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   const records = createRecordRepository(f.database);
   const { controller, mounted, openEditor } = await mountOverview(records);
   try {
@@ -192,8 +193,8 @@ test('separate editor discards Cancel and saves all five ordered cards into the 
 });
 
 test('a failed Save keeps the draft; held Save rejects cancel, Back and duplicate Save', async () => {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   const records = createRecordRepository(f.database);
   const { controller, mounted, openEditor } = await mountOverview(records);
   const write = records.transaction.bind(records);

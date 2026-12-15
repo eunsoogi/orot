@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
@@ -9,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState, Dimensions, NativeModules, Pressable } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { medicalDocumentNativeBridge } from '../../medicalDocuments/medicalDocumentNativeBridge';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -76,9 +77,8 @@ test('only exact visible saved photo owners issue native views and Back retains 
   const originalRead = jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
     .mockRejectedValue(new Error('Fixture has metadata only.'));
-  const db = openOpSqliteFileQueue();
-  try {
-    await runMigrations(db.database);
+
+  await withMigratedConnection(openOpSqliteFileQueue(), async db => {
     const { service } = await seedImportedMedicalDocuments(db.database);
     const records = createRecordRepository(db.database);
     const old = await records.sourceRecords.get(photoId);
@@ -205,7 +205,5 @@ test('only exact visible saved photo owners issue native views and Back retains 
     // No app-side protection generation is ever asked for thumbnails.
     expect(witness).not.toHaveBeenCalled();
     await view.unmount();
-  } finally {
-    await db.close();
-  }
+  });
 });

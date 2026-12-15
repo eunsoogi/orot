@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
@@ -9,7 +10,6 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState, DeviceEventEmitter, Pressable } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   fileId,
@@ -45,7 +45,7 @@ test('My Materials lists real saved file and photo imports and opens each same-n
   try {
     let unlocked = true;
     const emitProtection = protection(() => unlocked);
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const { service, pick } = await seedImportedMedicalDocuments(f.database);
     const openDetail = jest.spyOn(service, 'getDocument');
     const inventory = jest.spyOn(service, 'listDocuments');

@@ -1,10 +1,10 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { act, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import { AppState } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -43,7 +43,7 @@ test('canonical storage reveals saved Memory in the Records summary and a commit
     );
   });
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await memory.append({
       id,
       text: 'Synthetic private memory text',
@@ -99,7 +99,7 @@ test('return from Provider Settings does not report a retired Memory owner as a 
     );
   });
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await memory.append({
       id,
       text: 'Synthetic private memory text',
@@ -127,7 +127,7 @@ test('return from Provider Settings does not report a retired Memory owner as a 
       expect(controller.getSnapshot().currentRoute.name).toBe(
         'settings-provider',
       );
-      await runMigrations(replacement.database);
+      await prepareBorrowedDatabase(replacement.database);
       await new SqlCipherAgentMemoryStorage(replacement.database).append({
         id: 'synthetic-replacement-memory',
         text: 'Synthetic private memory text',

@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -9,7 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { AppText } from '../../layout/AppText';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -68,8 +69,8 @@ test('cold and returned indexed audio and documents open their exact routes; sta
   const selectedOwner = expect.any(Function);
   const line = 'records-recent-source-' + audioID;
   try {
-    await runMigrations(original.database);
-    await runMigrations(replacement.database);
+    await prepareBorrowedDatabase(original.database);
+    await prepareBorrowedDatabase(replacement.database);
     const repo = createRecordRepository(original.database);
     const newRepo = createRecordRepository(replacement.database);
     const document = {

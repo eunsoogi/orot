@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { RetainedRecentRecordTestScene } from '../testSupport/RetainedRecentRecordTestScene';
 import * as recentSourceReader from '../recentSourceReader';
 import { loadRecentSourceStorage } from '../recentSourceStorage';
@@ -12,7 +13,7 @@ import {
   screen,
 } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppRootTab } from '../../navigation/rootTabs';
 import {
@@ -27,7 +28,6 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
-
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
 import { recordingService } from '../../recording/recordingService';
@@ -82,7 +82,7 @@ test.each([
     const loadMemories = () =>
       readSavedLocalMemoryDatabase(database, () => true);
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await completeCanonicalLocalStorageSetup(database, repo, () => true);
       await seedIndexedRecentSources(
         repo,

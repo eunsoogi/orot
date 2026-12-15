@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/ownedRepositories';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { mockManualHistoryScreenOwner } from '../../memory/testSupport/manualHistoryScreenOwner';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
@@ -47,8 +48,10 @@ function MemoryRoutes({ load }: { load: () => Promise<SavedMemory[]> }) {
 }
 
 async function setupDatabase() {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  await runMigrations(database);
+  const { database, close } = await openMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+  );
+
   const storage = createRecordRepository(database);
   mockManualHistoryScreenOwner(database, storage);
   const repository = await openLocalManualHistoryRepository();

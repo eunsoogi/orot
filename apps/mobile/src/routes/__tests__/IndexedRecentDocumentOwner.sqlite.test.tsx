@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/safeArea';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { bindIndexedRecentDocumentOwner } from '../indexedRecentDocumentOwner';
 import { loadRecentSourceMaterial } from '../recentSourceReader';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -13,7 +14,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { AppText } from '../../layout/AppText';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -70,8 +71,8 @@ test('indexed document reopens after a real retained tab return, but never publi
   const secondTitle = 'Synthetic replacement same-ID document';
   const id = 'synthetic-indexed-doc';
   try {
-    await runMigrations(a.database);
-    await runMigrations(b.database);
+    await prepareBorrowedDatabase(a.database);
+    await prepareBorrowedDatabase(b.database);
     const baseA = createRecordRepository(a.database);
     const repoB = createRecordRepository(b.database);
     const doc = {
