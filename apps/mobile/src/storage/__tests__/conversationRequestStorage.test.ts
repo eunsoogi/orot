@@ -1,11 +1,8 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('completion is created atomically with a retained answer and removed with it', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const request = {
@@ -55,14 +52,10 @@ test('completion is created atomically with a retained answer and removed with i
     expect(await store.listCompletionIdentities()).toEqual([]);
     await store.deleteSession('session');
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 test('recovery interrupts active requests and rejects a late answer without emitting completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const request = {
@@ -113,15 +106,11 @@ test('recovery interrupts active requests and rejects a late answer without emit
     ).rejects.toThrow('no longer active');
     expect(await store.read('request')).toBeNull();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('partial output does not produce a completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const request = {
@@ -159,15 +148,11 @@ test('partial output does not produce a completion', async () => {
         sources: [],
       }),
     ).resolves.toBeUndefined();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('reopening an adapter on the same connection does not interrupt live requests', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const first = createConversationArtifactStorage(connection.database);
     await first.createSession('session', await first.currentGeneration());
     await first.interruptRecoveredRequests();
@@ -194,15 +179,11 @@ test('reopening an adapter on the same connection does not interrupt live reques
       sources: [],
     });
     expect(await second.listCompletionIdentities()).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a failed answer write leaves no completion row', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
     const request = {
@@ -231,7 +212,5 @@ test('a failed answer write leaves no completion row', async () => {
     ).rejects.toThrow();
     expect(await store.read('request')).toBeNull();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

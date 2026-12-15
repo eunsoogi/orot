@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { NativeModules } from 'react-native';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { beginConversationSave } from '../conversationSaveDiagnostic';
@@ -73,7 +74,7 @@ test.each(['success', 'rollback', 'off'] as const)(
     };
     NativeModules.OrotProviderDiagnostics = { enabled: false, report };
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const store = createConversationArtifactStorage(database);
       await store.createSession(
         checkpoint.sessionId,

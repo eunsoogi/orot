@@ -1,5 +1,5 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { recoverConversationHealthHistory } from '../recoverConversationHealthHistory';
-import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 
@@ -12,8 +12,8 @@ const input = {
 };
 
 async function fixture() {
-  const db = createHealthEvidenceTestDatabase();
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   await db.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );
