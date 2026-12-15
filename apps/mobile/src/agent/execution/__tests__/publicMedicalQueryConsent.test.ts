@@ -1,7 +1,7 @@
 import { createExecutionConsentRegistry } from '../consentRegistry';
 import { createRememberedInferenceConfirmation } from '../rememberedInferenceConsent';
 import { publicMedicalQueryConsent } from '../publicMedicalQueryConsent';
-import { createHash } from '../consentHashTestSupport';
+import { createHash } from '../testSupport/consentHashTestSupport';
 
 test('different public search terms reuse one destination/data permission without storing query text', async () => {
   const digests = new Set<string>();

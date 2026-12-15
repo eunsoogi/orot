@@ -4,7 +4,7 @@ import {
   threadId,
   time,
   sqliteEncounterFixture,
-} from '../__fixtures__/sqliteFixture';
+} from '../testSupport/sqliteFixture';
 import { createLangGraphCheckpointStorage } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { persistEncounterApproval } from '../persistence';
