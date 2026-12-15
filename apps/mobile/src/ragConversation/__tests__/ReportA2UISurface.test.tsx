@@ -1,4 +1,9 @@
-import { render, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { createDailyReportIdentity } from '@orot/domain';
 import { ConversationMessageText } from '../ConversationMessageText';
 import { HealthSummaryCard } from '../HealthSummaryCard';
@@ -10,7 +15,6 @@ import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyRepor
 import type { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
-
 type Saved = Extract<
   Awaited<ReturnType<ReturnType<typeof createDailyReportFeature>['lookup']>>,
   { status: 'saved' }
@@ -35,7 +39,6 @@ const daily = {
     coverage: [],
   },
 } as unknown as Saved;
-
 const summary: HealthSummaryResult = {
   reference: {
     summaryId: 'synthetic',
@@ -64,7 +67,6 @@ const summary: HealthSummaryResult = {
     },
   },
 };
-
 const template = possibilityReportTemplate();
 const possibilityText = [
   `# ${template.title}`,
@@ -73,7 +75,6 @@ const possibilityText = [
     `합성 가능성 구간 ${index + 1}`,
   ]),
 ].join('\n\n');
-
 function expectSurfacesWith(texts: readonly (string | RegExp)[]) {
   const surfaces = screen.getAllByTestId(reportA2UISurfaceTestID);
   for (const text of texts)
@@ -81,7 +82,6 @@ function expectSurfacesWith(texts: readonly (string | RegExp)[]) {
       surfaces.some(surface => within(surface).queryByText(text) !== null),
     ).toBe(true);
 }
-
 describe('Conversation results', () => {
   test('a Disease Possibility answer renders each section with A2UI', async () => {
     await render(
@@ -96,7 +96,6 @@ describe('Conversation results', () => {
     );
     expectSurfacesWith(['합성 가능성 구간 1', '합성 가능성 구간 5']);
   });
-
   test('a Daily Summary answer renders with A2UI', async () => {
     await render(
       <ConversationMessageText
@@ -107,7 +106,6 @@ describe('Conversation results', () => {
     );
     expectSurfacesWith(['합성 핵심 요약', '합성 내일 할 일']);
   });
-
   test('a Health Record Summary card renders with A2UI', async () => {
     await render(
       <HealthSummaryCard
@@ -118,7 +116,6 @@ describe('Conversation results', () => {
     );
     expectSurfacesWith(['합성 수면 요약', '합성 불확실성']);
   });
-
   test('a reopened Daily Summary in its route renders with A2UI', async () => {
     const feature = {
       lookup: jest.fn(async () => daily),
@@ -137,7 +134,6 @@ describe('Conversation results', () => {
     }
   });
 });
-
 describe('saved report reader, reopened', () => {
   test.each([
     [
@@ -174,8 +170,7 @@ describe('saved report reader, reopened', () => {
       await view.unmount();
     }
   });
-
-  test('Health Record Summary shows an evidence row only for evidence it has', async () => {
+  test('Health Record Summary opens only authorized saved sources outside the A2UI body', async () => {
     const detail = (supporting: number) => ({
       paragraphs: [],
       analysis: {
@@ -188,18 +183,57 @@ describe('saved report reader, reopened', () => {
         ],
       },
     });
+    const target = {
+      turnId: 'synthetic',
+      createdAt: '2026-10-08',
+      standaloneSummaryRevision: 'synthetic-revision',
+    };
+    const citation = {
+      ordinal: 7,
+      kind: 'personal_record' as const,
+      title: '합성 수면 기록',
+    };
+    const onOpenCitation = jest.fn();
     for (let open = 0; open < 2; open++) {
       const view = await render(
-        <GeneratedReportContent detail={detail(1)} savedReader />,
+        <GeneratedReportContent
+          detail={{
+            ...detail(1),
+            conversationSources: { target, citations: [citation] },
+          }}
+          savedReader
+          onOpenCitation={onOpenCitation}
+        />,
       );
-      expectSurfacesWith(['합성 수면 요약', /뒷받침 근거 1개/]);
+      expectSurfacesWith(['합성 수면 요약']);
+      const id = 'generated-report-source-citation-0';
+      for (const surface of screen.getAllByTestId(reportA2UISurfaceTestID)) {
+        expect(within(surface).queryByTestId(id)).toBeNull();
+        expect(within(surface).queryByText(/뒷받침 근거/)).toBeNull();
+      }
+      await fireEvent.press(
+        within(screen.getByTestId('rag-conversation-sources')).getByTestId(id),
+      );
+      expect(onOpenCitation).toHaveBeenLastCalledWith(
+        { target, ordinal: 7 },
+        citation,
+      );
       await view.unmount();
     }
-    await render(<GeneratedReportContent detail={detail(0)} savedReader />);
-    expectSurfacesWith(['합성 수면 요약']);
-    expect(screen.queryByText(/뒷받침 근거/)).toBeNull();
+    for (const supporting of [0, 1]) {
+      const view = await render(
+        <GeneratedReportContent
+          detail={detail(supporting)}
+          savedReader
+          onOpenCitation={onOpenCitation}
+        />,
+      );
+      expectSurfacesWith(['합성 수면 요약']);
+      expect(screen.queryByTestId('rag-conversation-sources')).toBeNull();
+      await view.unmount();
+    }
+    expect(onOpenCitation).toHaveBeenCalledTimes(2);
   });
-
   test('Health Record Summary card in the saved reader renders with A2UI', async () => {
     await render(
       <HealthSummaryCard

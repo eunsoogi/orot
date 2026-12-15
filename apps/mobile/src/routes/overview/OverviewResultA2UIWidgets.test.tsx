@@ -129,7 +129,6 @@ const cases = [
     element: () =>
       dailyWidget({ status: 'saved', value: savedDailyOverviewReport }),
     card: ['오늘의 핵심', '합성 핵심 요약'],
-    row: [],
     list: [],
   },
   {
@@ -137,8 +136,6 @@ const cases = [
     widget: 'overview-artifact-health-summary',
     element: () => summaryWidget('settled'),
     card: ['합성 수면', '합성 수면 요약'],
-    // The reading layout keeps each count as one wrapping unit.
-    row: ['뒷받침 근거 1개', '반대 근거 0개'],
     list: ['합성 불확실성', '합성 빠진 기록'],
   },
   {
@@ -146,18 +143,21 @@ const cases = [
     widget: 'overview-possibility-artifact',
     element: () => possibilityWidget('ready'),
     card: [template.sections[0]!, '합성 가능성 구간 1'],
-    row: [/근거 기록 2건/],
     list: ['합성 가능성 구간 4'],
   },
 ] as const;
 
 test.each(cases)(
-  'At a Glance $name widget renders its result as A2UI Card, Row and List, also after reopening',
-  async ({ widget, element, card, row, list }) => {
+  'At a Glance $name widget renders its result as A2UI Card and List without an inline source count, also after reopening',
+  async ({ widget, element, card, list }) => {
     for (let open = 0; open < 2; open++) {
       const view = await render(element());
       expectNode(widget, 'card', [...card]);
-      if (row.length) expectNode(widget, 'row', [...row]);
+      expect(
+        within(screen.getByTestId(widget)).queryByTestId(
+          'report-evidence-labels',
+        ),
+      ).toBeNull();
       if (list.length) expectNode(widget, 'list', [...list]);
       await view.unmount();
     }

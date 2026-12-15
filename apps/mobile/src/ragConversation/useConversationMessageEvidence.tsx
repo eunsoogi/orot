@@ -1,12 +1,19 @@
-import { useArchivedCitationOpen } from './useArchivedCitationOpen';
-import { useContext, useState } from 'react';
+import {
+  ResolveArchivedCitationContext,
+  useArchivedCitationOpen,
+} from './useArchivedCitationOpen';
+import { useContext, useMemo, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { DailyReportSourceResolverContext } from '../aiFeatures/integration/DailyReportSourceLinks';
 import { DailyReportConversationSourceLinks } from '../aiFeatures/integration/DailyReportConversationSourceLinks';
 import type { ColdConversationSourceOwner } from '../aiFeatures/integration/coldConversationSourceResolvers';
 import { t } from '../i18n';
 import type { DisplayMessage } from './conversationDisplayMessage';
+import { analysisSourceIdentity } from './analysisSourceIdentity';
+import { evidenceSourceKey } from './evidenceSourceCount';
 import { ConversationSources } from './ConversationSources';
+
+const noReferences: readonly EvidenceReference[] = [];
 
 /** Own this row's evidence display and immediately suppress confirmed stale report revisions. */
 export function useConversationMessageEvidence({
@@ -24,6 +31,7 @@ export function useConversationMessageEvidence({
   readonly onLinkError: () => void;
 }) {
   const resolveDailyReport = useContext(DailyReportSourceResolverContext);
+  const resolveArchivedCitation = useContext(ResolveArchivedCitationContext);
   const [unavailableReportKey, setUnavailableReportKey] = useState<string>();
   const target = suppliedMessage.dailyReport;
   const reportKey = target
@@ -74,6 +82,29 @@ export function useConversationMessageEvidence({
   // A count of 0 is only ever kept for withdrawn evidence; the archive
   // target is dropped with the last citation, so it cannot be required.
   const withdrawn = message.savedCitationSourceCount === 0;
+  // A live summary already owns these exact references below its body.
+  // Keep independent conversation citations and their original opener.
+  const originalReferences = message.citations ?? noReferences;
+  const visibleReferences = useMemo(() => {
+    const summarySourceKeys = new Set(
+      summary && !summary.archivedSectionCitations
+        ? summary.analysis.hypotheses.flatMap(section =>
+            [...section.supportingEvidence, ...section.contraryEvidence].map(
+              analysisSourceIdentity,
+            ),
+          )
+        : [],
+    );
+    const seen = new Set<string>();
+    return originalReferences.filter(reference => {
+      if (summarySourceKeys.has(analysisSourceIdentity(reference)))
+        return false;
+      const key = evidenceSourceKey(reference);
+      if (key === undefined || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [originalReferences, summary]);
   const citations =
     showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
       <DailyReportConversationSourceLinks
@@ -91,7 +122,7 @@ export function useConversationMessageEvidence({
     ) : showCitations ? (
       <ConversationSources
         testIDPrefix={`rag-conversation-message-${message.id}`}
-        references={message.citations ?? []}
+        references={visibleReferences}
         wrap={Boolean(message.healthPattern)}
         archived={
           message.archivedCitationTarget && message.savedCitations
@@ -118,7 +149,13 @@ export function useConversationMessageEvidence({
     message,
     openSource,
     citations,
-    openArchivedSummary,
+    // Saved source labels only become controls under the exact archive binding.
+    openArchivedSummary:
+      summary?.archivedSummaryRevision &&
+      summaryTarget &&
+      resolveArchivedCitation
+        ? openArchivedSummary
+        : undefined,
     passageEvidence,
   };
 }

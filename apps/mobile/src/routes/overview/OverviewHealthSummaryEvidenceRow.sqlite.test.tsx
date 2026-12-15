@@ -25,16 +25,17 @@ const widget = 'overview-artifact-health-summary';
 const create = `${widget}-create`;
 const body = 'health-summary-card';
 
-/** The saved summary's own evidence count is a Row inside the widget's A2UI
- * card, even though the saved source lists stay in storage. */
+/** The exact saved summary gives its evidence an action outside the A2UI card. */
 function expectEvidenceRow() {
   const inWidget = within(screen.getByTestId(widget));
-  const rows = inWidget.getAllByTestId('conversation-a2ui-row');
-  expect(rows).toHaveLength(1);
-  // The summary reading layout keeps each count as one wrapping unit.
-  expect(within(rows[0]!).getByText('뒷받침 근거 1개')).toBeVisible();
-  expect(within(rows[0]!).getByText('반대 근거 0개')).toBeVisible();
+  const card = inWidget.getByTestId(body);
+  expect(within(card).queryByTestId('rag-conversation-sources')).toBeNull();
+  expect(within(card).queryByTestId('report-evidence-labels')).toBeNull();
   expect(inWidget.getAllByTestId('conversation-a2ui-card')).toHaveLength(1);
+  const row = inWidget.getByTestId('rag-conversation-sources');
+  expect(
+    within(row).getByTestId(`${widget}-section-0-citation-0`),
+  ).toBeVisible();
 }
 
 const phase = AppState.currentState;

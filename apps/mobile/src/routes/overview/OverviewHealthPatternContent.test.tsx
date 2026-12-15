@@ -89,3 +89,54 @@ test('a previous result remains while waiting; late owner retirement hides it an
   expect(screen.queryByTestId('health-pattern-result')).toBeNull();
   expect(screen.getByText(t('healthPatterns.denied'))).toBeVisible();
 });
+
+test('shared pills preserve same-day Pattern originals, reveal additional sources, and retire with their owner', async () => {
+  const at = '2026-10-21T08:30:00.000Z';
+  const references = [
+    'weight-original',
+    'pressure-original',
+    'other-original',
+  ].map(evidenceId => ({
+    sourceKind: 'personal_record' as const,
+    sourceId: 'same-authorized-store',
+    sourceRevision: '1',
+    evidenceId,
+    evidenceRevision: '1',
+    locator: { kind: 'synthetic-observation', evidenceId },
+    effectiveTime: at,
+    reviewState: 'unknown' as const,
+  }));
+  const result = { ...prior, references };
+  const host = fixture(result);
+  await render(<OverviewHealthPatternContent owner={host.owner} />);
+  const first = screen.getByTestId('health-pattern-source-0');
+  const second = screen.getByTestId('health-pattern-source-1');
+  expect(screen.queryByTestId('health-pattern-source-2')).toBeNull();
+  await fireEvent.press(first);
+  await fireEvent.press(second);
+  expect(host.owner.openSource).toHaveBeenNthCalledWith(
+    1,
+    result,
+    references[0],
+  );
+  expect(host.owner.openSource).toHaveBeenNthCalledWith(
+    2,
+    result,
+    references[1],
+  );
+  expect(host.launchSelected).not.toHaveBeenCalled();
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: t('ragConversation.conversation.moreEvidence', { count: 1 }),
+    }),
+  );
+  await fireEvent.press(screen.getByTestId('health-pattern-source-2'));
+  expect(host.owner.openSource).toHaveBeenNthCalledWith(
+    3,
+    result,
+    references[2],
+  );
+  await act(async () => host.retire());
+  expect(screen.queryByTestId('health-pattern-source-0')).toBeNull();
+  expect(host.owner.openSource).toHaveBeenCalledTimes(3);
+});

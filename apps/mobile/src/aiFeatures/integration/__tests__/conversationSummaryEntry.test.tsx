@@ -135,7 +135,8 @@ test('renders a validated summary in the existing conversation', async () => {
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   expect(await screen.findByTestId('health-summary-card')).toBeTruthy();
   expect(screen.getByText('수면 기록이에요.')).toBeTruthy();
-  expect(screen.getByText('저장됨')).toBeTruthy();
+  expect(screen.queryByTestId('health-summary-save-status')).toBeNull();
+  expect(screen.queryByText('저장됨')).toBeNull();
 });
 
 test.each([

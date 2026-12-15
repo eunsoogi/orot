@@ -186,16 +186,19 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       );
       expect(create).toBeDisabled();
       await fireEvent.press(create);
-      const sources = screen.getByTestId(
-        'overview-daily-report-source-sources',
-      );
-      expect(sources).toBeDisabled();
-      await fireEvent.press(sources);
+      // Same mounted owner retains the body, but an unselected route cannot
+      // present source controls or reuse an outstanding source action.
+      const sourceControl = 'overview-daily-report-source-sources';
+      expect(screen.getByTestId(body)).toBeVisible();
+      expect(screen.queryByTestId(sourceControl)).toBeNull();
       expect(resolveSources).toHaveBeenCalledTimes(sourceReads);
       expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
       await view.rerender(renderDashboard(true));
       expect(screen.getByTestId(body)).toBeVisible();
       expect(database).toHaveBeenCalledTimes(reads);
+      const restoredSources = screen.getByTestId(sourceControl);
+      expect(restoredSources).toBeEnabled();
+      expect(resolveSources).toHaveBeenCalledTimes(sourceReads);
       // A nested presentation covers the private body but retains its day.
       await view.rerender(renderDashboard(true, true, true));
       expect(
@@ -220,6 +223,7 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       await act(async () => setRouteOwned(false));
       await view.rerender(renderDashboard(false, false));
       expect(screen.queryByTestId(body)).toBeNull();
+      expect(screen.queryByTestId(sourceControl)).toBeNull();
       await act(async () => setRouteOwned(true));
       await view.rerender(renderDashboard(true));
       await screen.findByTestId(body);
