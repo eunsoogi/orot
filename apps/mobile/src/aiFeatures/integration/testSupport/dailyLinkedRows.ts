@@ -1,3 +1,4 @@
+import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -138,4 +139,33 @@ export function seedLinkedWorkout(database: SqlDatabase) {
     value: { kind: 'quantity', amount: 30, unit: 'min' },
     workout: { activityType: 37, activityName: 'running' },
   });
+}
+
+export function dailyFixtureLinkId(index: number) {
+  return `apple-foundation-models-${index}-bridge-tool-00000000-0000-4000-a000-000000000000`;
+}
+
+export function expectDailyLinkedReceipt(
+  payload: ReturnType<typeof serializeAppleRequest> | undefined,
+  index: number,
+) {
+  const id = dailyFixtureLinkId(index);
+  expect(
+    payload?.nativeToolResults.slice(0, index).map(result => result.toolCallId),
+  ).toEqual(Array.from({ length: index }, (_, prior) => 'h' + prior));
+  expect(payload?.nativeToolCalls.slice(0, index).map(call => call.id)).toEqual(
+    Array.from({ length: index }, (_, prior) => 'h' + prior),
+  );
+  expect(payload?.nativeToolCalls[index]).toMatchObject({
+    id,
+    name: linkCalls[index],
+    arguments: { index: 0 },
+  });
+  const result =
+    index === 2
+      ? [r.generated]
+      : index === 4
+        ? [r.conversation]
+        : ['2035-01-01T04:00:00.000Z', index === 1 ? 'm' : 'o'];
+  expect(payload?.nativeToolResults[index]).toEqual({ toolCallId: id, result });
 }

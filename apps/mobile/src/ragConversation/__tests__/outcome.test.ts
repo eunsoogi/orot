@@ -5,7 +5,7 @@ import { runRagConversationTurn } from '../service';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import { conversationFallbackOutcome } from '../../aiFeatures/integration/conversationFallbackOutcome';
 import { getRagConversationFailureCopy } from '../copy';
-import { failureFromWorkflow } from '../outcome';
+import { failureFromWorkflow, providerFailureKind } from '../outcome';
 import type { GroundedRagAnswer } from '../task';
 
 type WorkflowFailure = Exclude<
@@ -64,6 +64,29 @@ test.each([
     ).toEqual({ status: 'failure', kind });
   },
 );
+
+test('only an explicit report provider overflow gets the report overflow category', () => {
+  const actual = failure({
+    status: 'unavailable',
+    providerErrorCode: 'context_limit',
+    reason: 'Opaque synthetic provider detail',
+    checkpoint: {},
+  });
+  expect(failureFromWorkflow(actual)).toEqual({
+    status: 'failure',
+    kind: 'provider_internal',
+  });
+  expect(failureFromWorkflow(actual, 'report')).toEqual({
+    status: 'failure',
+    kind: 'provider_context_limit',
+  });
+  expect(providerFailureKind('context_limit', 'report')).toBe(
+    'provider_context_limit',
+  );
+  expect(providerFailureKind('internal_error', 'report')).toBe(
+    'provider_internal',
+  );
+});
 
 test('uses task-validated clarification copy to identify the no-evidence outcome', () => {
   expect(
@@ -171,6 +194,8 @@ test.each([
     expect(f.authorize).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('Private detail');
     if (result.status === 'failure' && kind === 'provider_context_limit')
-      expect(getRagConversationFailureCopy(result.kind)).toContain('기간');
+      expect(getRagConversationFailureCopy(result.kind)).toContain(
+        '범위를 넘었어요',
+      );
   },
 );

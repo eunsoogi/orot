@@ -78,8 +78,15 @@ async function runSyntheticCase(testCase, testOverrides = {}) {
     });
     const latencyMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     if (providerConfig.mode === 'test-adapter') {
-      const expectedCalls = testCase.expected.resultMode === 'suggestions' ? 3 : 2;
-      if (selectedProvider.callCount !== expectedCalls) {
+      const turns = selectedProvider.providerTurns.map((turn) => JSON.parse(turn).requestedTool);
+      const finalizations = turns.filter((turn) => turn === 'finalization-decision');
+      const expectedCalls =
+        (testCase.expected.resultMode === 'suggestions' ? 3 : 2) + finalizations.length;
+      if (
+        selectedProvider.callCount !== expectedCalls ||
+        finalizations.length > 1 ||
+        (finalizations.length === 1 && turns.at(-2) !== 'finalization-decision')
+      ) {
         // Preserve the graph status beside protocol traces so a test-adapter error is diagnosable.
         throw new Error(
           `The scripted test adapter expected ${expectedCalls} calls but received ${selectedProvider.callCount}; status=${result.status}; turns=${selectedProvider.providerTurns.join(',')}.`,

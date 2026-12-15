@@ -60,7 +60,13 @@ test('new mounted Summary omits routine medication prose and preserves exact evi
   });
   if ('failure' in run.outcome)
     throw new Error(JSON.stringify([run.outcome.failure, run.diagnostics]));
-  expect(run.modelCalls).toBe(2);
+  expect(run.requestStages).toEqual([
+    'lookup',
+    'readiness',
+    'source-selector',
+    'source-selector',
+    'source-selector',
+  ]);
   const result = run.outcome.result;
   const body = result.analysis.hypotheses
     .map(section => section.summary)
@@ -157,32 +163,37 @@ test('a long catalog cannot block observed doses, other topics, or a saved sourc
     (_, index) => `합성 등록 ${index + 1} ${'긴이름'.repeat(25)}`,
   );
   const at = '2026-11-24T01:00:00.000Z';
-  const run = await runHealthSummaryGeneration({
-    withDocument: false,
-    reopen: true,
-    reply: healthSummarySelections,
-    seedAdditionalRecords: async database => {
-      const records = createRecordRepository(database);
-      await records.transaction(async writer => {
-        for (const [index, name] of names.entries())
+  const run = await runHealthSummaryGeneration(
+    {
+      withDocument: false,
+      reopen: true,
+      reply: healthSummarySelections,
+      seedAdditionalRecords: async database => {
+        const records = createRecordRepository(database);
+        await records.transaction(async writer => {
+          for (const [index, name] of names.entries())
+            await writer.put('medication_definition', {
+              ...medicationDefinition(`catalog-overflow-${index}`, at),
+              medicationConceptIdentifier: `HKMedication.synthetic.overflow-${index}`,
+              displayText: name,
+            });
           await writer.put('medication_definition', {
-            ...medicationDefinition(`catalog-overflow-${index}`, at),
-            medicationConceptIdentifier: `HKMedication.synthetic.overflow-${index}`,
-            displayText: name,
+            ...medicationDefinition('medication-1', at),
+            displayText: '합성 관측 복약',
           });
-        await writer.put('medication_definition', {
-          ...medicationDefinition('medication-1', at),
-          displayText: '합성 관측 복약',
+          await writer.put('dose_event', {
+            ...importedDoseEvent('catalog-overflow-taken', at, 'taken'),
+            ingestedAt: at,
+          });
         });
-        await writer.put('dose_event', {
-          ...importedDoseEvent('catalog-overflow-taken', at, 'taken'),
-          ingestedAt: at,
-        });
-      });
+      },
     },
-  });
+    true,
+  );
   if ('failure' in run.outcome)
-    throw new Error(JSON.stringify(run.outcome.failure));
+    throw new Error(
+      JSON.stringify([run.outcome.failure, run.diagnostics, run.requestStages]),
+    );
   const { result } = run.outcome;
   const retained = run.reopened!;
   expect(

@@ -1,3 +1,5 @@
+import { AnalysisContextBudgetError } from '@orot/agent-runtime';
+import { dailyNativeContextWindow } from './dailyReportContextBudget';
 import type { AppleGenerationOptions } from '@orot/provider-apple';
 import { ownsDailyAppleSelection } from './dailyReportProviderSelection';
 import { bindDailyAppleRequest } from '../../providers/apple/dailyRequestBinding';
@@ -46,6 +48,7 @@ export function dailyDocumentOwner(
         try {
           const options = {
             signal: controller.signal,
+            analysisContextWindow: dailyNativeContextWindow(selected),
             nativeHandoffFence: async () => {
               if (!current() || !(await reprove()) || !current()) return;
               bindDailyAppleRequest(request, runId, epoch);
@@ -53,6 +56,13 @@ export function dailyDocumentOwner(
             },
           } satisfies AppleGenerationOptions;
           const result = await provider.generate(request, options);
+          if (
+            !signal.aborted &&
+            current() &&
+            !result.ok &&
+            result.error.code === 'context_limit'
+          )
+            throw new AnalysisContextBudgetError();
           if (!result.ok || signal.aborted || !current())
             throw new Error('Daily handoff unavailable.');
           return result.value;

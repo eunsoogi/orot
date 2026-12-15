@@ -139,6 +139,7 @@ export function useOverviewVisitQuestionsArtifact(
     actionVersion.current === action &&
     !controller.signal.aborted &&
     access.canAct() &&
+    store.getSnapshot().activeId === session?.id &&
     matches(expected);
   const { pending, start } = useOverviewVisitAction({
     appointment,
@@ -151,16 +152,21 @@ export function useOverviewVisitQuestionsArtifact(
     loadAppointment,
     invalidate,
     failed: () => setFailed(true),
+    clearFailure: () => setFailed(false),
     // A generation is complete only after its new turn's citations hold.
     // Read the store directly: the completed turn may not have rendered yet.
-    settle: () => {
+    async settle(previous) {
       const snapshot = store.getSnapshot();
-      const selected = snapshot.sessions.find(
-        item => item.id === snapshot.activeId,
+      if (!session || snapshot.activeId !== session.id) return false;
+      const selected = snapshot.sessions.find(item => item.id === session.id);
+      const latestVisit = latestOverviewVisitMessage(
+        selected?.messages,
+        owner.current,
       );
-      return checkCitations(
-        latestOverviewVisitMessage(selected?.messages, owner.current),
-      );
+      return latestVisit?.retainedTurnId === undefined ||
+        latestVisit.retainedTurnId === previous
+        ? false
+        : checkCitations(latestVisit);
     },
   });
   const removed = !!receipt && withdrawn === receipt;

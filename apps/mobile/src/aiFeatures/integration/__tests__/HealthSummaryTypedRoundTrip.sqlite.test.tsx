@@ -4,6 +4,10 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
+import {
+  selectedSummaryFixtureReply,
+  summaryFixtureReady,
+} from '../testSupport/healthSummarySelectionReply';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
 import { apple, localData, selectionStore } from '../featureServiceFixtures';
@@ -25,24 +29,6 @@ jest.mock('../conversationNativeSelectionWitness', () => ({
   captureNativeConversationSelectionWitness: () => () => () => true,
 }));
 
-function firstEvidence(request: LanguageModelRequest) {
-  for (const message of request.messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    try {
-      const payload = JSON.parse(message.content) as {
-        records?: { evidenceId?: string; content?: string }[];
-      };
-      const source = payload.records?.find(row =>
-        row.content?.startsWith('health_context: '),
-      );
-      if (source?.evidenceId) return source.evidenceId;
-    } catch {
-      /* Opening instructions are not evidence. */
-    }
-  }
-}
-
 test('typed Health Summary makes one validated answer and retains the template after reopen', async () => {
   let finalCalls = 0;
   let opening = 0;
@@ -61,14 +47,10 @@ test('typed Health Summary makes one validated answer and retains the template a
         ],
         finishReason: 'tool_calls' as const,
       });
-    const source = firstEvidence(request);
-    if (source) {
-      finalCalls++;
-      const response = {
-        type: 'result',
-        value: { recordSummaries: { [source]: { q0: 'mean' } } },
-        citations: [source],
-      };
+    const ready = summaryFixtureReady(request);
+    const response = ready ?? selectedSummaryFixtureReply(request);
+    if (response) {
+      if (!ready) finalCalls++;
       return providerSuccess({
         text: JSON.stringify(response),
         structuredOutput: response,

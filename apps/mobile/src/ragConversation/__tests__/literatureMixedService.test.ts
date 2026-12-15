@@ -1,7 +1,11 @@
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { runRagConversationTurn } from '../service';
+import { fixture } from '../testSupport/conversationEnvelopeFixtures';
 
-jest.mock('@orot/agent-runtime', () => ({ runMultiAgentWorkflow: jest.fn() }));
+jest.mock('@orot/agent-runtime', () => ({
+  ...jest.requireActual('@orot/agent-runtime'),
+  runMultiAgentWorkflow: jest.fn(),
+}));
 
 test('preserves mixed-source limitations without a completion classification', async () => {
   const paper = {
@@ -35,7 +39,7 @@ test('preserves mixed-source limitations without a completion classification', a
       chunks: [],
     }),
     rag: { search: jest.fn(async () => []) } as never,
-    workflow: {} as never,
+    workflow: fixture().options.workflow,
   });
   expect(outcome).toMatchObject({
     status: 'answer',
@@ -80,7 +84,7 @@ test('keeps both citations when both claims were rendered and marks the comparis
       chunks: [],
     }),
     rag: { search: jest.fn(async () => []) } as never,
-    workflow: {} as never,
+    workflow: fixture().options.workflow,
   });
   expect(outcome).toMatchObject({
     status: 'answer',
@@ -115,7 +119,7 @@ test('refuses a rendered local claim whose source revision differs from its cita
       chunks: [],
     }),
     rag: { search: jest.fn(async () => []) } as never,
-    workflow: {} as never,
+    workflow: fixture().options.workflow,
   });
   expect(outcome.status).not.toBe('answer');
 });

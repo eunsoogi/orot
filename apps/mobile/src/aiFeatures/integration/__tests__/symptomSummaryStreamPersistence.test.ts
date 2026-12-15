@@ -10,7 +10,12 @@ import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
 import { providerSuccess } from '@orot/model-runtime';
 
-test.each(['result', 'partial_result', 'invalid_output'] as const)(
+test.each([
+  'result',
+  'partial_result',
+  'invalid_output',
+  'budget_exceeded',
+] as const)(
   'a synthetic streamed %s is saved only when the completed workflow returns a result',
   async status => {
     const f = await healthContextFixture();
@@ -21,6 +26,10 @@ test.each(['result', 'partial_result', 'invalid_output'] as const)(
         effectiveAt: now,
       });
       const events: string[] = [];
+      // This test injects a raw prose runner rather than the selected summary
+      // adapter. Declare the mock transport's window and keep its real 4K
+      // rejection as a separate no-preview/no-persistence control.
+      const contextWindowTokens = status === 'budget_exceeded' ? 4096 : 8192;
       const runner: typeof runDiseaseHypothesisAnalysis = async (
         options,
         _inventory,
@@ -72,11 +81,16 @@ test.each(['result', 'partial_result', 'invalid_output'] as const)(
           capabilities: {
             ...options.provider.capabilities,
             streaming: true,
+            contextWindowTokens,
             structuredOutput: false,
             toolCalling: false,
           },
-          generate: async () => providerSuccess(response),
+          generate: async () => {
+            events.push('provider-started');
+            return providerSuccess(response);
+          },
           async *stream() {
+            events.push('provider-started');
             yield providerSuccess({ type: 'text_delta' as const, text });
             yield providerSuccess({ type: 'completed' as const, response });
           },
@@ -100,7 +114,14 @@ test.each(['result', 'partial_result', 'invalid_output'] as const)(
           undefined,
           invocation,
           resolver,
-          symptomSummaryTask,
+          {
+            ...symptomSummaryTask,
+            // The mock emits pre-scripted prose. Isolate persistence from
+            // the selected route's model-facing system prompt and keep its
+            // actual evidence projection, schema, and result validation.
+            systemPrompt:
+              'Summarize supplied health evidence in Korean. Preserve values and units, cite exact IDs, and do not invent facts.',
+          },
         );
         events.push('runner-finished');
         return result;
@@ -119,7 +140,10 @@ test.each(['result', 'partial_result', 'invalid_output'] as const)(
             providerId: apple.provider.id,
             modelId: apple.modelId,
           }),
-          loadAppleOption: async () => apple,
+          loadAppleOption: async () => ({
+            ...apple,
+            contextWindowTokens,
+          }),
         },
         loadLocalData: async () => data,
         summaryStorage: async () => storage,
@@ -130,6 +154,20 @@ test.each(['result', 'partial_result', 'invalid_output'] as const)(
         onTaskStreamEvent: event => events.push(event.type),
       });
       expect(events[0]).toBe('started');
+      if (status === 'budget_exceeded') {
+        expect(result).toMatchObject({
+          status: 'workflow',
+          result: { status: 'budget_exceeded' },
+        });
+        expect(events).toContain('runner-finished');
+        expect(events).not.toContain('provider-started');
+        expect(events).not.toContain('text_delta');
+        expect(events).not.toContain('text_snapshot');
+        expect(events).not.toContain('write');
+        expect(await services.summaryHistory!.list()).toHaveLength(0);
+        return;
+      }
+      expect(events).toContain('provider-started');
       expect(
         events.some(
           event => event === 'text_delta' || event === 'text_snapshot',

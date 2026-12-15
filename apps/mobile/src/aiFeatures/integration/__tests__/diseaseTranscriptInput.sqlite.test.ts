@@ -66,12 +66,13 @@ test.each([
               .mockResolvedValue('rejected')
           : undefined;
         try {
-          const { requests, outcome } = await runTranscriptToolFlow({
-            createServices: createAiFeatureServices,
-            summary: true,
-            query: { query: 'headache', view: 'health_overview' },
-            overrides: { loadLocalData: openAiFeatureLocalData },
-          });
+          const { requests, outcome, transcriptReadAt } =
+            await runTranscriptToolFlow({
+              createServices: createAiFeatureServices,
+              summary: true,
+              query: { query: 'headache', view: 'health_overview' },
+              overrides: { loadLocalData: openAiFeatureLocalData },
+            });
           if (stale) {
             expect(rejectStale).toHaveBeenCalledWith(
               'recording',
@@ -82,11 +83,11 @@ test.each([
               status: 'workflow',
               result: { status: 'stale_evidence' },
             });
-            expect(requests).toHaveLength(1);
+            expect(requests).toHaveLength(transcriptReadAt + 1);
             return;
           }
-          expect(requests).toHaveLength(2);
-          const sent = JSON.stringify(requests[1]!.messages);
+          expect(requests.length).toBeGreaterThan(transcriptReadAt + 1);
+          const sent = JSON.stringify(requests[transcriptReadAt + 1]!.messages);
           const [newest, older] = first > second ? [a, b] : [b, a];
           expect(sent).toContain(newest);
           expect(sent).toContain(older);

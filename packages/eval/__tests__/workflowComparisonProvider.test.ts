@@ -52,7 +52,20 @@ describe('comparison provider boundary', () => {
       'completed',
       'completed',
     ]);
+    // An unadvertised model window preserves the original graph contract.
+    // Two baselines run once; the graph reads each source and then answers.
     expect(requests).toHaveLength(5);
+    expect(graphCalls).toHaveLength(3);
+    expect(
+      requests[4].messages
+        .filter((item: any) => item.role === 'tool')
+        .map((item: any) => item.tool_call_id),
+    ).toEqual(['synthetic-tool-call-1', 'synthetic-tool-call-2']);
+    expect(
+      requests[4].messages.some((item: any) =>
+        item.content?.includes('{"decision":"ready_to_finalize"}'),
+      ),
+    ).toBe(false);
     expect(
       requests.every((request) => request.model === environment.OROT_VISIT_QUESTION_MODEL),
     ).toBe(true);

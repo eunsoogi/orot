@@ -51,6 +51,8 @@ export interface ProviderCapabilities {
 }
 
 export interface LanguageModelCapabilities extends ProviderCapabilities {
+  /** Optional trusted capacity of this exact selected model, including input and output. */
+  readonly contextWindowTokens?: number;
   /** True only when this selected transport/model can receive input during an active response. */
   readonly midTurnSteering?: boolean;
   readonly streaming: boolean;

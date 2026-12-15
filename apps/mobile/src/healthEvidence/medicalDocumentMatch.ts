@@ -94,14 +94,25 @@ const lowerTitle = (alias: string) =>
 /**
  * One term's admission for the excerpt `r` of document `owner`: in the
  * excerpt text, or in the owner's title and no other document title.
- * Binds the term three times.
+ * Two distinct matching IDs suffice to disprove uniqueness for every owner;
+ * this never limits matching excerpts or the number of returned documents.
+ * The catalog membership is built once for the statement. Binds the term three times.
  */
 function termAdmitsSql(sources: string): string {
   return `(instr(lower(coalesce(json_extract(r.payload_json, '$.text'), '')), ?) > 0
-    OR (instr(${lowerTitle('owner')}, ?) > 0 AND NOT EXISTS (
-      SELECT 1 FROM ${sources} other
-      WHERE other.id <> owner.id AND ${MEDICAL_DOCUMENT_SOURCE('other')}
-        AND instr(${lowerTitle('other')}, ?) > 0)))`;
+    OR owner.id IN (
+      WITH matching_medical_titles AS MATERIALIZED (
+        SELECT hit.id FROM ${sources} hit
+        WHERE ${MEDICAL_DOCUMENT_SOURCE('hit')}
+          AND instr(${lowerTitle('hit')}, ?) > 0
+        LIMIT 2
+      )
+      SELECT candidate.id FROM ${sources} candidate
+      WHERE instr(${lowerTitle('candidate')}, ?) > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM matching_medical_titles hit WHERE hit.id <> candidate.id
+        )
+    ))`;
 }
 
 /**
@@ -120,11 +131,20 @@ export function medicalDocumentAdmission(
     WHERE owner.id = json_extract(r.payload_json, '$.sourceRecordId')`;
   const anyNamed = `EXISTS (SELECT 1 FROM ${sources} doc
     WHERE ${MEDICAL_DOCUMENT_SOURCE('doc')} AND ${namedTitleSql('doc')})`;
-  const ownNamed = `EXISTS (SELECT 1 ${owner} AND ${namedTitleSql('owner')}
-    AND NOT EXISTS (SELECT 1 FROM ${sources} longer
-      WHERE ${MEDICAL_DOCUMENT_SOURCE('longer')} AND ${namedTitleSql('longer')}
-        AND length(${titleStemSql('longer')}) > length(${titleStemSql('owner')})
-        AND instr(${titleStemSql('longer')}, ${titleStemSql('owner')}) > 0))`;
+  const ownNamed = `coalesce(json_extract(r.payload_json, '$.sourceRecordId') IN (
+    WITH titles AS MATERIALIZED (
+      SELECT doc.id, ${titleStemSql('doc')} AS stem,
+        ${MEDICAL_DOCUMENT_SOURCE('doc')} AS medical
+      FROM ${sources} doc
+    ), named AS MATERIALIZED (
+      SELECT id, stem, medical FROM titles
+      WHERE length(stem) >= ${MIN_NAMED_TITLE_LENGTH} AND instr(?, stem) > 0
+    )
+    SELECT own.id FROM named own
+    WHERE NOT EXISTS (SELECT 1 FROM named longer
+      WHERE longer.medical AND length(longer.stem) > length(own.stem)
+        AND instr(longer.stem, own.stem) > 0)
+  ), 0)`;
   const byTerms = admissionTerms.length
     ? `EXISTS (SELECT 1 ${owner} AND (${admissionTerms
         .map(() => termAdmitsSql(sources))
@@ -133,7 +153,6 @@ export function medicalDocumentAdmission(
   return {
     sql: `(CASE WHEN ${anyNamed} THEN ${ownNamed} ELSE ${byTerms} END)`,
     parameters: [
-      named,
       named,
       named,
       ...admissionTerms.flatMap(term => [term, term, term]),

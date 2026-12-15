@@ -88,16 +88,24 @@ test('delivers scoped first-lookup guidance and accepts one lookup followed by a
   );
   expect(f.confirmConsent).toHaveBeenCalledTimes(2);
   expect(f.original.searchEvidence).not.toHaveBeenCalled();
+  // This provider advertises no context limit and keeps the original prompt.
   const prompt = JSON.stringify(f.requests[0]);
-  expect(prompt).toContain('topics relevant to the visit together in one call');
-  expect(prompt).toContain('request detail=weekly in that same call');
   expect(prompt).toContain(
-    'Do not expand a focused request to unrelated topics',
+    'choose the topics relevant to the visit together in one call',
   );
-  expect(prompt).toContain('coverage gaps, truncation and conflicts');
-  expect(prompt).toContain('without another lookup merely to reconfirm');
-  expect(prompt).toContain('This is not a limit on necessary research');
-  expect(prompt).toContain('never treat a gap or a partial sample as absence');
+  expect(prompt).toContain(
+    'comparing changes across weeks, request detail=weekly in that same call',
+  );
+  expect(prompt).toContain(
+    'Do not expand a focused request to unrelated topics or a longer period',
+  );
+  expect(prompt).toContain(
+    'Inspect the returned evidence, coverage gaps, truncation and conflicts.',
+  );
+  expect(prompt).toContain(
+    'without another lookup merely to reconfirm the same context',
+  );
+  expect(prompt).toContain('never treat a gap or a partial sample as absence.');
   if (f.result.status === 'ready')
     expect(f.result.questions[0]?.citations).toEqual([
       f.original.supplementalEvidence,

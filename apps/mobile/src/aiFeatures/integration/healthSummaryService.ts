@@ -112,7 +112,6 @@ export function createHealthSummaryService(input: {
         ),
         consentPurpose: 'symptom_summary',
       });
-      // This workflow cannot read or request consent for reviewed memory.
       const execution = {
         ...baseExecution,
         provider: coverage?.provider ?? baseExecution.provider,
@@ -147,6 +146,7 @@ export function createHealthSummaryService(input: {
         selected.provider.id,
         input.registry,
         feature,
+        { ...selected.option, ownsDocument: documents.ownsPromptEvidence },
       );
       const outcome = await input.runner(
         {
@@ -163,7 +163,7 @@ export function createHealthSummaryService(input: {
       if (outcome.status !== 'workflow')
         return { failure: { status: 'failure', kind: 'retrieval_failed' } };
       if (outcome.result.status !== 'result') {
-        const failure = failureFromWorkflow(outcome.result);
+        const failure = failureFromWorkflow(outcome.result, 'report');
         return {
           failure:
             retrievalFailed() &&

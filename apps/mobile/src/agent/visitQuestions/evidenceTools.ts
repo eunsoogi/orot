@@ -101,6 +101,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   readonly maxEvidenceItems: number;
   readonly appleNativeQueryGuidance?: boolean;
   readonly healthContextTool?: EvidenceSearchTool;
+  readonly notePeriodEvidence?: (item: EvidenceBatch['items'][number]) => void;
   readonly generatedTools?: readonly EvidenceSearchTool[];
 }): readonly EvidenceSearchTool[] {
   const knownReferences = new Set(
@@ -196,7 +197,12 @@ export function createVisitQuestionEvidenceSearchTools(input: {
             ...period,
             search: async (request: EvidenceSearchRequest) => {
               const value = await period.search(request);
-              return 'status' in value ? value : aliasBatch(value);
+              if ('status' in value) return value;
+              const aliased = aliasBatch(value);
+              // Only this app-owned period adapter may vouch for its exact redacted output.
+              for (const item of aliased.items)
+                input.notePeriodEvidence?.(item);
+              return aliased;
             },
           },
         ]
