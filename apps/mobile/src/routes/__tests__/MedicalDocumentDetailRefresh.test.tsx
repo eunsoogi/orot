@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import type { AppStateStatus } from 'react-native';
 import { AppState, StyleSheet } from 'react-native';
@@ -14,9 +15,6 @@ import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { MedicalDocumentDetailRoute } from '../MedicalDocumentDetailRoute';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

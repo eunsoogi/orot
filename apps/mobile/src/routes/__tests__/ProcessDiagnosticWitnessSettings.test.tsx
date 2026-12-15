@@ -1,11 +1,11 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
 import { NativeModules } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { markProcessDiagnosticBridge } from '../../providers/processDiagnosticWitness';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

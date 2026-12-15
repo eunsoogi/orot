@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
@@ -16,13 +18,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(async () => []),
 }));

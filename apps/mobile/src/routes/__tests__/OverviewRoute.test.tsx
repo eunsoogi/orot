@@ -11,19 +11,15 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import { appointmentTimeLabel } from '../nextAppointment';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
-jest.mock('@react-navigation/native', () => ({
-  NavigationContext: require('react').createContext(null),
-  useIsFocused: () => true,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationContextMock(),
+);
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
-jest.mock('../../layout/AppSymbol', () => ({
-  AppSymbol: ({ name }: { name: string }) =>
-    require('react').createElement(require('react-native').View, {
-      testID: `symbol-${name}`,
-    }),
-}));
+jest.mock('../../layout/AppSymbol', () =>
+  require('../../../test-support/appSymbolMock').appSymbolMock('symbol-'),
+);
 function props(
   overrides: Partial<OverviewRouteProps> = {},
 ): OverviewRouteProps {

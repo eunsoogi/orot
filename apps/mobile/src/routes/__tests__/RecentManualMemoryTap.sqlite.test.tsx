@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedRepositories';
+import '../../../test-support/mocks/safeArea';
 import {
   openLocalStorage,
   openLocalAgentMemoryDatabase,
@@ -42,19 +45,6 @@ import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { unifySavedMemories } from '../../memory/unifiedSavedMemories';
 import { recordingService } from '../../recording/recordingService';
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));

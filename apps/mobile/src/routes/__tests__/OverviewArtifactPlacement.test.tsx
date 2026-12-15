@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedNavigator';
 import { StyleSheet, View } from 'react-native';
 import {
   fireEvent,
@@ -13,10 +14,6 @@ import {
 } from '../overview/OverviewArtifactWidget';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

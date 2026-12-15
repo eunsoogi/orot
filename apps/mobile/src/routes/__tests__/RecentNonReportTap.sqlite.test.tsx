@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import { RetainedRecentRecordTestScene } from '../testSupport/RetainedRecentRecordTestScene';
 import * as recentSourceReader from '../recentSourceReader';
 import { loadRecentSourceStorage } from '../recentSourceStorage';
@@ -30,13 +32,6 @@ import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocu
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
 import { recordingService } from '../../recording/recordingService';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));

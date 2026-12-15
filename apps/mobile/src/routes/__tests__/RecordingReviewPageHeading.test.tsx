@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import {
@@ -7,7 +8,6 @@ import {
 import { RecordingReviewRoute } from '../RecordingReviewRoute';
 
 // Only the title and its scroll owner are under test; panels render nothing.
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => {
   const { View } = require('react-native');
   return {

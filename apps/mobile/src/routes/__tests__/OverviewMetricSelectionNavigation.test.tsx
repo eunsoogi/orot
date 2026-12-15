@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -26,19 +27,14 @@ import { expectOverviewMetricChoices } from '../testSupport/expectOverviewMetric
 import { expectMetricEditorInsets } from '../testSupport/expectMetricEditorInsets';
 import { verifyMeasuredMetricDrop } from '../testSupport/overviewMetricDragTestSupport';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('react-native-chart-kit/v2', () => ({
   ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
   LineChart: () => null,
   BarChart: () => null,
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(async () => ({})),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').emptyMemoryDatabaseMock(),
+);
 jest.mock('../overview/metricLoader', () => ({
   loadOverviewMetrics: jest.fn(async () => ({
     metrics: {},

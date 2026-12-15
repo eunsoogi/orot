@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   cleanup,
@@ -39,17 +41,10 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   ...jest.requireActual('../../encounterReview/localEncounterProtection'),
   bindLocalProtectedDataGeneration: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test.each([
   'cold',
