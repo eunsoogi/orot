@@ -133,9 +133,8 @@ export function createDailyReportSourceResolver(input: {
       input.registry,
       signal,
     );
-    if (!presentation) return { status: 'unavailable' as const };
-    const availableRows = [];
-    for (const [index, row] of rows.entries()) {
+    const availableRows: { index: number; label: string }[] = [];
+    for (const [index, row] of (presentation ? rows : []).entries()) {
       if (signal.aborted) return { status: 'unavailable' as const };
       const original = await inspectDailySupplementRow(row, signal);
       if (original.status === 'available')
@@ -144,6 +143,7 @@ export function createDailyReportSourceResolver(input: {
     const finalStatus = lookupStatus(await lookup(), target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (finalStatus !== 'current') return { status: finalStatus };
+    if (!presentation) return { status: 'unavailable' as const };
     if (dataOwner?.() === false || (rows.length && !owner()))
       return { status: 'unavailable' as const };
     const labels = allSources.map((_source, index) => {

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { HealthObservation } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { bindPossibilityPhotoDisplay } from '../../aiFeatures/integration/ownedPossibilityPhotoDisplay';
@@ -26,7 +27,7 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
   let owned = true;
   const date = '2035-01-01T00:00:00.000Z';
   const text = '대화 사진 첨부일 2035-01-01';
-  const observation = {
+  const observation: HealthObservation = {
     id: 'synthetic-summary-measurement',
     effectiveAt: date,
     recordedAt: date,
@@ -36,7 +37,7 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
     observationKind: 'measurement',
     concept: 'heart_rate',
     value: { kind: 'quantity', amount: 72, unit: 'count/min' },
-  } as const;
+  };
   const revision = fingerprint(observation);
   const ref: EvidenceReference = {
     sourceKind: 'personal_record',
@@ -107,16 +108,25 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
     const active = bindPossibilityPhotoDisplay(
       {
         ...original.analysis,
-        savedSummary: { status: 'saved', id: original.id },
+        savedSummary: {
+          status: 'saved',
+          id: stored.id,
+          createdAt: stored.createdAt,
+          modelName: stored.modelName,
+        },
       },
       stored,
       store,
       current,
     );
-    const cold = (
-      await readSavedPossibilityDisplay(f.archive, original.id, current)
-    )?.analysis;
-    if (!cold) throw new Error('Missing cold standalone original');
+    const reopened = await readSavedPossibilityDisplay(
+      f.archive,
+      original.id,
+      current,
+    );
+    if (!reopened || !('analysis' in reopened))
+      throw new Error('Missing cold standalone original');
+    const cold = reopened.analysis;
 
     const button = 'disease-conversation-photo-open-0';
     const photo = 'ai-feature-source-conversation-photo';
@@ -149,9 +159,14 @@ test('opens the same JPEG from current and cold standalone possibilities, never 
     }
     const legacy = { ...original.analysis, possibilityPhotoSources: undefined };
     await store.append({ ...original, id: 'legacy', analysis: legacy });
-    const history = (
-      await readSavedPossibilityDisplay(f.archive, 'legacy', current)
-    )?.analysis;
+    const legacyDisplay = await readSavedPossibilityDisplay(
+      f.archive,
+      'legacy',
+      current,
+    );
+    if (!legacyDisplay || !('analysis' in legacyDisplay))
+      throw new Error('Missing legacy standalone original');
+    const history = legacyDisplay.analysis;
     const old = await render(
       <ConversationPhotosUsed
         lines={history?.conversationPhotos}

@@ -6,7 +6,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { createDailyReportSourceRouting } from '../dailyReportSources';
 import { createDailyReportFeature } from '../dailyReportFeature';
 import { DailyReportSourceLinks } from '../DailyReportSourceLinks';
-import { openAiFeatureLocalData } from '../localData';
+import { calendarCitationData } from '../../../storage/testSupport/savedCalendarCitations';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { isCurrentLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 
@@ -68,8 +68,9 @@ test('reopens the exact claimed Daily supplemental source from the real revision
     expect(save.status).toBe('saved');
     const authorize = jest.fn(async () => 'authorized' as const);
     const feature = createDailyReportFeature({ authorize }, {});
+    const data = calendarCitationData(f.archive);
     const routing = createDailyReportSourceRouting({
-      data: openAiFeatureLocalData,
+      data: async () => data,
       report: feature,
       registry: new LocalEvidenceReferenceRegistry(),
     });

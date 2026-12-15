@@ -24,7 +24,7 @@ type PhotoSource = Extract<
   { kind: 'conversation_photo' }
 >;
 
-async function reviewPhoto(source: PhotoSource, current: () => boolean) {
+async function reviewPhoto(source: PhotoSource, ownsRequest: () => boolean) {
   if (!Number.isFinite(Date.parse(source.occurredAt))) return;
   const match = /^([^#]+)#([1-3])$/u.exec(source.id);
   if (!match || source.revision !== 'sent-jpeg-v1') return;
@@ -32,7 +32,7 @@ async function reviewPhoto(source: PhotoSource, current: () => boolean) {
   const photoIndex = Number(position) - 1;
   const review = await openConversationPhotoReview(
     { ...instant(source.occurredAt), timeZone: 'UTC' },
-    current,
+    ownsRequest,
   );
   const target = review?.groups.find(
     group =>

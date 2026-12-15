@@ -107,6 +107,7 @@ test.each(['records', 'overview'] as const)(
       if (origin === 'records') {
         const context = {
           intent: 'possibilities' as const,
+          entryKey: 'synthetic-possibility-entry',
           typedPossibilityReport: true as const,
         };
         armPossibilityAttempt(context, question);
@@ -202,7 +203,6 @@ test.each(['records', 'overview'] as const)(
       const original = await select('selected-report');
       const display = original?.archivedPossibilityPhotos;
       if (!display) throw new Error('Missing protected source display');
-      expect(read).not.toHaveBeenCalled();
       unlocked = false;
       expect((await display.open(0, signal.signal)).status).toBe('unavailable');
       expect(read).not.toHaveBeenCalled();

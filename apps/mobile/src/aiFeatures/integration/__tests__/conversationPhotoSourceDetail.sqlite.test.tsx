@@ -1,3 +1,4 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { act, render, screen } from '@testing-library/react-native';
 import { readConversationEvidenceSource } from '../../../agent/visitQuestions/conversationSources';
 import {
@@ -41,11 +42,18 @@ test.each([true, false])(
   'only an unlocked owned source detail reads the selected stored photo (%s)',
   async unlocked => {
     const fixture = await openPhotoAnalysis();
+    let available = unlocked;
+    const losses = new Set<() => void>();
     jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
       isForeground: () => true,
-      readAvailability: async () => unlocked,
-      confirmAvailable: async () => unlocked,
-      subscribeToLoss: () => () => {},
+      readAvailability: async () => available,
+      confirmAvailable: async () => available,
+      subscribeToLoss(loss) {
+        losses.add(loss);
+        return () => {
+          losses.delete(loss);
+        };
+      },
     });
     try {
       await fixture.add('3', [firstJPEG, secondJPEG], 2);
@@ -81,6 +89,14 @@ test.each([true, false])(
         expect(fixture.read).toHaveBeenCalledWith(photoId('3'), 'owned');
 
         await act(async () => {
+          available = false;
+          for (const loss of [...losses]) loss();
+        });
+        expect(screen.getByTestId(imageId)).toBeVisible();
+        expect(fixture.read).toHaveBeenCalledTimes(1);
+        expect(losses.size).toBe(0);
+
+        await act(async () => {
           await fixture.archive.execute(
             'UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = ?',
             ['owned'],
@@ -105,3 +121,91 @@ test.each([true, false])(
     }
   },
 );
+
+test('a lock between the inner JPEG read and final report proof blocks first paint', async () => {
+  const fixture = await openPhotoAnalysis();
+  const losses = new Set<() => void>();
+  let unlocked = true;
+  const lock = () => {
+    unlocked = false;
+    for (const loss of [...losses]) loss();
+  };
+  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+    isForeground: () => true,
+    readAvailability: async () => unlocked,
+    confirmAvailable: async () => unlocked,
+    subscribeToLoss(loss) {
+      losses.add(loss);
+      return () => {
+        losses.delete(loss);
+      };
+    },
+  });
+  let finishProof!: () => void;
+  const proof = new Promise<void>(resolve => {
+    finishProof = resolve;
+  });
+  try {
+    await fixture.add('3', [firstJPEG, secondJPEG], 2);
+    let innerRead!: () => void;
+    const innerSettled = new Promise<void>(resolve => {
+      innerRead = resolve;
+    });
+    const readSource = async (
+      _reference: EvidenceReference,
+      signal: AbortSignal,
+    ) => {
+      const result = await readConversationEvidenceSource(source, signal);
+      if (
+        result.status !== 'available' ||
+        result.document.sourceKind !== 'conversation_evidence' ||
+        !result.document.photo
+      )
+        return result;
+      const photo = result.document.photo;
+      return {
+        ...result,
+        document: {
+          ...result.document,
+          photo: {
+            ...photo,
+            async read(active: AbortSignal) {
+              const bytes = await photo.read(active);
+              expect(bytes).toBe(secondJPEG);
+              innerRead();
+              await proof;
+              return bytes;
+            },
+          },
+        },
+      };
+    };
+    const view = await render(
+      <EvidenceSourceDetailScreen
+        sheet
+        reference={reference}
+        readSource={readSource}
+        onBack={jest.fn()}
+      />,
+    );
+    try {
+      await innerSettled;
+      expect(fixture.read).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId(imageId)).toBeNull();
+      await act(async () => {
+        lock();
+        finishProof();
+      });
+      expect(screen.queryByTestId(imageId)).toBeNull();
+      expect(screen.getByText(source.observation)).toBeVisible();
+      unlocked = true;
+      expect(fixture.read).toHaveBeenCalledTimes(1);
+      expect(losses.size).toBe(0);
+    } finally {
+      finishProof();
+      await view.unmount();
+    }
+  } finally {
+    fixture.close();
+  }
+});

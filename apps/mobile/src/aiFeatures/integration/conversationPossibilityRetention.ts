@@ -6,6 +6,7 @@ import {
 } from '../../conversationTools/conversationArtifactSources';
 import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
 import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
+import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 
 /** Require the fresh structured validator's private seal. Keep every admitted
@@ -17,7 +18,12 @@ export function conversationPossibilityRetention(
   citations: readonly EvidenceReference[],
   requested: boolean,
   photoSources?: PossibilityPhotoSources,
-) {
+): Pick<
+  ConversationRetentionCandidate,
+  | 'possibilityOriginal'
+  | 'possibilityOverviewOriginal'
+  | 'possibilityPhotoSources'
+> {
   if (
     !requested ||
     outcome.completion ||

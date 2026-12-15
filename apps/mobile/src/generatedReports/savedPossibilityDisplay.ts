@@ -42,7 +42,7 @@ export async function readSavedPossibilityDisplay(
   };
   if (!status.sourceChanged && analysis.possibilityPhotoSources) {
     const { isCurrentLocalAgentMemoryDatabase } =
-      await import('../storage/secureDatabase');
+      require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
     if (current?.() === false) return null;
     bindPossibilityPhotoDisplay(
       analysis,
