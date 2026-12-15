@@ -8,7 +8,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { AppState } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -41,17 +42,16 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
   async fault => {
     const dir = mkdtempSync(join(tmpdir(), 'orot-overview-report-'));
     const savedPhase = AppState.currentState;
-    const savedNative = NativeModules.ConversationExecutionModule;
     AppState.currentState = 'active';
     const day = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     const listeners = new Set<(event: ConversationExecutionEvent) => void>();
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
+    const restore = installNativeModule('ConversationExecutionModule', {
       addListener: jest.fn(),
       removeListeners: jest.fn(),
       protectedDataAvailable: async () => Boolean(generation),
       encounterProtectedDataGeneration: async () => generation,
-    };
+    });
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
       currentPhase: () => 'active',
@@ -243,7 +243,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       f.close();
       day.mockRestore();
       AppState.currentState = savedPhase;
-      NativeModules.ConversationExecutionModule = savedNative;
+      restore();
       rmSync(dir, { recursive: true, force: true });
     }
   },

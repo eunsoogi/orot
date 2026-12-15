@@ -1,7 +1,8 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createManualHistoryRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
 import type { AiFeatureLocalData } from '../localData';
@@ -15,8 +16,8 @@ async function fixture({
   persisted = question,
   version = 4,
 }: { allow?: boolean; persisted?: string; version?: number } = {}) {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   await f.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );

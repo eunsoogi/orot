@@ -1,3 +1,4 @@
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
@@ -19,10 +20,7 @@ export function overviewHeartRateComparisonFixture() {
   const restoreExecution = installNativeModule('ConversationExecutionModule', {
     encounterProtectedDataGeneration: async () => generation,
   });
-  const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  });
+  const restoreFingerprint = installConsentFingerprint();
   const { database: raw, close } = openSqliteTestDatabase(':memory:');
   const database = guardedNativeDatabase(raw);
   const records = createRecordRepository(database);

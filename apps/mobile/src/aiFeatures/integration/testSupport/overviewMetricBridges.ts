@@ -1,3 +1,4 @@
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
 import type { SqlDatabase } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
@@ -11,10 +12,7 @@ export function installOverviewMetricBridges(generation: () => string) {
     encounterProtectedDataGeneration: async () => generation(),
   });
   try {
-    const restoreFingerprint = installNativeModule('OrotConsentFingerprint', {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    });
+    const restoreFingerprint = installConsentFingerprint();
     return () => {
       restoreFingerprint();
       restoreExecution();
