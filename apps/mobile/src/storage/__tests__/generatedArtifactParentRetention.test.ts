@@ -5,7 +5,7 @@ import {
 } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference as historyReference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference as historyReference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import {
   localEvidenceFingerprint,
@@ -15,7 +15,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 const reference = {
   sourceKind: 'generated_artifact' as const,

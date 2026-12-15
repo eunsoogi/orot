@@ -8,7 +8,7 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { readAvailableHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 /** Synthetic diagnostic only: report SQL work without timing assertions or real records. */
 test('profile membership empty gates, marker cardinality and absent topic tables', async () => {

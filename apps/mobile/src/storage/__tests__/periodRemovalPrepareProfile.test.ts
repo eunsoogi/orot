@@ -2,7 +2,7 @@ import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatab
 import { type SqlDatabase, type SqlValue } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 

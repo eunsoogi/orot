@@ -8,7 +8,7 @@ import { readHealthSleepContext } from '../../healthEvidence/healthContext/sleep
 import { readHealthMedicationContext } from '../../healthEvidence/healthContext/medicationQuery';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 /** Synthetic query plans/counts/timing only. No device or actual health data. */
 test('audit retained ID lookup, period membership, and calendar readers at scale', async () => {

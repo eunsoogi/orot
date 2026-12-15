@@ -8,7 +8,7 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { setupConversationArtifactSchema } from '../conversationArtifactSchema';

@@ -11,7 +11,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 const reference = {
   sourceKind: 'generated_artifact' as const,

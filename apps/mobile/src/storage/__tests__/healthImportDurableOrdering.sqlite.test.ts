@@ -11,7 +11,7 @@ import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
 
