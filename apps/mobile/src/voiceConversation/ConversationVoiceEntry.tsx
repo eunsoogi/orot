@@ -71,5 +71,11 @@ export function ConversationVoiceEntry(
         onRecover={() => {}}
       />
     );
-  return <LiveConversationVoiceEntry key={props.sessionId} {...props} />;
+  return (
+    <LiveConversationVoiceEntry
+      key={props.sessionId}
+      {...props}
+      transport={capability.transport}
+    />
+  );
 }

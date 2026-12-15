@@ -29,16 +29,18 @@ import {
   runDefaultPublicSearch,
 } from './defaultPublicSearch';
 import { diseasePublicContextTaskForBudget } from './diseaseTaskWithPublicContext';
+import {
+  DISEASE_REQUEST,
+  diseaseRunnerWithConversation,
+} from './diseaseConversationEvidence';
 import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
-import { createDailyReportSourceResolver } from './dailyReportSources';
+import { createDailyReportSourceRouting } from './dailyReportSources';
 import { createHealthPatternFeatures } from './healthPatternFeatures';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
-const DISEASE_REQUEST =
-  '현재 앱 기록에서 검토할 수 있는 질환 가능성을 찾아 주세요. 확진하지 말고, 지지·반대 근거와 불확실성 및 더 필요한 자료를 모두 밝혀 주세요.';
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
 export function createAiFeatureServices(
   consent: Agent.MultiAgentWorkflowOptions['consent'],
@@ -161,7 +163,7 @@ export function createAiFeatureServices(
       registry.resolve(reference);
     const budget = workflow.execution.budget;
     const task = summary
-      ? publicSummaryTaskForProvider(selected.provider.id, registry, {
+      ? publicSummaryTaskForProvider(selected.option, registry, {
           budget,
           providerWindowTokens:
             selected.provider.capabilities.contextWindowTokens,
@@ -169,13 +171,11 @@ export function createAiFeatureServices(
           authorizedPublicContext: publicSearch.status === 'success',
         })
       : diseasePublicContextTaskForBudget(budget);
-    const outcome = await diseaseRunner(
-      workflow,
-      undefined,
-      invocation,
-      resolver,
-      task,
-    );
+    // A new possibility run reads the period's Conversation photos as context.
+    const run = summary
+      ? diseaseRunner
+      : diseaseRunnerWithConversation(diseaseRunner, selected, operationSignal);
+    const outcome = await run(workflow, undefined, invocation, resolver, task);
     return summaryPersistence.save(
       annotatePublicSearchLimit(outcome, publicSearch),
       selected,
@@ -184,7 +184,7 @@ export function createAiFeatureServices(
     );
   }
   const dailyReport = createDailyReportFeature(consent, dependencies);
-  const dailyReportSources = createDailyReportSourceResolver({
+  const { dailyReportSources, readSource } = createDailyReportSourceRouting({
     data: privateLocalData,
     registry,
     report: dailyReport,
@@ -195,6 +195,7 @@ export function createAiFeatureServices(
     externalEvidence: literatureService,
     loadLocalData: privateLocalData,
     selectedAi: () => selectedAi('conversation-text'),
+    selectedAiForImages: selectedAi,
     registry,
     ragRunner: dependencies.ragRunner ?? defaultRagRunner,
     createOperationRunId: dependencies.createOperationRunId,
@@ -243,6 +244,6 @@ export function createAiFeatureServices(
     summarizeSymptoms: (signal, observer) => analyze(true, signal, observer),
     resolveSource: reference => registry.resolve(reference),
     ...createBoundToolSourceRoutes(registry),
-    readSource: (reference, signal) => registry.readSource(reference, signal),
+    readSource,
   };
 }

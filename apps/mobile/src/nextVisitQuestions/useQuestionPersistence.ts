@@ -22,6 +22,8 @@ interface QuestionPersistenceInputs<
   readonly contextKeys: MutableRefObject<CommittedContextKeys>;
   readonly draftQuestions: readonly NextVisitQuestion<TReference>[];
   readonly caveats: readonly EvidenceCaveat[];
+  /** App-written photo and meal lines shown with this review. */
+  readonly localNotices: readonly string[];
   readonly savedBaseline: MutableRefObject<
     readonly { readonly id: string; readonly revision: string }[] | null
   >;
@@ -45,6 +47,7 @@ export function useQuestionPersistence<
     contextKeys,
     draftQuestions,
     caveats,
+    localNotices,
     savedBaseline,
     onSaveReviewedQuestions,
     setPhase,
@@ -110,6 +113,7 @@ export function useQuestionPersistence<
         ? await onSaveReviewedQuestions(...args, {
             questionIds,
             caveats: [...caveats],
+            ...(localNotices.length ? { localNotices: [...localNotices] } : {}),
           })
         : await onSaveReviewedQuestions(...args);
       if (!isCurrentSave()) return;
@@ -118,6 +122,7 @@ export function useQuestionPersistence<
         appointmentId: appointment.appointment.id,
         questions: copyQuestions(result.questions),
         caveats: [...result.caveats],
+        localNotices: [...(result.localNotices ?? localNotices)],
       });
       setDraftQuestions([]);
       setPhase('saved');
@@ -135,6 +140,7 @@ export function useQuestionPersistence<
     appointment,
     appointmentKey,
     caveats,
+    localNotices,
     savedBaseline,
     contextKeys,
     confirmRemoval,

@@ -48,6 +48,7 @@ test.each([
   'empty success',
   'saved failure',
   'empty failure',
+  'empty no usable topic',
   'saved source changed',
 ] as const)(
   'stock typed Overview Visit with real protected rows: %s',
@@ -141,7 +142,6 @@ test.each([
         ) ?? null
       );
     }
-
     try {
       if (hasSaved) await f.save();
       const before = await f.records.list('visit_question');
@@ -171,6 +171,12 @@ test.each([
             ...f.observation,
             value: { kind: 'quantity', amount: 160, unit: 'count/min' },
           });
+        expect(input.request).toContain('Prepare questions directly');
+        if (mode === 'empty no usable topic')
+          return {
+            status: 'needs_clarification',
+            message: 'Synthetic no usable topic',
+          };
         return mode.endsWith('failure')
           ? { status: 'unavailable', message: 'Synthetic failure' }
           : {
@@ -210,18 +216,18 @@ test.each([
       await waitFor(() => expect(action).toBeEnabled());
       await fireEvent.press(action);
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
-      if (mode.endsWith('failure') || mode === 'saved source changed') {
+      if (
+        mode.endsWith('failure') ||
+        mode === 'saved source changed' ||
+        mode === 'empty no usable topic'
+      ) {
         await visitCard.failedGeneration(hasSaved);
         expect(screen.queryByDisplayValue(generatedText)).toBeNull();
+        if (mode === 'empty no usable topic')
+          expect(await storage.listCompletionIdentities()).toEqual([]);
       } else {
         await waitFor(async () =>
-          expect(
-            (
-              await db.execute(
-                'SELECT message_id FROM conversation_completions',
-              )
-            ).rows,
-          ).toHaveLength(1),
+          expect(await storage.listCompletionIdentities()).toHaveLength(1),
         );
         await visitCard.generated(generatedText, generatedRationale);
         expect(

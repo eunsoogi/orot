@@ -1,3 +1,4 @@
+import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
@@ -160,10 +161,16 @@ test.each([
         externalEvidence: { search: async () => ({ status: 'empty' }) },
         externalQueryConsent: { authorize: async () => 'authorized' },
       });
+      const route = observeConversationGraph();
       const outcome =
         mode === 'summary'
           ? await services.summarizeSymptoms!()
           : await services.generateDiseaseHypotheses();
+      route.expectRoute(
+        ['prepareResponder', 'invokeResponder'],
+        'orot-native',
+        3,
+      );
       if (mode === 'disease-apple-assets-lost') {
         expect(outcome).toMatchObject({
           status: 'workflow',
@@ -236,6 +243,7 @@ test.each([
       );
       expect(await storage.read(saved!.id)).toBeNull();
     } finally {
+      jest.restoreAllMocks();
       connection.close();
     }
   },

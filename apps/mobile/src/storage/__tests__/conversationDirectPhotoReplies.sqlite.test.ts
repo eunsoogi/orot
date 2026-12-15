@@ -96,6 +96,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
         reply_text: text,
         authored_caption: authoredCaption,
         submitted_at: null,
+        photo_count: null,
       },
     ]);
     expect(await store.hideSession('owned', 0)).toBe(1);

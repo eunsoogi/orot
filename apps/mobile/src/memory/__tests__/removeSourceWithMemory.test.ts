@@ -173,11 +173,12 @@ test('notifies mounted derived views after a source deletion commits', async () 
     expect(notified).toHaveBeenCalledWith('local', undefined);
     expect(scoped).toEqual([expect.any(Set)]);
     expect(scoped[0]).toContain(sourceId);
-    // A delete that commits nothing names no records.
+    // A delete that commits nothing sends no source-deletion event.
     const { memory: failing, repository } = setup({ value: 0 });
     jest.mocked(repository.sourceRecords.delete).mockResolvedValueOnce(false);
     await removeLocalSourceWithMemory(sourceId, failing);
-    expect(scoped[1]).toEqual(new Set());
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(scoped).toHaveLength(1);
   } finally {
     unsubscribe();
   }

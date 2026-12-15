@@ -101,9 +101,9 @@ test.each([false, true])(
       expect(result.current.selected).toBeNull();
       if (!resumed) await act(async () => transition('active'));
       expect(owner.paused()).toBe(false);
-      expect(result.current.open).toBe(false);
+      expect(result.current.open).toBe(true);
+      expect(result.current.page.rows).toEqual([selected]);
       expect(result.current.selected).toBeNull();
-      await act(async () => result.current.openPicker());
       await act(async () => result.current.pick(selected));
       expect(result.current.selected).toBe(selected);
       expect(send).not.toHaveBeenCalled();

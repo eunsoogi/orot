@@ -3,7 +3,7 @@ import {
   forwardPossibilityCreation,
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { providerProcessingLocation } from '@orot/model-runtime';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import { isUnavailableReadCoverage } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
@@ -218,7 +218,9 @@ export async function conversationWorkflowOutcome(
     (options.explicitPossibilityChoice ||
       (options.authoredCurrentRequest && options.typedPossibilityReport)) &&
     !signal?.aborted &&
-    options.workflow.provider.id === APPLE_PROVIDER_ID &&
+    !options.workflow.execution.remoteProcessing &&
+    providerProcessingLocation(options.workflow.provider.capabilities) ===
+      'on-device' &&
     'providerErrorCode' in result &&
     result.providerErrorCode === 'context_limit'
   )

@@ -38,6 +38,7 @@ export async function readSelected(
       current,
     );
   }
+  if (row.kind === 'health_pattern') return null;
   if (row.kind === 'health_summary')
     return row.origin === 'summary'
       ? readSavedHealthSummaryDetail(

@@ -14,6 +14,8 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     WorkoutPeriodQuantityRoutingTests: [
       'testRouteSeparatesSingletonsFromRealSeries',
       'testMixedExactAssociatedInputsKeepTheSampleWeightedPeriod',
+      'testOverlappingAssociationsKeepTheSampleWeightedPartialPeriodAfterChanges',
+      'testConflictingLinksCannotAuthorizeTheSameHeartRateParent',
       'testRecordsRollingMonthUsesObservedLocalDatesAcrossDST',
       'testWrongOrIncompleteMembershipAndCancellationNeverBecomeAnAverage',
       'testVisibleWorkoutCohortCannotOmitNativeWorkoutsOrAdmitDuplicatedRows',

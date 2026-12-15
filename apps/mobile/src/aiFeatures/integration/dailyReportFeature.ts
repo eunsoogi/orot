@@ -75,6 +75,24 @@ export function createDailyReportFeature(
             ? { ...result, presentationOwner: owner.current }
             : result;
         }
+        if (mode === 'saved-source') {
+          let current: (() => boolean) | undefined;
+          const database = await openDailyReportDatabase(owner => {
+            current = owner;
+          });
+          const result = await createDailyReportStorage(database).lookup(
+            identity,
+            signal,
+            mode,
+          );
+          if (current?.() === false || signal?.aborted)
+            return { status: 'error' as const };
+          // Only the bound stock opener can add supplemental display authority.
+          // Existing ordinary citation adapters need not mint that capability.
+          return result.status === 'saved' && current
+            ? { ...result, presentationOwner: current }
+            : result;
+        }
         return await createDailyReportStorage(
           await openDailyReportDatabase(),
         ).lookup(identity, signal, mode);

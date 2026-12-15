@@ -1,3 +1,4 @@
+import { remoteSummaryOption } from '../../providers/testSupport/summaryOptions';
 import { symptomSummaryTask } from '../symptomSummaryTask';
 import {
   evidence,
@@ -167,7 +168,7 @@ test('retains supported facts from a grouped source when another section from th
   const content =
     'health_overview: {"topic":"measurements","records":[{"kind":"health_observation","concept":"step_count","value":{"kind":"quantity","amount":1234,"unit":"count"}},{"kind":"health_observation","concept":"heart_rate","value":{"kind":"quantity","amount":76,"unit":"count/min"}}]}';
   const result = symptomSummaryTaskForProvider(
-    'synthetic-cloud',
+    remoteSummaryOption,
   ).validateResult(
     {
       recordSelections: [

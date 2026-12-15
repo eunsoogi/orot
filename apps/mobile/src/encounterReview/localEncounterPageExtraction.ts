@@ -1,4 +1,3 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import { encounterPageModel } from './encounterPageModel';
@@ -6,7 +5,8 @@ import { createEncounterStartAdmission } from './startAdmission';
 import { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 import type { openLocalTranscriptPages } from './localTranscriptPages';
 import type { openAppleTranscriptRevisionLease } from './appleTranscriptRevisionLease';
-import { bindAppleEncounterPage } from '../providers/apple/encounterPageBinding';
+import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
+import { localEncounterPageHandoff } from '../providers/encounterPages/encounterPageRoutes';
 
 type LocalPages = Awaited<ReturnType<typeof openLocalTranscriptPages>>;
 type ApplePage = Awaited<ReturnType<LocalPages['next']>>;
@@ -35,12 +35,14 @@ export async function prepareLocalEncounterExtraction(input: {
       : ('unavailable' as const),
   });
   const witness = selected.onDeviceSelectionWitness;
+  const handoff = localEncounterPageHandoff(selected.provider.id);
   if (
     !witness ||
     selected.remoteProcessing ||
     selected.option.privacyBoundary !== 'on-device' ||
-    selected.selection.providerId !== APPLE_PROVIDER_ID ||
-    selected.provider.id !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(selected.provider.id) ||
+    selected.selection.providerId !== selected.provider.id ||
+    !handoff ||
     selected.selection.modelId !== selected.modelId ||
     !revisionLease.matches(input.executionId, read.sourceId)
   )
@@ -96,7 +98,7 @@ export async function prepareLocalEncounterExtraction(input: {
         bindPage(request, index) {
           const receipt = revisionLease.receiptForModel();
           if (!receipt) return false;
-          bindAppleEncounterPage(request, receipt, index);
+          handoff(request, receipt, index);
           return true;
         },
       }),

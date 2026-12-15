@@ -21,7 +21,8 @@ import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
-import { textConversationToolProtection } from '../../ragConversation/conversationToolProtection';
+import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
+import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
@@ -125,12 +126,7 @@ export function createRagConversationService(
           observer,
           selected,
           selectedAi,
-          {
-            registry,
-            tracker: researchInputs,
-            external,
-            signal,
-          },
+          { registry, tracker: researchInputs, external, signal },
           () => ({
             history,
             entryContext,
@@ -149,8 +145,7 @@ export function createRagConversationService(
           observer,
           researchInputs,
           externalTools: external.tools,
-          selected,
-          ...textConversationToolProtection,
+          captureOverviewDailyReportProtection,
           overviewDailyReport: deps.overviewDailyReport,
           ...searchPlan.toolPolicy,
         });
@@ -188,7 +183,13 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
       });
-      const main = run.observeConversationMain(deps.ragRunner);
+      const main = routedPhotos(
+        run.observeConversationMain(deps.ragRunner),
+        selected,
+        signal,
+        undefined,
+        deps.selectedAiForImages,
+      );
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,

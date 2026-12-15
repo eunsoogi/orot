@@ -199,6 +199,7 @@ test('a verified report source pill opens the normal detail callback and shares 
     'synthetic',
     5,
     expect.any(AbortSignal),
+    'saved-source',
   );
   expect(open).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(guarded);

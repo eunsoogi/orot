@@ -82,7 +82,7 @@ export const backupRestoreKo = {
   'restore.failed.databasePresent':
     '이 iPhone에 이미 기록이 있어 복원하지 않았어요. 기존 기록은 그대로예요.',
   'restore.failed.stoppedPartway':
-    '복원이 도중에 멈췄어요. 백업 파일 일부는 이미 옮겨졌고, 같은 이름의 원래 파일은 덮어쓰지 않고 따로 보관했어요. 기록은 아직 복원되지 않았어요. 다시 시도하면 이어서 복원해요.',
+    '복원이 도중에 멈췄어요. 백업 파일 일부가 이 iPhone에 남아 있을 수 있어요. 이름이 겹쳐 따로 옮긴 기존 파일이 있다면 오롯 저장 공간에 남아 있을 수 있어요. 백업의 기록은 아직 복원되지 않았어요. ‘가장 최근 백업으로 복원’을 눌러 다시 복원해 주세요.',
   'restore.failed.noBackup': '이 iCloud 계정에 복원할 오롯 백업이 없어요.',
   'restore.failed.retry': '다시 시도',
   'restore.failed.startFresh': '새로 시작',

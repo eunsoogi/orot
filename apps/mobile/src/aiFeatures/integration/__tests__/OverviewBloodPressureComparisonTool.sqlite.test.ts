@@ -1,3 +1,4 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { captureConversationSources } from '../captureConversationSources';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewProjection } from '../../../routes/overview/selectedOverviewSnapshot';
@@ -185,8 +186,9 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
       'private-s2',
       'private-s3',
     ]);
+    const receipt = comparisonReceipt(source.reference.locator);
     const restored = await data.restoreOverviewStepChangeSource?.(
-      source.reference.locator,
+      receipt,
       signal,
     );
     expect(restored?.retained).toEqual(source.reference.locator);
@@ -196,10 +198,7 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
       component('private-lonely', 'systolic', day(19), 171),
     );
     expect(
-      await data.restoreOverviewStepChangeSource?.(
-        source.reference.locator,
-        signal,
-      ),
+      await data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).toBeUndefined();
     await saveOverviewMetricSelection(records, ['sleep', 'heartRate']);
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);

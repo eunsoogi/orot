@@ -192,9 +192,12 @@ test.each(
     expect(transport.proposals).toEqual(typed ? [typed] : []);
     expect(generate).toHaveBeenCalledTimes(1);
     // The typed topic reaches the same executor as the widget's own request.
-    expect(generate.mock.calls[0]![0].request).toBe(
-      typed ?? conversationIntentRequests['visit-questions'],
-    );
+    const request = generate.mock.calls[0]![0].request;
+    if (typed) expect(request).toBe(typed);
+    else {
+      expect(request).toContain(conversationIntentRequests['visit-questions']);
+      expect(request).toContain('Prepare questions directly');
+    }
     expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
 
     const select = screen.getByTestId('inline-visit-select-0');

@@ -24,7 +24,7 @@ test.each([
   'remove off tab',
   'reset off tab',
 ] as const)(
-  'resumes only a settled same-owner photo after positive protection: %s',
+  'keeps a settled same-owner preview without authorizing a new send: %s',
   async mode => {
     jest.clearAllMocks();
     let owner = true;
@@ -135,7 +135,7 @@ test.each([
         if (mode === 'reset off tab') await act(() => f.store.invalidateAll());
         owner = true;
         await view.rerender(f.view);
-        if (mode === 'tab round trip') {
+        if (mode === 'tab round trip' || mode === 'lock off tab') {
           expect(preview()?.props.source).toEqual(image);
           expect(ports.pick).toHaveBeenCalledTimes(1);
         } else expect(preview()).toBeNull();
@@ -169,8 +169,17 @@ test.each([
         });
       }
       if (mode === 'pending send') await act(() => f.release());
+      if (mode === 'unknown') {
+        expect(f.store.directPhotoDrafts.paused()).toBe(true);
+        await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+        expect(ports.authorization).not.toHaveBeenCalled();
+      }
       expect(Boolean(screen.queryByTestId('conversation-photo-preview'))).toBe(
         mode === 'ordinary' ||
+          mode === 'lock' ||
+          mode === 'lock off tab' ||
+          mode === 'late lock' ||
+          mode === 'unknown' ||
           mode === 'tab round trip' ||
           mode === 'retained records tab',
       );

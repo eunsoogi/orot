@@ -1,3 +1,6 @@
+import { captureCatalogDeletionFixture } from '../testSupport/captureCatalogDeletionFixture';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -23,6 +26,8 @@ test('the generated list confirms and deletes the exact persistent item for ever
   const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
   const path = join(directory, 'records.sqlite');
   const f = await setup(path);
+  const database = guardedNativeDatabase(f.db);
+  const receipts = captureCatalogDeletionFixture();
   const originalState = AppState.currentState;
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -38,6 +43,11 @@ test('the generated list confirms and deletes the exact persistent item for ever
   const time = '2035-01-01T00:00:00Z';
   let unmount: (() => Promise<void>) | undefined;
   try {
+    await f.save('pattern', {
+      healthPattern: savedHealthPattern,
+      sources: [f.personal],
+      citations: [f.personal.reference],
+    });
     await f.save('conversation-answer', { entryIntent: 'possibilities' });
     await createSymptomSummaryStorage(f.db).prepareRetentionGuards();
     for (const [id, presentation] of [
@@ -78,9 +88,9 @@ test('the generated list confirms and deletes the exact persistent item for ever
     }
 
     const reader = createGeneratedReportReader(
-      f.db,
+      database,
       undefined,
-      db => db === f.db,
+      db => db === database,
     );
     const ui = await render(
       <GeneratedReportBrowser
@@ -96,6 +106,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
       'visit:visit',
       'summary:standalone-possibility',
       'conversation:conversation-answer',
+      'conversation:pattern',
     ]) {
       const swipe = await ui.findByTestId(`generated-report-swipe-${key}`);
       const saved = await listGeneratedReports(f.db);
@@ -124,6 +135,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
       expect(
         (await listGeneratedReports(f.db)).map(row => row.key),
       ).not.toContain(key);
+      receipts.expectCatalog(database, key);
     }
     expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
@@ -142,6 +154,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
     ).toEqual([]);
   } finally {
     await unmount?.();
+    receipts.stop();
     alert.mockRestore();
     AppState.currentState = originalState;
     f.close();

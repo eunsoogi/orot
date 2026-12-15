@@ -110,7 +110,7 @@ async function hydrate(
     // Conversation rebinds aliases; it never reviews the saved prose as a summary.
     'omit',
     input.observationHydration?.current() ? initial : undefined,
-    input.signal,
+    { signal: input.signal, scope: 'overview' },
   );
   if (restored.sourceChanged || input.signal.aborted) return null;
   const photoSources = saved.sources.filter(isConversationPhotoSource);
@@ -137,7 +137,7 @@ async function hydrate(
       restored.mapping.set(stableJson(source.reference), referenceOnly(item));
     }
   }
-  let inheritedSourceUnknown = false;
+  let inheritedSourceUnknown = restored.archivedWorkout;
   for (const source of saved.sources) {
     if (
       !isGeneratedSummarySource(source) &&

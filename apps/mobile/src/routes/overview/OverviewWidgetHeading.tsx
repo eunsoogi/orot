@@ -9,12 +9,15 @@ import { overviewMetricStyles as styles } from './overviewMetricStyles';
 export function OverviewWidgetHeading({
   title,
   symbol,
+  accessible,
   heading,
   testID,
   badge,
 }: {
   readonly title: string;
   readonly symbol?: string;
+  /** A parent that announces the whole card can opt out of a second title stop. */
+  readonly accessible?: boolean;
   readonly heading?: boolean;
   readonly testID?: string;
   readonly badge?: string;
@@ -31,6 +34,7 @@ export function OverviewWidgetHeading({
       ) : null}
       <TitleBadgeLine badge={badge}>
         <AppText
+          accessible={accessible}
           accessibilityRole={heading ? 'header' : undefined}
           style={styles.widgetTitle}
         >

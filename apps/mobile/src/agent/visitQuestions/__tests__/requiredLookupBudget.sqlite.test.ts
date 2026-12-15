@@ -1,4 +1,3 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
   providerSuccess,
   type LanguageModelProvider,
@@ -24,12 +23,13 @@ test.each(['read', 'missing-tool'] as const)(
       );
       const provider: LanguageModelProvider = {
         kind: 'language-model',
-        id: APPLE_PROVIDER_ID,
+        id: 'synthetic-guided-visit',
         displayName: 'Synthetic selected model',
         capabilities: {
           inputTypes: ['text'],
           structuredOutput: true,
           toolCalling: true,
+          nativeVisitToolGuidance: true,
           streaming: false,
           requestControls: ['maxOutputTokens'],
         },

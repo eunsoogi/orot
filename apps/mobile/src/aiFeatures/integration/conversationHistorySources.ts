@@ -1,4 +1,4 @@
-import { hasTypedHeartRateSource } from './typedHeartRateReusePolicy';
+import { hasHeartRateAnswerSource } from './heartRateAnswerReuse';
 import { validateCaptureHistory } from './evidenceCaptureBatch';
 import { readSelectedConversationHistory } from './readSelectedConversationHistory';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
@@ -111,7 +111,7 @@ export async function conversationHistorySources(input: {
         candidate =>
           candidate.id === item.id && candidate.question === item.question,
       );
-      if (turn && hasTypedHeartRateSource(turn.sources, input.registry)) {
+      if (turn && hasHeartRateAnswerSource(turn.sources, input.registry)) {
         privateTypedOmissions++;
         return [];
       }

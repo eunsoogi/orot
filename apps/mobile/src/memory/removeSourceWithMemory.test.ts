@@ -106,7 +106,15 @@ describe('removeLocalSourceWithMemory', () => {
       'source-delete',
       'rag-delete',
     ]);
-    expect(deleteSource).toHaveBeenCalledWith(sourceId, expect.any(Function));
+    expect(deleteSource).toHaveBeenCalledWith(
+      sourceId,
+      expect.any(Function),
+      undefined,
+      expect.objectContaining({
+        before: expect.any(Function),
+        after: expect.any(Function),
+      }),
+    );
     expect(deleteChunks).toHaveBeenCalledWith([], [sourceId], transaction);
   });
 
@@ -134,10 +142,17 @@ describe('removeLocalSourceWithMemory', () => {
       expect.any(Function),
       ['synthetic-source', 'transcript:0:r1', 'evidence-span'],
       undefined,
+      undefined,
+      expect.any(Function),
     );
     expect(deleteSource).toHaveBeenCalledWith(
       'synthetic-source',
       expect.any(Function),
+      undefined,
+      expect.objectContaining({
+        before: expect.any(Function),
+        after: expect.any(Function),
+      }),
     );
     expect(deleteChunks).toHaveBeenCalledWith(
       [],

@@ -1,3 +1,5 @@
+import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
+import { presentSavedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createGeneratedReportReader } from '../readers';
@@ -6,12 +8,21 @@ import { readOverviewPossibilitySelection } from '../../routes/overview/readOver
 
 export const savedAnswer = 'Synthetic selected answer';
 const question = 'Synthetic original question';
-export async function ownedPossibilityFixture() {
+export const ownedPossibilityFixture = () =>
+  ownedConversationMaterialFixture(false);
+
+export async function ownedConversationMaterialFixture(pattern: boolean) {
   const f = await setup();
   await f.save('target', {
     question,
     answer: savedAnswer,
-    entryIntent: 'possibilities',
+    ...(pattern
+      ? {
+          healthPattern: savedHealthPattern,
+          sources: [f.personal],
+          citations: [f.personal.reference],
+        }
+      : { entryIntent: 'possibilities' as const }),
   });
   await f.save('peer', { question: 'Synthetic peer' });
   const peer = await f.display(['peer']);
@@ -40,6 +51,9 @@ export async function ownedPossibilityFixture() {
   return {
     ...f,
     protectedDatabase,
+    expectedText: pattern
+      ? presentSavedHealthPattern(savedHealthPattern)!.statement
+      : savedAnswer,
     reader,
     row,
     unexpectedSourceRead,

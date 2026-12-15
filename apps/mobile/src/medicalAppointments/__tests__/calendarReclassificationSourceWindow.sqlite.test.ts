@@ -16,7 +16,7 @@ import {
 } from '@orot/storage';
 import type { CalendarClassificationCache } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createCalendarDecisionsOption } from '../../calendarModelSettings/decisionsProvider';
+import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import type { CalendarEvent } from '../../calendar/types';
 import { input } from '../testSupport/classificationWorkflowTestFixtures';
 import { classificationFailureMessage } from '../classificationFailure';

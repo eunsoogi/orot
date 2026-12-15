@@ -91,7 +91,22 @@ test('a photo citation is tied to its protected request and disappears on source
     ).toBeNull();
     await storage.append(value);
     expect(await storage.read('request')).not.toBeNull();
+    const presence = () =>
+      storage.conversationPhotoPresence({
+        fromInclusive: value.createdAt,
+        toExclusive: '2026-11-14T00:00:00.000Z',
+        timeZone: 'Asia/Seoul',
+      });
+    await expect(presence()).resolves.toEqual({
+      count: 1,
+      unit: 'photos',
+      attachmentDates: ['2026-11-13'],
+    });
     await storage.invalidateRequestSource(sourceId);
+    await expect(presence()).resolves.toMatchObject({
+      count: 0,
+      attachmentDates: [],
+    });
     expect(await storage.read('request')).toBeNull();
     await expect(storage.append(value)).rejects.toThrow();
   });

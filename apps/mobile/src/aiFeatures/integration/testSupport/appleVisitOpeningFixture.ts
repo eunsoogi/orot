@@ -46,6 +46,7 @@ export function expectAppleVisitNativeTools(request: LanguageModelRequest) {
     'period',
     'topics',
     'detail',
+    'numeric',
   ]);
   expect(parameters.properties[0]).toMatchObject({
     name: 'period',

@@ -1,5 +1,8 @@
 import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
+import { observeConversationGraph } from '../testSupport/observeConversationGraph';
+
+afterEach(() => jest.restoreAllMocks());
 
 test('a photo-only turn preserves an empty question and requires explicit local consent', async () => {
   const f = fixture();
@@ -56,8 +59,10 @@ test('a photo-only turn preserves an empty question and requires explicit local 
       photoInput: { evidenceIds: ['e1'], consent: { authorize: consent } },
     },
   };
+  const trace = observeConversationGraph();
   const outcome = await runRagConversationTurn(options);
   expect(outcome.status).toBe('answer');
+  trace.expectRoute(['prepareResponder', 'invokeResponder'], 'orot-native');
   expect(consent).toHaveBeenCalledTimes(1);
   expect(loadCurrentEvidence).not.toHaveBeenCalled();
   expect(search).not.toHaveBeenCalled();

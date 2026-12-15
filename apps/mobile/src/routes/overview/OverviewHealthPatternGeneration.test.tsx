@@ -9,6 +9,7 @@ import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeS
 import type { SqlDatabase } from '@orot/storage';
 import { bindCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { createOwnedHealthPatternRoute } from '../../aiFeatures/integration/ownedHealthPatternRoute';
+import { notifyChatGPTAccountChanged } from '../../providers/selection/chatGPTServices';
 import { t } from '../../i18n';
 import type { PersonalSourceLease } from '../../ragConversation/personalToolSourceRoute';
 import {
@@ -18,8 +19,14 @@ import {
   answer,
 } from './testSupport/overviewHealthPatternAppStateFixtures';
 
-test.each(['same', 'mismatch', 'inaccessible', 'obsolete'] as const)(
-  'withholds retained contents until a real native-adapter %s result on return without a loss event',
+test.each([
+  'same',
+  'mismatch',
+  'inaccessible',
+  'obsolete',
+  'account changed',
+] as const)(
+  'withholds retained contents on return until the protected generation and account are current (%s)',
   async proof => {
     const os = appStateHarness();
     const db = { execute: jest.fn(), transaction: jest.fn() };
@@ -87,10 +94,16 @@ test.each(['same', 'mismatch', 'inaccessible', 'obsolete'] as const)(
         expect(answer()).toBeNull();
         expect(screen.getByText(t('healthPatterns.preparing'))).toBeVisible();
       }
+      // A successful protection check must not revive a previous account's answer.
+      if (proof === 'account changed') {
+        await act(async () => notifyChatGPTAccountChanged());
+        expect(answer()).toBeNull();
+        expect(screen.getByText(t('healthPatterns.denied'))).toBeVisible();
+      }
       const recovered = proof === 'same' || proof === 'obsolete';
       await act(async () =>
         finish?.(
-          recovered
+          recovered || proof === 'account changed'
             ? originalGeneration
             : proof === 'inaccessible'
               ? null

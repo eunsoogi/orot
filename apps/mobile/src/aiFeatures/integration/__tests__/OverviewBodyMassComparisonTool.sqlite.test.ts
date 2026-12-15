@@ -1,3 +1,4 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { captureConversationSources } from '../captureConversationSources';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { readOverviewChartHealthContext } from '../../../healthEvidence/healthContext/healthContextReport';
@@ -206,8 +207,9 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
       'private-body-mass-headline',
       'private-second-same-day',
     ]);
+    const receipt = comparisonReceipt(source.reference.locator);
     const restored = await data.restoreOverviewStepChangeSource?.(
-      source.reference.locator,
+      receipt,
       signal,
     );
     expect(restored?.retained).toEqual(source.reference.locator);
@@ -216,10 +218,7 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
       seed('private-second-same-day', sameDay, 72.35),
     );
     expect(
-      await data.restoreOverviewStepChangeSource?.(
-        source.reference.locator,
-        signal,
-      ),
+      await data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).toBeUndefined();
     expect(overlapQuery).not.toHaveBeenCalled();
     await saveOverviewMetricSelection(records, ['steps', 'sleep']);

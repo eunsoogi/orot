@@ -95,13 +95,19 @@ test('deletes an attachment-backed possibility report, queues exclusive photo cl
       const rows = await listGeneratedReports(f.db, undefined, true);
       const row = rows.find(candidate => candidate.id === 'target');
       expect(row?.removalVersion).toBeTruthy();
-
-      const confirm = await prepareConversationCatalogRemoval(f.db, row!, {
-        current: () => true,
-        confirmProtected: async () => true,
-      });
+      const committed = jest.fn();
+      const confirm = await prepareConversationCatalogRemoval(
+        f.db,
+        row!,
+        { current: () => true, confirmProtected: async () => true },
+        committed,
+      );
       expect(await confirm?.()).toBe(true);
       expect(await confirm?.()).toBe(false);
+      expect(committed).toHaveBeenCalledTimes(1);
+      expect(committed.mock.calls[0]?.[0]?.artifactIds).toEqual(
+        new Set(['target']),
+      );
 
       expect((await listGeneratedReports(f.db)).map(i => i.id)).toEqual([
         'other',

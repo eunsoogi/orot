@@ -37,6 +37,8 @@ test('mounted photo submission and answer retain their original instants', async
       screen.getByTestId('conversation-answer-timestamp').props
         .accessibilityLabel,
     ).toBe(conversationMessageTimestamp(answer.answerCreatedAt!));
+    // Stop the response animation before inspecting the retained row.
+    await screen.unmount();
     const timeline = await fixture.storage.listTimeline(
       'selected',
       0,
@@ -52,6 +54,17 @@ test('mounted photo submission and answer retain their original instants', async
     expect(saved).toMatchObject({
       delivery: { submittedAt },
       answerCreatedAt: answer.answerCreatedAt,
+    });
+    await expect(
+      fixture.storage.conversationPhotoPresence({
+        fromInclusive: submittedAt,
+        toExclusive: new Date(Date.parse(submittedAt) + 1).toISOString(),
+        timeZone: 'UTC',
+      }),
+    ).resolves.toEqual({
+      count: 1,
+      unit: 'photos',
+      attachmentDates: [submittedAt.slice(0, 10)],
     });
   } finally {
     fixture.close();

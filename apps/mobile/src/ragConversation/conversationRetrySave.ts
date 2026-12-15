@@ -5,6 +5,12 @@ import type {
 import type { createConversationSessionRequests } from './conversationSessionRequests';
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
 
+export type ExactOwnedSaveRetry = Readonly<{
+  turnId: string;
+  signal: AbortSignal;
+  current(): boolean;
+}>;
+
 /** A saved retry becomes visible only after the same source-validated restore used by undo. */
 export function createConversationRetrySave(input: {
   find: (id: number) => ConversationSession | undefined;
@@ -14,21 +20,23 @@ export function createConversationRetrySave(input: {
   restoration: ReturnType<typeof createConversationSessionRestoreState>;
   options: ConversationSessionOptions;
 }) {
-  return async (id: number) => {
+  return async (id: number, expected?: ExactOwnedSaveRetry) => {
     const before = input.find(id);
     if (
       input.disposed() ||
       !before ||
       before.busy ||
       before.restoring ||
-      before.quarantined
+      before.quarantined ||
+      (expected && (expected.signal.aborted || !expected.current()))
     )
       return;
-    await input.requests.retrySave(id);
+    await input.requests.retrySave(id, expected);
     const after = input.find(id);
     const durableId = input.options.retention?.activeIdentity(id);
     if (
       !input.disposed() &&
+      (!expected || expected.current()) &&
       after &&
       !after.quarantined &&
       after.restoreAfterRetry &&

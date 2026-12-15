@@ -25,6 +25,7 @@ import {
   canonicalLiveCommonRegistration,
   createLiveCommonHealthPort,
 } from '../createLiveCommonHealthPort';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import { nativeLiveCommonConversation } from '../nativeLiveCommonConversation';
@@ -153,6 +154,7 @@ test.each([
           }}
         >
           <LiveConversationVoiceEntry
+            transport={appLiveVoiceTransport}
             sessionId={1}
             selectionRevision={0}
             busy={false}

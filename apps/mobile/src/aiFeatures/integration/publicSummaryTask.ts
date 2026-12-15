@@ -1,8 +1,10 @@
+import type { ProviderSelectionOption } from '../../providers/selection/types';
 import { symptomSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import { closedOverviewResult } from '../../diseaseHypotheses/summaryOverviewWritingPrompt';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import {
+  analysisContextWindow,
   ANALYSIS_CONTEXT_TOKENS,
   type TaskResponderInput,
   type TaskResponderContract,
@@ -70,12 +72,11 @@ function supportsBoundedPublicSummary(route?: PublicSummaryRoute): boolean {
     !route.authorizedPublicContext
   )
     return false;
-  const windows = [
-    route.budget.contextWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
-    route.providerWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
-  ];
-  return windows.every(
-    window => Number.isSafeInteger(window) && window >= ANALYSIS_CONTEXT_TOKENS,
+  return (
+    analysisContextWindow(
+      route.providerWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
+      route.budget.contextWindowTokens ?? ANALYSIS_CONTEXT_TOKENS,
+    ) === ANALYSIS_CONTEXT_TOKENS
   );
 }
 
@@ -178,15 +179,15 @@ export function publicSummaryTask(
   };
 }
 
-/** Mark only the final applied public summary task for the selected Apple route. */
+/** Mark only the final applied public summary task for serializers that accept the witness. */
 export function publicSummaryTaskForProvider(
-  providerId: string,
+  option: ProviderSelectionOption,
   registry: LocalEvidenceReferenceRegistry,
   route?: PublicSummaryRoute,
 ) {
   return withSummaryHealthPromptWitness(
-    publicSummaryTask(symptomSummaryTaskForProvider(providerId), route),
-    providerId,
+    publicSummaryTask(symptomSummaryTaskForProvider(option), route),
+    option,
     registry,
   );
 }
