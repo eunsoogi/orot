@@ -57,7 +57,7 @@ test('shows saved text with its imported time, review state and original locator
   ).toHaveTextContent(/2026/);
   expect(
     screen.getByTestId('medical-document-source-locator-0'),
-  ).toHaveTextContent('2쪽 · 위치 1–25');
+  ).toHaveTextContent('2쪽 위치 1–25');
   expect(
     screen.getByTestId('medical-document-source-locator-1'),
   ).toHaveTextContent('위치 3–10');

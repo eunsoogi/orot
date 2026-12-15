@@ -34,7 +34,7 @@ it('shows occurrence details and automatic-save state without a per-card save ac
   );
   expect(screen.getByText('정기 진료')).toBeTruthy();
   expect(
-    screen.getByText('2035년 6월 2일 09:00–10:00 · Asia/Seoul'),
+    screen.getByText('2035년 6월 2일 09:00–10:00 Asia/Seoul'),
   ).toBeTruthy();
   const details = screen.getByTestId('medical-appointment-details-example');
   expect(details.props.accessibilityState.expanded).toBe(false);

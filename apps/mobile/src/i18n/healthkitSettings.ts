@@ -78,11 +78,11 @@ export const healthkitSettingsKo = {
   'dailyReport.dose': '복약 기록: {kind}{status}{dose}',
   'dailyReport.doseStatus': ', 상태: {status}',
   'dailyReport.doseAmount': ', 용량: {amount} {unit}',
-  'dailyReport.fact': '{detail} · 시각: {time} · 출처: {source} ({origin})',
+  'dailyReport.fact': '{detail} 시각: {time} 출처: {source} ({origin})',
   'dailyReport.title': '일일 보고서',
   'dailyReport.back': '뒤로',
   'dailyReport.backAccessibility': '이전 화면으로 돌아가기',
-  'dailyReport.date': '{date} · {zone}',
+  'dailyReport.date': '{date} {zone}',
   'dailyReport.reminderZone':
     '알림을 확인한 시점의 시간대예요. 알림이 전달된 당시의 시간대는 확인할 수 없어요.',
   'dailyReport.preparing': '기록과 저장된 보고서를 확인하고 있어요.',
@@ -149,7 +149,7 @@ export const healthkitSettingsKo = {
     'AI가 고른 기록이며, 독립적인 의학적 사실이나 진단이 아니에요.',
   'dailyReport.chat': '이 보고서에 관해 대화하기',
   'dailyReport.chatNote': '보고서 내용은 대화에 자동으로 전달되지 않아요.',
-  'dailyReport.followUpIdentity': '선택한 보고서: {date} · {zone}',
+  'dailyReport.followUpIdentity': '선택한 보고서: {date} {zone}',
   'conversationActions.possibilities': '질병 가능성 보고서 요청하기',
   'conversationActions.healthSummary': '내 건강 정보 요약하기',
   'dailyReport.openFromChat': '오늘의 보고서 요청하기',
@@ -159,7 +159,7 @@ export const healthkitSettingsKo = {
   'conversationIntent.healthSummary':
     '최근 건강 기록을 날짜와 근거 출처와 함께 요약해 주세요.',
   'conversationIntent.possibilities':
-    '건강 기록에서 검토할 가능성을 지지·반대 근거와 불확실성을 구분해 설명해 주세요.',
+    '건강 기록에서 검토할 가능성을 지지 및 반대 근거와 불확실성을 구분해 설명해 주세요.',
   'conversationIntent.visitQuestions':
     '다음 진료에서 물어볼 질문을 기록과 근거를 바탕으로 준비해 주세요.',
   'conversationIntent.medicalLiterature':

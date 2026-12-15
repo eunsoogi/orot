@@ -44,7 +44,7 @@ export function computedQuantityChoices(
       const time = statisticSourceTime(series.latest.occurredAt, source);
       views.latest = t('computedQuantity.latest', {
         amount: amount(series.latest.amount),
-        time: time ? ` · ${time}` : '',
+        time: time ? `, ${time}` : '',
       });
     }
     if (finiteFact(series.minimumSample) && finiteFact(series.maximumSample))
@@ -89,7 +89,7 @@ export function computedQuantityChoices(
         : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     const sensor = finiteFact(series.sensorSeries)
       ? series.sensorSeries
       : index + 1;
@@ -105,7 +105,7 @@ export function computedQuantityChoices(
         texts: Object.fromEntries(
           Object.entries(views).map(([key, text]) => [
             key,
-            `${title}: ${text}${coverage ? ` · ${coverage}` : ''}.`,
+            `${title}: ${text}${coverage ? `, ${coverage}` : ''}.`,
           ]),
         ),
       },

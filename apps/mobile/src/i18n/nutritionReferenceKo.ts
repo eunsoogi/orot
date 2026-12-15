@@ -5,7 +5,7 @@
  */
 export const nutritionReferenceKo = {
   'settings.dataSources': '데이터 출처',
-  'settings.dataSources.nutritionTitle': '음식·영양 정보',
+  'settings.dataSources.nutritionTitle': '음식 및 영양 정보',
   'settings.dataSources.providers': '제공기관 {providers}',
   'settings.dataSources.modifiedOn': '포털 수정일 {date}',
   'settings.dataSources.foodCount': '오롯에 넣은 음식 {count}건',

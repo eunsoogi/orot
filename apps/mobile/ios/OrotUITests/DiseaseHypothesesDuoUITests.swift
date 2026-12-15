@@ -33,7 +33,7 @@ final class DiseaseHypothesesDuoUITests: OrotFailFastTestCase {
         ).firstMatch
         XCTAssertTrue(UITestConditions.exists(citation))
         XCTAssertTrue(citation.isHittable)
-        XCTAssertEqual(citation.label, "원문 근거 열기 · 건강 기록 · 2026-10-20")
+        XCTAssertEqual(citation.label, "원문 근거 열기 건강 기록 2026-10-20")
 
         let previousFrame = app.frame
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -53,7 +53,7 @@ final class DiseaseHypothesesDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(node(app, "disease-hypotheses-columns-secondary")))
         message(app, "합성 체중 기록은 70.5 kg이에요.")
         XCTAssertTrue(UITestConditions.exists(citation))
-        XCTAssertEqual(citation.label, "원문 근거 열기 · 건강 기록 · 2026-10-20")
+        XCTAssertEqual(citation.label, "원문 근거 열기 건강 기록 2026-10-20")
         NavigationPageActionUITestConditions.assertToolbar(app, marker: "disease-hypotheses-screen", actions: ["symptom-summary-generate", "disease-hypotheses-generate", "navigation-page-action-overflow"])
 
         NavigationPageActionUITestConditions.tap(app, id: "disease-hypotheses-generate", label: "가능성 살펴보기")

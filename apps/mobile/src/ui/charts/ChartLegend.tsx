@@ -42,7 +42,7 @@ export function ChartLegend({
           {kind === 'line' && data.series.length > 1
             ? ` (${t(item.style === 'primary' ? 'chart.solidLine' : 'chart.dashedLine')})`
             : ''}
-          {!labelsOnly && item.unit ? ` · ${item.unit}` : ''}
+          {!labelsOnly && item.unit ? ` (${item.unit})` : ''}
         </Text>
       ))}
     </View>

@@ -41,7 +41,9 @@ export function expectDailyReportDayGuidance(input: {
     ]);
     expect(focus[0]?.text).toContain('누락 또는 건너뜀');
     expect(text).toContain('복용 여부가 확인되지 않은');
-    expect(text).not.toMatch(/NHS SPS|중복 복용을 피하도록|복용·투여를 완료/);
+    expect(text).not.toMatch(
+      /NHS SPS|중복 복용을 피하도록|복용 또는 투여를 완료/,
+    );
     expect(focus[0]?.sourceReferences).toEqual([
       { source: 'dose_event', recordId: 'missed-dose' },
       { source: 'dose_event', recordId: 'unconfirmed-dose' },

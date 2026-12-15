@@ -120,12 +120,12 @@ function SettingsAiToolRow({
       <Text style={styles.caption}>{description}</Text>
       <View style={styles.routes}>
         <Text style={styles.route}>
-          {`${t('settings.aiTools.route.text')} · ${text}`}
+          {`${t('settings.aiTools.route.text')} ${text}`}
         </Text>
         <Text
           style={[styles.route, tool.live !== 'available' && styles.limited]}
         >
-          {`${t('settings.aiTools.route.live')} · ${live}`}
+          {`${t('settings.aiTools.route.live')} ${live}`}
         </Text>
       </View>
     </SettingsListRowFrame>

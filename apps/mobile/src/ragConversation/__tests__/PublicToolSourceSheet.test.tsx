@@ -137,7 +137,7 @@ test.each([
   ['public-web-search', '공개 웹 출처'],
   [
     'europe-pmc-publication-search',
-    `${t('ragConversation.tool.sourceKind.europePmc')} · ${t('ragConversation.tool.sources')}`,
+    `${t('ragConversation.tool.sourceKind.europePmc')} ${t('ragConversation.tool.sources')}`,
   ],
 ] as const)(
   'uses the accessible source title for %s',

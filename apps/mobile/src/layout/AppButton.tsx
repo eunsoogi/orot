@@ -27,7 +27,6 @@ export type AppButtonVariant =
   | 'cancel';
 
 export type AppButtonSize = 'regular' | 'compact';
-
 interface AppButtonProps extends ButtonProps {
   /** Selects the action surface and semantic emphasis. */
   readonly variant?: AppButtonVariant;
@@ -35,6 +34,8 @@ interface AppButtonProps extends ButtonProps {
   readonly size?: AppButtonSize;
   /** Shows progress and prevents repeated activation while the caller is busy. */
   readonly busy?: boolean;
+  /** Opt in only when pressing the busy control performs a different action, such as cancel. */
+  readonly pressableWhileBusy?: boolean;
   /** Optional visual icon or other non-interactive content for a list row. */
   readonly leadingContent?: ReactNode;
   /** Supporting row text, also included in the default accessible name. */
@@ -79,6 +80,7 @@ export function AppButton({
   size = 'regular',
   style: callerStyle,
   busy,
+  pressableWhileBusy,
   leadingContent,
   summary,
   titleNumberOfLines,
@@ -87,7 +89,7 @@ export function AppButton({
   ref,
 }: AppButtonProps) {
   const isBusy = Boolean(busy ?? accessibilityState?.busy);
-  const isDisabled = Boolean(disabled || isBusy);
+  const isDisabled = Boolean(disabled || (isBusy && !pressableWhileBusy));
   const labelColor = labelColors[variant];
   const progressColor =
     variant === 'primary' ? appColors.onPrimary : labelColor;
@@ -167,7 +169,6 @@ const labelColors = {
   destructive: appColors.danger,
   cancel: appColors.secondary,
 } as const;
-
 const styles = StyleSheet.create({
   button: {
     borderRadius: appRadii.control,

@@ -62,5 +62,5 @@ export function provenanceLabel(observation: HealthObservation): string {
     source.system === 'healthkit'
       ? t('healthRecords.source.healthApp')
       : source.system;
-  return [system, source.sourceName].filter(Boolean).join(' · ');
+  return [system, source.sourceName].filter(Boolean).join(' ');
 }

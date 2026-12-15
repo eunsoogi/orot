@@ -133,7 +133,7 @@ export function EvidenceSourceSections({
       ) : null}
       {hero?.at ? (
         <Text style={styles.date}>
-          {hero.atLabel} · {hero.at}
+          {hero.atLabel} {hero.at}
         </Text>
       ) : null}
       {rows.map((row, index) => (

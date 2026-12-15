@@ -13,7 +13,7 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.confirmClassification': '캘린더 일정을 분류할까요?',
   'medicalAppointments.checkingPriorResults': '이전에 분류한 일정 확인 중',
   'medicalAppointments.reusedResults':
-    '기존 분류 {reused}건 재사용 · 새로 분류 {classified}건',
+    '기존 분류 {reused}건 재사용 새로 분류 {classified}건',
   'medicalAppointments.unresolvedIdentity':
     '일정 {count}건은 같은 일정인지 확인할 수 없어 분류하지 않았어요. 캘린더에서 직접 확인해 주세요.',
   'medicalAppointments.progress': '일정 분류 중',
@@ -29,7 +29,7 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.previousResult': '이전 페이지',
   'medicalAppointments.nextResult': '다음 페이지',
   'medicalAppointments.resultPosition': '{current} / {total}',
-  'medicalAppointments.classification.medical': '의료 방문·검사 일정',
+  'medicalAppointments.classification.medical': '의료 방문, 검사 일정',
   'medicalAppointments.classification.non_medical': '일반 생활 일정',
   'medicalAppointments.classification.uncertain': '제목만으로 판단 어려움',
   'medicalAppointments.reminder.openTitle': '진료 준비',
@@ -212,7 +212,7 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.unclassified': '미분류',
   'medicalAppointments.coverage':
     '불러온 일정 {returned}건 중 {classified}건을 분류했습니다.',
-  'medicalAppointments.coverageComplete': '일정 {returned}건 · 분류 완료',
+  'medicalAppointments.coverageComplete': '일정 {returned}건 분류 완료',
   'medicalAppointments.labels.medical': '진료 일정',
   'medicalAppointments.labels.nonMedical': '진료 일정 아님',
   'medicalAppointments.labels.uncertain': '불확실',

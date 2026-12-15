@@ -57,13 +57,13 @@ it.each([false, true])(
         expect(
           screen.getByTestId('manual-history-status-version-' + version.id)
             .props.children,
-        ).toBe('직접 입력 · 미확인');
+        ).toBe('직접 입력 미확인');
       }
       expect(screen.queryByTestId('manual-history-current-status')).toBeNull();
     } else {
       expect(
         screen.getByTestId('manual-history-current-status').props.children,
-      ).toBe('직접 입력 · 미확인');
+      ).toBe('직접 입력 미확인');
     }
     expect(repository.create).not.toHaveBeenCalled();
   },

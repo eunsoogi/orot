@@ -130,7 +130,7 @@ extension HealthImportUITests {
         let day = ISO8601DateFormatter()
         day.formatOptions = [.withFullDate]
         day.timeZone = .current
-        let expected = "\(day.string(from: rangeInstant)) · 운동 심박수 · \(range)"
+        let expected = "\(day.string(from: rangeInstant)) 운동 심박수 \(range)"
         try session.assertSpeech(from: chart, expected: expected, forbiddenTerms: ["195"], phase: "workout-chart-selected-range", testCase: self)
     }
 

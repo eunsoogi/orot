@@ -92,7 +92,7 @@ final class ConversationToolEventsUITests: OrotFailFastTestCase {
             Set(["입력 요약", "개인 기록", "결과 요약", "참고 자료 1개", "출처"]),
         )
         let toolSource = completedDetails.buttons.matching(
-            NSPredicate(format: "label == %@", "원문 출처 확인 · 개인 기록"),
+            NSPredicate(format: "label == %@", "원문 출처 확인 개인 기록"),
         ).firstMatch
         XCTAssertTrue(UITestConditions.exists(toolSource), completedDetails.debugDescription)
         FormUITestConditions.reveal(toolSource, in: app, scroll: history)
@@ -119,7 +119,7 @@ final class ConversationToolEventsUITests: OrotFailFastTestCase {
 
         // The hint must distinguish the two real native disclosure states, not just repeat the status.
         FormUITestConditions.reveal(completed, in: app, scroll: history)
-        XCTAssertTrue(completed.label.contains("local_records · 완료"), completed.debugDescription)
+        XCTAssertTrue(completed.label.contains("local_records 완료"), completed.debugDescription)
         try voiceOver.assertSpeech(
             from: completed,
             expected: "도구 호출 세부 정보 표시",
@@ -163,7 +163,7 @@ final class ConversationToolEventsUITests: OrotFailFastTestCase {
         let darkCompletedDetails = toolDetails(app, run: runId, call: "tool-1")
         XCTAssertTrue(UITestConditions.exists(darkCompletedDetails), app.debugDescription)
         let darkToolSource = darkCompletedDetails.buttons.matching(
-            NSPredicate(format: "label == %@", "원문 출처 확인 · 개인 기록"),
+            NSPredicate(format: "label == %@", "원문 출처 확인 개인 기록"),
         ).firstMatch
         FormUITestConditions.reveal(darkToolSource, in: app, scroll: history)
         XCTAssertTrue(darkToolSource.isHittable, darkToolSource.debugDescription)

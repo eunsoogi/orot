@@ -22,7 +22,7 @@ export const visitQuestionsKo = {
   'visitQuestions.review.question.removeAction': '삭제',
   'visitQuestions.review.question.priority.important': '중요 질문',
   'visitQuestions.review.question.priority.routine': '일반 질문',
-  'visitQuestions.review.question.priorityStatus': '{status} · 우선순위 변경',
+  'visitQuestions.review.question.priorityStatus': '{status} 우선순위 변경',
   'visitQuestions.review.evidence.heading': '근거',
   'visitQuestions.review.evidence.source.reviewedMemory': '이전 검토 메모',
   'visitQuestions.review.evidence.source.personalRecord': '건강 기록',

@@ -16,22 +16,23 @@ import { appColors } from '../layout/appColors';
 import { appTypography } from '../layout/appTypography';
 import { mealFoodEnergyLabel, mealFoodServingLabel } from './mealFoodDisplay';
 import type { MealFoodFilter, MealFoodSearchResult } from './mealFoodSearch';
-import { mealFoodSnapshot } from './mealFoodSnapshot';
+import {
+  hasLinkableMealFoodNutrition,
+  mealFoodSnapshot,
+} from './mealFoodSnapshot';
 import { mealFoodSearchStyles as searchStyles } from './mealFoodSearchStyles';
 import { mealFoodStyles as styles } from './mealFoodStyles';
-
 const filters: MealFoodFilter[] = ['all', 'custom', 'dish', 'processed', 'raw'];
-
 type Answer = {
   query: string;
   filter: MealFoodFilter;
   attempt: number;
   results: MealFoodSearchResult[] | null;
 };
-
 export function MealFoodSearchPanel({
   disabled,
   hideTitle = false,
+  initialQuery,
   inputRef,
   onChoose,
   onNameOnly,
@@ -43,6 +44,7 @@ export function MealFoodSearchPanel({
 }: {
   disabled: boolean;
   hideTitle?: boolean;
+  initialQuery?: string;
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
   inline?: boolean;
   afterInput?: ReactNode;
@@ -52,8 +54,11 @@ export function MealFoodSearchPanel({
   onDirect(name: string): void;
   onCustomEdit(result: Extract<MealFoodSearchResult, { kind: 'custom' }>): void;
 }) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<MealFoodFilter>('all');
+  const linking = initialQuery !== undefined;
+  const [query, setQuery] = useState(initialQuery ?? '');
+  const [filter, setFilter] = useState<MealFoodFilter>(
+    linking ? 'dish' : 'all',
+  );
   const [answer, setAnswer] = useState<Answer>();
   const [attempt, setAttempt] = useState(0);
   const nonEmpty = normalizeFoodName(query) !== '';
@@ -64,7 +69,6 @@ export function MealFoodSearchPanel({
     answer.attempt === attempt
       ? answer
       : undefined;
-
   useEffect(() => {
     if (!nonEmpty) return;
     let active = true;
@@ -77,7 +81,17 @@ export function MealFoodSearchPanel({
       })
       .then(
         results => {
-          if (active) setAnswer({ query, filter, attempt, results });
+          if (active)
+            setAnswer({
+              query,
+              filter,
+              attempt,
+              results: linking
+                ? results.filter(result =>
+                    hasLinkableMealFoodNutrition(mealFoodSnapshot(result)),
+                  )
+                : results,
+            });
         },
         () => {
           if (active) setAnswer({ query, filter, attempt, results: null });
@@ -86,7 +100,7 @@ export function MealFoodSearchPanel({
     return () => {
       active = false;
     };
-  }, [query, filter, attempt, nonEmpty]);
+  }, [query, filter, attempt, nonEmpty, linking]);
 
   return (
     <>
@@ -140,7 +154,7 @@ export function MealFoodSearchPanel({
       {!inline && !nonEmpty ? (
         <Text style={styles.secondary}>{t('diet.food.searchStartHint')}</Text>
       ) : null}
-      {nonEmpty || !inline || showUtilities ? (
+      {!linking && (nonEmpty || !inline || showUtilities) ? (
         <View
           style={searchStyles.alternatives}
           testID="diet-food-alternative-actions"
@@ -217,9 +231,9 @@ export function MealFoodSearchPanel({
               </Text>
               <Text
                 style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)}`}</Text>
+              >{`${mealFoodServingLabel(item)} ${mealFoodEnergyLabel(item)}`}</Text>
             </Pressable>
-            {result.kind === 'custom' ? (
+            {result.kind === 'custom' && !linking ? (
               <AppButton
                 disabled={disabled}
                 onPress={() => onCustomEdit(result)}

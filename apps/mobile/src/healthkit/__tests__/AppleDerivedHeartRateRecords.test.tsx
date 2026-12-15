@@ -205,9 +205,7 @@ test('plots distinct Apple metrics with combined same-metric source and partial 
   const points = series.flatMap(item => item.points);
   expect(
     points.map(point => [point.value, point.source, point.partial]),
-  ).toEqual([
-    [71, '건강 앱 · Synthetic Watch · 건강 앱 · Synthetic Phone', true],
-  ]);
+  ).toEqual([[71, '건강 앱 Synthetic Watch, 건강 앱 Synthetic Phone', true]]);
   expect(points.map(point => point.range)).toEqual([
     { minimum: 60, maximum: 82, samples: 2 },
   ]);

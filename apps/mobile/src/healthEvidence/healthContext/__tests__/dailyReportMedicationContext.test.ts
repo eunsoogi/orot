@@ -81,7 +81,7 @@ test('links old medication identity without pretending it occurred today, and pr
     expect(facts[1]?.text).toContain('연결된 약 이름: Synthetic medicine');
     expect(facts[1]?.text).not.toContain('복용 완료');
     expect(facts[0]?.text).toContain('복용함');
-    expect(action.text).toContain('복용·투여를 완료했어요');
+    expect(action.text).toContain('복용 또는 투여를 완료했어요');
     const detached = {
       ...context,
       sourceSnapshot: {

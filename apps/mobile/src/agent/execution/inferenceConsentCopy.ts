@@ -28,6 +28,20 @@ const categories = {
   public_web_results: 'medicalAppointments.inferenceDisclosure.webResults',
 } as const;
 
+function recipientForDisplay(request: OutboundProcessingRequest): string {
+  if (request.consentScope?.purpose !== 'public_web_search')
+    return request.recipient;
+  // Consent receipts keep their exact recipient; remove only the app's public-search suffix
+  // at the final display boundary, not punctuation supplied by the recipient's name.
+  const suffix = t('externalMedicalEvidence.publicSearchRecipient', {
+    recipient: '',
+  });
+  if (!suffix || !request.recipient.endsWith(suffix)) return request.recipient;
+  return t('externalMedicalEvidence.publicSearchRecipientDisplay', {
+    recipient: request.recipient.slice(0, -suffix.length),
+  });
+}
+
 /** Explain the durable permission boundary, while the expandable preview still shows this exact request. */
 export function inferenceConsentCopy(request: OutboundProcessingRequest) {
   if (request.providerId === 'openai-realtime' && !request.consentScope) {
@@ -35,6 +49,7 @@ export function inferenceConsentCopy(request: OutboundProcessingRequest) {
       subtitle: t('realtimeToolConsent.resultPurpose'),
       information: t('realtimeToolConsent.resultInformation'),
       publicSearch: false,
+      recipient: request.recipient,
     };
   }
   const purpose = request.consentScope?.purpose;
@@ -53,5 +68,6 @@ export function inferenceConsentCopy(request: OutboundProcessingRequest) {
       ? [...new Set(labels)].join(', ')
       : t('medicalAppointments.inferenceDisclosure.records'),
     publicSearch: purpose === 'public_medical_search',
+    recipient: recipientForDisplay(request),
   };
 }

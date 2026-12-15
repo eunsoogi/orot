@@ -83,7 +83,7 @@ test('the real reminder flow restores the explicitly selected day after a new ro
   await destination.restore();
   runtime.dailyReportTargets.set('restored', restored);
   const resumed = await render(route('restored'));
-  await screen.findByText(`${selected.localDate} · ${selected.timeZone}`);
+  await screen.findByText(`${selected.localDate} ${selected.timeZone}`);
   expect(
     screen.queryByText(
       '알림을 확인한 시점의 시간대예요. 알림이 전달된 당시의 시간대는 확인할 수 없어요.',

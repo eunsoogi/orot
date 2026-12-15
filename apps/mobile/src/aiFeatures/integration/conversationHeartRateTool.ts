@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { admitOverviewHeartRateComparison } from './overviewHeartRateComparisonRead';
 import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
@@ -45,7 +46,7 @@ export function createConversationHeartRateTool(input: {
   let consumed = false;
   const { observer, owner, model } = input;
   return {
-    id: 'local-typed-heart-rate',
+    id: conversationToolIds.heartRate,
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     ...conversationHeartRateToolInput,

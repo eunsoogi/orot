@@ -102,7 +102,7 @@ export function MealCard({
           const nutrient = dietNutrientPresentation(key, totals[key]);
           const { amount, unit } = nutrient;
           const qualifiers = dietCompactNutrientNotes(nutrient);
-          return `${t(`diet.nutrition.${key}`)} ${amount === null ? t('diet.nutrition.missing') : [`${amount} ${unit}`, ...qualifiers].join(' · ')}`;
+          return `${t(`diet.nutrition.${key}`)} ${amount === null ? t('diet.nutrition.missing') : [`${amount} ${unit}`, ...qualifiers].join(' ')}`;
         })
         .join(', '),
     );

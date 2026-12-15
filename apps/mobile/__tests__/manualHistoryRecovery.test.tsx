@@ -21,8 +21,8 @@ test('exposes date, kind, and user provenance independently from the expansion b
   const card = within(view.getByTestId('manual-history-entry-' + entry.id));
   expect(card.getByText('기준일: 2024-05-10')).toBeTruthy();
   expect(card.getByText('시술 또는 수술')).toBeTruthy();
-  expect(card.getByText('직접 입력 · 미확인')).toBeTruthy();
-  expect(within(expand).queryByText('직접 입력 · 미확인')).toBeNull();
+  expect(card.getByText('직접 입력 미확인')).toBeTruthy();
+  expect(within(expand).queryByText('직접 입력 미확인')).toBeNull();
   expect(expand.props.accessibilityState.expanded).toBe(false);
 });
 

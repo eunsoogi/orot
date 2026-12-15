@@ -109,7 +109,7 @@ test('the transcript observation line names the recording as its source', () => 
     sources,
   );
   expect(fact!.text).toMatch(
-    /^녹음 전사 \(녹음 1분 1초부터 1분 5초까지\): 합성 전사 문장 · 시각: .+ · 출처: 녹음 \(파생 기록\)$/,
+    /^녹음 전사 \(녹음 1분 1초부터 1분 5초까지\): 합성 전사 문장 시각: .+ 출처: 녹음 \(파생 기록\)$/,
   );
   expect(fact!.text).not.toContain('Apple Speech');
 });

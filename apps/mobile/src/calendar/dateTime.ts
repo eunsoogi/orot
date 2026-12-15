@@ -51,7 +51,7 @@ export function formatCalendarEventCompactRange(event: CalendarEvent): string {
   const startDate = date(start);
   if (event.calendarEventSnapshot.isAllDay) {
     const lastDate = date(new Date(end.getTime() - 1));
-    return `${lastDate === startDate ? startDate : `${startDate}–${lastDate}`} · ${t('calendar.allDay')}`;
+    return `${lastDate === startDate ? startDate : `${startDate}–${lastDate}`} ${t('calendar.allDay')}`;
   }
   const endDate = date(end);
   return `${startDate} ${formatTime(start, timeZone)}–${endDate !== startDate ? endDate + ' ' : ''}${formatTime(end, timeZone)}`;
@@ -83,7 +83,7 @@ export function formatCalendarEventRange(
     const endDate = formatDateInZone(lastIncludedInstant, timeZone);
     const dateRange =
       startDate === endDate ? startDate : `${startDate}–${endDate}`;
-    return `${dateRange} · ${t('calendar.allDay')}`;
+    return `${dateRange} ${t('calendar.allDay')}`;
   }
 
   const startDateTime = formatDateTime(start, timeZone);
@@ -94,5 +94,5 @@ export function formatCalendarEventRange(
   const timeZoneLabel =
     event.calendarEventSnapshot.timeZoneIdentifier ??
     t('appointments.localTime');
-  return `${startDateTime}–${endTime}${options?.hideTimeZoneLabel ? '' : ` · ${timeZoneLabel}`}`;
+  return `${startDateTime}–${endTime}${options?.hideTimeZoneLabel ? '' : ` ${timeZoneLabel}`}`;
 }

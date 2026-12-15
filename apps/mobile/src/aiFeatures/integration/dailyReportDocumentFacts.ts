@@ -69,7 +69,7 @@ export function dailyReportDocumentFact(
       page:
         page === undefined
           ? ''
-          : ` · ${t('medicalDocument.citation.page', { page })}`,
+          : ` ${t('medicalDocument.citation.page', { page })}`,
       text,
     }),
     parentIndex,

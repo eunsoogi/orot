@@ -70,7 +70,7 @@ test('search shows the original volume basis with mL', async () => {
     screen.getByTestId('diet-food-search-input'),
     '녹차',
   );
-  expect(await screen.findByText('100 mL · 2 kcal')).toBeTruthy();
+  expect(await screen.findByText('100 mL 2 kcal')).toBeTruthy();
   expect(screen.queryByText(/공공 DB/)).toBeNull();
 });
 

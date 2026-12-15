@@ -102,8 +102,8 @@ export const modelSettingsKo = {
     'GPT-Live-1.1로 연결할 수 없어요. 기존 음성 모델로 자동 전환하지 않아요.',
   'modelSettings.liveVoiceLanguageAutomatic': '자동',
   'modelSettings.liveVoiceDefaultVoice': '기본값 (Marin)',
-  'modelSettings.liveVoiceNoeul': '노을 · 한국어',
-  'modelSettings.liveVoiceQuartz': 'Quartz · 영어(호주)',
+  'modelSettings.liveVoiceNoeul': '노을 (한국어)',
+  'modelSettings.liveVoiceQuartz': 'Quartz (호주 영어)',
   'modelSettings.liveVoiceLegacyTitle': '음성 모델 변경 필요',
   'modelSettings.liveVoiceLegacyAction':
     '음성 설정에서 GPT-Live-1.1을 선택해 주세요.',
@@ -210,7 +210,7 @@ export const modelSettingsKo = {
     '목록 조회는 음성이나 대화 내용을 보내지 않으며 통화를 시작하지 않습니다.',
   'modelSettings.apiPrivacy':
     'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다. 이용 가능한 크레딧은 API 계정에서 확인하세요.',
-  'modelSettings.selectedAiPrefix': '선택한 AI ·',
+  'modelSettings.selectedAiPrefix': '선택한 AI',
   'modelSettings.savedModelUnavailable':
     '저장된 모델 {model}의 현재 사용 가능 여부를 확인하지 못했습니다. 선택은 유지되며 다른 모델로 자동 전환하지 않습니다.',
 } as const;

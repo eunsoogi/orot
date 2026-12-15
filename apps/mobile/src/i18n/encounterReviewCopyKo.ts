@@ -23,7 +23,7 @@ export const encounterReviewCopyKo = {
   'encounterReview.approvalExpired':
     '앱을 전환하는 동안 저장 승인이 만료됐어요. 기존 후보는 읽을 수 있어요. 편집하거나 저장하려면 새 검토를 시작해 주세요.',
   'encounterReview.candidatePage':
-    '후보 {first}–{last} / {total} · {selected}개 선택',
+    '후보 {first}–{last} / {total} {selected}개 선택',
   'encounterReview.previousCandidates': '이전 후보',
   'encounterReview.nextCandidates': '다음 후보',
   'encounterReview.empty': '찾은 후보가 없어요. 건강 기록은 저장되지 않았어요.',
@@ -49,6 +49,6 @@ export const encounterReviewCopyKo = {
   'candidateDisplay.unknownSpeaker': '화자 알 수 없음',
   'candidateDisplay.revision': '전사 버전 {revision}',
   'candidateDisplay.range':
-    '원문 범위 {start}–{end} · 녹음 {audioStart}–{audioEnd} ms',
+    '원문 범위 {start}–{end} 녹음 {audioStart}–{audioEnd} ms',
   'candidateDisplay.conflict': '충돌: {description}',
 } as const;

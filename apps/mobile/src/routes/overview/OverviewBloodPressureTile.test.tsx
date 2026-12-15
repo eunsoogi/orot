@@ -99,7 +99,7 @@ test.each([
   [
     'only unpaired records',
     { bloodPressureEmpty: 'unpaired' as const },
-    '함께 잰 수축기·이완기 기록이 없어요. 한 항목만 있는 기록은 기록 탭에서 볼 수 있어요.',
+    '함께 잰 수축기와 이완기 기록이 없어요. 한 항목만 있는 기록은 기록 탭에서 볼 수 있어요.',
   ],
   [
     'the read limit',

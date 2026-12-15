@@ -39,11 +39,11 @@ function citationPresentation(reference: EvidenceReference) {
   return {
     caption: external
       ? `${t('externalMedicalEvidence.source.providerCompact')}${retrievedAt ? t('externalMedicalEvidence.source.retrievedAtInline', { date: retrievedAt }) : ''}`
-      : title + (date ? ` · ${date}` : ''),
+      : title + (date ? ` ${date}` : ''),
     label: t('ragConversation.conversation.linkEvidenceSource', {
       title,
-      provenance: provenance ? ` · ${provenance}` : '',
-      date: date ? ` · ${date}` : '',
+      provenance: provenance ? ` ${provenance}` : '',
+      date: date ? ` ${date}` : '',
     }),
     hint: external ? t('externalMedicalEvidence.source.openHint') : undefined,
   };
@@ -70,9 +70,7 @@ export function archivedCaptions(
   // A name no other source shares is shown as saved.
   const saved = new Set(names.filter((_, at) => !shared[at]));
   const labels = names.map((name, at) =>
-    shared[at] && citations[at]!.date
-      ? `${name} · ${citations[at]!.date}`
-      : name,
+    shared[at] && citations[at]!.date ? `${name} ${citations[at]!.date}` : name,
   );
   const kept = labels.map(
     (label, at) =>

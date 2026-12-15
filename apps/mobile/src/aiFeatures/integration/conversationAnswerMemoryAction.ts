@@ -1,3 +1,4 @@
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
@@ -14,7 +15,6 @@ import {
   answerMemorySelection,
   conversationAnswerMemoryAdmission,
 } from './conversationAnswerMemoryAdmission';
-const toolId = 'remember-conversation-answer';
 const toolVersion = '1';
 type Confirm = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
@@ -71,7 +71,7 @@ export function conversationAnswerMemoryAction(input: {
       !exactTarget(offered.input) ||
       offered.operationRunId !== pending.operation.operationRunId ||
       offered.operationKey !== pending.operation.operationKey ||
-      offered.toolId !== toolId ||
+      offered.toolId !== conversationToolIds.answer ||
       offered.toolVersion !== toolVersion
     )
       return;
@@ -120,7 +120,7 @@ export function conversationAnswerMemoryAction(input: {
   }
   const actions: LocalActionTool[] = [
     {
-      id: toolId,
+      id: conversationToolIds.answer,
       version: toolVersion,
       ...(terminalRunId ? { completion: 'host_terminal' as const } : {}),
       description:
@@ -167,7 +167,7 @@ export function conversationAnswerMemoryAction(input: {
           if (!storage || !current()) return false;
           const operation: AnswerMemoryTerminalOperation | undefined =
             terminalRunId && terminal
-              ? { ...terminal, toolId, toolVersion }
+              ? { ...terminal, toolId: conversationToolIds.answer, toolVersion }
               : undefined;
           const source = await storage.prepareAnswerMemory(
             {
