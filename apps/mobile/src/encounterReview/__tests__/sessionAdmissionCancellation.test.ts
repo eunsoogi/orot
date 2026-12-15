@@ -1,5 +1,5 @@
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 
 // Hoist the native boundary mock before the direct import is evaluated.
 jest.mock('../../storage/secureDatabase', () => ({

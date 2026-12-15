@@ -6,7 +6,7 @@ import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';

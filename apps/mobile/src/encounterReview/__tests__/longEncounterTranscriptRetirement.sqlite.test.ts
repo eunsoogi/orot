@@ -4,8 +4,8 @@ import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFaca
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindTranscriptCorrectionVisibility } from '../../storage/transcriptCorrectionVisibility';
-import { consent, sourceId } from '../__fixtures__/sqliteReview';
-import { fixture, harness } from '../__fixtures__/longReviewHarness';
+import { consent, sourceId } from '../testSupport/sqliteReview';
+import { fixture, harness } from '../testSupport/longReviewHarness';
 import { createRecordRepository } from '@orot/storage';
 
 jest.mock('../../storage/secureDatabase', () => ({

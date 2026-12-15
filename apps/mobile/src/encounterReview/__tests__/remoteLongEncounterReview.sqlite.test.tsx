@@ -7,7 +7,7 @@ import {
   harness,
   recordingId,
   assertPlanPages,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
 import { t } from '../../i18n';
@@ -17,8 +17,8 @@ import {
 } from '../../agent/execution/useInferenceConsent';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
-import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
-import * as pages from '../__fixtures__/remotePageAssertions';
+import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
+import * as pages from '../testSupport/remotePageAssertions';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),

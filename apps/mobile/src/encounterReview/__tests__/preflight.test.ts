@@ -4,7 +4,7 @@ import { syntheticEncounterModel } from '../../agent/encounter/syntheticFixture'
 import {
   sqliteEncounterFixture,
   sourceId,
-} from '../../agent/encounter/__fixtures__/sqliteFixture';
+} from '../../agent/encounter/testSupport/sqliteFixture';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createEncounterReviewService } from '../service';
 

@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
-import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
+import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 import {
   getGenericPassword,
@@ -20,10 +20,10 @@ import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
-import { consent } from '../__fixtures__/sqliteReview';
+import { consent } from '../testSupport/sqliteReview';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: jest.fn(),

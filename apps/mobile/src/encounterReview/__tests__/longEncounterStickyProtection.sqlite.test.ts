@@ -2,8 +2,8 @@ import '../testSupport/mockSelectedProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import { openLocalStorage } from '../../storage/secureDatabase';
-import { consent } from '../__fixtures__/sqliteReview';
-import { fixture, harness } from '../__fixtures__/longReviewHarness';
+import { consent } from '../testSupport/sqliteReview';
+import { fixture, harness } from '../testSupport/longReviewHarness';
 
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),

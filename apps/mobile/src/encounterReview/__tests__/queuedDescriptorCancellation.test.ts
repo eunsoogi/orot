@@ -1,6 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
