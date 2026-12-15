@@ -1,10 +1,7 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import {
-  apple,
-  localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
-import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
-import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
+import { apple, localData } from '../featureServiceFixtures';
+import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
+import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 
 /**
  * Synthetic models, data and text Conversation requests for the offer probe.

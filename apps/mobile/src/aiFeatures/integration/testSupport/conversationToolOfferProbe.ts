@@ -1,13 +1,13 @@
-import { conversationMutationExecution } from '../../aiFeatures/integration/conversationMutationExecution';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { executionOptions } from '../../aiFeatures/integration/featureServiceExecution';
-import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
-import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
-import { bindOwnedLiveConversationInvocation } from '../../voiceConversation/ownedLiveConversationInvocation';
-import { canonicalLiveCommonRegistration } from '../../voiceConversation/ownedLiveConversationDeclarations';
-import { conversationExternalEvidence } from '../conversationExternalEvidence';
-import { createConversationToolBundle } from '../conversationToolBundle';
+import { conversationMutationExecution } from '../conversationMutationExecution';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { executionOptions } from '../featureServiceExecution';
+import { createResearchInputTracker } from '../researchInputTracker';
+import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
+import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
+import { bindOwnedLiveConversationInvocation } from '../../../voiceConversation/ownedLiveConversationInvocation';
+import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
+import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
+import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import {
   composer,
   noIO,

@@ -15,7 +15,7 @@ import { describeConversationToolRequest } from '../conversationToolRequest';
 import {
   textConversationOffers,
   voiceCallOffers,
-} from '../testSupport/conversationToolOfferProbe';
+} from '../../aiFeatures/integration/testSupport/conversationToolOfferProbe';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
