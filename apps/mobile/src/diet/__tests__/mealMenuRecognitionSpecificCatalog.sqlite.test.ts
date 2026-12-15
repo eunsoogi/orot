@@ -140,7 +140,12 @@ test('distinct dishes and legible products link after the authorized photo respo
   expect(sent.prompt).toContain('브랜드·제품명');
   expect(sent.prompt).toContain('추측하지 마세요');
   const items = (await stored('specific')).meal.menuItems;
-  expect(items.map(item => [item.name, item.foodRef?.code ?? null])).toEqual([
+  expect(
+    items.map(({ name, foodRef }) => [
+      name,
+      foodRef?.kind === 'official_db' ? foodRef.code : (foodRef?.kind ?? null),
+    ]),
+  ).toEqual([
     ['된장국', 'soup'],
     ['오뚜기밥', 'rice'],
     ['오징어젓갈', 'squid'],
