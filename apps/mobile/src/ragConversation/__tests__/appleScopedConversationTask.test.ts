@@ -154,6 +154,26 @@ test('ordinary no-lookup turns do not imply access to a configured but excluded 
   expect(task.systemPrompt).not.toContain('For Europe PMC');
   expect(task.systemPrompt).not.toContain('Choose answerKind=prior_output');
   expect(task.systemPrompt).toContain('Choose answerKind=grounded');
+  expect(task.systemPrompt).toContain('attributed user reports');
+});
+
+test('ordinary and mixed symptom turns keep the clinical attribution rules', () => {
+  const task = scopeAppleConversationTask(
+    freshConversationTask,
+    options([health]),
+    evidence,
+  );
+  expect(task.taskVersion.endsWith('00')).toBe(true);
+  for (const required of [
+    'tentative, evidence-supported explanations',
+    'attributed user reports',
+    'preserve conflicting reports',
+    'material uncertainty',
+    'contradictory citations',
+    'does not establish indication, use, diagnosis, or causation',
+  ])
+    expect(task.systemPrompt).toContain(required);
+  expect(restoreConversationTask(task)?.systemPrompt).toBe(task.systemPrompt);
 });
 
 test('plain possibility and actual selected visit preserve the separately requested rules', () => {

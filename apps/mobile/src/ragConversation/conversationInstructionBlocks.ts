@@ -162,5 +162,5 @@ export function scopedConversationInstructions(
   return scope.possibility
     ? prompt
     : prompt +
-        ' Do not provide a definitive diagnosis, a numeric disease probability, or recommend starting, stopping or changing medication.';
+        ' Discuss only tentative, evidence-supported explanations. Separate observed records from attributed user reports, preserve conflicting reports, and state material uncertainty with supporting or contradictory citations. A medication record alone does not establish indication, use, diagnosis, or causation. Do not provide a definitive diagnosis, a numeric disease probability, or recommend starting, stopping or changing medication.';
 }
