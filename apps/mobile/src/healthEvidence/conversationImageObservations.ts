@@ -39,16 +39,29 @@ function readObservations(text: string, size: number): unknown[] {
     return [];
   }
 }
-/** A photo alone never supports a diagnosis. A named condition or a finished
- * sentence ending is a claim, not a visible feature, so it is rejected and
- * reported like an unreadable reply. 암 before a colour stays a colour. */
+/** A photo alone never supports a diagnosis. A named condition, a
+ * confirmation word or a finished sentence ending is a claim, not a visible
+ * feature. An observation must also name something a person can see: a
+ * colour, a mark, a shape or a body surface. A phrase that names neither,
+ * such as a bare condition name the lists below do not know, is not
+ * trusted. Rejected text is reported like an unreadable reply. 암 before a
+ * colour stays a colour. */
 const conditionName =
-  /암(?![갈적회녹청흑자])|종양|감염|골절|습진|건선|대상포진|포진|무좀|두드러기|아토피|피부염|염증|궤양|증후군|질병|질환|병변|흑색종|백반증|농가진|봉와직염/u;
+  /암(?![갈적회녹청흑자])|종양|감염|골절|습진|건선|대상포진|포진|무좀|두드러기|아토피|피부염|염증|궤양|증후군|질병|질환|병변|흑색종|백반증|농가진|봉와직염|백내장|녹내장|결막염|다래끼|통풍|당뇨|고혈압|빈혈|황달|[가-힣]+(?:염|증|병)(?=$|[ .,(]|으로|이|가|을|를|의|입)/u;
+const assertion =
+  /확인|소견|판정|확진|보임|보인|같음|같은|같아|틀림없|분명|명백|이므로|때문/u;
 const sentenceEnding =
   /(?:니다|이다|예요|에요|어요|아요|네요|군요|해요|함|임|됨|[가-힣]다)[.]?$/u;
+const visibleFeature =
+  /붉|빨간|빨갛|붉은|푸른|파란|파랗|노란|노랗|누런|흰|하얀|하얗|검은|검붉|까만|거무|갈색|보라|분홍|회색|초록|주황|자국|반점|얼룩|무늬|점|부위|부분|상처|딱지|물집|흉터|각질|갈라|부기|붓기|부어|부은|멍|긁힌|주름|털|혹|돌기|둥근|뾰족|모양|크기|표면|변색|윤기|건조|피부|손톱|발톱|입술|혀|잇몸|눈|머리카락|두피/u;
 export function isVisibleFeaturePhrase(value: string) {
   const text = value.trim();
-  return !conditionName.test(text) && !sentenceEnding.test(text);
+  return (
+    visibleFeature.test(text) &&
+    !conditionName.test(text) &&
+    !assertion.test(text) &&
+    !sentenceEnding.test(text)
+  );
 }
 
 function safeObservation(value: unknown): value is string {

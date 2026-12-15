@@ -2,7 +2,10 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
 import { visitBaseConsentScope } from '../../agent/execution/inferenceConsentScopes';
 import type { VisitQuestionEvidenceMetadata } from '../../agent/visitQuestions/evidence';
-import { createVisitConversationTool } from '../../agent/visitQuestions/conversationEvidenceTool';
+import {
+  createVisitConversationTool,
+  visitConversationToolReach,
+} from '../../agent/visitQuestions/conversationEvidenceTool';
 import type {
   PhotoObservation,
   PhotoPresentation,
@@ -36,7 +39,7 @@ type Window = { fromInclusive: string; toExclusive: string };
 async function prepareVisitMeals(
   selected: PhotoSelection,
   artifacts: boolean,
-  period: Window,
+  period: Window & { timeZone: string },
   signal: AbortSignal,
 ) {
   try {
@@ -54,12 +57,12 @@ async function prepareVisitMeals(
     if (!reader || signal.aborted) return {};
     const database = await openLocalAgentMemoryDatabase();
     // Meals are reviewed over the period tool's own reach, not the photo
-    // period, so a meal the tool could have read is counted when not allowed.
-    const end = Date.parse(period.toExclusive);
-    const lookback = {
-      fromInclusive: new Date(end - 366 * 86_400_000).toISOString(),
-      toExclusive: period.toExclusive,
-    };
+    // period, so a meal the tool could have read is counted when not allowed
+    // and one it could never read is not.
+    const lookback = visitConversationToolReach(
+      period.timeZone,
+      period.toExclusive,
+    );
     if (!reader.permitted) {
       const denied = await reader(database, { ...lookback, limit: 1 });
       return { notice: denied?.exclusion };

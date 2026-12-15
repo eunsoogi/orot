@@ -239,7 +239,8 @@ export async function generateDailyReportWithCalendar(
     },
   );
   if (saved.status === 'failed') return fail(saved.code);
-  if (!saved.publicationCurrent()) return fail('cancelled');
+  const afterSave = await supplement.afterSave(input, runId, saved);
+  if (afterSave) return fail(afterSave);
   const settled = await settle(external, saved, input, runId, signal);
   if (settled) return fail(settled);
   if (!saved.publicationCurrent()) return fail('cancelled');

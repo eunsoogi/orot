@@ -73,27 +73,33 @@ async function disease(f: Fixture) {
   return runner.mock.calls[0]![0].context;
 }
 
+// Each row is one image reply and the only description allowed through.
 test.each([
-  '피부암입니다.',
-  '대상포진으로 보입니다',
-  '손등의 습진',
-  '피부염이 확실함',
-])(
-  'a diagnosis in an image reply never reaches any of the three results (%s)',
-  async claim => {
-    const f = await openPhotoAnalysis({
-      reply: () => JSON.stringify([claim]),
-    });
+  [['피부암입니다.'], undefined],
+  [['대상포진으로 보입니다'], undefined],
+  [['손등의 습진'], undefined],
+  [['피부염이 확실함'], undefined],
+  [['백내장으로 확인'], undefined],
+  [['백내장'], undefined],
+  [['피부암입니다.', '손등의 붉은 반점', '백내장'], '손등의 붉은 반점'],
+] as const)(
+  'a diagnosis in an image reply never reaches any of the three results (%j)',
+  async (reply, kept) => {
+    const f = await openPhotoAnalysis({ reply: () => JSON.stringify(reply) });
     try {
       await f.approve();
-      await f.add('1', [firstJPEG]);
-      const results = [
+      await f.add('1', Array(reply.length).fill(firstJPEG));
+      const paths = [
         (await daily(f))?.facts,
         (await visit(f)).items,
         await disease(f),
-      ];
+      ].map(path => JSON.stringify(path ?? null));
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(3);
-      expect(JSON.stringify(results)).not.toContain(claim);
+      for (const path of paths) {
+        for (const claim of reply.filter(text => text !== kept))
+          expect(path).not.toContain(claim);
+        if (kept) expect(path).toContain(kept);
+      }
     } finally {
       f.close();
     }

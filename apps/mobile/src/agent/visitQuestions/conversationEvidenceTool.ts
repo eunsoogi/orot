@@ -55,6 +55,22 @@ function parseRange(value: unknown): JsonObject | undefined {
   return { fromDate, toDate };
 }
 
+/** Every instant the period tool can read: from the start of the local day
+ * 365 days before today, in the device time zone, up to now. A meal outside
+ * this reach could never be read, so it is never counted as left out. */
+export function visitConversationToolReach(
+  timeZone: string,
+  now: string,
+): Window {
+  const formatter = dayFormatter(timeZone);
+  const end = Date.parse(now);
+  const first = shiftDate(dateKey(formatter, end), -MAX_LOOKBACK_DAYS);
+  return {
+    fromInclusive: new Date(dayStart(first, formatter)).toISOString(),
+    toExclusive: new Date(end).toISOString(),
+  };
+}
+
 const DATE_FIELD: JsonObject = { type: 'string', pattern: DATE.source };
 
 /**

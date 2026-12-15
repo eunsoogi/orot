@@ -179,3 +179,24 @@ export function withDailyReportSupplement<
     })),
   ] as T[];
 }
+
+// A used photo can change without a notice while the save commits, as a
+// direct database write does. Prove it again after the commit and fence a
+// run whose photo or meal set no longer holds, so it is never shown.
+export async function afterSave(
+  input: Readonly<{
+    conversationSupplement?: DailyReportSupplement;
+    storage: Readonly<{ invalidate?: (runId: string) => Promise<unknown> }>;
+  }>,
+  runId: string,
+  saved: Readonly<{ publicationCurrent: () => boolean }>,
+): Promise<'source_unconfirmed_after_dispatch' | 'cancelled' | undefined> {
+  if (
+    input.conversationSupplement &&
+    !(await input.conversationSupplement.reprove())
+  ) {
+    await input.storage.invalidate?.(runId);
+    return 'source_unconfirmed_after_dispatch';
+  }
+  return saved.publicationCurrent() ? undefined : 'cancelled';
+}
