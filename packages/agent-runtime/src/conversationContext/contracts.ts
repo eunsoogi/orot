@@ -64,6 +64,15 @@ export type ConversationSummaryOutcome =
  */
 export interface ConversationContextPorts {
   read(signal: AbortSignal): Promise<ConversationCheckpointRead>;
+  /**
+   * Every eligible turn of the session, oldest first, without any checkpoint.
+   * Used when a current checkpoint's tail no longer holds the latest four
+   * turns (a tail turn was deleted), so its summary covers a turn that must
+   * now be sent verbatim. Reports `absent` because no checkpoint is applied.
+   */
+  readSession(
+    signal: AbortSignal,
+  ): Promise<Exclude<ConversationCheckpointRead, { status: 'current' | 'stale' }>>;
   /** True when the context fits the request budget the route already applies. */
   fits(context: ConversationPromptContext): boolean;
   summarize(

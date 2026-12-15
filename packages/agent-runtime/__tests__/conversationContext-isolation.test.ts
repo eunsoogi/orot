@@ -68,25 +68,23 @@ test.each(['prefix_changed', 'failed'] as const)(
   },
 );
 
-test('a turn deleted from the tail while summarizing is not sent with the new summary', async () => {
+test('a turn deleted from the tail while summarizing keeps the latest four remaining verbatim', async () => {
   const store = syntheticStore(syntheticTurns(20));
-  const { ports } = syntheticPorts(store, { budgetBytes: 2400 });
-  const read = ports.read;
-  let deleted = false;
-  ports.read = async (s) => {
-    const value = await read(s);
-    if (!deleted || value.status !== 'current') return value;
-    return { ...value, tail: value.tail.filter((turn) => turn.id !== 'turn-19') };
-  };
-  const summarize = ports.summarize;
-  ports.summarize = async (input, s) => {
-    deleted = true;
-    return summarize(input, s);
-  };
+  const { ports } = syntheticPorts(store, {
+    budgetBytes: 2400,
+    summarize: (input) => {
+      store.remove('turn-19');
+      return { status: 'summary', text: `Summary of ${input.turns.length}` };
+    },
+  });
   const result = await prepareConversationContext(ports, signal());
-  expect(result).toMatchObject({ status: 'ready', mode: 'compacted' });
-  if (result.status === 'ready')
-    expect(result.context.turns.map((turn) => turn.id)).toEqual(['turn-17', 'turn-18', 'turn-20']);
+  // The new summary covers turn 16, which is now one of the latest four, so
+  // it is not sent; the whole-session fallback keeps turn 16 verbatim.
+  expect(result).toMatchObject({ status: 'fallback', reason: 'prefix_changed' });
+  if (result.status !== 'fallback') return;
+  const ids = result.context.turns.map((turn) => turn.id);
+  expect(ids).not.toContain('turn-19');
+  expect(ids.slice(-4)).toEqual(['turn-16', 'turn-17', 'turn-18', 'turn-20']);
 });
 
 class Recorder extends BaseCallbackHandler {

@@ -31,7 +31,19 @@ export function syntheticStore(initial: readonly ConversationContextTurn[]) {
     append(more: readonly ConversationContextTurn[]) {
       turns = [...turns, ...more];
     },
+    /** Deletes one turn, as a user deletion or withdrawal would. Like the real
+     * store, only a deleted covered turn invalidates the checkpoint. */
+    remove(id: string) {
+      turns = turns.filter((turn) => turn.id !== id);
+    },
+    ids() {
+      return turns.map((turn) => turn.id);
+    },
     checkpoints,
+    /** The whole session without any checkpoint. */
+    session() {
+      return { status: 'absent' as const, turns };
+    },
     read(route: string): ConversationCheckpointRead {
       const saved = checkpoints.get(route);
       if (!saved) return { status: 'absent', turns };
@@ -80,6 +92,7 @@ export function syntheticPorts(
   );
   const ports: ConversationContextPorts = {
     read: async () => store.read(route),
+    readSession: async () => store.session(),
     fits: (context) => JSON.stringify(context).length <= options.budgetBytes,
     summarize,
     publish,
