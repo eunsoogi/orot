@@ -2,7 +2,7 @@ import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import { traceOverviewCard } from '../../storage/overviewCardTrace';
 import { readableRecordOwner } from '../../storage/readableRecordList';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
-import { readQuestionGeneration } from './savedVisitQuestionGeneration';
+import * as savedGeneration from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -149,7 +149,7 @@ async function restoreFenced(
       input.data,
       input.registry,
     );
-    const generation = readQuestionGeneration(row);
+    const generation = savedGeneration.readQuestionGeneration(row);
     generation.caveats.forEach(caveat => caveats.add(caveat));
     allGenerationMetadataRestored &&= generation.complete;
     questions.push({
@@ -192,6 +192,7 @@ async function restoreFenced(
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
     ...(sessions.size ? { generatedSessions: [...sessions] } : {}),
     caveats: [...caveats],
+    localNotices: savedGeneration.savedGenerationNotices(ordered),
     restorationWarning: hasGeneratedOnly || hasQuestionWithoutSourceSpan,
     // An empty appointment list has no legacy metadata to restore or warn about.
     restorationNotice: savedVisitQuestionNotice({

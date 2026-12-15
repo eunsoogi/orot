@@ -9,6 +9,7 @@ import {
   mealRecordModelText,
 } from '../../healthEvidence/conversationEvidenceText';
 import { fingerprint } from './evidenceUtils';
+import { t } from '../../i18n';
 
 type Reference = { source: string; recordId: string };
 type MealEvidence = NonNullable<
@@ -31,6 +32,9 @@ export type DailyReportSupplement = Readonly<{
   notices: readonly { text: string; sourceReferences: Reference[] }[];
   includesMeals: boolean;
   current: () => boolean;
+  /** Recheck used photos and meal access right before the report is saved.
+   * A failure retires `current`, so the report is not kept. */
+  reprove: () => Promise<boolean>;
 }>;
 
 /** Source names that are not local database rows of the report lineage. */
@@ -55,6 +59,7 @@ export function dailyReportSupplement(input: {
   meals?: MealEvidence;
   day: Day;
   current: () => boolean;
+  reprove: () => Promise<boolean>;
 }): DailyReportSupplement | undefined {
   const { observations, presentation, meals, day } = input;
   const records: DailyReportSourceRecord[] = [];
@@ -99,23 +104,29 @@ export function dailyReportSupplement(input: {
       sourceReferences: [ref],
     });
   });
-  const notices = [presentation.omission, meals?.exclusion].flatMap(text => {
-    if (!text) return [];
-    const ref = {
-      source: 'daily_notice',
-      recordId: `notice-${fingerprint(text)}`,
-    };
-    records.push({
-      ...ref,
-      revision: 'app-notice-v1',
-      occurrence: {
-        startInclusive: day.interval.fromInclusive,
-        endExclusive: day.interval.toExclusive,
-      },
-      ingestedAt: day.generationCutoff,
-    });
-    return [{ text, sourceReferences: [ref] }];
-  });
+  // Meals beyond the day's limit are reported, never dropped silently.
+  const overLimit = meals?.omittedCount
+    ? t('evidenceSource.mealLimit', { count: meals.omittedCount })
+    : undefined;
+  const notices = [presentation.omission, meals?.exclusion, overLimit].flatMap(
+    text => {
+      if (!text) return [];
+      const ref = {
+        source: 'daily_notice',
+        recordId: `notice-${fingerprint(text)}`,
+      };
+      records.push({
+        ...ref,
+        revision: 'app-notice-v1',
+        occurrence: {
+          startInclusive: day.interval.fromInclusive,
+          endExclusive: day.interval.toExclusive,
+        },
+        ingestedAt: day.generationCutoff,
+      });
+      return [{ text, sourceReferences: [ref] }];
+    },
+  );
   if (!records.length) return undefined;
   return {
     records,
@@ -123,6 +134,7 @@ export function dailyReportSupplement(input: {
     notices,
     includesMeals: facts.some(f => f.sourceReferences[0]?.source === 'meal'),
     current: input.current,
+    reprove: input.reprove,
   };
 }
 

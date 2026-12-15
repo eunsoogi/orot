@@ -53,6 +53,7 @@ const supplement = dailyReportSupplement({
   meals,
   day,
   current: () => true,
+  reprove: async () => true,
 })!;
 
 test('photo and meal facts keep labels, dates and menu text only, and notices stay app-written', () => {

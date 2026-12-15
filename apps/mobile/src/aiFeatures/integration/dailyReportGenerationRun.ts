@@ -164,6 +164,9 @@ export async function generateDailyReportWithCalendar(
       );
     if (latest.status === 'equivalent') proven = latest.snapshot;
   }
+  // A used Conversation photo or meal that changed fails before the save.
+  if (!((await input.conversationSupplement?.reprove()) ?? true))
+    return fail('source_unconfirmed_after_dispatch');
   if (!currentSelection.currentOwner()) return fail('cancelled');
   context = createDailyReportContext(
     calendar.context,

@@ -36,6 +36,9 @@ type PhotoAnalysis<T> = {
     signal: AbortSignal,
     presentation: PhotoPresentation,
     current: () => boolean,
+    /** Recheck every used photo, its owner and the image grant before a
+     * save. A failed recheck retires `current` for the rest of the run. */
+    reprove: () => Promise<boolean>,
   ) => Promise<T>;
   /** Synchronous handoff to the feature's publication owner after reproof. */
   readonly publish: (result: T, presentation: PhotoPresentation) => boolean;
@@ -170,14 +173,22 @@ export async function runWithConversationPhotos<T>(input: PhotoAnalysis<T>) {
     }
     const presentation = await collected.presentation(target);
     if (!(await verify())?.current() || !active()) return false;
-    const live = () => current() && active();
+    let retired = false;
+    const live = () => !retired && current() && active();
+    const reprove = async () => {
+      const proof = live() ? await verify() : undefined;
+      if (!proof?.current() || !live()) retired = true;
+      return !retired;
+    };
     const value = await generate(
       collected.observations,
       controller.signal,
       presentation,
       live,
+      reprove,
     );
-    if (!(await verify())?.current() || !active()) return false;
+    // The final proof also retires the run's `current` for a late reader.
+    if (!(await reprove())) return false;
     return publish(value, presentation);
   } finally {
     signal.removeEventListener('abort', stop);

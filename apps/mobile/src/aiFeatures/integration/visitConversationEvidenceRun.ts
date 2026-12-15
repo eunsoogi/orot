@@ -30,7 +30,7 @@ type Window = { fromInclusive: string; toExclusive: string };
 
 /**
  * Offer meals only when their text may be sent and the lookback holds one.
- * Without the meal permission, meals in the reviewed period get the local
+ * Without the meal permission, meals in that same lookback get the local
  * notice instead. Optional meal text never blocks the questions.
  */
 async function prepareVisitMeals(
@@ -53,19 +53,17 @@ async function prepareVisitMeals(
     });
     if (!reader || signal.aborted) return {};
     const database = await openLocalAgentMemoryDatabase();
-    if (!reader.permitted) {
-      const denied = await reader(database, {
-        fromInclusive: period.fromInclusive,
-        toExclusive: period.toExclusive,
-        limit: 1,
-      });
-      return { notice: denied?.exclusion };
-    }
+    // Meals are reviewed over the period tool's own reach, not the photo
+    // period, so a meal the tool could have read is counted when not allowed.
     const end = Date.parse(period.toExclusive);
     const lookback = {
       fromInclusive: new Date(end - 366 * 86_400_000).toISOString(),
       toExclusive: period.toExclusive,
     };
+    if (!reader.permitted) {
+      const denied = await reader(database, { ...lookback, limit: 1 });
+      return { notice: denied?.exclusion };
+    }
     if (!(await countMealsInPeriod(database, lookback))) return {};
     return {
       readMeals: async (

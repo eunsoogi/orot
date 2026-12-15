@@ -80,6 +80,7 @@ export async function runDailyReportWithSupplement<T>(input: {
     presentation: PhotoPresentation,
     observations: Parameters<typeof dailyReportSupplement>[0]['observations'],
     live: () => boolean,
+    reprove: () => Promise<boolean>,
   ) =>
     dailyReportSupplement({
       observations,
@@ -87,6 +88,8 @@ export async function runDailyReportWithSupplement<T>(input: {
       meals,
       day,
       current: () => live() && (meals?.isCurrent?.() ?? true),
+      reprove: async () =>
+        (await reprove()) && live() && (meals?.isCurrent?.() ?? true),
     });
   let outcome: { value: T } | undefined;
   await runWithConversationPhotos<T>({
@@ -97,8 +100,8 @@ export async function runDailyReportWithSupplement<T>(input: {
     signal,
     isCurrent: () => !signal.aborted,
     includes: () => true,
-    generate: async (observations, _signal, presentation, live) => {
-      const value = await run(build(presentation, observations, live));
+    generate: async (observations, _signal, presentation, live, reprove) => {
+      const value = await run(build(presentation, observations, live, reprove));
       outcome = { value };
       return value;
     },
@@ -106,5 +109,6 @@ export async function runDailyReportWithSupplement<T>(input: {
   });
   if (outcome) return outcome.value;
   // The image step retired before generation: continue without images.
-  return run(build({ sources: [] }, [], () => !signal.aborted));
+  const open = () => !signal.aborted;
+  return run(build({ sources: [] }, [], open, async () => open()));
 }
