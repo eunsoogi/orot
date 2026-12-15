@@ -15,6 +15,7 @@ async function fixture() {
   let listening = false;
   let admitted = true;
   let retireOnBody = false;
+  let transactions = 0;
   const sql: string[] = [];
   const track = (query: string) => {
     if (!listening) return;
@@ -27,8 +28,9 @@ async function fixture() {
       track(query);
       return raw.execute(query, args);
     },
-    transaction: work =>
-      raw.transaction(tx =>
+    transaction: work => {
+      if (listening) transactions++;
+      return raw.transaction(tx =>
         work({
           ...tx,
           execute(query, args) {
@@ -36,7 +38,8 @@ async function fixture() {
             return tx.execute(query, args);
           },
         }),
-      ),
+      );
+    },
   });
   try {
     await runMigrations(database);
@@ -76,6 +79,9 @@ async function fixture() {
       generation,
       seed,
       sql,
+      get transactions() {
+        return transactions;
+      },
       read(
         stamp?: { artifactId: string; createdAt: string },
         inputLease = activeLease,
@@ -119,37 +125,80 @@ test('exact earlier report display does not rerank or decode the same saved orig
     expect(f.sql).toHaveLength(5);
     expect(read.exact).not.toHaveBeenCalled();
     expect(read.shown).toHaveBeenCalledWith('previous', 'newer');
-    expect(
-      f.sql.filter(query => query.includes('AS checkpoint_question')),
-    ).toHaveLength(1);
-    expect(
-      f.sql.filter(
-        query => query.includes('UNION ALL') && query.includes('a.result_json'),
-      ),
-    ).toHaveLength(1);
   } finally {
     f.close();
   }
 });
 
-test('active exact stamped proposal does not switch to a newer same-session body', async () => {
-  const f = await fixture();
-  try {
-    await f.seed('active', 'older', older);
-    await f.seed('active', 'newer', newer);
-    const read = f.read({ artifactId: 'older', createdAt: older });
-    expect((await read.promise)?.paragraphs).toEqual([
-      'Synthetic saved body for older',
-    ]);
-    expect(read.shown).toHaveBeenCalledWith('active', 'older');
-    expect(read.exact).toHaveBeenCalledWith(expect.any(String), {
-      artifactId: 'older',
-      createdAt: older,
-    });
-  } finally {
-    f.close();
-  }
-});
+test.each([false, true])(
+  'active older exact stamp remains selected, newer corrupt=%s',
+  async corrupt => {
+    const f = await fixture();
+    try {
+      await f.seed('active', 'older', older);
+      await f.seed('active', 'newer', newer);
+      if (corrupt)
+        await f.database.execute(
+          "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.id','wrong') WHERE id='newer'",
+        );
+      const stamp = { artifactId: 'older', createdAt: older };
+      const read = f.read(stamp);
+      expect((await read.promise)?.paragraphs).toEqual([
+        'Synthetic saved body for older',
+      ]);
+      expect(read.shown).toHaveBeenCalledWith('active', 'older');
+      expect(read.exact).toHaveBeenCalledWith(expect.any(String), stamp);
+      expect(f.transactions).toBe(1);
+      expect(
+        f.sql.filter(query => query.includes('AS checkpoint_question')),
+      ).toHaveLength(2);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test.each(['active', 'previous'] as const)(
+  'stamped Overview decodes the global winner once (%s)',
+  async winningSession => {
+    const f = await fixture();
+    try {
+      const isActive = winningSession === 'active';
+      const artifactId = isActive ? 'newer' : 'older';
+      const createdAt = isActive ? newer : older;
+      await f.seed('active', artifactId, createdAt);
+      if (!isActive) await f.seed('previous', 'newer', newer);
+      const read = f.read({ artifactId, createdAt });
+      const detail = await read.promise;
+      expect(detail?.paragraphs).toEqual(['Synthetic saved body for newer']);
+      expect(read.shown).toHaveBeenCalledTimes(1);
+      expect(read.shown).toHaveBeenCalledWith(winningSession, 'newer');
+      if (isActive) {
+        expect(read.exact).toHaveBeenCalledWith(expect.any(String), {
+          artifactId,
+          createdAt,
+        });
+        expect(savedReportIdentity(detail!)).toMatchObject({ id: artifactId });
+      } else {
+        expect(read.exact).not.toHaveBeenCalled();
+        expect(savedReportIdentity(detail!)).toBeUndefined();
+        expect(detail?.conversationSources).toBeUndefined();
+      }
+      expect(f.transactions).toBe(1);
+      expect(
+        f.sql.filter(query => query.includes('AS checkpoint_question')),
+      ).toHaveLength(1);
+      expect(
+        f.sql.filter(
+          query =>
+            query.includes('UNION ALL') && query.includes('a.result_json'),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test('hidden earlier winner stays hidden and wrong current version cannot adopt or claim absence', async () => {
   const f = await fixture();
