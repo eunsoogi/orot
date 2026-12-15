@@ -1,8 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
-import type {
-  TaskResponderContract,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { conversationA2UICatalog } from '../conversationA2UI';
@@ -15,7 +13,6 @@ import {
 } from '../conversationA2UIArchive';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
-import type { GroundedRagAnswer } from '../task';
 
 const answer = '세부 사항 열기\n검증된 내용';
 const frame = (modal: Record<string, unknown> = {}) =>
@@ -38,16 +35,7 @@ const frame = (modal: Record<string, unknown> = {}) =>
     },
   });
 
-const base = {
-  createResultSchema: () => ({
-    properties: { answer: {} },
-    required: ['answer'],
-  }),
-  validateResult: (raw: Record<string, unknown>) => ({
-    status: 'valid',
-    value: { answerKind: 'conversation', ...raw },
-  }),
-} as unknown as TaskResponderContract<GroundedRagAnswer>;
+const base = a2uiAnswerContract();
 const oldTask = withConversationA2UIFrameSequence(base, () => true, '31');
 const task = withConversationA2UIModal(oldTask);
 

@@ -1,7 +1,5 @@
-import type {
-  TaskResponderContract,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
@@ -14,7 +12,7 @@ import { withFinalConversationCardWeight } from '../conversationA2UICardWeightTa
 import { withFinalConversationCaption } from '../conversationA2UICaptionTask';
 import { withConversationA2UIFrameSequence } from '../conversationA2UIFrameSequence';
 import { withConversationA2UIModal } from '../conversationA2UIModalTask';
-import { type GroundedRagAnswer, ragConversationTask } from '../task';
+import { ragConversationTask } from '../task';
 import { restoreConversationTask } from '../conversationTaskVersions';
 
 let mockFontScale = 1;
@@ -51,16 +49,7 @@ function frame(weight: unknown = 2, parent = 'Row', secondCard = false) {
     },
   });
 }
-const base = {
-  createResultSchema: () => ({
-    properties: { answer: {} },
-    required: ['answer'],
-  }),
-  validateResult: (raw: Record<string, unknown>) => ({
-    status: 'valid',
-    value: { answerKind: 'conversation', ...raw },
-  }),
-} as unknown as TaskResponderContract<GroundedRagAnswer>;
+const base = a2uiAnswerContract();
 const legacy = withFinalConversationCaption(
   withConversationA2UIModal(
     withConversationA2UIFrameSequence(base, () => true, '31'),
