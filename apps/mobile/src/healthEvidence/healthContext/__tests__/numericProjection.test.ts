@@ -4,18 +4,18 @@ import { compactReportToolFacts } from '../reportToolProjection';
 import type { HealthContextReport } from '../types';
 
 function fixture(count: number): HealthContextReport {
-  const date = (index: number) =>
+  const fixtureInstant = (index: number) =>
     new Date(Date.UTC(2025, 0, index + 1)).toISOString();
   const days = Array.from({ length: count }, (_, index) => ({
-    date: date(index).slice(0, 10),
-    fromInclusive: date(index),
-    toExclusive: date(index + 1),
+    date: fixtureInstant(index).slice(0, 10),
+    fromInclusive: fixtureInstant(index),
+    toExclusive: fixtureInstant(index + 1),
     partial: false,
   }));
   return {
     window: {
-      fromInclusive: date(0),
-      toExclusive: date(count),
+      fromInclusive: fixtureInstant(0),
+      toExclusive: fixtureInstant(count),
       timeZone: 'UTC',
     },
     days,
