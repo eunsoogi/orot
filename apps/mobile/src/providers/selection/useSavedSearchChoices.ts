@@ -4,14 +4,19 @@ import {
   readSavedModelSearchChoices,
   uncheckedSearchChoices,
 } from '../../agent/execution/savedModelSearchChoices';
-import type { SettingsModelChoices } from '../../agent/execution/settingsSearchGrants';
+import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { readMealRecordGrant } from '../../agent/execution/mealRecordGrant';
 import { mealRecordPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
 
 type State =
   | { status: 'loading' | 'unreadable' }
-  | { status: 'ready'; choices: SettingsModelChoices; current(): boolean };
+  | {
+      status: 'ready';
+      choices: SettingsSearchChoices;
+      mealRecords?: boolean;
+      current(): boolean;
+    };
 
 /** Only an unchanged selected target can preload saved choices. A draft toggle is never overwritten. */
 export function useSavedSearchChoices(store: ProviderSelectionStore) {
@@ -23,7 +28,11 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     current: () => true,
   });
   useEffect(() => () => read.current?.abort(), [services, store]);
-  function choose(option?: ProviderSelectionOption, sameTarget = false) {
+  function choose(
+    option?: ProviderSelectionOption,
+    sameTarget = false,
+    reviewMeals = false,
+  ) {
     read.current?.abort();
     if (!option || !sameTarget) {
       setState({
@@ -60,7 +69,9 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           controller.signal,
         );
         const grant =
-          result && option.privacyBoundary === 'selected-context-remote'
+          reviewMeals &&
+          result &&
+          option.privacyBoundary === 'selected-context-remote'
             ? await readMealRecordGrant(services, selected, controller.signal)
             : null;
         if (controller.signal.aborted || read.current !== controller) return;
@@ -75,7 +86,8 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
           result && current()
             ? {
                 status: 'ready',
-                choices: { ...result.choices, mealRecords },
+                choices: result.choices,
+                mealRecords,
                 current,
               }
             : { status: 'unreadable' },
@@ -90,7 +102,18 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     choose,
     status: state.status,
     choices: state.status === 'ready' ? state.choices : uncheckedSearchChoices,
-    change(choices: SettingsModelChoices) {
+    // Never add meal data or its decision to a search-recipient payload.
+    mealChoice: {
+      value: state.status === 'ready' && state.mealRecords === true,
+      onChange(mealRecords: boolean) {
+        setState(value =>
+          value.status === 'ready' && value.current()
+            ? { ...value, mealRecords }
+            : value,
+        );
+      },
+    },
+    change(choices: SettingsSearchChoices) {
       setState(value =>
         value.status === 'ready' && value.current()
           ? { ...value, choices }

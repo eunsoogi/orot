@@ -14,6 +14,7 @@ import {
   createdAt,
 } from '../../../../../packages/storage/__tests__/mealStorageSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { inferenceConsentCopy } from '../../agent/execution/inferenceConsentCopy';
 import { saveModelSettingsConsent } from '../../agent/execution/saveModelSettingsConsent';
 import { createSettingsConsentAuthorization } from '../../agent/execution/settingsConsentAuthorization';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
@@ -200,6 +201,9 @@ test.each(['local', 'remote'])(
       const outbound = request(
         JSON.stringify(result!.modelFacts),
         result!.consentScope,
+      );
+      expect(inferenceConsentCopy(outbound).information).toMatch(
+        /식단 기록.*식사 시각, 끼니, 메뉴 이름.*사진은 제외/,
       );
       expect(await consent.authorize(outbound)).toBe('authorized');
       expect(result?.isCurrent?.()).toBe(true);

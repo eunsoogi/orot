@@ -1,5 +1,8 @@
-import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
-import type { SettingsModelChoices } from '../../agent/execution/settingsSearchGrants';
+import {
+  SettingsConsentSwitch,
+  SettingsSearchConsentChoices,
+} from '../../agent/execution/SettingsSearchConsentChoices';
+import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
@@ -28,6 +31,7 @@ export function ProviderSelectionFooter({
   onConfirm,
   onCancel,
   searchChoices,
+  mealChoice,
   searchReviewStatus = 'ready',
   inlineConsent = true,
   showSummary = true,
@@ -39,11 +43,12 @@ export function ProviderSelectionFooter({
   readonly message: string;
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
-  readonly searchChoices?: SettingsModelChoices;
+  readonly searchChoices?: SettingsSearchChoices;
+  readonly mealChoice?: { value: boolean; onChange(checked: boolean): void };
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
-  readonly onSearchChoices?: (value: SettingsModelChoices) => void;
+  readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -102,12 +107,17 @@ export function ProviderSelectionFooter({
           inlineConsent={inlineConsent}
           summaryAbove={!showSummary}
           consentChoices={
-            searchChoices &&
-            onSearchChoices &&
-            (inlineConsent ||
-              option.privacyBoundary === 'selected-context-remote') ? (
+            mealChoice &&
+            option.privacyBoundary === 'selected-context-remote' ? (
+              <SettingsConsentSwitch
+                name="mealRecords"
+                copy={t('modelSettings.consentMealRecords')}
+                value={mealChoice.value}
+                onChange={mealChoice.onChange}
+                disabled={saving || searchReviewStatus !== 'ready'}
+              />
+            ) : searchChoices && onSearchChoices ? (
               <SettingsSearchConsentChoices
-                mealRecordsOnly={!inlineConsent}
                 value={searchChoices}
                 onChange={onSearchChoices}
                 disabled={saving || searchReviewStatus !== 'ready'}

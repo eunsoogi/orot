@@ -12,11 +12,6 @@ export interface SettingsSearchChoices {
   readonly web: boolean;
   readonly medical: boolean;
 }
-/** The optional meal row belongs to the model, never to a search recipient. */
-export interface SettingsModelChoices extends SettingsSearchChoices {
-  readonly mealRecords?: boolean;
-}
-
 /** Only separately checked recipients receive a grant; model approval is not search approval. */
 export function settingsSearchGrants(
   identity: SettingsConsentIdentity,

@@ -4,7 +4,7 @@ import {
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
-import type { SettingsModelChoices } from '../../agent/execution/settingsSearchGrants';
+import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type {
@@ -24,6 +24,7 @@ export function useConversationModelConfirmation({
   currentPendingOption,
   confirmationOption,
   searchChoices,
+  mealRecords,
   saving,
   setSaving,
   setSaveError,
@@ -41,7 +42,8 @@ export function useConversationModelConfirmation({
   pendingResolution: ProviderSelectionResolution | null;
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
-  searchChoices: SettingsModelChoices;
+  searchChoices: SettingsSearchChoices;
+  mealRecords: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -65,6 +67,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
+      mealRecords,
     ]),
     selectionStore,
     unifiedReview, // Only the canonical Settings disclosure may approve a photo.
@@ -112,7 +115,7 @@ export function useConversationModelConfirmation({
             reviewedPhoto,
             reviewedMeals,
           ),
-        unifiedReview && remote && searchChoices.mealRecords === true,
+        unifiedReview && remote && mealRecords,
       );
       if (!saved) return;
       // Capture the selected row only after explicit confirmation, under the

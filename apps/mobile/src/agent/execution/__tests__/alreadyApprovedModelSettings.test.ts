@@ -167,24 +167,24 @@ test('only the two Daily and two Visit base policies can add meal text', () => {
     identity.providerId,
   );
   const planned = original.flatMap(row => {
-    const option = mealRecordPermissionFor(row);
+    const mealPermission = mealRecordPermissionFor(row);
     if (!['daily_report', 'visit_questions'].includes(row.purpose)) {
-      expect(option).toBeUndefined();
+      expect(mealPermission).toBeUndefined();
       return [];
     }
-    expect(option?.dataCategories).toEqual([
+    expect(mealPermission?.dataCategories).toEqual([
       ...row.dataCategories,
       'meal_records',
     ]);
-    expect(option?.sourceKinds).toEqual(row.sourceKinds);
-    expect(option?.dataCategories).not.toContain('photo_ocr');
+    expect(mealPermission?.sourceKinds).toEqual(row.sourceKinds);
+    expect(mealPermission?.dataCategories).not.toContain('photo_ocr');
     expect(
       mealRecordPermissionFor({ ...row, dataCategories: ['photo_ocr'] }),
     ).toBeUndefined();
     expect(
       mealRecordPermissionFor({ ...row, policyVersion: 'future' }),
     ).toBeUndefined();
-    return [option?.purpose];
+    return [mealPermission?.purpose];
   });
   expect(planned.sort()).toEqual([
     'daily_report',
