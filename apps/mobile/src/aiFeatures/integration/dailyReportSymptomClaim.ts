@@ -32,12 +32,10 @@ export function dailyReportSymptomClaim(
     return [
       {
         rows: shown,
-        text: t(
-          key,
+        text:
           key === 'dailySynthesis.resolved'
-            ? { value0: names }
-            : { symptoms: names },
-        ),
+            ? t(key, { value0: names })
+            : t(key, { symptoms: names }),
       },
     ];
   });
