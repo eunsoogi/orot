@@ -38,7 +38,8 @@ export function DietMenuAnalysisConsent({
   const onDevice = input.destination === 'on-device';
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
-  const needsOverflowScroll = viewportHeight > 0 && contentHeight > viewportHeight + 1;
+  const needsOverflowScroll =
+    viewportHeight > 0 && contentHeight > viewportHeight + 1;
 
   const disclosure = (
     <View style={[styles.body, onDevice && styles.localBody]}>
@@ -54,7 +55,11 @@ export function DietMenuAnalysisConsent({
       </View>
       <View style={styles.card}>
         <Field
-          label={t(onDevice ? 'diet.consent.recipientOnDevice' : 'diet.consent.recipient')}
+          label={t(
+            onDevice
+              ? 'diet.consent.recipientOnDevice'
+              : 'diet.consent.recipient',
+          )}
           value={input.recipient}
           testID="diet-analysis-consent-recipient"
         />
@@ -71,25 +76,40 @@ export function DietMenuAnalysisConsent({
       />
       <View style={styles.card}>
         <Field
-          label={t(onDevice ? 'diet.consent.sentOnDevice' : 'diet.consent.sent')}
+          label={t(
+            onDevice ? 'diet.consent.sentOnDevice' : 'diet.consent.sent',
+          )}
           value={t('diet.consent.sentValue')}
         />
         <Field
-          label={t(onDevice ? 'diet.consent.notSentOnDevice' : 'diet.consent.notSent')}
+          label={t(
+            onDevice ? 'diet.consent.notSentOnDevice' : 'diet.consent.notSent',
+          )}
           value={t('diet.consent.notSentValue')}
         />
         <View style={[styles.box, styles.caution]}>
           <Text style={styles.value}>
-            {t(onDevice ? 'diet.consent.cautionOnDevice' : 'diet.consent.caution')}
+            {t(
+              onDevice
+                ? 'diet.consent.cautionOnDevice'
+                : 'diet.consent.caution',
+            )}
           </Text>
         </View>
         <View style={[styles.box, styles.future]}>
           <Text style={styles.value}>
-            {t(onDevice ? 'diet.consent.futureOnDevice' : 'diet.consent.future')}
+            {t(
+              onDevice ? 'diet.consent.futureOnDevice' : 'diet.consent.future',
+            )}
           </Text>
         </View>
       </View>
-      {failed ? <DietNotice notice={{ message: t('diet.consent.failed') }} tone="danger" /> : null}
+      {failed ? (
+        <DietNotice
+          notice={{ message: t('diet.consent.failed') }}
+          tone="danger"
+        />
+      ) : null}
     </View>
   );
   const actions = (
@@ -122,12 +142,14 @@ export function DietMenuAnalysisConsent({
           alwaysBounceVertical={false}
           bounces={false}
           scrollEnabled={needsOverflowScroll}
-          onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+          onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
         >
           <View
             style={styles.localPage}
             testID="diet-analysis-consent-page"
-            onLayout={(event) => setContentHeight(event.nativeEvent.layout.height)}
+            onLayout={event =>
+              setContentHeight(event.nativeEvent.layout.height)
+            }
           >
             {disclosure}
             {actions}
@@ -135,7 +157,9 @@ export function DietMenuAnalysisConsent({
         </ScrollView>
       ) : (
         <>
-          <ScrollView testID="diet-analysis-consent-scroll">{disclosure}</ScrollView>
+          <ScrollView testID="diet-analysis-consent-scroll">
+            {disclosure}
+          </ScrollView>
           {actions}
         </>
       )}
@@ -163,7 +187,11 @@ function Field({
 const styles = StyleSheet.create({
   content: { flex: 1, minHeight: 0 },
   body: { gap: appSpacing.lg, paddingBottom: appSpacing.lg },
-  localBody: { gap: appSpacing.md, paddingTop: appSpacing.xs, paddingBottom: appSpacing.sm },
+  localBody: {
+    gap: appSpacing.md,
+    paddingTop: appSpacing.xs,
+    paddingBottom: appSpacing.sm,
+  },
   fill: { flexGrow: 1 },
   localPage: { flexGrow: 1, justifyContent: 'space-between' },
   heading: { alignItems: 'center', gap: appSpacing.sm },
