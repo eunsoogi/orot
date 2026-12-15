@@ -5,6 +5,7 @@ export type ConversationVisibilityChange = 'hidden' | 'restored';
 type Listener = (
   sessionId?: string,
   change?: ConversationVisibilityChange,
+  databaseOwner?: object,
 ) => void;
 const listeners = new Set<Listener>();
 
@@ -22,10 +23,11 @@ export function subscribeConversationVisibility(listener: Listener) {
 export function notifyConversationVisibilityChanged(
   sessionId?: string,
   change?: ConversationVisibilityChange,
+  databaseOwner?: object,
 ) {
   for (const listener of listeners) {
     try {
-      listener(sessionId, change);
+      listener(sessionId, change, databaseOwner);
     } catch {
       // One UI listener cannot undo the archive transaction or block another.
     }

@@ -42,6 +42,7 @@ export type ShownPeriod = Readonly<{
 }>;
 export type ShownReportDependencies = {
   readonly cited: Set<string>;
+  readonly citedByKind: Map<string, Set<string>>;
   /** The shown reports and every earlier answer they derive from. */
   readonly reports: Set<string>;
   readonly citedSummaries: Set<string>;
@@ -58,6 +59,7 @@ export async function readShownReportDependencies(
 ): Promise<ShownReportDependencies> {
   const found: ShownReportDependencies = {
     cited: new Set(),
+    citedByKind: new Map(),
     reports: new Set(),
     citedSummaries: new Set(),
     periods: [],
@@ -97,7 +99,15 @@ export async function readShownReportDependencies(
         const match = /^research-([1-9]\d*)$/u.exec(record);
         if (match) visit({ kind: 'research', id: Number(match[1]) });
         else found.opaque = true;
-      } else found.cited.add(record);
+      } else {
+        found.cited.add(record);
+        if (typeof source !== 'string') found.opaque = true;
+        else {
+          const typed = found.citedByKind.get(source) ?? new Set<string>();
+          typed.add(record);
+          found.citedByKind.set(source, typed);
+        }
+      }
     }
     for (const row of windows.rows)
       found.periods.push({

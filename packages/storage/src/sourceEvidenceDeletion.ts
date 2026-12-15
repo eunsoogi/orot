@@ -9,12 +9,21 @@ import type { SqlDatabase, SqlExecutor } from './sql';
 export type SourceDeletionTimingPhase =
   'admission' | 'references' | 'fences' | 'vectors' | 'cascade' | 'context' | 'settlement';
 
+export type SourceDeletionCapture = {
+  readonly before: (transaction: SqlExecutor) => Promise<unknown>;
+  readonly after: (
+    transaction: SqlExecutor,
+    references: Awaited<ReturnType<typeof readOwnedDeletionReferences>>,
+  ) => Promise<void>;
+};
+
 /** Keep vector fences, dependency cascades and context cleanup on the same SQL owner. */
 export async function deleteSourceEvidence(
   database: SqlDatabase,
   id: string,
   withinDeletionTransaction?: (transaction: SqlExecutor) => Promise<void>,
   observe?: SqlTimingObserver<SourceDeletionTimingPhase>,
+  capture?: SourceDeletionCapture,
 ): Promise<boolean> {
   let deleted = false;
   await timeOwnedSqlTransaction(
@@ -33,6 +42,7 @@ export async function deleteSourceEvidence(
         return readOwnedDeletionReferences(transaction, sourceId);
       });
       if (!references) return;
+      await capture?.before(transaction);
       const clear = await timeSqlWork(observe, 'fences', () =>
         stageSourceDeletionFences(transaction, references),
       );
@@ -42,6 +52,7 @@ export async function deleteSourceEvidence(
         deleteStoredRecord(transaction, 'source_record', sourceId),
       );
       await timeSqlWork(observe, 'context', clear);
+      if (deleted) await capture?.after(transaction, references);
     },
     observe &&
       ((phase, event) => {

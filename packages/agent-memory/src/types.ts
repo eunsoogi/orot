@@ -67,10 +67,22 @@ export type SourceCascadeBatchObserver = (
   event: 'begin' | 'success' | 'failure',
 ) => void;
 
+/** Derived reports can be withdrawn by committed fences without deleting a Memory row. */
+export interface DerivedReportWithdrawal {
+  readonly artifactIds?: ReadonlySet<string>;
+  readonly summaryIds?: ReadonlySet<string>;
+}
+
+export interface AgentMemorySourceCascadeReceipt {
+  readonly deletedMemoryIds: readonly string[];
+  readonly derivedWithdrawal?: DerivedReportWithdrawal;
+}
+
 export interface AgentMemorySourceCascade {
   readonly references: ReadonlySet<string>;
   readonly typedReferences?: readonly { id: string; kind: string }[];
   readonly candidateIds: readonly string[];
+  readonly captureDerivedWithdrawal?: boolean;
   readonly observe?: SourceCascadeBatchObserver;
 }
 
@@ -85,11 +97,11 @@ export interface AgentMemoryStorageAdapter extends StorageAdapter {
   listQuarantineRevision?(): Promise<string>;
   markSourceRemoved(sourceId: string, kinds?: readonly string[]): Promise<void>;
   beginBatch(): void;
-  /** The owning adapter rechecks current scope, applies fences atomically and returns committed Memory IDs. */
+  /** The owning adapter rechecks current scope, applies fences atomically and returns separate committed Memory and report results. */
   commitSourceCascade?(
     intent: AgentMemorySourceCascade,
     namespaceIdentity?: string,
-  ): Promise<readonly string[]>;
+  ): Promise<AgentMemorySourceCascadeReceipt | readonly string[]>;
   /** An optional app-private witness is consumed only by the same write batch. */
   commitBatch(witness?: { readonly recordId: string; readonly context: unknown }): Promise<void>;
   rollbackBatch(): void;

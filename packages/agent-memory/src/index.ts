@@ -24,6 +24,7 @@ export type {
   AgentMemoryReviewState,
   AgentMemorySourceDate,
   AgentMemorySourceCascade,
+  AgentMemorySourceCascadeReceipt,
   AgentMemoryStorageAdapter,
   AgentMemoryToolPolicy,
   PersistedMemoryRecord,
