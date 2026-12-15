@@ -1,4 +1,4 @@
-import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
+import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
