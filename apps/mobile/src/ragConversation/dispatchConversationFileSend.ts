@@ -77,10 +77,10 @@ export async function dispatchConversationFileSend(input: {
   ) => {
     // Session preparation may have yielded after the user changed the question.
     if (submitted !== question) return { status: 'unavailable' as const };
-    // Route ownership stays separate so a post-approval recipient or model change
-    // can show its own notice; consent withdrawal and turn replacement stay silent.
-    const stillCurrent = () =>
-      current() && !storeSignal?.aborted && grant.current();
+    // Ownership is only this composer turn. The route and the Settings grant are
+    // checked separately: a saved model change lapses both, and the user should
+    // learn the route changed, while a replaced turn or unmount stays silent.
+    const stillCurrent = () => current() && !storeSignal?.aborted;
     const run = createConversationSelectedFileSend({
       selected: authorization.selected,
       fileExtension: receipt.mediaType === 'application/pdf' ? 'pdf' : 'txt',
@@ -90,6 +90,7 @@ export async function dispatchConversationFileSend(input: {
       signal,
       isCurrent: stillCurrent,
       isRouteCurrent: authorization.current,
+      isConsentCurrent: grant.current,
       readVerifiedOriginal: () =>
         consumeVerifiedConversationFile(draftKey, receipt),
       subscribeInvalidation: listener => {

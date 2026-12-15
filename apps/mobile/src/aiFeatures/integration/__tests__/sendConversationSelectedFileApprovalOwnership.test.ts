@@ -16,10 +16,12 @@ function harness(
     during?: Phase;
     approve?: boolean;
     routeCurrent?: { value: boolean };
+    consentCurrent?: { value: boolean };
     owner?: AbortController;
   } = {},
 ) {
-  const { change, during = 'confirm', approve = true, routeCurrent } = options;
+  const { change, during = 'confirm', approve = true } = options;
+  const { routeCurrent, consentCurrent } = options;
   const transport = syntheticFileTransport('Synthetic PDF reply.');
   const selected = syntheticFileSelection(transport);
   const owner = options.owner ?? new AbortController();
@@ -44,6 +46,7 @@ function harness(
     signal: owner.signal,
     isCurrent: () => true,
     ...(routeCurrent && { isRouteCurrent: () => routeCurrent.value }),
+    ...(consentCurrent && { isConsentCurrent: () => consentCurrent.value }),
     readVerifiedOriginal,
     subscribeInvalidation: () => () => {},
     confirm,
@@ -84,6 +87,19 @@ test('a caller route witness that lapses during approval reports a route change'
     },
   });
   await expect(run()).resolves.toEqual({ status: 'route_changed' });
+  expect(readVerifiedOriginal).not.toHaveBeenCalled();
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test('withdrawn Settings consent alone during approval stays a silent cancel', async () => {
+  const consentCurrent = { value: true };
+  const { run, transport, readVerifiedOriginal } = harness({
+    consentCurrent,
+    change: () => {
+      consentCurrent.value = false;
+    },
+  });
+  await expect(run()).resolves.toEqual({ status: 'cancelled' });
   expect(readVerifiedOriginal).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
 });

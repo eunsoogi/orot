@@ -1,15 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import {
   selectedFileRouteChanges,
   syntheticFileSelection,
   syntheticFileTransport,
 } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
-import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
-import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts } from '../conversationSelectedFileAuthorization';
-import { createConversationSessions } from '../conversationSessions';
+import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
 
 jest.mock('../conversationFileNativeModule', () => ({
   hasConversationFilePicker: jest.fn(() => true),
@@ -50,11 +48,6 @@ async function setup(onConfirm: (route: Route) => boolean) {
     routeCurrent = false;
     listeners.forEach(listener => listener());
   };
-  jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce({
-    id: 'synthetic-receipt',
-    mediaType: 'text/plain',
-    byteCount: 11,
-  });
   jest.mocked(conversationSelectedFilePorts.authorization).mockResolvedValue({
     selected,
     current: () => routeCurrent,
@@ -70,42 +63,13 @@ async function setup(onConfirm: (route: Route) => boolean) {
   jest
     .mocked(conversationSelectedFilePorts.confirm)
     .mockImplementationOnce(async () => onConfirm({ selected, storeChange }));
-  const store = createConversationSessions();
-  const id = store.getSnapshot().activeId;
-  store.setDraft(id, DRAFT);
-  const session = store.getSnapshot().sessions.find(item => item.id === id)!;
-  const view = await render(
-    <AttachmentChooserEnabled.Provider value>
-      <ConversationRecordingComposer
-        unified
-        ordinaryEntry
-        modelRevision={1}
-        routeKey="overview"
-        session={session}
-        store={store}
-        send={jest.fn(async () => ({ status: 'unavailable' as const }))}
-        onChangeText={value => store.setDraft(id, value)}
-        compact={false}
-        preflightError=""
-        photo={{ status: 'empty', onSelect: jest.fn(), onRemove: jest.fn() }}
-      />
-    </AttachmentChooserEnabled.Provider>,
-  );
-  await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
-  const sheet = await screen.findByTestId('conversation-attachment-sheet');
-  await fireEvent.press(screen.getByRole('button', { name: /^파일/ }));
-  await act(async () => {
-    await sheet.props.onDismiss();
-  });
-  await screen.findByTestId('conversation-file-selection');
+  const { store, view, draft } = await renderStagedFileComposer(DRAFT);
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   await act(async () => {});
   expect(conversationSelectedFilePorts.confirm).toHaveBeenCalledTimes(1);
   expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
-  expect(store.getSnapshot().sessions.find(s => s.id === id)?.draft).toBe(
-    DRAFT,
-  );
+  expect(draft()).toBe(DRAFT);
   return () => {
     view.unmount();
     store.dispose();

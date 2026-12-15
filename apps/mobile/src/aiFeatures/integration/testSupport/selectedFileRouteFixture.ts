@@ -26,6 +26,7 @@ export function syntheticFileTransport(text = 'Synthetic file reply.') {
  */
 export function syntheticFileSelection(
   transport = syntheticFileTransport(),
+  onKeyRequest?: () => void,
 ): MutableFileSelection {
   const descriptor = apiKeyProviderDescriptor('anthropic-api')!;
   const provider = createApiKeyLanguageModelProvider({
@@ -37,7 +38,10 @@ export function syntheticFileSelection(
       directPhoto: true,
     },
     modelDisplayName: 'Claude Sonnet',
-    requestKey: async () => 'sk-ant-synthetic',
+    requestKey: async () => {
+      onKeyRequest?.();
+      return 'sk-ant-synthetic';
+    },
     transport,
   });
   return {
