@@ -15,10 +15,12 @@ export type ConversationCompletionIdentity = {
  * it is shown as saved. Only access applies here: a hidden, removed or
  * cleared conversation, a deleted answer, a removed attachment, or a hidden,
  * removed or explicitly deleted generated parent. No source body, revision,
- * snapshot or period aggregate is read. */
+ * snapshot or period aggregate is read. The owner is checked again after
+ * the read so an answer is never returned to a retired owner. */
 export function createConversationCompletionReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent: () => boolean = () => true,
 ) {
   return async (identity: ConversationCompletionIdentity) => {
     await ensure();
@@ -48,6 +50,7 @@ export function createConversationCompletionReader(
       if (await savedReportAccessWithdrawn(tx, artifact.id)) return;
       answer = artifact.answer;
     });
-    return answer;
+    // A database owner retired after the read never receives its answer.
+    return isCurrent() ? answer : null;
   };
 }

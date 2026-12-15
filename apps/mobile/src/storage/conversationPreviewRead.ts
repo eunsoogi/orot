@@ -1,7 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
-import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
 import { conversationPreviewSchemaSnapshot } from './conversationPreviewSchema';
 import type { Lease, Template } from './conversationPreviewStorage';
 import { eligibleConversationPreviewSources } from './conversationPreviewSources';
@@ -63,28 +62,15 @@ export async function verifyConversationPreviewBody(
   return true;
 }
 
-/** Display boundary (#3144): the preview was validated when it was written.
- * Showing it again checks only durable deletion markers of its sources; no
- * source body, revision, snapshot or period aggregate is read. */
-async function previewSourcesRemoved(
-  tx: SqlExecutor,
-  lease: Lease,
-  preview: PreviewInput,
-) {
-  const decoded = decodePreview(lease, preview);
-  if (!decoded) return true;
-  try {
-    await assertConversationSourcesNotRemoved(tx, decoded);
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-/** Restore an interrupted preview as it was written. */
+/** Restore an interrupted preview as it was written (#3144). The preview was
+ * validated when it was written, and any write to a source or deletion-marker
+ * table removes every stored preview in the same transaction
+ * (`setupConversationPreviewSchema`). Showing it again reads only the preview,
+ * its request and session rows: no source, evidence or period table. */
 export function createConversationPreviewReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent: () => boolean = () => true,
 ) {
   return {
     /** Recovered prose remains an incomplete preview and is never a validated answer. */
@@ -117,7 +103,7 @@ export function createConversationPreviewReader(
           return;
         }
         if (
-          await previewSourcesRemoved(tx, lease, {
+          !decodePreview(lease, {
             createdAt: row.created_at,
             question: row.question,
             template,
@@ -129,7 +115,8 @@ export function createConversationPreviewReader(
         }
         body = row.body;
       });
-      return body;
+      // A database owner retired after the read never receives its preview.
+      return isCurrent() ? body : null;
     },
   };
 }

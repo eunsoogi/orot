@@ -118,3 +118,63 @@ test('aggregate-only deletion keeps the completed answer and hiding the conversa
     f.close();
   }
 });
+
+// #3144: an answer read for a database owner that retires during the read is
+// never handed back by the refresh.
+test('refresh returns no answer when its database owner retires during the read', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(connection.database);
+    const database = connection.database;
+    let owned = true;
+    let retireAfterRead = false;
+    const storage = createConversationArtifactStorage(
+      {
+        ...database,
+        execute: database.execute.bind(database),
+        transaction: async operation => {
+          const result = await database.transaction(operation);
+          if (retireAfterRead) owned = false;
+          return result;
+        },
+      },
+      () => owned,
+    );
+    let sequence = 0;
+    const sessions = createConversationSessions({
+      retention: createConversationSessionRetention({
+        openStorage: async () => storage,
+        createId: () => `retired-${++sequence}`,
+        now: () => '2026-11-13T00:00:00.000Z',
+      }),
+    });
+    const sender = jest.fn(async (question, _history, signal, observer) => {
+      await observer!.onRetentionCandidate!(
+        {
+          question,
+          answer: 'Synthetic answer',
+          providerId: 'p',
+          modelId: 'm',
+          sources: [],
+          citations: [],
+        },
+        signal!,
+      );
+      return {
+        status: 'answer' as const,
+        answer: 'Synthetic answer',
+        citations: [],
+      };
+    });
+    const handle = sessions.sendOwnedPrompt(1, 'Synthetic question', sender);
+    expect(await handle.completion).toMatchObject({ status: 'completed' });
+    retireAfterRead = true;
+    const refreshed = await handle.readCurrentCompletion();
+    expect(owned).toBe(false);
+    expect(refreshed).toBeNull();
+    expect(sender).toHaveBeenCalledTimes(1);
+    sessions.dispose();
+  } finally {
+    connection.close();
+  }
+});
