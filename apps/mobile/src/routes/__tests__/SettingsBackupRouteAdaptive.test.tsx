@@ -187,7 +187,7 @@ test('backup route opens from Settings, reflows by usable region and returns', a
   expect(screen.getByTestId('settings-backup-auto-switch')).toBeTruthy();
   expect(screen.getByTestId('settings-backup-notes')).toBeTruthy();
   expect(screen.queryByTestId('settings-backup-intro')).toBeNull();
-
+  expect(screen.getByText(/마지막 오롯 백업을 확인해 주세요/u)).toBeVisible();
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const direction = () =>
     StyleSheet.flatten(

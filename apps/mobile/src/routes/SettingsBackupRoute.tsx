@@ -85,6 +85,8 @@ export function SettingsBackupSection({
           </PageHeading>
         )}
         <Text style={styles.description}>{t('backup.pageDescription')}</Text>
+        {/* App deletion affects the local copy even when this build cannot back up. */}
+        <Text style={styles.note}>{t('backup.appDeletionRisk')}</Text>
       </View>
       {showIntro ? <BackupIntroCard /> : null}
       <BackupStatusCard display={display} />
