@@ -30,7 +30,7 @@ export async function consumeTaskModelResponse<TResult>(
   context.responseCorrectionInstruction = undefined;
   if (context.options.task.stagedNativeAnalysis) {
     const result = await runStagedNativeAnalysis(context, state, request, input);
-    if ('state' in result) return result.state;
+    if ('state' in result) return result.state ?? completeState();
     const consumed = await consumeInitialOutcome(
       context,
       result.finalState,
