@@ -66,3 +66,4 @@ export const preferredIcedAmericanoRows = [
   ['D220-748080000-0002', '컴포즈커피'],
   ['D220-748000000-0448', '스타벅스'],
 ] as const;
+// Temporary TypeScript-only probe for #3839; this pull request is closed unmerged.
