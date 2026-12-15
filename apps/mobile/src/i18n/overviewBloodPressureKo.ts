@@ -9,21 +9,21 @@ export const overviewBloodPressureKo = {
   'overview.bloodPressure.summaryLabel':
     '{title}. {date} 마지막 측정. {reading}. {time}.',
   'overview.bloodPressure.changeBothUp':
-    '수축기 {systolic}, 이완기 {diastolic} mmHg 높아졌어요',
+    '수축기 {systolic}, 이완기 {diastolic} 높아졌어요',
   'overview.bloodPressure.changeBothDown':
-    '수축기 {systolic}, 이완기 {diastolic} mmHg 낮아졌어요',
+    '수축기 {systolic}, 이완기 {diastolic} 낮아졌어요',
   'overview.bloodPressure.changeUpDown':
-    '수축기는 {systolic} mmHg 높아지고 이완기는 {diastolic} mmHg 낮아졌어요',
+    '수축기는 {systolic} 높아지고 이완기는 {diastolic} 낮아졌어요',
   'overview.bloodPressure.changeDownUp':
-    '수축기는 {systolic} mmHg 낮아지고 이완기는 {diastolic} mmHg 높아졌어요',
+    '수축기는 {systolic} 낮아지고 이완기는 {diastolic} 높아졌어요',
   'overview.bloodPressure.changeSystolicUp':
-    '수축기는 {systolic} mmHg 높아지고 이완기는 비슷해요',
+    '수축기는 {systolic} 높아지고 이완기는 비슷해요',
   'overview.bloodPressure.changeSystolicDown':
-    '수축기는 {systolic} mmHg 낮아지고 이완기는 비슷해요',
+    '수축기는 {systolic} 낮아지고 이완기는 비슷해요',
   'overview.bloodPressure.changeDiastolicUp':
-    '수축기는 비슷하고 이완기는 {diastolic} mmHg 높아졌어요',
+    '수축기는 비슷하고 이완기는 {diastolic} 높아졌어요',
   'overview.bloodPressure.changeDiastolicDown':
-    '수축기는 비슷하고 이완기는 {diastolic} mmHg 낮아졌어요',
+    '수축기는 비슷하고 이완기는 {diastolic} 낮아졌어요',
   'overview.bloodPressure.compareDevices':
     '혈압은 측정 기기가 달라 비교하지 않았어요.',
   'overview.bloodPressure.compareUnavailable':

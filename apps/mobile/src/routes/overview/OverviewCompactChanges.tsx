@@ -6,6 +6,7 @@ import {
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
+import { OverviewChangeSentence } from './OverviewChangeSentence';
 import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 import { appColors } from '../../layout/appColors';
 import {
@@ -115,25 +116,11 @@ export function OverviewCompactChanges({
       </View>
       <View style={styles.section} testID="overview-recent-changes-content">
         {winner ? (
-          <Text
+          <OverviewChangeSentence
             accessibilityLabel={winner.text.detail}
-            style={compact.sentence}
+            spans={winner.text.spans}
             testID={`overview-recent-change-${winner.choice}`}
-          >
-            {winner.text.spans.map((span, index) =>
-              span.kind === 'evidence' ? (
-                <Text
-                  key={index}
-                  style={compact.evidence}
-                  testID="overview-recent-change-evidence"
-                >
-                  {span.text}
-                </Text>
-              ) : (
-                span.text
-              ),
-            )}
-          </Text>
+          />
         ) : null}
         {pending || (rows.length === 0 && (available || failed)) ? (
           <OverviewWidgetStatusLine
@@ -158,10 +145,4 @@ const compact = StyleSheet.create({
   // The entire tile is the touch target; its heading has no separate control.
   heading: { minHeight: 0 },
   title: { ...appTypography.sectionLarge, color: appColors.text },
-  sentence: {
-    flexShrink: 1,
-    ...appTypography.title3,
-    color: appColors.text,
-  },
-  evidence: { color: appColors.primaryText },
 });
