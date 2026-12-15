@@ -23,13 +23,15 @@ export function installNativeModule(name: string, value: unknown) {
 /** Register at suite scope for tests that replace the same bridge repeatedly.
  * A failed assertion must not leave the last replacement in the next test. */
 export function mockNativeModulePerTest(name: string) {
-  let restore: (() => void) | undefined;
-  afterEach(() => {
-    restore?.();
-    restore = undefined;
-  });
-  return (value: unknown) => {
-    restore?.();
-    restore = installNativeModule(name, value);
-  };
+  let undo: (() => void) | undefined;
+  function restore() {
+    undo?.();
+    undo = undefined;
+  }
+  function replace(value: unknown) {
+    restore();
+    undo = installNativeModule(name, value);
+  }
+  afterEach(restore);
+  return Object.assign(replace, { restore });
 }
