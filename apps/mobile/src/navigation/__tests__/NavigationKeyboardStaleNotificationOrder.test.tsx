@@ -1,3 +1,4 @@
+import '../testSupport/mockKeyboardSafeArea';
 import { act, screen } from '@testing-library/react-native';
 import {
   dockedFrame,
@@ -12,12 +13,6 @@ import {
   waitForMissedHideGrace,
   windowHeight,
 } from '../testSupport/keyboardReturnHarness';
-
-jest.mock('react-native-safe-area-context', () =>
-  (
-    require('../testSupport/safeAreaEdgesMock') as typeof import('../testSupport/safeAreaEdgesMock')
-  ).safeAreaEdgesMock(),
-);
 
 describe('stale keyboard notification order in the navigation root', () => {
   beforeEach(installKeyboardReturnHarness);

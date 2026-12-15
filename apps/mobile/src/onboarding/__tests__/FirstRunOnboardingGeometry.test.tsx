@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { AppText } from '../../layout/AppText';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
@@ -18,18 +18,12 @@ import {
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn(), clear: jest.fn() },
 }));
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    useSafeAreaInsets: () => ({ top: 0, right: 0, left: 0, bottom: 0 }),
-    useSafeAreaFrame: () => ({ x: 0, y: 0, width: 1114, height: 720 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(View, null, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').framedSafeAreaMock(
+    { width: 1114, height: 720 },
+    () => ({ top: 0, right: 0, left: 0, bottom: 0 }),
+  ),
+);
 
 beforeEach(() => {
   resetOnboardingPort();

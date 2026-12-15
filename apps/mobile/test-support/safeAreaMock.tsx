@@ -37,3 +37,61 @@ export function fixedSafeAreaMock(bottom: number, showSurface = false) {
     SafeAreaView: showSurface ? Surface : Wrapper,
   };
 }
+
+/** Consumers that observe layout updates need a fresh value on each read. */
+export function measuredSafeAreaMock(bottom: number) {
+  const area = fixedSafeAreaMock(bottom);
+  return {
+    ...area,
+    useSafeAreaInsets: () => ({ ...area.useSafeAreaInsets() }),
+  };
+}
+
+function EdgeSurface({
+  children,
+  edges,
+  style,
+  testID,
+}: Children & {
+  edges?: readonly string[];
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  return (
+    <View accessibilityHint={edges?.join(',')} style={style} testID={testID}>
+      {children}
+    </View>
+  );
+}
+
+/** Action bars may be mounted outside a provider. Route tests also need
+ * provider geometry, while both inspect the reserved edges on the host. */
+export function edgeSafeAreaMock(bottom?: number) {
+  const area =
+    bottom === undefined
+      ? { SafeAreaInsetsContext: createContext(null) }
+      : measuredSafeAreaMock(bottom);
+  return { ...area, SafeAreaView: EdgeSurface };
+}
+
+function PlainSurface({ children }: Children) {
+  return <View>{children}</View>;
+}
+
+export function framedSafeAreaMock(
+  frame: { width: number; height: number },
+  readInsets: () => {
+    top: number;
+    right: number;
+    left: number;
+    bottom: number;
+  },
+  exposeEdges = false,
+) {
+  return {
+    useSafeAreaInsets: readInsets,
+    useSafeAreaFrame: () => ({ x: 0, y: 0, ...frame }),
+    SafeAreaProvider: Wrapper,
+    SafeAreaView: exposeEdges ? EdgeSurface : PlainSurface,
+  };
+}

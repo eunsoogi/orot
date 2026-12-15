@@ -1,3 +1,4 @@
+import '../testSupport/mockKeyboardSafeArea';
 import { screen } from '@testing-library/react-native';
 import type { AppStateStatus } from 'react-native';
 import {
@@ -15,12 +16,6 @@ import {
   waitForMissedHideGrace,
 } from '../testSupport/keyboardReturnHarness';
 import { dockedKeyboardPadding } from '../useDockedKeyboardPadding';
-
-jest.mock('react-native-safe-area-context', () =>
-  (
-    require('../testSupport/safeAreaEdgesMock') as typeof import('../testSupport/safeAreaEdgesMock')
-  ).safeAreaEdgesMock(),
-);
 
 /**
  * The navigation root wraps every route. On a return from the app switcher

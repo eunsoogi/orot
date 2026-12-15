@@ -1,3 +1,4 @@
+import '../testSupport/mockKeyboardSafeArea';
 import { screen } from '@testing-library/react-native';
 import {
   dockedFrame,
@@ -15,11 +16,6 @@ import {
 } from '../testSupport/keyboardReturnHarness';
 import { navigationRailPresentation } from '../navigationRailPresentation';
 
-jest.mock('react-native-safe-area-context', () =>
-  (
-    require('../testSupport/safeAreaEdgesMock') as typeof import('../testSupport/safeAreaEdgesMock')
-  ).safeAreaEdgesMock(),
-);
 jest.mock('../navigationRailPresentation', () => {
   const actual = jest.requireActual<
     typeof import('../navigationRailPresentation')

@@ -22,22 +22,9 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
     children,
 }));
-jest.mock('react-native-safe-area-context', () => {
-  const ReactRuntime = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: ReactRuntime.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').measuredSafeAreaMock(34),
+);
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {

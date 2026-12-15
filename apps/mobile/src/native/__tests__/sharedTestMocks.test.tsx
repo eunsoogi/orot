@@ -18,7 +18,10 @@ import {
 } from '../../../test-support/measureInWindow';
 import { navigationMock } from '../../../test-support/navigationMock';
 import {
+  edgeSafeAreaMock,
   fixedSafeAreaMock,
+  framedSafeAreaMock,
+  measuredSafeAreaMock,
   safeAreaMock,
 } from '../../../test-support/safeAreaMock';
 import {
@@ -167,4 +170,28 @@ test('keychain variants preserve missing policy fields and isolate resets', () =
   const legacy = missingAccessibilityKeychainMock();
   expect(legacy.ACCESSIBLE).toEqual({});
   expect(legacy).not.toHaveProperty('resetGenericPassword');
+});
+
+test('edge hosts expose only the requested margins and read changing geometry', async () => {
+  const surface = edgeSafeAreaMock();
+  expect(surface).not.toHaveProperty('useSafeAreaInsets');
+  const measured = measuredSafeAreaMock(34);
+  const read = measured.useSafeAreaInsets;
+  expect(read()).not.toBe(read());
+  let right = 4;
+  const frame = framedSafeAreaMock(
+    { width: 466, height: 678 },
+    () => ({ top: 0, right, left: 0, bottom: 34 }),
+    true,
+  );
+  const insets = frame.useSafeAreaInsets;
+  expect(insets().right).toBe(4);
+  right = 12;
+  expect(insets().right).toBe(12);
+  await render(
+    <surface.SafeAreaView edges={['top', 'bottom']} testID="margin" />,
+  );
+  expect(screen.getByTestId('margin').props.accessibilityHint).toBe(
+    'top,bottom',
+  );
 });
