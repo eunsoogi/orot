@@ -14,6 +14,7 @@ import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
 import { displayedMealPartySize } from './mealEdits';
 import {
   MealCardMenuPills,
+  MealCardPill,
   mealCardMenuAccessibilityLabel,
 } from './MealCardMenuPills';
 import { dietCompactNutrientNotes } from './dietNutrientPresentation';
@@ -216,11 +217,7 @@ export function MealCard({
       <View style={styles.body}>
         <View style={[styles.titleRow, styles.exportTitleReserve]}>
           <Text style={styles.slot}>{slotLabel(meal.slot)}</Text>
-          {party ? (
-            <View style={styles.party}>
-              <Text style={styles.partyText}>{party}</Text>
-            </View>
-          ) : null}
+          {party ? <MealCardPill kind="party">{party}</MealCardPill> : null}
           <MealCardMenuPills items={meal.menuItems} />
           {selection ? (
             <View pointerEvents="none" style={styles.check}>
