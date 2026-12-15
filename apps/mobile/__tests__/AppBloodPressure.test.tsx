@@ -13,7 +13,7 @@ import App from '../App';
 import { importLocalBloodPressure } from '../src/healthkit/bloodPressure/importLocal';
 import { mapBloodPressureCorrelation } from '../src/healthkit/bloodPressure/mapper';
 import { correlationAt } from '../src/healthkit/bloodPressure/testSupport';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
   importLocalBloodPressure: jest.fn(),

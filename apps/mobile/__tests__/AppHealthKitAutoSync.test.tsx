@@ -8,7 +8,7 @@ import type { AppStateStatus } from 'react-native';
 import App from '../App';
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
 import { observeForegroundWorkoutChanges } from '../src/healthkit/foregroundWorkoutObservation';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({

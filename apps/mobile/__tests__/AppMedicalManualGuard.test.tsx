@@ -11,9 +11,9 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { AlertButton } from 'react-native';
-import { RetainedAppointmentRouteFixture } from '../test-helpers/RetainedAppointmentRouteFixture';
+import { RetainedAppointmentRouteFixture } from '../test-support/RetainedAppointmentRouteFixture';
 import { navigationText } from '../src/i18n/navigation';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 test('uses one guarded toolbar for manual entry and blocks exit during save', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

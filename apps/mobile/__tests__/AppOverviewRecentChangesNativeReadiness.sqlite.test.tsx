@@ -14,7 +14,7 @@ import {
   fixture,
 } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHeartWorkout';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
 jest.mock('@op-engineering/op-sqlite', () => ({

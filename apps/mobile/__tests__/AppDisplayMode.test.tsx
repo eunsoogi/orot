@@ -17,7 +17,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { appColorPalettes } from '../src/layout/appColors';
 import { AppText } from '../src/layout/AppText';
 

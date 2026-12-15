@@ -15,7 +15,7 @@ import * as shellServices from '../src/routes/AppConversationScene';
 import * as routeContent from '../src/routes/AppRouteContent';
 import * as sessionOptions from '../src/aiFeatures/integration/conversationSessionOptions';
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import type { ConversationHistoryPage } from '../src/ragConversation/conversationHistoryPage';
 
 const mockConversationMount = jest.fn();

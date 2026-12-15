@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, Dimensions } from 'react-native';
 import App from '../App';
-import { openGeometry } from '../src/navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../src/navigation/testSupport/navigationOpenGeometry';
 import * as replyFocusModule from '../src/replyNotifications/replyFocus';
 
 afterEach(() => jest.restoreAllMocks());

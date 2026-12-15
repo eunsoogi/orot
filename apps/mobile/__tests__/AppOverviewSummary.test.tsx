@@ -13,7 +13,7 @@ import {
 import type { Appointment } from '@orot/storage';
 import App from '../App';
 import { savedSource } from '../src/recording/recordingScreenSupport';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { notifyLocalDataCleared } from '../src/storage/localDataClearEvents';
 
 test('shows the next saved appointment without duplicating the records feed', async () => {

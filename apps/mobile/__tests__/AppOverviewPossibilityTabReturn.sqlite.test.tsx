@@ -17,7 +17,7 @@ import App from '../App';
 import * as AppAi from '../src/routes/AppConversationScene';
 import { conversationSavedHistoryDisplayOption } from '../src/aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
-import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../src/aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../src/ragConversation/testSupport/structuredPossibilityReportFixture';
 import {

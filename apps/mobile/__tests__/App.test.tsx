@@ -18,7 +18,7 @@ import {
   saveLocalHealthKitAutoSyncSelection,
   syncLocalPreviouslyRequestedHealthKit,
 } from '../src/healthkit/autoSyncLocal';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
   saveLocalHealthKitAutoSyncSelection: jest.fn(
     async (features: readonly string[]) => ({

@@ -16,7 +16,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { AppText } from '../src/layout/AppText';
 
 jest.mock('react-native/Libraries/Settings/NativeSettingsManager', () => ({

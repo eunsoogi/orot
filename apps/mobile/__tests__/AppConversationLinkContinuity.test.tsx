@@ -12,7 +12,7 @@ import App from '../App';
 import { decodeRootURL } from '../src/appEntry/rootDestination';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import * as sessions from '../src/ragConversation/conversationSessions';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 jest.mock('../src/appEntry/rootURLBridge', () => ({
   rootURLBridge: {
