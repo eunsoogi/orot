@@ -1,6 +1,8 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/ownedMemoryDatabase';
 import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
+
 import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
@@ -46,14 +48,6 @@ const ordinaryAnswer = '저장된 건강 기록을 근거로 써요.';
 /** The At a Glance root renders only its own Disease Possibility widget. */
 function GlanceTemplates() {
   return <>{useOverviewOwnedTemplates().possibility}</>;
-}
-
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
 /** A typed regenerate request and the widget button reach the same

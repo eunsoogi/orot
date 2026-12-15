@@ -1,8 +1,10 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
+
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
@@ -62,13 +64,7 @@ const urgent = [
   ...urgentKindVisitRequests,
 ] as const;
 const questionText = '검사 전에 준비할 것이 있나요?';
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
-}
+
 /** Mounts At a Glance and makes any admitted native router choose Visit Questions. */
 async function mountForcedVisitRoute(
   adapter:

@@ -1,5 +1,7 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
+
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -62,14 +64,6 @@ function dailyWorkflow(request: {
     finishReason: 'complete',
     toolCalls: [],
   };
-}
-
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
 /** The At a Glance composer and its Daily Report widget button must reach
