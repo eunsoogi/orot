@@ -8,9 +8,6 @@ import { createConversationSessionRequests } from './conversationSessionRequests
 import { conversationDispatch } from './conversationDispatch';
 import { conversationLiveDisplayActions } from './conversationLiveDisplayActions';
 import type * as S from './conversationSessionTypes';
-import { conversationRestorationForOptions } from './conversationSessionRestoreState';
-import { createConversationSessionAttachment } from './conversationSessionAttachment';
-import { createConversationRetrySave } from './conversationRetrySave';
 import { refreshConversationSources } from './conversationSourceRefresh';
 import { createConversationListeners } from './conversationListeners';
 import { createConversationVisitReviewUpdater } from './conversationVisitReviewUpdate';
@@ -20,8 +17,13 @@ import {
 } from './conversationEmptySession';
 import { createConversationNavigation } from './conversationSessionTransitions';
 import { conversationTreatmentOwnership } from './conversationTreatmentOwnership';
-import { createConversationHistoryLoader } from './conversationHistoryLoader';
+import {
+  bindHistoryRemove,
+  createDefaultPossibilityRollback as rollbackFor,
+  publishPossibilityRollbackStamp,
+} from './createDefaultPossibilityRollback';
 import { createConversationSessionRemoval } from './conversationSessionRemoval';
+import { createConversationSessionReadPorts } from './createConversationSessionReadPorts';
 import { createConversationTasks } from './createConversationTasks';
 export type ConversationSender = S.ConversationSender;
 export type ConversationSession = S.ConversationSession;
@@ -42,7 +44,10 @@ export function createConversationSessions(
   const photoSurface = conversationPhotoSurface(options, activeSessionId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
-    if (next.activeId !== snapshot.activeId) epoch.selection++;
+    if (next.activeId !== snapshot.activeId) {
+      epoch.selection++;
+      possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
+    }
     snapshot = next;
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
@@ -81,34 +86,21 @@ export function createConversationSessions(
     options.ordinaryMemory,
     selectionEpoch,
   );
-  const restoration = conversationRestorationForOptions(options, find, update);
-  const attachExisting = createConversationSessionAttachment({
-    retention: options.retention,
-    restoration,
-    canRestore: Boolean(options.restoreSession),
-    canHoldSavedDisplay: Boolean(options.readSavedHistoryDisplay),
-    empty,
-    snapshot: () => snapshot,
-    apply,
-    valid: () => !disposed,
-  });
-  const loadHistory = createConversationHistoryLoader({
-    options,
-    attach: attachExisting,
-    snapshot: () => snapshot,
-    lifecycle: () => epoch.lifecycle,
-    disposed: () => disposed,
-  });
-  const retrySave = createConversationRetrySave({
-    find,
-    update,
-    disposed: () => disposed,
-    requests,
-    restoration,
-    options,
-  });
+  const { restoration, attachExisting, loadHistory, retrySave } =
+    createConversationSessionReadPorts({
+      options,
+      find,
+      update,
+      empty,
+      apply,
+      requests,
+      snapshot: () => snapshot,
+      lifecycle: () => epoch.lifecycle,
+      valid: () => !disposed,
+    });
+  const possibilityRollback = rollbackFor(options, requests, activeSessionId);
   const removal = createConversationSessionRemoval({
-    options,
+    options: { ...options, possibilityRollback },
     snapshot: () => snapshot,
     apply,
     update,
@@ -137,6 +129,7 @@ export function createConversationSessions(
   });
   function disposeRequestOwnership() {
     epoch.lifecycle++;
+    possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     taskState.invalidate();
     taskRefresh.invalidate();
     dispatch.disposeBeforeSend();
@@ -162,6 +155,12 @@ export function createConversationSessions(
     loadOlderHistory: restoration.loadOlder,
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
+    possibilityRollback,
+    publishPossibilityRollbackStamp: publishPossibilityRollbackStamp(
+      activeSessionId,
+      find,
+      update,
+    ),
     selectionEpoch,
     ...conversationLiveDisplayActions(activeSessionId, find, update),
     setEntryPrompt: (id: number, entryPrompt?: string) =>
@@ -184,12 +183,11 @@ export function createConversationSessions(
       empty,
       disposed: () => disposed,
     }),
-    remove: (id: number) => {
+    remove: bindHistoryRemove(removal.remove, id => {
       photoSurface.directPhotoDrafts.retire(id);
       taskState.invalidateVoiceEnd(id);
       dispatch.cancelBeforeSend(id);
-      return removal.remove(id);
-    },
+    }),
     undoRemove: removal.undo,
     confirmRemove: removal.confirm,
     cancel: (id: number) => {

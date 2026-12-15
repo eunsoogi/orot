@@ -20,6 +20,12 @@ export function createConversationTurnRetention(
   const opening = createConversationOpeningRetention(input);
   const delivery = createConversationDeliveryRetention();
   let pending: ConversationArtifact | undefined;
+  let initialPossibilityWrite = false;
+  let requestAdmission:
+    | import('../storage/conversationRequestAdmission').ConversationRequestAdmission
+    | undefined;
+  let finishInitial: (() => void) | undefined;
+  let initialSettled: Promise<void> | undefined;
   let preparation: Retention.PrepareConversationRetention | undefined;
   let preparing = false;
   let writing = false;
@@ -30,7 +36,6 @@ export function createConversationTurnRetention(
   const write = async (value: ConversationArtifact, signal?: AbortSignal) => {
     if (writing)
       throw new Error('The conversation output is already being saved.');
-    // A settled failed write may drop revoked display metadata; never mutate an in-flight commit.
     const sanitized = delivery.withoutRevokedDelivery(
       opening.withoutRevokedOpening(value),
     );
@@ -42,7 +47,6 @@ export function createConversationTurnRetention(
       if (pending === value) pending = undefined;
       return savedPossibilityDisplayStamp(value);
     } catch (error) {
-      // Cancellation is not a retryable failed write; successful commit resolves instead.
       if (
         (error instanceof RetainedSourceInvalidError ||
           (signal?.aborted && !suspended)) &&
@@ -58,7 +62,6 @@ export function createConversationTurnRetention(
   const materialize = (candidate: Candidate) => {
     const metadata = delivery.deliveryMetadata();
     const { delivery: receipt } = metadata;
-    // Capture once when an accepted answer enters retention, including save retries.
     answerClock.value ??= captureMessageInstant('answer', receipt?.submittedAt);
     return materializeConversationAnswer(
       candidate,
@@ -85,7 +88,6 @@ export function createConversationTurnRetention(
     ...(input.storage.openWorkflowContinuation
       ? { openWorkflowContinuation: input.storage.openWorkflowContinuation }
       : {}),
-    /** The protected checkpoint must commit before any provider transmission starts. */
     async startRequest(
       question: string,
       signal: AbortSignal,
@@ -106,9 +108,11 @@ export function createConversationTurnRetention(
         question,
         createdAt: input.createdAt,
         ...(submittedInput ? { submittedInput } : {}),
+        onCommittedAdmission: receipt => {
+          if (!signal.aborted) requestAdmission = receipt;
+        },
       });
       if (signal.aborted) {
-        // The lifetime owner fences the committed checkpoint with the chosen stop reason.
         throw new Error('The conversation request was cancelled.');
       }
       authoredCheckpoint = submittedInput ? undefined : question;
@@ -149,10 +153,51 @@ export function createConversationTurnRetention(
       if (signal.aborted)
         throw new Error('The conversation output was cancelled.');
       pending = materialize(candidate);
-      await write(pending, signal);
+      initialPossibilityWrite = true;
+      initialSettled = new Promise(resolve => {
+        finishInitial = resolve;
+      });
+      try {
+        await write(pending, signal);
+      } finally {
+        initialPossibilityWrite = false;
+        finishInitial?.();
+        finishInitial = undefined;
+      }
+    },
+    /** Capture identity, not retry authority. */
+    captureInitialPossibilityWriteForHide() {
+      const value = pending;
+      if (
+        !input.hideStorage ||
+        !requestAdmission ||
+        !initialSettled ||
+        !initialPossibilityWrite ||
+        !writing ||
+        suspended ||
+        !value ||
+        value.status !== 'complete' ||
+        value.id !== input.turnId ||
+        value.sessionId !== input.sessionId ||
+        value.entryIntent !== 'possibilities' ||
+        !(value.possibilityOriginal || value.possibilityOverviewOriginal)
+      )
+        return;
+      return Object.freeze({
+        requestId: input.turnId,
+        admission: requestAdmission,
+        settled: initialSettled,
+        storage: input.hideStorage,
+        sessionId: input.sessionId,
+        version: input.sessionVersion ?? 0,
+        createdAt: value.createdAt,
+        answerCreatedAt: value.answerCreatedAt,
+        /** Only a rolled-back original can still be pending. A durable commit
+         * or permanent retirement drops the exact retained object. */
+        isExactPending: () => pending === value,
+      });
     },
     defer(prepare: Retention.PrepareConversationRetention) {
-      // A delayed source retry must retain the first accepted answer time.
       answerClock.value ??= new Date().toISOString();
       if (!pending && !preparation) preparation = prepare;
     },
