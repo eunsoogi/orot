@@ -12,6 +12,7 @@ import { possibilityReportTemplate } from '../../../ragConversation/conversation
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   requestEvidence,
+  summaryFixtureReady,
   selectedSummaryFixtureReply,
 } from '../testSupport/healthSummarySelectionReply';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
@@ -83,36 +84,30 @@ test.each(
       request => {
         if (intent === 'possibilities') return possibility.workflow(request);
         const { messages, tools } = request;
-        if (
-          adapter === 'apple' &&
-          method === 'shortcut' &&
-          intent === 'health-summary'
-        ) {
-          const response = selectedSummaryFixtureReply(request);
+        if (intent === 'health-summary') {
+          const ready = summaryFixtureReady(request);
+          const response = ready ?? selectedSummaryFixtureReply(request);
           if (response) {
-            final++;
+            if (!ready) final++;
             return {
               ...complete(JSON.stringify(response)),
               structuredOutput: response,
             };
           }
-        }
-        const source = requestEvidence(messages);
-        if (source) {
-          final++;
-          const response: JsonObject = {
-            type: 'result',
-            value:
-              intent === 'health-summary'
-                ? // Every adapter shares one source-bound selection contract.
-                  { recordSummaries: { [source]: { q0: 'mean' } } }
-                : { answerKind: 'grounded', answer },
-            citations: [source],
-          };
-          return {
-            ...complete(JSON.stringify(response)),
-            structuredOutput: response,
-          };
+        } else {
+          const source = requestEvidence(messages);
+          if (source) {
+            final++;
+            const response: JsonObject = {
+              type: 'result',
+              value: { answerKind: 'grounded', answer },
+              citations: [source],
+            };
+            return {
+              ...complete(JSON.stringify(response)),
+              structuredOutput: response,
+            };
+          }
         }
         const daily = messages.some(message => {
           if (

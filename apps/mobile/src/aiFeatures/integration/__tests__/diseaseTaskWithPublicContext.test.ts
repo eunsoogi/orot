@@ -56,6 +56,7 @@ test('compacts only the bounded Disease instruction without replacing its eviden
     ...original,
     systemPrompt: compact.systemPrompt,
     createMessages: compact.createMessages,
+    stageNativeInitialReadOnBudgetOverflow: true,
     stageNativeRevisionOnBudgetOverflow: true,
     compactPortableResultInstructions:
       expect.stringContaining('their unique union'),

@@ -1,3 +1,9 @@
+import {
+  cleanEmptyPrivateSummaryRead,
+  emptyPrivateSummaryMessages,
+  emptyPrivateSummaryPrompt,
+  emptyPrivateSummarySchema,
+} from './healthSummaryEmptyLookupPrompt';
 import { observedRecordAnswerPolicy } from '../../agent/execution/observedRecordAnswerPolicy';
 import { t } from '../../i18n';
 import { sourceBoundDocument } from '../../diseaseHypotheses/sourceBoundDocumentSections';
@@ -73,14 +79,17 @@ export function localOnlyHealthSummaryTask(
   const owns = (item: EvidenceItem) =>
     Boolean(registry && ownsCanonicalHealthPromptEvidence(registry, item)) ||
     context?.ownsDocument?.(item) === true;
+  const localBounded =
+    legacy && useScopedPhases && context?.privacyBoundary === 'on-device';
+  const emptyLookup = (input: TaskResponderInput) =>
+    localBounded && cleanEmptyPrivateSummaryRead(input);
   const medicationSelector = (input: TaskResponderInput) =>
-    legacy && useScopedPhases && context?.privacyBoundary === 'on-device'
-      ? scopedMedicationSelector(input, owns)
-      : undefined;
+    localBounded ? scopedMedicationSelector(input, owns) : undefined;
   return withSummaryHealthPromptWitness(
     {
       ...original,
       createMessages(input: TaskResponderInput) {
+        if (emptyLookup(input)) return emptyPrivateSummaryMessages(input);
         const messages = original.createMessages(input);
         const schema = original.createResultSchema(input);
         const document =
@@ -111,6 +120,7 @@ export function localOnlyHealthSummaryTask(
           : prepared;
       },
       createResultSchema(input: TaskResponderInput) {
+        if (emptyLookup(input)) return emptyPrivateSummarySchema;
         const originalSchema = original.createResultSchema(input);
         const medication = medicationSelector(input);
         const schema = medication
@@ -173,6 +183,7 @@ export function localOnlyHealthSummaryTask(
               return partition;
             },
             scopedFinalSystemPrompt(input: TaskResponderInput) {
+              if (emptyLookup(input)) return emptyPrivateSummaryPrompt;
               if (
                 input.research?.canRequestEvidence !== false ||
                 !registry ||

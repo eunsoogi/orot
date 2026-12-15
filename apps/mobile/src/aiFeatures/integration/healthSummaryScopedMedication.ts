@@ -69,8 +69,8 @@ export function compactScopedMedicationSchema(
             ...selector,
             properties: Object.fromEntries(
               Object.entries(selector.properties).map(([key, field]) => {
-                const { description: _description, ...constraints } =
-                  field as JsonObject;
+                const constraints = { ...(field as JsonObject) };
+                delete constraints.description;
                 return [key, constraints];
               }),
             ),

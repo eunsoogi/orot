@@ -8,10 +8,7 @@ import type { HistoricalDialogueParent } from '../../ragConversation/conversatio
 import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type {
-  RagConversationObserver,
-  RagConversationOutcome,
-} from '../../ragConversation/service';
+import type { RagConversationObserver } from '../../ragConversation/service';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
   createDocumentExcerptRun,

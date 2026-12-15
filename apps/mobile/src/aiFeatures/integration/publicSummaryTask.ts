@@ -5,12 +5,19 @@ import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import {
   ANALYSIS_CONTEXT_TOKENS,
   type MultiAgentBudget,
+  type TaskResponderInput,
   type TaskResponderContract,
 } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { isObject } from '../../ragConversation/taskHistory';
+import { stableJson } from './evidenceUtils';
 import { appDataReads } from '../../conversationTools/appDataReads';
+import {
+  compactGeneratedPublicMessages,
+  factorGeneratedPublicSections,
+  hasGeneratedPublicSectionSources,
+} from './publicSummaryGeneratedSections';
 
 // This is only the bounded generation prompt. It cannot alter the selected
 // tools, source-kind separation, consent, citation checks or stored evidence.
@@ -85,6 +92,34 @@ export function publicSummaryTask(
   route?: PublicSummaryRoute,
 ): TaskResponderContract<DiseaseHypothesisAnalysis> {
   const bounded = supportsBoundedPublicSummary(route);
+  const sectionSchema = (input: TaskResponderInput, jsonPrompt?: true) => {
+    const schema =
+      base.createResultSchema?.(input, jsonPrompt) ?? base.resultSchema;
+    const properties = schema.properties;
+    return isObject(properties) &&
+      properties.sections &&
+      Object.keys(properties).every(
+        key => key === 'sections' || key === 'coverageNotes',
+      )
+      ? concisePublicSectionSchema(schema)
+      : schema;
+  };
+  const generatedPlan = (
+    input: TaskResponderInput,
+    current?: { readonly schema: JsonObject; readonly jsonPrompt?: true },
+  ) => {
+    if (!hasGeneratedPublicSectionSources(input)) return;
+    // createMessages has no format argument. Both dispatch formats must use
+    // the exact same original schema before either can use this shorter guidance.
+    const native =
+      current && !current.jsonPrompt ? current.schema : sectionSchema(input);
+    const portable = current?.jsonPrompt
+      ? current.schema
+      : sectionSchema(input, true);
+    if (stableJson(native) !== stableJson(portable)) return;
+    const schema = factorGeneratedPublicSections(native, input);
+    if (schema !== native) return { schema };
+  };
   return {
     ...base,
     systemPrompt: bounded
@@ -106,32 +141,23 @@ export function publicSummaryTask(
             [appDataReads.personal]:
               'Read relevant local records. Use view=health_overview for broad summaries or query for named details and imported documents. Ranked results are a subset, not evidence of absence.',
           },
-          createResultSchema(
-            input: Parameters<NonNullable<typeof base.createResultSchema>>[0],
-            jsonPrompt?: true,
-          ) {
-            const schema =
-              base.createResultSchema?.(input, jsonPrompt) ?? base.resultSchema;
-            const properties = schema.properties;
-            if (
-              !isObject(properties) ||
-              !properties.sections ||
-              Object.keys(properties).some(
-                key => key !== 'sections' && key !== 'coverageNotes',
-              )
-            )
-              return schema;
-            return concisePublicSectionSchema(schema);
+          createResultSchema(input: TaskResponderInput, jsonPrompt?: true) {
+            const schema = sectionSchema(input, jsonPrompt);
+            return (
+              generatedPlan(input, { schema, jsonPrompt })?.schema ?? schema
+            );
           },
         }
       : {}),
     createMessages(input) {
       const messages = base.createMessages(input);
+      if (bounded)
+        return generatedPlan(input)
+          ? compactGeneratedPublicMessages(messages, input)
+          : messages;
       // The closed personal-only writer cannot cite a public source. Its
       // existing projected facts and concise output protocol are sufficient.
-      // Bounded prose already puts the public-source policy in its system prompt.
       if (
-        bounded ||
         base.closedPortableResultInstructions?.(input) === closedOverviewResult
       )
         return messages;
