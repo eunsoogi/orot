@@ -1,4 +1,7 @@
-import type { AllowedEvidenceScope, TaskResponderContract } from '@orot/agent-runtime';
+import type {
+  AllowedEvidenceScope,
+  TaskResponderContract,
+} from '@orot/agent-runtime';
 
 // Only explicit literature requests use this route; a past mention is not a request to search.
 const koreanSource = /문헌|논문|학술\s*자료|연구\s*결과/u;
