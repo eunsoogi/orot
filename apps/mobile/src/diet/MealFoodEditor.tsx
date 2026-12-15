@@ -20,6 +20,7 @@ import { mealFoodStyles as styles } from './mealFoodStyles';
 import { saveMealNameOnly } from './saveMealNameOnly';
 import {
   MealFoodEditorSheet,
+  mealFoodNutritionPanel,
   type MealFoodEditorPanel as Panel,
 } from './MealFoodEditorSheet';
 import { MealMenuEditor } from './MealMenuEditor';
@@ -39,7 +40,8 @@ export function MealFoodEditor({
   onChanged(): void;
   photoOption?: MealFoodPhotoOption;
 }) {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTarget, setSearchTarget] = useState<MealFoodDestination>();
+  const searchOpen = searchTarget !== undefined;
   const queryInput = useRef<ComponentRef<typeof TextInput>>(null);
   const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -52,6 +54,12 @@ export function MealFoodEditor({
       reopenSearch: () => show(null),
       onChanged,
     });
+
+  function openSearch(target: MealFoodDestination) {
+    setError(null);
+    presentation.prepare();
+    setSearchTarget(target);
+  }
 
   function dismissSheet() {
     if (pending.current) return;
@@ -66,7 +74,7 @@ export function MealFoodEditor({
 
   function finish() {
     Keyboard.dismiss();
-    setSearchOpen(false);
+    setSearchTarget(undefined);
     show(null);
   }
 
@@ -75,32 +83,6 @@ export function MealFoodEditor({
       require('./localMealFoodWrites') as typeof import('./localMealFoodWrites');
     Keyboard.dismiss();
     show({ kind: 'direct', name, id: newCustomFoodId() });
-  }
-
-  function editNutrition(
-    item: MealMenuItem,
-    destination: NonNullable<MealFoodDestination>,
-  ) {
-    const id = 'snapshot';
-    show({
-      kind: 'direct',
-      name: item.name,
-      id,
-      destination,
-      original: {
-        id,
-        name: item.name,
-        servingAmount: item.servingAmount,
-        servingUnit: item.servingUnit,
-        servingLabel: item.servingLabel,
-        nutrients: item.nutrientsPerServing,
-        source: 'user_custom',
-        estimatedBy: null,
-        createdAt: meal.createdAt,
-        updatedAt: meal.updatedAt,
-        lastUsedAt: null,
-      },
-    });
   }
 
   const editorSheet = panel ? (
@@ -112,18 +94,16 @@ export function MealFoodEditor({
       manage={manage}
       persist={persist}
       show={show}
-      editNutrition={editNutrition}
+      editNutrition={(item, target) =>
+        show(mealFoodNutritionPanel(item, target, meal))
+      }
     />
   ) : null;
 
   const searchAction = (
     <AppButton
       disabled={disabled || saving || full || panel !== null}
-      onPress={() => {
-        setError(null);
-        presentation.prepare();
-        setSearchOpen(true);
-      }}
+      onPress={() => openSearch(null)}
       testID="diet-meal-food-search"
       title={t('diet.food.search')}
       variant="secondary"
@@ -145,6 +125,9 @@ export function MealFoodEditor({
           meal={meal}
           disabled={disabled || panel !== null}
           onSave={onSave}
+          onLinkFood={(previous, index) =>
+            openSearch({ index, previous, linkNutrition: true })
+          }
           onEditFood={(item, index) =>
             show({
               kind: 'amount',
@@ -209,14 +192,18 @@ export function MealFoodEditor({
                 <MealFoodSearchPanel
                   hideTitle
                   inputRef={queryInput}
-                  disabled={disabled || saving || full || panel !== null}
+                  initialQuery={searchTarget?.previous.name}
+                  disabled={
+                    disabled ||
+                    saving ||
+                    (full && !searchTarget) ||
+                    panel !== null
+                  }
                   onChoose={result => {
                     Keyboard.dismiss();
-                    show({
-                      kind: 'amount',
-                      item: mealFoodSnapshot(result),
-                      destination: null,
-                    });
+                    const item = mealFoodSnapshot(result);
+                    if (searchTarget) persist(item, searchTarget);
+                    else show({ kind: 'amount', item, destination: null });
                   }}
                   onNameOnly={name =>
                     saveMealNameOnly(

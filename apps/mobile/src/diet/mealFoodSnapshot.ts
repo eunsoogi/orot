@@ -156,3 +156,20 @@ export function editMealFoodSnapshot(
       : {}),
   };
 }
+
+/** A name-only AI item can acquire a food reference without changing its meal amount. */
+export function canLinkMealFoodNutrition(item: MealMenuItem): boolean {
+  return (
+    item.nameSource === 'ai' &&
+    item.foodRef === null &&
+    item.nutritionSource === null
+  );
+}
+
+export function hasLinkableMealFoodNutrition(item: MealMenuItem): boolean {
+  return (
+    item.foodRef !== null &&
+    item.nutritionSource !== null &&
+    MEAL_NUTRIENT_KEYS.some(key => item.nutrientsPerServing[key] !== null)
+  );
+}
