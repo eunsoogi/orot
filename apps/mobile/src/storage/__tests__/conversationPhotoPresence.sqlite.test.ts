@@ -10,6 +10,7 @@ const period = {
   timeZone: 'Asia/Seoul',
 };
 const nextDay = '2026-12-07T15:00:00.000Z';
+const daily = { kind: 'daily_report', mode: 'new' } as const;
 const id = (digit: string) => 'photo-reply:' + digit.repeat(32);
 const reply = {
   createdAt: period.toExclusive,
@@ -25,7 +26,7 @@ test('the app counts only live in-period attachments without selecting any part 
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const read = () => readConversationPhotoPresence(database, period);
-    expect(conversationPhotoExclusion(await read())).toBeUndefined();
+    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
     for (const [digit, submittedAt] of [
       ['1', period.fromInclusive],
       ['2', period.toExclusive],
@@ -103,13 +104,61 @@ test('the app counts only live in-period attachments without selecting any part 
       unit: 'photos',
       attachmentDates: ['2026-12-07', '2026-12-08'],
     });
-    expect(conversationPhotoExclusion(result)).toBe(
-      '사진 5장(첨부 날짜 2026-12-07, 2026-12-08)은 대화에서만 사용해요.',
-    );
+    const metadata = jest.fn(read);
+    const eligible = [
+      'daily_report',
+      'visit_questions',
+      'possibilities',
+    ] as const;
+    const excluded = ['health_summary', 'health_pattern_finder'] as const;
+    for (const kind of [...eligible, ...excluded]) {
+      expect(
+        await conversationPhotoExclusion({ kind, mode: 'saved' }, metadata),
+      ).toBeUndefined();
+    }
+    for (const kind of excluded) {
+      expect(
+        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata),
+      ).toBeUndefined();
+    }
+    expect(metadata).not.toHaveBeenCalled();
+    for (const kind of eligible) {
+      expect(
+        await conversationPhotoExclusion({ kind, mode: 'new' }, metadata),
+      ).toBe(
+        '사진 5장(첨부 날짜 2026-12-07, 2026-12-08)은 대화에서만 사용해요.',
+      );
+      expect(metadata).toHaveBeenCalledTimes(1);
+      metadata.mockClear();
+    }
+    // The direct send is just before this interval and both legacy receipts
+    // are at its exclusive end. The answer date must not move an attachment.
+    expect(
+      await conversationPhotoExclusion(daily, () =>
+        store.conversationPhotoPresence({
+          ...period,
+          fromInclusive: '2026-12-06T15:00:00.001Z',
+          toExclusive: nextDay,
+        }),
+      ),
+    ).toBeUndefined();
     await database.execute(
       'UPDATE conversation_artifact_sessions SET generation = generation + 1',
     );
-    expect(conversationPhotoExclusion(await read())).toBeUndefined();
+    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
+    await database.execute(
+      'UPDATE conversation_artifact_sessions SET generation = generation - 1',
+    );
+    expect(await read()).toEqual(result);
+    await database.execute(
+      'INSERT INTO conversation_deleted_artifacts VALUES (?)',
+      [id('1')],
+    );
+    await database.execute(
+      'INSERT INTO conversation_request_removed_sources VALUES (?), (?)',
+      [source(0), source(1)],
+    );
+    expect(await conversationPhotoExclusion(daily, read)).toBeUndefined();
   } finally {
     close();
   }
@@ -121,8 +170,10 @@ test('never estimates a legacy group size or treats a reply time as an attachmen
     await runMigrations(database);
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
-    const line = async () =>
-      conversationPhotoExclusion(await store.conversationPhotoPresence(period));
+    const line = () =>
+      conversationPhotoExclusion(daily, () =>
+        store.conversationPhotoPresence(period),
+      );
     await store.writeDirectPhotoReply(
       'owned',
       0,

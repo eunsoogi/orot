@@ -99,17 +99,17 @@ test.each(['local', 'remote'])(
         `INSERT INTO conversation_requests
           (id, session_id, session_version, question, created_at, status, input_json)
           VALUES ('legacy', 'synthetic', 0, 'private-question', ?, 'completed', 'private-ocr')`,
-        [attached],
+        ['2026-12-05T00:00:00.000Z'],
       );
       await database.execute(
         "INSERT INTO conversation_request_sources VALUES ('legacy', '12345678-1234-4234-8234-123456789abc')",
       );
-      const presence = await store.conversationPhotoPresence({
-        ...period,
-        timeZone: 'UTC',
-      });
-      expect(conversationPhotoExclusion(presence)).toContain(
-        '사진 4장(첨부 날짜 2026-12-04)',
+      const notice = await conversationPhotoExclusion(
+        { kind: 'daily_report', mode: 'new' },
+        () => store.conversationPhotoPresence({ ...period, timeZone: 'UTC' }),
+      );
+      expect(notice).toBe(
+        '사진 4장(첨부 날짜 2026-12-04, 2026-12-05)은 대화에서만 사용해요.',
       );
       const save = (meals: boolean) =>
         saveModelSettingsConsent({
@@ -212,10 +212,21 @@ test.each(['local', 'remote'])(
       });
       const generate = jest.spyOn(fake, 'generate');
       expect((await fake.generate(outbound.payload)).ok).toBe(true);
+      // Compare the full adapter input, including keys outside message text.
+      expect(generate.mock.calls).toStrictEqual([
+        [
+          {
+            messages: [
+              { role: 'user', content: JSON.stringify(result!.modelFacts) },
+            ],
+          },
+        ],
+      ]);
       const sent = JSON.stringify(generate.mock.calls[0]![0]);
       expect(sent).toContain('김치찌개');
+      expect(sent).not.toContain(notice!);
       expect(sent).not.toMatch(
-        /private-|photo|첨부|2026-12-04|4장|sha256|energyKcal|1인분|recorded|failed|인터넷/,
+        /private-|photo|ocr|attachment|count|첨부|2026-12-0[45]|4장|대화에서만|sha256|energyKcal|1인분|recorded|failed|인터넷/i,
       );
       if (route === 'remote') {
         await save(false);

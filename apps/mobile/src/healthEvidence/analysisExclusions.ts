@@ -1,14 +1,28 @@
 import type { PeriodMeal } from '@orot/storage';
 import { formatMealTimestamp, slotLabel } from '../diet/dietFormat';
+import type { GeneratedReportKind } from '../generatedReports/types';
 import { t } from '../i18n';
 import type { readConversationPhotoPresence } from '../storage/conversationStoredPhotoLinks';
 
-/** Format only verified attachment days. This local line never describes exam
- * dates or travels with evidence for a model. */
-export function conversationPhotoExclusion(
-  presence: Awaited<ReturnType<typeof readConversationPhotoPresence>>,
+/** App presentation only. Check the result before reading the archive so a
+ * saved result or a pattern comparison never gains a new line from live data.
+ * Neither the notice nor its attachment metadata belongs in a model request. */
+export async function conversationPhotoExclusion(
+  target: {
+    readonly kind: GeneratedReportKind | 'health_pattern_finder';
+    readonly mode: 'new' | 'saved';
+  },
+  readPresence: () => ReturnType<typeof readConversationPhotoPresence>,
 ) {
-  if (!presence.count) return undefined;
+  if (
+    target.mode !== 'new' ||
+    (target.kind !== 'daily_report' &&
+      target.kind !== 'visit_questions' &&
+      target.kind !== 'possibilities')
+  )
+    return undefined;
+  const presence = await readPresence();
+  if (!presence.count || !presence.attachmentDates.length) return undefined;
   return t(
     presence.unit === 'photos'
       ? 'evidenceSource.conversationPhotos'
