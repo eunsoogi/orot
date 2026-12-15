@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/memoryDatabase';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -50,9 +51,6 @@ function loadProductionLocalData() {
     ),
   }).openAiFeatureLocalData;
 }
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 /** Model the native adapter's admission order on the synchronous SQLite host. */
 function serializeTransactions(database) {
   const transaction = database.transaction.bind(database);

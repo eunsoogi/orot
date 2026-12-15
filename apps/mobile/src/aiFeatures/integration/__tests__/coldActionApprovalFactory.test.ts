@@ -1,7 +1,5 @@
+import '../../../../test-support/mocks/localStorage';
 import { openLocalStorage } from '../../../storage/secureDatabase';
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 import { providerSuccess } from '@orot/model-runtime';
 import { runMigrations, createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';

@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import {
@@ -29,12 +31,7 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
-jest.mock('../../../ragConversation/conversationExecutionNative');
 
 const reports = [
   [

@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import {
   providerSuccess,
   type LanguageModelRequest,
@@ -11,10 +12,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { apple, localData } from '../featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
-
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const tool = 'remember-conversation-answer';
 const providerId = 'chatgpt-plan:synthetic';

@@ -1,7 +1,5 @@
+import '../../../../test-support/mocks/localStorage';
 import { NativeModules } from 'react-native';
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
 import { continuedActionRecoveryFixture } from '../testSupport/continuedActionRecoveryFixture';
 import { expectCommittedHistoryMarker } from '../testSupport/committedHistorySaveSpy';
 

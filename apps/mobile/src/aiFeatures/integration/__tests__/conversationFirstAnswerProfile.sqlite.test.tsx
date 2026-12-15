@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { NativeModules } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
@@ -12,12 +14,7 @@ import {
   tracer,
 } from '../testSupport/firstAnswerProfileTrace';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
-jest.mock('../../../ragConversation/conversationExecutionNative');
 
 /**
  * Mounted first-answer path on the host, from the user's send or tap until the

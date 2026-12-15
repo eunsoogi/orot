@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { hasConversationMemoryCommand } from '../../../manualHistory/conversationHistoryIntent';
 import { archivedConversationAnswerTarget } from '../../../ragConversation/archivedConversationAnswerTarget';
@@ -9,9 +10,6 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import type { AiFeatureLocalData } from '../localData';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 const sessionId = 'owned-restored-conversation';
 const sourceId = 'latest-visible-ordinary';
 const olderId = 'older-prompt-only';

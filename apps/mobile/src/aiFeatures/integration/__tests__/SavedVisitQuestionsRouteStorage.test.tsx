@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -9,11 +10,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('shows a stored visit question and opens its revalidated source without generation', async () => {
   const connection = openSqliteTestDatabase(':memory:');
