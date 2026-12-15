@@ -6,7 +6,7 @@ import {
   holdConditions,
   NOW,
   setup,
-} from '../iCloudBackupControllerTestSupport';
+} from '../testSupport/iCloudBackupControllerTestSupport';
 
 test('start reads the status, schedules the daily task and checks changes', async () => {
   const { controller, module } = setup();
