@@ -36,3 +36,17 @@ export function mealFoodEnergyLabel(
   const value = displayNutrientValue('energyKcal', energy);
   return spoken ? t('diet.food.spokenEnergy', { value }) : `${value} kcal`;
 }
+
+/** The menu presents what this person ate. The editor opens the original total. */
+export function mealFoodPortionLabel(item: MealMenuItem): string {
+  const quantity = item.enteredQuantity;
+  const value =
+    quantity && item.sharePeople && item.sharePeople > 1
+      ? Number((quantity.value / item.sharePeople).toPrecision(8))
+      : quantity?.value;
+  if (!quantity || value === undefined)
+    return t('diet.food.portionCount', { portion: item.portion });
+  return quantity.unit === 'servings'
+    ? t('diet.food.portionCount', { portion: value })
+    : `${value} ${mealFoodUnitLabel(quantity.unit)}`;
+}

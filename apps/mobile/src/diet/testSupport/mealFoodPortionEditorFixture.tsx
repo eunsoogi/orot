@@ -38,6 +38,7 @@ export async function seedMealFoodPortionEditor(
     async saveAndRefresh() {
       await fireEvent.press(screen.getByRole('button', { name: '저장' }));
       expect(onChanged).toHaveBeenCalledTimes(1);
+      onChanged.mockClear();
       const stored = await readMeal(database, mealId);
       if (!stored) throw new Error('Missing saved meal');
       await view.rerender(editor(stored.meal));

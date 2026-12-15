@@ -20,7 +20,7 @@ import {
 import { DietMacroTotals } from './DietMacroTotals';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appTypography } from '../layout/appTypography';
-import { mealFoodEnergyLabel } from './mealFoodDisplay';
+import { mealFoodEnergyLabel, mealFoodPortionLabel } from './mealFoodDisplay';
 import { canLinkMealFoodNutrition } from './mealFoodSnapshot';
 export function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
@@ -110,9 +110,7 @@ export function MealMenuEditor({
                       accessibilityState={{ disabled }}
                       accessibilityLabel={t('diet.food.editPortionLabel', {
                         name: item.name,
-                        portion: t('diet.food.portionCount', {
-                          portion: item.portion,
-                        }),
+                        portion: mealFoodPortionLabel(item),
                         energy: mealFoodEnergyLabel(item, true),
                       })}
                       disabled={disabled}
@@ -124,7 +122,7 @@ export function MealMenuEditor({
                       testID={`diet-meal-menu-serving-${index}`}
                     >
                       <Text style={styles.servingValue}>
-                        {t('diet.food.portionCount', { portion: item.portion })}
+                        {mealFoodPortionLabel(item)}
                       </Text>
                       <View pointerEvents="none" accessibilityElementsHidden>
                         <AppSymbol

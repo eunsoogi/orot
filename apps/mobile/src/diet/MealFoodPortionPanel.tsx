@@ -12,13 +12,15 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
-import { mealFoodUnitLabel } from './mealFoodDisplay';
+import { mealFoodPortionLabel, mealFoodUnitLabel } from './mealFoodDisplay';
 import { MealFoodPortionChoice } from './MealFoodPortionChoice';
 import { MealFoodUnitDial } from './MealFoodUnitDial';
 import { MealFoodSharingChoices } from './MealFoodSharingChoices';
 import {
   calculateMealFoodAmount,
   displayMealFoodAmount,
+  initialMealFoodAmount,
+  selectMealFoodAmount,
   mealFoodAmountUnits,
   measuredMealFoodPresets,
   type MealFoodAmountDraft,
@@ -52,15 +54,8 @@ export function MealFoodPortionPanel({
   saving: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
-  const [unit, setUnit] = useState<MealFoodAmountUnit>('servings');
-  const [amount, setAmount] = useState<MealFoodAmountDraft>(() => ({
-    text: String(
-      item.sharePeople && item.sharePeople > 1
-        ? (item.shareTotal ?? item.portion)
-        : item.portion,
-    ),
-    unit: 'servings',
-  }));
+  const [amount, setAmount] = useState(() => initialMealFoodAmount(item));
+  const [unit, setUnit] = useState(amount.unit);
   const [chosenPeople, setPeople] = useState(item.sharePeople ?? partySize);
   // An untouched new draft can receive the first saved default after refresh.
   if (chosenPeople === null && partySize !== null) setPeople(partySize);
@@ -83,16 +78,13 @@ export function MealFoodPortionPanel({
       ? t('diet.food.unitServings')
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
-  // A unit switch is presentation only. Legacy rows need not agree with
-  // today's calculator; preserve their exact saved tuple until an actual edit.
-  const next =
-    editedQuantity || (item.sharePeople === null && sharing)
-      ? calculateMealFoodAmount(item, amount, sharedWith)
-      : {
-          portion: item.portion,
-          sharePeople: item.sharePeople,
-          shareTotal: item.shareTotal,
-        };
+  const next = selectMealFoodAmount(
+    item,
+    amount,
+    unit,
+    sharedWith,
+    editedQuantity,
+  );
   const amountText = (portion: number) =>
     displayMealFoodAmount(
       item,
@@ -104,8 +96,8 @@ export function MealFoodPortionPanel({
   const measuredPersonal =
     next && unit !== 'servings' ? amountText(effectiveMealPortion(next)) : '';
   const personal = next
-    ? unit === 'servings'
-      ? t('diet.food.portionCount', { portion: next.portion })
+    ? next.enteredQuantity || unit === 'servings'
+      ? mealFoodPortionLabel(next)
       : `${measuredPersonal} ${unitLabel(unit)}`
     : '—';
   const amountLabel = t('diet.food.amountSection');
@@ -214,9 +206,7 @@ export function MealFoodPortionPanel({
           saving={saving}
           changePeople={changePeople}
         />
-        <MealFoodPortionNutritionPreview
-          previewItem={next ? { ...item, ...next } : null}
-        />
+        <MealFoodPortionNutritionPreview previewItem={next} />
         {onEditNutrition ? (
           <AppButton
             disabled={saving}
@@ -234,7 +224,7 @@ export function MealFoodPortionPanel({
           onSave={() => {
             setAttempted(true);
             setPeople(people);
-            if (next) onSave({ ...item, ...next });
+            if (next) onSave(next);
           }}
         />
       </DietEditorEdgeScrollView>

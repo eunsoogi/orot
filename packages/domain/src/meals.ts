@@ -52,6 +52,7 @@ const MealFoodReferenceSchema = z.discriminatedUnion('kind', [
  * One food on a meal. Nutrients are a copy (snapshot) of one serving taken
  * when the food was added, so later data updates never change past meals.
  * `portion` is how many servings this person ate; party size never changes it.
+ * `enteredQuantity` is the chosen total amount/unit, before sharing, not a nutrient basis.
  */
 export const MealMenuItemSchema = z
   .strictObject({
@@ -68,6 +69,12 @@ export const MealMenuItemSchema = z
       .min(MEAL_LIMITS.portionMinimum)
       .max(MEAL_LIMITS.portionMaximum)
       .refine(twoDecimals, 'Portions keep at most two decimal places.'),
+    enteredQuantity: z
+      .strictObject({
+        value: z.number().finite().positive(),
+        unit: z.enum(['servings', 'g', 'ml']),
+      })
+      .optional(),
     shareTotal: z.number().finite().positive().max(100).nullable(),
     sharePeople: z.number().int().min(1).max(MEAL_LIMITS.partySizeMaximum).nullable(),
   })

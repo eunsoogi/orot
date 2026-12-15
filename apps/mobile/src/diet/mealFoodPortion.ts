@@ -1,6 +1,7 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 
 type Portion = Pick<MealMenuItem, 'portion' | 'sharePeople' | 'shareTotal'>;
+type EnteredQuantity = NonNullable<MealMenuItem['enteredQuantity']>;
 type ServingUnit = NonNullable<MealMenuItem['servingUnit']>;
 
 /** A direct portion edit replaces any previous shared calculation. */
@@ -96,19 +97,43 @@ function asServings(item: MealMenuItem, draft: MealFoodAmountDraft) {
   return draft.unit === 'servings' ? quantity : quantity / item.servingAmount!;
 }
 
+/** Start with the user's explicit total and unit, never infer it for legacy rows. */
+export function initialMealFoodAmount(item: MealMenuItem): MealFoodAmountDraft {
+  const stored = item.enteredQuantity;
+  return stored
+    ? { text: String(stored.value), unit: stored.unit }
+    : {
+        text: String(
+          item.sharePeople && item.sharePeople > 1
+            ? (item.shareTotal ?? item.portion)
+            : item.portion,
+        ),
+        unit: 'servings',
+      };
+}
+
+/** A unit change saves the exact equivalent, not the rounded input display. */
+function quantityInUnit(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+) {
+  if (draft.unit === unit) return positiveDecimal(draft.text);
+  const servings = asServings(item, draft);
+  if (servings === null || !mealFoodAmountUnits(item).includes(unit))
+    return null;
+  const value = unit === 'servings' ? servings : servings * item.servingAmount!;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 export function displayMealFoodAmount(
   item: MealMenuItem,
   draft: MealFoodAmountDraft,
   unit: MealFoodAmountUnit,
 ) {
   if (draft.unit === unit) return draft.text;
-  const servings = asServings(item, draft);
-  if (servings === null || !mealFoodAmountUnits(item).includes(unit)) return '';
-  const equivalent =
-    unit === 'servings' ? servings : servings * item.servingAmount!;
-  if (!Number.isFinite(equivalent)) return '';
-  // Only display is rounded: changing unit never mutates the typed basis.
-  return String(Number(equivalent.toPrecision(8)));
+  const equivalent = quantityInUnit(item, draft, unit);
+  return equivalent === null ? '' : String(Number(equivalent.toPrecision(8)));
 }
 
 export function calculateMealFoodAmount(
@@ -123,6 +148,27 @@ export function calculateMealFoodAmount(
   return draft.unit === 'servings'
     ? directMealPortion(quantity)
     : directMealPortion(Math.round(quantity * 100) / 100);
+}
+
+/** Preserve untouched storage; only a real amount edit or unit choice adds metadata. */
+export function selectMealFoodAmount(
+  item: MealMenuItem,
+  draft: MealFoodAmountDraft,
+  unit: MealFoodAmountUnit,
+  people: number | null,
+  edited: boolean,
+): MealMenuItem | null {
+  const recalculate = edited || (item.sharePeople === null && people !== null);
+  const next = recalculate
+    ? calculateMealFoodAmount(item, draft, people)
+    : item;
+  if (!next) return null;
+  const selected = unit !== (item.enteredQuantity?.unit ?? 'servings');
+  if (!edited && !selected) return { ...item, ...next };
+  const value = quantityInUnit(item, draft, unit);
+  if (value === null) return null;
+  const enteredQuantity: EnteredQuantity = { value, unit };
+  return { ...item, ...next, enteredQuantity };
 }
 
 /** Keep standard volume or mass choices when all four can be saved. Otherwise
