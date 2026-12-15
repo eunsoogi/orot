@@ -45,7 +45,7 @@ function createSyncDisplayOwner(
     prove,
     routeChanged() {
       if (retired) return;
-      if (retained()) void prove();
+      if (retained()) prove();
       else {
         retired = true;
         revoke();
@@ -81,7 +81,7 @@ export function useSettingsSyncDisplayOwner(
     );
     const loss = protection.subscribeToLoss(owner.revoke, false, owner.prove);
     const phase = subscribeToAppStateChanges(next => {
-      if (next === 'active') void owner.prove();
+      if (next === 'active') owner.prove();
     });
     const route = ownership?.subscribe(owner.routeChanged);
     owner.routeChanged();
