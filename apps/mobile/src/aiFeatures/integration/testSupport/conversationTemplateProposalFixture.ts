@@ -1,3 +1,4 @@
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { providerSuccess } from '@orot/model-runtime';
 import type {
   LanguageModelProvider,
@@ -8,9 +9,15 @@ import type { SelectedAiResolution } from '../provider';
 export const question =
   '지금 병원에 가는데 검사 결과를 물어볼 건데 질문 뽑아줘';
 const modelId = 'model';
-const providerId = 'chatgpt-plan:test-account:model';
 
-export function fixture(response: LanguageModelResponse, allowed = true) {
+export function fixture(
+  response: LanguageModelResponse,
+  allowed = true,
+  local = false,
+) {
+  const providerId = local
+    ? APPLE_PROVIDER_ID
+    : 'chatgpt-plan:test-account:model';
   const generate = jest.fn<
     ReturnType<LanguageModelProvider['generate']>,
     Parameters<LanguageModelProvider['generate']>
@@ -58,12 +65,12 @@ export function fixture(response: LanguageModelResponse, allowed = true) {
       selection: { providerId, modelId },
       modelId,
       recipient: 'synthetic-selected-recipient',
-      remoteProcessing: true,
+      remoteProcessing: !local,
       option: {
         provider,
         modelId,
         displayName: 'Synthetic',
-        privacyBoundary: 'selected-context-remote',
+        privacyBoundary: local ? 'on-device' : 'selected-context-remote',
         availability: { status: 'available' },
       },
       provider,

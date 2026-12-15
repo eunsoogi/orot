@@ -1,5 +1,7 @@
 export {
   generateConversationTemplateProposal,
+  generateOnDeviceConversationTemplatePrelude,
+  type ConversationTemplatePrelude,
   type ConversationTemplateProposal,
 } from './multiAgent/conversationTemplateProposal';
 export { createInitialReplyDeadline } from './multiAgent/initialReplyDeadline';

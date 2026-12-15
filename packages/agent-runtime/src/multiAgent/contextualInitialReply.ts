@@ -20,6 +20,14 @@ export async function generateContextualInitialReply(input: {
   request: string;
   signal: AbortSignal;
   isCurrent?: () => Promise<boolean>;
+  /** Untrusted output from an already-owned combined prelude. No independent generation or fallback. */
+  preparedOpening?: Readonly<{
+    request: string;
+    intent: 'ordinary';
+    isCurrent: (signal: AbortSignal) => Promise<boolean>;
+    format: 'plain' | 'structured';
+    read: (signal: AbortSignal) => Promise<string | undefined>;
+  }>;
   validate: (text: string, request: string) => string | undefined;
   onObservation?: InitialReplyObserver;
   onApprovedProcessingBudget?: (remainingMs: number | null) => void;
@@ -131,8 +139,8 @@ export async function generateContextualInitialReply(input: {
     }
     return result.response.text.trim();
   };
-  try {
-    const raw = await invoke(
+  const generate = () =>
+    invoke(
       'opening_generate',
       'Write one brief natural Korean opening reply to this particular user request, before any investigation. ' +
         'Use only non-factual conversational support or prospective intent to look into the request. ' +
@@ -144,6 +152,29 @@ export async function generateContextualInitialReply(input: {
       input.request,
       128,
     );
+  try {
+    const source = input.preparedOpening;
+    const sourceCurrent = async () => {
+      if (!source || !(await current())) return false;
+      const result = await observeUntilAbort(
+        source.isCurrent(controller.signal),
+        controller.signal,
+      );
+      return result.kind === 'value' && result.value && (await current());
+    };
+    if (
+      source &&
+      (source.request !== input.request ||
+        source.intent !== 'ordinary' ||
+        source.format !== (input.onApprovedPresentation ? 'structured' : 'plain') ||
+        !(await sourceCurrent()))
+    )
+      return;
+    const prepared = source
+      ? await observeUntilAbort(source.read(controller.signal), controller.signal)
+      : undefined;
+    if (prepared && (prepared.kind !== 'value' || !(await sourceCurrent()))) return;
+    const raw = prepared ? prepared.value : await generate();
     if (!raw) return;
     report('opening_generate', 'completed');
     activeStage = 'opening_validate';
@@ -165,7 +196,8 @@ export async function generateContextualInitialReply(input: {
       64,
     );
     if (verdict === undefined) return;
-    const allowed = verdict === 'ALLOW' && !controller.signal.aborted;
+    const allowed =
+      verdict === 'ALLOW' && !controller.signal.aborted && (!source || (await sourceCurrent()));
     report(
       'opening_review',
       controller.signal.aborted ? stopped() : allowed ? 'completed' : 'invalid_output',

@@ -1,7 +1,10 @@
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplateProposal,
+  generateOnDeviceConversationTemplatePrelude,
 } from '@orot/agent-runtime';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
@@ -55,6 +58,7 @@ export async function proposeConversationTemplate(input: {
     admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
   let spent = false;
+  let combinedOpening = false;
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -113,7 +117,16 @@ export async function proposeConversationTemplate(input: {
         !current()
       )
         return;
-      const intent = await generateConversationTemplateProposal({
+      combinedOpening =
+        selected.provider.id === APPLE_PROVIDER_ID &&
+        selected.remoteProcessing === false &&
+        !voiceHandoff &&
+        !observer.suppressContextualOpening &&
+        !observer.selectedRecordingTranscript &&
+        !observer.protectedLocalInput;
+      const request: Parameters<
+        typeof generateConversationTemplateProposal
+      >[0] = {
         provider: selected.provider,
         execution: {
           operationRunId: operationRunId(),
@@ -145,17 +158,27 @@ export async function proposeConversationTemplate(input: {
           ? { priorTemplate: 'visit-questions' }
           : {}),
         signal: linked.controller.signal,
-      });
-      if (!intent || !current()) return;
+      };
+      const result: ConversationTemplatePrelude | undefined = combinedOpening
+        ? await generateOnDeviceConversationTemplatePrelude(request)
+        : await generateConversationTemplateProposal(request).then(intent =>
+            intent ? { intent } : undefined,
+          );
+      if (!result || !current()) return;
       const verified = await authority.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
-      if (current() && verified) return intent;
+      if (current() && verified) return result;
     };
     // Follow the owned request and selected transport. A fixed routing deadline
     // could commit ordinary chat before a valid template choice arrived.
-    const intent = await Promise.race([propose(), retired]);
+    const result = await Promise.race([propose(), retired]);
     return {
-      intent: current() ? intent : undefined,
+      intent: current() ? result?.intent : undefined,
+      ...(combinedOpening &&
+        spent && {
+          combinedOpening: true,
+          unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
+        }),
       spent,
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
@@ -163,6 +186,7 @@ export async function proposeConversationTemplate(input: {
     return {
       spent,
       intent: undefined,
+      ...(combinedOpening && spent && { combinedOpening: true }),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } finally {

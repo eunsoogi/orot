@@ -1,3 +1,4 @@
+import { bindPreparedTemplateOpening } from './bindPreparedTemplateOpening';
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
@@ -209,9 +210,8 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // The local Apple proposal returns an action only. When no template
-        // takes ownership, it did not display an opening and cannot replace the
-        // ordinary on-device turn's existing reviewed opening.
+        if (!target && !backgroundOrdinary)
+          observer = bindPreparedTemplateOpening(observer, question, proposed);
         if (
           proposed?.spent &&
           (target ||

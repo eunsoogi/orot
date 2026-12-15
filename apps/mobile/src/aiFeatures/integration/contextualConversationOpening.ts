@@ -1,3 +1,4 @@
+import { readPreparedTemplateOpening } from './readPreparedTemplateOpening';
 import {
   approvedAuthoredContextualOpening,
   type AuthoredContextualOpeningProof,
@@ -54,7 +55,14 @@ export function startContextualConversationOpening(input: {
     }
     let presentation: 'card' | undefined;
     let deliverBy = 0;
+    const prepared = readPreparedTemplateOpening(
+      input.selected,
+      input.observer,
+      input.allowA2UIPresentation === true,
+    );
+    if (prepared === false) return;
     const text = await generateContextualInitialReply({
+      ...(prepared && { preparedOpening: prepared }),
       onApprovedProcessingBudget(value) {
         deliverBy = Date.now() + (value ?? 10_000);
       },
@@ -86,7 +94,14 @@ export function startContextualConversationOpening(input: {
       validate: validateInitialConversationResponse,
       isCurrent: input.isEvidenceCurrent,
     });
-    if (text && !controller.signal.aborted && (input.isCurrent?.() ?? true)) {
+    const openingCurrent =
+      !prepared || (await prepared.isCurrent(controller.signal));
+    if (
+      text &&
+      openingCurrent &&
+      !controller.signal.aborted &&
+      (input.isCurrent?.() ?? true)
+    ) {
       const opening = { callId: id, text };
       const deliver = input.observer.onReviewedOpening;
       if (deliver) {

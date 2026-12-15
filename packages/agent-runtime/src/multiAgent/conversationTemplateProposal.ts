@@ -37,8 +37,12 @@ function parse(
   if (
     response.finishReason !== 'tool_calls' ||
     response.toolCalls.length !== 1 ||
-    !call?.id.trim() ||
-    call.name !== toolName
+    typeof call?.id !== 'string' ||
+    !call.id.trim() ||
+    call.name !== toolName ||
+    !call.arguments ||
+    typeof call.arguments !== 'object' ||
+    Array.isArray(call.arguments)
   )
     return;
   const matched = eligibleIntents.find((intent) => intent === call.arguments.intent);
@@ -55,7 +59,7 @@ function parse(
 /** One exact independently authorized request, with no sources or prior turn contents.
  * The resulting enum is advice to the app, never tool execution authority.
  */
-export async function generateConversationTemplateProposal(input: {
+type TemplateInput = {
   provider: LanguageModelProvider;
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
@@ -65,7 +69,27 @@ export async function generateConversationTemplateProposal(input: {
   /** Already admitted canonical IDs from this live route; never raw data or arbitrary proposal targets. */
   healthPatternPlanIds?: readonly string[];
   healthPatternWeeks?: 2 | 4 | 8;
-}) {
+};
+
+export async function generateConversationTemplateProposal(input: TemplateInput) {
+  return (await generatePrelude(input, false))?.intent;
+}
+
+export type ConversationTemplatePrelude = Readonly<{
+  intent: ConversationTemplateProposal;
+  unreviewedOpening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
+}>;
+
+/** The owning app must prove an exact local selection before using this entry. */
+export async function generateOnDeviceConversationTemplatePrelude(input: TemplateInput) {
+  if (input.execution.remoteProcessing !== false || input.signal.aborted) return;
+  return generatePrelude(input, true);
+}
+
+async function generatePrelude(
+  input: TemplateInput,
+  combined: boolean,
+): Promise<ConversationTemplatePrelude | undefined> {
   const patternChoices: HealthPatternProposal[] = [];
   const ownedIds = input.healthPatternPlanIds;
   if (
@@ -96,7 +120,10 @@ export async function generateConversationTemplateProposal(input: {
           content:
             guidance +
             (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
-            patternGuidance,
+            patternGuidance +
+            (combined
+              ? ' Only for ordinary, optionally include one brief natural Korean sentence in opening and a layout of plain or card. Choose card only if a separate panel is useful. Use non-factual conversational support or prospective intent only. Do not quote private details, answer the question, give advice, or claim completed work. Omit it if unsure.'
+              : ''),
         },
         { role: 'user', content: input.request },
       ],
@@ -108,6 +135,10 @@ export async function generateConversationTemplateProposal(input: {
             type: 'object',
             properties: {
               intent: { type: 'string', enum: eligibleIntents },
+              ...(combined && {
+                opening: { type: 'string' },
+                openingLayout: { type: 'string', enum: ['plain', 'card'] },
+              }),
               ...(patternChoices.length && {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
@@ -123,6 +154,34 @@ export async function generateConversationTemplateProposal(input: {
     input.consent,
     input.signal,
   );
-  if (value.status === 'response' && !input.signal.aborted)
-    return parse(value.response, eligibleIntents, input.healthPatternWeeks);
+  if (value.status !== 'response' || input.signal.aborted) return;
+  const response = value.response;
+  if (!combined) {
+    const intent = parse(response, eligibleIntents, input.healthPatternWeeks);
+    return intent ? { intent } : undefined;
+  }
+  const [call] = response.toolCalls;
+  if (
+    !call?.arguments ||
+    typeof call.arguments !== 'object' ||
+    Array.isArray(call.arguments) ||
+    (!Object.prototype.hasOwnProperty.call(call.arguments, 'opening') &&
+      !Object.prototype.hasOwnProperty.call(call.arguments, 'openingLayout'))
+  ) {
+    const intent = parse(response, eligibleIntents, input.healthPatternWeeks);
+    return intent ? { intent } : undefined;
+  }
+  const { opening, openingLayout, ...args } = call.arguments;
+  if (response.toolCalls.length !== 1) return;
+  const intent = parse(
+    { ...response, toolCalls: [{ ...call, arguments: args }] },
+    eligibleIntents,
+    input.healthPatternWeeks,
+  );
+  if (!intent) return;
+  if (intent !== 'ordinary') return { intent };
+  const text = typeof opening === 'string' && opening.length <= 240 ? opening.trim() : '';
+  return text && (openingLayout === 'plain' || openingLayout === 'card')
+    ? { intent, unreviewedOpening: { text, layout: openingLayout } }
+    : { intent };
 }
