@@ -27,6 +27,52 @@ env:
   EXPECTED_LINUX_ARCH: x86_64
 
 jobs:
+  duplication:
+    name: Duplication report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Observe the current clone baseline without changing required checks.
+    continue-on-error: true
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 12.3.4
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pinned reporting tool
+        run: pnpm --filter orot install --frozen-lockfile --ignore-scripts
+
+      - name: Record duplicated code
+        env:
+          DUPLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$DUPLICATION_BASE" || "$DUPLICATION_BASE" =~ ^0+$ ]]; then
+            node scripts/ci/check-duplication.mjs --all
+          else
+            node scripts/ci/check-duplication.mjs --base "$DUPLICATION_BASE"
+          fi
+
+      - name: Upload clone report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-duplication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/duplication/
+          if-no-files-found: warn
+          retention-days: 14
+
   inventory:
     name: Maintained file inventory
     runs-on: ubuntu-24.04

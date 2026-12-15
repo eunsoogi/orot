@@ -1,0 +1,38 @@
+{
+  "minLines": 8,
+  "minTokens": 70,
+  "mode": "mild",
+  "format": [
+    "typescript",
+    "tsx",
+    "swift",
+    "objectivec"
+  ],
+  "gitignore": true,
+  "noSymlinks": true,
+  "reporters": [
+    "console",
+    "json"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/generated/**",
+    "**/__generated__/**",
+    "**/Pods/**",
+    "**/artifacts/**",
+    "**/build/**",
+    "**/dist/**",
+    "**/__tests__/**",
+    "**/__mocks__/**",
+    "**/__fixtures__/**",
+    "**/test-support/**",
+    "**/testSupport/**",
+    "**/testing/**",
+    "**/fixtures/**",
+    "**/test/**",
+    "**/tests/**",
+    "**/OrotUITests/**",
+    "**/*.{test,spec}.{ts,tsx}"
+  ]
+}
