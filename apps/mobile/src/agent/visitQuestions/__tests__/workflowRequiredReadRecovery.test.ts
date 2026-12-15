@@ -32,6 +32,8 @@ async function run(mode: Mode) {
   }).items[0]!;
   const controller = new AbortController();
   const wires: LanguageModelRequest[] = [];
+  const remote = mode === 'remote';
+  const contextWindowTokens = remote ? 32_768 : 8192;
   const read = () =>
     providerSuccess({
       text: '',
@@ -59,7 +61,7 @@ async function run(mode: Mode) {
       streaming: false,
       structuredOutput: true,
       toolCalling: true,
-      contextWindowTokens: 8192,
+      contextWindowTokens,
     },
     async generate(request) {
       const call = wires.push(request);
@@ -107,16 +109,22 @@ async function run(mode: Mode) {
   };
   const { selection, option } = selectedOption(
     provider,
-    mode === 'remote' ? 'selected-context-remote' : 'on-device',
+    remote ? 'selected-context-remote' : 'on-device',
   );
   const result = await runVisitQuestionWorkflow({
     prepared,
     selection,
     providerOptions: [
-      { ...option, contextWindowTokens: 8192, nativeContextAdmission: true },
+      remote
+        ? { ...option, contextWindowTokens }
+        : { ...option, contextWindowTokens, nativeContextAdmission: true },
     ],
     recipient: 'Synthetic scope only',
-    confirmConsent: async () => true,
+    // This test counts provider calls after approval; the provider is synthetic.
+    consent: {
+      authorize: async () => 'authorized',
+      isAuthorizationCurrent: () => true,
+    },
     signal: controller.signal,
   });
   return { result, wires, prepared, current };
