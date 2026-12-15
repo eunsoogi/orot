@@ -97,10 +97,10 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       }
       return nativeModule.generate(wire, requestId);
     },
-    stream(request, requestId, analysisContextWindow) {
+    stream(request, requestId, ...options) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
-        const wire = serializeAppleRequest(request, analysisContextWindow);
+        const wire = serializeAppleRequest(request, ...options);
         return createNativeStream(wire, requestId);
       } catch (error) {
         return singleError(error);

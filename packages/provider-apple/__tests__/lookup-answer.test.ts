@@ -33,6 +33,23 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test.each([
+  [true, false, ['fresh']],
+  [true, true, []],
+  [false, false, []],
+] as const)(
+  'selects the live local handoff only for watched replies (%s, cloud %s)',
+  async (watch, cloud, marker) => {
+    const stream = jest.fn(async function* () {
+      yield completed;
+    });
+    const { result } = run(stream, watch, cloud);
+    await result;
+    const args = stream.mock.calls[0] as unknown[];
+    expect(args.slice(3)).toEqual(marker);
+  },
+);
+
 test('non-empty changes reset 20 seconds, duplicates and late completions do not', async () => {
   const gate = deferred<void>();
   const { result, observed, bridge } = run(async function* () {

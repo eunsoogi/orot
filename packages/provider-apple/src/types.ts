@@ -60,6 +60,7 @@ export interface AppleFoundationModelsNativeBridge {
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
+    lookupSession?: 'fresh',
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;
 }
