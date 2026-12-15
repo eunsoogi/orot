@@ -167,7 +167,7 @@ export function ConversationSourceMetadataPill({
         {detail ? (
           <>
             {' '}
-            · <Text>{detail}</Text>
+            <Text>{detail}</Text>
           </>
         ) : null}
       </Text>
