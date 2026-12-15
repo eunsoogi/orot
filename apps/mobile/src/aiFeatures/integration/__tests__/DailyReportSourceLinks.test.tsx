@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -107,4 +108,82 @@ test('refreshes the report when a cited source was deleted', async () => {
   expect(
     screen.queryByText('저장된 근거를 불러오지 못했어요. 다시 시도해 주세요.'),
   ).toBeNull();
+});
+
+test('no saved citations or retired ownership yields no outside source action', async () => {
+  const identity = createDailyReportIdentity('2035-01-01', 'UTC');
+  const onOpen = jest.fn();
+  let current = true;
+  const resolve = jest.fn().mockResolvedValue({
+    status: 'current',
+    sources: [{ evidenceId: 'synthetic' }],
+    presentationOwnerCurrent: () => current,
+  });
+  const panel = (sourceAvailable: boolean) => (
+    <DailyReportSourceLinks
+      identity={identity}
+      runId="synthetic-run"
+      revision={1}
+      sourceAvailable={sourceAvailable}
+      resolve={resolve}
+      onOpen={onOpen}
+      onStale={jest.fn()}
+      testIDPrefix="daily"
+      overview
+    />
+  );
+  const view = await render(panel(false));
+  expect(screen.queryByTestId('daily-sources')).toBeNull();
+  expect(resolve).not.toHaveBeenCalled();
+
+  await view.rerender(panel(true));
+  expect(resolve).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('daily-sources'));
+  const citation = screen.getByTestId('daily-individual-member-0');
+  expect(citation).toBeVisible();
+  expect(resolve).toHaveBeenCalledTimes(1);
+  current = false;
+  await fireEvent.press(citation);
+  expect(resolve).toHaveBeenCalledTimes(1);
+  expect(onOpen).not.toHaveBeenCalled();
+  await view.rerender(panel(true));
+  expect(screen.queryByTestId('daily-citation-strip')).toBeNull();
+});
+
+test('withdraws a Daily source launcher and ignores a delayed deletion after route retirement', async () => {
+  const identity = createDailyReportIdentity('2035-01-01', 'UTC');
+  let owns = true;
+  let reply!: (value: { status: 'deleted' }) => void;
+  const resolve = jest.fn(
+    () =>
+      new Promise<{ status: 'deleted' }>(done => {
+        reply = done;
+      }),
+  );
+  const onStale = jest.fn();
+  const onOpen = jest.fn();
+  const panel = () => (
+    <DailyReportSourceLinks
+      identity={identity}
+      runId="synthetic-run"
+      revision={1}
+      sourceAvailable
+      resolve={resolve}
+      allowPresentation={() => owns}
+      onOpen={onOpen}
+      onStale={onStale}
+      testIDPrefix="daily"
+      overview
+    />
+  );
+  const view = await render(panel());
+  await fireEvent.press(screen.getByTestId('daily-sources'));
+  expect(resolve).toHaveBeenCalledTimes(1);
+  owns = false;
+  await view.rerender(panel());
+  await act(() => reply({ status: 'deleted' }));
+  expect(onStale).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('daily-sources')).toBeNull();
+  expect(screen.queryByTestId('daily-citation-strip')).toBeNull();
 });

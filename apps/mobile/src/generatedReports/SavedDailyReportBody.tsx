@@ -1,3 +1,5 @@
+import { View } from 'react-native';
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import type { ConversationReport } from '../ragConversation/conversationReportTemplate';
@@ -19,27 +21,33 @@ export function SavedDailyReportBody({
   testID,
   paragraphTestIDPrefix,
   readingSurface = true,
+  showSourceMetadata = true,
 }: SavedDailySources & {
   readonly report: ConversationReport;
   readonly testID?: string;
   readonly paragraphTestIDPrefix?: string;
   readonly readingSurface?: boolean;
+  readonly showSourceMetadata?: boolean;
 }) {
   const body = (
-    <>
-      <ConversationReportText
-        report={report}
-        showTitle={false}
-        appearance="dailyDetail"
-        testID={testID}
-        paragraphTestIDPrefix={paragraphTestIDPrefix}
-      />
-      <SavedDailyReportSources records={savedSources} timeZone={timeZone} />
-    </>
+    <ConversationReportText
+      report={report}
+      showTitle={false}
+      appearance="dailyDetail"
+      testID={testID}
+      paragraphTestIDPrefix={paragraphTestIDPrefix}
+    />
   );
-  return readingSurface ? (
-    <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
-  ) : (
-    body
+  return (
+    <View style={reportReadingLayout.sections}>
+      {readingSurface ? (
+        <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
+      ) : (
+        body
+      )}
+      {showSourceMetadata ? (
+        <SavedDailyReportSources records={savedSources} timeZone={timeZone} />
+      ) : null}
+    </View>
   );
 }

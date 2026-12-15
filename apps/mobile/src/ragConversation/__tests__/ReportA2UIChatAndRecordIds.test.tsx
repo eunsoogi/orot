@@ -1,9 +1,9 @@
 import {
   act,
   render,
+  renderHook,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import {
   notifyLocalDataCleared,
@@ -18,7 +18,10 @@ import { projectGeneratedSummaryDetail } from '../../generatedReports/summaryDet
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { ConversationMessage } from '../ConversationMessage';
 import { possibilityReportTemplate } from '../conversationReportTemplate';
-import { dailyReportSectionDisplay } from '../dailyReportSectionDisplay';
+import {
+  dailyReportSectionDisplay,
+  useSavedCountVisibility,
+} from '../dailyReportSectionDisplay';
 import {
   daily,
   expectBodyText,
@@ -78,7 +81,7 @@ test('a Daily Summary gap list keeps its Records ID on the first list Text, firs
   }
 });
 
-test('a Disease Possibility answer in chat shows its evidence row and uncertainty list, first and reopened', async () => {
+test('a Disease Possibility answer in chat shows its uncertainty list without a duplicate evidence count, first and reopened', async () => {
   const template = possibilityReportTemplate();
   const content = [
     `# ${template.title}`,
@@ -110,12 +113,7 @@ test('a Disease Possibility answer in chat shows its evidence row and uncertaint
       />,
     );
     expect(inside('card', '합성 가능성 본문 0')).toBe(true);
-    expect(inside('row', '근거 기록 1건')).toBe(true);
-    expect(
-      screen
-        .getAllByTestId('report-evidence-labels')
-        .some(labels => within(labels).queryByText('근거 기록 1건') !== null),
-    ).toBe(true);
+    expect(inside('row', '근거 기록 1건')).toBe(false);
     expect(inside('list', '합성 가능성 본문 3')).toBe(true);
     await view.unmount();
   }
@@ -147,13 +145,13 @@ test('an older observation-only Daily Summary in chat shows its evidence row, fi
         onLinkError={jest.fn()}
       />,
     );
-    await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
+    await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
     expect(inside('card', '합성 관측 기록')).toBe(true);
     await view.unmount();
   }
 });
 
-test('a Daily Summary chat shows its saved layout without any read; a clear or an unscoped deletion hides every count, a scoped one only its own', async () => {
+test('a Daily Summary chat shows its saved layout without any read; source deletion still retires its internal section evidence without displaying counts', async () => {
   const message = {
     id: 4,
     role: 'assistant' as const,
@@ -170,6 +168,11 @@ test('a Daily Summary chat shows its saved layout without any read; a clear or a
     () => notifyLocalDataCleared(),
     () => notifyLocalSourceDeleted(),
   ]) {
+    const visibility = await renderHook(() => useSavedCountVisibility(true));
+    const counted = message.dailyReportSections.find(
+      section => section.evidenceCount === 2,
+    )!;
+    expect(visibility.result.current(counted)).toBe(true);
     const view = await render(
       <ConversationMessage
         message={message}
@@ -179,15 +182,21 @@ test('a Daily Summary chat shows its saved layout without any read; a clear or a
       />,
     );
     // Shown at once from the saved layout: no lookup service exists here.
-    expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(inside('row', '근거 기록 2건')).toBe(false);
     expect(inside('list', '합성 판단 한계')).toBe(true);
     await act(() => notify());
+    expect(visibility.result.current(counted)).toBe(false);
     expect(inside('row', '근거 기록 2건')).toBe(false);
     expect(inside('list', '합성 판단 한계')).toBe(true);
     await view.unmount();
+    await visibility.unmount();
   }
   // A deletion naming other records keeps the counts; one naming this
   // answer's saved source hides only the section it backs.
+  const visibility = await renderHook(() => useSavedCountVisibility(true));
+  const counted = message.dailyReportSections.find(
+    section => section.evidenceCount === 2,
+  )!;
   const view = await render(
     <ConversationMessage
       message={message}
@@ -204,13 +213,14 @@ test('a Daily Summary chat shows its saved layout without any read; a clear or a
       sourceRecordIds: new Set(['recording', 'transcript']),
     }),
   );
-  // A failed or rolled-back delete committed nothing: the counts stay.
+  // A failed or rolled-back delete committed nothing; evidence stays current.
   await act(() =>
     notifyLocalSourceDeleted('local', undefined, {
       sourceRecordIds: new Set(),
     }),
   );
-  expect(inside('row', '근거 기록 2건')).toBe(true);
+  expect(visibility.result.current(counted)).toBe(true);
+  expect(inside('row', '근거 기록 2건')).toBe(false);
   await act(() =>
     notifyLocalSourceDeleted('local', undefined, {
       sourceRecordIds: new Set(['b']),
@@ -219,6 +229,7 @@ test('a Daily Summary chat shows its saved layout without any read; a clear or a
   expect(inside('row', '근거 기록 2건')).toBe(false);
   expect(inside('card', '합성 핵심 판단')).toBe(true);
   await view.unmount();
+  await visibility.unmount();
   // An older answer saved without a layout keeps its heading lists only.
   const older = { ...message, dailyReportSections: undefined };
   const olderView = await render(

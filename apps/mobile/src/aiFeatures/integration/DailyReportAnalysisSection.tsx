@@ -12,7 +12,6 @@ function claimGroups(claims: Claims) {
     heading?: string;
     gap: boolean;
     texts: string[];
-    sources: Set<string>;
   }[] = [];
   claims.forEach((item, index) => {
     const previous = claims[index - 1];
@@ -28,13 +27,9 @@ function claimGroups(claims: Claims) {
         ...(heading !== undefined ? { heading } : {}),
         gap: item.focus === 'gap',
         texts: [],
-        sources: new Set(),
       });
     const group = groups[groups.length - 1]!;
     group.texts.push(item.text);
-    // Display-only: distinct stored sources behind the group's claims.
-    for (const ref of item.sourceReferences ?? [])
-      group.sources.add(JSON.stringify([ref.source, ref.recordId]));
   });
   return groups;
 }
@@ -66,7 +61,6 @@ function ReportGroup({
   group: ReturnType<typeof claimGroups>[number];
   emphasis: boolean;
 }) {
-  const count = group.sources.size;
   return (
     <ReportA2UISection
       section={{
@@ -74,9 +68,6 @@ function ReportGroup({
         paragraphs: group.texts,
         // A gap names what the records cannot yet judge, so it reads as a list.
         list: group.gap,
-        evidence: count
-          ? t('conversationTemplate.evidenceCount', { count })
-          : undefined,
         emphasis,
       }}
       fallback={group.texts.map((text, number) => (
@@ -86,9 +77,7 @@ function ReportGroup({
   );
 }
 
-/** Retained observation records in stored order as one A2UI surface, with
- * the count of their own distinct sources. An older report that has only
- * observations shows them as its key card. */
+/** Retained observations stay in stored order; the separate footer owns source UI. */
 export function DailyReportObservations({
   observations,
   keyPoint,
@@ -97,21 +86,11 @@ export function DailyReportObservations({
   keyPoint: boolean;
 }) {
   if (!observations.length) return null;
-  const sources = new Set(
-    observations.flatMap(item =>
-      (item.sourceReferences ?? []).map(ref =>
-        JSON.stringify([ref.source, ref.recordId]),
-      ),
-    ),
-  );
   const texts = observations.map(item => item.text);
   return (
     <ReportA2UISection
       section={{
         paragraphs: texts,
-        evidence: sources.size
-          ? t('conversationTemplate.evidenceCount', { count: sources.size })
-          : undefined,
         emphasis: keyPoint,
       }}
       fallback={texts.map((text, number) => (
