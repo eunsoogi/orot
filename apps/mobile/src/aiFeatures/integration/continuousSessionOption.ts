@@ -1,5 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { warmNativeChatGPTSelection } from './warmNativeChatGPTSelection';
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 import type { ConversationSessionOptionInput } from './conversationSessionOptionInput';
@@ -88,7 +88,8 @@ export function continuousSessionOption(
       const target = previous;
       const selected = target?.selectionCurrent;
       if (
-        target?.model.providerId !== APPLE_PROVIDER_ID ||
+        !isOnDeviceAppDataProvider(target?.model.providerId) ||
+        !target ||
         target.id !== lease.id ||
         target.version !== lease.version ||
         !selected?.() ||

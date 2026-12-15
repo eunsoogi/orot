@@ -21,7 +21,7 @@ test('Apple guidance describes the existing Visit record and memory query bounds
   const unchanged = createVisitQuestionEvidenceSearchTools(options);
   const guided = createVisitQuestionEvidenceSearchTools({
     ...options,
-    appleNativeQueryGuidance: true,
+    nativeQueryGuidance: true,
   });
   const native = serializeAppleRequest({
     messages: [{ role: 'user', content: 'Synthetic Visit request' }],

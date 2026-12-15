@@ -48,6 +48,7 @@ export function useOverviewVisitAction({
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
+  const [emptyResult, setEmptyResult] = useState<Appointment>();
   const start = async () => {
     if (
       !allowed ||
@@ -63,6 +64,7 @@ export function useOverviewVisitAction({
     starting.current = true;
     setPending(true);
     clearFailure();
+    setEmptyResult(undefined);
     try {
       if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
@@ -76,11 +78,16 @@ export function useOverviewVisitAction({
         snapshot.sessions.find(item => item.id === session.id)?.messages,
         appointment,
       )?.retainedTurnId;
+      let noEvidence = false;
       await startOverviewVisitQuestions({
         store,
         appointment,
         sessionId: session.id,
-        prepare,
+        prepare: async (...args) => {
+          const result = await prepare(...args);
+          noEvidence = result.status === 'no_evidence';
+          return result;
+        },
         current: () => current(appointment),
       });
       if (
@@ -88,6 +95,7 @@ export function useOverviewVisitAction({
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       )
         failed();
+      else if (noEvidence && current(appointment)) setEmptyResult(appointment);
       else if (settle && !(await settle(previous)) && current(appointment))
         failed();
     } catch {
@@ -97,5 +105,9 @@ export function useOverviewVisitAction({
       setPending(false);
     }
   };
-  return { pending, start };
+  return {
+    pending,
+    start,
+    noEvidence: emptyResult === appointment && !!appointment,
+  };
 }

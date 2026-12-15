@@ -45,7 +45,6 @@ export type VisitQuestionRouteGeneration =
         reference: VisitQuestionEvidenceItem,
         signal: AbortSignal,
       ) => Promise<boolean>;
-      /** Unreadable local sources, shown as the app-owned notice beside the card. */
       readonly unreadCoverage?: readonly EvidenceCoverage[];
     })
   | Exclude<GenerationOutcome<VisitQuestionEvidenceItem>, { status: 'ready' }>;
@@ -53,10 +52,10 @@ export type VisitQuestionRouteGeneration =
 export interface VisitQuestionRouteGenerationInput {
   readonly generatedArtifactTools?: AiFeatureServices['generatedArtifactTools'];
   readonly appointment: Appointment;
-  /** Gate external research after optional local-only preparation overlap. */
   readonly beforeResearch?: () => Promise<boolean>;
   readonly isCurrentOwner?: () => boolean;
   readonly request?: string;
+  readonly directOverview?: boolean;
   readonly selectedAi: ReadySelection;
   readonly consent?: ExecutionConsentPort;
   readonly confirmConsent: (
@@ -181,12 +180,12 @@ async function generate(
   };
   const result = await runVisitQuestionWorkflow({
     prepared: workflowContext,
-    ...(input.request !== undefined ? { request: input.request } : {}),
+    request: input.request,
+    directOverview: input.directOverview,
     generatedTools: generated?.tools,
     selection: input.selectedAi.selection as ProviderSelection,
     providerOptions: [input.selectedAi.option],
     recipient: input.selectedAi.recipient,
-    // Selection does not imply permission to transmit the resulting health context.
     confirmConsent: input.confirmConsent,
     consent: input.consent,
     reservedPublicSearchCall: publicSearch.spentModelCall,
@@ -220,6 +219,7 @@ async function generate(
   if (result.status === 'provider_unavailable') {
     return { status: 'provider_unavailable', message: result.message, caveats };
   }
+  if (result.status === 'no_evidence') return result;
   if (result.status === 'needs_clarification') {
     return {
       status: 'needs_clarification',

@@ -1,13 +1,11 @@
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
-import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { supportsSummaryDiagnostic } from '../../providers/summaryDiagnostics';
 import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 import type { Outcome, Stage } from '../../providers/diagnosticTypes';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { reportOpening } from './openingObservation';
 import type { requireSelectedAi } from './provider';
 
-/** Attribute only a launched diagnostic process's explicit, current Apple summary choice. */
+/** Attribute only a launched diagnostic process's explicit, current summary choice. */
 export function createHealthSummaryDiagnostic(
   observer?: RagConversationObserver,
 ) {
@@ -30,7 +28,7 @@ export function createHealthSummaryDiagnostic(
     admit(
       value: ReturnType<typeof requireSelectedAi>,
     ): 'health_summary' | 'disease' {
-      const { provider, modelId, option, selection, remoteProcessing } = value;
+      const { provider, modelId, option, selection } = value;
       const expected = observer?.expectedConversationModel;
       selected =
         scope() &&
@@ -41,14 +39,7 @@ export function createHealthSummaryDiagnostic(
         (!expected ||
           (expected.providerId === provider.id &&
             expected.modelId === modelId)) &&
-        ((provider.id === APPLE_PROVIDER_ID &&
-          modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
-          option.privacyBoundary === 'on-device' &&
-          !remoteProcessing) ||
-          (provider.id === APPLE_PCC_PROVIDER_ID &&
-            modelId === APPLE_PCC_MODEL_ID &&
-            option.privacyBoundary === 'selected-context-remote' &&
-            remoteProcessing));
+        supportsSummaryDiagnostic(value);
       return selected ? 'health_summary' : 'disease';
     },
     feature: () =>

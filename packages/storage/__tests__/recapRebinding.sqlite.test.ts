@@ -1,5 +1,6 @@
 import { bindRecordingToVisit, loadCurrentRecapInput } from '../src';
 import { setupAutomatic } from './visitQuestionAutomaticSupport';
+import { selectedTextProvider } from '../../../apps/mobile/src/providers/testSupport/selectedTextProvider';
 import { extractionFixture } from '../../agent-runtime/__tests__/recap-fixtures';
 import { createAutomaticRecapService } from '../../../apps/mobile/src/transcription/automaticRecapService';
 
@@ -44,13 +45,9 @@ it('runs the new visit after rebinding while the old provider is held', async ()
     const {
       resolveSelectedAiProvider,
     } = require('../../../apps/mobile/src/aiFeatures/integration/provider');
-    resolveSelectedAiProvider.mockResolvedValueOnce({
-      status: 'ready',
-      provider: providerA.options.provider,
-      modelId: 'a',
-      recipient: 'synthetic',
-      remoteProcessing: false,
-    });
+    resolveSelectedAiProvider.mockResolvedValueOnce(
+      selectedTextProvider(providerA.options.provider, false, 'a', 'synthetic'),
+    );
     const run = createAutomaticRecapService(fixture.database, providerA.consent);
     const signal = new AbortController().signal;
     const first = run(source, inputA.segments, signal);
@@ -58,13 +55,9 @@ it('runs the new visit after rebinding while the old provider is held', async ()
     await bindRecordingToVisit(fixture.database, source, visitB);
     const inputB = (await loadCurrentRecapInput(fixture.database, source))!;
     const providerB = extractionFixture(inputB);
-    resolveSelectedAiProvider.mockResolvedValueOnce({
-      status: 'ready',
-      provider: providerB.options.provider,
-      modelId: 'b',
-      recipient: 'synthetic',
-      remoteProcessing: false,
-    });
+    resolveSelectedAiProvider.mockResolvedValueOnce(
+      selectedTextProvider(providerB.options.provider, false, 'b', 'synthetic'),
+    );
     const second = run(source, inputB.segments, signal);
     expect(await second).toEqual({ status: 'saved' });
     release();

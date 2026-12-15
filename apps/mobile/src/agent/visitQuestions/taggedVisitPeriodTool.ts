@@ -1,7 +1,7 @@
 import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { visitInstantPattern } from '../../providers/apple/schema-helpers';
+import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 
 // ISO minutes with an explicit offset denote the same instant as adding
 // zero seconds. Never infer a time, zone, or precision for date-only input.
@@ -49,9 +49,9 @@ function periodChoice(
   };
 }
 
-/** Give Apple one optional tagged selector, not two independent fields. Its
- * SDK guide is not authorization: decode exact shapes and keep the old parser. */
-export function appleVisitPeriodTool(
+/** Give guided native schemas one tagged selector. Validate the exact
+ * shape in the existing parser before admitting any local read. */
+export function taggedVisitPeriodTool(
   tool: EvidenceSearchTool | undefined,
 ): EvidenceSearchTool | undefined {
   if (!tool || tool.id !== 'local-health-context') return tool;

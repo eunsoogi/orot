@@ -1,6 +1,6 @@
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
-import { appleVisitPeriodTool } from '../appleVisitPeriodTool';
+import { taggedVisitPeriodTool } from '../taggedVisitPeriodTool';
 
 test('Apple Visit keeps the shared numeric contract through its tagged period and replay parser', () => {
   const read = jest.fn(async () => {
@@ -11,7 +11,7 @@ test('Apple Visit keeps the shared numeric contract through its tagged period an
     new LocalEvidenceReferenceRegistry(),
     'visit',
   );
-  const tool = appleVisitPeriodTool(canonical)!;
+  const tool = taggedVisitPeriodTool(canonical)!;
   expect(tool.inputSchema).toHaveProperty(
     'properties.numeric',
     canonical.inputSchema.properties &&

@@ -1,3 +1,4 @@
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { fixture } from '../testSupport/conversationEnvelopeFixtures';
@@ -197,5 +198,44 @@ test.each([
       expect(getRagConversationFailureCopy(result.kind)).toContain(
         '범위를 넘었어요',
       );
+  },
+);
+
+test.each([
+  ['on-device', false, 'provider_context_limit'],
+  ['remote', true, 'provider_internal'],
+  [undefined, false, 'provider_internal'],
+  ['on-device', true, 'provider_internal'],
+] as const)(
+  'typed analysis overflow follows processing and the selected boundary (%s, remote=%s)',
+  async (processing, remoteProcessing, kind) => {
+    const f = fixture();
+    const provider = new InMemoryFakeLanguageModelProvider({
+      id: 'synthetic-context-rejection',
+      capabilities: { processing, streaming: false, toolCalling: false },
+      error: {
+        code: 'context_limit',
+        message: 'Synthetic rejection',
+        retryable: false,
+      },
+    });
+    const send = jest.spyOn(provider, 'generate');
+    const workflow = f.options.workflow;
+    const result = await runRagConversationTurn({
+      ...f.options,
+      entryIntent: 'possibilities',
+      explicitPossibilityChoice: true,
+      workflow: {
+        ...workflow,
+        provider,
+        execution: {
+          ...workflow.execution,
+          providerId: provider.id,
+          remoteProcessing,
+        },
+      },
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ status: 'failure', kind });
   },
 );

@@ -1,5 +1,5 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { parseHealthContextToolInput } from '../../conversationTools/healthContextTool';
 import { HEALTH_CONTEXT_TOPICS } from '../../healthEvidence/healthContext/types';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
@@ -22,7 +22,7 @@ export function createHealthSummaryWithinPeriodCoverage(
   if (
     !owner ||
     witness?.isCurrent() !== true ||
-    selected.provider.id !== APPLE_PROVIDER_ID ||
+    !isOnDeviceAppDataProvider(selected.provider.id) ||
     selected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID ||
     selected.selection.providerId !== selected.provider.id ||
     selected.selection.modelId !== selected.modelId ||

@@ -1,4 +1,4 @@
-import { liveModel } from '../voiceSettings/liveVoicePreferences';
+import { bindLiveVoiceTransport } from '../providers/selection/liveVoiceTransport';
 import type { VoiceSettings } from '../voiceSettings/voiceSettingsStore';
 
 /** Tool availability is transport-specific. "Owned workflow" is not a grant:
@@ -34,7 +34,8 @@ export function voiceConversationCapability(
   selection: Pick<VoiceSettings, 'mode' | 'model'>,
 ) {
   if (selection.mode === 'local') return capabilities['selected-conversation'];
-  return selection.model === liveModel
-    ? capabilities['live-audio-only']
+  const transport = bindLiveVoiceTransport(selection);
+  return transport
+    ? { ...capabilities['live-audio-only'], transport }
     : capabilities['unsupported-model'];
 }

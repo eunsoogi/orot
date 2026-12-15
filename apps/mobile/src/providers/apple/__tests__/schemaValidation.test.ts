@@ -1,3 +1,4 @@
+import { healthNumericToolSchema } from '../../../healthEvidence/healthContext/numericRequest';
 import { serializeAppleRequest } from '../serializeRequest';
 import { visitInstantPattern } from '../schema-helpers';
 
@@ -62,7 +63,11 @@ describe('Apple native request validation', () => {
       type: 'string',
       ...(pattern ? { pattern } : {}),
     });
-    const run = (start: string, zone?: string) =>
+    const run = (
+      start: string,
+      zone?: string,
+      numeric?: ReturnType<typeof healthNumericToolSchema>,
+    ) =>
       serializeAppleRequest({
         messages: [{ role: 'user', content: 'Synthetic.' }],
         tools: [
@@ -73,6 +78,7 @@ describe('Apple native request validation', () => {
               properties: {
                 topics: { type: 'array', items: field() },
                 detail: field(),
+                ...(numeric && { numeric }),
                 period: {
                   anyOf: [
                     {
@@ -107,6 +113,18 @@ describe('Apple native request validation', () => {
     expect(JSON.stringify(run(visitInstantPattern).nativeTools)).toContain(
       'visitIsoInstant',
     );
+    expect(
+      JSON.stringify(
+        run(visitInstantPattern, undefined, healthNumericToolSchema())
+          .nativeTools,
+      ),
+    ).toContain('visitIsoInstant');
+    expect(() =>
+      run(visitInstantPattern, undefined, {
+        ...healthNumericToolSchema(),
+        description: 'fake',
+      }),
+    ).toThrow('unsupported JSON Schema keyword');
     expect(() => run('.*')).toThrow('unsupported JSON Schema keyword');
     expect(() => run(visitInstantPattern, visitInstantPattern)).toThrow(
       'unsupported JSON Schema keyword',

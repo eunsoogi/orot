@@ -1,3 +1,4 @@
+import { comparisonReceipt } from '../testSupport/comparisonReceipt';
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -195,11 +196,9 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
       'recent-asleep',
       'recent-contained',
     ]);
+    const receipt = comparisonReceipt(captured.reference.locator);
     await expect(
-      data.restoreOverviewStepChangeSource?.(
-        captured.reference.locator,
-        signal,
-      ),
+      data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).resolves.toBeDefined();
 
     // Removing a contained interval leaves the chart union intact while
@@ -208,10 +207,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
     await expect(guarded()).resolves.toBe(false);
     await expect(
-      data.restoreOverviewStepChangeSource?.(
-        captured.reference.locator,
-        signal,
-      ),
+      data.restoreOverviewStepChangeSource?.(receipt, signal),
     ).resolves.toBeUndefined();
     // Writing an explicit selection retires a default-selection receipt even
     // when the same Sleep card still displays identical values.

@@ -1,5 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { dispatchConversationMessage } from './conversationVisitDispatch';
+import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
 import {
   semanticReportBookmarkSender,
   latestReportArtifact,
@@ -120,7 +120,8 @@ export function delegateLocalDailyReportCommand(
               reportBookmark &&
               matchesReport(reportBookmark) &&
               reportBookmark.current() &&
-              owner?.providerId === APPLE_PROVIDER_ID &&
+              isOnDeviceAppDataProvider(owner?.providerId) &&
+              owner &&
               owner.modelId === model.modelId &&
               observer.expectedConversationModel?.providerId ===
                 owner.providerId &&
@@ -136,7 +137,7 @@ export function delegateLocalDailyReportCommand(
               return false;
             }
           };
-          if (!observer || !reportBookmark || !(await recheck()))
+          if (!observer || !reportBookmark || !owner || !(await recheck()))
             return { status: 'failure', kind: 'cancelled' };
           return send(
             question,
@@ -152,7 +153,7 @@ export function delegateLocalDailyReportCommand(
               protectedLocalInput: true,
               suppressContextualOpening: true,
               expectedConversationModel: {
-                providerId: APPLE_PROVIDER_ID,
+                providerId: owner.providerId,
                 modelId: model.modelId,
                 isCurrent: exact,
                 isDurablyCurrent: recheck,

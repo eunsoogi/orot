@@ -5,7 +5,7 @@ import {
   liveCommonConversationRun,
   type LiveCommonConversationPort,
 } from './liveCommonConversationRun';
-import type { loadLiveCallSettings } from '../voiceSettings/liveVoicePreferencesKeychain';
+import type { LiveVoiceTransport } from '../providers/selection/liveVoiceTransport';
 import type { VoiceState } from './voiceTurn';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { loadLiveResponsesSettings } from '../voiceSettings/liveResponsesSettings';
@@ -142,7 +142,7 @@ export function bindLiveCommonConversationStartup(input: {
   readonly readState: () => VoiceState | undefined;
   readonly ownsSystemCall: (id: string) => boolean;
   readonly current: () => boolean;
-  readonly credentials: typeof loadLiveCallSettings;
+  readonly credentials: LiveVoiceTransport['credentials'];
 }) {
   const startup = liveCommonConversationStartup();
   // Background access requires the current, native-owned CallKit audio call.
