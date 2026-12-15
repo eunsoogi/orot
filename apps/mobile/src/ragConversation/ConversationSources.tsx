@@ -1,10 +1,8 @@
-import { useId, useMemo, useState } from 'react';
-import { Linking, Pressable } from 'react-native';
+import { useId, useMemo } from 'react';
+import { Linking } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { AppText as Text } from '../layout/AppText';
 import {
-  ConversationCitationStrip,
-  ConversationCitationWrap,
+  ConversationCitationList,
   ConversationSourcePill,
 } from './ConversationSourcePill';
 import { isSafeEuropePmcArticleUrl } from '../aiFeatures/integration/articleLinks';
@@ -89,16 +87,30 @@ export function archivedCaptions(
 }
 
 /** Compact citations retain access to every actual source and its external provenance. */
+type LiveCitationPresentation = {
+  label: string;
+  caption: string;
+  hint?: string;
+  testID?: string;
+};
+
 export function ConversationSources({
   references,
   testIDPrefix,
+  citationTestIDs,
   onOpenSource,
   onLinkError,
   archived,
   controlsDisabled = false,
+  describeLive,
   wrap = false,
 }: {
   readonly testIDPrefix?: string;
+  readonly citationTestIDs?: readonly string[];
+  readonly describeLive?: (
+    reference: EvidenceReference,
+    index: number,
+  ) => LiveCitationPresentation;
   readonly references: readonly EvidenceReference[];
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
@@ -116,35 +128,44 @@ export function ConversationSources({
   const instanceId = useId();
   // Scope repeated citations to their owning answer/section, never to translated labels.
   const identity = testIDPrefix ?? `rag-source-${instanceId}`;
-  const [expanded, setExpanded] = useState(false);
-  // Stream previews reuse immutable settled references; do not reformat their labels.
-  // Only the fixed Korean UI catalog is used. No action or authorization is cached.
-  const visible = useMemo(
-    () =>
-      (expanded ? references : references.slice(0, 2)).map(reference => ({
-        reference,
-        text: citationPresentation(reference),
-      })),
-    [expanded, references],
-  );
-  // An empty scroll view still creates a flex gap below the message or progress text.
   const count = archived?.citations.length ?? references.length;
-  if (!count) return null;
-  const captions = archived ? archivedCaptions(archived.citations) : [];
-  const Container = wrap ? ConversationCitationWrap : ConversationCitationStrip;
+  const archivedCitations = archived?.citations;
+  // Cache only presentation from the single shipped language catalog.
+  // Presses always use the current authority.
+  const captions = useMemo(
+    () => (archivedCitations ? archivedCaptions(archivedCitations) : []),
+    [archivedCitations],
+  );
+  const presentation = useMemo(() => {
+    const shown = new Map<number, LiveCitationPresentation | undefined>();
+    return (index: number) => {
+      const reference = references[index];
+      if (reference && !shown.has(index)) {
+        const stock = citationPresentation(reference);
+        shown.set(index, stock && (describeLive?.(reference, index) ?? stock));
+      }
+      return shown.get(index);
+    };
+  }, [describeLive, references]);
   const linkStyle = wrap
     ? [styles.source, styles.wrappedSource]
     : styles.source;
   return (
-    <Container>
-      {archived
-        ? (expanded ? archived.citations : archived.citations.slice(0, 2)).map(
-            (citation, index) => {
+    <ConversationCitationList
+      count={count}
+      wrap={wrap}
+      controlsDisabled={controlsDisabled}
+    >
+      {visibleCount =>
+        archived
+          ? archived.citations.slice(0, visibleCount).map((citation, index) => {
               const caption = captions[index]!;
               return (
                 <ConversationSourcePill
                   key={index}
-                  testID={`${identity}-citation-${index}`}
+                  testID={
+                    citationTestIDs?.[index] ?? `${identity}-citation-${index}`
+                  }
                   caption={caption}
                   label={caption}
                   icon={
@@ -161,74 +182,63 @@ export function ConversationSources({
                   }}
                 />
               );
-            },
-          )
-        : visible.map(({ reference, text }, index) => {
-            if (!text)
+            })
+          : references.slice(0, visibleCount).map((reference, index) => {
+              const text = presentation(index);
+              if (!text)
+                return (
+                  <PublicWebSourceLinks
+                    key={`${reference.evidenceId}:${index}`}
+                    reference={reference}
+                    linkStyle={linkStyle}
+                    textStyle={styles.sourceText}
+                    onLinkError={onLinkError}
+                    disabled={controlsDisabled}
+                    wrapTitle={wrap}
+                  />
+                );
               return (
-                <PublicWebSourceLinks
-                  key={`${reference.evidenceId}:${index}`}
-                  reference={reference}
-                  linkStyle={linkStyle}
-                  textStyle={styles.sourceText}
-                  onLinkError={onLinkError}
+                <ConversationSourcePill
+                  key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
+                  testID={
+                    citationTestIDs?.[index] ??
+                    text.testID ??
+                    `${identity}-citation-${index}`
+                  }
+                  label={text.label}
+                  hint={text.hint}
+                  caption={text.caption}
+                  icon={
+                    reference.sourceKind === 'external_medical'
+                      ? 'book'
+                      : 'doc.text'
+                  }
                   disabled={controlsDisabled}
-                  wrapTitle={wrap}
+                  wrapCaption={wrap}
+                  onPress={() => {
+                    if (controlsDisabled) return;
+                    if (reference.sourceKind !== 'external_medical') {
+                      onOpenSource(reference);
+                      return;
+                    }
+                    const locator = reference.locator as Record<
+                      string,
+                      unknown
+                    > | null;
+                    const url =
+                      typeof locator?.originalUrl === 'string'
+                        ? locator.originalUrl
+                        : '';
+                    if (!isSafeEuropePmcArticleUrl(url)) {
+                      onLinkError();
+                      return;
+                    }
+                    Linking.openURL(url).catch(onLinkError);
+                  }}
                 />
               );
-            return (
-              <ConversationSourcePill
-                key={`${reference.sourceId}:${reference.evidenceId}:${index}`}
-                testID={`${identity}-citation-${index}`}
-                label={text.label}
-                hint={text.hint}
-                caption={text.caption}
-                icon={
-                  reference.sourceKind === 'external_medical'
-                    ? 'book'
-                    : 'doc.text'
-                }
-                disabled={controlsDisabled}
-                wrapCaption={wrap}
-                onPress={() => {
-                  if (controlsDisabled) return;
-                  if (reference.sourceKind !== 'external_medical') {
-                    onOpenSource(reference);
-                    return;
-                  }
-                  const locator = reference.locator as Record<
-                    string,
-                    unknown
-                  > | null;
-                  const url =
-                    typeof locator?.originalUrl === 'string'
-                      ? locator.originalUrl
-                      : '';
-                  if (!isSafeEuropePmcArticleUrl(url)) {
-                    onLinkError();
-                    return;
-                  }
-                  Linking.openURL(url).catch(onLinkError);
-                }}
-              />
-            );
-          })}
-      {!expanded && count > 2 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('ragConversation.conversation.moreEvidence', {
-            count: count - 2,
-          })}
-          disabled={controlsDisabled}
-          accessibilityState={{ disabled: controlsDisabled }}
-          onPress={() => {
-            if (!controlsDisabled) setExpanded(true);
-          }}
-          style={linkStyle}
-        >
-          <Text style={styles.sourceText}>+{count - 2}</Text>
-        </Pressable>
-      ) : null}
-    </Container>
+            })
+      }
+    </ConversationCitationList>
   );
 }

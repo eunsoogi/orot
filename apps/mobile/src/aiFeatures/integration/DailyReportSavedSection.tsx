@@ -14,7 +14,10 @@ import { DailyReportCoverage } from './DailyReportCoverage';
 import { dailyReportCoverageMeaning } from './dailyReportCoverageMeaning';
 import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
 import { dailyReportVisibleSourceErrors } from './conversationDailyReportText';
-import { DailyReportSourceLinks } from './DailyReportSourceLinks';
+import {
+  DailyReportSourceLinks,
+  hasDailyReportCitations,
+} from './DailyReportSourceLinks';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import type { AiFeatureServices } from './featureServices';
 import type { ConversationEntryContext } from './conversationIntent';
@@ -123,23 +126,24 @@ export function DailyReportSavedSection({
               keyPoint={!claims.length}
             />
           ) : null}
-          {!focused || showEvidence || coverage.length ? (
-            <DailyReportCoverage
-              coverage={coverage}
-              sourceCounts={sourceCounts}
-              timeZone={timeZone}
-            />
-          ) : null}
         </>
       )}
       {onOpenSource ? (
         <DailyReportSourceLinks
+          sourceAvailable={hasDailyReportCitations(saved.report)}
           identity={saved.context.identity}
           runId={saved.runId}
           revision={saved.revision}
           resolve={resolveSources}
           onOpen={onOpenSource}
           onStale={onStale}
+        />
+      ) : null}
+      {!evidenceOnly && (!focused || showEvidence || coverage.length > 0) ? (
+        <DailyReportCoverage
+          coverage={coverage}
+          sourceCounts={sourceCounts}
+          timeZone={timeZone}
         />
       ) : null}
       {saved.report.followUpQuestions.length > 0 ? (

@@ -155,15 +155,8 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     expect(
       within(detail).getByRole('button', { name: '다시 분석하기' }),
     ).toBeVisible();
-    expect(within(detail).getByText('근거 기록 2건')).toBeVisible();
-    const evidence = within(detail)
-      .getAllByTestId('report-evidence-labels')
-      .find(group => within(group).queryByText('근거 기록 2건'));
-    expect(evidence).toHaveStyle({
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      flexShrink: 1,
-    });
+    expect(within(detail).queryByText('근거 기록 2건')).toBeNull();
+    expect(within(detail).queryByTestId('report-evidence-labels')).toBeNull();
   } finally {
     await view.unmount();
   }

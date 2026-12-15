@@ -1,12 +1,18 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 
+import {
+  mealCatalogLabelQueries,
+  mealProductKey,
+} from './mealMenuCatalogLabel';
+
 const MAX_QUERY_VARIANTS = 5;
 const MIN_SCORE = 65;
 
 const words = (name: string) =>
   name.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
-const foodKey = (name: string) => foodSearchName(words(name).join(' '));
+const foodKey = (name: string) =>
+  foodSearchName(words(name).join(' ')).replace(/오징어젓갈/gu, '오징어젓');
 const formModifiers = /(?:소스|드레싱)\s*별도/gu;
 const weakWord =
   /^(?:아이스|차가운|핫|따뜻한|오트|바닐라|초코|스페셜|카페|iced|ice|hot)$/u;
@@ -23,14 +29,16 @@ const forms = [
   ],
   ['tea', /녹차|홍차|말차|밀크티|아이스티|herbaltea|blacktea/u],
   ['juice', /주스|쥬스|juice/u],
-  ['soup', /찌개|스튜|soup|stew|국$|탕$/u],
+  ['soup', /찌개|스튜|전골|soup|stew|국$|탕$/u],
   ['rice', /비빔밥|볶음밥|덮밥|공기밥|밥$/u],
 ] as const;
 
 const foodForm = (text: string) =>
   forms.find(([, identify]) =>
-    identify.test(text.replace(/소스별도/gu, '')),
+    identify.test(text.replace(/소스별도|무설탕/gu, '')),
   )?.[0];
+const soupStem = (text: string) =>
+  foodForm(text) === 'soup' ? text.replace(/(?:찌개|국|탕|전골)$/u, '') : '';
 const coffeeStyle = (text: string) =>
   /아메리카노|americano/u.test(text)
     ? 'americano'
@@ -96,7 +104,7 @@ function namesScore(left: string, right: string): number {
   const a = foodKey(left);
   const b = foodKey(right);
   if (!a || !b || conflicts(a, b)) return 0;
-  if (a === b) return 115;
+  if (a === b || mealProductKey(left) === mealProductKey(right)) return 115;
   if (
     foodKey(left.replace(formModifiers, '')) ===
     foodKey(right.replace(formModifiers, ''))
@@ -132,6 +140,11 @@ function namesScore(left: string, right: string): number {
   });
   if (short.length >= 2 && supportedSpan && (ratio >= 0.4 || isWord))
     return Math.max(isWord ? 73 : 0, 65 + 30 * ratio);
+  const leftStem = soupStem(short);
+  const rightStem = soupStem(long);
+  // A specific same-form base can surface a relevant neighboring catalog
+  // soup. Generic form alone or an incidental ingredient token cannot.
+  if (leftStem.length >= 2 && rightStem.endsWith(leftStem)) return 84;
   const sameForm = foodForm(a) && foodForm(a) === foodForm(b);
   if (
     leftTerms.some(
@@ -172,6 +185,7 @@ export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
   const wantedForm = foodForm(wanted);
   const itemForm =
     foodForm(item) ?? foodForm(representative) ?? foodForm(category);
+  if (wantedForm === 'soup' && !itemForm && wanted !== item) return 0;
   // A partially matching word alone can't turn a name with no supported
   // food-form signal into a cookie, powder, sauce or other transformed food.
   if (
@@ -213,6 +227,8 @@ export function catalogQueries(name: string): readonly string[] {
   // Extra lookups exist only to rescue close candidates from the same indexed
   // search. No unbounded catalog scan, account data, or network is involved.
   const hints = [
+    ...mealCatalogLabelQueries(name),
+    ...(soupStem(key).length >= 2 ? [soupStem(key)] : []),
     ...tokens.filter(word => word.length >= 2).reverse(),
     ...(key.length >= 4 ? [key.slice(-2), key.slice(-3), key.slice(0, 2)] : []),
     ...(key.length === 2 && /^[가-힣]{2}$/u.test(key) ? [...key] : []),

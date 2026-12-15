@@ -47,10 +47,15 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     artifact.state === 'ready'
       ? artifact.detail.conversationSources?.target
       : undefined;
+  const canOpenPossibilitySource = () =>
+    artifact.state === 'ready' &&
+    artifact.canAct() &&
+    artifact.detail.possibilityOriginalCurrent?.() !== false;
   const open = useArchivedCitationOpen(
     target && !('standaloneSummaryRevision' in target) ? target : undefined,
     owner.onOpenSource,
     onLinkError,
+    canOpenPossibilitySource,
   );
   return {
     summary: summary?.view,
@@ -83,12 +88,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
             !artifact.settledWithoutArchiveLease
           }
           onOpenCitation={(selection, citation) => {
-            if (
-              !artifact.canAct() ||
-              selection.target !== target ||
-              artifact.state !== 'ready' ||
-              artifact.detail.possibilityOriginalCurrent?.() === false
-            )
+            if (selection.target !== target || !canOpenPossibilitySource())
               return;
             setFailed(false);
             return open(citation);

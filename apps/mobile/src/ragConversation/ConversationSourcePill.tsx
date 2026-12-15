@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { t } from '../i18n';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -107,5 +108,69 @@ export function ConversationCitationStrip({
     >
       {children}
     </ScrollView>
+  );
+}
+
+/** The report citation row shows two sources first without dropping any admitted source. */
+export function ConversationCitationList({
+  count,
+  wrap = false,
+  controlsDisabled = false,
+  testID,
+  children,
+}: {
+  readonly count: number;
+  readonly wrap?: boolean;
+  readonly controlsDisabled?: boolean;
+  readonly testID?: string;
+  readonly children: (visibleCount: number) => ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!count) return null;
+  const Container = wrap ? ConversationCitationWrap : ConversationCitationStrip;
+  return (
+    <Container testID={testID}>
+      {children(expanded ? count : Math.min(count, 2))}
+      {!expanded && count > 2 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('ragConversation.conversation.moreEvidence', {
+            count: count - 2,
+          })}
+          disabled={controlsDisabled}
+          accessibilityState={{ disabled: controlsDisabled }}
+          onPress={() => {
+            if (!controlsDisabled) setExpanded(true);
+          }}
+          style={wrap ? [styles.source, styles.wrappedSource] : styles.source}
+        >
+          <Text style={styles.sourceText}>+{count - 2}</Text>
+        </Pressable>
+      ) : null}
+    </Container>
+  );
+}
+
+/** Historical source metadata is readable but is not an authority to open a source. */
+export function ConversationSourceMetadataPill({
+  caption,
+  detail,
+}: {
+  readonly caption: string;
+  readonly detail?: string;
+}) {
+  return (
+    <View style={[styles.source, styles.wrappedSource]}>
+      <AppSymbol name="doc.text" color={appColors.primaryText} size={18} />
+      <Text style={styles.sourceText}>
+        <Text>{caption}</Text>
+        {detail ? (
+          <>
+            {' '}
+            <Text>{detail}</Text>
+          </>
+        ) : null}
+      </Text>
+    </View>
   );
 }

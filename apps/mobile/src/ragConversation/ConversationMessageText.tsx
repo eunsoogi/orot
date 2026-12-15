@@ -1,3 +1,4 @@
+import { SavedHealthPatternMessage } from './SavedHealthPatternMessage';
 import { ArchivedRichTextSurface } from './ArchivedRichTextSurface';
 import { isProtectedArchivedA2UILayout } from './archivedRichTextDisplayBinding';
 import { ArchivedPairedDetailsSurface } from './ArchivedPairedDetailsSurface';
@@ -5,12 +6,12 @@ import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
 import { SavedPossibilityNarrative } from './SavedPossibilityNarrative';
 import { savedPossibilityNarrativeParts } from './savedPossibilityNarrativeParts';
 import { ConversationReportText } from './ConversationReportText';
-import { evidenceSourceCount } from './evidenceSourceCount';
 import { useSavedCountVisibility } from './dailyReportSectionDisplay';
 import { withDailyReportSectionDisplay } from './dailyReportSectionLayout';
 import {
   hasConversationReportTitle,
   parseConversationReport,
+  possibilityReportTemplate,
 } from './conversationReportTemplate';
 import { conversationA2UIAppNotices } from './conversationA2UIAppNotices';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
@@ -83,6 +84,7 @@ export const ConversationMessageText = memo(
       | 'savedCitations'
       | 'savedCitationSourceCount'
       | 'dailyReportSections'
+      | 'healthPattern'
     >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
@@ -117,14 +119,24 @@ export const ConversationMessageText = memo(
       sources?.size && passageEvidence
         ? { sources, open: passageEvidence.open }
         : undefined;
+    if (allowReport && staticText && evidenceOf?.healthPattern)
+      return (
+        <SavedHealthPatternMessage
+          result={evidenceOf.healthPattern}
+          testID={testID}
+        />
+      );
     if (report)
       return (
         <ConversationReportText
           report={report}
-          passageActions={passageActions}
+          passageActions={
+            report.title === possibilityReportTemplate().title
+              ? undefined
+              : passageActions
+          }
           testID={testID}
           selectable={selectable}
-          evidenceCount={citationCount(evidenceOf)}
         />
       );
     if (parts)
@@ -195,22 +207,3 @@ export const ConversationMessageText = memo(
     );
   },
 );
-
-/** Count distinct stored sources by stable identity, never by tool alias.
- * The count fixed when the answer was saved wins on every path; unsaved
- * live references and older archives fall back to their own distinct count. */
-function citationCount(
-  message:
-    | Pick<
-        DisplayMessage,
-        'citations' | 'savedCitations' | 'savedCitationSourceCount'
-      >
-    | undefined,
-) {
-  const count =
-    message?.savedCitationSourceCount ??
-    (message?.citations?.length
-      ? evidenceSourceCount(message.citations)
-      : new Set(message?.savedCitations?.map(item => item.ordinal)).size);
-  return count || undefined;
-}

@@ -1,11 +1,5 @@
 import { summaryProseForDisplay } from '../diseaseHypotheses/summaryPartialEvidence';
-import type { ReactNode } from 'react';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
-import { t } from '../i18n';
-import {
-  healthSummaryEvidenceCount,
-  type HealthSummaryEvidenceCount,
-} from './healthSummary';
 import { HealthSummaryText } from './HealthSummaryText';
 import { ReportA2UISection } from './ReportA2UISection';
 import type { ReportA2UIAppearance } from './conversationA2UIReportHeader';
@@ -16,15 +10,12 @@ type Section = DiseaseHypothesisAnalysis['hypotheses'][number];
  * this display surface, owns any source links or other section controls.
  * Saved readers may identify each full body without matching projected AX labels.
  * Each section is an A2UI surface: the first is the key-point card with its
- * heading, stored uncertainty and missing data form a list, and an evidence
- * row counts the section's own supporting and contrary evidence when any exists. */
+ * heading; stored uncertainty and missing data form a list. The report owns its source row. */
 export function HealthSummarySections({
   sections,
   bodyTestIDPrefix,
   paragraphTestIDPrefix,
   selectable,
-  renderSectionTail,
-  evidenceCounts,
   success = true,
   appearance,
 }: {
@@ -33,10 +24,6 @@ export function HealthSummarySections({
   /** Records keeps its `${prefix}-${index}` IDs on each selectable body text. */
   readonly paragraphTestIDPrefix?: string;
   readonly selectable?: boolean;
-  readonly renderSectionTail?: (section: Section, index: number) => ReactNode;
-  /** A saved result's display-only counts, used when its section evidence
-   * lists stay in storage and arrive empty. */
-  readonly evidenceCounts?: readonly HealthSummaryEvidenceCount[];
   /** False while the summary is not saved: sections stay plain text. */
   readonly success?: boolean;
   /** Set only by Health Record Summary surfaces. A saved Disease Possibility
@@ -48,11 +35,6 @@ export function HealthSummarySections({
       ...(section.uncertainty ? [section.uncertainty] : []),
       ...section.missingData,
     ];
-    const live = healthSummaryEvidenceCount(section);
-    const { supporting, contrary } =
-      live.supporting || live.contrary
-        ? live
-        : (evidenceCounts?.[index] ?? live);
     const bodyTestID = paragraphTestIDPrefix
       ? `${paragraphTestIDPrefix}-${index}`
       : bodyTestIDPrefix && `${bodyTestIDPrefix}-section-${index}-body`;
@@ -63,22 +45,6 @@ export function HealthSummarySections({
           title: section.title,
           paragraphs: [summaryProseForDisplay(section.summary)],
           notes,
-          evidence:
-            supporting || contrary
-              ? appearance
-                ? [
-                    t('conversationTemplate.evidenceSupporting', {
-                      count: supporting,
-                    }),
-                    t('conversationTemplate.evidenceContrary', {
-                      count: contrary,
-                    }),
-                  ]
-                : t('conversationTemplate.evidenceBalance', {
-                    supporting,
-                    contrary,
-                  })
-              : undefined,
           emphasis: index === 0,
         }}
         testID={bodyTestID}
@@ -100,7 +66,6 @@ export function HealthSummarySections({
             ))}
           </>
         }
-        tail={renderSectionTail?.(section, index)}
       />
     );
   });

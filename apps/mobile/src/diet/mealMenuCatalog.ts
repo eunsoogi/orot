@@ -4,6 +4,12 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
+import {
+  ambiguousProductBrand,
+  matchesMealProductLabel,
+  matchesExplicitNutritionVariant,
+  productLabelHintSeparator,
+} from './mealMenuCatalogLabel';
 import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type {
@@ -22,6 +28,7 @@ export type ResolveMealMenuCatalog = (
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
   prefer?: MenuExampleReference,
+  mode?: 'canonical-only',
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -65,6 +72,8 @@ function rank(
   foods: readonly NutritionReferenceFood[],
   generic?: MealMenuItem,
   prefer?: MenuExampleReference,
+  brand?: string,
+  baseName = name,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: generic }
@@ -75,7 +84,12 @@ function rank(
   for (const food of foods) {
     if (seen.has(food.code)) continue;
     seen.add(food.code);
-    const match = catalogSimilarity(name, food);
+    if (brand && !matchesMealProductLabel(name, brand, food)) continue;
+    if (!matchesExplicitNutritionVariant(baseName, food)) continue;
+    const candidate = brand ? { ...food, manufacturer: null } : food;
+    const anchor = catalogSimilarity(baseName, candidate);
+    if (!anchor) continue;
+    const match = Math.max(anchor, catalogSimilarity(name, candidate));
     if (!match) continue;
     const item = catalogServing(food);
     if (!item) continue;
@@ -95,7 +109,7 @@ function rank(
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName, prefer) => {
+  return async (names, current, hintByName, prefer, mode) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
@@ -113,16 +127,30 @@ export function createMealMenuCatalogResolver(
       if (!current()) break;
       const key = menuNameKey(name);
       if (matches.has(key)) continue;
-      const request =
+      if (mode === 'canonical-only') {
+        // Existing examples are already named. One search is enough to
+        // verify a retrievable exact result; never fan out to fuzzy variants.
+        const rows = await search(name);
+        if (!current()) break;
+        const exact = rows
+          .map(catalogServing)
+          .find(item => item?.name === name);
+        if (exact) matches.set(key, exact);
+        continue;
+      }
+      const hint =
         hintByName && Object.hasOwn(hintByName, name)
           ? (hintByName[name] ?? name)
           : name;
+      const [request = name, brand] = hint.split(productLabelHintSeparator);
+      if (brand === ambiguousProductBrand) continue;
       const [query, ...hints] = catalogQueries(request);
       const alternativesToSearch =
         request === name ? hints : [name, ...hints.slice(0, 3)];
+      if (brand) alternativesToSearch.splice(3, 1, brand);
       const primary = await search(query ?? request);
       if (!current()) break;
-      let winner = rank(request, primary, undefined, prefer);
+      let winner = rank(request, primary, undefined, prefer, brand, name);
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
@@ -133,23 +161,26 @@ export function createMealMenuCatalogResolver(
           [...distinct.values()].map(term => search(term, true)),
         );
         if (!current()) break;
-        const generic = coldCoffee.test(foodSearchName(name))
-          ? genericLiquidCoffee(
-              await reference
-                .search('커피', {
-                  kind: 'processed',
-                  exactUnbranded: true,
-                  limit: NUTRITION_REFERENCE_RESULT_LIMIT,
-                })
-                .catch(() => []),
-            )
-          : undefined;
+        const generic =
+          !brand && coldCoffee.test(foodSearchName(name))
+            ? genericLiquidCoffee(
+                await reference
+                  .search('커피', {
+                    kind: 'processed',
+                    exactUnbranded: true,
+                    limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+                  })
+                  .catch(() => []),
+              )
+            : undefined;
         if (!current()) break;
         winner = rank(
           request,
           [...primary, ...alternatives.flat()],
           generic,
           prefer,
+          brand,
+          name,
         );
       }
       if (winner) matches.set(key, winner.item);

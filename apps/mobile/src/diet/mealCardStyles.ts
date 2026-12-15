@@ -76,18 +76,8 @@ export const mealCardStyles = StyleSheet.create({
     fontSize: appFontSizes.headline,
     fontWeight: '700',
   },
-  party: {
-    backgroundColor: appColors.primarySoft,
-    borderRadius: appRadii.full,
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.micro,
-    maxWidth: '100%',
-  },
-  partyText: {
-    color: appColors.primaryText,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-  },
+  partyChip: { backgroundColor: appColors.primarySoft },
+  partyChipText: { color: appColors.primaryText },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
   chip: {
     alignItems: 'center',

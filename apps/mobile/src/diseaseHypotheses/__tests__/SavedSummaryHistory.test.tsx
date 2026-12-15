@@ -143,5 +143,6 @@ test('keeps saved content available while explaining a known prescription interp
   expect(screen.getByTestId('symptom-summary-saved')).toHaveTextContent(
     /Synthetic/u,
   );
+  expect(screen.queryByText(/저장됨/u)).toBeNull();
   expect(history.list).not.toHaveBeenCalled();
 });

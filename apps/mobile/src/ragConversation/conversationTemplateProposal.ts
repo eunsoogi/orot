@@ -23,6 +23,8 @@ export async function proposeConversationTemplate(input: {
   observer?: RagConversationObserver;
   select: () => Promise<SelectedAiResolution>;
   consent: ExecutionConsentPort;
+  healthPatternPlanIds?: readonly string[];
+  healthPatternWeeks?: 2 | 4 | 8;
 }) {
   const { question, signal, observer } = input;
   const admission = observer?.modelTemplateAdmission;
@@ -140,6 +142,12 @@ export async function proposeConversationTemplate(input: {
         },
         consent: input.consent,
         request: question,
+        ...(observer.inputOrigin === 'composer' && !voiceHandoff
+          ? {
+              healthPatternPlanIds: input.healthPatternPlanIds,
+              healthPatternWeeks: input.healthPatternWeeks,
+            }
+          : {}),
         ...(admission.visitFollowup
           ? { priorTemplate: 'visit-questions' }
           : {}),

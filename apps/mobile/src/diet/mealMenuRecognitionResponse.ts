@@ -1,4 +1,14 @@
 import { MEAL_LIMITS } from '@orot/domain';
+import {
+  headOfMenuName,
+  keepPrintedMenuVariants,
+  stripMenuPromotion,
+} from './mealMenuRecognitionIdentity';
+import {
+  ambiguousProductBrand,
+  mealProductKey,
+  productLabelHintSeparator,
+} from './mealMenuCatalogLabel';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -9,6 +19,8 @@ import { MEAL_LIMITS } from '@orot/domain';
  */
 export const MEAL_MENU_RECOGNITION_PROMPT = [
   '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',
+  '한 줄에는 완성된 음식 또는 포장 제품 하나의 이름만 적으세요. 알아볼 수 있으면 국·반찬·음료 대신 순두부찌개나 잡곡밥처럼 구체적인 이름을 쓰되, 사진으로 확인할 수 없는 음식은 추측하지 마세요. 재료 목록이나 사진 속 글 전체를 옮기지 마세요.',
+  '포장 글자가 읽히면 브랜드·제품명과 읽히는 맛 또는 제로 같은 변형을 이름에 함께 적어 주세요. 이때만 브랜드와 제품명을 띄어 쓰고 이름 뒤에 [상표=브랜드]를 붙이세요. 할인, 함량 감소, 용량, 광고 문구는 제품명이 아닙니다. 보이지 않는 상표나 제품 변형은 추측하지 마세요.',
   '최대 8개까지 적어 주세요.',
   '번호, 설명, 열량, 영양성분, 양, 평가는 적지 마세요.',
   "음식이 보이지 않으면 '없음'이라고만 적어 주세요.",
@@ -99,12 +111,19 @@ function readLine(
   | { kind: 'name'; name: string; catalogHint?: string }
   | { kind: 'prose' }
   | { kind: 'other' } {
-  const line = stripQuotes(
+  const annotated = stripQuotes(
     raw
       .replace(LIST_MARKER, '')
       .trim()
       .replace(/[,;]+$/u, ''),
   );
+  if (annotated.includes(productLabelHintSeparator)) return { kind: 'other' };
+  const product = /\s*\[상표=([\p{L}\p{N}][\p{L}\p{N} .&-]{0,23})\]\s*$/u.exec(
+    annotated,
+  );
+  const line = product
+    ? annotated.slice(0, product.index).trimEnd()
+    : annotated;
   if (!line) return { kind: 'other' };
   if (NONE_ANSWERS.has(line.toLowerCase())) return { kind: 'prose' };
   if (HEADING.test(line)) return { kind: 'prose' };
@@ -116,10 +135,12 @@ function readLine(
     (SENTENCE_PUNCTUATION.test(line) && words >= 3)
   )
     return { kind: 'prose' };
-  const [first, ...descriptions] = line
+  const clean = keepPrintedMenuVariants(stripMenuPromotion(line));
+  const [first, ...descriptions] = clean
     .replace(/[.!。！]+$/u, '')
     .split(DESCRIPTION_SEPARATOR);
-  let name = first ?? '';
+  let name = headOfMenuName(first ?? '', BRACKETED);
+  if (!name) return { kind: 'other' };
   const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
     part.slice(1, -1),
   );
@@ -147,7 +168,11 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  const hint = hints.length ? `${name} ${hints.join(' ')}` : undefined;
+  const hint = product?.[1]
+    ? `${name}${productLabelHintSeparator}${product[1].trim()}`
+    : hints.length
+      ? `${name} ${hints.join(' ')}`
+      : undefined;
   return {
     kind: 'name',
     name,
@@ -177,7 +202,7 @@ export function parseMealMenuRecognitionReply(
     .filter(Boolean);
   if (!lines.length) return { status: 'not_found' };
   const names: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const catalogHints = new Map<string, string>();
   let prose = 0;
   for (const line of lines) {
@@ -185,11 +210,27 @@ export function parseMealMenuRecognitionReply(
     if (read.kind === 'prose') prose += 1;
     if (read.kind !== 'name') continue;
     const key = menuNameKey(read.name);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const earlier = seen.get(key);
+    if (earlier) {
+      const brand = read.catalogHint?.split(productLabelHintSeparator)[1];
+      if (!brand) continue;
+      const previous = catalogHints
+        .get(earlier)
+        ?.split(productLabelHintSeparator)[1];
+      const agreed =
+        !previous || mealProductKey(previous) === mealProductKey(brand);
+      catalogHints.set(
+        earlier,
+        earlier +
+          productLabelHintSeparator +
+          (agreed ? brand : ambiguousProductBrand),
+      );
+      continue;
+    }
+    if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) continue;
+    seen.set(key, read.name);
     if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);
     names.push(read.name);
-    if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
   }
   if (names.length)
     return {

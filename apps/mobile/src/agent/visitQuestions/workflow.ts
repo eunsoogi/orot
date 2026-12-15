@@ -1,6 +1,6 @@
 import {
   visitTaskBudget,
-  withCompactVisitQuestionPrompt,
+  visitQuestionPromptFor,
 } from './compactVisitQuestionPrompt';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -98,8 +98,7 @@ export async function runVisitQuestionWorkflow(input: {
     } as const;
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
-  const providerWindow = resolution.provider.capabilities.contextWindowTokens;
-  const budget = visitTaskBudget(selectedOption, providerWindow);
+  const budget = visitTaskBudget(selectedOption);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
   );
@@ -180,11 +179,12 @@ export async function runVisitQuestionWorkflow(input: {
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
-    task: withCompactVisitQuestionPrompt(
+    task: visitQuestionPromptFor(
       createVisitQuestionTaskResponder(),
       budget,
-      providerWindow,
+      resolution.provider.capabilities,
       item => periodContent.get(item.evidenceId) === item.content,
+      Boolean(input.generatedTools?.length),
     ),
     initialEvidence: aliases.batch,
     tools,

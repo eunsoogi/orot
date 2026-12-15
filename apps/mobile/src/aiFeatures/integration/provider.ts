@@ -1,3 +1,5 @@
+import { rememberTextModel } from '../../providers/selection/savedTextModel';
+import { savedConversationProvider as savedText } from './savedConversationProvider';
 import { readySelection } from './selectedAiProviderResolution';
 import { t } from '../../i18n';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
@@ -69,6 +71,7 @@ export interface SelectedAiResolverOptions {
   readonly chatGPTServices?: ChatGPTSelectionServices;
   readonly loadAppleOption?: typeof loadAppleSelectionOption;
   readonly loadPccOption?: typeof loadPrivateCloudComputeOption;
+  readonly loadSavedApiKeyOption?: typeof import('../../providers/apiKey/apiKeySelectionOptions').loadSavedApiKeyOption;
   readonly loadApiKeyOptions?: typeof loadApiKeyCatalogOptions;
 }
 
@@ -76,6 +79,7 @@ export interface SelectedAiResolverOptions {
 export async function resolveSelectedAiProvider(
   options: SelectedAiResolverOptions = {},
   display?: ConversationModelDisplayObserver,
+  purpose?: 'conversation-text',
 ): Promise<SelectedAiResolution> {
   const selectionStore = options.selectionStore ?? providerSelectionStore;
   const selectionWitness = options.selectionStore
@@ -123,7 +127,6 @@ export async function resolveSelectedAiProvider(
       );
   }
 
-  // Resolve PCC independently from ChatGPT credentials and local model availability.
   if (selection.providerId === APPLE_PCC_PROVIDER_ID) {
     try {
       return readySelection(
@@ -136,23 +139,27 @@ export async function resolveSelectedAiProvider(
     }
   }
 
-  // Every API-key vendor resolves through the shared registry and its own exact
-  // catalog; a missing key or model is unavailable, never a substitute.
-  const apiDescriptor = apiKeyProviderDescriptor(selection.providerId);
-  if (apiDescriptor) {
+  const api = apiKeyProviderDescriptor(selection.providerId);
+  if (api) {
     try {
+      if (purpose === 'conversation-text')
+        return await savedText(selection, selectionStore, api, options);
       const loaded = await (
         options.loadApiKeyOptions ?? loadApiKeyCatalogOptions
-      )(apiDescriptor);
-      return readySelection(selection, loaded.options);
+      )(api);
+      const ready = readySelection(selection, loaded.options);
+      const current = selectionWitness ?? (() => !!options.selectionStore);
+      if (ready.status === 'ready')
+        await rememberTextModel(selectionStore, ready.option, current).catch(
+          () => undefined,
+        );
+      return ready;
     } catch {
       return { status: 'unavailable' };
     }
   }
 
   const accountId = selectedChatGPTAccountId(selection);
-  // A saved ChatGPT choice depends on its own account/catalog, not the unrelated
-  // local Apple availability bridge. Keep exact model validation in both paths.
   if (!accountId) {
     try {
       const ready = readySelection(
@@ -189,7 +196,8 @@ export async function resolveSelectedAiProvider(
       return { status: 'unavailable' };
     }
 
-    // Fence only UI lookups on local credential mutation; dispatch is unchanged.
+    if (purpose === 'conversation-text')
+      return await savedText(selection, selectionStore, accountId, options);
     const displayCurrent = () =>
       !(display?.savedChatGPTName && selectionWitness) ||
       (selectionWitness() && credentialWitness?.() === true);
@@ -214,9 +222,8 @@ export async function resolveSelectedAiProvider(
           ? { reason: 'transient-catalog' as const }
           : {}),
       };
-    return readySelection(selection, [
-      ...createChatGPTSelectionOptions(accountId, models.value),
-    ]);
+    const choices = createChatGPTSelectionOptions(accountId, models.value);
+    return readySelection(selection, choices);
   } catch {
     return { status: 'unavailable' };
   }

@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import {
   act,

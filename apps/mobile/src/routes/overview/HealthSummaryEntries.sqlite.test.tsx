@@ -16,6 +16,7 @@ import { AppState, Dimensions, StyleSheet } from 'react-native';
 import App from '../../../App';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { legacySummaryDependencies } from './testSupport/overviewHealthSummaryArchiveFixtures';
 import * as recent from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import {
@@ -55,7 +56,7 @@ jest.mock('../../encounterReview/localEncounterProtection', () => ({
   bindLocalProtectedDataGeneration: jest.fn(() => async () => true),
 }));
 test.each([320, 768])(
-  'three entries share one saved health summary at %i',
+  'explicit legacy summary and both archive entries share one saved report at %i',
   async width => {
     const original = Dimensions.get('window');
     const phase = AppState.currentState;
@@ -95,7 +96,9 @@ test.each([320, 768])(
           documentImportService={recentRouteProps().documentImportService}
           loadAppointments={async () => appointments.repository}
           loadRecordings={async () => []}
-          aiFeatureServiceDependencies={f.dependencies}
+          aiFeatureServiceDependencies={legacySummaryDependencies(
+            f.dependencies,
+          )}
         />,
       );
       await fireEvent.press(

@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import type { ReactNode } from 'react';

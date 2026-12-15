@@ -9,6 +9,8 @@ export const DIET_UNDO_MS = 6_000;
 type Offer = {
   readonly repository: DietRepository;
   readonly mealId: string;
+  readonly wallDeadline: number;
+  readonly monotonicDeadline: number;
   restoring: boolean;
   expired: boolean;
 };
@@ -38,7 +40,14 @@ export function startMealUndo(
     (previous?.repository ?? repository)
       .commitDelete(earlier)
       .catch(() => undefined);
-  const offer = { repository, mealId, restoring: false, expired: false };
+  const offer = {
+    repository,
+    mealId,
+    wallDeadline: Date.now() + DIET_UNDO_MS,
+    monotonicDeadline: performance.now() + DIET_UNDO_MS,
+    restoring: false,
+    expired: false,
+  };
   offers.set(session, offer);
   session.changed({ ...change, pendingUndoMealId: mealId });
   timers.set(
@@ -57,9 +66,18 @@ function expire(session: DietSession, offer: Offer) {
     session.getState().pendingUndoMealId !== offer.mealId
   )
     return;
+  stopTimer(session);
   offers.delete(session);
   session.update({ pendingUndoMealId: null });
   offer.repository.commitDelete(offer.mealId).catch(() => undefined);
+}
+
+function hasExpired(offer: Offer) {
+  return (
+    offer.expired ||
+    Date.now() >= offer.wallDeadline ||
+    performance.now() >= offer.monotonicDeadline
+  );
 }
 
 /** Restores the pending meal. Resolves false when the restore could not be saved. */
@@ -76,7 +94,12 @@ export async function undoMealDelete(
     offer.repository !== repository
   )
     return false;
-  if (offer.restoring || offer.expired) return false;
+  if (offer.restoring) return false;
+  // After suspension, a queued press can arrive before the expiry timer.
+  if (hasExpired(offer)) {
+    expire(session, offer);
+    return false;
+  }
   offer.restoring = true;
   try {
     await repository.undoDelete(mealId);
@@ -90,7 +113,7 @@ export async function undoMealDelete(
     session.changed({ pendingUndoMealId: null });
     return true;
   } catch {
-    if (offer.expired) expire(session, offer);
+    if (hasExpired(offer)) expire(session, offer);
     return false;
   } finally {
     offer.restoring = false;

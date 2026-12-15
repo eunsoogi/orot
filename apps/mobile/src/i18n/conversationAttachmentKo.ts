@@ -85,6 +85,8 @@ export const conversationAttachmentKo = {
     '선택한 파일에 접근할 수 없어요. 이 기기에 저장된 파일을 다시 선택해 주세요.',
   'ragConversation.file.unsupportedModel':
     '현재 선택한 모델은 파일 첨부를 지원하지 않아요. 파일을 지원하는 모델을 선택하거나 첨부 파일을 제거해 주세요.',
+  'ragConversation.file.routeChanged':
+    '승인한 뒤 전송 대상이나 모델 상태가 바뀌어 파일을 보내지 않았어요. 다시 보내면 바뀐 대상을 먼저 확인해요.',
   'ragConversation.file.consentTitle': '{provider}에 선택한 파일을 보내요.',
   'ragConversation.file.consentBody':
     '선택한 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 확인해요.',

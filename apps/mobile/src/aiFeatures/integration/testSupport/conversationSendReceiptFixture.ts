@@ -1,3 +1,4 @@
+import * as credentials from '../../../providers/chatGPTConsentIdentity';
 import { mayHaveConversationCheckpoint } from '../../../ragConversation/conversationCheckpointInterruption';
 import { installFixtureNativeSelection } from './conversationReceiptFixturePlatform';
 import {
@@ -37,7 +38,7 @@ export function instantFixture() {
   const marks = new Map<string, number>();
   const waiting = new Map<string, () => void>();
   return {
-    catalog: { first: barrier(), second: barrier() },
+    accounts: { first: barrier(), second: barrier() },
     retention: barrier(),
     history: barrier(),
     authority: barrier(),
@@ -109,7 +110,7 @@ export function createReceiptTestApp(
     slug: 'other-model',
     displayName: 'Other Fixture Model',
   };
-  let mode: 'ready' | 'catalog-removed' | 'account-removed' | 'model-changed' =
+  let mode: 'ready' | 'access-revoked' | 'account-removed' | 'model-changed' =
     'ready';
   const data = {
     ...localData([]).data,
@@ -149,26 +150,19 @@ export function createReceiptTestApp(
     },
     generate,
   }));
-  const listModels = jest.fn(async () => {
-    const index = listModels.mock.calls.length;
-    if (index === 2 && !warm) await f.catalog.first.hold();
-    if (index === (warm ? 2 : 3)) await f.catalog.second.hold();
-    return providerSuccess(
-      mode === 'catalog-removed'
-        ? []
-        : mode === 'model-changed'
-          ? [other]
-          : [model],
-    );
-  });
+  const listModels = jest.fn(async () => providerSuccess([model]));
   const account = {
     issuedClientID: 'fixture-account',
     hasDirectPlanAccess: true,
     requiresSignIn: false,
   };
-  const listAccounts = jest.fn(async () =>
-    mode === 'account-removed' ? [] : [account],
-  );
+  const listAccounts = jest.fn(async () => {
+    if (mode === 'account-removed') return [];
+    const index = listAccounts.mock.calls.length;
+    if (index === 2 && !warm) await f.accounts.first.hold();
+    if (index === (warm ? 2 : 3)) await f.accounts.second.hold();
+    return [{ ...account, hasDirectPlanAccess: mode !== 'access-revoked' }];
+  });
   const loadAccountSummary = jest.fn(async (accountId: string) =>
     mode !== 'account-removed' && accountId === account.issuedClientID
       ? account
@@ -198,6 +192,11 @@ export function createReceiptTestApp(
       cancelSignIn: jest.fn(),
     },
   };
+  jest.spyOn(credentials, 'readChatGPTConsentCredential').mockResolvedValue({
+    epoch: 'receipt-fixture',
+    isCurrent: credentials.chatGPTCredentialMutation.capture()!,
+    subscribe: credentials.chatGPTCredentialMutation.subscribe,
+  });
   if (warm) installFixtureNativeSelection(selectedAi, loadAccountSummary);
   const services = createAiFeatureServices(
     { authorize },
@@ -236,7 +235,7 @@ export function createReceiptTestApp(
         ),
       ).toBe(false);
     },
-    change(value: 'catalog-removed' | 'account-removed' | 'model-changed') {
+    change(value: 'access-revoked' | 'account-removed' | 'model-changed') {
       mode = value;
     },
   };

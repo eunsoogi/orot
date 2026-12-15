@@ -6,12 +6,16 @@ import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
   freshConversationTask,
-  freshPossibilityEvidenceProseTask,
+  freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 
 // Project only whole recent dialogue entries. This is a deterministic wire-size
 // bound, not a model tokenizer or a cap on stored history or source validation.
+// It applies only to dialogue that no route budget admitted: dialogue chosen by
+// the conversation context workflow already fits the on-device history budget,
+// and cutting it again would drop admitted answers while the user-facing
+// omission notice still describes the admitted set.
 const dialogueBytes = 1536;
 
 function recent<T>(items: readonly T[]): readonly T[] {
@@ -29,7 +33,8 @@ function recent<T>(items: readonly T[]): readonly T[] {
 function compactDialogue(
   context: JsonValue | undefined,
 ): JsonValue | undefined {
-  if (!isObject(context)) return context;
+  if (!isObject(context) || context.priorDialogueBudgeted === true)
+    return context;
   const history = priorMessages(context as JsonValue);
   const dialogue = priorDialogue(context as JsonValue);
   const recentHistory = recent(history);
@@ -106,7 +111,7 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
       (options.authoredCurrentRequest === true &&
         options.typedPossibilityReport === true))
   )
-    return freshPossibilityEvidenceProseTask;
+    return freshPossibilityMeasuredEvidenceTask;
   return options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true &&
     options.workflow.execution.remoteProcessing === false &&
