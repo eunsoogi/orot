@@ -35,7 +35,6 @@ async function readsDuringToolCalls(
   try {
     while (tools.calls() < 1)
       await new Promise(resolve => setTimeout(resolve, 1));
-    const callsBeforeReads = tools.calls();
     const results: string[] = [];
     for (let i = 0; i < attempts; i++) {
       try {
@@ -48,8 +47,11 @@ async function readsDuringToolCalls(
     }
     // Count progress by completed calls, not by how many fit into the reads:
     // a slow runner may finish every read before the second call completes.
-    const calls = await callsAfterProgress(tools.calls, callsBeforeReads);
-    return { results, callsBeforeReads, calls };
+    // Sample the baseline after the last read, so calls completed during
+    // earlier reads cannot hide a loop that a later read cancelled or stalled.
+    const callsAfterReads = tools.calls();
+    const calls = await callsAfterProgress(tools.calls, callsAfterReads);
+    return { results, callsAfterReads, calls };
   } finally {
     await tools.stop();
     await store.f.close();
@@ -62,14 +64,14 @@ describe.each([0, 4])('with tool reads held for %s ms', holdReadMs => {
   test.each(localScreenReads.map(screen => [screen.name, screen] as const))(
     '%s shows its committed data while a Conversation keeps calling tools',
     async (_name, screen) => {
-      const { results, callsBeforeReads, calls } = await readsDuringToolCalls(
+      const { results, callsAfterReads, calls } = await readsDuringToolCalls(
         screen.read,
         holdReadMs,
       );
       expect(results).toEqual(Array(attempts).fill(screen.expected));
-      // The Conversation was neither cancelled nor stalled by the reads: it
-      // completed another tool call after they started.
-      expect(calls).toBeGreaterThan(callsBeforeReads);
+      // The Conversation was neither cancelled nor stalled by any read: it
+      // completed another tool call after the last one.
+      expect(calls).toBeGreaterThan(callsAfterReads);
       expect(calls).toBeGreaterThan(1);
     },
   );
