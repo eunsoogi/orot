@@ -85,8 +85,12 @@ export function OverviewHealthPatternContent({
       if (capture.current === provide) capture.current = null;
     };
   }, [capture, owner, select, window]);
-  const disabled = !owned || !canAct || busy;
-  const result = owned ? latest : undefined;
+  const mayRender = useSyncExternalStore(
+    owner.subscribe,
+    owner.mayRender ?? owner.ownsData,
+  );
+  const disabled = !mayRender || !canAct || busy;
+  const result = mayRender ? latest : undefined;
   const currentResult = useRef(result);
   useLayoutEffect(() => {
     currentResult.current = result;
@@ -113,7 +117,7 @@ export function OverviewHealthPatternContent({
         ) : undefined
       }
     >
-      {owned ? (
+      {mayRender ? (
         <View style={reportReadingLayout.sections}>
           {windows.length > 1 ? (
             <SectionGlassSelector
@@ -194,7 +198,7 @@ export function OverviewHealthPatternContent({
       ) : (
         <Text style={appTypography.body}>
           {t(
-            preparationPhase === 'preparing'
+            owned || preparationPhase === 'preparing'
               ? 'healthPatterns.preparing'
               : 'healthPatterns.denied',
           )}
