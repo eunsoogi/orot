@@ -64,7 +64,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         let history = text(app, "transcript-history-0-1", upward: true)
         XCTAssertTrue(history.contains("이전 버전 1:"))
         XCTAssertTrue(history.contains(original))
-        XCTAssertEqual(text(app, "transcript-review-0", upward: true), "수정됨 · 다시 확인 필요")
+        XCTAssertEqual(text(app, "transcript-review-0", upward: true), "수정됐어요. 다시 확인해 주세요.")
         XCTAssertTrue(text(app, "transcript-stale-artifacts", upward: true).contains("1개"))
         // The real share receives the corrected revision and cancellation preserves the selected source.
         try RecordingFixtureUITestConditions.dismissNativeTranscriptShare(app) {

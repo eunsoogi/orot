@@ -181,10 +181,10 @@ test('shows review provenance and range, preserves correction history, and plays
   expect(screen.getByTestId('transcript-history-0-1')).toBeTruthy();
   expect(screen.getByTestId('transcript-stale-artifacts')).toBeTruthy();
   expect(screen.getByTestId('transcript-review-0')).toHaveTextContent(
-    '수정됨 · 다시 확인 필요',
+    '수정됐어요. 다시 확인해 주세요.',
   );
   expect(screen.getByTestId('transcript-summary-title')).toHaveTextContent(
-    '수정됨 · 다시 확인 필요',
+    '수정됐어요. 다시 확인해 주세요.',
   );
   expect(screen.getByTestId('transcript-origin-0')).toHaveTextContent(
     '사용자 수정',

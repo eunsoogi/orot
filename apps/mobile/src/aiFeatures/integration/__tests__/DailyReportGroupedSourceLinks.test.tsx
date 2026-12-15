@@ -45,7 +45,7 @@ test('linked sources are lazy, grouped, and scoped to the exact saved revision',
   expect(resolve).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('report-sources'));
   expect(
-    screen.getByRole('button', { name: '통계 출처 1 · 근거 원본 3건' }),
+    screen.getByRole('button', { name: '통계 출처 1 근거 원본 3건' }),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: '기록 출처 1 열기' })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('report-individual-member-0'));

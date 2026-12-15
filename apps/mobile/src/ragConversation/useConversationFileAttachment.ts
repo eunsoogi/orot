@@ -164,7 +164,7 @@ export function useConversationFileAttachment(input: {
         selected.mediaType === 'application/pdf'
           ? t('ragConversation.file.pdfLabel')
           : t('ragConversation.file.textLabel')
-      } · ${formatByteSize(selected.byteCount)}`
+      } ${formatByteSize(selected.byteCount)}`
     : '';
 
   const dispatch = useCallback(async () => {

@@ -72,7 +72,7 @@ test('the shipping reminder loader reuses unchanged Calendar verdicts across rec
     const first = await renderScreen();
     await start();
     await waitFor(() =>
-      expect(screen.getByText(/일정 2건 · 분류 완료/)).toBeTruthy(),
+      expect(screen.getByText(/일정 2건 분류 완료/)).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);
     await fireEvent.press(
@@ -90,7 +90,7 @@ test('the shipping reminder loader reuses unchanged Calendar verdicts across rec
     expect(generate).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 2건 재사용 · 새로 분류 0건/),
+        screen.getByText(/기존 분류 2건 재사용 새로 분류 0건/),
       ).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);
@@ -101,7 +101,7 @@ test('the shipping reminder loader reuses unchanged Calendar verdicts across rec
     await start();
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 2건 재사용 · 새로 분류 0건/),
+        screen.getByText(/기존 분류 2건 재사용 새로 분류 0건/),
       ).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(1);

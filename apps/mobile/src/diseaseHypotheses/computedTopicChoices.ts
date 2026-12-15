@@ -49,7 +49,7 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
         : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
     const instruction =
       typeof medication.dosageInstruction === 'string'
         ? t('computedTopic.instruction', {
@@ -74,8 +74,8 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
           ? { displayGroup: { label: status, member: medication.name } }
           : {}),
         texts: {
-          status: `${medication.name}: ${status}${counts ? ` · ${counts}` : ''}${instruction}.`,
-          dose_history: `${medication.name}: ${counts || t('computedTopic.noDoseRecords')} · ${status}${instruction}.`,
+          status: `${medication.name}: ${status}${counts ? `, ${counts}` : ''}${instruction}.`,
+          dose_history: `${medication.name}: ${counts || t('computedTopic.noDoseRecords')}, ${status}${instruction}.`,
         },
       },
     ];
@@ -140,7 +140,7 @@ function sleepChoices(source: ComputedFact): StatisticChoice[] {
           ? {
               mean_and_stages: t('computedTopic.meanStages', {
                 mean,
-                stages: stages.join(' · '),
+                stages: stages.join(', '),
               }),
             }
           : {}),

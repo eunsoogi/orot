@@ -70,7 +70,7 @@ test.each([
     const previous = new Date(occurredAt).toLocaleString('ko-KR', { timeZone });
     expect(latestRow(occurredAt, timeZone)).toEqual({
       label: t('healthContextCopy.latestMeasurement'),
-      value: `${amount} ${unit} · ${previous}`,
+      value: `${amount} ${unit} ${previous}`,
     });
   },
 );

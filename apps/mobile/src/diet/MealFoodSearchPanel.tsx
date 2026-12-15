@@ -231,7 +231,7 @@ export function MealFoodSearchPanel({
               </Text>
               <Text
                 style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)}`}</Text>
+              >{`${mealFoodServingLabel(item)} ${mealFoodEnergyLabel(item)}`}</Text>
             </Pressable>
             {result.kind === 'custom' && !linking ? (
               <AppButton

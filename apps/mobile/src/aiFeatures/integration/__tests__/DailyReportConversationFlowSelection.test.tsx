@@ -100,7 +100,7 @@ test('the real conversation flow restores the explicitly selected day after rest
   const resumed = await render(
     route(controller.getSnapshot().currentRoute.key),
   );
-  await screen.findByText(`${selected.localDate} · ${selected.timeZone}`);
+  await screen.findByText(`${selected.localDate} ${selected.timeZone}`);
   expect(start).toHaveBeenCalledTimes(1);
   await resumed.unmount();
 });

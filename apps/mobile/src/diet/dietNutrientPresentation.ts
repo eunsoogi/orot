@@ -39,11 +39,11 @@ export function dietNutrientSummary(
   total: MealNutrientTotal,
 ): string {
   const data = dietNutrientPresentation(key, total);
-  if (data.amount === null) return `— · ${t('diet.nutrition.missing')}`;
+  if (data.amount === null) return `— ${t('diet.nutrition.missing')}`;
   return [
     `${data.amount} ${data.unit}`,
     ...(data.estimated ? [t('diet.nutrition.estimated')] : []),
-  ].join(' · ');
+  ].join(' ');
 }
 
 /** Same short qualifiers for the visible list cell and its grouped spoken label. */

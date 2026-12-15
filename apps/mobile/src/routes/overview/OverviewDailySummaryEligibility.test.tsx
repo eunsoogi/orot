@@ -148,7 +148,7 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     );
     const detail = await screen.findByTestId('overview-daily-report-detail');
     expect(within(detail).getByText('합성 내일 할 일')).toBeVisible();
-    expect(within(detail).getByText(`${date} · 비서의 분석`)).toBeVisible();
+    expect(within(detail).getByText(`${date} 비서의 분석`)).toBeVisible();
     expect(
       within(detail).getByRole('button', { name: '‹ 한눈에' }),
     ).toBeVisible();

@@ -1,6 +1,7 @@
 // Daily Summary source links name cited imported documents for display only.
 // Synthetic data only.
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { medicalDocumentLabel } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { dailyReportDocumentCitationLabels } from '../dailyReportDocumentCitationLabels';
 import { dailyReportCitationPresentation } from '../dailyReportCitationPresentation';
 import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -57,7 +58,7 @@ function registry(entries: Entry[]) {
 
 const signal = new AbortController().signal;
 
-test('documents and their cited excerpts read as title · exam date · page', async () => {
+test('documents and their cited excerpts keep separate title, exam-date and page parts', async () => {
   const { sources, registry: fake } = registry([
     { source: 'source_record', kind: 'source_record', record: dated },
     { source: 'evidence_span', kind: 'evidence_span', record: span },
@@ -198,4 +199,14 @@ test('the source presentation gives nothing when it is cancelled while reading d
     ),
   ).toBeUndefined();
   expect(readSource).toHaveBeenCalledTimes(1);
+});
+
+test('display joins use spaces without changing an imported document title', () => {
+  expect(
+    medicalDocumentLabel({
+      title: '합성·검진.pdf',
+      examDate: '2034-12-20',
+      page: 1,
+    }),
+  ).toBe('합성·검진.pdf 검사일 2034-12-20 1쪽');
 });

@@ -184,7 +184,7 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
       const sources = await screen.findByTestId('rag-conversation-sources');
       expect(
         within(sources).getByRole('link', {
-          name: `웹 출처 열기 · ${title}`,
+          name: `웹 출처 열기 ${title}`,
         }),
       ).toBeVisible();
       expect(

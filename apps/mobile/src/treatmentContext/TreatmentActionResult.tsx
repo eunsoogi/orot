@@ -28,7 +28,10 @@ export function TreatmentActionResult({
       {onOpenSource
         ? sources?.map((link, index) => {
             const ref = link.source.reference;
-            const title = hypertensionEducationPublication(ref)?.title;
+            const title = hypertensionEducationPublication(ref)?.title.replace(
+              /^(WHO|AHA) · (.+)$/u,
+              '$2 ($1)',
+            );
             return (
               <AppButton
                 key={ref.evidenceId}

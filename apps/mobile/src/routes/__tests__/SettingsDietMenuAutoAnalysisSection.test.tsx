@@ -52,7 +52,7 @@ test('on names the recipient and model; turning it off never asks', async () => 
   );
   expect(toggle().props.value).toBe(true);
   expect(status()).toHaveTextContent(
-    '켜짐 · 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
+    '켜짐. 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
   );
   ports.automatic.mockResolvedValue(false);
   await fireEvent(toggle(), 'valueChange', false);

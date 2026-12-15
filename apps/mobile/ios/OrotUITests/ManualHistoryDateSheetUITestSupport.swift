@@ -140,7 +140,7 @@ enum ManualHistoryUITestSupport {
         // Both originals and the independent memory are listed, while the retained projection stays hidden.
         XCTAssertEqual(rows.count, 3)
         XCTAssertTrue(original.label.hasSuffix(label), original.label)
-        XCTAssertTrue(retained.label.hasSuffix("기준일: 2024-01-07 · 직접 입력 · 미확인"), retained.label)
+        XCTAssertTrue(retained.label.hasSuffix("기준일: 2024-01-07 직접 입력 미확인"), retained.label)
     }
 
     @MainActor

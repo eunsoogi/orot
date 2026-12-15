@@ -14,7 +14,7 @@ export const dailyReportSleepKo = {
   'dailyReport.sleep.unknown':
     '알 수 없는 단계나 유효하지 않은 구간은 계산에서 제외했어요.',
   'dailyReport.sleep.context':
-    '{duration} 수면 출처 {source} · {date} ({zone})의 보고서 구간. {unknown}',
+    '{duration} 수면 출처 {source} {date} ({zone})의 보고서 구간. {unknown}',
   'dailyReport.sleep.limitedSources':
     '수면 출처가 세 곳을 넘어 일부 출처만 표시했어요.',
 } as const;

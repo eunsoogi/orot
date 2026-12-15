@@ -87,7 +87,7 @@ test('opens saved medical document text and provenance in measured detail panels
   ).toHaveTextContent('아직 검토되지 않았어요.');
   expect(
     screen.getByTestId('medical-document-source-locator-0'),
-  ).toHaveTextContent('2쪽 · 위치 1–25');
+  ).toHaveTextContent('2쪽 위치 1–25');
   expect(
     screen.getByTestId('medical-document-source-text-0'),
   ).toHaveTextContent('Synthetic saved page text');

@@ -94,7 +94,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertTrue(overflowRow.isHittable, app.debugDescription)
         overflowRow.tap()
         let detailTime = UITestConditions.element(app, "schedule-event-detail-time")
-        expectValue(detailTime, equals: "2035년 6월 2일 15:00–16:00 · Asia/Seoul")
+        expectValue(detailTime, equals: "2035년 6월 2일 15:00–16:00 Asia/Seoul")
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
         capture(app, "calendar-overflow-event-detail")
         let close = UITestConditions.element(app, "schedule-event-sheet-close")

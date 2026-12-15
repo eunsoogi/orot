@@ -24,9 +24,9 @@ const registration = '합성 등록약';
 const legacyMedication = [
   '집계 기간 2026-11-20 ~ 2026-12-05 (UTC) · 일부 날짜는 하루 중 일부만 포함.',
   registration +
-    ': 건강 앱에 등록된 약 · 복용 완료 0건 · 건너뜀 0건 · 기타 복약 기록 0건 · 복약 기록 0일.',
+    ': 건강 앱에 등록된 약, 복용 완료 0건, 건너뜀 0건, 기타 복약 기록 0건, 복약 기록 0일.',
   observed +
-    ': 건강 앱에 등록된 약 · 복용 완료 1건 · 건너뜀 0건 · 기타 복약 기록 0건 · 복약 기록 1일.',
+    ': 건강 앱에 등록된 약, 복용 완료 1건, 건너뜀 0건, 기타 복약 기록 0건, 복약 기록 1일.',
 ].join('\n');
 
 async function seedMedication(database: Parameters<typeof runMigrations>[0]) {

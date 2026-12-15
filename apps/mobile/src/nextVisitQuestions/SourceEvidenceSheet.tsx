@@ -117,7 +117,7 @@ function genericSourceLabel(reference: NextVisitEvidenceReference): string {
   const time = reference.effectiveTime
     ? formatEvidenceTime(reference.effectiveTime)
     : copy.evidence.noDate;
-  return `${sourceLabel(reference.sourceKind)} · ${time}`;
+  return `${sourceLabel(reference.sourceKind)} ${time}`;
 }
 
 function sourceLabel(kind: NextVisitEvidenceReference['sourceKind']): string {

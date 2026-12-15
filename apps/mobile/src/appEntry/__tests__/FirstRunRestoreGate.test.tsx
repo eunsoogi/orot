@@ -45,7 +45,7 @@ test('a first run with a backup restores it and then starts the app', async () =
   const { dependencies } = setup();
   await renderGate(dependencies);
   expect(screen.getByTestId('first-run-restore-found')).toBeTruthy();
-  expect(screen.getByText(/내 iPhone · .* · 3\.8MB/)).toBeTruthy();
+  expect(screen.getByText(/내 iPhone, .*, 3\.8MB/)).toBeTruthy();
   await press('first-run-restore-run');
   expect(dependencies.restore).toHaveBeenCalledWith(
     'snap-1',

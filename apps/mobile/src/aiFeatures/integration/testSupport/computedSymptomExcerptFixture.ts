@@ -35,7 +35,7 @@ export async function expectBoundedSymptomPresentation(
   source: EvidenceReference,
   summary: string,
 ) {
-  expect(summary).toContain('증상 기록 4건 · 4일');
+  expect(summary).toContain('증상 기록 4건 4일');
   expect(summary).toContain('합성 두 번째 기록');
   expect(summary).toContain('합성 네 번째 기록');
   expect(summary).not.toContain('합성 증상 원본');

@@ -136,7 +136,7 @@ extension EvidenceSourceDuoUITests {
         )).firstMatch
         let matches = history.buttons.matching(NSPredicate(
             format: "identifier MATCHES %@ AND label CONTAINS %@",
-            "rag-conversation-message-[0-9]+-citation-[0-9]+", "건강 기록 · 2026-10-20",
+            "rag-conversation-message-[0-9]+-citation-[0-9]+", "건강 기록 2026-10-20",
         ))
         let citation = matches.firstMatch
         let end = ProcessInfo.processInfo.systemUptime + 45
@@ -200,7 +200,7 @@ extension EvidenceSourceDuoUITests {
                 )))
                 lines += describe("  Scroll \(scrollIndex) dated citation", scroll.descendants(matching: .any).matching(NSPredicate(
                     format: "identifier MATCHES %@ AND label CONTAINS %@",
-                    "rag-conversation-message-[0-9]+-citation-[0-9]+", "건강 기록 · 2026-10-20",
+                    "rag-conversation-message-[0-9]+-citation-[0-9]+", "건강 기록 2026-10-20",
                 )))
             }
         }

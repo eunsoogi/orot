@@ -94,7 +94,7 @@ test('changed calendar: notice, reload, then reclassify only the edited event', 
     // 1. First run classifies all nine events in two batches.
     await start();
     await waitFor(() =>
-      expect(screen.getByText(/일정 9건 · 분류 완료/)).toBeTruthy(),
+      expect(screen.getByText(/일정 9건 분류 완료/)).toBeTruthy(),
     );
     expect(generate).toHaveBeenCalledTimes(2);
     const cache = repository.classificationCache!;
@@ -150,7 +150,7 @@ test('changed calendar: notice, reload, then reclassify only the edited event', 
     await start();
     await waitFor(() =>
       expect(
-        screen.getByText(/기존 분류 8건 재사용 · 새로 분류 1건/),
+        screen.getByText(/기존 분류 8건 재사용 새로 분류 1건/),
       ).toBeTruthy(),
     );
 

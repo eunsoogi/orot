@@ -34,7 +34,7 @@ export const diseaseHypothesesKo = {
   'diseaseHypotheses.contrary': '반대되거나 맞지 않는 근거',
   'diseaseHypotheses.noContrary':
     '확인된 반대 근거가 없어요. 자료가 없다는 뜻은 아니에요.',
-  'diseaseHypotheses.source': '원문 근거 열기 · {sourceId}',
+  'diseaseHypotheses.source': '원문 근거 열기 {sourceId}',
   'diseaseHypotheses.retry': '다시 시도하기',
   'diseaseHypotheses.noAdditionalInfo': '확인된 추가 정보가 없어요.',
   'diseaseHypotheses.savedSummary': '저장된 요약 보기',

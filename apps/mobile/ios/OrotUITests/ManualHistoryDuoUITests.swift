@@ -43,7 +43,7 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
         tap(app, "manual-history-save")
         visible(app, "Synthetic Duo history")
         visible(app, "기준일을 모름")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
     }
 
     @MainActor
@@ -91,7 +91,7 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
         tap(app, "manual-history-save")
         visible(app, "Synthetic Duo history")
         visible(app, "기준일을 모름")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
 
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
         NavigationGeometryUITestConditions.captureScreen(app, name: "manual-history-inline-dark-details", testCase: self)
@@ -105,7 +105,7 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
         visible(app, "Synthetic Duo history")
         visible(app, "Synthetic corrected Duo history")
         visible(app, "기준일을 모름")
-        visible(app, "직접 입력 · 미확인")
+        visible(app, "직접 입력 미확인")
         let selectedHistory = UITestConditions.element(app, "history-memory-detail")
         XCTAssertTrue(UITestConditions.exists(selectedHistory), app.debugDescription)
         let portraitSize = app.frame.size

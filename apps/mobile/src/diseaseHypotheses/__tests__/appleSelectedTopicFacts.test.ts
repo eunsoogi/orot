@@ -124,7 +124,7 @@ test('sleep mean and optional whole-period stages never imply absent complete-ni
     expect(text).not.toContain('완전한 밤 수면 기록이 없');
     if (mode === 'mean_and_stages')
       expect(text).toContain(
-        '전체 기간의 단계별 누적 시간: 코어 수면 5000분 · 렘 수면 2500분',
+        '전체 기간의 단계별 누적 시간: 코어 수면 5000분, 렘 수면 2500분',
       );
   }
 });
@@ -152,7 +152,7 @@ test('comparison preserves both daily means and coverage rather than calling the
     { q0: 'comparison' },
   );
   expect(text).toContain(
-    '앞선 7일 평균 72 bpm → 최근 7일 평균 76 bpm · 차이 4 bpm · 각 기록 6일 / 5일',
+    '앞선 7일 평균 72 bpm → 최근 7일 평균 76 bpm 차이 4 bpm 각 기록 6일 / 5일',
   );
 });
 

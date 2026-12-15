@@ -23,7 +23,7 @@ export function AppointmentFacts({
         {appointmentStatusLabel(appointment)}
       </Text>
       <Text testID={`appointment-time-${appointment.id}`}>
-        {formattedDateTime} · {t('appointments.localTime')}
+        {formattedDateTime} {t('appointments.localTime')}
       </Text>
       {appointment.note ? <Text>{appointment.note}</Text> : null}
     </View>

@@ -88,7 +88,7 @@ test('a long document label wraps in the conversation source sheet while numbere
   expect(member.props.accessibilityLabel).toBe(
     `출처 열기, ${title}, 검사일 2035-01-01, 12쪽`,
   );
-  const caption = screen.getByText(`${title} · 검사일 2035-01-01 · 12쪽`);
+  const caption = screen.getByText(`${title} 검사일 2035-01-01 12쪽`);
   expect(caption.props.numberOfLines).toBeUndefined();
   expect(screen.getByText('기록 출처 1 열기').props.numberOfLines).toBe(1);
 });

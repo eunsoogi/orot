@@ -14,7 +14,7 @@ export const dietNutritionKo = {
   'diet.food.empty': '찾은 음식이 없어요.',
   'diet.food.searchFailed': '음식을 불러오지 못했어요.',
   'diet.food.addAsNamed': '‘{name}’ 그대로 추가',
-  'diet.food.sources': '영양 정보 출처: 식품의약품안전처 외 · 자세히',
+  'diet.food.sources': '영양 정보 출처 자세히 보기 (식품의약품안전처 외)',
   'diet.food.source.official_db': '공공 DB',
   'diet.food.source.ai_estimated': 'AI 추정',
   'diet.food.source.user_custom': '직접 입력',

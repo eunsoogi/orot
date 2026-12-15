@@ -12,7 +12,7 @@ export const dailySynthesisKo = {
   'dailySynthesis.conflicting':
     '{value0} 기록에 같은 시각의 서로 다른 값 또는 단위가 있어 오늘의 변화 방향을 판단하지 않았어요. 원본 기록을 함께 확인해 주세요.',
   'dailySynthesis.interval':
-    '오늘 {value0} 기록은 구간 또는 누적 측정일 수 있어 첫 값과 마지막 값을 비교해 증가·감소로 해석하지 않았어요. 측정 구간과 원본 값을 아래 기록에서 함께 확인해 주세요.',
+    '오늘 {value0} 기록은 구간 또는 누적 측정일 수 있어 첫 값과 마지막 값을 비교해 증가나 감소로 해석하지 않았어요. 측정 구간과 원본 값을 아래 기록에서 함께 확인해 주세요.',
   'dailySynthesis.same': '첫 기록과 마지막 기록은 같았어요: {value0} {value1}.',
   'dailySynthesis.changed':
     '첫 기록은 {value0} {value1}, 마지막 기록은 {value2} {value3}. 두 기록을 비교하면 {value4}.',

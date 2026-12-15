@@ -10,7 +10,7 @@ export const summaryHistoryKo = {
   'summaryHistory.reviewSleepCount':
     '이 요약의 수면 횟수 표현은 다시 확인이 필요해요. 수면 단계 값은 횟수가 아니에요.',
   'summaryHistory.reviewSleepDuration':
-    '이 요약의 수면 구간 길이는 원문과 맞지 않을 수 있어요. 원문의 시작·종료 시각을 확인해 주세요.',
+    '이 요약의 수면 구간 길이는 원문과 맞지 않을 수 있어요. 원문의 시작과 종료 시각을 확인해 주세요.',
   'summaryHistory.reviewSteps':
     '이 요약의 걸음 수 단위는 다시 확인이 필요해요. 걸음 수를 횟수로 읽지 않도록 원문을 확인해 주세요.',
   'summaryHistory.sourceUnavailable':
@@ -34,5 +34,5 @@ export const summaryHistoryKo = {
   'summaryHistory.selected': '선택한 저장 기록',
   'summaryHistory.open': '저장된 요약 보기',
   'summaryHistory.title': '저장된 요약',
-  'summaryHistory.saved': '저장됨 · {date} · {model}',
+  'summaryHistory.saved': '저장 날짜: {date}, 모델: {model}',
 } as const;

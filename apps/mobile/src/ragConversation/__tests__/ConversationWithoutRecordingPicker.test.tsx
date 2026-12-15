@@ -219,7 +219,7 @@ test('Overview stages only the current file after the sheet has closed', async (
     await view.rerender(home(2));
     await choose(3);
     await act(async () => finish(receipt));
-    expect(screen.getByText('TXT 파일 · 6 B')).toBeTruthy();
+    expect(screen.getByText('TXT 파일 6 B')).toBeTruthy();
     await act(async () => late({ ...receipt, id: 'late' }));
     expect(removeFile).toHaveBeenCalledWith(
       expect.stringMatching(/:overview-home:1$/),

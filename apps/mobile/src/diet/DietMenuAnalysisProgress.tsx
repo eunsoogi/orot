@@ -85,7 +85,7 @@ export function DietMenuAnalysisProgress({
         >
           <View style={styles.body}>
             <SelectedModelControl
-              label={`${t(onDevice ? 'diet.analysis.recipientLabelOnDevice' : 'diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
+              label={`${t(onDevice ? 'diet.analysis.recipientLabelOnDevice' : 'diet.analysis.recipientLabel')}, ${input.providerName} ${input.modelName}`}
               local={onDevice}
               name={t('diet.analysis.recipient', {
                 provider: input.providerName,

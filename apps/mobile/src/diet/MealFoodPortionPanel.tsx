@@ -140,7 +140,7 @@ export function MealFoodPortionPanel({
       : '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' ');
   return (
     <KeyboardAvoidingView
       style={portionStyles.surface}

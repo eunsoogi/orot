@@ -15,7 +15,7 @@ const reviewed = {
 // Requirement 11: the overall review label must not hide unfinished or corrected later segments.
 test.each([
   ['unreviewed', '저장된 전사'],
-  ['needs_review', '수정됨 · 다시 확인 필요'],
+  ['needs_review', '수정됐어요. 다시 확인해 주세요.'],
   ['reviewed', '검토됨'],
 ] as const)(
   'includes a later %s segment in the recording review state',
