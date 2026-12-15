@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Dimensions, StyleSheet, View } from 'react-native';
 import { MedicalDocumentLibraryHeader } from '../../medicalDocuments/MedicalDocumentLibraryHeader';
@@ -24,7 +26,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => '',
 }));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 
 const hidden = { includeHiddenElements: true };
 const session: ConversationSession = {
@@ -38,12 +39,7 @@ const session: ConversationSession = {
   pendingMessage: null,
 };
 // The Jest RN host supplies this prototype method; the public View type does not.
-type Measure = (
-  callback: (x: number, y: number, width: number, height: number) => void,
-) => void;
-const measurable = View as unknown as {
-  prototype: { measureInWindow: Measure };
-};
+
 const originalWindow = Dimensions.get('window');
 const originalPhase = AppState.currentState;
 // The workspace measures its columns only while the app is in the foreground.
@@ -143,16 +139,14 @@ describe.each([
       const frame = contentFrame(windowWidth, rail);
       const lane = frame.availableContentFrame;
       const hostWidth = { current: lane.width };
-      jest
-        .spyOn(measurable.prototype, 'measureInWindow')
-        .mockImplementation(function (
-          this: { props?: { testID?: string } },
-          callback,
-        ) {
-          if (this.props?.testID === host)
-            callback(lane.x, lane.y, hostWidth.current, 96);
-          else callback(lane.x, lane.y, lane.width, lane.height);
-        });
+      mockMeasureInWindow(function (
+        this: { props?: { testID?: string } },
+        callback,
+      ) {
+        if (this.props?.testID === host)
+          callback(lane.x, lane.y, hostWidth.current, 96);
+        else callback(lane.x, lane.y, lane.width, lane.height);
+      });
       await render(
         <NavigationContentFrameContext.Provider value={frame}>
           {scene()}

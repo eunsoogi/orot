@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import type { ReactElement, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
@@ -5,7 +6,6 @@ import { render } from '@testing-library/react-native';
 import { StartupStoredDataRecoveryScreen } from '../../appEntry/StartupStoredDataRecoveryScreen';
 import { VoiceConversationScreen } from '../../voiceConversation/VoiceConversationScreen';
 
-jest.mock('../AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation/NavigationModal', () => ({
   NavigationModal: ({ children }: { children: ReactNode }) => children,
 }));

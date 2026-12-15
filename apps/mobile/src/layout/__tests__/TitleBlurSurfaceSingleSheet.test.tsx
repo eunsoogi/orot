@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedRoute';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   fireEvent,
   render,
@@ -37,7 +39,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => '',
 }));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 
 const hidden = { includeHiddenElements: true };
 const session: ConversationSession = {
@@ -50,13 +51,9 @@ const session: ConversationSession = {
   messages: [],
   pendingMessage: null,
 };
-type Measure = (
-  callback: (x: number, y: number, width: number, height: number) => void,
-) => void;
+
 type Host = { props?: { testID?: string } };
-const measurable = View as unknown as {
-  prototype: { measureInWindow: Measure };
-};
+
 const originalWindow = Dimensions.get('window');
 const originalPhase = AppState.currentState;
 beforeEach(() => {
@@ -117,13 +114,11 @@ test('a Conversation workspace moved below an upper obstruction does not reach u
     resolveNavigationRootLayout(mockGeometry),
   )!;
   const lane = frame.availableContentFrame;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(function (this: Host, callback) {
-      if (this.props?.testID === 'conversation-workspace-host')
-        callback(lane.x, lane.y, lane.width, lane.height);
-      else callback(lane.x, lane.y + 30, lane.width, 96);
-    });
+  mockMeasureInWindow(function (this: Host, callback) {
+    if (this.props?.testID === 'conversation-workspace-host')
+      callback(lane.x, lane.y, lane.width, lane.height);
+    else callback(lane.x, lane.y + 30, lane.width, 96);
+  });
   await render(
     <NavigationContentFrameContext.Provider value={frame}>
       <ConversationWorkspace
@@ -161,9 +156,7 @@ test('the large-text medical document title keeps one blur outside the clipping 
   });
   const frame = railFrame();
   const lane = frame.availableContentFrame;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(lane.x, lane.y, lane.width, 120));
+  mockMeasureInWindow(callback => callback(lane.x, lane.y, lane.width, 120));
   const documents: MedicalDocumentSourceRecord[] = [
     {
       id: 'synthetic-0',

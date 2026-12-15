@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { render, screen } from '@testing-library/react-native';
 import * as Native from 'react-native';
 import { StyleSheet, View } from 'react-native';
@@ -25,7 +26,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => '',
 }));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 
 const hidden = { includeHiddenElements: true };
 const session: ConversationSession = {
