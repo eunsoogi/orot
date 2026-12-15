@@ -11,7 +11,6 @@ import {
   runDayPhotoBatches,
   unavailableInline,
   type DayInlineOutcome,
-  type DayPhotoVerdict,
   type DayScanInfo,
   type DayUiState,
 } from './dayClassificationState';
@@ -31,10 +30,8 @@ type PendingSend = {
 type FlowData = {
   scan?: DayScanInfo;
   target?: SupportedPhotoInput;
-  results?: Map<string, DayPhotoVerdict>;
-  checked: Set<string>;
 };
-const emptyData: FlowData = { checked: new Set() };
+const emptyData: FlowData = {};
 
 /**
  * Manages inline day-photo classification on Diet home: immediate scan and batched
@@ -49,8 +46,9 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const [progress, setProgress] = useState({ count: 0, total: 0 });
   const pendingSend = useRef<PendingSend | null>(null);
   const active = () =>
-    actions.ownership?.isCurrent() !== false && session.getState().date === day;
-  const photos = data.scan?.fresh ?? [];
+    actions.ownership?.isCurrent() !== false &&
+    actions.ownership?.isRouteActive?.() !== false &&
+    session.getState().date === day;
   const isToday = day === localDateKey();
 
   const discardRef = useRef(() => {});
@@ -60,6 +58,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     () => {
       pendingSend.current = null;
       discardRef.current();
+      setData(emptyData);
       setUi(idleUi);
     },
   );
@@ -73,7 +72,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   function closeSheet() {
     if (ui.phase === 'saving') return;
     imports.discard();
-    setUi(prev => ({ ...prev, phase: 'idle', sheetOpen: false }));
+    setUi(idleUi);
   }
 
   const imports = useDayImport({
@@ -81,15 +80,18 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     repository,
     actions,
     session,
-    close: () => setUi(idleUi),
+    close: () => {
+      setData(emptyData);
+      setUi(idleUi);
+    },
     active,
-    controller,
-    locked,
-    registered: data.scan?.registered ?? 0,
+    withJob,
     saving: () =>
       setUi(prev => ({ ...prev, phase: 'saving', sheetMessage: '' })),
-    finished: (error: boolean) =>
-      setUi(phaseUi('result', true, error ? t('diet.day.saveError') : '')),
+    finished: (error: boolean) => {
+      if (!error) return setUi(phaseUi('result', true));
+      finishInline({ kind: 'error', message: t('diet.day.saveError') });
+    },
   });
   discardRef.current = imports.discard;
 
@@ -119,24 +121,17 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     if (signal.aborted) return finishInline(cancelledInline);
     const resolved = resolveDayBatchOutcome(batch, isToday);
     if (resolved.kind === 'accessChanged') {
-      setData(prev => ({ ...prev, scan: undefined, checked: new Set() }));
+      setData(prev => ({ ...prev, scan: undefined }));
       return finishInline(resolved.outcome);
     }
     if (resolved.kind === 'sheet') {
-      setData(prev => ({
-        ...prev,
-        results: resolved.verdicts,
-        checked: new Set(resolved.foodIds),
-      }));
-      setUi(phaseUi('result', true, resolved.message));
+      const foodIds = new Set(resolved.foodIds);
+      await imports.prepare(
+        info.fresh.filter(photo => foodIds.has(photo.assetLocalId)),
+        signal,
+        info.registered,
+      );
       return;
-    }
-    if (resolved.verdicts) {
-      setData(prev => ({
-        ...prev,
-        results: resolved.verdicts,
-        checked: new Set(),
-      }));
     }
     finishInline(resolved.outcome);
   }
@@ -161,14 +156,12 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
           setData({
             scan: prepared.info,
             target: prepared.model,
-            checked: new Set(),
           });
           return finishInline(prepared.stop);
         }
         setData({
           scan: prepared.info,
           target: prepared.model,
-          checked: new Set(),
         });
         setProgress({ count: 0, total: prepared.info.fresh.length });
         if (!prepared.hasConsent) {
@@ -219,7 +212,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     run,
     acceptConsent,
     declineConsent,
-    openAllResults: () => data.results?.size && setUi(phaseUi('result', true)),
     closeSheet,
     cancel: () => {
       if (ui.phase === 'consent') return declineConsent();
@@ -227,23 +219,13 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
         controller.current.abort();
     },
     imports,
-    review: () =>
-      data.results &&
-      imports.prepare(
-        photos.filter(p => data.results?.has(p.assetLocalId)),
-        data.checked,
-      ),
     scan: data.scan,
     target: data.target,
-    results: data.results,
-    checked: data.checked,
-    setChecked: (checked: Set<string>) =>
-      setData(prev => ({ ...prev, checked })),
     phase: ui.phase,
     sheetOpen: ui.sheetOpen,
     inlineKind: ui.inline.kind,
     errorReason: ui.inline.reason,
-    message: ui.sheetOpen ? ui.sheetMessage : ui.inline.message,
+    message: ui.sheetMessage || ui.inline.message,
     count: progress.count,
     total: progress.total,
   };

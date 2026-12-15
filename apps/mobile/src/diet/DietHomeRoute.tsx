@@ -164,7 +164,6 @@ export function DietHomeRoute({
           key={input.state.date}
           day={input.state.date}
           actions={actions}
-          manual={onAdd}
           disabled={leaving || exporting.selecting}
         />
       ) : null}

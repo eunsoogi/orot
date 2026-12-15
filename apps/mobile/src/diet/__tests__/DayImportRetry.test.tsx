@@ -5,9 +5,11 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { findExcludedMealPhotos } from '@orot/storage';
+import { useRef } from 'react';
 import { AppButton } from '../../layout/AppButton';
 import { DayImportRetry } from '../DayImportRetry';
 import { useDayImport } from '../useDayImport';
+import { useDayLifecycle } from '../useDayLifecycle';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 import {
   cleanJpeg,
@@ -45,28 +47,53 @@ async function presentRetry() {
       const first = !received.includes(id);
       received.push(id);
       if (revision !== 'cloud:' + id || (first && id !== 'b')) return null;
-      return storedResult(id, null);
+      const result = storedResult(id, null);
+      f.store(result.id);
+      return result;
     },
   ) as unknown as typeof f.native.dayPhoto;
+  let active = true;
+  let onRetire: (() => void) | undefined;
+  const actions = {
+    ...f.actions,
+    ownership: {
+      isCurrent: () => active,
+      isRouteActive: () => active,
+      subscribe: (listener: () => void) => {
+        onRetire = listener;
+        return () => {
+          onRetire = undefined;
+        };
+      },
+    },
+  };
   const input = {
     ...f,
     day: '2026-12-07',
-    registered: 0,
-    active: () => true,
+    actions,
+    active: () => active,
     saving: jest.fn(),
     finished: jest.fn(),
-    controller: { current: new AbortController() },
-    locked: { current: false },
     close: jest.fn(),
   };
   function Panel() {
-    const imports = useDayImport(input);
+    const discardRef = useRef(() => {});
+    const lifecycle = useDayLifecycle(actions, input.active, () =>
+      discardRef.current(),
+    );
+    const imports = useDayImport({ ...input, withJob: lifecycle.withJob });
+    discardRef.current = imports.discard;
     return imports.failed.length ? (
       <DayImportRetry imports={imports} />
     ) : (
       <AppButton
         title="Prepare"
-        onPress={() => imports.prepare(assets, new Set(['a', 'b', 'c']))}
+        onPress={() =>
+          lifecycle.withJob(
+            job => imports.prepare(assets.slice(0, 3), job.signal),
+            () => input.finished(),
+          )
+        }
       />
     );
   }
@@ -78,6 +105,10 @@ async function presentRetry() {
     db,
     received,
     view,
+    retire: () => {
+      active = false;
+      onRetire?.();
+    },
     close: () => {
       db.close();
       f.close();
@@ -85,10 +116,10 @@ async function presentRetry() {
   };
 }
 
-test('retry keeps original numbering and persists exclusions only on proceed', async () => {
+test('retry keeps original numbering, never excludes and transfers files before route retirement', async () => {
   const f = await presentRetry();
   try {
-    // Exclusions must not be persisted while downloads are still pending retry.
+    // Only classified food reaches this panel; nothing opts unselected photos out.
     const before = await findExcludedMealPhotos(f.db.database, {
       assetLocalIds: ['d'],
       contentHashes: [hashOf('d')],
@@ -103,13 +134,17 @@ test('retry keeps original numbering and persists exclusions only on proceed', a
     expect(screen.getByText(/2번 사진 다시 시도/)).toBeVisible();
     expect(f.received).toEqual(['a', 'b', 'c', 'a']);
     expect(f.session.getState().review).toBeNull();
+    f.actions.push.mockImplementation(() => {
+      f.retire();
+      return { name: 'diet-review', key: 'review' };
+    });
     await fireEvent.press(screen.getByText('실패한 항목 다시 시도'));
     await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
     const after = await findExcludedMealPhotos(f.db.database, {
       assetLocalIds: ['d'],
       contentHashes: [hashOf('d')],
     });
-    expect(after.assetLocalIds.has('d')).toBe(true);
+    expect(after.assetLocalIds.has('d')).toBe(false);
     expect(f.received).toEqual(['a', 'b', 'c', 'a', 'c']);
     expect(
       f.session
@@ -118,7 +153,22 @@ test('retry keeps original numbering and persists exclusions only on proceed', a
         .sort(),
     ).toEqual(['a', 'b', 'c']);
     expect(f.session.getState().review?.failures).toEqual([]);
+    const drafts = f.session.getState().review!.drafts;
+    const ids = drafts.flatMap(draft => draft.photos.map(photo => photo.id));
     await f.view.unmount();
+    const saved = await f.repository.saveDrafts(
+      drafts,
+      () => 'saved-meal',
+      lookupNow,
+    );
+    if (saved.status !== 'saved') throw new Error('Expected a new meal');
+    const committed = await f.repository.readMeal(saved.mealIds[0]!);
+    expect(committed?.photos.map(photo => photo.id).sort()).toEqual(
+      [...ids].sort(),
+    );
+    expect(Object.keys(await f.repository.photoFiles(ids)).sort()).toEqual(
+      [...ids].sort(),
+    );
     expect(f.native.discardPhotos).not.toHaveBeenCalled();
   } finally {
     f.close();

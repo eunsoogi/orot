@@ -59,7 +59,7 @@ describe('reply parsing keeps food names only', () => {
     });
   });
 
-  test('nutrition commentary is ignored but a dropped recipe qualifier prevents automatic matching', () => {
+  test('recipe terms guide the local lookup without retaining nutrient commentary', () => {
     expect(
       parseMealMenuRecognitionReply(
         [
@@ -73,7 +73,7 @@ describe('reply parsing keeps food names only', () => {
     ).toEqual({
       status: 'names',
       names: ['된장국', '볶음밥', '아이스 커피', '김밥', '샐러드'],
-      catalogNames: ['된장국', '볶음밥'],
+      catalogHints: { '아이스 커피': '아이스 커피 바닐라', 김밥: '김밥 참치' },
     });
   });
 
