@@ -5,6 +5,7 @@ import {
   allowedAbsences,
   retiredConversationTabFindings,
   scanNativeSources,
+  tabSinks,
   usesRetiredConversationTab,
 } from '../native-conversation-route-policy.mjs';
 
@@ -72,6 +73,67 @@ test('the policy rejects reintroduced conversation tab entries in any layout or 
 test('the policy keeps Overview entries and unrelated conversation strings', () => {
   for (const source of accepted)
     assert.deepEqual(retiredConversationTabFindings(source), [], source);
+});
+
+test('a helper that joins a tab prefix to its parameter only rejects the retired route', () => {
+  const helper = `func visitRoot(_ tab: String) throws {
+    try NavigationUITestConditions.tapNavigation(app, "navigation-tab-" + tab)
+  }`;
+  assert.deepEqual(retiredConversationTabFindings(`${helper}\ntry visitRoot("conversation")`), [
+    '4: passes "conversation" to visitRoot',
+  ]);
+  assert.deepEqual(retiredConversationTabFindings(`${helper}\ntry visitRoot("overview")`), []);
+  assert.equal(
+    usesRetiredConversationTab(`${helper}\nlet destination = "conver" + "sation"
+      try visitRoot(/* root */ destination)`),
+    true,
+  );
+  assert.equal(
+    usesRetiredConversationTab(
+      `${helper}\ntry ["overview", "conversation"].forEach { try visitRoot($0) }`,
+    ),
+    true,
+  );
+  assert.equal(
+    usesRetiredConversationTab(
+      `${helper}\ntry ["overview", "records"].forEach { try visitRoot($0) }`,
+    ),
+    false,
+  );
+});
+
+test('helper joins follow whole expressions and local bindings without matching unrelated strings', () => {
+  const helper = `func visitRoot(_ tab: String) throws {
+    let prefix = "navigation-" + /* layout */ "tab-"
+    let alias = tab
+    try tapNavigation(app, prefix +
+      alias)
+  }`;
+  assert.equal(usesRetiredConversationTab(`${helper}\ntry visitRoot("conversation")`), true);
+  assert.equal(usesRetiredConversationTab(`${helper}\ntry visitRoot("overview")`), false);
+  const grouped = 'func visit(_ tab: String) { print(("navigation-" + "tab-") + (tab)) }';
+  assert.equal(usesRetiredConversationTab(grouped + '\nvisit("conversation")'), true);
+  assert.equal(usesRetiredConversationTab(grouped + '\nvisit("overview")'), false);
+  assert.equal(
+    usesRetiredConversationTab(`func log(_ tab: String) {
+      print("navigation-tab-" + tab + "-description")
+    }
+    log("conversation")`),
+    false,
+  );
+});
+
+test('only the tab argument propagates through a forwarding helper', () => {
+  const helper = `func relay(_ app: XCUIApplication, _ root: String) throws {
+    let tab = root
+    try openTab(app, tab, markers: ["conversation"])
+  }`;
+  assert.deepEqual(
+    tabSinks([helper]).filter((s) => s.name === 'relay'),
+    [{ name: 'relay', label: null, position: 1 }],
+  );
+  assert.equal(usesRetiredConversationTab(helper + '\ntry relay(app, "conversation")'), true);
+  assert.equal(usesRetiredConversationTab(helper + '\ntry relay(app, "overview")'), false);
 });
 
 test('only the pinned absence assertions may name the retired identifier, and they must remain', () => {

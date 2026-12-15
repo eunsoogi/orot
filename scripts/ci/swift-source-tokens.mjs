@@ -48,7 +48,7 @@ export function tokenize(source) {
   let nl = true;
   for (let i = 0; i < source.length;) {
     const rest = source.slice(i);
-    const word = /^(?:[A-Za-z_]\w*|\d[\w.]*)/.exec(rest)?.[0];
+    const word = /^(?:[A-Za-z_]\w*|\$\d+|\d[\w.]*)/.exec(rest)?.[0];
     let end = i + 1;
     if (source.startsWith('//', i))
       end = source.includes('\n', i) ? source.indexOf('\n', i) : source.length;
@@ -100,6 +100,24 @@ export const product = (sets) =>
     [''],
   );
 
+/** Evaluate one complete join at its first operand. A suffix alone can look like a tab id. */
+export function joinedStrings(tokens, start, lookup) {
+  const token = tokens[start];
+  if (tokens[start - 1]?.value === '+') return null;
+  const grouped = token.value === '(' && tokens[start - 1]?.type !== 'word';
+  if (
+    !grouped &&
+    token.type !== 'string' &&
+    !(token.type === 'word' && lookup(token.value)?.strings)
+  )
+    return null;
+  let end = grouped ? closing(tokens, start) + 1 : start + 1;
+  if (grouped && tokens[end]?.value !== '+') return null;
+  while (tokens[end]?.value === '+' && tokens[end + 1])
+    end = tokens[end + 1].value === '(' ? closing(tokens, end + 1) + 1 : end + 2;
+  return evaluate(tokens, start, end, lookup);
+}
+
 /** Possible string values of `tokens[from..to)`, or null when not a resolvable string expression. */
 export function evaluate(tokens, from, to, lookup) {
   const operands = [];
@@ -114,11 +132,39 @@ export function evaluate(tokens, from, to, lookup) {
         ),
       );
     else if (token.type === 'word') operands.push(lookup(token.value)?.strings ?? null);
-    else return null;
-    if (i + 1 < to && tokens[i + 1].value !== '+') return null;
+    else if (token.value === '(') {
+      const end = closing(tokens, i);
+      if (end >= to || tokens[end].value !== ')') return null;
+      operands.push(evaluate(tokens, i + 1, end, lookup));
+      i = end;
+    } else return null;
+    if (i + 1 < to && (tokens[i + 1].value !== '+' || i + 2 === to)) return null;
   }
   return operands.length ? product(operands) : null;
 }
+/** A continued string join can put the operator on either side of a line break. */
+export function declarationValue(tokens, start, lookup) {
+  let equals = start + 2;
+  while (
+    equals < tokens.length &&
+    !tokens[equals].nl &&
+    !['=', '{', ';', '}'].includes(tokens[equals].value)
+  )
+    equals += 1;
+  if (tokens[equals]?.value !== '=') return null;
+  let end = equals + 1;
+  while (end < tokens.length) {
+    const { value, nl } = tokens[end];
+    if (value === ';' || value === '}') break;
+    if (end > equals + 1 && nl && tokens[end - 1].value !== '+' && value !== '+') break;
+    end = pairs[value] ? closing(tokens, end) + 1 : end + 1;
+  }
+  return {
+    strings: evaluate(tokens, equals + 1, end, lookup),
+    elements: elements(tokens, equals + 1, end, lookup),
+  };
+}
+
 /** Possible element values of an array literal or bound collection, as tuples of string sets. */
 export function elements(tokens, from, to, lookup) {
   if (to - from === 1 && tokens[from].type === 'word')
