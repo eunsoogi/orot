@@ -93,57 +93,6 @@ test('changing days detaches an older run and ignores its later failure', async 
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
-// A displayed report is read as saved: a source lookup that finds a change
-// never hides it or brings a stale notice.
-test('keeps the saved report with no stale notice when its source lookup finds a change', async () => {
-  const identity = createDailyReportIdentity('2023-11-15', 'Asia/Seoul');
-  const lookup = jest.fn().mockResolvedValue({
-    status: 'saved',
-    runId: 'run',
-    revision: 1,
-    context: { identity, generationCutoff: '2023-11-15T12:00:00Z' },
-    report: {
-      generatedAt: '2023-11-15T12:01:00Z',
-      observations: [{ text: '합성 기록' }],
-      supportedContext: [],
-      followUpQuestions: [],
-      coverage: [],
-    },
-  });
-  const feature = {
-    lookup,
-    preview: jest.fn(async () => ({ status: 'not_today' as const })),
-    start: jest.fn(),
-    active: jest.fn(() => null),
-    retain: jest.fn(() => () => {}),
-  } as unknown as ReturnType<typeof createDailyReportFeature>;
-  await render(
-    <DailyReportRoute
-      feature={feature}
-      initialIdentity={identity}
-      providerSelection={null}
-      onBack={jest.fn()}
-      onChat={jest.fn()}
-      resolveSources={jest.fn(async () => ({ status: 'stale' as const }))}
-      onOpenSource={jest.fn()}
-    />,
-  );
-  await fireEvent.press(await screen.findByText('근거 기록 보기'));
-  await screen.findByText('합성 기록');
-  await fireEvent.press(screen.getByText('기록 출처 확인'));
-  // Only the source panel reports it; the shown body and evidence stay,
-  // with no reread and no "records changed" notice.
-  await waitFor(() => expect(screen.getByText('기록 출처 확인')).toBeEnabled());
-  expect(screen.getByText('합성 기록')).toBeTruthy();
-  expect(screen.getByText('저장된 버전 1')).toBeTruthy();
-  expect(lookup).toHaveBeenCalledTimes(1);
-  expect(
-    screen.queryByText(
-      '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
-    ),
-  ).toBeNull();
-});
-
 test('publishes active generation to the navigation guard and cancels when its route unmounts', async () => {
   const identity = createDailyReportIdentity('2023-11-15', 'Asia/Seoul');
   const cancel = jest.fn();

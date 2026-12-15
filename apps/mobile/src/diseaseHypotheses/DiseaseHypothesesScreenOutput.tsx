@@ -87,51 +87,56 @@ export function DiseaseHypothesesScreenOutput({
           {state.value.hypotheses
             .map(readableHypothesis)
             .map((hypothesis, index) => (
-              <View key={`${hypothesis.title}-${index}`} style={styles.card}>
-                {hypothesis.supportingEvidence.every(
-                  ref => ref.sourceKind === 'external_medical',
-                ) ? (
-                  <Text style={styles.label}>
-                    {t('summaryEvidence.notDiagnosis')}
+              <View key={`${hypothesis.title}-${index}`} style={styles.results}>
+                <View
+                  style={styles.card}
+                  testID="disease-hypotheses-result-card"
+                >
+                  {hypothesis.supportingEvidence.every(
+                    ref => ref.sourceKind === 'external_medical',
+                  ) ? (
+                    <Text style={styles.label}>
+                      {t('summaryEvidence.notDiagnosis')}
+                    </Text>
+                  ) : null}
+                  <Text accessibilityRole="header" style={styles.title}>
+                    {hypothesis.title}
                   </Text>
-                ) : null}
-                <Text accessibilityRole="header" style={styles.title}>
-                  {hypothesis.title}
-                </Text>
-                <AiResponseText>
-                  {summaryProseForDisplay(hypothesis.summary)}
-                </AiResponseText>
-                {hypothesis.uncertainty ? (
-                  <>
-                    <Text style={styles.label}>{copy.uncertainty}</Text>
-                    <Text>{hypothesis.uncertainty}</Text>
-                  </>
-                ) : null}
+                  <AiResponseText>
+                    {summaryProseForDisplay(hypothesis.summary)}
+                  </AiResponseText>
+                  {hypothesis.uncertainty ? (
+                    <>
+                      <Text style={styles.label}>{copy.uncertainty}</Text>
+                      <Text>{hypothesis.uncertainty}</Text>
+                    </>
+                  ) : null}
+                  {hypothesis.contraryEvidence.length === 0 &&
+                  state.value.presentation !== 'symptom_summary' ? (
+                    <Text>{copy.noContrary}</Text>
+                  ) : null}
+                  {hypothesis.missingData.length > 0 ||
+                  state.value.presentation !== 'symptom_summary' ? (
+                    <Text style={styles.label}>{copy.missingData}</Text>
+                  ) : null}
+                  {hypothesis.missingData.length === 0 &&
+                  state.value.presentation !== 'symptom_summary' ? (
+                    <Text>{copy.noAdditionalInfo}</Text>
+                  ) : null}
+                  {hypothesis.missingData.map(item => (
+                    <Text key={item}>• {item}</Text>
+                  ))}
+                </View>
                 <EvidenceLinks
                   title={copy.supporting}
                   references={hypothesis.supportingEvidence}
                   onOpenSource={onOpenSource}
                 />
-                {hypothesis.contraryEvidence.length > 0 ? (
-                  <EvidenceLinks
-                    title={copy.contrary}
-                    references={hypothesis.contraryEvidence}
-                    onOpenSource={onOpenSource}
-                  />
-                ) : state.value.presentation !== 'symptom_summary' ? (
-                  <Text>{copy.noContrary}</Text>
-                ) : null}
-                {hypothesis.missingData.length > 0 ||
-                state.value.presentation !== 'symptom_summary' ? (
-                  <Text style={styles.label}>{copy.missingData}</Text>
-                ) : null}
-                {hypothesis.missingData.length === 0 &&
-                state.value.presentation !== 'symptom_summary' ? (
-                  <Text>{copy.noAdditionalInfo}</Text>
-                ) : null}
-                {hypothesis.missingData.map(item => (
-                  <Text key={item}>• {item}</Text>
-                ))}
+                <EvidenceLinks
+                  title={copy.contrary}
+                  references={hypothesis.contraryEvidence}
+                  onOpenSource={onOpenSource}
+                />
               </View>
             ))}
         </View>

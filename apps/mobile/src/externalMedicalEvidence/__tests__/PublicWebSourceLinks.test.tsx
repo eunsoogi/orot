@@ -54,7 +54,7 @@ test('summary citations retain all source links after JSON serialization', async
   const links = screen.getAllByRole('link');
   expect(links).toHaveLength(2);
   for (const link of links)
-    expect(link).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
+    expect(link).toHaveStyle({ borderRadius: appRadii.xxl, minHeight: 44 });
   await fireEvent.press(
     screen.getByLabelText(`웹 출처 열기 ${publicResponse.citations[1]!.title}`),
   );

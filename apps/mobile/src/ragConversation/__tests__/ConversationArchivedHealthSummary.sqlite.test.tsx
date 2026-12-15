@@ -1,7 +1,12 @@
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -92,15 +97,23 @@ test('the archived summary uses the saved canonical card from one owned presenta
       readHealthContext: reloadPeriod,
     }));
     const resolve = jest.fn(service.resolve);
-    const ui = await render(
-      <ResolveArchivedCitationContext.Provider value={resolve}>
+    const archiveRow = (resolver: typeof resolve | undefined) => (
+      <ResolveArchivedCitationContext.Provider value={resolver}>
         <ConversationMessage
           message={answer}
           onOpenSource={onOpenSource}
           onLinkError={onLinkError}
         />
-      </ResolveArchivedCitationContext.Provider>,
+      </ResolveArchivedCitationContext.Provider>
     );
+    const chipID = 'rag-conversation-message--2-summary-section-0-citation-0';
+    const ui = await render(archiveRow(undefined));
+    expect(ui.getByText(f.saved.analysis.hypotheses[0]!.summary)).toBeTruthy();
+    expect(ui.queryByTestId(chipID)).toBeNull();
+    await ui.rerender(archiveRow(resolve));
+    expect(
+      within(ui.getByTestId('health-summary-card')).queryByTestId(chipID),
+    ).toBeNull();
     expect(ui.getByTestId('health-summary-card')).toBeTruthy();
     expect(ui.getByTestId('health-summary-period')).toBeTruthy();
     expect(ui.getByText(f.saved.analysis.hypotheses[0]!.summary)).toBeTruthy();
@@ -108,6 +121,11 @@ test('the archived summary uses the saved canonical card from one owned presenta
     expect(reloadPeriod).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
     expect(answer.healthSummary?.archivedSectionCitations?.[0]).toHaveLength(1);
+    expect(ui.queryByTestId('health-summary-save-status')).toBeNull();
+    await ui.rerender(archiveRow(undefined));
+    expect(ui.getByText(f.saved.analysis.hypotheses[0]!.summary)).toBeTruthy();
+    expect(ui.queryByTestId(chipID)).toBeNull();
+    await ui.rerender(archiveRow(resolve));
     const chip = ui.getByTestId(
       'rag-conversation-message--2-summary-section-0-citation-0',
     );

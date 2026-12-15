@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
+import { ConversationSourceMetadataPill } from '../ConversationSourcePill';
 import { ConversationSources } from '../ConversationSources';
 import type { SavedArchivedCitation } from '../savedArchivedCitations';
 
@@ -65,3 +66,19 @@ test.each([false, true])(
     ).toBeNull();
   },
 );
+
+test('historical source metadata preserves title punctuation without an added separator', async () => {
+  const caption = '합성·이름';
+  const detail = '2034-12-20';
+  const label = `${caption} ${detail}`;
+  const view = await render(
+    <ConversationSourceMetadataPill caption={caption} detail={detail} />,
+  );
+
+  expect(screen.getByText(label)).toBeVisible();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
+
+  await view.rerender(<ConversationSourceMetadataPill caption={caption} />);
+  expect(screen.getByText(caption)).toBeVisible();
+});

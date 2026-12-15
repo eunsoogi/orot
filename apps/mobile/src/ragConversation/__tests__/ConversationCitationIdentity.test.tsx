@@ -4,7 +4,7 @@ import { ConversationSources } from '../ConversationSources';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
 // Repeated source content must still identify one native button, without changing its spoken label.
-test('scopes repeated source controls by answer, summary section and occurrence', async () => {
+test('deduplicates the same Health Summary source within its answer, not across answers', async () => {
   const onOpenSource = jest.fn();
   const props = { onOpenSource, onLinkError: jest.fn() };
   const section = {
@@ -49,14 +49,22 @@ test('scopes repeated source controls by answer, summary section and occurrence'
     </>,
   );
   const ids = [
-    'rag-conversation-message-2-citation-0',
-    'rag-conversation-message-2-citation-1',
     'rag-conversation-message-2-summary-section-0-citation-0',
-    'rag-conversation-message-2-summary-section-0-citation-1',
-    'rag-conversation-message-2-summary-section-1-citation-0',
-    'rag-conversation-message-2-summary-section-1-citation-1',
     'rag-conversation-message-4-citation-0',
   ];
+  expect(
+    screen
+      .getAllByRole('button')
+      .filter(button => ids.includes(button.props.testID)),
+  ).toHaveLength(2);
+  expect(
+    screen.queryByTestId('rag-conversation-message-2-citation-0'),
+  ).toBeNull();
+  expect(
+    screen.queryByTestId(
+      'rag-conversation-message-2-summary-section-1-citation-0',
+    ),
+  ).toBeNull();
   for (const id of ids) {
     const action = screen.getByTestId(id);
     expect(action.props.accessibilityRole).toBe('button');

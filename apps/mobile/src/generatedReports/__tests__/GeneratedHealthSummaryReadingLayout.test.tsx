@@ -99,8 +99,8 @@ test('saved summary sources in Records wrap whole and open their own targets in 
   await ui.rerender(
     <GeneratedReportContent detail={detail()} onOpenCitation={jest.fn()} />,
   );
-  expect(ui.getByTestId('rag-conversation-sources').props.horizontal).toBe(
-    true,
-  );
-  expect(ui.getByText(longName).props.numberOfLines).toBe(1);
+  expect(
+    ui.getByTestId('rag-conversation-sources').props.horizontal,
+  ).toBeUndefined();
+  expect(ui.getByText(longName).props.numberOfLines).toBeUndefined();
 });

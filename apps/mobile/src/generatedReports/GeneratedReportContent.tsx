@@ -47,7 +47,11 @@ export function GeneratedReportContent({
     retainedPresentationCurrent?.() !== true
   )
     return null;
-  const sources = detail.conversationSources;
+  // A retained body can still be readable after its source owner retires.
+  const sources =
+    detail.possibilityOriginalCurrent?.() === false
+      ? undefined
+      : detail.conversationSources;
   const report = detail.dailyReport ?? detail.conversationPossibility;
   // A stored structured analysis renders its own sections, whether it is a
   // symptom summary or a standalone Disease Possibility analysis.
@@ -70,6 +74,7 @@ export function GeneratedReportContent({
         report={detail.dailyReport}
         readingSurface={savedReader}
         {...savedDaily}
+        showSourceMetadata={!sources?.citations.length || !onOpenCitation}
         paragraphTestIDPrefix="generated-report-paragraph"
         testID="generated-report-conversation-template"
       />
@@ -81,13 +86,6 @@ export function GeneratedReportContent({
         appearance={savedReader ? 'savedReader' : undefined}
         paragraphTestIDPrefix={
           detail.dailyReport ? 'generated-report-paragraph' : undefined
-        }
-        evidenceCount={
-          detail.dailyReport
-            ? undefined
-            : sources?.citations.length ||
-              detail.possibilityEvidenceCount ||
-              undefined
         }
       />
     ) : summary ? (
@@ -138,16 +136,6 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
-      {!summary &&
-        detail.analysis?.hypotheses.map((h, index) => (
-          <AppText key={index}>
-            {copy.evidenceCounts(
-              h.title,
-              h.supportingEvidence.length,
-              h.contraryEvidence.length,
-            )}
-          </AppText>
-        ))}
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}
@@ -158,8 +146,7 @@ export function GeneratedReportContent({
           onOpenSource={doNotOpenLiveSource}
           onLinkError={doNotOpenLiveSource}
           controlsDisabled={controlsDisabled}
-          // Long saved source names wrap whole instead of one 210 pt line.
-          wrap={Boolean(healthSummary)}
+          wrap
           archived={{
             citations: sources.citations,
             open: citation => {

@@ -8,6 +8,7 @@ import {
 } from './dailyReportFacts';
 
 import { stableJson } from './evidenceUtils';
+import { dailyReportSymptomClaim } from './dailyReportSymptomClaim';
 import { routineMeasurement } from './dailyReportRoutineMeasurement';
 import { visibleValue } from './evidenceSourceValues';
 
@@ -53,44 +54,13 @@ export function dailyReportSynthesis(
     ...incomparableDailyReportIndexes(values),
   ]);
   const result: Claim[] = [];
-  const symptoms = values.flatMap((item, index) =>
-    item.kind === 'symptom_entry' ? [{ record: item.record, index }] : [],
-  );
-  if (symptoms.length && focus !== 'routine') {
-    const active = symptoms.filter(item => item.record.status === 'active');
-    const resolved = symptoms.filter(item => item.record.status === 'resolved');
-    // The snapshot identifies earlier ongoing records without interpreting a device's time zone.
-    const prior = active.filter(
-      item => sources[item.index]?.contextRole === 'ongoing_symptom',
+  if (focus !== 'routine') {
+    const symptoms = dailyReportSymptomClaim(
+      values,
+      sources,
+      focus ? 'active' : 'detail',
     );
-    const today = active.filter(item => !prior.includes(item));
-    const descriptions = (items: typeof symptoms) =>
-      items
-        .slice(0, 3)
-        .map(item => `‘${item.record.description}’`)
-        .join(', ');
-    result.push(
-      claim(
-        [
-          prior.length
-            ? t('dailyReport.analysis.priorActiveSymptoms', {
-                symptoms: descriptions(prior),
-              })
-            : '',
-          today.length
-            ? t('dailyReport.analysis.activeSymptoms', {
-                symptoms: descriptions(today),
-              })
-            : '',
-          resolved.length
-            ? t('dailySynthesis.resolved', { value0: descriptions(resolved) })
-            : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-        symptoms.map(item => item.index),
-      ),
-    );
+    if (symptoms) result.push(symptoms);
   }
   const groups = new Map<
     string,

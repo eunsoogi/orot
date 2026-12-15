@@ -127,16 +127,6 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
       borderTopWidth: 1,
       borderColor: colors.border,
     },
-    savedStatus: {
-      marginLeft: 'auto',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: appSpacing.xs,
-    },
-    savedStatusText: {
-      color: colors.success,
-      fontSize: tokens.typography.sizes.caption,
-    },
     reviewActions: {
       paddingHorizontal: tokens.spacing.lg,
       paddingTop: tokens.spacing.sm,
