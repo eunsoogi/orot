@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import {
@@ -42,11 +43,7 @@ jest.mock('../../navigation/NavigationGlassSurface', () => {
 });
 
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow(callback: (...frame: number[]) => void): void;
-  };
-};
+
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const savedPhotoDocument: SavedMedicalDocument = {
@@ -92,17 +89,15 @@ async function renderMeasuredSource(
 
 beforeEach(() => {
   Dimensions.set({ window: viewport(1000), screen: viewport(1000) });
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      if (this.props.testID === 'medical-document-source-detail-layout-host') {
-        const parent = Dimensions.get('window');
-        callback(0, 0, parent.width, parent.height);
-      }
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    if (this.props.testID === 'medical-document-source-detail-layout-host') {
+      const parent = Dimensions.get('window');
+      callback(0, 0, parent.width, parent.height);
+    }
+  });
 });
 
 afterEach(() => {

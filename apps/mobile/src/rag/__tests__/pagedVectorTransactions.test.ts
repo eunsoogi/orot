@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { localE5NativeBackend } from '../localE5NativeBackend';
 import { createLocalE5RagService } from '../localE5RagService';
 import { SqlCipherVectorStore } from '../../storage/sqlCipherVectorStore';
@@ -13,9 +14,6 @@ jest.mock('../localE5NativeBackend', () => ({
     embedBatch: jest.fn(),
     cancel: jest.fn(),
   },
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 beforeEach(() => {

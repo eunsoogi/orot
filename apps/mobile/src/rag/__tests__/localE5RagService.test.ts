@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import type { SqlDatabase, SqlTransaction } from '@orot/storage';
 import { localE5NativeBackend } from '../localE5NativeBackend';
@@ -18,9 +19,6 @@ jest.mock('../localE5NativeBackend', () => ({
     embedBatch: jest.fn(),
     cancel: jest.fn(),
   },
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 describe('production RAG standard adapters', () => {

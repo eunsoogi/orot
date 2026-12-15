@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, NativeModules } from 'react-native';
 import { AppText } from '../../layout/AppText';
@@ -17,7 +18,6 @@ jest.mock('../recordSyncOnboardingPort', () => ({
     '../testSupport/onboardingPortMock',
   ).mockOnboardingPort,
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () =>

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button } from 'react-native';
 import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayout';
@@ -8,7 +9,6 @@ import {
 import { RecordsRoute } from '../../routes/RecordsRoute';
 import type { MedicalDocumentImportService } from '../medicalDocumentImportService';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

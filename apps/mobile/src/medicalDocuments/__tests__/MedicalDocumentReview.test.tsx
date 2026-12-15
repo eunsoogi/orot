@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import {
@@ -18,18 +20,10 @@ import {
   medicalDocumentReviewInsets,
 } from '../testSupport/medicalDocumentReviewGeometryFixtures';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({
@@ -117,18 +111,16 @@ async function renderRoute(
 
 beforeEach(() => {
   Dimensions.set({ window: viewport(1000), screen: viewport(1000) });
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      // Give the shared frame full host bounds so it can select one usable Duo region.
-      if (this.props.testID === 'records-document-review-layout-frame-host') {
-        const parent = Dimensions.get('window');
-        callback(0, 0, parent.width, parent.height);
-      }
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    // Give the shared frame full host bounds so it can select one usable Duo region.
+    if (this.props.testID === 'records-document-review-layout-frame-host') {
+      const parent = Dimensions.get('window');
+      callback(0, 0, parent.width, parent.height);
+    }
+  });
 });
 
 afterEach(() => {

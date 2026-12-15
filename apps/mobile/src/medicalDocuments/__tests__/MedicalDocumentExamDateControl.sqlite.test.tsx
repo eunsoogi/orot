@@ -1,4 +1,5 @@
 // The control saves only a date the user picked; dates are synthetic.
+import '../../../test-support/mocks/hiddenSymbols';
 import { AccessibilityInfo, Alert } from 'react-native';
 import {
   act,
@@ -17,8 +18,6 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../testSupport/syntheticCheckupDocument';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const deliver = (nativeEvent: { date?: string; error?: string }) =>
   fireEvent(

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedNavigator';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
@@ -21,11 +23,6 @@ async function pressAppointmentAction(testID: string, label: string) {
       label,
     );
 }
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 jest.mock('react-native-safe-area-context', () => {
   const React = jest.requireActual('react') as typeof import('react');
@@ -91,29 +88,20 @@ const narrowGeometry: NavigationGeometryPayload = {
   reservedRegions: [],
 };
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 let appointmentsHostWidth = 1020;
 
 beforeEach(() => {
   appointmentsHostWidth = 1020;
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      if (this.props.testID === 'medical-appointment-status-columns-host') {
-        callback(0, 0, 1020, 800);
-      } else if (this.props.testID === 'appointments-columns-frame-host') {
-        callback(0, 0, appointmentsHostWidth, 800);
-      }
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    if (this.props.testID === 'medical-appointment-status-columns-host') {
+      callback(0, 0, 1020, 800);
+    } else if (this.props.testID === 'appointments-columns-frame-host') {
+      callback(0, 0, appointmentsHostWidth, 800);
+    }
+  });
 });
 
 afterEach(() => jest.restoreAllMocks());
