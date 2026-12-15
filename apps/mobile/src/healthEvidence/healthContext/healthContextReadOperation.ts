@@ -81,13 +81,30 @@ export function registerHealthContextReadOwner(
         () => reader(...args),
         signal => scoped(args[0], args[1], signal, args[3]),
       );
-    registerHealthContextTopicReader(read, (window, topics, signal, trace) =>
-      guarded(
-        signal,
-        () => readHealthContextTopics(reader, window, topics, signal, trace),
-        scopedSignal =>
-          readHealthContextTopics(scoped, window, topics, scopedSignal, trace),
-      ),
+    registerHealthContextTopicReader(
+      read,
+      (window, topics, signal, trace, moving) =>
+        guarded(
+          signal,
+          () =>
+            readHealthContextTopics(
+              reader,
+              window,
+              topics,
+              signal,
+              trace,
+              moving,
+            ),
+          scopedSignal =>
+            readHealthContextTopics(
+              scoped,
+              window,
+              topics,
+              scopedSignal,
+              trace,
+              moving,
+            ),
+        ),
     );
     return {
       read,
