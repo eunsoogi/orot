@@ -9,7 +9,10 @@ import { parsePossibilityConversationReport } from '../../../ragConversation/con
 import { assertPossibilityTransportFailure } from '../testSupport/possibilityTransportFailureFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { possibilityTransportFixture } from '../testSupport/possibilityTransportFixture';
-import { localData, memoryTransportFixture } from '../featureServiceFixtures';
+import {
+  localData,
+  memoryTransportFixture,
+} from '../testSupport/featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';

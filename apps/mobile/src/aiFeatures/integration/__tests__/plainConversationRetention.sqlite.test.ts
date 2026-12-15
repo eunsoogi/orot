@@ -7,7 +7,7 @@ import { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 

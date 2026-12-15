@@ -10,7 +10,10 @@ import {
   possibilityTextResult,
 } from '../testSupport/possibilityLiveProviderFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
-import { localData, memoryTransportFixture } from '../featureServiceFixtures';
+import {
+  localData,
+  memoryTransportFixture,
+} from '../testSupport/featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 

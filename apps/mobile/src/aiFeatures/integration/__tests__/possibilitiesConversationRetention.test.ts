@@ -10,7 +10,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('retains follow-up lineage and restores the exploration intent from SQLite', async () => {
   await withReopenableDatabase(async connection => {

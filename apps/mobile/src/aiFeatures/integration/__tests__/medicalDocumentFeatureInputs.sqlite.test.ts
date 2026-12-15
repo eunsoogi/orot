@@ -3,7 +3,7 @@
 // The RAG ranker is a pass-through stub; on-device E5 ranking is not exercised.
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../../healthEvidence/medicalDocumentGuidance';

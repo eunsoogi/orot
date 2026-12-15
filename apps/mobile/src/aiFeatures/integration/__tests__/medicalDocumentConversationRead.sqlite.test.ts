@@ -6,7 +6,7 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { EvidenceChunk } from '@orot/rag';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { SqlCipherRagFullTextSearchStore } from '../../../storage/ragFullTextSearch';

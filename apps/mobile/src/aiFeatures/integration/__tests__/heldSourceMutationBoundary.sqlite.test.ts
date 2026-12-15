@@ -1,7 +1,7 @@
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';

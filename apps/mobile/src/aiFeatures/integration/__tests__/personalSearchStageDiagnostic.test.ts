@@ -8,7 +8,7 @@ import {
   memoryRecord,
   completeInventory,
   candidatesForInventory,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 

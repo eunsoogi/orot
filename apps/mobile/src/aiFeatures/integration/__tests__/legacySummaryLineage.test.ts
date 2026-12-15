@@ -1,7 +1,7 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';

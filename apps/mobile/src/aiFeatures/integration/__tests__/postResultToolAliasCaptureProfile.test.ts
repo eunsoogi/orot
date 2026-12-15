@@ -2,7 +2,7 @@ import { installProviderDiagnosticsBridge } from '../../../../test-support/provi
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationRetentionBridge } from '../conversationRetentionBridge';
 import { createAiFeatureServices } from '../featureServices';
-import { consent } from '../featureServiceFixtures';
+import { consent } from '../testSupport/featureServiceFixtures';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { registerHealthContextEvidence } from '../healthContextEvidence';
 import { isPeriodSummarySource } from '../../../diseaseHypotheses/savedSummaries';

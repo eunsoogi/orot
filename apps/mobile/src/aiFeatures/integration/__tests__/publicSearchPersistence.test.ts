@@ -1,11 +1,11 @@
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
 import { annotatePublicSearchLimit } from '../defaultPublicSearch';
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test.each([490, 500])(

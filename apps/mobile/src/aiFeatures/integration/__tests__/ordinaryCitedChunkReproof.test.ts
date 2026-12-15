@@ -1,6 +1,6 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   bindSelectedCurrentEvidenceChunks,
   createLocalEvidenceData,

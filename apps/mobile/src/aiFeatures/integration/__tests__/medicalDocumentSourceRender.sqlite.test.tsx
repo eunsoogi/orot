@@ -2,7 +2,7 @@
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,

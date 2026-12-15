@@ -1,7 +1,7 @@
 // Synthetic data only: records are saved and read back through SQLite.
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,

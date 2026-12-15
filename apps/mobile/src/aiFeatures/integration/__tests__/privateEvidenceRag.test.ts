@@ -5,7 +5,7 @@ import {
 } from '../../../../../../packages/rag/__tests__/standardRetrievalFixtures';
 import { chunkStructuredRecord, LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { SqlCipherRagEmbeddingStorage } from '../../../storage/ragEmbeddingStorage';
 import { createPrivateEvidenceRag } from '../privateEvidenceRag';
