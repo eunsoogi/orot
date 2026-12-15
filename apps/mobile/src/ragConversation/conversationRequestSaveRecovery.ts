@@ -4,6 +4,7 @@ import type { ConversationSession } from './conversationSessionTypes';
 import type { PendingTurn } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
 import { t } from '../i18n';
+import type { ExactOwnedSaveRetry } from './conversationRetrySave';
 
 type Turn = ReturnType<typeof createConversationTurnRetention>;
 
@@ -79,12 +80,13 @@ export function createConversationRequestSaveRecovery(
         },
       };
     },
-    async retry(id: number, expected?: { turnId: string; current(): boolean }) {
+    async retry(id: number, expected?: ExactOwnedSaveRetry) {
       const turns = pending.get(id);
       if (!turns?.length || retrying.has(id) || suspended.has(id)) return;
       if (
         expected &&
-        (!expected.current() ||
+        (expected.signal.aborted ||
+          !expected.current() ||
           turns.length !== 1 ||
           turns[0]?.toolMessageId !== expected.turnId ||
           !exactPossibilities.has(turns[0]) ||
@@ -99,9 +101,13 @@ export function createConversationRequestSaveRecovery(
       }
       const turn = turns[0]!;
       const controller = new AbortController();
+      const stop = () => controller.abort();
+      expected?.signal.addEventListener('abort', stop, { once: true });
+      if (expected?.signal.aborted) stop();
       retrying.set(id, controller);
       update(id, { retryingSave: true });
       try {
+        if (controller.signal.aborted) return;
         const stamp = await turn.retry(controller.signal);
         if (pending.get(id) !== turns) return;
         const index = turns.indexOf(turn);
@@ -112,7 +118,7 @@ export function createConversationRequestSaveRecovery(
           // Bind the committed retry to the existing bubble without changing its content.
           ...(session &&
           !session.quarantined &&
-          (!expected || expected.current())
+          (!expected || (!expected.signal.aborted && expected.current()))
             ? {
                 messages: session.messages.map(message =>
                   message.role === 'assistant' &&
@@ -146,6 +152,7 @@ export function createConversationRequestSaveRecovery(
           });
         }
       } finally {
+        expected?.signal.removeEventListener('abort', stop);
         if (retrying.get(id) === controller) {
           retrying.delete(id);
           update(id, { retryingSave: false });

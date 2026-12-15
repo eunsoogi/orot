@@ -1,3 +1,4 @@
+import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
 import { useLayoutEffect, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
@@ -137,13 +138,15 @@ export function useOverviewPossibilityGeneration({
       : undefined;
   const retryInitial =
     exactRetryId && session && ownership
-      ? () => {
-          const owns = () => ownership.isCurrent() && current();
-          if (owns())
-            store
-              .retrySave(session.id, { turnId: exactRetryId, current: owns })
-              .catch(() => {});
-        }
+      ? () =>
+          retryOwnedInitialPossibility(
+            store,
+            session.id,
+            exactRetryId,
+            ownership,
+            current,
+            pending,
+          )
       : undefined;
   const canCreate = Boolean(
     !surfaceAvailable &&
