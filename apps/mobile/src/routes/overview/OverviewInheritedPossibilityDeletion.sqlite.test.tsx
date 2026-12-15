@@ -1,4 +1,3 @@
-import '../../../test-support/mocks/conversationExecution';
 import { createRecordRepository } from '@orot/storage';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import * as reader from '../../generatedReports/readLatestOwnedPossibility';
@@ -26,6 +25,9 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
 registerOverviewNativeSceneFixture();
 
 const parentSource = 'synthetic-parent-source';
