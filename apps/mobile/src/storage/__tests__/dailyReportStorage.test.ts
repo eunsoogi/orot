@@ -1,5 +1,5 @@
+import { dailyHeartRateObservation } from '../../../test-support/dailyHeartRateObservation';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
-import { HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -7,17 +7,7 @@ import { createDailyReportContext } from '../../healthEvidence/healthContext/dai
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { crashUncommittedPointer } from '../testSupport/dailyReportCrashSupport';
-const observation = HealthObservationSchema.parse({
-  id: 'synthetic-observation',
-  effectiveAt: '2035-01-01T01:00:00Z',
-  recordedAt: '2035-01-01T01:00:00Z',
-  ingestedAt: '2035-01-01T01:00:00Z',
-  provenance: { origin: 'user_reported', sourceRecordIds: [] },
-  reviewState: { status: 'unreviewed' },
-  observationKind: 'measurement',
-  concept: 'heart_rate',
-  value: { kind: 'quantity', amount: 72, unit: 'count/min' },
-});
+const observation = dailyHeartRateObservation();
 test('serializes revisions, survives reopening and removes source-derived text on deletion', async () => {
   await withReopenableDatabase(async connection => {
     const path = connection.filename;
