@@ -68,15 +68,12 @@ export function ConversationAttachmentChooser({
       setSheet(null);
       setVisible(false);
     };
-    const stop = owner.interrupt(() => {
-      if (!owner.paused() || store.getSnapshot().activeId !== sessionId)
-        retire();
-    });
+    const stop = owner.onRetire(retire);
     return () => {
       active.current = null;
       stop();
     };
-  }, [owner, sessionId, store]);
+  }, [owner]);
   useLayoutEffect(() => {
     if (sheet && (!active.current || !ownsComposer())) {
       active.current = null;
