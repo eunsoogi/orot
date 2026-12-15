@@ -1,15 +1,12 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 
 /** Synthetic SQLite completion plus injected reader failure; no provider is called twice. */
 test('refresh is bound to its private completed identity and fails closed on read errors', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     let sequence = 0;
     const retention = createConversationSessionRetention({
@@ -58,9 +55,7 @@ test('refresh is bound to its private completed identity and fails closed on rea
     );
     expect(sender).toHaveBeenCalledTimes(1);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 // #3144: the completed answer was validated when it was saved and is shown
@@ -122,9 +117,7 @@ test('aggregate-only deletion keeps the completed answer and hiding the conversa
 // #3144: an answer read for a database owner that retires during the read is
 // never handed back by the refresh.
 test('refresh returns no answer when its database owner retires during the read', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const database = connection.database;
     let owned = true;
     let retireAfterRead = false;
@@ -174,7 +167,5 @@ test('refresh returns no answer when its database owner retires during the read'
     expect(refreshed).toBeNull();
     expect(sender).toHaveBeenCalledTimes(1);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

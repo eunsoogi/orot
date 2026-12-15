@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   autoLocalConversationMemoryIdPrefix,
   createManualHistoryRepository,
-  runMigrations,
 } from '@orot/storage';
 import {
   join,
@@ -74,7 +74,7 @@ test.each(cases)(
     });
     let pending: Promise<boolean> | undefined;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       const owner = testOrdinaryMemoryOwner();
       // The stock handler receives the actual Plan provider backed by an inert transport.

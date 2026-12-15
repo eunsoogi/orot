@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/focusedRoute';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -8,7 +9,6 @@ import {
 } from '@testing-library/react-native';
 import {
   createRecordRepository,
-  runMigrations,
   readVisitQuestionRevision,
 } from '@orot/storage';
 import { AppointmentSchema } from '@orot/domain';
@@ -68,7 +68,7 @@ test('restores a source-validated visit and its official answer after reopening 
     .spyOn(Date, 'now')
     .mockReturnValue(Date.parse('2026-10-07T04:00:00.000Z'));
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let records = createRecordRepository(connection.database);
     await records.put('appointment', appointment);
     await records.put('source_record', sourceRecord as never);

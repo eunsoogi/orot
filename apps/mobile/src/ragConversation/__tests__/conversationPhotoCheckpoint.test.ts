@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationPhotoImport } from '../conversationPhotoImport';
 import { commitConversationPhotoCheckpoint } from '../conversationPhotoCheckpoint';
@@ -7,7 +6,6 @@ import { createConversationPhotoRetirement } from '../conversationPhotoRetiremen
 import type { ConversationSubmittedInput } from '../conversationSubmittedInput';
 
 test('removal during protected handoff fences the request before native cleanup', async () => {
-  const db = openSqliteTestDatabase(':memory:');
   const doc = {
     id: '12345678-1234-4234-8234-123456789abc',
     displayName: 'synthetic.jpg',
@@ -41,8 +39,7 @@ test('removal during protected handoff fences the request before native cleanup'
     selectDocument: async () => doc,
     discardDocument: async () => {},
   });
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     await drafts.select(1);
@@ -96,9 +93,7 @@ test('removal during protected handoff fences the request before native cleanup'
         submittedInput: { ...submitted, requestId: 'other' },
       }),
     ).rejects.toThrow();
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('an unconfirmed failed write fences cleanup even when rejection has no value', async () => {
