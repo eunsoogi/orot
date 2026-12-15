@@ -84,7 +84,7 @@ export function dailyReportStorageLookup(
   return async function lookup(
     identity: DailyReportIdentity,
     signal?: AbortSignal,
-    mode?: 'overview-presentation',
+    mode?: 'overview-presentation' | 'saved-source',
   ): Promise<DailyReportLookup> {
     if (signal?.aborted) return { status: 'error' };
     const parsed = DailyReportIdentitySchema.safeParse(identity);
@@ -197,11 +197,13 @@ export function dailyReportStorageLookup(
             ...checked,
           };
         };
-        // The stored record of withdrawn access skips the native read.
+        // A saved link checks the exact local revision and records only.
+        // Only a new use consults Calendar access or starts a range proof.
         asSaved =
           !!binding &&
           !chosen.invalid &&
-          (await storedCalendarAccessWithdrawn(tx));
+          (mode === 'saved-source' ||
+            (await storedCalendarAccessWithdrawn(tx)));
         if (!binding || chosen.invalid || asSaved) {
           await finish(tx, chosen.invalid);
           return;

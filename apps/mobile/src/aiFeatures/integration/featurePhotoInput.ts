@@ -1,4 +1,3 @@
-import { directPhotoPort } from '../../providers/directPhotoPort';
 import { imageInputPort } from '../../providers/imageInputPort';
 import {
   conversationModelPhotoInput,
@@ -28,9 +27,10 @@ export async function resolveFeaturePhotoInput(
   if (remote.status !== 'unsupported' || selected.status !== 'ready')
     return remote;
   const { provider, modelId, option, selection } = selected;
-  const port = imageInputPort(provider);
+  const resolved = imageInputPort(provider, selected.recipient);
   // Account ports already answered through the conversation rules above.
-  if (!port || directPhotoPort(provider)) return remote;
+  if (!resolved || resolved.recipient !== undefined) return remote;
+  const { port } = resolved;
   const local = port.destination === 'on-device';
   const boundary = local
     ? !selected.remoteProcessing && option.privacyBoundary === 'on-device'

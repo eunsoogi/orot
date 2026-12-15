@@ -3,7 +3,10 @@ import {
   nativeToolParameterSchema,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
-import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
+import {
+  localSummaryOption,
+  privateCloudOption,
+} from '../../../providers/testSupport/summaryOptions';
 import { healthSummaryTaskForProvider } from '../../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import {
@@ -12,9 +15,9 @@ import {
 } from '../localOnlyHealthSummaryTask';
 
 test('uses one compact private Summary policy without advertising tools the service does not offer', () => {
-  const local = localOnlyHealthSummaryTask(APPLE_PROVIDER_ID);
-  const pcc = localOnlyHealthSummaryTask(APPLE_PCC_PROVIDER_ID);
-  const standalone = healthSummaryTaskForProvider(APPLE_PCC_PROVIDER_ID);
+  const local = localOnlyHealthSummaryTask(localSummaryOption);
+  const pcc = localOnlyHealthSummaryTask(privateCloudOption);
+  const standalone = healthSummaryTaskForProvider(privateCloudOption);
   expect(local.systemPrompt).toBe(pcc.systemPrompt);
   expect(jsonByteLength(local.systemPrompt)).toBeLessThan(
     Math.floor(jsonByteLength(standalone.systemPrompt) * 0.65),
@@ -61,18 +64,11 @@ test('only rewrites on-device tool descriptions, not scope, schema or call ports
     id: 'local-medical-documents',
     description: 'Synthetic original document tool description',
   };
-  expect(
-    toolsForProvider(
-      { provider: { id: APPLE_PCC_PROVIDER_ID } },
-      health,
-      document,
-    ),
-  ).toEqual([health, document]);
-  const local = toolsForProvider(
-    { provider: { id: APPLE_PROVIDER_ID } },
+  expect(toolsForProvider(privateCloudOption, health, document)).toEqual([
     health,
     document,
-  );
+  ]);
+  const local = toolsForProvider(localSummaryOption, health, document);
   for (const [index, original] of [health, document].entries()) {
     expect(local[index].description).not.toBe(original.description);
     expect({ ...local[index], description: original.description }).toEqual(
@@ -85,7 +81,7 @@ test('only rewrites on-device tool descriptions, not scope, schema or call ports
 });
 
 test('omits prose outputInstructions and repeated selector boilerplate on source-bound Apple summary turns', () => {
-  const task = localOnlyHealthSummaryTask(APPLE_PROVIDER_ID);
+  const task = localOnlyHealthSummaryTask(localSummaryOption);
   const evidenceItem = {
     sourceKind: 'personal_record' as const,
     sourceId: 'hc-1',

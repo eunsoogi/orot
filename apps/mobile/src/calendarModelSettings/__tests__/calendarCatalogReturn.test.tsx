@@ -19,7 +19,7 @@ import {
   ModelSettingsServicesContext,
   type ModelSettingsServices,
 } from '../../agent/execution/ModelSettingsServices';
-import { createCalendarDecisionsOption } from '../decisionsProvider';
+import { createCalendarDecisionsOption } from '../../providers/calendarDecisions/calendarDecisionsAdapter';
 import { calendarModelStore } from '../calendarModelStore';
 import { CalendarModelSettingsPanel } from '../CalendarModelSettingsPanel';
 

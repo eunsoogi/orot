@@ -2,8 +2,8 @@ import { bindPreparedTemplateOpening } from './bindPreparedTemplateOpening';
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
@@ -20,7 +20,6 @@ import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
 import { operationRunId } from './featureRunIdentity';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
-
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
 /** Wire only an explicit summary turn to its own generation, storage and retry operation. */
 export function createConversationSummaryIntegration(input: {
@@ -111,8 +110,9 @@ export function createConversationSummaryIntegration(input: {
           intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
-        originalObserver?.expectedConversationModel?.providerId !==
-          APPLE_PROVIDER_ID
+        !isOnDeviceAppDataProvider(
+          originalObserver?.expectedConversationModel?.providerId,
+        )
       )
         return {
           status: 'failure',
@@ -155,7 +155,6 @@ export function createConversationSummaryIntegration(input: {
         consent: input.consent,
       });
       if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
-      // Ordinary discussion does not lend the last report bookmark authority.
       // Its existing sender, intent, and current model stay unchanged.
       let observer =
         scopedMemory === 'ordinary' && originalObserver
@@ -210,14 +209,15 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        if (!target && !backgroundOrdinary)
-          observer = bindPreparedTemplateOpening(observer, question, proposed);
-        if (
-          proposed?.spent &&
-          (target ||
-            observer?.templateProposalOwner?.providerId !== APPLE_PROVIDER_ID)
-        )
+        const withPreparedOpening =
+          !target && !backgroundOrdinary
+            ? bindPreparedTemplateOpening(observer, question, proposed)
+            : observer;
+        const spentOpening =
+          proposed?.spent && (target || !proposed.localActionOnly);
+        if (spentOpening && withPreparedOpening === observer)
           observer = { ...observer, suppressContextualOpening: true };
+        else observer = withPreparedOpening;
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
           return admission.prepareVisit(
             question,

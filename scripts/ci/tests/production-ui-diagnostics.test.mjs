@@ -28,3 +28,25 @@ test('trace keeps typed lifecycle fields and never emits untrusted message conte
   ]);
   assert.deepEqual(sanitizedTrace('{broken'), []);
 });
+
+test('a stopped generation and its continuation stay distinct from a completed answer', () => {
+  const fields = {
+    requestId: 'request-2',
+    bridgeCallId: 'call-2',
+    identityOrigin: 'bridge',
+    sdkCallId: 'unavailable',
+  };
+  const events = ['sdk_generation_stopped_after_result', 'sdk_session_continued'];
+  const lines = [...events, 'unknown']
+    .map((event) =>
+      JSON.stringify({
+        eventMessage:
+          '[OROT_NATIVE_TOOL] ' + JSON.stringify({ event, ...fields, result: 'private' }),
+      }),
+    )
+    .join('\n');
+  assert.deepEqual(
+    sanitizedTrace(lines),
+    events.map((event) => ({ event, ...fields })),
+  );
+});

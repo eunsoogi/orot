@@ -8,6 +8,7 @@ export { createInitialReplyDeadline } from './multiAgent/initialReplyDeadline';
 export { generateContextualInitialReply } from './multiAgent/contextualInitialReply';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';
 export { extractTranscriptRecap } from './recap/extract';
+export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
 export {
@@ -141,11 +142,11 @@ const State = Annotation.Root({
 
 function createStatefulGraphBuilder() {
   return new StateGraph(State)
-    .addNode('increment', (state) => ({
+    .addNode('increment', state => ({
       value: state.value + 1,
       nodeRuns: ['increment'],
     }))
-    .addNode('double', (state) => ({
+    .addNode('double', state => ({
       value: state.value * 2,
       nodeRuns: ['double'],
     }))
@@ -189,6 +190,7 @@ export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
+  analysisContextWindow,
   estimatedMessagesTokens,
   estimatedTextTokens,
   fitsAnalysisContext,

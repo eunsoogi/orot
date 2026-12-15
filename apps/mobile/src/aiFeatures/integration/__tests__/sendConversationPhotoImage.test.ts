@@ -1,9 +1,13 @@
+import { bindImageInputPort } from '@orot/model-runtime';
 import { t } from '../../../i18n';
+import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { createConversationPhotoImageSend } from '../sendConversationPhotoImage';
 import {
   setupPhotoSend,
   syntheticDirectJPEG,
 } from '../testSupport/directPhotoSendFixture';
+
+afterEach(() => jest.restoreAllMocks());
 
 test('an exact approved no-text photo crosses only the dedicated Plan wire once', async () => {
   const f = setupPhotoSend();
@@ -40,6 +44,7 @@ test.each([
 ] as const)(
   '%s cannot send an image or an OCR substitute',
   async (_name, options, status) => {
+    const trace = observeConversationGraph();
     const f = setupPhotoSend(options);
     await expect(createConversationPhotoImageSend(f.input)()).resolves.toEqual({
       status,
@@ -47,6 +52,11 @@ test.each([
     expect(f.startPhotoResponse).not.toHaveBeenCalled();
     expect(f.ordinaryStart).not.toHaveBeenCalled();
     expect(f.input.confirm).toHaveBeenCalledTimes(status === 'refused' ? 1 : 0);
+    expect(trace.model).not.toHaveBeenCalled();
+    if (status === 'refused') {
+      expect(trace.steps.get('admit')).toHaveBeenCalledTimes(1);
+      expect(trace.steps.get('analyze')).not.toHaveBeenCalled();
+    } else expect(trace.graph).not.toHaveBeenCalled();
   },
 );
 
@@ -163,7 +173,37 @@ test.each([false, true])(
   },
 );
 
-test('a native refusal never switches models or falls back to text', async () => {
+test('a changed binding during review cannot reuse the approval', async () => {
+  const f = setupPhotoSend();
+  const { provider, modelId } = f.input.selected;
+  const send = jest.fn(async () => 'replacement');
+  f.input.confirm.mockImplementationOnce(async () => {
+    bindImageInputPort(provider, {
+      model: modelId,
+      destination: 'remote',
+      send,
+    });
+    return true;
+  });
+  await expect(createConversationPhotoImageSend(f.input)()).resolves.toEqual({
+    status: 'cancelled',
+  });
+  expect(send).not.toHaveBeenCalled();
+  expect(f.startPhotoResponse).not.toHaveBeenCalled();
+  expect(f.ordinaryStart).not.toHaveBeenCalled();
+});
+
+test('a provider safety refusal is distinct from a declined grant or transport loss', async () => {
+  const f = setupPhotoSend({ safetyRefusal: true });
+  await expect(createConversationPhotoImageSend(f.input)()).resolves.toEqual({
+    status: 'refused',
+    reason: 'provider',
+  });
+  expect(f.startPhotoResponse).toHaveBeenCalledTimes(1);
+  expect(f.ordinaryStart).not.toHaveBeenCalled();
+});
+
+test('transport loss never switches models or falls back to text', async () => {
   const f = setupPhotoSend();
   f.startPhotoResponse.mockRejectedValueOnce(
     new Error('synthetic transport refusal'),

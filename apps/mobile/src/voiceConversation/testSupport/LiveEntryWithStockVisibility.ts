@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
+import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransport';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 
@@ -13,6 +14,7 @@ export function LiveEntryWithStockVisibility(props: ConversationVoiceProps) {
   );
   return createElement(LiveConversationVoiceEntry, {
     ...props,
+    transport: appLiveVoiceTransport,
     isEntryCurrent: current,
   });
 }

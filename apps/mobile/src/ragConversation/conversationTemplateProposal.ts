@@ -1,3 +1,4 @@
+import { providerProcessingLocation } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
@@ -57,7 +58,11 @@ export async function proposeConversationTemplate(input: {
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
-  const prelude = { combinedOpening: false, spent: false };
+  const prelude = {
+    combinedOpening: false,
+    localActionOnly: false,
+    spent: false,
+  };
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -107,6 +112,12 @@ export async function proposeConversationTemplate(input: {
         // A refused preflight cannot suppress the ordinary reviewed opening.
         onProviderExecution: () => {
           prelude.spent = true;
+          prelude.localActionOnly =
+            !prelude.combinedOpening &&
+            live.status === 'ready' &&
+            !live.remoteProcessing &&
+            providerProcessingLocation(live.provider.capabilities) ===
+              'on-device';
           return undefined;
         },
       });
@@ -180,11 +191,13 @@ export async function proposeConversationTemplate(input: {
           unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
         }),
       spent: prelude.spent,
+      ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
       spent: prelude.spent,
+      ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
       intent: undefined,
       ...(prelude.combinedOpening &&
         prelude.spent && { combinedOpening: true }),
