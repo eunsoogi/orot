@@ -14,6 +14,7 @@ interface AppleNativePages {
     source: string,
   ): Promise<AppleTranscriptReceipt | null>;
   isCurrent(receipt: AppleTranscriptReceipt): boolean;
+  isProtectionCurrent(receipt: AppleTranscriptReceipt): boolean;
   readPage(
     receipt: AppleTranscriptReceipt,
     index: number,
@@ -47,6 +48,7 @@ export function beginAppleTranscriptRevision(
         ? {
             open: (id, selected) => bridge.open(id, selected),
             isCurrent: receipt => bridge.isCurrent(receipt),
+            isProtectionCurrent: receipt => bridge.isProtectionCurrent(receipt),
             retire: id => bridge.retire(id),
             subscribeRetired(callback) {
               const subscription = emitter.addListener(
