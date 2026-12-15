@@ -1,20 +1,14 @@
 import ts from 'typescript';
-import {
-  callName,
-  field,
-  locallyAssembled,
-  localValue,
-  withoutOfferedTools,
-} from './modelRequestSyntax';
-import {
-  featureRequest,
-  preparedRequests,
-  type SourceLookup,
-} from './modelRequestFactory';
+import { callName } from './modelRequestBindings';
+import { modelRequestFactory, type SourceLookup } from './modelRequestFactory';
 
+type Factory = ReturnType<typeof modelRequestFactory>;
 type Request = ts.ObjectLiteralExpression;
 
-function ownsWorkflowInput(request: Request) {
+function ownsWorkflowInput(
+  request: Request,
+  { field, locallyAssembled }: Factory,
+) {
   // A continuation passes on the caller's options (and may wrap the provider).
   return (
     field(request, 'tools') ||
@@ -24,7 +18,7 @@ function ownsWorkflowInput(request: Request) {
   );
 }
 
-function sendsMedia(file: string, request: Request) {
+function sendsMedia(file: string, request: Request, field: Factory['field']) {
   if (field(request, 'prompt')) return true;
   const text = field(request, 'text');
   if (!text) return false;
@@ -56,7 +50,7 @@ function sendsMedia(file: string, request: Request) {
   ].some(key => field(request, key));
 }
 
-function translatesMessages(request: Request) {
+function translatesMessages(request: Request, field: Factory['field']) {
   const messages = field(request, 'messages');
   return (
     messages &&
@@ -83,11 +77,6 @@ export function toolFreeStepSites(
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
   const found = new Set<ts.Node>();
 
-  function inspect(request: Request, site: ts.Node) {
-    if (withoutOfferedTools(request))
-      found.add(request.getSourceFile() === source ? request : site);
-  }
-
   function examine(call: ts.CallExpression) {
     const kind = callName(call);
     const workflow = kind === 'runMultiAgentWorkflow';
@@ -105,26 +94,37 @@ export function toolFreeStepSites(
       !['generate', 'stream', 'invoke', 'send'].includes(kind)
     )
       return;
-    const input = localValue(call.arguments[adapter ? 1 : 0]);
-    const request = featureRequest(source, input, lookup);
+    const factory = modelRequestFactory(source, lookup);
+    const { field, locallyAssembled } = factory;
+    const input = factory.localValue(call.arguments[adapter ? 1 : 0]);
+    const preparation = input && factory.siteOf(input);
+    function inspect(candidate: Request) {
+      if (!factory.withoutOfferedTools(candidate)) return;
+      const site =
+        preparation && ts.isCallExpression(preparation)
+          ? preparation
+          : factory.siteOf(candidate);
+      found.add(site.getSourceFile() === source ? site : call);
+    }
+    const request = factory.featureRequest(input);
     if (request) {
       if (workflow) {
-        if (ownsWorkflowInput(request)) inspect(request, call);
+        if (ownsWorkflowInput(request, factory)) inspect(request);
       } else if (photo || kind === 'send') {
-        if (sendsMedia(file, request)) inspect(request, call);
+        if (sendsMedia(file, request, field)) inspect(request);
       } else if (
         (field(request, 'messages') ||
           field(request, 'tools') ||
           (adapter && locallyAssembled(request))) &&
-        !translatesMessages(request)
+        !translatesMessages(request, field)
       )
-        inspect(request, call);
+        inspect(request);
     } else if (
       kind === 'invokeProductionRequest' &&
       input &&
       ts.isIdentifier(input)
     ) {
-      for (const built of preparedRequests(source)) inspect(built, call);
+      for (const built of factory.preparedRequests()) inspect(built);
     }
   }
   const visit = (node: ts.Node) => {

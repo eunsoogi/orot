@@ -1,6 +1,10 @@
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
 import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
-import { ragConversationTask } from '../../../ragConversation/task';
+import {
+  freshGuidedLookup,
+  guidedReadOptions,
+} from '../../../ragConversation/guidedLookupTask';
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
 import { photo as boundPhoto } from '../conversationBackgroundProvider';
@@ -147,9 +151,20 @@ export async function prepareTextOffer(request: TextOfferInput) {
       },
     );
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
+    const task = freshGuidedLookup({
+      workflow: prepared,
+      question,
+      entryIntent: 'conversation',
+      authoredCurrentRequest: observer.inputOrigin === 'composer',
+      photoEvidence,
+      previousMessages: [],
+      rag: { search: noIO },
+      loadCurrentEvidence: noIO,
+    });
     const options = {
       ...prepared,
-      task: ragConversationTask,
+      ...guidedReadOptions(task, prepared),
+      task,
       request: question,
       context: { previousConversation: [] },
       initialEvidence: {
@@ -171,8 +186,11 @@ export async function prepareTextOffer(request: TextOfferInput) {
       { messages: [] },
     );
     return {
+      nativeHealthSchema: first.tools?.find(
+        tool => tool.name === conversationToolIds.health,
+      )?.inputSchema,
       nativeIds: first.tools?.map(tool => tool.name) ?? [],
-      ids: [...prepared.tools, ...actions].map(tool => tool.id),
+      ids: [...options.tools, ...actions].map(tool => tool.id),
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,

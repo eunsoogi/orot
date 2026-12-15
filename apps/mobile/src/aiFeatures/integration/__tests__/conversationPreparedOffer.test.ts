@@ -47,6 +47,21 @@ test.each(Object.entries(textRequests))(
   },
 );
 
+test('measures the native period schema on ordinary on-device turns only', async () => {
+  const plain = await prepareTextOffer(textRequests['composer plain']);
+  expect(plain.nativeHealthSchema?.properties).toHaveProperty('period');
+  expect(plain.nativeHealthSchema?.properties).not.toHaveProperty('days');
+  expect(plain.nativeHealthSchema?.properties).not.toHaveProperty('window');
+  for (const input of [
+    textRequests['composer photo'],
+    { observer: composer(), remote: true },
+  ]) {
+    const other = await prepareTextOffer(input);
+    expect(other.nativeHealthSchema?.properties).toHaveProperty('days');
+    expect(other.nativeHealthSchema?.properties).not.toHaveProperty('period');
+  }
+});
+
 test('a lost binding is re-evaluated once without losing the other saves', async () => {
   const bind = jest.fn(() => undefined);
   const current = await prepareTextOffer({
