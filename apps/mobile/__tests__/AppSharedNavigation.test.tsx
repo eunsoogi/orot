@@ -1,3 +1,4 @@
+import '../src/routes/testSupport/activeSettingsSyncProtection';
 import {
   act,
   fireEvent,
