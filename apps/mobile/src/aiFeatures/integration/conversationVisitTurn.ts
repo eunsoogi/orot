@@ -46,6 +46,7 @@ export function createConversationVisitTurn(deps: {
       input.context.directOverviewVisitRequest === true;
     const result = await generateConversationVisitQuestions({
       ownerKey,
+      directOverview,
       appointmentId: input.context?.appointmentId,
       request: directOverview
         ? input.question +
@@ -97,6 +98,7 @@ export function createConversationVisitTurn(deps: {
       },
     });
     if (result.status !== 'ready') {
+      if (result.status === 'no_evidence') return { status: 'no_evidence' };
       // Clarification can be about the purpose of the visit even with valid records.
       // Retain only an app-owned guidance key, never the provider's prose.
       if (result.status === 'needs_clarification') {

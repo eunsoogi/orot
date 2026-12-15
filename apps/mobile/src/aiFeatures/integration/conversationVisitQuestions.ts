@@ -19,6 +19,7 @@ export async function generateConversationVisitQuestions(input: {
   readonly ownerKey: string;
   readonly appointmentId?: string;
   readonly request: string;
+  readonly directOverview?: boolean;
   readonly expectedAppointment?: Appointment;
   readonly operations: VisitQuestionRouteOperations;
   readonly loadSaved: AiFeatureServices['loadSavedVisitQuestions'];
@@ -102,6 +103,7 @@ export async function generateConversationVisitQuestions(input: {
         );
         return input.operations.generate({
           appointment,
+          directOverview: input.directOverview,
           isCurrentOwner: current,
           beforeResearch: async () => {
             gate.release(current());
