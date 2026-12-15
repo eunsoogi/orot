@@ -15,7 +15,8 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         self.schedule = schedule
     }
 
-    private var live = Set<String>()
+    private enum Ownership { case capturing, stopped }
+    private var owners: [String: Ownership] = [:]
     private var available = false
     private var waiting: [() -> Void] = []
 
@@ -46,9 +47,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     }
 
     var isAvailable: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return available
+        lock.withLock { available }
     }
 
     func reserve(id: String, extension ext: String) throws -> URL {
@@ -67,16 +66,14 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         guard !FileManager.default.fileExists(atPath: url.path) else {
             throw RecordingFileSecurityError.invalidIdentifier
         }
-        lock.lock()
-        defer { lock.unlock() }
-        guard available, live.insert(url.lastPathComponent).inserted else {
+        guard claim(url, as: .capturing) else {
             throw RecordingFileSecurityError.directoryUnavailable
         }
         return url
     }
 
     func protectOpen(_ url: URL, synthetic: Bool = false) throws {
-        guard owns(url) else { throw RecordingFileSecurityError.invalidIdentifier }
+        guard owner(of: url) == .capturing else { throw RecordingFileSecurityError.invalidIdentifier }
         try exclude(url)
         try apply(.completeUnlessOpen, to: url, synthetic: synthetic)
     }
@@ -91,12 +88,14 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     }
 
     func stageStop(_ stop: Stop, at url: URL) throws {
-        guard owns(url), isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
-        try restoreStagedFile(url)
-        try apply(.complete, to: url, synthetic: stop.synthetic)
+        guard owner(of: url) != nil, isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
+        // Keep the claim for manual retry, but let unlock repair protection once the writer is closed.
+        defer { lock.withLock { owners[url.lastPathComponent] = .stopped } }
         let marker = url.appendingPathExtension("stopped")
         try JSONEncoder().encode(stop).write(to: marker, options: [.atomic, .completeFileProtection])
         try apply(.complete, to: marker, synthetic: stop.synthetic)
+        try restoreStagedFile(url)
+        try apply(.complete, to: url, synthetic: stop.synthetic)
     }
 
     /// Claim a previously stopped take once, without activating the microphone.
@@ -109,7 +108,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
             let url = marker.deletingPathExtension()
             guard ["m4a", "caf"].contains(url.pathExtension),
                   UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
-                  !owns(url), (try? restoreStagedFile(url)) != nil,
+                  owner(of: url) == nil, (try? restoreStagedFile(url)) != nil,
                   [marker, url].allSatisfy({ file in
                       let flags = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
                       return flags?.isRegularFile == true && flags?.isSymbolicLink == false
@@ -117,10 +116,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
                   let stop = try? JSONDecoder().decode(Stop.self, from: data),
                   stop.durationMs >= 0, (try? apply(.complete, to: url, synthetic: stop.synthetic)) != nil
             else { continue }
-            lock.lock()
-            let claimed = available && live.insert(url.lastPathComponent).inserted
-            lock.unlock()
-            if claimed {
+            if claim(url, as: .stopped) {
                 return (url, stop)
             }
         }
@@ -131,7 +127,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     /// may a closed, fully protected file leave it for a same-volume staging
     /// path. The iCloud registry sees the final move only after both checks.
     func finish(_ url: URL, synthetic: Bool = false) throws -> (url: URL, protection: String) {
-        guard owns(url) else { throw RecordingFileSecurityError.invalidIdentifier }
+        guard owner(of: url) != nil else { throw RecordingFileSecurityError.invalidIdentifier }
         guard isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
         try apply(.complete, to: url, synthetic: synthetic)
         let destination = try RecordingFileSecurity.fileURL(
@@ -173,15 +169,13 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     }
 
     func abandon(_ url: URL) {
-        guard owns(url) else { return }
+        guard owner(of: url) != nil else { return }
         release(url)
         whenAvailable { self.schedule { self.recover() } }
     }
 
     private func release(_ url: URL) {
-        lock.lock()
-        live.remove(url.lastPathComponent)
-        lock.unlock()
+        lock.withLock { owners[url.lastPathComponent] = nil }
     }
 
     /// A previous process may have ended before Stop or while waiting for unlock.
@@ -199,7 +193,7 @@ final class RecordingCaptureFiles: @unchecked Sendable {
                   UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
                   let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
                   values.isRegularFile == true, values.isSymbolicLink == false,
-                  !owns(url) else { continue }
+                  owner(of: url) != .capturing else { continue }
             try? apply(.complete, to: url)
         }
     }
@@ -211,11 +205,17 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         return support.appendingPathComponent("RecordingCaptures", isDirectory: true)
     }
 
-    private func owns(_ url: URL) -> Bool {
-        guard url.deletingLastPathComponent().lastPathComponent == "RecordingCaptures" else { return false }
-        lock.lock()
-        defer { lock.unlock() }
-        return live.contains(url.lastPathComponent)
+    private func claim(_ url: URL, as owner: Ownership) -> Bool {
+        lock.withLock {
+            guard available, owners[url.lastPathComponent] == nil else { return false }
+            owners[url.lastPathComponent] = owner
+            return true
+        }
+    }
+
+    private func owner(of url: URL) -> Ownership? {
+        guard url.deletingLastPathComponent().lastPathComponent == "RecordingCaptures" else { return nil }
+        return lock.withLock { owners[url.lastPathComponent] }
     }
 
     private func exclude(_ url: URL) throws {

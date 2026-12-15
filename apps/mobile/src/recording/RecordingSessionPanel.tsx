@@ -18,12 +18,14 @@ import {
 /** Keep the readable status separate so large text can scroll while Start and Stop stay fixed. */
 export default function RecordingSessionPanel({
   status,
+  retryStop,
   durationMs,
   amplitude,
   compact,
   children,
 }: {
   status: RecordingStatus;
+  retryStop?: boolean;
   durationMs: number;
   amplitude?: number;
   compact: boolean;
@@ -44,7 +46,9 @@ export default function RecordingSessionPanel({
             ]}
             testID="recording-status"
           >
-            {recordingStatusLabel(status)}
+            {retryStop
+              ? t('recording.status.pendingSave')
+              : recordingStatusLabel(status)}
           </Text>
         </View>
         <Text

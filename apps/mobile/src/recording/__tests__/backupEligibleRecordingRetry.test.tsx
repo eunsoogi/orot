@@ -72,7 +72,7 @@ test('a failed Stop can save the same closed take after remount without starting
   await fireEvent.press(screen.getByTestId('recording-microphone-control'));
   expect(await screen.findByTestId('recording-retry-stop')).toBeEnabled();
   expect(screen.getByTestId('recording-status')).toHaveTextContent(
-    '일시 정지됨',
+    '저장 대기 중',
   );
   expect(service.saveSource).not.toHaveBeenCalled();
   await view.unmount();
@@ -80,6 +80,15 @@ test('a failed Stop can save the same closed take after remount without starting
   jest.mocked(service.getState).mockResolvedValue(paused);
   await render(<RecordingScreen onBack={jest.fn()} service={service} />);
   const retry = await screen.findByRole('button', { name: '기록 다시 저장' });
+  expect(screen.getByTestId('recording-status')).toHaveTextContent(
+    '저장 대기 중',
+  );
+  expect(
+    screen.getByRole('alert', {
+      name: '녹음이 저장 대기 중이에요. 같은 녹음을 다시 저장해 주세요.',
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText('일시 정지됨')).toBeNull();
   expect(screen.queryByTestId('recording-resume')).toBeNull();
   expect(screen.queryByTestId('recording-microphone-control')).toBeNull();
   expect(service.stop).toHaveBeenCalledTimes(1);
