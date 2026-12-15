@@ -36,13 +36,14 @@ import {
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
+import { createOverviewVisitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 /** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
 export async function runVisitQuestionWorkflow(input: {
   readonly prepared: ReadyContext;
-  /** Use the actual conversation turn when supplied by the caller. */
   readonly request?: string;
+  readonly directOverview?: boolean;
   readonly generatedTools?: readonly EvidenceSearchTool[];
   readonly selection: ProviderSelection | null;
   readonly providerOptions: readonly ProviderSelectionOption[];
@@ -57,7 +58,6 @@ export async function runVisitQuestionWorkflow(input: {
     reference: VisitQuestionEvidenceItem,
     validate: (signal: AbortSignal) => Promise<boolean>,
   ) => EvidenceItem;
-  /** An earlier public search uses one slot from the same bounded operation. */
   readonly reservedPublicSearchCall?: boolean;
 }) {
   if (!input.selection)
@@ -99,6 +99,7 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
+  const overview = createOverviewVisitRecovery(input.directOverview === true);
   const aliases = createVisitQuestionEvidenceAliases(
     input.prepared.evidence.batch,
   );
@@ -133,7 +134,6 @@ export async function runVisitQuestionWorkflow(input: {
     notePeriodEvidence: item =>
       periodContent.set(item.evidenceId, item.content),
   });
-  // Durable tool events need a fresh identity even after the app process restarts.
   const operationRunId = createQuestionIdentity();
   const legacyConsent = createExecutionConsentRegistry(
     input.confirmConsent ?? (async () => false),
@@ -179,17 +179,18 @@ export async function runVisitQuestionWorkflow(input: {
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
-    task: visitQuestionPromptFor(
-      createVisitQuestionTaskResponder(),
-      budget,
-      resolution.provider.capabilities,
-      item => periodContent.get(item.evidenceId) === item.content,
-      Boolean(input.generatedTools?.length),
+    task: overview.task(
+      visitQuestionPromptFor(
+        createVisitQuestionTaskResponder(),
+        budget,
+        resolution.provider.capabilities,
+        item => periodContent.get(item.evidenceId) === item.content,
+        Boolean(input.generatedTools?.length),
+      ),
     ),
     initialEvidence: aliases.batch,
     tools,
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
-    // Production supplies the live port; legacy callback-only callers keep their snapshot registry.
     consent: input.consent ?? legacyConsent,
     async revalidateEvidence(references, signal) {
       if (signal.aborted) return false;
@@ -216,14 +217,12 @@ export async function runVisitQuestionWorkflow(input: {
         ...(input.observer?.onTaskStreamEvent
           ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
           : {}),
-        ...(input.observer?.onToolEvent
-          ? {
-              onToolEvent: event =>
-                input.observer?.onToolEvent?.(
-                  mapToolEvent ? mapToolEvent(event) : event,
-                ),
-            }
-          : {}),
+        onToolEvent: event => {
+          overview.observe(event);
+          input.observer?.onToolEvent?.(
+            mapToolEvent ? mapToolEvent(event) : event,
+          );
+        },
       },
     );
     reportWorkflowOutcome(
@@ -232,6 +231,8 @@ export async function runVisitQuestionWorkflow(input: {
       'providerErrorCode' in result ? result.providerErrorCode : undefined,
       'reason' in result ? result.reason : undefined,
     );
+    const empty = overview.empty(result);
+    if (empty) return empty;
     return await mapVisitQuestionWorkflowResult({
       result,
       aliases,
@@ -241,7 +242,6 @@ export async function runVisitQuestionWorkflow(input: {
     reportProviderException('visit', error);
     throw error;
   } finally {
-    // A later recommendation must start with a new consent snapshot.
     legacyConsent.clear(operationRunId);
   }
 }
