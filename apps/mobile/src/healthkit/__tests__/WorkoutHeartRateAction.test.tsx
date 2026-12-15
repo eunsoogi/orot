@@ -8,7 +8,9 @@ import {
 import { DeviceEventEmitter } from 'react-native';
 import {
   captureDisplayTransitions,
+  captureEnabledButton,
   exerciseDisplayTransitions,
+  monitorDisplayCommits,
 } from '../../../test-support/displayTransitions';
 import { HealthRecordsDetailRecordRow } from '../HealthRecordsDetailRecordRow';
 import { WorkoutHeartRateAction } from '../WorkoutHeartRateAction';
@@ -159,30 +161,36 @@ test.each(['delete', 'clear', 'unmount', 'protectedData'])(
   },
 );
 
-test('keeps confirmed workout data through ordinary app switching, without a new query or inactive action', async () => {
+test('keeps the confirmed workout summary and button through switching and lock without a new query', async () => {
   const { queryWorkoutHeartRate } = bridge();
   const app = captureDisplayTransitions();
   try {
-    await render(
-      <HealthRecordsDetailRecordRow
-        row={{ kind: 'observation', observation: fixture() }}
-        index={0}
-      />,
+    const observation = fixture();
+    const row = { kind: 'observation', observation } as const;
+    const commits = monitorDisplayCommits(
+      <HealthRecordsDetailRecordRow row={row} index={0} />,
     );
-    const action = screen.getByRole('button', { name: check });
+    await render(commits.tree);
+    const getAction = () => screen.getByRole('button', { name: check });
+    const action = getAction();
     await fireEvent.press(action);
     const result = await screen.findByText(summary);
-    const stale = mockWorkoutPress;
+    const stale = mockWorkoutPress!;
     expect(stale).toBeDefined();
-    await exerciseDisplayTransitions(app, () => {
+    const checkButton = captureEnabledButton(getAction);
+    const expectSame = () => {
       expect(screen.getByText(summary)).toBe(result);
-      expect(action).toBeEnabled();
+      expect(result).toBeVisible();
+      checkButton();
       expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
-    });
+      expect(protectedDataAvailable).toHaveBeenCalledTimes(2);
+    };
+    commits.watch(expectSame);
+    await exerciseDisplayTransitions(app, expectSame);
+    expect(commits.stop()).toBeGreaterThan(0);
     expect(mockWorkoutPress).not.toBe(stale);
-    await act(() => stale?.());
-    expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
-    expect(protectedDataAvailable).toHaveBeenCalledTimes(2);
+    await act(stale);
+    expectSame();
     await act(() => app.move('inactive'));
     await fireEvent.press(action);
     await act(() => {
@@ -200,6 +208,10 @@ test('keeps confirmed workout data through ordinary app switching, without a new
       await screen.findByText(/이 운동에 연결된 심박수를 확인할 수 없어요/u),
     ).toBeVisible();
     expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    await act(() => app.lock());
+    const removed = new Set([observation.id]);
+    await act(() => notifyLocalSourceDeleted('healthkit', removed));
+    expect(screen.queryByText(summary)).toBeNull();
   } finally {
     app.restore();
   }

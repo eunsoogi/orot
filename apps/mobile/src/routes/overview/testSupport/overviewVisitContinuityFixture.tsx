@@ -32,7 +32,7 @@ afterEach(() => {
 export async function fixture() {
   const scene = installOverviewNativeSceneFixture();
   let unlocked = true;
-  let nativePhase: 'active' | 'background' = 'active';
+  let nativePhase: 'active' | 'inactive' | 'background' = 'active';
   const confirmProtection = jest.fn(async () => unlocked);
   const observers = new Set<
     Parameters<
@@ -122,7 +122,7 @@ export async function fixture() {
   } satisfies OverviewVisitQuestionsOwner;
   return {
     phase(
-      next: 'active' | 'background' = AppState.currentState === 'active'
+      next: typeof nativePhase = AppState.currentState === 'active'
         ? 'active'
         : 'background',
     ) {
@@ -141,7 +141,8 @@ export async function fixture() {
     database: retention.database,
     protect(next: boolean) {
       unlocked = next;
-      if (!next) scene.lock();
+      if (next) scene.unlock();
+      else scene.lock();
       for (const observer of observers)
         observer({ kind: 'protectedData', available: next });
     },

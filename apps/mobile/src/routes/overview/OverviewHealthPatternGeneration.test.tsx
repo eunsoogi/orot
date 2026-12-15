@@ -5,7 +5,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { monitorDisplayCommits } from '../../../test-support/displayTransitions';
+import {
+  captureEnabledButton,
+  monitorDisplayCommits,
+} from '../../../test-support/displayTransitions';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
 import { bindCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
@@ -63,12 +66,13 @@ test.each([
       expect(source?.current()).toBe(true);
       const checks = generation.mock.calls.length;
       const result = answer();
+      const checkQuestion = captureEnabledButton(question);
       const expectSame = () => {
         expect(source?.current()).toBe(true);
         expect(answer()).toBe(result);
         expect(result).toBeVisible();
         expect(question()).toBe(oldQuestion);
-        expect(question()).toBeEnabled();
+        checkQuestion();
         expect(screen.queryByText(t('healthPatterns.preparing'))).toBeNull();
         expect(generation).toHaveBeenCalledTimes(checks);
       };
