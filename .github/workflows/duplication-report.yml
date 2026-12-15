@@ -36,7 +36,7 @@ jobs:
       - name: Install pinned reporting tool
         run: pnpm --filter orot install --frozen-lockfile --ignore-scripts
 
-      - name: Reject new product duplicates
+      - name: Reject new product, test support and test duplicates
         env:
           DUPLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |

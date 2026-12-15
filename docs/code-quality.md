@@ -12,20 +12,28 @@ pnpm format:check
 
 `pnpm format:write`는 검사 대상 파일에 고정 포매터를 적용합니다. 적용 후 변경 diff를 확인하고 `pnpm lint`와 `pnpm format:check`를 다시 실행하세요. `quality:inventory`는 검사 대상 파일, 제외 파일, 제외 사유 및 대체 검증을 출력합니다.
 
-## 제품 코드 중복 검사
+## 제품 코드와 테스트 중복 검사
 
-`Code Quality`의 `duplication / Duplication report`는 TypeScript·TSX, Swift, Objective-C(`.m`, `.mm`, `.h`)에서 8줄 이상이면서 70토큰 이상인 복사 쌍을 찾습니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행과 첫 push에서는 전체를 검사합니다.
+`Code Quality`의 `duplication / Duplication report`는 제품 코드와 테스트의 새 복사를 차단합니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행과 첫 push에서는 전체를 검사합니다.
+
+| 두 파일의 조합 | 양쪽 각각의 최소 줄 수 | 최소 토큰 수 |
+| --- | ---: | ---: |
+| 한쪽이라도 테스트 지원 파일 | 8 | 70 |
+| 테스트 지원 파일 없이 한쪽 이상이 테스트 파일 | 30 | 70 |
+| 제품 코드끼리 | 8 | 70 |
+
+제품 코드는 TypeScript·TSX, Swift, Objective-C(`.m`, `.mm`, `.h`)를 검사합니다. 앱 공용 `apps/mobile/test-support/`와 기능별 `apps/mobile/src/**/testSupport/`에서는 TypeScript와 JavaScript 도우미를 검사합니다. 파일 이름에 `Fixture`나 `.test`가 있어도 지원 파일로 봅니다. `apps/mobile/src/`와 `packages/`의 TypeScript·TSX 테스트는 테스트 폴더(`__tests__`, `test`, `tests`, `Tests`)와 `.test`·`.spec` 파일명으로 찾습니다.
 
 ```sh
 node scripts/ci/check-duplication.mjs --base "$(git merge-base origin/main HEAD)"
 node scripts/ci/check-duplication.mjs --all
 ```
 
-두 명령 모두 제품 코드 전체를 읽어 수정하지 않은 원본도 찾습니다. `--base`는 바뀐 파일이 한쪽이라도 포함된 새 중복을 막고, `--all`은 모든 쌍을 [허용 목록](duplication-baseline.md)과 대조합니다. 허용 목록에서는 항목을 삭제할 수 있습니다. 항목을 추가하거나 다른 항목으로 바꾸면 실패합니다. 이유가 없거나 짝이 맞지 않는 예외 표시는 짧은 파일에서도 실패합니다.
+두 명령 모두 검사 대상 전체에서 수정하지 않은 원본까지 찾습니다. `--base`는 한쪽이라도 바뀐 쌍을, `--all`은 모든 쌍을 [공용 허용 목록](duplication-baseline.md)과 대조합니다. 제품끼리 또는 지원 파일이 포함된 쌍은 토큰 지문과 경로가 같아야 합니다. 나머지 테스트 쌍은 같은 두 파일 사이의 중복 구간 수와 각 파일의 중복 줄 수가 늘지 않으면 수정할 수 있습니다. 테스트 전체의 줄 수에는 상한이 없습니다.
 
-테스트 본문·모의 모듈·픽스처·테스트 지원 코드는 독립적인 검증과 반복 설정을 위해 이 단계에서 제외합니다. 외부 의존성, 생성 코드와 빌드 결과물은 원본에서 관리하므로 제외합니다. 경로별 사유는 [설정](../.jscpd.json)의 `ignoreReasons`, 예외 표기와 다음 단계는 [코드 재사용 규칙](code-reuse.md#7-자동-검사)을 따릅니다.
+목록을 늘리거나 사유가 없는 예외 표식을 쓰면 실패합니다. [코드 재사용 규칙](code-reuse.md#7-자동-검사)에 목록을 줄이는 방법과 예외 표기를 설명합니다. 네이티브 테스트와 `OrotTestSupport`는 XCTest 전용 설정을, `apps/mobile/e2e/`는 기기 조작과 합성 시나리오를 반복하므로 제외합니다. 검사 범위 밖의 테스트·독립 픽스처, 원본을 따로 관리하는 외부 의존성·생성 코드·빌드 결과도 제외합니다. [설정](../.jscpd.json)의 `ignoreReasons`에 경로별 사유가 있습니다.
 
-검사에서 중복을 발견해 실패해도 `ci-duplication-<run_id>-<run_attempt>` 산출물을 확인할 수 있습니다. `jscpd-report.json`은 전체 쌍의 양쪽 파일·행 범위와 지문을, `scope.json`은 검사 범위의 경로·행과 위반 사유를 담습니다. 로컬 기본 출력 위치는 `artifacts/duplication/`입니다.
+중복을 발견해 실패해도 `ci-duplication-<run_id>-<run_attempt>` 산출물을 확인할 수 있습니다. `jscpd-report.json`은 전체 쌍의 양쪽 파일·행 범위, 적용 기준과 지문을, `scope.json`은 판정 범위의 경로·행과 위반 사유를 담습니다. 로컬 기본 출력 위치는 `artifacts/duplication/`입니다.
 
 ## 언어별 도구
 
