@@ -4,6 +4,7 @@ import { conversationAuthoredMemoryAction } from '../../aiFeatures/integration/c
 import { conversationHealthSummaryBookmarkAction } from '../../aiFeatures/integration/conversationHealthSummaryBookmarkAction';
 import { conversationHistoryAction } from '../../aiFeatures/integration/conversationHistoryAction';
 import { conversationPriorAuthoredMemoryAction } from '../../aiFeatures/integration/conversationPriorAuthoredMemoryAction';
+import { conversationVisitQuestionsBookmarkAction } from '../../aiFeatures/integration/conversationVisitQuestionsBookmarkAction';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createOrdinaryMemorySidecar } from '../../ragConversation/ordinaryMemorySidecar';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -72,5 +73,10 @@ export function conversationActionCatalog(): string[] {
     }),
     ...bookmark({ reportBookmark: { ...lease, kind: 'summary' } as never }),
     ...bookmark({ possibilityBookmark: lease as never }),
+    ...conversationVisitQuestionsBookmarkAction(
+      { ...observer, visitQuestionsBookmark: lease as never },
+      'run',
+      { scope: 'visit-questions-link', isCurrent: yes } as never,
+    ).actions,
   ].flatMap(action => (action ? [action.id] : []));
 }

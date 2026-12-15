@@ -1,0 +1,68 @@
+/**
+ * The only reasons a declared tool may be left out of a request (#3937).
+ * A route never leaves a tool out because of which route it is; it leaves a
+ * tool out because the request it builds lacks one of these facts.
+ */
+export type ConversationToolExclusionReason =
+  /** The selected model cannot call this tool. */
+  | 'model-cannot-call-tool'
+  /** The consent that covers this feature and recipient is absent. */
+  | 'consent-absent'
+  /** The request has nothing for this tool to act on. */
+  | 'request-lacks-target';
+
+/**
+ * Facts about one request that a tool can require, each with the reason a
+ * missing fact gives. They describe the request, its model and its consent,
+ * never a route. Order here is the order Settings copy is reviewed in.
+ */
+export const conversationToolPreconditions = Object.freeze({
+  /** The selected model can call tools. */
+  'tool-calling-model': 'model-cannot-call-tool',
+  /** The selected model runs on this device, so a local save can be bound to
+   * its live ownership without a remote recipient. */
+  'on-device-model': 'model-cannot-call-tool',
+  /** The Conversation tab's search consent covers this tool's recipient. */
+  'search-consent': 'consent-absent',
+  /** The app finalized the user's request before the tools were chosen. A
+   * voice call registers its tools at call start, before any request. */
+  'finalized-user-request': 'request-lacks-target',
+  /** The request text is the user's own words: not a canned shortcut prompt
+   * and not a selected recording standing in for the request. */
+  'user-authored-request': 'request-lacks-target',
+  /** The request asks about a saved recording and can ask which one. */
+  'recording-in-request': 'request-lacks-target',
+  /** The request can show the typed heart-rate confirmation step. */
+  'heart-rate-confirmation': 'request-lacks-target',
+  /** The conversation holds an earlier statement the user wrote. */
+  'prior-user-statement': 'request-lacks-target',
+  /** The conversation holds an answer that can be saved. */
+  'answer-to-save': 'request-lacks-target',
+  /** A saved Daily Report is on screen to bookmark. */
+  'daily-report-to-bookmark': 'request-lacks-target',
+  /** A saved health summary is on screen to bookmark. */
+  'health-summary-to-bookmark': 'request-lacks-target',
+  /** A saved disease possibility report is on screen to bookmark. */
+  'possibility-report-to-bookmark': 'request-lacks-target',
+  /** Saved Visit Questions are on screen to bookmark. */
+  'visit-questions-to-bookmark': 'request-lacks-target',
+} as const satisfies Record<string, ConversationToolExclusionReason>);
+
+export type ConversationToolPrecondition =
+  keyof typeof conversationToolPreconditions;
+
+/** Facts that come from what a request carries, not from its model or
+ * consent. A route lists the ones its request has. */
+export type ConversationRequestContent = Exclude<
+  ConversationToolPrecondition,
+  'tool-calling-model' | 'on-device-model' | 'search-consent'
+>;
+
+export const conversationRequestContents = Object.freeze(
+  (
+    Object.keys(conversationToolPreconditions) as ConversationToolPrecondition[]
+  ).filter(
+    (fact): fact is ConversationRequestContent =>
+      conversationToolPreconditions[fact] === 'request-lacks-target',
+  ),
+);

@@ -10,6 +10,8 @@ import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
+import { offerConversationTools } from './conversationToolOffer';
+import { describeConversationToolRequest } from './conversationToolRequest';
 import {
   conversationTypedReadContribution,
   type ConversationToolPreparationOwner,
@@ -74,18 +76,32 @@ export function createConversationToolBundle(input: {
     input.researchPaging,
     input.artifactPaging,
   );
-  const typed = conversationTypedReadContribution(input);
   const external = input.externalTools ?? [];
+  // The consent-checked search snapshot of this turn: which recipients its
+  // consent covers for this request. A failed first public lookup, or a
+  // literature-only request, leaves the other recipients uncovered.
   const eligibleExternal = input.literatureOnly
     ? external.filter(tool => tool.explicitRoute === 'medical-literature')
     : input.publicSearchSucceeded || !external.some(tool => tool.initialLookup)
       ? external
       : [];
+  // The shared builder decides every declared tool this bundle may offer.
+  const offer = offerConversationTools(
+    describeConversationToolRequest({
+      observer: input.observer,
+      selected: input.selected,
+      literatureOnly: input.literatureOnly,
+      searchConsent: eligibleExternal.map(tool => tool.id),
+    }),
+  );
+  const typed = offer.offers(conversationToolIds.heartRate)
+    ? conversationTypedReadContribution(input)
+    : undefined;
   const receipt = input.observer?.preparedVisitReceipt;
   const summary = input.observer?.overviewSummaryReceipt;
   const possibility = input.observer?.possibilityReceipt;
   const turn = input.preparationOwner;
-  const tools = [
+  const tools = offer.select([
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
         ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
@@ -161,9 +177,7 @@ export function createConversationToolBundle(input: {
             : withPossibility;
         }),
         ...(typed ? [typed.tool] : []),
-        ...(!input.literatureOnly &&
-        input.observer?.inputOrigin === 'composer' &&
-        input.observer.recordingClarification
+        ...(offer.offers(conversationToolIds.recordingTranscript)
           ? [recordingClarificationTool]
           : []),
       ]),
@@ -172,7 +186,7 @@ export function createConversationToolBundle(input: {
       },
     ),
     ...(typed ? eligibleExternal.map(typed.protectExternal) : eligibleExternal),
-  ];
+  ]);
   const toolExecution = { tools, typedHeartRateDispatch: typed?.dispatch };
   return {
     tools,

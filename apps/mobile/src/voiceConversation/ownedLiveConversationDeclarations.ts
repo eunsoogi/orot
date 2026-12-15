@@ -9,7 +9,8 @@ import type {
   LiveCommonRegistration,
   LiveCommonWitness,
 } from './nativeLiveCommonConversation';
-import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
+import { offerConversationTools } from '../conversationTools/conversationToolOffer';
+import { voiceCallToolRequest } from './liveConversationToolPolicy';
 import { liveCommonCatalog } from './liveConversationReadCatalog';
 
 type Definition = Pick<
@@ -76,14 +77,10 @@ export function canonicalLiveCommonRegistration(
   searchTools: readonly string[] = [],
 ): LiveCommonRegistration {
   const { manifest } = liveCommonCatalog(witness.policy);
-  const tools =
-    witness.policy === 'common-tools-v5'
-      ? manifest.tools.filter(
-          tool =>
-            !searchGatedLiveConversationTools.some(id => id === tool.name) ||
-            searchTools.includes(tool.name),
-        )
-      : manifest.tools;
+  // The consent version limits which tools the manifest carries at all; the
+  // shared builder decides which of those this call is offered.
+  const offer = offerConversationTools(voiceCallToolRequest(searchTools));
+  const tools = manifest.tools.filter(tool => offer.offers(tool.name));
   return Object.freeze({
     ...witness,
     providerId: 'openai-live-responses',

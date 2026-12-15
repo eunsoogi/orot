@@ -60,10 +60,10 @@ test('shows grouped, read-only tools with both route states', async () => {
   );
   const gap = screen.getByTestId('settings-ai-tools-live-gap');
   expect(gap).toHaveTextContent(
-    '음성 통화에서는 도구 10개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+    '음성 통화에서는 도구 11개를 쓰지 않아요. 도구마다 필요한 조건은 아래 목록에 있어요.',
   );
-  // Text-only tools carry no promise of coming to Live.
-  expect(gap).not.toHaveTextContent(/아직/);
+  // A gap names what the request lacks; it carries no promise of change.
+  expect(gap).not.toHaveTextContent(/아직|준비 중|글 대화에서만/);
   expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
     /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
   );
@@ -88,25 +88,29 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화: 지원\. 음성 통화: 준비 중\.$/);
+  ).toMatch(/글 대화: 지원\. 음성 통화: 확정된 요청 필요\.$/);
   expect(
-    screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화: 글 대화에서만\.$/);
-  // Every Live gap has its own row state: eight saves and two composer reads.
+    screen.getByTestId('settings-ai-tool-visitQuestions').props
+      .accessibilityLabel,
+  ).toBe(
+    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화: 지원. 음성 통화: 확정된 요청 필요.',
+  );
+  // Every Live gap names its declared precondition: nine saves need a
+  // finalized request, and two reads need a recording or heart-rate step.
   const rowLabels = screen
     .getAllByTestId(/^settings-ai-tool-/)
     .map(row => row.props.accessibilityLabel as string);
   expect(
-    rowLabels.filter(label => /음성 통화: 글 대화에서만\.$/.test(label)),
+    rowLabels.filter(label => /음성 통화: 확정된 요청 필요\.$/.test(label)),
   ).toHaveLength(9);
   expect(
-    rowLabels.filter(label => /음성 통화: 준비 중\.$/.test(label)),
-  ).toHaveLength(1);
-  for (const key of ['recordingTranscript', 'heartRate'])
-    expect(
-      screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
-    ).toMatch(/음성 통화: 글 대화에서만\.$/);
-  expect(rowLabels.join(' ')).not.toMatch(/아직/);
+    screen.getByTestId('settings-ai-tool-recordingTranscript').props
+      .accessibilityLabel,
+  ).toMatch(/음성 통화: 녹음을 묻는 요청 필요\.$/);
+  expect(
+    screen.getByTestId('settings-ai-tool-heartRate').props.accessibilityLabel,
+  ).toMatch(/음성 통화: 심박수 확인 단계 필요\.$/);
+  expect(rowLabels.join(' ')).not.toMatch(/아직|준비 중|글 대화에서만/);
 });
 
 test('renders no internal tool identifiers', async () => {

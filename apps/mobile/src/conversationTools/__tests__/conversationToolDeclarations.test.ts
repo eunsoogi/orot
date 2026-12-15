@@ -86,13 +86,13 @@ test('adding a declaration adds its row and Live policy entry', () => {
     syntheticRead: {
       id: 'synthetic-read',
       kind: 'read',
-      live: 'registered',
+      requires: [],
       group: 'memory',
     },
     syntheticWrite: {
       id: 'synthetic-write',
       kind: 'action',
-      live: 'write-action-pending',
+      requires: ['finalized-user-request'],
       group: 'save',
     },
   });
@@ -108,11 +108,10 @@ test('adding a declaration adds its row and Live policy entry', () => {
     group: 'save',
     kind: 'action',
     text: 'available',
-    live: 'pending',
+    live: 'finalized-user-request',
   });
   expect(added.registered).toEqual([...base.registered, 'synthetic-read']);
   expect(added.catalog.liveUnavailable).toBe(base.catalog.liveUnavailable + 1);
-  expect(added.catalog.livePending).toBe(base.catalog.livePending + 1);
   // Copy is still required: a declaration without it is reported.
   expect(
     copyDrift({
@@ -120,7 +119,7 @@ test('adding a declaration adds its row and Live policy entry', () => {
       syntheticRead: {
         id: 'synthetic-read',
         kind: 'read',
-        live: 'registered',
+        requires: [],
         group: 'memory',
       },
     }).missing,
@@ -146,34 +145,36 @@ test('removing a declaration removes its row, policy entry and copy check', () =
   });
 });
 
-test('changing kind or Live state changes the row, counts and Live lists', () => {
+test('changing kind or preconditions changes the row, counts and Live lists', () => {
   const base = project(conversationToolDeclarations);
   const { heartRate, answer } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
-    heartRate: { ...heartRate, live: 'registered' },
-    answer: { ...answer, kind: 'read', live: 'write-action-pending' },
+    heartRate: { ...heartRate, requires: [] },
+    answer: { ...answer, kind: 'read', requires: ['answer-to-save'] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
   expect(row(heartRate.id)?.live).toBe('available');
-  expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'pending' });
+  expect(row(answer.id)).toMatchObject({
+    kind: 'read',
+    live: 'answer-to-save',
+  });
   expect(changed.registered).toContain(heartRate.id);
   expect(base.registered).not.toContain(heartRate.id);
   expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({
     kind: 'read',
-    live: 'write-action-pending',
+    live: 'answer-to-save',
   });
   expect(changed.catalog.liveUnavailable).toBe(
     base.catalog.liveUnavailable - 1,
   );
-  expect(changed.catalog.livePending).toBe(base.catalog.livePending + 1);
 });
 
 test('a declaration without a Settings group does not compile', () => {
   const incomplete = {
     // @ts-expect-error A declaration must name its Settings group.
-    synthetic: { id: 'synthetic', kind: 'read', live: 'registered' },
+    synthetic: { id: 'synthetic', kind: 'read', requires: [] },
   } satisfies ConversationToolDeclarations;
   expect(incomplete).toBeDefined();
 });

@@ -12,6 +12,8 @@ import { createConversationToolBundle } from '../conversationTools/conversationT
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../aiFeatures/integration/researchInputTracker';
+import { offerConversationTools } from '../conversationTools/conversationToolOffer';
+import { voiceCallToolRequest } from './liveConversationToolPolicy';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 
@@ -49,7 +51,12 @@ export function bindOwnedLiveConversationInvocation(input: {
     // The Live search snapshot is supplied separately from text preflight.
     publicSearchSucceeded: false,
   });
-  const candidates = [...tools, ...(input.search?.tools ?? [])];
+  // The shared builder decides what this voice call is offered; the search
+  // snapshot supplies the recipients whose consent was on at call start.
+  const offer = offerConversationTools(
+    voiceCallToolRequest(input.search?.tools.map(tool => tool.id) ?? []),
+  );
+  const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);
   if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)
     return;
 
@@ -65,6 +72,9 @@ export function bindOwnedLiveConversationInvocation(input: {
     };
     const current = () =>
       input.current() === true && input.permits(definition) === true;
+    // An execution-class fence, not an offer decision: a voice call runs
+    // only single-call local reads besides its consented searches. Every
+    // tool the builder offers a voice call passes it (parity test).
     if (
       !current() ||
       (!external.has(tool) &&

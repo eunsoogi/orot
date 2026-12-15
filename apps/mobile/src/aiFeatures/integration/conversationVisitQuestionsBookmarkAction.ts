@@ -3,6 +3,7 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { t } from '../../i18n';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -13,7 +14,7 @@ import type {
 } from '../../storage/visitQuestionsLinkBookmark';
 
 const target = 'preceding_visit_questions';
-const toolId = 'remember-visit-questions';
+const toolId = conversationToolIds.visitQuestions;
 const version = '2';
 
 const exactTarget = (value: unknown) =>

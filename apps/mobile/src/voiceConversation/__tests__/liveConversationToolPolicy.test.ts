@@ -25,7 +25,9 @@ import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
   searchGatedLiveConversationTools,
+  voiceCallToolRequest,
 } from '../liveConversationToolPolicy';
+import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 
 const declared = Object.values(conversationToolDeclarations);
 const policyIds = (kind: 'read' | 'action') =>
@@ -93,16 +95,25 @@ test('derives the Live policy from the declarations in declaration order', () =>
   expect(Object.keys(liveConversationToolPolicy)).toEqual(
     declared.map(tool => tool.id),
   );
+  // A voice call registers before any request exists: each tool's state is
+  // the shared builder's answer for that request, without and with consent.
+  const call = offerConversationTools(voiceCallToolRequest());
+  const searchIds = declared
+    .filter(tool => tool.requires.includes('search-consent'))
+    .map(tool => tool.id);
+  const consented = offerConversationTools(voiceCallToolRequest(searchIds));
   for (const tool of declared)
     expect(liveConversationToolPolicy[tool.id]).toEqual({
       kind: tool.kind,
-      live: tool.live,
+      live: call.offers(tool.id)
+        ? 'registered'
+        : consented.offers(tool.id)
+          ? 'registered-with-search-consent'
+          : consented.excluded.find(item => item.id === tool.id)?.precondition,
     });
-  const ids = (live: string) =>
-    declared.filter(tool => tool.live === live).map(tool => tool.id);
-  expect(registeredLiveConversationTools).toEqual(ids('registered'));
+  expect(registeredLiveConversationTools).toEqual(call.offered);
   expect(searchGatedLiveConversationTools).toEqual(
-    ids('registered-with-search-consent'),
+    consented.offered.filter(id => !call.offers(id)),
   );
 });
 
@@ -157,12 +168,15 @@ test.each([
     expect(names).toEqual([...registeredLiveConversationTools, ...granted]);
     // Every declared exclusion stays off Live, including each write action.
     for (const tool of declared)
-      if (tool.kind === 'action' || !tool.live.startsWith('registered'))
+      if (
+        tool.kind === 'action' ||
+        !liveConversationToolPolicy[tool.id].live.startsWith('registered')
+      )
         expect(names).not.toContain(tool.id);
   },
 );
 
-test('remote Live mutation builder offers only the declared pending writes', () => {
+test('remote Live mutation builder offers only the save the utterance qualifies for', () => {
   const { selected, consent } = publicEvidenceFixture();
   const base = fixture(false);
   const liveSelected = {
@@ -225,14 +239,6 @@ test('remote Live mutation builder offers only the declared pending writes', () 
     const actions =
       'actions' in mutation.execution ? mutation.execution.actions : [];
     // Composer- and provider-only writes stay off the remote Live builder.
-    expect(actions.map(action => action.id)).toEqual(
-      declared
-        .filter(
-          tool =>
-            tool.kind === 'action' && tool.live === 'write-action-pending',
-        )
-        .map(tool => tool.id),
-    );
     expect(actions.map(action => action.id)).toEqual([
       conversationToolIds.statedMemory,
     ]);

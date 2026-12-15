@@ -13,6 +13,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationAnswerMemoryAction } from './conversationAnswerMemoryAction';
 import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationHistoryAction } from './conversationHistoryAction';
+import { conversationEntryLanes } from './conversationEntryLanes';
 import {
   bindConversationPhotoExecution,
   prepareConversationPhoto,
@@ -21,6 +22,9 @@ import type { executionOptions } from './featureServiceExecution';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { RagConversationObserver } from '../../ragConversation/service';
+import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
+import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
+import { describeConversationToolRequest } from '../../conversationTools/conversationToolRequest';
 type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
@@ -51,38 +55,31 @@ export function conversationMutationExecution(input: {
   const localModel =
     selected.provider.id === APPLE_PROVIDER_ID && !selected.remoteProcessing;
   const runId = baseExecution.execution.operationRunId;
+  // The shared builder decides the saves offered; each still proves its owner.
+  const offer = offerConversationTools(describeConversationToolRequest(input));
   // The new cue binds only its exact current sentence, even if context retains old tools.
   const isolated =
     observer?.inputOrigin === 'composer' &&
     Boolean(currentStatementReminder(question));
   const reportBookmark =
-    !isolated && localModel
+    !isolated &&
+    [ids.dailyReport, ids.healthSummary, ids.possibilities].some(offer.offers)
       ? conversationHealthSummaryBookmarkAction(observer, runId)
       : undefined;
   const visitBookmark =
-    !isolated && localModel
+    !isolated && offer.offers(ids.visitQuestions)
       ? conversationVisitQuestionsBookmarkAction(
           observer,
           runId,
           input.visitQuestionsLinkAdmission,
         )
       : undefined;
-  const entry =
-    typeof input.remoteMemory === 'object' ? input.remoteMemory : undefined;
-  const unboundEntry =
-    entry &&
-    !entry.appointmentId &&
-    !entry.dailyReport &&
-    !entry.directDailyReportRequest &&
-    !entry.typedPossibilityReport;
-  const untargetedComposerEntry =
-    unboundEntry && entry.intent === 'conversation';
-  const authoredPossibilityFollowup =
-    unboundEntry &&
-    entry.intent === 'possibilities' &&
-    !entry.reportRequest &&
-    observer?.inputOrigin === 'composer';
-  const plainAuthoredEntry = untargetedComposerEntry && !entry.reportRequest;
+  const {
+    entry,
+    untargetedComposerEntry,
+    authoredPossibilityFollowup,
+    plainAuthoredEntry,
+  } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
   const ordinaryModelOwner = observer?.templateProposalOwner;
   const localOwnerReady =
     ordinaryModelOwner?.providerId === selected.provider.id &&
@@ -91,15 +88,13 @@ export function conversationMutationExecution(input: {
   const ordinaryMemorySidecar =
     !isolated &&
     !photo &&
-    !observer?.selectedRecordingTranscript &&
     !observer?.protectedLocalInput &&
     !observer?.expectedVoiceSelection &&
     runId &&
-    observer?.inputOrigin === 'composer' &&
+    offer.offers(ids.ordinaryMemory) &&
     (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
-    selected.provider.capabilities.toolCalling &&
     localOwnerReady
-      ? observer.bindOrdinaryMemorySidecar?.(runId, ordinaryModelOwner)
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, ordinaryModelOwner)
       : undefined;
   const allowRemoteAnswer =
     !isolated &&
@@ -132,7 +127,9 @@ export function conversationMutationExecution(input: {
         ? { owner: ordinaryModelOwner, runId }
         : undefined;
   const authoredMemory =
-    (localModel || authoredTerminal) && (!standingLane || authoredTerminal)
+    offer.offers(ids.currentStatement) &&
+    (localModel || authoredTerminal) &&
+    (!standingLane || authoredTerminal)
       ? conversationAuthoredMemoryAction({
           data,
           observer,
@@ -147,7 +144,9 @@ export function conversationMutationExecution(input: {
         })
       : undefined;
   const answerMemory =
-    !isolated && (localModel || (allowRemoteAnswer && remoteOwner))
+    !isolated &&
+    offer.offers(ids.answer) &&
+    (localModel || (allowRemoteAnswer && remoteOwner))
       ? conversationAnswerMemoryAction({
           data,
           observer,
@@ -160,7 +159,7 @@ export function conversationMutationExecution(input: {
   const priorAuthored =
     // A consumed Daily Report does not change ownership of an existing prior statement.
     !isolated &&
-    localModel &&
+    offer.offers(ids.priorStatement) &&
     observer &&
     runId &&
     (!entry || untargetedComposerEntry || authoredPossibilityFollowup)
@@ -174,25 +173,25 @@ export function conversationMutationExecution(input: {
       : undefined;
   const confirmTerminalLocalAction = composeConversationTerminalConfirm(
     {
-      'remember-current-user-statement': authoredMemory?.confirmTerminal,
+      [ids.currentStatement]: authoredMemory?.confirmTerminal,
       ...(priorAuthored
         ? { [priorAuthored.action.id]: priorAuthored.confirmTerminal }
         : {}),
       ...(reportBookmark
         ? {
-            'remember-daily-report': reportBookmark.confirmTerminal,
-            'remember-health-summary': reportBookmark.confirmTerminal,
-            'remember-possibilities-report': reportBookmark.confirmTerminal,
+            [ids.dailyReport]: reportBookmark.confirmTerminal,
+            [ids.healthSummary]: reportBookmark.confirmTerminal,
+            [ids.possibilities]: reportBookmark.confirmTerminal,
           }
         : {}),
-      'remember-visit-questions': visitBookmark?.confirmTerminal,
+      [ids.visitQuestions]: visitBookmark?.confirmTerminal,
     },
     answerMemory?.confirmTerminal,
   );
   const execution = {
     ...baseExecution,
     ...(confirmTerminalLocalAction ? { confirmTerminalLocalAction } : {}),
-    actions: [
+    actions: offer.select([
       ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
       ...(!isolated && !observer?.protectedLocalInput && !priorAuthored
         ? conversationHistoryAction({
@@ -208,7 +207,7 @@ export function conversationMutationExecution(input: {
       ...(answerMemory ? answerMemory.actions : []),
       ...(reportBookmark ? reportBookmark.actions : []),
       ...(visitBookmark ? visitBookmark.actions : []),
-    ],
+    ]),
   };
   // Photo turns cannot silently use OCR as a user-authored history statement.
   return {
