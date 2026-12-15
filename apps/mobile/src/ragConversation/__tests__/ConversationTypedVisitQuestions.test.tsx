@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   fireEvent,
   render,
@@ -23,10 +24,6 @@ import {
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 const focused = '다음 진료에서 물어볼 질문을 만들어 줘. 검사 결과 위주로.';
 const splitRequest =

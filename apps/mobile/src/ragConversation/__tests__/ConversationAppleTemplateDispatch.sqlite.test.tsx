@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { act, render, screen } from '@testing-library/react-native';
 import { ConversationScreen } from '../ConversationScreen';
 import {
@@ -22,9 +23,6 @@ import { createConversationHealthSummary } from '../../aiFeatures/integration/co
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { syntheticTemplateTransport } from '../../aiFeatures/integration/testSupport/conversationTemplateTransportFixture';
 
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 jest.mock('../../aiFeatures/integration/conversationDailyReport');
 jest.mock('../../aiFeatures/integration/conversationHealthSummary');
 

@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -22,10 +23,6 @@ import {
   submitPossibilityFixture,
 } from '../testSupport/semanticPossibilityBookmarkFixture';
 import { answer } from '../testSupport/structuredPossibilityReportFixture';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 test('typed model-selected Possibilities renders and commits its validated report once', async () => {
   const f = await setup();

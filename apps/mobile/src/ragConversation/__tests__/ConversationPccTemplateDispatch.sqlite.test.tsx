@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
@@ -26,10 +27,6 @@ import {
 } from '../../providers/apple/nativeBridge';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 test.each(['owned', 'ordinary', 'denied'] as const)(
   'stock selected PCC composer retains owned template inference only with current consent: %s',

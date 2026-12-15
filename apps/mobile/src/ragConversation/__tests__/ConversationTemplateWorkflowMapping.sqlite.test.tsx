@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
@@ -42,10 +43,6 @@ jest.mock('../../aiFeatures/integration/conversationDailyReport', () => ({
 }));
 jest.mock('../../aiFeatures/integration/conversationHealthSummary', () => ({
   createConversationHealthSummary: () => mockSummary,
-}));
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
 }));
 
 test.each([

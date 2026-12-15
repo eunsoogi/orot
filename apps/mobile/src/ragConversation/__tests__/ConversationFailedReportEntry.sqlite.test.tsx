@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -24,10 +25,6 @@ import {
   stockConversationTemplateTransport,
 } from '../../aiFeatures/integration/testSupport/stockConversationTemplateTransport';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 const firstPrompt = '편집한 합성 보고서를 보내 줘';
 const ordinaryPrompt = '그 기능은 뭔가요?';

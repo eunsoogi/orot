@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 import { ConversationScreen } from '../ConversationScreen';
@@ -8,9 +9,6 @@ import {
 import type { ConversationSessions } from '../conversationSessions';
 import type { ConversationEntryContext } from '../../aiFeatures/integration/conversationIntent';
 
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 jest.mock('../manualVisitRecordService', () => ({
   openManualVisitRecords: jest.fn(async () => ({ load: async () => [] })),
 }));
