@@ -1,3 +1,4 @@
+import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -33,10 +34,6 @@ import {
   recentTestExecution,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader');
 jest.mock('../../encounterReview/localEncounterProtection');
 

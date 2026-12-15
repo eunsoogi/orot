@@ -1,3 +1,4 @@
+import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -18,11 +19,6 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
-
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 beforeEach(() => {
   AppState.currentState = 'active';

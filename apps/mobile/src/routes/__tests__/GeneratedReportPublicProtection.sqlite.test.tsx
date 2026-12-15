@@ -1,3 +1,4 @@
+import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -8,11 +9,6 @@ import {
   installReportAppState,
   reportNativeWitness,
 } from '../testSupport/generatedReportPublicSourceFixture';
-
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 beforeEach(() => {
   AppState.currentState = 'active';

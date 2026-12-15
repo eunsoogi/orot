@@ -1,3 +1,4 @@
+import '../testSupport/mockChartKit';
 import '../../../test-support/mocks/safeArea';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
@@ -28,11 +29,6 @@ import { expectOverviewMetricChoices } from '../testSupport/expectOverviewMetric
 import { expectMetricEditorInsets } from '../testSupport/expectMetricEditorInsets';
 import { verifyMeasuredMetricDrop } from '../testSupport/overviewMetricDragTestSupport';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').emptyMemoryDatabaseMock(),
 );
