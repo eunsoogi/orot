@@ -7,6 +7,7 @@ import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRo
 import { createAiFeatureServices } from '../featureServices';
 import { apple, localData, selectionStore } from '../featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
+import * as dailySnapshot from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { dailyConversationReportHeadings } from '../../../ragConversation/dailyConversationReportTemplate';
@@ -34,7 +35,7 @@ function held() {
   return { done, release };
 }
 
-test('real Daily shortcut separates lookup, dispatch, verified receipt and visible Read before durable reopen', async () => {
+test('real Daily shortcut keeps verified receipt and durable reopen after a transient freshness read failure', async () => {
   const lookup = held();
   const completion = held();
   const milestones: { stage: string; elapsed: number }[] = [];
@@ -117,6 +118,7 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
       consent,
     };
   });
+  const proof = jest.spyOn(dailySnapshot, 'readDailyReportSnapshot');
   try {
     await feature.mount();
 
@@ -154,10 +156,13 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
     const heading = '오늘의 핵심';
     expect(screen.queryByText(heading)).toBeNull();
     expect(stages()).not.toContain('final-output');
+    proof.mockClear();
+    proof.mockRejectedValueOnce(new Error('Local freshness read unavailable.'));
     await act(async () => completion.release());
 
     expect(await screen.findByText(heading)).toBeVisible();
     expect(screen.queryByText('오늘 기록의 흐름')).toBeNull();
+    expect(proof).toHaveBeenCalledTimes(1);
 
     await waitFor(async () =>
       expect(await feature.storage().listCompletionIdentities()).toHaveLength(
@@ -199,6 +204,7 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
       ),
     ).toBe(true);
   } finally {
+    proof.mockRestore();
     lookup.release();
     completion.release();
     await feature.close();

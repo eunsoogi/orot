@@ -1,3 +1,4 @@
+import { isConversationMaterialKind } from './conversationMaterialKind';
 import {
   rememberReportDatabase,
   verifyListedReport,
@@ -82,7 +83,9 @@ export function createGeneratedReportReader(
       if (!owns) return rows;
       if (
         rows.some(
-          row => row.origin === 'conversation' && row.kind === 'possibilities',
+          row =>
+            row.origin === 'conversation' &&
+            isConversationMaterialKind(row.kind),
         )
       ) {
         await database.transaction(async tx => {

@@ -56,8 +56,10 @@ test('settingsConsentGrant parses and authorizes conversation_selected_file sepa
     permissions: settingsPermissionsForFeature(
       'conversation',
       'anthropic-api',
-      true,
-      false,
+      {
+        directPhoto: true,
+        selectedFile: false,
+      },
     ),
   };
   const withFileGrant: SettingsConsentGrant = {
@@ -67,8 +69,10 @@ test('settingsConsentGrant parses and authorizes conversation_selected_file sepa
     permissions: settingsPermissionsForFeature(
       'conversation',
       'anthropic-api',
-      true,
-      true,
+      {
+        directPhoto: true,
+        selectedFile: true,
+      },
     ),
   };
 
@@ -115,8 +119,10 @@ test('alreadyApprovedModelSettings detects selected-file grant and revocation ch
     permissions: settingsPermissionsForFeature(
       'conversation',
       'anthropic-api',
-      true,
-      true,
+      {
+        directPhoto: true,
+        selectedFile: true,
+      },
     ),
   };
   const services = {

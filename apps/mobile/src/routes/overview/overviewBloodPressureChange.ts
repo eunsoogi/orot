@@ -6,20 +6,26 @@ import {
 } from './overviewBloodPressureComparison';
 import { overviewBloodPressureReadingLabel } from './OverviewBloodPressureReading';
 
-/** The bold part of the one-line summary. Systolic is always first; only
+/** The movement in the one-line summary. Systolic is always first; only
  * "higher", "lower" and "about the same" with mmHg, never an evaluation. */
 export function overviewBloodPressureMovement(
   comparison: OverviewBloodPressureComparison,
-  formatAmount: (amount: number) => string = String,
+  formatAmount: (amount: string) => string = String,
 ): string {
   const { systolic, diastolic } = bloodPressureChange(comparison);
-  const amounts = {
-    systolic: formatAmount(Math.abs(systolic)),
-    diastolic: formatAmount(Math.abs(diastolic)),
-  };
   const s = Math.sign(systolic);
   const d = Math.sign(diastolic);
   if (!s && !d) return t('overview.recentChangesSame');
+  // Same-direction changes share a trailing unit. Otherwise each stated
+  // amount carries its own unit inside the formatter's evidence span.
+  const withUnit = (value: number) =>
+    t('healthPatterns.unit.pressure', { value: Math.abs(value) });
+  const amounts = {
+    systolic: formatAmount(
+      s === d ? String(Math.abs(systolic)) : withUnit(systolic),
+    ),
+    diastolic: formatAmount(withUnit(diastolic)),
+  };
   if (s === d)
     return t(
       s > 0

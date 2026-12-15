@@ -124,7 +124,6 @@ export const ko = {
   'settings.informationFor': '{title} 정보',
   'settings.summary': '내 기록과 연결을 관리해요.',
   'settings.provider': 'AI 제공자와 모델',
-  'settings.providerSummary': '선택한 AI 관리',
   'settings.accounts': '연결된 계정',
   'settings.accountsSummary': '계정 연결 상태 확인',
   'settings.permissions': '권한',

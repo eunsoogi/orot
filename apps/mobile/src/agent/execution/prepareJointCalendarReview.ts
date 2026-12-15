@@ -1,3 +1,4 @@
+import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { canDiscloseSelectedFile } from './selectedFileConsentScope';
 import { resolveCalendarModel } from '../../calendarModelSettings/resolveCalendarModel';
@@ -15,6 +16,7 @@ import { productionSettingsConsentReadServices } from './SettingsConsentReadServ
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { settingsConsentRecipient } from './settingsConsentRecipient';
 import {
+  type ReviewedModelInputs,
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
 } from './settingsConsentCatalog';
@@ -31,10 +33,7 @@ export interface JointCalendarReview {
   readonly calendarModel: string;
   readonly isCurrent: () => boolean;
   readonly alreadyApproved: () => Promise<boolean>;
-  readonly commit: (
-    reviewedPhoto?: true,
-    reviewedSelectedFile?: true,
-  ) => Promise<void>;
+  readonly commit: (reviewed?: ReviewedModelInputs) => Promise<void>;
 }
 
 /** Add Calendar only to a review for a known already selected remote calendar owner.
@@ -112,7 +111,7 @@ export async function prepareJointCalendarReview(
         signal,
         isCurrent: initial,
       }),
-    async commit(reviewedPhoto, reviewedSelectedFile) {
+    async commit(reviewed = {}) {
       if (!initial()) throw new Error('Joint permission owner changed');
       // First-time legacy epochs may be created only after the explicit joint review.
       const calendarCredential = await settingsConsentCredential(
@@ -152,9 +151,18 @@ export async function prepareJointCalendarReview(
                     permissions: settingsPermissionsForFeature(
                       'conversation',
                       choice.providerId,
-                      reviewedPhoto === true && canDiscloseDirectPhoto(option),
-                      reviewedSelectedFile === true &&
-                        canDiscloseSelectedFile(option),
+                      {
+                        directPhoto:
+                          reviewed.directPhoto &&
+                          canDiscloseDirectPhoto(option),
+                        mealRecords: reviewed.mealRecords,
+                        analysisPhotos:
+                          reviewed.analysisPhotos &&
+                          canDiscloseAnalysisPhoto(option),
+                        selectedFile:
+                          reviewed.selectedFile &&
+                          canDiscloseSelectedFile(option),
+                      },
                     ),
                   },
                 },

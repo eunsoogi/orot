@@ -1,5 +1,7 @@
 /** Exam-date copy distinguishes a user-confirmed date from the import time. */
 export const medicalDocumentExamDateKo = {
+  'medicalDocument.examDate.newReportDocument':
+    '새 문서를 반영하려면 다시 만들어 주세요',
   'medicalDocument.examDate.label': '검사일',
   'medicalDocument.examDate.unknown': '확인되지 않음',
   'medicalDocument.examDate.hint':

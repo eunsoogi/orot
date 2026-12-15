@@ -1,7 +1,7 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
-import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -17,7 +17,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 
 type Props = Omit<
-  ComponentProps<typeof ConversationSteeringComposer>,
+  React.ComponentProps<typeof ConversationSteeringComposer>,
   'onSend' | 'onCancel' | 'renderTrailingAction'
 > & {
   readonly routeKey?: string;
@@ -70,6 +70,12 @@ export function ConversationRecordingComposer({
     !!materials.selected ||
     materials.busy ||
     fileAttachment.blocksSend;
+  // Direct photos live outside the session snapshot. Follow their presence
+  // here so the menu and the final guard agree before another screen render.
+  const hasDirectPhoto = useSyncExternalStore(
+    store.directPhotoDrafts.subscribe,
+    () => Boolean(store.directPhotoDrafts.read(id)),
+  );
   const canOpen =
     unified &&
     attachment.enabled &&
@@ -78,7 +84,7 @@ export function ConversationRecordingComposer({
     !session.busy &&
     !session.preparingSend &&
     photo?.status === 'empty' &&
-    !store.directPhotoDrafts.read(id);
+    !hasDirectPhoto;
   // A dismissed sheet may invoke its choice only once and only on this mount.
   const live = useRef(false);
   useLayoutEffect(() => {

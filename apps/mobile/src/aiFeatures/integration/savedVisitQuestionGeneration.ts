@@ -7,7 +7,12 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * validates each link on its own. */
 export function readQuestionGeneration(row: VisitQuestion) {
   if (!row.generation)
-    return { caveats: [], complete: false, undatedDocumentIds: [] } as const;
+    return {
+      caveats: [],
+      notices: [],
+      complete: false,
+      undatedDocumentIds: [],
+    } as const;
   const parsed = VisitQuestionGenerationSchema.safeParse(row.generation);
   if (!parsed.success)
     throw new SavedVisitQuestionsReadError('invalid_question');
@@ -19,5 +24,15 @@ export function readQuestionGeneration(row: VisitQuestion) {
         .map(source => source.sourceId),
     ),
   ];
-  return { caveats: parsed.data.caveats, complete: true, undatedDocumentIds };
+  return {
+    caveats: parsed.data.caveats,
+    notices: parsed.data.notices ?? [],
+    complete: true,
+    undatedDocumentIds,
+  };
+}
+
+/** The saved app-written photo and meal lines of a list, once each. */
+export function savedGenerationNotices(rows: readonly VisitQuestion[]) {
+  return [...new Set(rows.flatMap(row => readQuestionGeneration(row).notices))];
 }

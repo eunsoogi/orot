@@ -63,6 +63,8 @@ export interface RagConversationRunOptions {
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
   readonly photoEvidence?: readonly EvidenceItem[];
+  /** Dated observations of earlier Conversation photos for a routed report; never citable. */
+  readonly conversationPhotoContext?: readonly string[];
   readonly previousMessages: readonly RagConversationMessage[];
   /** Locally revalidated prior turns; assistant text is dialogue context, not medical evidence. */
   readonly validatedPriorTurns?: readonly {

@@ -1,4 +1,8 @@
 import {
+  conversationMaterialKind,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
+import {
   canRetainRemovedMaterialQuestion,
   proveRemovedMaterialQuestion,
   saveRemovedMaterialQuestion,
@@ -17,23 +21,30 @@ import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAn
 export const conversationCatalogExclusions =
   'generated_conversation_catalog_exclusions';
 
-// This catalog material is the persistent answer itself. Use the archive's
-// deletion triggers to revoke its dependents and fence replay of the same ID.
-export const conversationCatalogArtifactPredicate = `
-  json_valid(a.result_json) AND json_extract(a.result_json,'$.status')='complete'
-  AND json_extract(a.result_json,'$.entryIntent')='possibilities'
-  AND json_type(a.result_json,'$.healthSummary') IS NULL
-  AND json_type(a.result_json,'$.dailyReport') IS NULL
-  AND json_type(a.result_json,'$.visitQuestions') IS NULL`;
-
 const exactArtifact = `
   FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND g.generation=s.generation
   WHERE a.id=? AND a.created_at=?
-  AND (${conversationCatalogArtifactPredicate})
+  AND (${conversationMaterialKind()})=?
   AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
   AND NOT EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)`;
+
+// Appending a turn does not advance the session version. Bind only a
+// comparison's confirmation to the ordered membership and state of this
+// conversation, including pending requests and older answers. No message
+// body is read into the receipt. Recheck it in both write predicates.
+const conversationTurns = `json_array(
+  (SELECT json_group_array(json_array(id, created_at, session_version, status, message_id))
+   FROM (SELECT r.id, r.created_at, r.session_version, r.status, c.message_id
+         FROM conversation_requests r
+         LEFT JOIN conversation_completions c ON c.request_id=r.id AND c.session_id=r.session_id
+         WHERE r.session_id=s.id ORDER BY r.id)),
+  (SELECT json_group_array(json_array(id, created_at, invalid))
+   FROM (SELECT m.id, m.created_at,
+           EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id=m.id) AS invalid
+         FROM conversation_artifacts m WHERE m.session_id=s.id ORDER BY m.id))
+)`;
 
 interface RemovalAuthority {
   readonly current: () => boolean;
@@ -49,7 +60,7 @@ export async function prepareConversationCatalogRemoval(
 ): Promise<(() => Promise<boolean>) | undefined> {
   if (
     row.origin !== 'conversation' ||
-    row.kind !== 'possibilities' ||
+    !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
     !authority.current() ||
@@ -59,9 +70,11 @@ export async function prepareConversationCatalogRemoval(
     return;
   const id = row.id;
   const createdAt = row.createdAt;
+  const pattern = row.kind === 'health_pattern';
   const setup = await database.execute(
-    `SELECT s.id, s.version, s.generation ${exactArtifact}`,
-    [id, createdAt],
+    `SELECT s.id, s.version, s.generation,
+      ${pattern ? conversationTurns : 'NULL'} AS turns ${exactArtifact}`,
+    [id, createdAt, row.kind],
   );
   if (!authority.current() || setup.rows.length !== 1) return;
   const lease = setup.rows[0];
@@ -77,8 +90,13 @@ export async function prepareConversationCatalogRemoval(
     row.removalVersion !== JSON.stringify([sessionId, version, generation])
   )
     return;
-  const args = [id, createdAt, sessionId, version, generation];
-  const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`;
+  const args = [id, createdAt, row.kind, sessionId, version, generation];
+  if (pattern) {
+    if (typeof lease.turns !== 'string') return;
+    args.push(lease.turns);
+  }
+  const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?
+    ${pattern ? `AND ${conversationTurns}=?` : ''}`;
   const plain = await canRetainRemovedMaterialQuestion(
     database,
     selection,

@@ -1,3 +1,4 @@
+import { analysisPhotoUse } from './analysisPhotoScope';
 import {
   canDiscloseDirectPhoto,
   directPhotoPermission,
@@ -18,6 +19,8 @@ import {
 } from './settingsConsentCatalog';
 import {
   parseSettingsConsentGrant,
+  sameSettingsIdentity,
+  settingsPermissionKey,
   type SettingsConsentIdentity,
   type SettingsConsentPermission,
 } from './settingsConsentGrant';
@@ -26,28 +29,12 @@ import type { SettingsConsentReadServices } from './SettingsConsentReadServices'
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 
 type Slot = 'calendar' | 'conversation';
-const equalIdentity = (
-  a: SettingsConsentIdentity,
-  b: SettingsConsentIdentity,
-) =>
-  a.providerId === b.providerId &&
-  a.modelId === b.modelId &&
-  a.recipient === b.recipient &&
-  a.authorityGeneration === b.authorityGeneration &&
-  a.credentialEpoch === b.credentialEpoch;
-const permissionID = (permission: SettingsConsentPermission) =>
-  JSON.stringify([
-    permission.purpose,
-    permission.policyVersion,
-    [...permission.dataCategories].sort(),
-    [...permission.sourceKinds].sort(),
-  ]);
 const exactSet = (
   actual: readonly SettingsConsentPermission[],
   expected: readonly SettingsConsentPermission[],
 ) =>
-  JSON.stringify(actual.map(permissionID).sort()) ===
-  JSON.stringify(expected.map(permissionID).sort());
+  JSON.stringify(actual.map(settingsPermissionKey).sort()) ===
+  JSON.stringify(expected.map(settingsPermissionKey).sort());
 
 /** Positive identity and exact whole-scope match only; no fallback grant or fabricated runtime request. */
 export async function alreadyApprovedModelSettings(input: {
@@ -56,6 +43,7 @@ export async function alreadyApprovedModelSettings(input: {
   option: ProviderSelectionOption;
   search?: SettingsSearchChoices;
   photoDisclosed?: boolean;
+  mealRecords?: boolean;
   selectedFileDisclosed?: boolean;
   signal: AbortSignal;
   isCurrent: () => boolean;
@@ -113,12 +101,11 @@ export async function alreadyApprovedModelSettings(input: {
             selected.providerId,
             selected.modelId,
             recipient,
-            settingsPermissionsForFeature(
-              slot,
-              selected.providerId,
-              requiresPhoto,
-              requiresSelectedFile,
-            ),
+            settingsPermissionsForFeature(slot, selected.providerId, {
+              directPhoto: requiresPhoto,
+              mealRecords: input.mealRecords === true,
+              selectedFile: requiresSelectedFile,
+            }),
           ] as const,
         ]
       : []),
@@ -184,30 +171,35 @@ export async function alreadyApprovedModelSettings(input: {
         await services.readGrant(slot, domain),
       );
       if (!current() || !owner.isCurrent()) return false;
-      const matching = row && equalIdentity(row.identity, owner.identity);
+      const matching =
+        row && sameSettingsIdentity(row.identity, owner.identity);
       if (!included) {
         if (matching) return false;
       } else {
+        // An older owner may lack some or all analysis uses. Reopening the
+        // same selection neither renews nor widens that grant. Dispatch checks
+        // the original durable rows individually, including the image purpose.
+        const comparable =
+          row?.permissions.filter(
+            p => domain !== 'model' || !analysisPhotoUse(p.purpose),
+          ) ?? [];
         if (
           !matching ||
           row.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
           !row.permissions.every(permission =>
             isCatalogDomainPermission(slot, domain, permission, providerId),
           ) ||
-          (!exactSet(row.permissions, expected) &&
+          (!exactSet(comparable, expected) &&
             // Same-owner quick reopen may reuse an existing photo or file grant
             // when the caller did not explicitly revoke that scope.
             !(
               domain === 'model' &&
               ((photoCapable &&
                 !requiresPhoto &&
-                exactSet(row.permissions, [
-                  ...expected,
-                  directPhotoPermission,
-                ])) ||
+                exactSet(comparable, [...expected, directPhotoPermission])) ||
                 (selectedFileCapable &&
                   selectedFileDisclosed === undefined &&
-                  exactSet(row.permissions, [
+                  exactSet(comparable, [
                     ...expected,
                     selectedFilePermission,
                   ])) ||
@@ -215,7 +207,7 @@ export async function alreadyApprovedModelSettings(input: {
                   !requiresPhoto &&
                   selectedFileCapable &&
                   selectedFileDisclosed === undefined &&
-                  exactSet(row.permissions, [
+                  exactSet(comparable, [
                     ...expected,
                     directPhotoPermission,
                     selectedFilePermission,

@@ -116,6 +116,7 @@ export default function ProviderSelectionScreen({
       currentPendingOption,
       confirmationOption,
       searchChoices: search.choices,
+      mealRecords: search.mealChoice.value,
       saving,
       setSaving,
       setSaveError,
@@ -180,7 +181,7 @@ export default function ProviderSelectionScreen({
                   unifiedReview &&
                   option.provider.id === savedSelection?.providerId &&
                   option.modelId === savedSelection.modelId;
-                search.choose(option, sameTarget);
+                search.choose(option, sameTarget, unifiedReview);
                 selectedFile.choose(option, sameTarget);
                 setPendingOption(option);
                 setSaveError(false);
@@ -203,6 +204,7 @@ export default function ProviderSelectionScreen({
               showSummary={presentation !== 'settings-provider'}
               inlineConsent={!unifiedReview}
               searchChoices={unifiedReview ? undefined : search.choices}
+              mealChoice={unifiedReview ? search.mealChoice : undefined}
               searchReviewStatus={search.status}
               onSearchChoices={search.change}
               selectedFile={unifiedReview ? selectedFile : undefined}

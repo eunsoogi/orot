@@ -72,3 +72,16 @@ export function latestSavedVisitQuestionInstant(
   }
   return latest;
 }
+
+/** Memory and structured-record rows can retain source IDs without persisting
+ * a quote span. Periods, Conversation photos, meals and AI parents are typed
+ * sources of their own. */
+export function lacksSourceSpan(row: VisitQuestion) {
+  return (
+    row.kind !== 'clarification' &&
+    row.evidenceSpanIds.length === 0 &&
+    !row.healthContextSources?.length &&
+    !row.conversationSources?.length &&
+    !row.generatedArtifactSources?.length
+  );
+}

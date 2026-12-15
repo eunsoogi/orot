@@ -12,6 +12,7 @@ const end = '    // END GENERATED CHAT HEALTH DESCRIPTOR';
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
 const catalog = 'apps/mobile/src/conversationTools/appDataReads.ts';
 const declarations = 'apps/mobile/src/conversationTools/conversationToolDeclarations.ts';
+const numeric = 'apps/mobile/src/healthEvidence/healthContext/numericRequest.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
@@ -91,6 +92,7 @@ export const liveNativeCatalog = Object.freeze([
         './appDataReads': load(rootPath, catalog, {
           './conversationToolDeclarations': load(rootPath, declarations),
         }),
+        '../healthEvidence/healthContext/numericRequest': load(rootPath, numeric),
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),
   }),

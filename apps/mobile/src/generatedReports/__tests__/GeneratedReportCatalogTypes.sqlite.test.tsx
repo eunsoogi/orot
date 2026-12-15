@@ -1,3 +1,4 @@
+import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -36,6 +37,11 @@ test('the generated list confirms and deletes the exact persistent item for ever
   const time = '2035-01-01T00:00:00Z';
   let unmount: (() => Promise<void>) | undefined;
   try {
+    await f.save('pattern', {
+      healthPattern: savedHealthPattern,
+      sources: [f.personal],
+      citations: [f.personal.reference],
+    });
     await f.save('conversation-answer', { entryIntent: 'possibilities' });
     await createSymptomSummaryStorage(f.db).prepareRetentionGuards();
     for (const [id, presentation] of [
@@ -94,6 +100,7 @@ test('the generated list confirms and deletes the exact persistent item for ever
       'visit:visit',
       'summary:standalone-possibility',
       'conversation:conversation-answer',
+      'conversation:pattern',
     ]) {
       const swipe = await ui.findByTestId(`generated-report-swipe-${key}`);
       const saved = await listGeneratedReports(f.db);

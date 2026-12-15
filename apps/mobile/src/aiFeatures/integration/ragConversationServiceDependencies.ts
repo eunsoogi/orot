@@ -20,6 +20,8 @@ export interface RagConversationServiceDependencies {
   readonly selectedAi: () => Promise<
     Extract<SelectedAiResolution, { status: 'ready' }>
   >;
+  /** Resolve the saved pair's full catalog entry only for earlier photo input. */
+  readonly selectedAiForImages?: RagConversationServiceDependencies['selectedAi'];
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly ragRunner: typeof runRagConversationTurn;
   readonly createOperationRunId?: () => string;

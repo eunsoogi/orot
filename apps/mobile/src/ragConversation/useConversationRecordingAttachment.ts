@@ -1,6 +1,6 @@
+import { ownsAttachment } from './conversationAttachmentRoute';
 import { confirmSelectedSource } from './confirmSelectedSource';
 import { pinRecordingChoice } from './savedAttachmentLabel';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
@@ -8,6 +8,7 @@ import {
   currentRecordingProtection,
   emptyRecordingPage,
   requestRecordingPickerPage,
+  pauseRecordingPicker,
   type RecordingPickerRequest,
 } from './conversationRecordingPickerPage';
 import {
@@ -52,29 +53,32 @@ export function useConversationRecordingAttachment(input: Scope) {
   const pin = useRef<Awaited<ReturnType<typeof pinRecordingChoice>>>(undefined);
   const pickRevision = useRef(0);
 
-  const current = useCallback(() => {
-    const state = store.getSnapshot();
-    const session = state.sessions.find(item => item.id === id);
-    const entry = conversationEntryForSession(store, id);
-    return Boolean(
-      mounted.current &&
-      !store.directPhotoDrafts.paused() &&
-      latest.current.scope === scope &&
-      latest.current.input.ordinary &&
-      modelRevision !== undefined &&
-      (latest.current.input.isEntryCurrent?.() ?? true) &&
-      state.activeId === id &&
-      session &&
-      !conversationComposerDisabled(session, store.continuous) &&
-      !session.modelSelectionFailed &&
-      !session.restoreFailed &&
-      !session.leaseRefreshRequired &&
-      !session.dailyReport &&
-      !session.entryIntent &&
-      (!entry || entry.intent === 'conversation') &&
-      store.photoDrafts.get(id).status === 'empty',
-    );
-  }, [store, id, modelRevision, scope]);
+  const current = useCallback(
+    (purpose?: 'display') => {
+      const state = store.getSnapshot();
+      const session = state.sessions.find(item => item.id === id);
+      const entry = conversationEntryForSession(store, id);
+      const { isEntryCurrent, ordinary: available } = latest.current.input;
+      return Boolean(
+        mounted.current &&
+        latest.current.scope === scope &&
+        available &&
+        modelRevision !== undefined &&
+        ownsAttachment(store.directPhotoDrafts, isEntryCurrent, purpose) &&
+        state.activeId === id &&
+        session &&
+        !conversationComposerDisabled(session, store.continuous) &&
+        !session.modelSelectionFailed &&
+        !session.restoreFailed &&
+        !session.leaseRefreshRequired &&
+        !session.dailyReport &&
+        !session.entryIntent &&
+        (!entry || entry.intent === 'conversation') &&
+        store.photoDrafts.get(id).status === 'empty',
+      );
+    },
+    [store, id, modelRevision, scope],
+  );
 
   const close = useCallback(() => {
     picker.current?.controller.abort();
@@ -93,35 +97,30 @@ export function useConversationRecordingAttachment(input: Scope) {
     mounted.current = true;
     const observe = () => {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
-      if (!current() || (session?.busy && !draft.busy())) clear();
+      if (!current('display') || (session?.busy && !draft.busy())) clear();
     };
     observe();
-    const stop = store.subscribe(observe);
-    const photo = store.photoDrafts.subscribe(observe);
-    // Retire the picker identity even when pause and resume happen between awaits.
-    const interrupt = store.directPhotoDrafts.interrupt(clear);
-    const root = subscribeRoot?.(visible => {
-      if (!visible) clear();
-    });
-    const data = subscribeLocalDataClear(clear);
-    const deletion = subscribeLocalSourceDeletion((_origin, ids) => {
-      close();
-      draft.revoke(ids);
-      if (!draft.get() && !draft.busy()) pin.current?.retire();
-    });
-    const unsubscribe = conversationExecutionNative()?.subscribe(event => {
-      if (event.kind === 'protectedData' && !event.available) clear();
-    });
+    const stops = [
+      store.subscribe(observe),
+      store.photoDrafts.subscribe(observe),
+      store.directPhotoDrafts.interrupt(clear, () => {
+        if (draft.busy()) clear();
+        else pauseRecordingPicker(picker, setPage);
+      }),
+      subscribeRoot?.(visible => {
+        if (!visible) clear();
+      }),
+      subscribeLocalDataClear(clear),
+      subscribeLocalSourceDeletion((_origin, ids) => {
+        close();
+        draft.revoke(ids);
+        if (!draft.get() && !draft.busy()) pin.current?.retire();
+      }),
+    ];
     return () => {
       mounted.current = false;
       clear();
-      stop();
-      photo();
-      interrupt();
-      root?.();
-      data();
-      deletion();
-      unsubscribe?.();
+      stops.forEach(stop => stop?.());
     };
   }, [store, id, current, clear, close, draft, subscribeRoot]);
 
@@ -137,9 +136,10 @@ export function useConversationRecordingAttachment(input: Scope) {
 
   return {
     enabled: input.ordinary && input.modelRevision !== undefined,
-    selected: current() ? selected : null,
-    selectedName: current() && selected ? pin.current?.name : undefined,
-    open: current() && open,
+    selected: current('display') ? selected : null,
+    selectedName:
+      current('display') && selected ? pin.current?.name : undefined,
+    open: current('display') && open,
     page,
     openPicker() {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
