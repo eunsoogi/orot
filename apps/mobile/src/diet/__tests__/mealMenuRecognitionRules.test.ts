@@ -59,6 +59,24 @@ describe('reply parsing keeps food names only', () => {
     });
   });
 
+  test('nutrition commentary is ignored but a dropped recipe qualifier prevents automatic matching', () => {
+    expect(
+      parseMealMenuRecognitionReply(
+        [
+          '된장국: 나트륨 높음',
+          '볶음밥: 지방 10g',
+          '아이스 커피 (바닐라)',
+          '김밥: 참치',
+          '샐러드: 당류 낮음 사과',
+        ].join('\n'),
+      ),
+    ).toEqual({
+      status: 'names',
+      names: ['된장국', '볶음밥', '아이스 커피', '김밥', '샐러드'],
+      catalogNames: ['된장국', '볶음밥'],
+    });
+  });
+
   test.each([
     ['empty', ''],
     ['nothing', null],

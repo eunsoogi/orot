@@ -48,6 +48,10 @@ const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
  */
 const TRAILING_AMOUNT =
   /(?:\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)|\s+(?:약\s*)?\d[\d.,]*)\s*$/iu;
+/** Explicit nutrient commentary after a separator is not a recipe ingredient.
+ * Only the complete label-and-value/judgment form qualifies. */
+const NUTRIENT_COMMENT =
+  /^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)\s*(?:함량\s*)?(?:높음|낮음|많음|적음|보통|(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|킬로칼로리|칼로리|g|mg|그램|%))$/iu;
 /** An introduction such as "사진 속 음식:" or "Here are the foods:" heads a list. */
 const HEADING = /[:：]\s*$/u;
 /** Polite or plain Korean sentence endings mark prose, a refusal or an explanation. */
@@ -121,9 +125,13 @@ function readLine(
   );
   // Discard reply prose as before, but don't silently equate a dropped recipe
   // word (e.g. vanilla or tuna) with the unmodified catalog food.
-  const catalogSafe = [...descriptions, ...qualifiers].every(
-    part => !part.trim().replace(TRAILING_AMOUNT, '').trim(),
-  );
+  const quantityOnly = (part: string) =>
+    !part.trim().replace(TRAILING_AMOUNT, '').trim();
+  const catalogSafe =
+    qualifiers.every(quantityOnly) &&
+    descriptions.every(
+      part => quantityOnly(part) || NUTRIENT_COMMENT.test(part.trim()),
+    );
   for (let previous = ''; previous !== name;) {
     previous = name;
     name = name.replace(BRACKETED, ' ');
