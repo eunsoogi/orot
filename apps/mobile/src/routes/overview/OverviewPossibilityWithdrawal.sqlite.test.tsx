@@ -6,6 +6,10 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { t } from '../../i18n';
+import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
+import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
+import type { ConversationRequestAdmission } from '../../storage/conversationRequestAdmission';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -147,3 +151,100 @@ test('a committed hidden source session explains verified absence until undo, no
     f.close();
   }
 });
+test('the mounted archived result displays the document notice only once', async () => {
+  const notice = t('medicalDocument.examDate.newReportDocument');
+  const { unmount } = await render(
+    <OverviewPossibilityArtifact
+      artifact={{
+        state: 'ready',
+        detail: {
+          paragraphs: ['Synthetic saved result'],
+          documentNotices: [notice],
+        },
+        canCreate: false,
+        create: jest.fn(),
+      }}
+    />,
+  );
+  try {
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    expect(
+      screen.getByTestId('overview-possibility-document-notice-0'),
+    ).toBeVisible();
+    expect(screen.queryByTestId('saved-possibility-new-document')).toBeNull();
+  } finally {
+    await unmount();
+  }
+});
+test.each(['committed', 'retired', 'rolled-back'] as const)(
+  'only the exact owned Hide commit publishes its database identity: %s',
+  async outcome => {
+    const f = await healthContextFixture();
+    const { storage, database } = await openFixture(f);
+    const changed = jest.fn();
+    const unsubscribe = subscribeConversationVisibility(changed);
+    try {
+      const sessionId = 'owned-hide-synthetic';
+      const generation = await storage.currentGeneration();
+      await storage.createSession(sessionId, generation);
+      let receipt: ConversationRequestAdmission | undefined;
+      await storage.startRequest({
+        id: 'owned-hide-request-synthetic',
+        sessionId,
+        sessionVersion: 0,
+        question: 'Synthetic pending request',
+        createdAt: now,
+        onCommittedAdmission: value => {
+          receipt = value;
+        },
+      });
+      if (!receipt) throw new Error('Synthetic Hide receipt not committed');
+      const route = new AbortController();
+      const admission = storage.bindHideRequest(
+        receipt,
+        route.signal,
+        () => true,
+      );
+      if (!admission) throw new Error('Synthetic Hide was not admitted');
+      if (outcome === 'retired') route.abort();
+      const realTransaction = f.database.transaction.bind(f.database);
+      const tx = jest.spyOn(f.database, 'transaction');
+      if (outcome === 'rolled-back') {
+        tx.mockImplementationOnce(work =>
+          realTransaction(async handle => {
+            await work(handle);
+            throw new Error('Synthetic owned Hide rollback');
+          }),
+        );
+      }
+      const hide = storage.hideSession(
+        sessionId,
+        0,
+        admission.generation,
+        admission.operation,
+      );
+      if (outcome === 'committed') {
+        await expect(hide).resolves.toBe(1);
+        expect(changed).toHaveBeenCalledTimes(1);
+        expect(changed).toHaveBeenCalledWith(
+          sessionId,
+          'hidden',
+          protectedDatabaseOwnerIdentity(database),
+        );
+        expect(await storage.activeSessionVersion(sessionId)).toBeNull();
+      } else {
+        await expect(hide).rejects.toThrow(
+          outcome === 'retired'
+            ? 'Conversation request owner changed.'
+            : 'Synthetic owned Hide rollback',
+        );
+        expect(changed).not.toHaveBeenCalled();
+        expect(await storage.activeSessionVersion(sessionId)).toBe(0);
+      }
+    } finally {
+      jest.restoreAllMocks();
+      unsubscribe();
+      f.close();
+    }
+  },
+);

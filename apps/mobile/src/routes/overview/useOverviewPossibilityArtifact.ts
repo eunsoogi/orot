@@ -21,6 +21,7 @@ import type {
   Inputs,
   ShownOwner,
 } from './overviewPossibilityArtifactTypes';
+export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
   store,
   active,
@@ -78,8 +79,8 @@ export function useOverviewPossibilityArtifact({
     actionsCurrent,
     sourceDeleted,
   );
-  const { canAccess, canPresent, ownsData } = access;
   useVisibilityReread(invalidate, revalidate, withdrawal.visibility);
+  const { canAccess, canPresent, ownsData } = access;
   const skip = useResumeSkippedRead(revalidate, ownsData, isCurrent);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
@@ -100,8 +101,7 @@ export function useOverviewPossibilityArtifact({
       return;
     }
     settledLease.current = undefined;
-    const owner = new AbortController();
-    operation.current = owner;
+    const owner = (operation.current = new AbortController());
     const owns = () =>
       operation.current === owner &&
       !owner.signal.aborted &&
@@ -157,10 +157,8 @@ export function useOverviewPossibilityArtifact({
       });
     };
     read().catch(retire);
-    return () => {
-      if (operation.current === owner) retireOperation();
-      else owner.abort();
-    };
+    return () =>
+      operation.current === owner ? retireOperation() : owner.abort();
   }, [
     holding,
     skip,
@@ -196,6 +194,7 @@ export function useOverviewPossibilityArtifact({
       session === live,
     isCurrent,
     actionsCurrent: access.canActForCurrentRender,
+    ownership,
     send,
   });
   const canAct = () => isCurrent() && access.canActForCurrentRender();
@@ -240,6 +239,7 @@ export function useOverviewPossibilityArtifact({
         : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
+    retryRollback: generation.retryRollback,
     createBlocked: active ? generation.blocked : undefined,
     recoverCreate: active ? generation.recover : undefined,
     reload:
