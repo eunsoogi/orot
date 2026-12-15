@@ -1,6 +1,5 @@
 import { Text, View } from 'react-native';
 import { t } from '../i18n';
-import { AppSymbol } from '../layout/AppSymbol';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { EvidenceCaveats } from './EvidenceCaveats';
 import { ActionButton } from './NextVisitComponents';
@@ -104,14 +103,6 @@ export function SavedQuestionsSection<
             <Text style={styles.muted}>
               {t('visitQuestions.saved.count', { count: questions.length })}
             </Text>
-            <View style={styles.savedStatus}>
-              <AppSymbol
-                name="checkmark.circle.fill"
-                size={18}
-                color={theme.colors.success}
-              />
-              <Text style={styles.savedStatusText}>{copy.saved.status}</Text>
-            </View>
           </View>
           {/* Standalone consumers retain an edit action when no route shell owns it. */}
           {!hasSharedAction ? (

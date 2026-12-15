@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { citationButtonLabel } from '../documentCitation';
+import { t } from '../../i18n';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { InlineVisitQuestionCard } from '../InlineVisitQuestionCard';
 import { createInlineVisitReview } from '../inlineVisitReview';
 import { questions, theme } from '../testSupport/fixtures';
@@ -149,11 +156,19 @@ test('locks selection and edits during save while keeping source controls availa
   expect(screen.getByTestId('next-visit-question-details-0')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
   expect(onChange).not.toHaveBeenCalled();
+  const source = () => screen.getByTestId('next-visit-source-0-0');
+  expect(source()).toBeDisabled();
+  await fireEvent.press(source());
+  expect(onOpenSource).not.toHaveBeenCalled();
   await view.rerender(<InlineVisitQuestionCard {...props} isSaving={false} />);
   expect(screen.getByTestId('inline-visit-select-0')).toBeChecked();
-  expect(screen.queryByTestId('next-visit-source-0-0')).toBeNull();
-  await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
-  await fireEvent.press(screen.getByTestId('next-visit-source-0-0'));
+  expect(source()).toBeEnabled();
+  expect(
+    within(screen.getByTestId('next-visit-question-0')).queryByTestId(
+      'next-visit-source-0-0',
+    ),
+  ).toBeNull();
+  await fireEvent.press(source());
   expect(onOpenSource).toHaveBeenCalledWith(questions[0]!.citations[0]);
 });
 
@@ -186,4 +201,46 @@ test('omits the inline heading and generation details while keeping save failure
   expect(screen.getByRole('alert')).toHaveTextContent('저장 실패');
   expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
   expect(screen.queryByText('질문 생성 정보')).toBeNull();
+});
+
+test('shows two citations and shared overflow outside the Overview result card', async () => {
+  const question = questions[0]!;
+  const citations = [0, 1, 2].map(index => ({
+    ...question.citations[0]!,
+    sourceId: `synthetic-visit-source-${index}`,
+    evidenceId: `synthetic-visit-evidence-${index}`,
+  }));
+  const state = createInlineVisitReview(
+    'overview-evidence',
+    [{ ...question, citations }],
+    [],
+    [],
+  );
+  const onOpenSource = jest.fn();
+  await render(
+    <InlineVisitQuestionCard
+      state={state}
+      presentation="overview-widget"
+      theme={theme}
+      isSaving={false}
+      onChange={jest.fn()}
+      onSave={jest.fn(async () => undefined)}
+      onOpenSource={onOpenSource}
+    />,
+  );
+  const group = within(screen.getByTestId('next-visit-sources-0'));
+  expect(
+    group.getByRole('button', { name: citationButtonLabel(citations, 0) }),
+  ).toBeEnabled();
+  expect(group.getByTestId('next-visit-source-0-0')).toBeEnabled();
+  expect(group.getByTestId('next-visit-source-0-1')).toBeEnabled();
+  expect(group.queryByTestId('next-visit-source-0-2')).toBeNull();
+  await fireEvent.press(
+    group.getByRole('button', {
+      name: t('ragConversation.conversation.moreEvidence', { count: 1 }),
+    }),
+  );
+  await fireEvent.press(group.getByTestId('next-visit-source-0-2'));
+  expect(onOpenSource).toHaveBeenCalledTimes(1);
+  expect(onOpenSource).toHaveBeenCalledWith(citations[2]);
 });

@@ -1,55 +1,82 @@
-import { Pressable } from 'react-native';
-import { AppText as Text } from '../layout/AppText';
-import { AppSymbol } from '../layout/AppSymbol';
+import { t } from '../i18n';
+import {
+  ConversationCitationList,
+  ConversationSourcePill,
+} from '../ragConversation/ConversationSourcePill';
 import {
   citationAccessibilityLabel,
   citationButtonLabel,
+  citationKey,
 } from './documentCitation';
-import type { createQuestionCardStyles } from './questionCardStyles';
-import type {
-  NextVisitEvidenceReference,
-  NextVisitQuestionsTheme,
-} from './types';
+import type { NextVisitEvidenceReference } from './types';
 
-/** One cited source on a question card. The label wraps instead of
- * truncating; a document citation is named for VoiceOver explicitly. */
-export function CitationSourceButton<
-  TReference extends NextVisitEvidenceReference,
->({
+/** Uses the existing question-specific names and resolver with the shared report pills. */
+export function QuestionCardSourcePills<T extends NextVisitEvidenceReference>({
   citations,
-  citationIndex,
+  generated,
   disabled,
+  index,
   onOpenSource,
-  styles,
-  testID,
-  theme,
 }: {
-  readonly citations: readonly TReference[];
-  readonly citationIndex: number;
+  readonly citations: readonly T[];
+  readonly generated: readonly T[];
   readonly disabled: boolean;
-  readonly onOpenSource: (reference: TReference) => void;
-  readonly styles: ReturnType<typeof createQuestionCardStyles>;
-  readonly testID: string;
-  readonly theme: NextVisitQuestionsTheme;
+  readonly index: number;
+  readonly onOpenSource: (reference: T) => void;
 }) {
+  const previous = uncitedGenerated(citations, generated);
+  const all = [...citations, ...previous];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={citationAccessibilityLabel(citations, citationIndex)}
-      disabled={disabled}
-      onPress={() => onOpenSource(citations[citationIndex]!)}
-      style={[styles.sourceButton, disabled && styles.disabled]}
-      testID={testID}
+    <ConversationCitationList
+      count={all.length}
+      controlsDisabled={disabled}
+      testID={`next-visit-sources-${index}`}
+      wrap
     >
-      <AppSymbol name="doc.text" color={theme.colors.textMuted} />
-      <Text style={styles.openSource}>
-        {citationButtonLabel(citations, citationIndex)}
-      </Text>
-      <AppSymbol
-        name="chevron.right"
-        size={14}
-        color={theme.colors.textMuted}
-      />
-    </Pressable>
+      {visibleCount =>
+        all.slice(0, visibleCount).map((reference, at) => {
+          const contextual = at >= citations.length;
+          const caption = contextual
+            ? t('visitCard.generatedSource')
+            : citationButtonLabel(citations, at);
+          return (
+            <ConversationSourcePill
+              key={citationKey(reference, at)}
+              testID={
+                contextual
+                  ? `next-visit-generated-source-${index}-${at - citations.length}`
+                  : `next-visit-source-${index}-${at}`
+              }
+              caption={caption}
+              label={
+                contextual
+                  ? caption
+                  : (citationAccessibilityLabel(citations, at) ?? caption)
+              }
+              icon="doc.text"
+              disabled={disabled}
+              wrapCaption
+              onPress={() => {
+                if (!disabled) onOpenSource(reference);
+              }}
+            />
+          );
+        })
+      }
+    </ConversationCitationList>
+  );
+}
+
+function uncitedGenerated<T extends NextVisitEvidenceReference>(
+  citations: readonly T[],
+  generated: readonly T[],
+): readonly T[] {
+  return generated.filter(
+    reference =>
+      !citations.some(
+        citation =>
+          citation.sourceKind === reference.sourceKind &&
+          citation.sourceId === reference.sourceId,
+      ),
   );
 }

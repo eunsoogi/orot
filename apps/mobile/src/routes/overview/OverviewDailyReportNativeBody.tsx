@@ -4,7 +4,10 @@ import { useConversationSessions } from '../../ragConversation/ConversationSessi
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
-import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
+import {
+  DailyReportSourceLinks,
+  hasDailyReportCitations,
+} from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
@@ -203,6 +206,7 @@ export function OverviewDailyReportNativeBody({
             sourceTimeZone={saved.context.identity.timeZone}
             sources={
               <DailyReportSourceLinks
+                sourceAvailable={hasDailyReportCitations(saved.report)}
                 identity={saved.context.identity}
                 runId={saved.runId}
                 revision={saved.revision}
@@ -215,7 +219,6 @@ export function OverviewDailyReportNativeBody({
                 }}
                 onStale={lease.retire}
                 testIDPrefix="overview-daily-report-source-detail"
-                transcript
                 overview
               />
             }

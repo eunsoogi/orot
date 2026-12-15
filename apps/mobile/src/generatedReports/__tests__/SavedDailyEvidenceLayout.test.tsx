@@ -86,18 +86,18 @@ test.each([
       ).toBeNull();
       return;
     }
-    const evidence = within(surface).getByTestId('conversation-a2ui-row');
-    expect(StyleSheet.flatten(evidence.props.style)).toMatchObject({
+    expect(within(surface).queryByTestId('conversation-a2ui-row')).toBeNull();
+    expect(
+      within(surface).queryByTestId('generated-report-source-citation-0'),
+    ).toBeNull();
+    const strip = within(content).getByTestId('rag-conversation-sources');
+    expect(StyleSheet.flatten(strip.props.style)).toMatchObject({
       flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'flex-start',
-      gap: appSpacing.sm,
+      flexWrap: 'wrap',
     });
-    const label = within(evidence).getByText(
-      t('conversationTemplate.evidenceCount', { count: 2 }),
-    );
-    expect(label.props.numberOfLines).toBeUndefined();
-    expect(label.props.allowFontScaling).toBe(true);
+    expect(
+      within(strip).getByTestId('generated-report-source-citation-0'),
+    ).toBeVisible();
     const press = () =>
       fireEvent.press(screen.getByTestId('generated-report-source-citation-0'));
     await press();

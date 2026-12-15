@@ -2,7 +2,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -93,7 +92,7 @@ const inside = (
     .some(node => within(node).queryByText(text) !== null);
 
 /** The #3133 guidance survives each Daily Summary surface: priority order,
- * key card, gap list, evidence row and the bounded next-day step. */
+ * key card, gap list and the bounded next-day step. Evidence is not A2UI prose. */
 async function expectGuidance(
   day: string,
   saved: Saved,
@@ -104,6 +103,7 @@ async function expectGuidance(
   const counts = dailyReportPresentation(saved).sections.flatMap(section =>
     section.evidenceCount ? [section.evidenceCount] : [],
   );
+  expect(counts.length).toBeGreaterThan(day === 'mixed' ? 1 : 0);
   for (const [name, view] of Object.entries(views)) {
     // Showing a saved chat answer runs no SQL at all (only the save verifies).
     const reads = jest.spyOn(database, 'execute');
@@ -122,12 +122,11 @@ async function expectGuidance(
               );
             })()
           : screen;
-      // Every per-section count (e.g. five behind a mixed day's similar point).
-      await waitFor(() => {
-        for (const n of counts)
-          expect(inside('row', `근거 기록 ${n}건`, shownScreen)).toBe(true);
-      });
-      if (day === 'mixed') expect(counts.length).toBeGreaterThan(1);
+      // This fixture has no verified live source action on any surface.
+      // Keep the persisted counts, but never turn them into inline source UI.
+      for (const n of counts)
+        expect(inside('row', `근거 기록 ${n}건`, shownScreen)).toBe(false);
+      expect(shownScreen.queryByText(/근거 기록 \d+건/)).toBeNull();
       const shown = shownScreen
         .getAllByText(/./)
         .map(node => [node.props.children].flat().join(''));
@@ -137,12 +136,6 @@ async function expectGuidance(
       for (const text of texts)
         expect(inside('column', text, shownScreen)).toBe(true);
       expect(inside('card', texts[0]!, shownScreen)).toBe(true);
-      if (claims.some(item => item.sourceReferences.length))
-        expect(
-          within(
-            shownScreen.getAllByTestId('conversation-a2ui-row')[0]!,
-          ).getByText(/근거 기록 \d+건/),
-        ).toBeVisible();
       for (const claim of claims.filter(item => item.focus === 'gap'))
         expect(inside('list', claim.text, shownScreen)).toBe(true);
       if (day === 'sleepOnly') {

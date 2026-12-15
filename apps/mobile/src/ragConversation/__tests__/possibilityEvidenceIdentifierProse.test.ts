@@ -143,7 +143,7 @@ test('restoring historical task identity never guesses or masks old prose handle
   );
 });
 
-test.each(['72', '73', '75', '77'])(
+test.each(['71', '72', '73', '74', '75', '76', '77', '78'])(
   'cold factory keeps the byte-exact saved invocation for v%s',
   async taskVersion => {
     const f = await coldRagFactoryFixture();

@@ -9,6 +9,7 @@ import {
 import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { OverviewReportDetail } from './OverviewReportNavigation';
+import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { createDailyReportIdentity } from '@orot/domain';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
@@ -30,7 +31,7 @@ test('only the submitting report disables its retained source controls', async (
   const openPossibility = jest.fn();
   const resolveDaily = jest.fn(async () => ({
     status: 'current' as const,
-    sources: [],
+    sources: [reference],
   }));
   const surface = (possibilityBusy: boolean, dailyBusy: boolean) => (
     <>
@@ -75,9 +76,10 @@ test('only the submitting report disables its retained source controls', async (
 
   await view.rerender(surface(false, true));
   expect(screen.getByTestId(possibility)).toBeEnabled();
-  expect(screen.getByTestId(daily)).toBeDisabled();
+  const dailyCitation = 'daily-individual-member-0';
+  expect(screen.getByTestId(dailyCitation)).toBeDisabled();
   await fireEvent.press(screen.getByTestId(possibility));
-  await fireEvent.press(screen.getByTestId(daily));
+  await fireEvent.press(screen.getByTestId(dailyCitation));
   expect(openPossibility).toHaveBeenCalledTimes(1);
   expect(resolveDaily).toHaveBeenCalledTimes(1);
 });

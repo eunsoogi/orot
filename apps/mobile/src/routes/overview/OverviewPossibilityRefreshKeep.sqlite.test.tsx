@@ -64,6 +64,7 @@ test('Possibility keeps the shown report while it reads again', async () => {
     'no spinner': () => !screen.queryAllByTestId(/-progress$/u, hidden).length,
   });
   const store = newStore();
+  const openCitation = jest.fn();
   // Stable inputs, as the route passes them: a new function each render
   // would read again on every render.
   const inputs = {
@@ -80,7 +81,7 @@ test('Possibility keeps the shown report while it reads again', async () => {
     return (
       <OverviewPossibilityArtifact
         artifact={artifact}
-        onOpenCitation={jest.fn()}
+        onOpenCitation={openCitation}
       />
     );
   }
@@ -105,6 +106,12 @@ test('Possibility keeps the shown report while it reads again', async () => {
 
     // An unrelated source deletion keeps the same report.
     const shown = screen.getByText(answer.observations);
+    const sourceId = 'generated-report-source-citation-0';
+    const original = screen.getByTestId(sourceId);
+    await fireEvent.press(original);
+    expect(openCitation).toHaveBeenCalledTimes(1);
+    const originalOpen = openCitation.mock.calls[0];
+    openCitation.mockClear();
     await act(async () => notifyUnrelatedDeletion());
     expect(screen.getByText(answer.observations)).toBe(shown);
 
@@ -121,17 +128,18 @@ test('Possibility keeps the shown report while it reads again', async () => {
     expect(screen.getByText(answer.observations)).toBe(shown);
     expect(screen.getByTestId(create)).not.toBeBusy();
     expect(screen.getByTestId(create)).toBeEnabled();
-    // Its citations wait for the new read rather than ignoring a tap.
-    const sources = () =>
-      screen.getAllByTestId(/^generated-report-source-citation-/u);
-    expect(sources().length).toBeGreaterThan(0);
-    for (const source of sources()) expect(source).toBeDisabled();
+    // Keep the body, not a source control from the retired original lease.
+    expect(screen.queryByTestId(sourceId)).toBeNull();
+    await fireEvent.press(original);
+    expect(openCitation).not.toHaveBeenCalled();
     await act(async () => read.release());
-    await waitFor(() =>
-      expect(screen.getByText(answer.observations)).toBe(shown),
-    );
+    const renewedSource = await screen.findByTestId(sourceId);
+    expect(screen.getByText(answer.observations)).toBe(shown);
     expect(frames.stop()).toEqual([]);
-    for (const source of sources()) expect(source).toBeEnabled();
+    expect(renewedSource).toBeEnabled();
+    await fireEvent.press(renewedSource);
+    expect(openCitation).toHaveBeenCalledTimes(1);
+    expect(openCitation.mock.calls[0]).toEqual(originalOpen);
 
     // A re-read after a new generation replaces the body with the new one.
     const stock = await generate();
