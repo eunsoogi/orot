@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockAlbumSelection';
 import {
   act,
   fireEvent,
@@ -25,10 +26,6 @@ import { storedResult } from '../testSupport/dietTestSupport';
  */
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietPrompts', () => ({
-  ...jest.requireActual('../dietPrompts'),
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

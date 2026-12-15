@@ -1,4 +1,5 @@
 import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockAlbumSelection';
 import { deferred } from '../../../test-support/deferred';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -13,10 +14,6 @@ import { useDietHomeAdd } from '../useDietHomeAdd';
 
 jest.mock('../../storage/nativeProtectedData', () => ({
   createNativeProtectedDataWitness: () => null,
-}));
-jest.mock('../dietPrompts', () => ({
-  ...jest.requireActual('../dietPrompts'),
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
 }));
 
 async function harness() {

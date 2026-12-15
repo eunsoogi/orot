@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockAlbumSelection';
 import { useState } from 'react';
 import { AppState } from 'react-native';
 import {
@@ -24,11 +25,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
-
-jest.mock('../dietPrompts', () => ({
-  ...jest.requireActual('../dietPrompts'),
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-}));
 
 const known: MealMenuItem = {
   name: '아침',

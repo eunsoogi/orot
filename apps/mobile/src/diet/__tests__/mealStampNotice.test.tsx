@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
+import '../testSupport/mockAlbumSelection';
 import {
   act,
   fireEvent,
@@ -21,11 +22,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
-
-jest.mock('../dietPrompts', () => ({
-  ...jest.requireActual('../dietPrompts'),
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-}));
 
 /** SPEC 3.1.1, DESIGN_SPEC 7.2 (AC-1a, AC-1d; QA DEV-1A/1B/2/4). Synthetic photos only. */
 const message =

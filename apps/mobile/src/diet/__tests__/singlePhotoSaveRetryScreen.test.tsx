@@ -1,5 +1,6 @@
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
+import '../testSupport/mockRetryableMealPrompts';
 import {
   act,
   fireEvent,
@@ -28,13 +29,6 @@ jest.mock('../../navigation', () => ({
 }));
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'header'),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-  askToRetrySave: jest.fn(async () => false),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
