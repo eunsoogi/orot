@@ -80,32 +80,34 @@ test('shows grouped, read-only tools with both route states', async () => {
   const health = screen.getByTestId('settings-ai-tool-health');
   expect(health.props.accessible).toBe(true);
   expect(health.props.accessibilityLabel).toBe(
-    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화: 지원. 음성 통화: 지원.',
+    '건강 기록 확인. 건강 앱에서 가져온 측정값과 기록을 기간별로 확인해요. 글 대화에서 지원. 음성 통화에서 지원.',
   );
   expect(
     screen.getByTestId('settings-ai-tool-web').props.accessibilityLabel,
-  ).toMatch(/글 대화: 검색 동의 시 지원\. 음성 통화: 검색 동의 시 지원\.$/);
+  ).toMatch(
+    /글 대화에서 검색 동의 후 지원\. 음성 통화에서 검색 동의 후 지원\.$/,
+  );
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화: 지원\. 음성 통화: 준비 중\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화: 글 대화에서만\.$/);
+  ).toMatch(/음성 통화에서는 쓰지 않아요\.$/);
   // Every Live gap has its own row state: eight saves and two composer reads.
   const rowLabels = screen
     .getAllByTestId(/^settings-ai-tool-/)
     .map(row => row.props.accessibilityLabel as string);
   expect(
-    rowLabels.filter(label => /음성 통화: 글 대화에서만\.$/.test(label)),
+    rowLabels.filter(label => /음성 통화에서는 쓰지 않아요\.$/.test(label)),
   ).toHaveLength(9);
   expect(
-    rowLabels.filter(label => /음성 통화: 준비 중\.$/.test(label)),
+    rowLabels.filter(label => /음성 통화에서는 준비 중이에요\.$/.test(label)),
   ).toHaveLength(1);
   for (const key of ['recordingTranscript', 'heartRate'])
     expect(
       screen.getByTestId(`settings-ai-tool-${key}`).props.accessibilityLabel,
-    ).toMatch(/음성 통화: 글 대화에서만\.$/);
+    ).toMatch(/음성 통화에서는 쓰지 않아요\.$/);
   expect(rowLabels.join(' ')).not.toMatch(/아직/);
 });
 
