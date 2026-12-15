@@ -142,11 +142,11 @@ const State = Annotation.Root({
 
 function createStatefulGraphBuilder() {
   return new StateGraph(State)
-    .addNode('increment', state => ({
+    .addNode('increment', (state) => ({
       value: state.value + 1,
       nodeRuns: ['increment'],
     }))
-    .addNode('double', state => ({
+    .addNode('double', (state) => ({
       value: state.value * 2,
       nodeRuns: ['double'],
     }))
