@@ -99,10 +99,12 @@ test('fits the long catalog without dropping a name, dose, or ordinal selector',
   const result = scopedMedicationPrompt('e5', 'e5', exact)!;
   const {
     medicationNameTail,
+    medicationNameHead,
     medicationDefaults,
     medications: rows,
   } = result.facts as {
     medicationNameTail: string;
+    medicationNameHead?: string;
     medicationDefaults?: Record<string, unknown>;
     medications: (readonly unknown[] | Record<string, unknown>)[];
   };
@@ -117,7 +119,11 @@ test('fits the long catalog without dropping a name, dose, or ordinal selector',
                 field
               ],
           );
-      if (Array.isArray(cells[0])) cells[0] = cells[0][0] + medicationNameTail;
+      if (Array.isArray(cells[0]) || typeof cells[0] === 'number')
+        cells[0] =
+          (medicationNameHead ?? '') +
+          (Array.isArray(cells[0]) ? cells[0][0] : cells[0]) +
+          medicationNameTail;
       return cells;
     }),
   ).toEqual(medications);
@@ -182,4 +188,42 @@ test('does not replace unrelated names or repeat a unique label', () => {
   expect(
     factorMedicationNameTail({ medicationFields: ['name'], medications: meds }),
   ).toBeUndefined();
+});
+
+test('keeps excluded names literal and round-trips Unicode head/tail and middle', () => {
+  const tail = ' 🐈‍⬛긴이름'.repeat(6);
+  const names = [
+    '합성🐾 이름 1',
+    '합성🐾 이름 2',
+    '합성🐾 이름 3',
+    '합성🐾 이름 😀',
+    '합성🐾 이름 4',
+    '합성🐾 이름 5',
+    '합성🐾 이름 6',
+    '합성🐾 이름 🦉',
+  ].map(stem => stem + tail);
+  const unrelated = '별도🐕 이름 ' + '완전히다른'.repeat(900) + tail;
+  const leadingZero = '합성🐾 이름 01' + tail;
+  const input = [...names, unrelated, leadingZero];
+  const result = factorMedicationNameTail({
+    medicationFields: ['name'],
+    medications: input.map(name => [name]),
+  })!;
+  const { medicationNameHead, medicationNameTail, medications } = result as {
+    medicationNameHead?: string;
+    medicationNameTail: string;
+    medications: unknown[][];
+  };
+  expect(medicationNameHead).toBe('합성🐾 이름 ');
+  expect(medications[8]?.[0]).toBe(unrelated);
+  expect(medications[9]?.[0]).toEqual(['01']);
+  expect(
+    medications.map(([name]) =>
+      typeof name === 'number' || Array.isArray(name)
+        ? (medicationNameHead ?? '') +
+          (Array.isArray(name) ? name[0] : name) +
+          medicationNameTail
+        : name,
+    ),
+  ).toEqual(input);
 });

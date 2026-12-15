@@ -23,6 +23,9 @@ export function cleanEmptyPrivateSummaryRead({
 export const emptyPrivateSummaryPrompt =
   'The completed read supplied no usable evidence for this answer. This does not establish that no records exist. If another offered in-scope local read can help, use it. Otherwise return a result with sections=[] and citations=[]; do not make factual claims.';
 
+export const emptyPrivateSummaryContinuationPrompt =
+  'This read returned no usable facts, not proof of no records. Use an offered in-scope tool only for a necessary fact and with its required consent. Uncertainty alone is not a reason to read. Otherwise return type=result with sections=[] and citations=[]; preserve uncertainty or clarification and invent nothing.';
+
 export const emptyPrivateSummarySchema: JsonObject = {
   type: 'object',
   additionalProperties: false,

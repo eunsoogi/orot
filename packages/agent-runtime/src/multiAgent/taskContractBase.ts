@@ -14,6 +14,9 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** Closed task wire already presents each exact citation ID beside its source.
    * Returning undefined retains the normal full schema and citation list. */
   closedPortableResultInstructions?(input: TaskResponderInput): string | undefined;
+  /** Opt in to a shorter continuation preamble after a checked local read.
+   * The full tool offers, planning limits, schemas and validation stay unchanged. */
+  openBoundedSystemPrompt?(input: TaskResponderInput): string | undefined;
   /** Replace only the redundant closed-writer preamble; keep native/JSON schema guidance. */
   closedBoundedSystemPrompt?(input: TaskResponderInput): string | undefined;
   /** Whether the bound top-level citations include every reference the validated result relies on.

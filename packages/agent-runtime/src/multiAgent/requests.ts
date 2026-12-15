@@ -138,7 +138,18 @@ export async function buildTaskRequest<TResult>(
       compactFinal && !closedPortable
         ? contract.closedBoundedSystemPrompt?.(effectiveInput)
         : undefined;
+    const compactContinuation =
+      compact &&
+      nativeResearch &&
+      !correctionInstruction &&
+      research?.canRequestEvidence === true &&
+      contract.nativeToolResultMode === 'evidence_references'
+        ? contract.openBoundedSystemPrompt?.(effectiveInput)
+        : undefined;
     const systemPrompt =
+      (compactContinuation === undefined
+        ? undefined
+        : `${compactContinuation}\nResearch planning capacity for this response: ${JSON.stringify(planning)}`) ??
       compactSystem ??
       (closedPortable
         ? [

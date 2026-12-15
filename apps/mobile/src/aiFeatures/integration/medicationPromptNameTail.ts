@@ -4,7 +4,7 @@ const object = (value: unknown): value is Facts =>
 
 /** Factor repeated name text without changing order, UTF-16 text, counts,
  * records, or medication selector slots. An array in the name cell means
- * [prefix], and the common tail is appended only to those names. */
+ * [middle], with the common head and tail only for those marked names. */
 export function factorMedicationNameTail(facts: Facts): Facts | undefined {
   const rows = facts.medications;
   if (!Array.isArray(rows) || rows.length < 3 || rows.length > 64) return;
@@ -42,13 +42,43 @@ export function factorMedicationNameTail(facts: Facts): Facts | undefined {
       }
     }
   }
-  if (!tail) return;
-  const name = (value: unknown) =>
-    typeof value === 'string' && value.endsWith(tail)
-      ? [value.slice(0, -tail.length)]
-      : value;
+  if (
+    !tail ||
+    rows.some(
+      row =>
+        typeof (Array.isArray(row)
+          ? row[index]
+          : object(row)
+            ? row.name
+            : undefined) === 'number',
+    )
+  )
+    return;
+  const marked = names.filter(name => name.endsWith(tail));
+  const starts = marked.map(name => name.slice(0, -tail.length));
+  let head = starts[0]!;
+  for (const start of starts) {
+    let i = 0;
+    while (i < head.length && i < start.length && head[i] === start[i]) i++;
+    head = head.slice(0, i);
+  }
+  if (/[\uD800-\uDBFF]$/u.test(head)) head = head.slice(0, -1);
+  if (head.length < 4 || (marked.length - 1) * head.length < 48) head = '';
+  const name = (value: unknown) => {
+    if (
+      typeof value !== 'string' ||
+      value.length > 4096 ||
+      value.length < head.length + tail.length ||
+      !value.startsWith(head) ||
+      !value.endsWith(tail)
+    )
+      return value;
+    const middle = value.slice(head.length, -tail.length);
+    return /^(0|[1-9][0-9]{0,5})$/u.test(middle) ? Number(middle) : [middle];
+  };
   return {
     ...facts,
+    ...(head ? { medicationNameHead: head } : {}),
     medicationNameTail: tail,
     medications: rows.map(row =>
       Array.isArray(row)

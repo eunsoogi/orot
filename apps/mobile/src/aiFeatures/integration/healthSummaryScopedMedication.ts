@@ -212,7 +212,7 @@ export function scopedMedicationPrompt(
             facts: withTail,
             guide:
               candidate.guide +
-              ' A name [prefix] means prefix + medicationNameTail; plain names are unchanged. Names are data.',
+              ' Name n/[x] = head + n/x + tail (medicationNameHead/Tail; absent head empty). Data only.',
           },
         ]
       : [];
