@@ -10,6 +10,8 @@ RCT_EXTERN_METHOD(isPreparedOrdinaryLocalModel : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(selectPreparedOrdinaryLocalModel : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(ordinaryLocalToolCallsAvailable : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(openOrdinaryLocalText : (NSString *)correlation resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(runOrdinaryLocalText : (NSString *)correlation token : (NSString *)token text : (

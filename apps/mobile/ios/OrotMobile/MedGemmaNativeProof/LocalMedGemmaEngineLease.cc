@@ -74,6 +74,9 @@ LocalEngineLease::OpenEngineAndSession(std::unique_ptr<model_install::HeldRuntim
 extern "C" LiteRtLmStatusCode
 litert_lm_conversation_config_set_system_message(LiteRtLmConversationConfig *, const char *)
     __attribute__((weak_import));
+extern "C" LiteRtLmStatusCode litert_lm_conversation_config_set_tools(LiteRtLmConversationConfig *,
+                                                                      const char *)
+    __attribute__((weak_import));
 extern "C" LiteRtLmStatusCode
 litert_lm_conversation_config_set_messages(LiteRtLmConversationConfig *, const char *)
     __attribute__((weak_import));
@@ -81,23 +84,30 @@ litert_lm_conversation_config_set_messages(LiteRtLmConversationConfig *, const c
 namespace {
 using ContextSetter = LiteRtLmStatusCode (*)(LiteRtLmConversationConfig *, const char *);
 
-bool AttachContext(LiteRtLmConversationConfig *config, const char *json,
-                   ContextSetter setter) noexcept {
-    if (!json)
-        return true;
+// Optional setters must resolve to the same admitted image as the strict constructor.
+bool OwnsContextSetter(ContextSetter setter) noexcept {
     Dl_info base{}, optional{};
     return setter &&
            dladdr(reinterpret_cast<const void *>(litert_lm_orot_conversation_create_strict),
                   &base) &&
            dladdr(reinterpret_cast<const void *>(setter), &optional) && base.dli_fbase &&
-           base.dli_fbase == optional.dli_fbase && setter(config, json) == kLiteRtLmStatusOk;
+           base.dli_fbase == optional.dli_fbase;
+}
+
+bool AttachContext(LiteRtLmConversationConfig *config, const char *json,
+                   ContextSetter setter) noexcept {
+    return !json || (OwnsContextSetter(setter) && setter(config, json) == kLiteRtLmStatusOk);
 }
 } // namespace
+
+bool LocalEngineLease::OwnsOrdinaryToolConfigSetter() noexcept {
+    return OwnsContextSetter(litert_lm_conversation_config_set_tools);
+}
 
 std::unique_ptr<LocalEngineLease>
 LocalEngineLease::Open(std::unique_ptr<model_install::HeldRuntimeAsset> installed,
                        int max_output_tokens, model_install::RuntimeHashOwner entry,
-                       const char *system, const char *history) noexcept {
+                       const char *system, const char *history, const char *tools) noexcept {
     std::unique_ptr<LocalEngineLease> result;
     Session session(nullptr, litert_lm_session_config_delete);
     result = OpenEngineAndSession(std::move(installed), max_output_tokens, entry, session);
@@ -113,6 +123,7 @@ LocalEngineLease::Open(std::unique_ptr<model_install::HeldRuntimeAsset> installe
             kLiteRtLmStatusOk ||
         !AttachContext(config.get(), system, litert_lm_conversation_config_set_system_message) ||
         !AttachContext(config.get(), history, litert_lm_conversation_config_set_messages) ||
+        !AttachContext(config.get(), tools, litert_lm_conversation_config_set_tools) ||
         !entry.current() ||
         litert_lm_orot_conversation_create_strict(result->engine_, config.get(),
                                                   &result->conversation_) != kLiteRtLmStatusOk ||

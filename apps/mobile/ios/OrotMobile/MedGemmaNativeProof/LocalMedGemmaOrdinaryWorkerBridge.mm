@@ -7,6 +7,7 @@
 #if (defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) && defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||     \
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
 #include "LocalMedGemmaOrdinaryTurnWorker.h"
+#include "LocalMedGemmaEngineLease.h"
 #include <string_view>
 
 namespace {
@@ -20,8 +21,17 @@ struct CurrentOwner {
 } // namespace
 #endif
 
-NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL isMessageEnvelope,
-                                                BOOL (^isCurrent)(void)) {
+BOOL OrotHasVerifiedLocalMedGemmaToolFrames(void) {
+#if (defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) && defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||     \
+    OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
+    return orot::litert::LocalEngineLease::OwnsOrdinaryToolConfigSetter();
+#else
+    return NO;
+#endif
+}
+
+NSString *OrotRunVerifiedLocalMedGemmaTurn(NSString *text, BOOL isMessageEnvelope,
+                                           BOOL (^isCurrent)(void)) {
 #if (defined(OROT_LITERT_PAIRED_CPU_V2_LINKED) && defined(OROT_LITERT_ORDINARY_TURN_OWNER)) ||     \
     OROT_LITERT_SIGNED_V2_ORDINARY_WORKER
     @autoreleasepool {
@@ -37,8 +47,8 @@ NSString *OrotRunVerifiedLocalMedGemmaPlainText(NSString *text, BOOL isMessageEn
             isMessageEnvelope);
         if (result.state != orot::litert::OrdinaryTurnResult::complete || !witness.current())
             return nil;
-        return [[NSString alloc] initWithBytes:result.text.data()
-                                        length:result.text.size()
+        return [[NSString alloc] initWithBytes:result.verifiedReplyJSON.data()
+                                        length:result.verifiedReplyJSON.size()
                                       encoding:NSUTF8StringEncoding];
     }
 #else

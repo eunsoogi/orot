@@ -188,6 +188,25 @@ final class LocalMedGemmaOrdinarySelectionOwner: @unchecked Sendable {
 
     extension ConversationExecutionModule {
         /// Presentation only. It cannot issue a lease or clear the marker.
+        /// The extra setter is not part of every legacy verified-stop image.
+        /// Never advertise it without the same app-bundle receipt and owned image.
+        static var ordinaryToolCallsVerified: Bool {
+            LocalMedGemmaOrdinaryRuntime.ordinaryLinkageVerified && OrotHasVerifiedLocalMedGemmaToolFrames()
+        }
+
+        /// A capability observation does not grant a turn. The open response
+        /// repeats it under the exact freshly captured native lease.
+        @MainActor
+        @objc(ordinaryLocalToolCallsAvailable:rejecter:)
+        func ordinaryLocalToolCallsAvailable(
+            _ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
+        ) {
+            guard let (window, sceneSelection) = ordinarySceneSelection(),
+                  sceneSelection.committedOwner(in: window) != nil
+            else { resolve(false); return }
+            resolve(Self.ordinaryToolCallsVerified)
+        }
+
         @MainActor
         @objc(ordinaryStockFallbackAllowed:rejecter:)
         func ordinaryStockFallbackAllowed(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {

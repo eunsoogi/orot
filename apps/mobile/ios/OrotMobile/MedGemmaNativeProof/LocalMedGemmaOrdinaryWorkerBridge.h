@@ -4,8 +4,12 @@
 NS_ASSUME_NONNULL_BEGIN
 // Native worker only. The single current predicate is retained through return;
 // this function exports neither a model handle nor a storage/tool callback.
-FOUNDATION_EXPORT NSString *_Nullable OrotRunVerifiedLocalMedGemmaPlainText(
-    NSString *input, BOOL isMessageEnvelope, BOOL (^isCurrent)(void));
+// This is an address witness only. Swift must additionally verify the installed
+// app's signed runtime receipt and committed selection before advertising tools.
+FOUNDATION_EXPORT BOOL OrotHasVerifiedLocalMedGemmaToolFrames(void);
+FOUNDATION_EXPORT NSString *_Nullable OrotRunVerifiedLocalMedGemmaTurn(NSString *input,
+                                                                       BOOL isMessageEnvelope,
+                                                                       BOOL (^isCurrent)(void));
 
 // Native-only selected lease. No React module exports this class or its factory.
 @interface OrotLocalMedGemmaTypedSelectionWitness : NSObject

@@ -2,6 +2,7 @@ import {
   providerFailure,
   providerSuccess,
   type LanguageModelProvider,
+  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import { utf8ByteLength } from '../../aiFeatures/integration/evidenceUtils';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../../ragConversation/conversationExecutionNativeModule';
 import type { ProviderSelection } from '../selection/types';
 import { prepareNativeMedGemmaTextRequest } from './nativeMedGemmaTextRequest';
+import { createNativeMedGemmaToolWire } from './nativeMedGemmaToolWire';
 import {
   isLocalMedGemmaSelection,
   LOCAL_MEDGEMMA_PROVIDER,
@@ -27,6 +29,24 @@ const unavailable = () =>
     retryable: false,
   });
 
+const malformed = () =>
+  providerFailure({
+    code: 'malformed_response',
+    message: 'The on-device terminal result could not be verified.',
+    retryable: false,
+  });
+
+/** A presence check is not capability. Native verifies the selected scene and
+ * signed runtime; every fresh open must independently confirm that witness. */
+export async function nativeOrdinaryToolCallsAvailable() {
+  try {
+    const bridge = optionalConversationExecutionModule();
+    return (await bridge?.ordinaryLocalToolCallsAvailable?.()) === true;
+  } catch {
+    return false;
+  }
+}
+
 let nextCorrelation = 0;
 
 /** Common model contract for the existing signed, selected native text worker.
@@ -34,6 +54,7 @@ let nextCorrelation = 0;
 export function createNativeSelectedLocalMedGemmaProvider(
   selection: ProviderSelection,
   owner: Owner,
+  toolCalling = false,
 ): LanguageModelProvider | undefined {
   const bridge = optionalConversationExecutionModule();
   if (
@@ -60,6 +81,7 @@ export function createNativeSelectedLocalMedGemmaProvider(
   };
   if (!owned()) return;
   let busy = false;
+  const toolWire = createNativeMedGemmaToolWire();
   return {
     kind: 'language-model',
     id: LOCAL_MEDGEMMA_PROVIDER,
@@ -68,11 +90,13 @@ export function createNativeSelectedLocalMedGemmaProvider(
       inputTypes: ['text'],
       streaming: false,
       structuredOutput: false,
-      toolCalling: false,
+      toolCalling,
+      ...(toolCalling ? { requestControls: ['maxOutputTokens'] as const } : {}),
     },
     async generate(request, options) {
       const prepared = prepareNativeMedGemmaTextRequest(request);
-      const input = prepared?.legacyText ?? prepared?.json;
+      const toolRequest = !prepared && toolCalling ? toolWire.prepare(request) : undefined;
+      const input = prepared?.legacyText ?? prepared?.json ?? toolRequest?.json;
       if (!input || options?.midTurnSteering)
         return providerFailure({
           code: 'unsupported_input',
@@ -154,6 +178,14 @@ export function createNativeSelectedLocalMedGemmaProvider(
         )
           return unavailable();
 
+        if (
+          toolRequest &&
+          (!('ordinaryToolCalls' in raw) ||
+            raw.ordinaryToolCalls !== true ||
+            !toolRequest.claim())
+        )
+          return unavailable();
+
         const result = await Promise.race([
           runOrdinaryLocalText.call(bridge, correlation, raw.token, wire),
           stoppedResult,
@@ -166,6 +198,16 @@ export function createNativeSelectedLocalMedGemmaProvider(
           (result.status === 'unavailable' || result.status === 'cancelled')
         )
           return unavailable();
+        if (toolRequest) {
+          const response = toolWire.receive(result, correlation, toolRequest);
+          if (response === 'required_tool_missing')
+            return providerFailure({
+              code: 'required_tool_missing',
+              message: 'The required on-device tool was not called.',
+              retryable: false,
+            });
+          return response ? providerSuccess(response) : malformed();
+        }
         if (
           !result ||
           typeof result !== 'object' ||
@@ -175,12 +217,8 @@ export function createNativeSelectedLocalMedGemmaProvider(
           typeof result.text !== 'string' ||
           !result.text.trim()
         )
-          return providerFailure({
-            code: 'malformed_response',
-            message: 'The on-device terminal result could not be verified.',
-            retryable: false,
-          });
-        return providerSuccess({
+          return malformed();
+        return providerSuccess<LanguageModelResponse>({
           text: result.text,
           toolCalls: [],
           finishReason: 'complete',

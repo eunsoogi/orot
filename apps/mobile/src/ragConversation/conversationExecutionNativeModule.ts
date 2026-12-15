@@ -4,12 +4,13 @@ import { optionalNativeModule } from '../native/requireNativeModule';
 
 type NativeExecution = {
   isPreparedOrdinaryLocalModel?(): Promise<boolean>;
+  ordinaryLocalToolCallsAvailable?(): Promise<unknown>;
   selectPreparedOrdinaryLocalModel?(): Promise<boolean>;
   openOrdinaryLocalText?(correlation: string): Promise<unknown>;
   runOrdinaryLocalText?(
     correlation: string,
     token: string,
-    // The wrapper, never a literal user string, carries ordered text roles.
+    // The wrapper, never literal user text, carries roles and admitted controls.
     input: string | { readonly messageEnvelope: string },
   ): Promise<unknown>;
   cancelOrdinaryLocalText?(correlation: string): void;

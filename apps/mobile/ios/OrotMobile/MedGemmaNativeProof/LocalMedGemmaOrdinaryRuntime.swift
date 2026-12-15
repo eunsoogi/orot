@@ -114,7 +114,7 @@ enum LocalMedGemmaOrdinaryRuntime {
             else { return .unavailable }
             return await Task.detached(priority: .userInitiated) { () -> Outcome in
                 guard isCurrent() else { return .cancelled }
-                let value = OrotRunVerifiedLocalMedGemmaPlainText(input.text, input.isMessageEnvelope, isCurrent)
+                let value = OrotRunVerifiedLocalMedGemmaTurn(input.text, input.isMessageEnvelope, isCurrent)
                 guard isCurrent() else { return .cancelled }
                 guard let value, value.utf8.count <= 32 * 1024,
                       !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

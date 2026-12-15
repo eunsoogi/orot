@@ -56,7 +56,8 @@
                 resolve([
                     "status": "selected", "token": token,
                     "providerId": "medgemma-on-device", "modelId": "medgemma-2-e4b-it-litert-lm",
-                ])
+                    "ordinaryToolCalls": Self.ordinaryToolCallsVerified,
+                ] as [String: Any])
             }, reject: { _, _, _ in
                 sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: leaseID, end: self.end)
                 resolve(["status": "unavailable"])
@@ -82,14 +83,14 @@
                 resolve(["status": "unavailable"]); return
             }
             Task { @MainActor in
-                var response: [String: String]?
+                var response: [String: Any]?
                 defer {
                     sceneSelection.releaseOrdinaryDispatch(id: correlation, matching: prepared.leaseID, end: end)
                 }
                 let outcome = await runOfficialMedGemmaOrdinaryText(
                     input, owned: .init(owner: prepared.owner, request: prepared.request),
-                ) { verified in
-                    response = ["status": "complete", "text": verified]
+                ) { verifiedJSON in
+                    response = try? JSONSerialization.jsonObject(with: Data(verifiedJSON.utf8)) as? [String: Any]
                 }
                 guard sceneSelection.ownsOrdinaryDispatch(id: correlation, leaseID: prepared.leaseID),
                       sceneSelection.committedOwner(in: window) === prepared.owner,
@@ -158,11 +159,11 @@
         enum LocalOrdinaryDelivery { case delivered, cancelled, unavailable }
 
         /// Called by the native user-selected ordinary text route only. The
-        /// synchronous receiver may stage terminal text, not run tools or persist.
+        /// synchronous receiver stages a verified reply only. It never runs tools or persists.
         @MainActor
         private func runOfficialMedGemmaOrdinaryText(
             _ input: LocalMedGemmaOrdinaryRuntime.Input, owned: BoundOrdinaryRequest,
-            receiveVerifiedText: (String) -> Void,
+            receiveVerifiedJSON: (String) -> Void,
         ) async -> LocalOrdinaryDelivery {
             guard !Task.isCancelled, owned.owner.isCurrent(owned.request) else { return .cancelled }
             defer { owned.owner.retire(owned.request) }
@@ -179,7 +180,7 @@
             case .cancelled: return .cancelled
             case .unavailable: return .unavailable
             case let .complete(verified):
-                return owned.owner.deliver(owned.request) { receiveVerifiedText(verified) } ? .delivered : .cancelled
+                return owned.owner.deliver(owned.request) { receiveVerifiedJSON(verified) } ? .delivered : .cancelled
             }
         }
     }

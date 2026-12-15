@@ -6,7 +6,10 @@ import {
   createSelectedLocalMedGemmaPublicLiterature,
   type LocalMedGemmaPublicLiteraturePort,
 } from '../../providers/medgemma/selectedLocalMedGemmaPublicLiterature';
-import { createNativeSelectedLocalMedGemmaProvider } from '../../providers/medgemma/nativeSelectedLocalMedGemmaProvider';
+import {
+  createNativeSelectedLocalMedGemmaProvider,
+  nativeOrdinaryToolCallsAvailable,
+} from '../../providers/medgemma/nativeSelectedLocalMedGemmaProvider';
 import { t } from '../../i18n';
 import { resolveProviderSelection } from '../../providers/selection/providerSelection';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -74,18 +77,18 @@ export function readySelection(
   };
 }
 
-/** The normal model path uses the same selection resolver as every provider.
- * The existing plain native runtime is honest about its capabilities, so
- * feature-specific tool requirements still apply outside ordinary chat. */
+/** Preserve feature-specific requirements on the shared saved-model route.
+ * Only the current native runtime witness may expand them to support tools. */
 export function resolveLocalMedGemmaSelection(
   selection: ProviderSelection,
   owner:
     Parameters<typeof createNativeSelectedLocalMedGemmaProvider>[1] | undefined,
   load: typeof createNativeSelectedLocalMedGemmaProvider = createNativeSelectedLocalMedGemmaProvider,
   conversation = false,
+  toolCalling = false,
 ): SelectedAiResolution {
   if (!owner?.current()) return { status: 'unavailable' };
-  const provider = load(selection, owner);
+  const provider = load(selection, owner, toolCalling);
   if (!provider || !owner.current()) return { status: 'unavailable' };
   return readySelection(
     selection,
@@ -128,13 +131,13 @@ export async function resolveMedGemmaConversation(
 
 /** Resolve the ordinary model through the shared saved choice and owning
  * Keychain witness. The opt-in historical port is not the normal model path. */
-export function resolveSavedMedGemma(
+export async function resolveSavedMedGemma(
   selection: ProviderSelection,
   options: SelectedAiResolverOptions,
   selectionCurrent: (() => boolean) | null | undefined,
   display: boolean,
   conversation: boolean,
-): SelectedAiResolution | Promise<SelectedAiResolution> {
+): Promise<SelectedAiResolution> {
   if (!display && conversation && options.localMedGemmaPublicLiterature)
     return resolveMedGemmaConversation(
       selection,
@@ -146,11 +149,15 @@ export function resolveSavedMedGemma(
     subscribe: (listener: () => void) =>
       providerSelectionStore.subscribeChanges(listener),
   };
+  const ordinaryTools = owner && !display && owner.current()
+    ? await nativeOrdinaryToolCallsAvailable()
+    : false;
   const ready = resolveLocalMedGemmaSelection(
     selection,
     owner || undefined,
     options.localMedGemmaProvider,
     conversation || display,
+    ordinaryTools,
   );
   if (ready.status !== 'ready') return ready;
   if (!owner?.current()) return { status: 'unavailable' };
