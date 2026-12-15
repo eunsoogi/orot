@@ -3,7 +3,10 @@ import { createRecordRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { healthObservation } from '../../aiFeatures/integration/testSupport/personalEvidenceTestSupport';
-import { hypothesis, reference } from '../../diseaseHypotheses/taskTestSupport';
+import {
+  hypothesis,
+  reference,
+} from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
 
 test('retains possibilities, contrary sources and uncertainty after closing and reopening storage', async () => {

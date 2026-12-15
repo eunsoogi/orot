@@ -1,7 +1,7 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { createConversationArtifactStorage } from '../conversationArtifactStorage';
 

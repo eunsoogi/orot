@@ -7,7 +7,7 @@ import { HealthObservationSchema } from '@orot/domain';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedSymptomSummary } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { decodeSavedSymptomSummary } from '../symptomSummaryStorageCodec';
 import {
   applySummaryCoverageNotes,

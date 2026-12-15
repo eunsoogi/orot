@@ -2,7 +2,7 @@ import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase
 import { createRecordRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createAgentMemory } from '@orot/agent-memory';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 

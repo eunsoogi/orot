@@ -3,7 +3,7 @@ import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { openFinalSaveSqlite } from './finalSaveSqlite';
 

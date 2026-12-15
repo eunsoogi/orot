@@ -1,7 +1,7 @@
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import type { SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
 
 const removed = "삭제😀'fixture";

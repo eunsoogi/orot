@@ -1,9 +1,9 @@
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createManualHistoryRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
-import { memoryRecord } from '../../aiFeatures/integration/featureServiceFixtures';
+import { memoryRecord } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 test('retains a summary with a current manual source and removes it when that source is deleted', async () => {
   await withMigratedDatabase(async connection => {

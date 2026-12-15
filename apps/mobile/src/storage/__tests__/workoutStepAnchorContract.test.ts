@@ -4,7 +4,7 @@ import { syncCommonObservationChanges } from '../../healthkit/commonObservations
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {

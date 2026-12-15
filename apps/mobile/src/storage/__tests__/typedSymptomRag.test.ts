@@ -8,7 +8,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { eligibleHybridChunks } from '../../../../../packages/rag/src/hybridRetriever/eligibility';
 import { eligibleLexicalEvidence } from '../../rag/lexicalEvidenceEligibility';
 import { eligibleVectorChunks } from '../ragVectorStoreEvidence';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
 declare const require: (name: string) => unknown;
 const { mkdtempSync, rmSync } = require('node:fs') as {

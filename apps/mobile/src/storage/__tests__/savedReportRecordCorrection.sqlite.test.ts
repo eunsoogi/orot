@@ -6,12 +6,12 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createRecordRepository } from '@orot/storage';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { bindArchivedVisitBookmark } from '../archivedVisitBookmarkIdentity';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
