@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   commitMealDeletion,
   commitMealDeletionsMarkedBefore,
@@ -15,9 +16,6 @@ import {
   lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -20,10 +21,6 @@ import { preparedPhoto } from '../testSupport/dietTestSupport';
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),

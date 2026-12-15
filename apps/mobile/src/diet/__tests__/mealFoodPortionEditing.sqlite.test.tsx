@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/safeArea';
 import {
   emptyMealNutrients,
   mealNutritionTotals,
@@ -34,13 +36,6 @@ jest.mock('../../navigation/NavigationGlassSurface', () => {
   };
 });
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 const tea: MealMenuItem = {
   ...manualMenuItem('녹차 추출'),
   nutritionSource: 'official_db',

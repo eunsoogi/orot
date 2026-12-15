@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -33,10 +34,6 @@ import {
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));

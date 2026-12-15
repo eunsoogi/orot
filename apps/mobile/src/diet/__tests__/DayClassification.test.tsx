@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   availableDayPhoto,
@@ -9,9 +10,6 @@ import { cleanJpeg } from '../testSupport/mealMenuRecognitionTestSupport';
 
 import { appleImageInputFixture } from '../../providers/apple/testing/appleImageInputFixture';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),

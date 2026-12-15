@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   act,
   fireEvent,
@@ -13,9 +14,6 @@ import {
   renderDayClassification,
 } from '../testSupport/dayClassificationSupport';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),

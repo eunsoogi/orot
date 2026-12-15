@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { AccessibilityInfo } from 'react-native';
 import {
   act,
@@ -19,10 +20,6 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
   askForAnotherShot: jest.fn(async () => false),
