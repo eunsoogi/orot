@@ -11,6 +11,7 @@ final class LocalMedGemmaSettingsControl: UIView {
     var showsDownloadOffer: Bool {
         state == .noReceipt
     }
+
     var preparedForStandardChoice: Bool {
         state == .prepared
     }
