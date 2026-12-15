@@ -1,3 +1,4 @@
+import { rememberTextModel } from './savedTextModel';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,
@@ -118,6 +119,13 @@ export function useConversationModelConfirmation({
         },
       );
       if (!saved) return;
+      // Both the regular and joint review paths have now committed the pair.
+      // Optional catalog metadata cannot grant consent or undo that choice.
+      await rememberTextModel(
+        selectionStore,
+        currentPendingOption,
+        () => true,
+      ).catch(() => undefined);
       // Capture the selected row only after explicit confirmation, under the
       // original account mutation witness. Copy failure must not undo consent.
       if (titleOwner?.() && selectionStore.rememberTitle) {

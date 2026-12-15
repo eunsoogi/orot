@@ -1,3 +1,4 @@
+import '../testSupport/activeSettingsSyncProtection';
 import { AppState } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';

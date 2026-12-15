@@ -71,7 +71,12 @@ export interface RagConversationRunOptions {
     question: string;
     answer: string;
   }[];
+  readonly priorDialogueSummary?: string;
   readonly priorDialogueOmitted?: boolean;
+  /** The prior dialogue was admitted by the route's own history budget (the
+   * conversation context workflow). Serializers must not trim it again, so
+   * the model receives what the omission notice describes. */
+  readonly priorDialogueBudgeted?: boolean;
   readonly loadCurrentEvidence: (
     question: string,
     signal: AbortSignal,

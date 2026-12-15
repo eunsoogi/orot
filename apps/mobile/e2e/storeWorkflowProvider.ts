@@ -3,7 +3,6 @@ import type {
   LanguageModelProvider,
   LanguageModelRequest,
 } from '@orot/model-runtime';
-import type { EvidenceReference } from '@orot/agent-runtime';
 
 /** Synthetic model output only: citations are read from the real graph's current evidence. */
 export function createStoreWorkflowProvider(
@@ -69,7 +68,7 @@ export function createStoreWorkflowProvider(
               rationale:
                 '사용자가 확인한 외래 알림 선호를 바탕으로 진료 준비를 물어요.',
               priority: 'routine',
-              evidenceIds: [citation.evidenceId],
+              evidenceIds: [citation],
             })),
           },
           citations: [citation],
@@ -82,7 +81,7 @@ export function createStoreWorkflowProvider(
   return { provider, calls: () => calls };
 }
 
-function references(request: LanguageModelRequest): EvidenceReference[] {
+function references(request: LanguageModelRequest): string[] {
   const marker =
     'Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n';
   for (const message of [...request.messages].reverse()) {
@@ -91,9 +90,7 @@ function references(request: LanguageModelRequest): EvidenceReference[] {
       typeof message.content === 'string' &&
       message.content.startsWith(marker)
     )
-      return JSON.parse(
-        message.content.slice(marker.length),
-      ) as EvidenceReference[];
+      return JSON.parse(message.content.slice(marker.length)) as string[];
   }
   throw new Error('The real graph omitted its citation reference message.');
 }

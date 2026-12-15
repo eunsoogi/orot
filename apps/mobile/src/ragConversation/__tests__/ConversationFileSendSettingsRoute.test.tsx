@@ -37,6 +37,7 @@ jest.mock('../conversationSelectedFileAuthorization', () => ({
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'stub' },
   setGenericPassword: jest.fn(async () => true),
+  getGenericPassword: jest.fn(async () => false),
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),

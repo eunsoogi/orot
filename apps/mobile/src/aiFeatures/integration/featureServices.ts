@@ -7,10 +7,7 @@ import { publicMedicalQueryConsent } from '../../agent/execution/publicMedicalQu
 import { createPrivateEvidenceRag } from './privateEvidenceRag';
 import { withProviderStage } from '../../providers/diagnostics';
 import { createSelectedExternalEvidence } from './selectedExternalEvidence';
-import type {
-  EvidenceReference,
-  MultiAgentWorkflowOptions,
-} from '@orot/agent-runtime';
+import type * as Agent from '@orot/agent-runtime';
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import { runRagConversationTurn as defaultRagRunner } from '../../ragConversation/service';
 import { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
@@ -46,7 +43,7 @@ import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
 export function createAiFeatureServices(
-  consent: MultiAgentWorkflowOptions['consent'],
+  consent: Agent.MultiAgentWorkflowOptions['consent'],
   dependencies: AiFeatureServiceDependencies = {},
 ): AiFeatureServices {
   const registry = new LocalEvidenceReferenceRegistry();
@@ -74,15 +71,15 @@ export function createAiFeatureServices(
   );
   const diseaseRunner =
     dependencies.diseaseRunner ?? runDiseaseHypothesisAnalysis;
-  const ragRunner = dependencies.ragRunner ?? defaultRagRunner;
   const summaryPersistence = createSymptomSummaryPersistence({
     registry,
     data: privateLocalData,
     storage: dependencies.summaryStorage,
   });
-  async function selectedAi() {
+  const options = dependencies.selectedAi;
+  async function selectedAi(purpose?: 'conversation-text') {
     return requireSelectedAi(
-      await resolveSelectedAiProvider(dependencies.selectedAi),
+      await resolveSelectedAiProvider(options, undefined, purpose),
     );
   }
   async function analyze(
@@ -162,7 +159,7 @@ export function createAiFeatureServices(
           : { items: [], coverage: [], conflicts: [] },
     };
     const invocation = { ...observer, signal: operationSignal };
-    const resolver = (reference: EvidenceReference) =>
+    const resolver = (reference: Agent.EvidenceReference) =>
       registry.resolve(reference);
     const budget = workflow.execution.budget;
     const task = summary
@@ -197,9 +194,9 @@ export function createAiFeatureServices(
     queryConsent,
     externalEvidence: literatureService,
     loadLocalData: privateLocalData,
-    selectedAi,
+    selectedAi: () => selectedAi('conversation-text'),
     registry,
-    ragRunner,
+    ragRunner: dependencies.ragRunner ?? defaultRagRunner,
     createOperationRunId: dependencies.createOperationRunId,
     resolveDailyReport: dailyReportSources,
     overviewDailyReport: dailyReport,
@@ -223,6 +220,7 @@ export function createAiFeatureServices(
       loadData: privateLocalData,
       ordinaryMemory: !dependencies.loadLocalData,
       selectedAi,
+      selectText: conversationDependencies.selectedAi,
       registry,
       diseaseRunner,
       sendRagMessage,

@@ -103,7 +103,12 @@ test.each(['nested-topics-three', 'nested-topics-six'] as const)(
         });
         if ('status' in batch || !batch.items.length)
           throw new Error('Missing synthetic health context');
-        expect(options.validatedPriorTurns).toHaveLength(count);
+        // #2627: the whole eligible session is sent, including the fixture's older
+        // turn outside the retained UI page, not only the retained direct turns.
+        expect(options.validatedPriorTurns).toHaveLength(count + 1);
+        expect(options.validatedPriorTurns).toContainEqual(
+          expect.objectContaining({ question: 'Synthetic older question' }),
+        );
         options.onValidatedEvidence?.(batch.items);
         return {
           status: 'answer',
@@ -181,7 +186,15 @@ test.each(['nested-topics-three', 'nested-topics-six'] as const)(
       expect(saved?.answer).toContain('Synthetic current answer');
       expect(
         saved?.historicalDialogueParents?.map(parent => parent.id),
-      ).toEqual(Array.from({ length: count }, (_, index) => `direct-${index}`));
+      ).toEqual([
+        // The older eligible turn sits between direct-0 and direct-1 by time.
+        'direct-0',
+        'turn-0',
+        ...Array.from(
+          { length: count - 1 },
+          (_, index) => `direct-${index + 1}`,
+        ),
+      ]);
       expect(saved?.citations?.length).toBeGreaterThan(0);
       expect(
         saved?.sources.some(

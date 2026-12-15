@@ -26,13 +26,7 @@ import { routedDiseaseConversationPhotos as routedPhotos } from './routedDisease
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const {
-    consent: consentPort,
-    loadLocalData,
-    selectedAi,
-    registry,
-    createOperationRunId,
-  } = deps;
+  const { loadLocalData, selectedAi, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
@@ -46,7 +40,7 @@ export function createRagConversationService(
       return { status: 'failure', kind: 'validation_failed' };
     const linked = background.scope(parentSignal, observer);
     const signal = linked.controller.signal;
-    const consent = background.consent(consentPort, observer);
+    const consent = background.consent(deps.consent, observer);
     const queryConsent = background.consent(deps.queryConsent, observer);
     let opening: ReturnType<typeof start> | undefined;
     let stage: 'selection' | 'data' | 'workflow' = 'data';
@@ -107,9 +101,11 @@ export function createRagConversationService(
         },
         report,
         { entry: entryContext, hasPhoto: !!photo, question: request },
+        selected,
       );
-      const { history, historyIsCurrent, researchInputs, guardHistory } =
+      const prepared =
         (await preparedHistory.prepareAfterOpening(opening)) ?? preparedHistory;
+      const { researchInputs } = prepared;
       const external = conversationExternalEvidence({
         ...deps,
         selected,
@@ -117,12 +113,12 @@ export function createRagConversationService(
         queryConsent,
         observer,
         researchInputs,
-        owner: history.recoveredOwnerIsCurrent,
+        owner: prepared.history.recoveredOwnerIsCurrent,
       });
       const searchPlan = await planSearch({
         external,
         observer,
-        runId: createOperationRunId?.() ?? operationRunId(),
+        runId: deps.createOperationRunId?.() ?? operationRunId(),
         question: request,
         entryIntent: entryContext?.intent,
         signal,
@@ -154,6 +150,14 @@ export function createRagConversationService(
           overviewDailyReport: deps.overviewDailyReport,
           ...searchPlan.toolPolicy,
         });
+      const baseExecution = prepareExecution({
+        selected,
+        operationRunId: searchPlan.operationRunId,
+        consent,
+        external,
+      });
+      const { history, historyIsCurrent, guardHistory } =
+        await preparedHistory.forExecution(baseExecution);
       const retention = createConversationRetentionBridge({
         observer,
         registry,
@@ -164,12 +168,6 @@ export function createRagConversationService(
         entryContext,
         ...run.conversationRetentionHistoryOptions(history),
         signal,
-      });
-      const baseExecution = prepareExecution({
-        selected,
-        operationRunId: searchPlan.operationRunId,
-        consent,
-        external,
       });
       stage = 'workflow';
       if (!(await historyIsCurrent()))
@@ -219,7 +217,7 @@ export function createRagConversationService(
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
-          run.modelCheckpointScope(signal, consentPort, entryContext, photo),
+          run.modelCheckpointScope(signal, deps.consent, entryContext, photo),
         ),
       ).finally(mutation.disposeAnswerMemory);
       return await finish.finishConversationWorkflow({
