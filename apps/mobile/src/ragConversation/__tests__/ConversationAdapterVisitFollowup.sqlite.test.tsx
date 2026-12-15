@@ -11,10 +11,12 @@ import {
   ConversationSessionsProvider,
   useConversationSessions,
 } from '../ConversationSessionsContext';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { conversationChoiceActions } from '../selectConversationChoice';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   countVisitFixtureCompletions,
   renderMountedVisitTemplate,
@@ -66,15 +68,7 @@ test.each(
       remoteProcessing: remote,
       recipient: 'synthetic-selected-recipient',
     };
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const options = {
       ...f.options,
       ...continuousSessionOption(

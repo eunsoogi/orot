@@ -15,9 +15,11 @@ import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudComput
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import { runRagConversationTurn } from '../service';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   canonicalPossibilityFixture,
   submitPossibilityFixture,
@@ -54,15 +56,7 @@ test('typed model-selected Possibilities renders and commits its validated repor
   const chunk = f.registry.toSearchChunk(f.item, 'synthetic local evidence', {
     status: 'unreviewed',
   });
-  const execution: ConversationExecutionAdapter = {
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe: () => () => {},
-  };
+  const execution = activeSessionExecution();
   const send = jest.fn<
     ReturnType<ConversationScreenProps['onSend']>,
     Parameters<ConversationScreenProps['onSend']>

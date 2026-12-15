@@ -5,8 +5,10 @@ import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   countVisitFixtureCompletions,
   renderMountedVisitTemplate,
@@ -86,15 +88,7 @@ test.each([
     const local = jest.spyOn(appleFoundationModelsNativeBridge, 'generate');
     const select = async () =>
       requireSelectedAi(await resolveSelectedAiProvider());
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const finish: ConversationScreenProps['onSend'] = async (
       question,
       _history,
