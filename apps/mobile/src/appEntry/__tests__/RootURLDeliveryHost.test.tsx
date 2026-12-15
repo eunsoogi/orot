@@ -1,3 +1,4 @@
+import '../testSupport/mockRootURLBridge';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -6,13 +7,6 @@ import { createEntryArbiter } from '../entryArbiter';
 import { RootURLDeliveryHost } from '../RootURLDeliveryHost';
 import { rootURLBridge } from '../rootURLBridge';
 
-jest.mock('../rootURLBridge', () => ({
-  rootURLBridge: {
-    peek: jest.fn(),
-    acknowledge: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
 const bridge = jest.mocked(rootURLBridge);
 
 beforeEach(() => {

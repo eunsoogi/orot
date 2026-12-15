@@ -1,3 +1,4 @@
+import '../testSupport/mockRootURLBridge';
 import {
   act,
   fireEvent,
@@ -33,14 +34,6 @@ jest.mock('react-native-safe-area-context', () => {
     ),
   };
 });
-
-jest.mock('../rootURLBridge', () => ({
-  rootURLBridge: {
-    peek: jest.fn(),
-    acknowledge: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
 
 beforeEach(() => jest.clearAllMocks());
 

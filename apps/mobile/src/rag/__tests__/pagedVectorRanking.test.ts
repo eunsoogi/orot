@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/localE5Backend';
 import { localE5NativeBackend } from '../localE5NativeBackend';
 import { createLocalE5RagService } from '../localE5RagService';
 import { LocalE5Embeddings } from '../localE5Embeddings';
@@ -10,14 +11,6 @@ import {
   openDatabase,
 } from '../../storage/testSupport/vectorStore';
 import { withPrivateCallbackContext } from '../../../../../packages/rag/__tests__/hybridRetriever/fixtures';
-
-jest.mock('../localE5NativeBackend', () => ({
-  localE5NativeBackend: {
-    prepare: jest.fn(),
-    embedBatch: jest.fn(),
-    cancel: jest.fn(),
-  },
-}));
 
 beforeEach(() => {
   jest.clearAllMocks();

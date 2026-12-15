@@ -1,4 +1,6 @@
 import '../../../test-support/mocks/focusedRoute';
+import '../testSupport/mockReminderBridge';
+import '../testSupport/mockRootURLBridge';
 import { useEffect } from 'react';
 import { AppState, Text } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
@@ -33,24 +35,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 jest.mock('../../storage/startupOverviewProjection', () => ({
   prepareStartupOverviewProjection: jest.fn(),
 }));
-jest.mock('../rootURLBridge', () => ({
-  rootURLBridge: {
-    peek: jest.fn(),
-    acknowledge: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
-jest.mock('../../appointmentReminders/nativeReminderBridge', () => ({
-  appointmentReminderPort: {
-    readSelection: jest.fn(async () => null),
-    authorizationStatus: jest.fn(async () => 'authorized'),
-    replace: jest.fn(async () => undefined),
-  },
-  consumeAppointmentReminderTarget: jest.fn(async () => null),
-  consumeDailyReminderTarget: jest.fn(async () => null),
-  acknowledgeDailyReminderTarget: jest.fn(),
-  subscribeAppointmentReminderOpened: jest.fn(() => () => {}),
-}));
+
 jest.mock('../../appointmentReminders/dailyReminderIntentStore', () => ({
   dailyReminderIntentStore: { read: jest.fn(), write: jest.fn(async () => {}) },
 }));
