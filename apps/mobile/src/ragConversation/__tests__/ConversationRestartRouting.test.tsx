@@ -1,5 +1,5 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { runMigrations } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
@@ -25,8 +25,8 @@ jest.mock('../ConversationSessionsContext', () => ({
 test('ordinary chat confirms one new request without introducing feature context', async () => {
   let receive!: (event: ConversationExecutionEvent) => void;
   const begin = jest.fn(async (_id: string) => true);
-  const db = openSqliteTestDatabase(':memory:');
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   let sequence = 0;
   const store = createConversationSessions({
     retention: createConversationSessionRetention({

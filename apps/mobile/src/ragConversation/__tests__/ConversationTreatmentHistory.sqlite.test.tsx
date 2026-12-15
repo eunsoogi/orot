@@ -1,5 +1,7 @@
 // Preserve legacy reopen safety/storage assertions without restoring the retired app UI.
 import '../../../test-support/mocks/memoryDatabase';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+
 jest.mock('../ConversationTaskPanels', () =>
   require('../testFixtures/LegacyTreatmentTaskPanels'),
 );
@@ -10,7 +12,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { useState } from 'react';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -30,7 +31,7 @@ test('a saved treatment task is selected from restored history and reopened afte
   const path = join(directory, 'database.sqlite');
   let connection = openSqliteTestDatabase(path);
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
       'saved-session',

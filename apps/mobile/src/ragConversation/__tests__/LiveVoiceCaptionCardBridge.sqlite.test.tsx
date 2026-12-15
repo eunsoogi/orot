@@ -1,6 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState, NativeModules, Platform } from 'react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { nativeLiveVoice } from '../../voiceConversation/nativeRealtimeVoice';
@@ -62,7 +62,7 @@ test.each([
     let stores: ReturnType<typeof createConversationSessions>[] = [];
     let revoked = false;
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const database = f.database;
       const storage = createConversationArtifactStorage(
         scenario !== 'revoked-in-sidecar'

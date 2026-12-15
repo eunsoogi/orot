@@ -1,3 +1,4 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   approveMountedContextualOpening,
   checkOpeningsRetireWithArchiveOwner,
@@ -9,7 +10,7 @@ import {
   within,
   type RenderResult,
 } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -85,8 +86,10 @@ test.each([
         );
       };
       {
-        const connection = openSqliteTestDatabase(path);
-        await runMigrations(connection.database);
+        const connection = await openMigratedConnection(
+          openSqliteTestDatabase(path),
+        );
+
         if (removed)
           await createRecordRepository(connection.database).put(
             'health_observation',
