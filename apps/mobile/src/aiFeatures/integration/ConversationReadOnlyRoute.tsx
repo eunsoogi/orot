@@ -30,7 +30,6 @@ export function ConversationReadOnlyRoute({
   historyBehindOwnSource,
   navigationRouteKey,
   onBack,
-  onOpenSavedAnalysis,
   onOpenSource,
   services,
 }: Pick<
@@ -40,7 +39,6 @@ export function ConversationReadOnlyRoute({
   | 'historyBehindOwnSource'
   | 'navigationRouteKey'
   | 'onBack'
-  | 'onOpenSavedAnalysis'
   | 'onOpenSource'
   | 'services'
 >) {
@@ -220,10 +218,7 @@ export function ConversationReadOnlyRoute({
                 <ConversationReadOnlyFooter
                   canPaint={canPaint}
                   messages={messages}
-                  onOpenSavedAnalysis={onOpenSavedAnalysis}
                   onOpenSource={sources.onOpenSource}
-                  ownsConversationPresentation={ownsConversationPresentation}
-                  ownsCurrentSession={ownsCurrentSession}
                   services={services}
                   taskCards={session.taskCards}
                 />
