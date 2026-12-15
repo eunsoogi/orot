@@ -77,15 +77,25 @@ export const liveResponsesCommonToolsV5Permissions: readonly SettingsConsentPerm
 
 export const currentLiveConversationToolsVersion = 'v5';
 
-export type LiveCommonPolicy =
-  'common-tools-v3' | 'common-tools-v4' | 'common-tools-v5';
+/** Common Live tool policies, oldest first. Each newer one widens the last. */
+export const liveCommonPolicies = [
+  'common-tools-v3',
+  'common-tools-v4',
+  'common-tools-v5',
+] as const;
+export type LiveCommonPolicy = (typeof liveCommonPolicies)[number];
+
+type Newest<T> = T extends readonly [...unknown[], infer Last] ? Last : never;
+/** The newest, widest common Live policy. It follows `liveCommonPolicies`,
+ * and the `satisfies` fails to compile until the current version matches. */
+export const widestLiveCommonPolicy = liveCommonPolicies[
+  liveCommonPolicies.length - 1
+] as Newest<
+  typeof liveCommonPolicies
+> satisfies `common-tools-${typeof currentLiveConversationToolsVersion}`;
 
 export function isLiveCommonPolicy(value: unknown): value is LiveCommonPolicy {
-  return (
-    value === 'common-tools-v3' ||
-    value === 'common-tools-v4' ||
-    value === 'common-tools-v5'
-  );
+  return (liveCommonPolicies as readonly unknown[]).includes(value);
 }
 
 /** No older or partial receipt can authorize the shared catalog. */

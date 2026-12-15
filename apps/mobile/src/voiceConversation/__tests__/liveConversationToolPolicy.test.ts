@@ -16,21 +16,26 @@ import {
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
 import { conversationActionCatalog } from '../testSupport/conversationActionCatalogFixture';
+import { createConversationHeartRateTool } from '../../aiFeatures/integration/conversationHeartRateTool';
+import {
+  conversationToolDeclarations,
+  conversationToolIds,
+} from '../../conversationTools/conversationToolDeclarations';
 import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
   searchGatedLiveConversationTools,
 } from '../liveConversationToolPolicy';
 
+const declared = Object.values(conversationToolDeclarations);
 const policyIds = (kind: 'read' | 'action') =>
-  Object.entries(liveConversationToolPolicy)
-    .filter(([, policy]) => policy.kind === kind)
-    .map(([id]) => id)
+  declared
+    .filter(tool => tool.kind === kind)
+    .map(tool => tool.id)
     .sort();
 
 /** The widest text catalog the fixtures can build: every discovery, the
- * recording selector and both external reads. Typed heart rate needs an Apple
- * local model owner. */
+ * recording selector, both external reads and the typed heart-rate read. */
 function widestTextTools() {
   const base = fixture(true);
   const data = {
@@ -64,14 +69,40 @@ function widestTextTools() {
       'synthetic',
     ),
   }).tools;
-  return [...local, ...external];
+  // The typed route only adds this tool behind an Apple local model owner and
+  // a composer confirmation; synthetic owners build it without running it.
+  const typedHeartRate = createConversationHeartRateTool({
+    owner: {
+      operationRunId: 'synthetic',
+      signal: new AbortController().signal,
+    },
+    observer: {},
+  } as never);
+  return [...local, ...external, typedHeartRate];
 }
 
 test('names every text Conversation read tool with a Live state', () => {
+  // Both ways: a builder read without a declaration, or a declared read no
+  // builder offers, fails.
   const textIds = widestTextTools().map(tool => tool.id);
   expect(new Set(textIds).size).toBe(textIds.length);
-  expect([...textIds, 'local-typed-heart-rate'].sort()).toEqual(
-    policyIds('read'),
+  expect([...textIds].sort()).toEqual(policyIds('read'));
+});
+
+test('derives the Live policy from the declarations in declaration order', () => {
+  expect(Object.keys(liveConversationToolPolicy)).toEqual(
+    declared.map(tool => tool.id),
+  );
+  for (const tool of declared)
+    expect(liveConversationToolPolicy[tool.id]).toEqual({
+      kind: tool.kind,
+      live: tool.live,
+    });
+  const ids = (live: string) =>
+    declared.filter(tool => tool.live === live).map(tool => tool.id);
+  expect(registeredLiveConversationTools).toEqual(ids('registered'));
+  expect(searchGatedLiveConversationTools).toEqual(
+    ids('registered-with-search-consent'),
   );
 });
 
@@ -82,8 +113,8 @@ test('every labelled Conversation tool has a policy entry', () => {
   );
   for (const id of labelled)
     expect(liveConversationToolPolicy).toHaveProperty([id]);
-  expect(policyIds('action')).toContain('save-past-health-history');
-  expect(policyIds('action')).toContain('remember-conversation-answer');
+  expect(policyIds('action')).toContain(conversationToolIds.statedMemory);
+  expect(policyIds('action')).toContain(conversationToolIds.answer);
 });
 
 test('names every text Conversation action with a Live state', () => {
@@ -124,13 +155,14 @@ test.each([
     );
     const names = registration.tools.map(tool => tool.name);
     expect(names).toEqual([...registeredLiveConversationTools, ...granted]);
-    for (const id of policyIds('action')) expect(names).not.toContain(id);
-    expect(names).not.toContain('local-saved-recording-transcript');
-    expect(names).not.toContain('local-typed-heart-rate');
+    // Every declared exclusion stays off Live, including each write action.
+    for (const tool of declared)
+      if (tool.kind === 'action' || !tool.live.startsWith('registered'))
+        expect(names).not.toContain(tool.id);
   },
 );
 
-test('remote Live mutation builder excludes the 7 composer/provider-only writes and leaves only save-past-health-history', () => {
+test('remote Live mutation builder offers only the declared pending writes', () => {
   const { selected, consent } = publicEvidenceFixture();
   const base = fixture(false);
   const liveSelected = {
@@ -192,24 +224,17 @@ test('remote Live mutation builder excludes the 7 composer/provider-only writes 
   try {
     const actions =
       'actions' in mutation.execution ? mutation.execution.actions : [];
+    // Composer- and provider-only writes stay off the remote Live builder.
+    expect(actions.map(action => action.id)).toEqual(
+      declared
+        .filter(
+          tool =>
+            tool.kind === 'action' && tool.live === 'write-action-pending',
+        )
+        .map(tool => tool.id),
+    );
     expect(actions.map(action => action.id)).toEqual([
-      'save-past-health-history',
-    ]);
-    const excludedActions = Object.entries(liveConversationToolPolicy)
-      .filter(
-        ([, policy]) =>
-          policy.kind === 'action' && policy.live !== 'write-action-pending',
-      )
-      .map(([id]) => id)
-      .sort();
-    expect(excludedActions).toEqual([
-      'remember-conversation-answer',
-      'remember-current-user-statement',
-      'remember-daily-report',
-      'remember-health-summary',
-      'remember-possibilities-report',
-      'remember-prior-user-statement',
-      'save-ordinary-conversation-memory',
+      conversationToolIds.statedMemory,
     ]);
   } finally {
     mutation.disposeAnswerMemory();

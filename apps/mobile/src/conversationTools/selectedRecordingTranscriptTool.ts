@@ -1,3 +1,4 @@
+import { conversationToolIds } from './conversationToolDeclarations';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -19,7 +20,7 @@ export function createSelectedRecordingTranscriptTool(
 ): EvidenceSearchTool {
   const { sourceId, isCurrent } = selected;
   const tool = createLocalEvidenceSearchTool({
-    id: 'local-saved-recording-transcript',
+    id: conversationToolIds.recordingTranscript,
     sourceKind: 'personal_record',
     maxResults: 6,
     rag: data.rag,
