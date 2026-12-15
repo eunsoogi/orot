@@ -1,6 +1,7 @@
 import * as recovery from '../dailyReportRecoveryBridge';
 import * as linked from '../dailyLinkedSource';
 import { Alert } from 'react-native';
+import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { createDailyReportIdentity } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -11,6 +12,8 @@ import { createDailyReportFeature } from '../dailyReportFeature';
 import { interactiveDailyMode } from '../dailyLinkConsent';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import {
+  dailyFixtureLinkId,
+  expectDailyLinkedReceipt,
   linkCalls,
   linkedWorkoutId,
   prepareLinkedRows,
@@ -26,7 +29,6 @@ afterEach(() => {
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
-
 test.each([
   'allow',
   'save-error',
@@ -90,8 +92,7 @@ test.each([
       .spyOn(bridge, 'getAvailability')
       .mockResolvedValue({ status: 'available' });
     const payloads: ReturnType<typeof serializeAppleRequest>[] = [];
-    let heartIndex = 0;
-    let workoutIndex = -1;
+    let [heartIndex, workoutIndex] = [0, -1];
     jest.spyOn(bridge, 'generate').mockImplementation(async request => {
       if (declined && !payloads.length) {
         const message = request.messages.find(item => item.role === 'user');
@@ -104,6 +105,7 @@ test.each([
         );
         expect([heartIndex, workoutIndex]).not.toContain(-1);
       }
+      expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
       const payload = serializeAppleRequest(request);
       payloads.push(payload);
       const count = payload.nativeToolResults.length;
@@ -113,7 +115,11 @@ test.each([
           text: '',
           finishReason: 'tool_calls',
           toolCalls: [
-            { id: 'lookup-' + count, name, arguments: { index: heartIndex } },
+            {
+              id: dailyFixtureLinkId(count),
+              name,
+              arguments: { index: heartIndex },
+            },
           ],
         };
       return {
@@ -144,12 +150,11 @@ test.each([
     const result = await started.result;
     if (declined) {
       expect(retrieval).not.toHaveBeenCalled();
-      expect(payloads[1]?.nativeToolResults[0]?.result).toMatchObject({
-        items: [
-          { index: heartIndex, text: expect.stringContaining('Unavailable') },
-        ],
+      expect(payloads[1]?.nativeToolCalls[0]).toMatchObject({
+        name: linkCalls[0],
+        arguments: { index: heartIndex },
       });
-      // After declining or failing a prompt, no further link tools are offered.
+      expect(payloads[1]?.nativeToolResults[0]?.result).toEqual([]);
       for (const linkName of linkCalls)
         expect(payloads[1]?.toolNames).not.toContain(linkName);
       expect(ask).toHaveBeenCalledTimes(1);
@@ -159,7 +164,6 @@ test.each([
       );
       expect(result.status).toBe('completed');
       if (result.status !== 'completed') throw new Error('Missing report');
-      // Denying linked reads still permits interpretation of exact local facts.
       expect(result.report.supportedContext).toContainEqual({
         section: 'model',
         text: expect.stringContaining('심박을 측정한 시각'),
@@ -213,10 +217,7 @@ test.each([
     }
     for (const [n, name] of linkCalls.entries()) {
       expect(payloads[n]?.toolNames).toContain(name);
-      const reply = payloads[n + 1]?.nativeToolResults[n]?.result;
-      expect(reply).toMatchObject({
-        items: [{ index: 0, text: expect.stringContaining(name) }],
-      });
+      expectDailyLinkedReceipt(payloads[n + 1], n);
     }
     expect(ask).toHaveBeenCalledTimes(6);
     expect(result.status).toBe('completed');

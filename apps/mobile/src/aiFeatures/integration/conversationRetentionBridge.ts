@@ -8,16 +8,16 @@ import type { HistoricalDialogueParent } from '../../ragConversation/conversatio
 import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type {
-  RagConversationObserver,
-  RagConversationOutcome,
-} from '../../ragConversation/service';
+import type { RagConversationObserver } from '../../ragConversation/service';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  createDocumentExcerptRun,
+  type ConversationRetentionBridge,
+} from './retainDocumentExcerptCoverage';
 import { captureConversationSources } from './captureConversationSources';
 import { stableJson } from './evidenceUtils';
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { healthSourceDependencies } from '../../ragConversation/conversationHealthDeletion';
-
 /** Capture every input before saving; missing lineage never masquerades as a successful write. */
 export function createConversationRetentionBridge(input: {
   readonly observer?: RagConversationObserver;
@@ -32,18 +32,15 @@ export function createConversationRetentionBridge(input: {
   readonly priorUserReports?: readonly string[];
   readonly priorDialogueOmitted?: true;
   readonly signal: AbortSignal;
-}) {
+}): ConversationRetentionBridge {
   let references: readonly EvidenceReference[] | undefined;
+  const documentExcerpt = createDocumentExcerptRun(input.registry);
   return {
+    documentRangeRecovery: documentExcerpt.recovery,
     onValidatedEvidence(value: readonly EvidenceReference[]) {
       references = value;
     },
-    async finish(outcome: RagConversationOutcome): Promise<{
-      readonly outcome: RagConversationOutcome;
-      readonly retained: boolean;
-    }> {
-      // A verified local Memory receipt acknowledges the original answer's pin;
-      // it is not another model-generated answer to capture or retry saving.
+    async finish(outcome) {
       if (
         outcome.status === 'answer' &&
         (outcome.committedAnswerMemory || outcome.alreadySavedAnswerMemory)
@@ -105,6 +102,7 @@ export function createConversationRetentionBridge(input: {
             [...admitted, ...outcome.citations],
             input.registry,
             signal,
+            documentExcerpt.current(),
           ),
         );
         const citations = outcome.citations.map(reference =>

@@ -1,3 +1,4 @@
+import { routedPossibilityAnalysisBaseVersion } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { coldActionContracts } from './restoreColdConversationActions';
 import type {
   EvidenceBatch,
@@ -79,6 +80,13 @@ export async function captureColdRagConversationState(input: {
     input.knownCallIds,
     reference => input.registry.resolve(reference),
   );
+  const task = input.options.task;
+  const clinicalVersion = routedPossibilityAnalysisBaseVersion({
+    taskVersion: task.taskVersion,
+    ...('analysisClinicalVersion' in task
+      ? { analysisClinicalVersion: task.analysisClinicalVersion }
+      : {}),
+  });
   return JSON.parse(
     JSON.stringify({
       factoryVersion: COLD_RAG_FACTORY_VERSION,
@@ -90,7 +98,10 @@ export async function captureColdRagConversationState(input: {
         initialSearch: input.options.initialSearch ?? null,
         task: {
           taskType: input.options.task.taskType,
-          taskVersion: input.options.task.taskVersion,
+          taskVersion: task.taskVersion,
+          ...(clinicalVersion
+            ? { analysisClinicalVersion: clinicalVersion }
+            : {}),
         },
         photo: input.options.photoInput
           ? { evidenceIds: [...input.options.photoInput.evidenceIds] }

@@ -104,7 +104,10 @@ enum ManualHistoryUITestSupport {
             + (observeGeometry ? ["-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"] : [])
             + (initialDate.map { ["-OROT_TEST_MANUAL_HISTORY_DATE", $0] } ?? [])
         app.launch()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        // Seeding appearance can leave sync onboarding ahead of Overview. Choose Later without requesting Health access.
+        let conversationID = "rag-conversation-screen"
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: UITestConditions.element(app, conversationID))
+        NavigationUITestConditions.route(app, markers: [conversationID])
     }
 
     /// Records only exposes a static entry; protected Memory reads belong to the child.

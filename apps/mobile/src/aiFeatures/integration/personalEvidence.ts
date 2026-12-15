@@ -1,3 +1,5 @@
+import { registerCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
+import { registerCanonicalMedicationPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { registerLivePersonalLocation } from './verifiedBoundToolRead';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ReviewState } from '@orot/domain';
@@ -231,6 +233,13 @@ export function buildPersonalEvidence(input: {
       persisted?.id,
       persisted,
     );
+    if (entry.kind === 'evidence_span' && persisted && sourceEntry)
+      registerCanonicalDocumentPromptEvidence(input.registry, item, [
+        entry,
+        sourceEntry,
+      ]);
+    if (entry.kind === 'medication_definition' && persisted)
+      registerCanonicalMedicationPromptEvidence(input.registry, item, entry);
     registerLivePersonalLocation(input.registry, item);
     items.push(item);
     recordsByEvidenceId.set(item.evidenceId, entry);

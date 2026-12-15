@@ -51,8 +51,7 @@ export function createHealthContextReader(
       // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
       .execute('PRAGMA temp_store = MEMORY')
       .then(async () => {
-        // Reuse an already-installed generation catalog instead of running 44 DDL
-        // statements inside a write transaction on every cold conversation turn.
+        // A verified catalog avoids a write transaction on every cold turn.
         if (await provePreinstalledHealthGeneration(database)) return;
         await database.transaction(ensureHealthContextGeneration);
       })
@@ -92,9 +91,8 @@ export function createHealthContextReader(
       }
       const key = healthContextReportCacheKey(window, topics);
       const cached = cache.get(key);
-      // For a cold ordinary measurement the cache probe has nothing to
-      // validate. Preserve the same in-transaction and post-commit checks,
-      // and leave the other report paths untouched.
+      // An uncached measurement skips only the cache probe. Transaction
+      // and post-commit generation checks still apply.
       const current =
         cached || !prepareMeasurements
           ? await traceHealthContext(trace, 'generation', () =>
@@ -132,6 +130,8 @@ export function createHealthContextReader(
             calendar,
             undefined,
             preparedCalendar,
+            // Standalone restoration and chart readers keep their raw path.
+            'stored-days',
           ),
         ],
         signal,
@@ -141,9 +141,8 @@ export function createHealthContextReader(
       const snapshot = publish(key, report!);
       return returnCommittedSnapshot ? snapshot : report!;
     };
-    // The tool can consume the committed snapshots directly. Its single-topic
-    // freshness reads can then reuse both the reports and their exact digests.
-    // Ordinary reader callers keep their mutable first result above.
+    // The tool reuses committed snapshots and digests for freshness checks.
+    // Ordinary callers keep their mutable first result above.
     const readTopics: HealthContextTopicReader = async (
       window,
       requested,
@@ -187,6 +186,10 @@ export function createHealthContextReader(
             trace,
             cache,
             calendar,
+            undefined,
+            undefined,
+            // Apply the same per-day proof and raw fallback to the combined pass.
+            'stored-days',
           );
           // A deletion can invalidate hits while the transaction waits in the
           // queue. Check them together with the newly calculated reports.

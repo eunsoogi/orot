@@ -18,16 +18,35 @@ export const visitRecommendationRequirements = {
 export const APPLE_FOUNDATION_MODEL_SELECTION_ID =
   'apple-foundation-models-system-default';
 
+// Legacy on-device Foundation Models had a 4k input-plus-output window.
+const LEGACY_APPLE_CONTEXT_WINDOW = 4096;
+
 export function createAppleSelectionOption(
   status: AppleAvailabilityStatus,
+  nativeContextWindow?: number,
+  nativeContextAdmission?: boolean,
 ): ProviderSelectionOption {
   const unavailableMessage = appleUnavailableMessage(status);
+  const contextWindow =
+    typeof nativeContextWindow === 'number' &&
+    Number.isSafeInteger(nativeContextWindow) &&
+    nativeContextWindow > 0
+      ? nativeContextWindow
+      : undefined;
   // Apple exposes the system-selected model as one choice, not a versioned catalog.
   return {
     provider: appleFoundationModelsProvider,
     modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
     displayName: 'Apple Intelligence',
     privacyBoundary: 'on-device',
+    ...(status === 'available'
+      ? {
+          ...(nativeContextAdmission === true && contextWindow !== undefined
+            ? { nativeContextAdmission: true as const }
+            : {}),
+          contextWindowTokens: contextWindow ?? LEGACY_APPLE_CONTEXT_WINDOW,
+        }
+      : {}),
     availability:
       unavailableMessage === null
         ? { status: 'available' }
@@ -38,7 +57,11 @@ export function createAppleSelectionOption(
 export async function loadAppleSelectionOption(): Promise<ProviderSelectionOption> {
   try {
     const availability = await appleFoundationModelsProvider.getAvailability();
-    return createAppleSelectionOption(availability.status);
+    return createAppleSelectionOption(
+      availability.status,
+      availability.contextWindowTokens,
+      availability.nativeContextAdmission,
+    );
   } catch {
     return {
       provider: appleFoundationModelsProvider,

@@ -106,7 +106,7 @@ export function createConversationVisitTurn(deps: {
       }
       const providerKind =
         'providerErrorCode' in result
-          ? providerFailureKind(result.providerErrorCode)
+          ? providerFailureKind(result.providerErrorCode, 'report')
           : undefined;
       const kind =
         providerKind ??

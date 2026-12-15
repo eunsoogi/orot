@@ -85,6 +85,7 @@ export function createHealthContextTool(
   feature: 'disease' | 'rag' | 'visit' = 'disease',
   refreshUnexposed = false,
   resolveWindow?: ResolveHealthContextWindow,
+  compactReport = feature !== 'rag',
 ): EvidenceSearchTool {
   return {
     ...healthContextToolDefinition(feature),
@@ -184,6 +185,9 @@ export function createHealthContextTool(
                 : report,
             scope,
             detail: input.detail as HealthContextDetail,
+            // Compact only the requested report projection. Its full snapshot
+            // still owns the revision, source and same-turn freshness checks.
+            compactReport,
           });
           items.push(item);
           // Legacy bounded callers keep their envelope allowance; interactive work

@@ -14,6 +14,9 @@ export type AppleAvailabilityStatus =
 export interface AppleModelAvailability {
   readonly status: AppleAvailabilityStatus;
   readonly detail?: string;
+  /** Native local-model context size, not the remaining capacity of a session. */
+  readonly contextWindowTokens?: number;
+  readonly nativeContextAdmission?: boolean;
 }
 
 export interface AppleCancellationSignal {
@@ -30,6 +33,7 @@ export type AppleNativeHandoffFence = () => Promise<
 export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
+  readonly analysisContextWindow?: number;
 }
 
 export type AppleNativeStreamPacket =
@@ -45,7 +49,15 @@ export type AppleNativeStreamPacket =
 
 export interface AppleFoundationModelsNativeBridge {
   getAvailability(): Promise<AppleModelAvailability>;
-  generate(request: LanguageModelRequest, requestId: string): Promise<LanguageModelResponse>;
-  stream(request: LanguageModelRequest, requestId: string): AsyncIterable<AppleNativeStreamPacket>;
+  generate(
+    request: LanguageModelRequest,
+    requestId: string,
+    analysisWindow?: number,
+  ): Promise<LanguageModelResponse>;
+  stream(
+    request: LanguageModelRequest,
+    requestId: string,
+    analysisWindow?: number,
+  ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;
 }

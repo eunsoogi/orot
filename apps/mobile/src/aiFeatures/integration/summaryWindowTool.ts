@@ -170,6 +170,7 @@ export function summaryPeriodTools(
       'rag',
       false,
       data.resolveHealthContextWindow,
+      true,
     ),
     {
       window: explicitWindow,

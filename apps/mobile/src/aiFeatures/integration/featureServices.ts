@@ -31,7 +31,7 @@ import {
   budgetAfterPublicSearch,
   runDefaultPublicSearch,
 } from './defaultPublicSearch';
-import { diseaseTaskWithPublicContext } from './diseaseTaskWithPublicContext';
+import { diseasePublicContextTaskForBudget } from './diseaseTaskWithPublicContext';
 import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
@@ -161,21 +161,23 @@ export function createAiFeatureServices(
     const invocation = { ...observer, signal: operationSignal };
     const resolver = (reference: EvidenceReference) =>
       registry.resolve(reference);
-    const outcome = await (summary
-      ? diseaseRunner(
-          workflow,
-          undefined,
-          invocation,
-          resolver,
-          publicSummaryTaskForProvider(selected.provider.id, registry),
-        )
-      : diseaseRunner(
-          workflow,
-          undefined,
-          invocation,
-          resolver,
-          diseaseTaskWithPublicContext,
-        ));
+    const budget = workflow.execution.budget;
+    const task = summary
+      ? publicSummaryTaskForProvider(selected.provider.id, registry, {
+          budget,
+          providerWindowTokens:
+            selected.provider.capabilities.contextWindowTokens,
+          remoteProcessing: selected.remoteProcessing,
+          authorizedPublicContext: publicSearch.status === 'success',
+        })
+      : diseasePublicContextTaskForBudget(budget);
+    const outcome = await diseaseRunner(
+      workflow,
+      undefined,
+      invocation,
+      resolver,
+      task,
+    );
     // Keep saved interpretations so reopening possibilities cannot turn them into facts.
     return summaryPersistence.save(
       annotatePublicSearchLimit(outcome, publicSearch),

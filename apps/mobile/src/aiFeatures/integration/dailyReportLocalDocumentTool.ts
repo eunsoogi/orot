@@ -1,3 +1,5 @@
+import { assertDailyAnalysisContext } from './dailyReportContextBudget';
+import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
@@ -11,7 +13,11 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
 import type { SelectedAiResolution } from './provider';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
-import { stableJson } from './evidenceUtils';
+import {
+  dailyQuoteProject,
+  dailyScopedReadDispatch,
+  prepareDailyDocumentQuoteFlow,
+} from './dailyReportDocumentQuoteStage';
 import {
   requestedIndex,
   dailyReadAt,
@@ -53,7 +59,6 @@ export function bindDailyReportLocalDocumentTool(input: {
     !input.current()
   )
     return;
-
   const groups = input.factSourceIndexes;
   const admitted = new Map<number, DailyRead>();
   const available = new Map<DailyRead['name'], number[]>();
@@ -91,7 +96,6 @@ export function bindDailyReportLocalDocumentTool(input: {
     input.current() &&
     witness.isCurrent() &&
     native.current();
-
   const links = input.links
     ? dailyLinkSession(input.links, day, snapshot, groups, admitted)
     : undefined;
@@ -105,23 +109,11 @@ export function bindDailyReportLocalDocumentTool(input: {
         row.span?.text === initial.span?.text
       );
     });
-  const dispatch = async (
-    request: LanguageModelRequest,
-    signal: AbortSignal,
-    reprove: () => Promise<boolean>,
-  ) => {
-    const stamp = stableJson(request);
-    const current = () => owns(signal) && stableJson(request) === stamp;
-    let sampled = false;
-    let handoffAdmitted = false;
-    const response = await native.dispatch(request, signal, async () => {
-      if (sampled || !current()) return false;
-      sampled = true;
-      handoffAdmitted = !!(await reprove()) && current();
-      return handoffAdmitted;
-    });
-    return handoffAdmitted && current() ? response : undefined;
-  };
+  const dispatch = dailyScopedReadDispatch(
+    owns,
+    request => assertDailyAnalysisContext(request, selected),
+    (...args) => native.dispatch(...args),
+  );
   return {
     consulted: () => links?.consulted() === true,
     close() {
@@ -140,12 +132,20 @@ export function bindDailyReportLocalDocumentTool(input: {
     > {
       if (dispatched || !owns(signal) || request.tools?.length) return;
       dispatched = true;
-
       const ids = new Set<string>();
-      let messages = request.messages;
+      const linkIds = new Set<string>();
+      const project = dailyQuoteProject(input.data, signal);
+      const quotes = await prepareDailyDocumentQuoteFlow(
+        request,
+        [...admitted.values()].flatMap(read => (read.span ? [read.span] : [])),
+        project(snapshot.values),
+      );
+      let messages = quotes.opening;
       let evidence = facts;
-      // Each callback consumes one domain. Never hand the same call back to a
-      // different SDK producer or offer a domain again after its read.
+      const readCurrent = async () => {
+        const fresh = await input.reprove(signal);
+        return !!fresh && matches(fresh) && (!links || (await links.recheck()));
+      };
       while (owns(signal)) {
         const tools = [
           ...Array.from(available, ([name, indexes]) =>
@@ -155,15 +155,10 @@ export function bindDailyReportLocalDocumentTool(input: {
         ];
         const offer: LanguageModelRequest = {
           ...request,
-          messages,
+          messages: compactSettledDailyLinkIds(messages, linkIds),
           ...(tools.length ? { tools } : {}),
         };
-        const response = await dispatch(offer, signal, async () => {
-          const fresh = await input.reprove(signal);
-          return (
-            !!fresh && matches(fresh) && (!links || (await links.recheck()))
-          );
-        });
+        const response = await dispatch(offer, signal, readCurrent);
         if (!response) return;
         if (response.finishReason !== 'tool_calls') {
           if (used.length) {
@@ -192,8 +187,7 @@ export function bindDailyReportLocalDocumentTool(input: {
           facts[read.index]?.role !== 'evidence'
         )
           return;
-        // Capture the validated fields before awaiting a fresh read. Provider
-        // response objects must not be able to retarget a pending callback.
+        // Freeze the validated callback target before any asynchronous read.
         const accepted = {
           id: call.id,
           name: call.name,
@@ -205,6 +199,19 @@ export function bindDailyReportLocalDocumentTool(input: {
         if (!fresh || !owns(signal) || !matches(fresh)) return;
         const base = accepted.name === read.name;
         if (base && !available.delete(read.name)) return;
+        if (base && read.span) {
+          const quotation = await quotes.select({
+            call: accepted,
+            span: read.span,
+            evidence,
+            project: project(fresh.values),
+            current: () => owns(signal),
+            dispatch: quote => dispatch(quote, signal, readCurrent),
+          });
+          if (!quotation) return;
+          ({ messages, evidence } = quotation);
+          continue;
+        }
         const item = !base
           ? await links?.lookup(
               accepted.name,
@@ -216,19 +223,23 @@ export function bindDailyReportLocalDocumentTool(input: {
                 return !!renewed && matches(renewed);
               },
             )
-          : await projectDailyRead(read, fresh, groups, input.data, signal);
+          : await projectDailyRead(
+              read,
+              fresh,
+              groups,
+              input.data,
+              signal,
+              facts[read.index]?.text,
+            );
         if (!item || !owns(signal)) return;
+        if (!base) linkIds.add(accepted.id);
+        const result = base ? { items: [item] } : item;
+        quotes.note({ name: accepted.name, index: read.index, result });
         messages = [
           ...messages,
           { role: 'assistant', content: '', toolCalls: [accepted] },
-          { role: 'tool', toolCallId: accepted.id, result: { items: [item] } },
+          { role: 'tool', toolCallId: accepted.id, result },
         ];
-        if (base && read.span)
-          evidence = evidence.map((fact, i) =>
-            i === read.index
-              ? { ...fact, text: fact.text + '\n' + item.text }
-              : fact,
-          );
       }
     },
   };

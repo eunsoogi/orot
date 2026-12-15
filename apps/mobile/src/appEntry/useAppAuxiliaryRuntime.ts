@@ -9,6 +9,7 @@ import { useCalendarAccessRecord } from '../calendar/useCalendarAccessRecord';
 import type { CalendarBridge } from '../calendar/types';
 import { syncLocalPreviouslyRequestedHealthKit } from '../healthkit/autoSyncLocal';
 import { observeForegroundWorkoutChanges } from '../healthkit/foregroundWorkoutObservation';
+import { observeHealthQuantityDayFill } from '../healthEvidence/healthContext/quantityDayFillStartup';
 
 /** Runs independently from the retained chart/read route; no synchronization
  * or recovery starts until the startup presentation permits runtime work. */
@@ -21,6 +22,11 @@ export function useAppAuxiliaryRuntime(
   const calendarSync = useCalendarAutoSync(calendarBridge, active);
   useCalendarAccessRecord(calendarSync.access, active, calendarBridge);
   useICloudBackup(active);
+  // Prepare existing imports after first display, even if no AI tool is used.
+  useEffect(
+    () => (active ? observeHealthQuantityDayFill() : undefined),
+    [active],
+  );
   useEffect(() => {
     if (!active) return;
     // Keeps the file protection and backup attributes migrated at launch
