@@ -20,13 +20,13 @@ jest.mock('../recordingTranscriptPin', () =>
 jest.mock('../../routes/recentSourceReader', () => ({
   loadRecentSourceMaterial: (...args: []) => mockRead(...args),
 }));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtected,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => mockProtected,
+    undefined,
+    true,
+  ),
+);
 jest.mock('../ConversationSessionsContext', () => ({
   useRootConversationVisibilitySubscription: () => mockSubscribe,
 }));
