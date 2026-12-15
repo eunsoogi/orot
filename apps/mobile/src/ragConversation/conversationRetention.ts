@@ -21,6 +21,7 @@ export interface ConversationRetentionCandidate {
   readonly answer: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
   readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
+  readonly possibilityPhotoSources?: import('../diseaseHypotheses/possibilityPhotoSources').PossibilityPhotoSources;
   /** Local layout only; not provider history or authority. */
   readonly archivedA2UILayout?:
     | ArchivedA2UILayout

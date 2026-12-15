@@ -1,10 +1,17 @@
-import { render } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { createDailyReportIdentity } from '@orot/domain';
 import {
   createManualHistoryRepository,
   createRecordRepository,
 } from '@orot/storage';
 import {
   DailyReportSourceLinks,
+  dailyReportSourceAvailability,
   hasDailyReportCitations,
 } from '../DailyReportSourceLinks';
 import { createDailyReportSourceResolver } from '../dailyReportSources';
@@ -21,10 +28,9 @@ import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestF
 
 type Feature = ReturnType<typeof createDailyReportFeature>;
 
-/** Opening Daily photo and meal lines is follow-up #3946. Until then a saved
- * report keeps the line as written, and the line never brings a source
- * button that could read as unavailable. */
-test('a saved Daily photo line stays as written and never makes the source button unavailable', async () => {
+/** A saved description can offer a source check, but only a re-proven
+ * protected original can appear as a selectable link. */
+test('a legacy Daily photo line stays as written and does not become a source link', async () => {
   const run = await savedDaily('손등의 붉은 부위');
   try {
     const saved = await run.storage.lookup(run.identity);
@@ -74,8 +80,8 @@ test('a saved Daily photo line stays as written and never makes the source butto
     expect(opened.status).toBe('current');
     expect(JSON.stringify(opened)).not.toMatch(/conversation_image|meal/);
 
-    // A report cited only by photo, meal or notice lines draws no source
-    // button at all, so "unavailable" can never appear for them.
+    // A photo claim may launch the resolver, but only a current stored source
+    // mapping may turn it into a link. Notices are never candidates.
     const supplementOnly = {
       observations: [],
       supportedContext: saved.report.supportedContext.filter(claim =>
@@ -87,6 +93,10 @@ test('a saved Daily photo line stays as written and never makes the source butto
     expect(supplementOnly.supportedContext).toContainEqual(line);
     expect(hasDailyReportCitations(saved.report)).toBe(true);
     expect(hasDailyReportCitations(supplementOnly)).toBe(false);
+    expect(dailyReportSourceAvailability(supplementOnly)).toBe(
+      'verify-supplemental',
+    );
+    const photoReads = run.f.read.mock.calls.length;
     const view = await render(
       <DailyReportSourceLinks
         identity={run.identity}
@@ -95,10 +105,21 @@ test('a saved Daily photo line stays as written and never makes the source butto
         resolve={resolve}
         onOpen={jest.fn()}
         onStale={jest.fn()}
-        sourceAvailable={hasDailyReportCitations(supplementOnly)}
+        sourceAvailable={hasDailyReportCitations(saved.report)}
+        testIDPrefix="daily-legacy-photo"
       />,
     );
-    expect(view.toJSON()).toBeNull();
+    try {
+      await fireEvent.press(screen.getByTestId('daily-legacy-photo-sources'));
+      await waitFor(() =>
+        expect(screen.queryByTestId('daily-legacy-photo-sources')).toBeNull(),
+      );
+      expect(screen.queryByText(line!.text)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(run.f.read).toHaveBeenCalledTimes(photoReads);
+    } finally {
+      await view.unmount();
+    }
   } finally {
     run.f.close();
   }
@@ -137,14 +158,45 @@ test('the saved screen and the Overview keep the photo, meal and omission lines'
         onStale={jest.fn()}
       />,
     );
-    const screen = JSON.stringify(view.toJSON());
+    const savedScreen = JSON.stringify(view.toJSON());
     const overview = JSON.stringify(dailyReportPresentation(saved));
     for (const line of lines) {
-      expect(screen).toContain(JSON.stringify(line).slice(1, -1));
+      expect(savedScreen).toContain(JSON.stringify(line).slice(1, -1));
       expect(overview).toContain(JSON.stringify(line).slice(1, -1));
     }
     await view.unmount();
   } finally {
     run.f.close();
+  }
+});
+
+test('a supplemental-only prose claim does not reveal a source launcher or alert without a verified link', async () => {
+  const resolve = jest.fn(async () => ({
+    status: 'current' as const,
+    sources: [],
+    presentation: { statistics: [], directSources: [], otherSources: [] },
+    presentationOwnerCurrent: undefined,
+  }));
+  const view = await render(
+    <DailyReportSourceLinks
+      identity={createDailyReportIdentity('2035-01-01', 'UTC')}
+      runId="synthetic-supplement-only"
+      revision={1}
+      resolve={resolve}
+      onOpen={jest.fn()}
+      onStale={jest.fn()}
+      sourceAvailable="verify-supplemental"
+      testIDPrefix="daily-unverified"
+    />,
+  );
+  try {
+    await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('daily-unverified-sources')).toBeNull();
+    expect(
+      screen.queryByTestId('daily-unverified-individual-member-0'),
+    ).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally {
+    await view.unmount();
   }
 });

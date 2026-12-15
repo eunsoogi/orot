@@ -16,7 +16,7 @@ import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
 import { dailyReportVisibleSourceErrors } from './conversationDailyReportText';
 import {
   DailyReportSourceLinks,
-  hasDailyReportCitations,
+  dailyReportSourceAvailability,
 } from './DailyReportSourceLinks';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import type { AiFeatureServices } from './featureServices';
@@ -130,7 +130,7 @@ export function DailyReportSavedSection({
       )}
       {onOpenSource ? (
         <DailyReportSourceLinks
-          sourceAvailable={hasDailyReportCitations(saved.report)}
+          sourceAvailable={dailyReportSourceAvailability(saved.report)}
           identity={saved.context.identity}
           runId={saved.runId}
           revision={saved.revision}

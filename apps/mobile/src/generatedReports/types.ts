@@ -43,6 +43,7 @@ export interface GeneratedReportDetail {
   readonly possibilityEvidenceCount?: number;
   /** Scoped typed original only; never returned in list metadata or persisted. */
   readonly possibilityOriginalCurrent?: () => boolean;
+  readonly archivedPossibilityPhotos?: import('../diseaseHypotheses/PossibilityPhotoSourceControls').Display;
   /** Existing complete Possibility narrative only; conveys no source authority. */
   readonly savedPossibilityNarrative?: true;
   readonly paragraphs: readonly string[];

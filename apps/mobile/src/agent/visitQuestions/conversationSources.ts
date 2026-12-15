@@ -1,3 +1,4 @@
+import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { readMealPeriod } from '@orot/storage';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -18,6 +19,28 @@ function instant(at: string) {
   };
 }
 
+type PhotoSource = Extract<
+  VisitQuestionConversationSource,
+  { kind: 'conversation_photo' }
+>;
+
+async function reviewPhoto(source: PhotoSource, ownsRequest: () => boolean) {
+  if (!Number.isFinite(Date.parse(source.occurredAt))) return;
+  const match = /^([^#]+)#([1-3])$/u.exec(source.id);
+  if (!match || source.revision !== 'sent-jpeg-v1') return;
+  const [, reply, position] = match;
+  const photoIndex = Number(position) - 1;
+  const review = await openConversationPhotoReview(
+    { ...instant(source.occurredAt), timeZone: 'UTC' },
+    ownsRequest,
+  );
+  const target = review?.groups.find(
+    group =>
+      group.direct?.reply === reply && photoIndex < (group.photoCount ?? 3),
+  )?.direct;
+  if (target && review?.owned()) return { photoIndex, review, target };
+}
+
 /**
  * Read the source behind a citation again. A photo must still be a visible,
  * owned and undeleted submission that held this position; its saved
@@ -31,20 +54,7 @@ async function current(
     if (!Number.isFinite(Date.parse(source.occurredAt))) return undefined;
     const window = instant(source.occurredAt);
     if (source.kind === 'conversation_photo') {
-      const [reply, position] = source.id.split('#');
-      const review = await openConversationPhotoReview(
-        { ...window, timeZone: 'UTC' },
-        () => true,
-      );
-      const index = Number(position);
-      const held = review?.groups.some(
-        group =>
-          group.direct?.reply === reply &&
-          Number.isInteger(index) &&
-          index >= 1 &&
-          index <= (group.photoCount ?? 3),
-      );
-      return held && review?.owned() ? null : undefined;
+      return (await reviewPhoto(source, () => true)) ? null : undefined;
     }
     const { openLocalAgentMemoryDatabase } =
       require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
@@ -67,7 +77,7 @@ async function current(
   }
 }
 
-/** Open a cited Conversation photo or meal for display. No image is read:
+/** Open metadata and an ephemeral photo loader. No image is read here:
  * a photo shows its saved label and kept description once its submission is
  * still visible and owned; a meal shows its current time, slot and menus. A
  * deleted, hidden or changed source reads as missing. */
@@ -77,6 +87,53 @@ export async function readConversationEvidenceSource(
 ): Promise<
   import('../../aiFeatures/integration/evidenceSourceDocument').EvidenceSourceReadResult
 > {
+  if (source.kind === 'conversation_photo') {
+    const held = await reviewPhoto(source, () => !signal.aborted).catch(
+      () => undefined,
+    );
+    if (signal.aborted) return { status: 'unavailable' };
+    if (!held) return { status: 'missing' };
+    const { photoIndex, review, target } = held;
+    return {
+      status: 'available',
+      retainedSourceCurrent: review.owned,
+      document: {
+        sourceKind: 'conversation_evidence',
+        source,
+        photo: {
+          current: review.owned,
+          subscribe: review.subscribe,
+          async read(imageSignal) {
+            const protection = createNativeProtectedDataWitness();
+            if (!protection) return;
+            let interrupted = false;
+            const stop = protection.subscribeToLoss(() => {
+              interrupted = true;
+            });
+            const active = () =>
+              !interrupted &&
+              !imageSignal.aborted &&
+              review.owned() &&
+              protection.isForeground();
+            try {
+              if (!active() || !(await protection.confirmAvailable())) return;
+              const before = await review.recheck();
+              if (!active() || !before?.current()) return;
+              const images = await review.read(
+                target,
+                () => active() && before.current(),
+              );
+              if (!images?.[photoIndex] || !active()) return;
+              if (!(await protection.confirmAvailable()) || !active()) return;
+              if (before.current()) return images[photoIndex];
+            } finally {
+              stop();
+            }
+          },
+        },
+      },
+    };
+  }
   const fact = await current(source);
   if (signal.aborted) return { status: 'unavailable' };
   if (fact === undefined) return { status: 'missing' };
