@@ -10,8 +10,11 @@ trap 'chmod -R u+w "$orot_test_root"; rm -rf "$orot_test_root"' EXIT
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingBackupEligibility.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \
   "$repository_root/scripts/tests/HostProtectedFiles.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
+  "$repository_root/scripts/tests/RecordingCaptureFilesHostRegression.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostRegression.swift" \
   -o "$orot_test_root/RecordingBackupEligibilityHostRegression"
 

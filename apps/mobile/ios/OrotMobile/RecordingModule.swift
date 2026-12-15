@@ -96,6 +96,9 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
         playbackTimer?.cancel()
         playbackPlayer?.stop()
         recorder?.stop()
+        if let recordingURL {
+            RecordingCaptureFiles.shared.abandon(recordingURL)
+        }
         releasePlaybackAudio()
         releaseCaptureAudio()
     }
@@ -203,6 +206,7 @@ public final class RecordingModule: RCTEventEmitter, AVAudioPlayerDelegate {
         #endif
         if let pendingRecordingURL {
             try? FileManager.default.removeItem(at: pendingRecordingURL)
+            RecordingCaptureFiles.shared.abandon(pendingRecordingURL)
         }
         pendingRecordingURL = nil
         startInProgress = false

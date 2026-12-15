@@ -11,6 +11,7 @@ struct RecordingBackupEligibilityHostRegression {
     static func main() throws {
         try Host.start()
         var cases = HostRegressionCases()
+        RecordingCaptureFilesHostRegression.register(&cases)
         cases.run("one recording excluded moments earlier is included after directory()", needsProtectedFiles: true) {
             try Host.reset()
             let file = try RecordingFileSecurity.fileURL(id: Host.newID(), extension: "m4a")

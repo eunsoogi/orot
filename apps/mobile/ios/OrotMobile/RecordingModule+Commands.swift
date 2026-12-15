@@ -206,40 +206,30 @@ public extension RecordingModule {
                 allowUnverifiedProtectionForSimulator = false
             #endif
 
-            let completedAt = Date()
-            let fileProtection: String
-            let excludedFromBackup: Bool
-            do {
-                let security = try RecordingFileSecurity.protect(
-                    url,
-                    allowUnverifiedProtectionForSimulator: allowUnverifiedProtectionForSimulator,
-                )
-                fileProtection = security.protection
-                excludedFromBackup = security.excludedFromBackup
-            } catch {
-                fileProtection = "unknown"
-                excludedFromBackup = false
-            }
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                self.resetAfterFailure()
-                reject("RECORDING_FILE_MISSING", "The completed recording file could not be found.", nil)
-                return
-            }
-
-            let result: [String: Any] = [
-                "id": identifier,
-                "durationMs": self.lastDurationMs,
-                "startedAt": Self.timestamp(startDate),
-                "completedAt": Self.timestamp(completedAt),
-                "fileProtection": fileProtection,
-                "excludedFromBackup": excludedFromBackup,
-            ]
-            self.status = .completed
+            // Close now. A second Stop or resume must not consume a pending save.
+            self.status = .paused
             self.consentAcknowledged = false
             self.wasInterrupted = false
-            self.emitState()
             self.releaseCaptureAudio()
-            resolve(result as NSDictionary)
+            let completedAt = Date()
+            self.publishWhenUnlocked {
+                let saved = try RecordingCaptureFiles.shared.finish(url, synthetic: allowUnverifiedProtectionForSimulator)
+                self.recordingURL = saved.url
+                self.status = .completed
+                self.emitState()
+                resolve([
+                    "id": identifier,
+                    "durationMs": self.lastDurationMs,
+                    "startedAt": Self.timestamp(startDate),
+                    "completedAt": Self.timestamp(completedAt),
+                    "fileProtection": saved.protection,
+                    "excludedFromBackup": false,
+                ] as NSDictionary)
+            } fail: {
+                RecordingCaptureFiles.shared.abandon(url)
+                self.resetAfterFailure()
+                reject("RECORDING_FILE_MISSING", "The completed recording could not be secured.", nil)
+            }
         }
     }
 }
