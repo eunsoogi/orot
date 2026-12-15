@@ -14,6 +14,7 @@ export interface RecordingControlsProps {
   onOpenSavedRecordings?: () => void;
   stateReady: boolean;
   status: RecordingStatus;
+  retryStop?: boolean;
   durationMs: number;
   amplitude?: number;
   consentAcknowledged: boolean;

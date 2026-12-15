@@ -207,6 +207,7 @@ export default function RecordingScreen({
         onBack={onBack}
         stateReady={stateReady}
         status={snapshot.status}
+        retryStop={snapshot.retryStop}
         durationMs={snapshot.durationMs}
         amplitude={snapshot.amplitude}
         consentAcknowledged={consentAcknowledged}

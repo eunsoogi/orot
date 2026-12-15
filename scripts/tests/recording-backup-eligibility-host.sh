@@ -24,6 +24,8 @@ swiftc -parse-as-library \
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingFileStore.swift" \
   "$orot_test_root/RecordingBackupEligibilityStuck.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/RecordingCaptureFiles.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/ICloudBackupFileSets.swift" \
   "$repository_root/scripts/tests/HostProtectedFiles.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityHostSupport.swift" \
   "$repository_root/scripts/tests/RecordingBackupEligibilityStuckHostRegression.swift" \

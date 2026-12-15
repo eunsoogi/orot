@@ -60,7 +60,10 @@ public extension RecordingModule {
         _ resolve: @escaping RCTPromiseResolveBlock,
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
-        workQueue.async { resolve(self.snapshot()) }
+        workQueue.async {
+            self.restorePendingStop()
+            resolve(self.snapshot())
+        }
     }
 
     @objc(startRecording:resolver:rejecter:)
@@ -70,6 +73,7 @@ public extension RecordingModule {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         workQueue.async {
+            self.restorePendingStop()
             self.stopPlayback()
             guard acknowledged else {
                 reject("RECORDING_CONSENT_REQUIRED", "Recording consent must be acknowledged first.", nil)
@@ -177,7 +181,11 @@ public extension RecordingModule {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         workQueue.async {
-            guard self.consentAcknowledged else {
+            guard !self.stopInProgress else {
+                reject("RECORDING_BUSY", "This take is already being saved.", nil)
+                return
+            }
+            guard self.consentAcknowledged || self.pendingStop != nil else {
                 reject("RECORDING_CONSENT_REQUIRED", "Recording consent is required.", nil)
                 return
             }
@@ -191,6 +199,7 @@ public extension RecordingModule {
                 return
             }
 
+            self.stopInProgress = true
             self.lastDurationMs = self.currentDurationMs()
             RecordingCaptureDiagnostics.emit(.stopping, clockMs: self.lastDurationMs)
             self.stopTimer()
@@ -211,9 +220,15 @@ public extension RecordingModule {
             self.consentAcknowledged = false
             self.wasInterrupted = false
             self.releaseCaptureAudio()
-            let completedAt = Date()
+            let stop = self.pendingStop ?? RecordingCaptureFiles.Stop(
+                startedAt: startDate, completedAt: Date(), durationMs: self.lastDurationMs, synthetic: allowUnverifiedProtectionForSimulator,
+            )
+            self.pendingStop = stop
             self.publishWhenUnlocked {
-                let saved = try RecordingCaptureFiles.shared.finish(url, synthetic: allowUnverifiedProtectionForSimulator)
+                try RecordingCaptureFiles.shared.stageStop(stop, at: url)
+                let saved = try RecordingCaptureFiles.shared.finish(url, synthetic: stop.synthetic)
+                self.pendingStop = nil
+                self.stopInProgress = false
                 self.recordingURL = saved.url
                 self.status = .completed
                 self.emitState()
@@ -221,13 +236,13 @@ public extension RecordingModule {
                     "id": identifier,
                     "durationMs": self.lastDurationMs,
                     "startedAt": Self.timestamp(startDate),
-                    "completedAt": Self.timestamp(completedAt),
+                    "completedAt": Self.timestamp(stop.completedAt),
                     "fileProtection": saved.protection,
                     "excludedFromBackup": false,
                 ] as NSDictionary)
             } fail: {
-                RecordingCaptureFiles.shared.abandon(url)
-                self.resetAfterFailure()
+                self.stopInProgress = false
+                self.emitState()
                 reject("RECORDING_FILE_MISSING", "The completed recording could not be secured.", nil)
             }
         }

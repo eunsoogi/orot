@@ -16,6 +16,8 @@ export interface RecordingSnapshot {
   /** Linear microphone amplitude in [0, 1]; absent on older bridges and zero while paused. */
   amplitude?: number;
   consentAcknowledged: boolean;
+  /** A closed take awaits a save retry. Older bridges omit this flag. */
+  retryStop?: boolean;
 }
 
 export interface CompletedRecording {

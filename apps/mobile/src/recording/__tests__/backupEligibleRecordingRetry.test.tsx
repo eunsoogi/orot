@@ -45,3 +45,48 @@ test('keeps a backup-eligible recording retryable after metadata storage fails',
   expect(screen.getByTestId('recording-back')).toBeTruthy();
   expect(service.saveSource).toHaveBeenNthCalledWith(2, eligibleRecording);
 }, 10000);
+
+test('a failed Stop can save the same closed take after remount without starting the microphone', async () => {
+  const { service, emit } = createService();
+  const recording = { ...completed, excludedFromBackup: false };
+  const paused = {
+    status: 'paused' as const,
+    id: recording.id,
+    durationMs: recording.durationMs,
+    consentAcknowledged: false,
+    retryStop: true,
+  };
+  jest
+    .mocked(service.stop)
+    .mockImplementationOnce(async () => {
+      emit(paused);
+      throw new Error('Synthetic file protection failure');
+    })
+    .mockResolvedValueOnce(recording);
+  const view = await render(
+    <RecordingScreen onBack={jest.fn()} service={service} />,
+  );
+  await fireEvent.press(await screen.findByTestId('recording-consent'));
+  await fireEvent.press(screen.getByTestId('recording-microphone-control'));
+  await screen.findByTestId('recording-pause');
+  await fireEvent.press(screen.getByTestId('recording-microphone-control'));
+  expect(await screen.findByTestId('recording-retry-stop')).toBeEnabled();
+  expect(screen.getByTestId('recording-status')).toHaveTextContent(
+    '일시 정지됨',
+  );
+  expect(service.saveSource).not.toHaveBeenCalled();
+  await view.unmount();
+
+  jest.mocked(service.getState).mockResolvedValue(paused);
+  await render(<RecordingScreen onBack={jest.fn()} service={service} />);
+  const retry = await screen.findByRole('button', { name: '기록 다시 저장' });
+  expect(screen.queryByTestId('recording-resume')).toBeNull();
+  expect(screen.queryByTestId('recording-microphone-control')).toBeNull();
+  expect(service.stop).toHaveBeenCalledTimes(1);
+  await fireEvent.press(retry);
+  expect(await screen.findByText('녹음을 이 기기에 저장했어요.')).toBeTruthy();
+  expect(service.saveSource).toHaveBeenCalledTimes(1);
+  expect(service.saveSource).toHaveBeenCalledWith(recording);
+  expect(service.start).toHaveBeenCalledTimes(1);
+  expect(service.resume).not.toHaveBeenCalled();
+}, 10000);

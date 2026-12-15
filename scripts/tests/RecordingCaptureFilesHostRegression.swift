@@ -20,6 +20,12 @@ enum RecordingCaptureFilesHostRegression {
         cases.run("open capture survives lock, backup and saved file changes", needsProtectedFiles: true) {
             try captureAcrossTransitions()
         }
+        cases.run("a rejected Stop survives relaunch and is published only on retry", needsProtectedFiles: true) {
+            try retryClosedTake(interruptedMove: false)
+        }
+        cases.run("a process exit between the private move and publication keeps the stopped take", needsProtectedFiles: true) {
+            try retryClosedTake(interruptedMove: true)
+        }
         cases.run("paused capture is private through unlock until explicit Stop", needsProtectedFiles: true) {
             try pausedCapture()
         }
@@ -85,6 +91,52 @@ enum RecordingCaptureFilesHostRegression {
         try Host.requireIncluded([saved, published])
     }
 
+    /// The actual writer is closed in both failures. A new owner must recover
+    /// the original Stop without opening the microphone or publishing on launch.
+    private static func retryClosedTake(interruptedMove: Bool) throws {
+        try Host.reset()
+        let files = RecordingCaptureFiles { $0() }
+        let (url, writer) = try open(files)
+        let bytes = Data([1, 3, 5, 7])
+        try writer.write(contentsOf: bytes)
+        try writer.close()
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        let receipt = RecordingCaptureFiles.Stop(
+            startedAt: start, completedAt: start.addingTimeInterval(2), durationMs: 1001, synthetic: false,
+        )
+        try files.stageStop(receipt, at: url)
+        let saved = try RecordingFileSecurity.directory()
+        if interruptedMove {
+            let staged = saved.deletingLastPathComponent().appendingPathComponent(".pending-recording-\(url.lastPathComponent)")
+            try FileManager.default.moveItem(at: url, to: staged)
+        } else {
+            let invalid = saved.appendingPathComponent("invalid.txt")
+            try Data([0]).write(to: invalid)
+            try Host.requireNotApplied(Host.failure { try files.finish(url) })
+            try FileManager.default.removeItem(at: invalid)
+            try check(url, .complete)
+        }
+        try checkCloud([])
+        let launch = RecordingCaptureFiles { $0() }
+        guard launch.takePendingStop() == nil else { throw Failure.setupFailed }
+        launch.setAvailable(true)
+        guard let take = launch.takePendingStop(),
+              take.url.lastPathComponent == url.lastPathComponent,
+              take.stop.startedAt == start, take.stop.completedAt == receipt.completedAt,
+              take.stop.durationMs == receipt.durationMs,
+              try Data(contentsOf: take.url) == bytes, launch.takePendingStop() == nil
+        else { throw Failure.setupFailed }
+        try check(take.url, .complete)
+        try checkCloud([])
+        try launch.stageStop(take.stop, at: take.url)
+        let published = try launch.finish(take.url).url
+        guard try Data(contentsOf: published) == bytes,
+              !FileManager.default.fileExists(atPath: url.appendingPathExtension("stopped").path),
+              try RecordingFileSecurity.prepareForDeviceBackup() == 1 else { throw Failure.setupFailed }
+        try Host.requireIncluded([published])
+        try checkCloud([published])
+    }
+
     private static func pausedCapture() throws {
         try Host.reset()
         let files = RecordingCaptureFiles { $0() }
@@ -118,6 +170,7 @@ enum RecordingCaptureFilesHostRegression {
         let launch = RecordingCaptureFiles { $0() }
         launch.setAvailable(true)
         try check(orphan, .complete)
+        guard launch.takePendingStop() == nil else { throw Failure.setupFailed }
         try checkCloud([saved])
         guard try Data(contentsOf: orphan) == Data([5, 6]),
               try RecordingFileSecurity.prepareForDeviceBackup() == 1 else { throw Failure.setupFailed }

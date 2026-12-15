@@ -16,7 +16,6 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     }
 
     private var live = Set<String>()
-    private var moved = Set<String>()
     private var available = false
     private var waiting: [() -> Void] = []
 
@@ -82,27 +81,95 @@ final class RecordingCaptureFiles: @unchecked Sendable {
         try apply(.completeUnlessOpen, to: url, synthetic: synthetic)
     }
 
-    /// Never publish a partial file. Tighten and verify protection before the same-volume move.
+    /// Only an explicit Stop writes a receipt. It lives next to the audio, inside
+    /// the backup-excluded directory. Unfinished takes never become save requests.
+    struct Stop: Codable {
+        let startedAt: Date
+        let completedAt: Date
+        let durationMs: Int
+        let synthetic: Bool
+    }
+
+    func stageStop(_ stop: Stop, at url: URL) throws {
+        guard owns(url), isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
+        try restoreStagedFile(url)
+        try apply(.complete, to: url, synthetic: stop.synthetic)
+        let marker = url.appendingPathExtension("stopped")
+        try JSONEncoder().encode(stop).write(to: marker, options: [.atomic, .completeFileProtection])
+        try apply(.complete, to: marker, synthetic: stop.synthetic)
+    }
+
+    /// Claim a previously stopped take once, without activating the microphone.
+    /// A detached receipt cannot select an arbitrary path or re-publish a completed file.
+    func takePendingStop() -> (url: URL, stop: Stop)? {
+        guard isAvailable, let folder = try? captureDirectory(),
+              let entries = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        else { return nil }
+        for marker in entries where marker.pathExtension == "stopped" {
+            let url = marker.deletingPathExtension()
+            guard ["m4a", "caf"].contains(url.pathExtension),
+                  UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil,
+                  !owns(url), (try? restoreStagedFile(url)) != nil,
+                  [marker, url].allSatisfy({ file in
+                      let flags = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                      return flags?.isRegularFile == true && flags?.isSymbolicLink == false
+                  }), let data = try? Data(contentsOf: marker),
+                  let stop = try? JSONDecoder().decode(Stop.self, from: data),
+                  stop.durationMs >= 0, (try? apply(.complete, to: url, synthetic: stop.synthetic)) != nil
+            else { continue }
+            lock.lock()
+            let claimed = available && live.insert(url.lastPathComponent).inserted
+            lock.unlock()
+            if claimed {
+                return (url, stop)
+            }
+        }
+        return nil
+    }
+
+    /// The capture directory's backup exclusion is inherited. Only after Stop
+    /// may a closed, fully protected file leave it for a same-volume staging
+    /// path. The iCloud registry sees the final move only after both checks.
     func finish(_ url: URL, synthetic: Bool = false) throws -> (url: URL, protection: String) {
         guard owns(url) else { throw RecordingFileSecurityError.invalidIdentifier }
         guard isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
+        try apply(.complete, to: url, synthetic: synthetic)
         let destination = try RecordingFileSecurity.fileURL(
             id: url.deletingPathExtension().lastPathComponent,
             extension: url.pathExtension,
             allowUnverifiedProtectionForSimulator: synthetic,
         )
-        // The staging directory is excluded as a whole. Re-enable backup only
-        // after moving the closed, fully protected file out of that directory.
-        if !hasMoved(url) {
-            try apply(.complete, to: url, synthetic: synthetic)
-            try FileManager.default.moveItem(at: url, to: destination)
-            lock.lock()
-            moved.insert(url.lastPathComponent)
-            lock.unlock()
+        let staged = stagingURL(url)
+        try FileManager.default.moveItem(at: url, to: staged)
+        let result: (protection: String, excludedFromBackup: Bool)
+        do {
+            result = try RecordingFileSecurity.protect(staged, allowUnverifiedProtectionForSimulator: synthetic)
+            guard isAvailable else { throw RecordingFileSecurityError.directoryUnavailable }
+            try FileManager.default.moveItem(at: staged, to: destination)
+        } catch {
+            try? restoreStagedFile(url)
+            throw error
         }
-        let result = try RecordingFileSecurity.protect(destination, allowUnverifiedProtectionForSimulator: synthetic)
+        try? FileManager.default.removeItem(at: url.appendingPathExtension("stopped"))
         release(url)
         return (destination, result.protection)
+    }
+
+    private func stagingURL(_ url: URL) -> URL {
+        url.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(".pending-recording-\(url.lastPathComponent)")
+    }
+
+    /// A lock or process exit can interrupt the rollback. A Stop receipt binds
+    /// the only path that may be recovered on the next unlocked retry.
+    private func restoreStagedFile(_ url: URL) throws {
+        let staged = stagingURL(url)
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: url.path), manager.fileExists(atPath: staged.path) else { return }
+        let flags = try staged.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard flags.isRegularFile == true, flags.isSymbolicLink == false else { throw RecordingFileSecurityError.invalidIdentifier }
+        try manager.moveItem(at: staged, to: url)
+        try exclude(url)
     }
 
     func abandon(_ url: URL) {
@@ -114,7 +181,6 @@ final class RecordingCaptureFiles: @unchecked Sendable {
     private func release(_ url: URL) {
         lock.lock()
         live.remove(url.lastPathComponent)
-        moved.remove(url.lastPathComponent)
         lock.unlock()
     }
 
@@ -143,12 +209,6 @@ final class RecordingCaptureFiles: @unchecked Sendable {
             throw RecordingFileSecurityError.directoryUnavailable
         }
         return support.appendingPathComponent("RecordingCaptures", isDirectory: true)
-    }
-
-    private func hasMoved(_ url: URL) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return moved.contains(url.lastPathComponent)
     }
 
     private func owns(_ url: URL) -> Bool {

@@ -80,6 +80,24 @@ extension RecordingModule {
         }
     #endif
 
+    func registerPendingStop() {
+        RecordingCaptureFiles.shared.whenAvailable { [weak self] in
+            self?.workQueue.async { [weak self] in self?.restorePendingStop() }
+        }
+    }
+
+    func restorePendingStop() {
+        guard status == .idle, !startInProgress, let take = RecordingCaptureFiles.shared.takePendingStop() else { return }
+        recordingID = take.url.deletingPathExtension().lastPathComponent
+        recordingURL = take.url
+        startedAt = take.stop.startedAt
+        lastDurationMs = take.stop.durationMs
+        pendingStop = take.stop
+        consentAcknowledged = false
+        status = .paused
+        emitState()
+    }
+
     func publishWhenUnlocked(_ publish: @escaping () throws -> Void, fail: @escaping () -> Void) {
         let files = RecordingCaptureFiles.shared
         files.whenAvailable {

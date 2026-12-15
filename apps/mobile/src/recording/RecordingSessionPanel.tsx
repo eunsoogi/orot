@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { AppButton } from '../layout/AppButton';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -76,6 +77,7 @@ export function RecordingSessionActions({
   consentAcknowledged,
   controlsBusy,
   sourceRetryPending,
+  retryStop,
   onStart,
   onPause,
   onResume,
@@ -86,12 +88,24 @@ export function RecordingSessionActions({
   consentAcknowledged: boolean;
   controlsBusy: boolean;
   sourceRetryPending: boolean;
+  retryStop?: boolean;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => Promise<void>;
   compact: boolean;
 }) {
+  // Stop already closed the recorder. This action retries publication only.
+  if (retryStop) {
+    return (
+      <AppButton
+        title={t('recording.retrySave')}
+        testID="recording-retry-stop"
+        disabled={controlsBusy || sourceRetryPending}
+        onPress={onStop}
+      />
+    );
+  }
   return (
     <View style={styles.actions}>
       <Pressable

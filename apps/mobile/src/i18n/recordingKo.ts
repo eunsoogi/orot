@@ -45,6 +45,8 @@ export const recordingKo = {
   'recording.sourcePending':
     '녹음 파일은 이 기기에 보관 중이에요. 기록 연결을 다시 저장한 뒤 화면을 나갈 수 있어요.',
   'recording.retrySave': '기록 다시 저장',
+  'recording.closedTakeHint':
+    '녹음은 끝났어요. 같은 녹음을 다시 저장해 주세요.',
   'recording.errors.consent':
     '녹음을 시작하기 전에 앱에서 동의를 확인해 주세요.',
   'recording.errors.microphonePermission':
