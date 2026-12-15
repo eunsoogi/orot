@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   assertGrantedHealthResult,
   assertNoInlineLiveToolReview,
@@ -32,10 +33,6 @@ import {
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentAuthority', () => ({
   settingsConsentAuthority: jest.fn(),
 }));
@@ -74,13 +71,13 @@ jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
     };
   },
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+    undefined,
+    true,
+  ),
+);
 const mockOpenData = jest.fn();
 jest.mock('../../aiFeatures/integration/localData', () => ({
   openAiFeatureLocalData: () => mockOpenData(),
