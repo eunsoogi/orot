@@ -1,15 +1,9 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each(['published', 'bad-timestamps', 'cancelled', 'opted-out'] as const)(
   'exposes only fixed opt-in markers for the mounted %s path',

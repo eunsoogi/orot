@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
@@ -14,13 +16,6 @@ import {
   page,
 } from '../../healthkit/commonObservations/testSyncSupport';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 

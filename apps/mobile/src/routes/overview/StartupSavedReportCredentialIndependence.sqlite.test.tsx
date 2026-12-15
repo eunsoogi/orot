@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { getGenericPassword } from 'react-native-keychain';
 import { AppState, NativeModules } from 'react-native';
 import { screen } from '@testing-library/react-native';
@@ -5,13 +7,6 @@ import { observeColdOverviewForTest } from '../../appEntry/coldOverviewTrace';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 test('the encrypted saved report settles without waiting for provider Keychain', async () => {
   const oldPhase = AppState.currentState;

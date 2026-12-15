@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -6,14 +8,6 @@ import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 function gate() {
   let release!: () => void;

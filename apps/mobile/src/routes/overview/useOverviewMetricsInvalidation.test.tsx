@@ -11,15 +11,12 @@ import type { OverviewMetricProjection } from './metricProjection';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { captureOverviewNativeExecution } from './testSupport/overviewHeartForegroundFixture';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: jest.fn() }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    getSyncCheckpoint: async () => null,
-    transaction: async (operation: (writer: unknown) => Promise<void>) =>
-      operation({ putSyncCheckpoint: async () => undefined }),
-  }),
-  openLocalAgentMemoryDatabase: async () => ({}),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(jest.fn()),
+);
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').checkpointDatabaseMock(),
+);
 jest.mock('./metricLoader', () => ({
   loadOverviewMetrics: jest.fn(async () => ({
     metrics: {},

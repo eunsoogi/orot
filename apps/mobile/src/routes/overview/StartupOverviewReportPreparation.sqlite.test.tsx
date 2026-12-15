@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { captureColdOverviewHostTrace } from '../../../test-support/coldOverviewHostTrace';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -40,12 +42,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { StartupOverviewSelectedReportPreparation } from './StartupOverviewReportPreparation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),

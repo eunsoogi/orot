@@ -6,18 +6,14 @@ import { loadOverviewMetrics } from './metricLoader';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(async () => 'unavailable'),
-  openLocalStorage: async () => ({
-    getSyncCheckpoint: async () => null,
-    transaction: async (operation: (writer: unknown) => Promise<void>) =>
-      operation({ putSyncCheckpoint: async () => undefined }),
-  }),
-  openLocalAgentMemoryDatabase: async () => ({}),
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').unavailableOverviewMock(),
+);
 jest.mock('./metricLoader', () => ({
   loadOverviewMetrics: jest.fn(async () => ({
     metrics: {},

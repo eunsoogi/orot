@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
@@ -9,13 +11,6 @@ import { answer } from '../../ragConversation/testSupport/structuredPossibilityR
 import * as artifactFreshness from '../../storage/conversationArtifactFreshness';
 import * as evidenceFreshness from '../../storage/retainedEvidenceFreshness';
 import * as periods from '../../storage/symptomSummaryPeriods';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 // Synthetic heart-rate volume inside the cited period.
 const periodObservations = 400;

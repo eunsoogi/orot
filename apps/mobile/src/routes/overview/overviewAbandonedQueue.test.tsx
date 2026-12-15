@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import { renderHook } from '@testing-library/react-native';
 import { runMigrations, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -11,12 +12,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { tmpdir } = require('node:os');
 let mockDatabase: SqlDatabase;
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest.requireActual('@orot/storage').createRecordRepository(mockDatabase),
-  openLocalAgentMemoryDatabase: async () => mockDatabase,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').recordDatabaseMock(
+    () => mockDatabase,
+  ),
+);
 
 /** Real hook disposal queues behind a real aggregate on the installed JS
  * transaction scheduler. There is no artificial lock, sleep or provider call. */
