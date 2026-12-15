@@ -54,6 +54,24 @@ export function compactClosedMedicationMessages(
       output,
     );
     if (!prompt) return;
+    const { medications, medicationDefaults } = prompt.facts;
+    // In sparse rows, a non-object row supplies only the name cell.
+    const nameOnly = (row: Record<string, unknown>) =>
+      Object.keys(row).length === 1 &&
+      Object.hasOwn(row, 'name') &&
+      !isObject(row.name) &&
+      row.name !== undefined;
+    const omitRepeatedNameKey =
+      isObject(medicationDefaults) &&
+      Array.isArray(medications) &&
+      medications.every(isObject) &&
+      medications.filter(nameOnly).length >= 12;
+    const writerFacts = omitRepeatedNameKey
+      ? {
+          ...prompt.facts,
+          medications: medications.map(row => (nameOnly(row) ? row.name : row)),
+        }
+      : prompt.facts;
     return [
       {
         role: 'user',
@@ -72,11 +90,13 @@ export function compactClosedMedicationMessages(
           ...(Object.hasOwn(facts, 'omittedCatalogOnlyProfiles')
             ? { omittedCatalogOnlyProfiles: facts.omittedCatalogOnlyProfiles }
             : {}),
-          ...prompt.facts,
-          guide: prompt.guide.replace(
-            'Null is unknown; period and limitation indexes are zero-based.',
-            'Null is unknown.',
-          ),
+          ...writerFacts,
+          guide:
+            (omitRepeatedNameKey ? 'Bare row overrides name only. ' : '') +
+            prompt.guide.replace(
+              'Null is unknown; period and limitation indexes are zero-based.',
+              'Null is unknown.',
+            ),
         }),
       },
     ];
