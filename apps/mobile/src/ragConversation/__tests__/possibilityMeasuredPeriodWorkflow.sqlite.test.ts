@@ -105,6 +105,40 @@ test.each([false, true])(
           true,
         ),
       ).toBeUndefined();
+      const measured = item('measurements');
+      const projection = JSON.parse(
+        measured.content.slice('health_context: '.length),
+      );
+      const mixed = (unit: string, occurredAt: string) => ({
+        ...measured,
+        content:
+          'health_context: ' +
+          JSON.stringify({
+            ...projection,
+            quantities: [
+              ...projection.quantities,
+              {
+                ...projection.quantities[0],
+                unit,
+                latest: { amount: 999, occurredAt },
+              },
+            ],
+          }),
+      });
+      expect(
+        composeMixedMedicationPossibility(
+          [mixed('opaque-synthetic-unit', measurement.effectiveAt)],
+          resolve,
+          true,
+        )?.observations,
+      ).toMatch(/72/);
+      expect(
+        composeMixedMedicationPossibility(
+          [mixed('opaque-synthetic-unit', '2036-01-01T00:00:00Z')],
+          resolve,
+          true,
+        ),
+      ).toBeUndefined();
       const chunks: EvidenceChunk[] = batch.items.map(row => ({
         id: row.evidenceId,
         text: row.content,

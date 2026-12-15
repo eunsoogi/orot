@@ -53,11 +53,18 @@ function citedPeriodMeasurements(
     facts.quantities.length > 5
   )
     return;
-  const lines = facts.quantities.map((series: unknown) => {
+  const lines: string[] = [];
+  for (const series of facts.quantities) {
     if (
       !isObject(series) ||
       series.semantics !== 'separate_sensor_daily_measurements' ||
+      typeof series.concept !== 'string' ||
+      !series.concept.trim() ||
+      typeof series.unit !== 'string' ||
+      !series.unit.trim() ||
       !isObject(series.latest) ||
+      typeof series.latest.amount !== 'number' ||
+      !Number.isFinite(series.latest.amount) ||
       typeof series.latest.occurredAt !== 'string' ||
       !inPeriod(series.latest.occurredAt, scope)
     )
@@ -71,11 +78,11 @@ function citedPeriodMeasurements(
         unit: series.unit,
       },
     });
-    return text
-      ? datedEvidence(text, series.latest.occurredAt, scope)
-      : undefined;
-  });
-  return lines.every(line => line !== undefined) ? lines.join('\n') : undefined;
+    // Unmapped display conventions are not evidence of invalidity. Keep
+    // supported lines from the same verified snapshot without interpreting others.
+    if (text) lines.push(datedEvidence(text, series.latest.occurredAt, scope));
+  }
+  return lines.length ? lines.join('\n') : undefined;
 }
 
 /** Use only the disclosed projection from the exact current registry alias.
