@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { DisplayMessage } from '../conversationDisplayMessage';
 import type { Appointment } from '@orot/domain';
 import {
@@ -7,6 +7,8 @@ import {
 } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { createComposerPreparedVisitReceipt } from '../composerPreparedVisitReceipt';
+
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const generated = {
   id: 1,
@@ -60,7 +62,6 @@ test('composer receipt outlives Overview mount but not the exact active lease or
 });
 
 test('the mounted composer lends a fresh sticky native protection witness, not an inferred Boolean', async () => {
-  const original = NativeModules.ConversationExecutionModule;
   const first = '11111111-1111-4111-8111-111111111111';
   const next = '22222222-2222-4222-8222-222222222222';
   let active = true;
@@ -73,11 +74,11 @@ test('the mounted composer lends a fresh sticky native protection witness, not a
   });
   try {
     const read = jest.fn().mockResolvedValue(first);
-    NativeModules.ConversationExecutionModule = {
+    setExecution({
       addListener: jest.fn(),
       removeListeners: jest.fn(),
       encounterProtectedDataGeneration: read,
-    };
+    });
     const confirm = receipt?.openProtection();
     expect(confirm).toBeDefined();
     expect(read).not.toHaveBeenCalled();
@@ -89,9 +90,7 @@ test('the mounted composer lends a fresh sticky native protection witness, not a
     active = false;
     expect(receipt?.openProtection()).toBeUndefined();
   } finally {
-    if (original === undefined)
-      delete NativeModules.ConversationExecutionModule;
-    else NativeModules.ConversationExecutionModule = original;
+    setExecution.restore();
   }
 });
 

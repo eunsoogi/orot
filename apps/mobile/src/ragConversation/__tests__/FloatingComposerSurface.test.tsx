@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { FloatingComposerSurface } from '../FloatingComposerSurface';
 import { ConversationHistory } from '../ConversationHistory';
 import { ConversationWorkspace } from '../ConversationWorkspace';
@@ -60,16 +61,10 @@ test('retains only the passive profile backdrop with compact and wide composers'
   let width = 390;
   const window = Dimensions.get('window');
   // The Jest RN host supplies this prototype method; the public View type does not.
-  const measurable = View as unknown as {
-    prototype: {
-      measureInWindow: (
-        callback: (x: number, y: number, width: number, height: number) => void,
-      ) => void;
-    };
-  };
-  const measurement = jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, width, 800));
+
+  const measurement = mockMeasureInWindow(callback =>
+    callback(0, 0, width, 800),
+  );
   Dimensions.set({ window: { ...window, fontScale: 1 } });
   try {
     const view = await render(scene(true));

@@ -1,6 +1,7 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { nativeLiveVoice } from '../../voiceConversation/nativeRealtimeVoice';
@@ -28,13 +29,14 @@ test.each([
   async scenario => {
     const f = openSqliteTestDatabase(':memory:');
     const beforeState = AppState.currentState;
-    const prior = NativeModules.VoiceRealtimeModule;
-    const priorDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn(() => {
       // Even failure of the optional sink must preserve close and the DB result.
       throw new Error('Synthetic diagnostic sink failure');
     });
-    NativeModules.OrotProviderDiagnostics = { report };
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      report,
+    });
     AppState.currentState = 'active';
     const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS');
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
@@ -45,7 +47,7 @@ test.each([
       status: 'observed_incomplete',
       lines: [{ order: 1, role: 'user', text: fragment }],
     };
-    NativeModules.VoiceRealtimeModule = {
+    const restoreRealtime = installNativeModule('VoiceRealtimeModule', {
       openLiveCall: jest.fn(async () => {}),
       closeLiveCall: jest.fn(async () =>
         scenario === 'duration-only'
@@ -58,7 +60,7 @@ test.each([
       resumeRealtimeCall: jest.fn(),
       addListener: jest.fn(),
       removeListeners: jest.fn(),
-    };
+    });
     let stores: ReturnType<typeof createConversationSessions>[] = [];
     let revoked = false;
     try {
@@ -211,11 +213,8 @@ test.each([
       if (revoked) finishConsentReset();
       AppState.currentState = beforeState;
       if (originalOS) Object.defineProperty(Platform, 'OS', originalOS);
-      if (priorDiagnostics)
-        NativeModules.OrotProviderDiagnostics = priorDiagnostics;
-      else delete NativeModules.OrotProviderDiagnostics;
-      if (prior) NativeModules.VoiceRealtimeModule = prior;
-      else delete NativeModules.VoiceRealtimeModule;
+      restoreDiagnostics();
+      restoreRealtime();
       f.close();
     }
   },

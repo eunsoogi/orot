@@ -1,10 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import {
-  AccessibilityInfo,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { AccessibilityInfo, StyleSheet, type ViewStyle } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import {
   openGeometry,
@@ -13,13 +9,6 @@ import {
 import { ConversationScreen } from '../ConversationScreen';
 
 // Replay geometry-only native evidence. This does not claim actual UIKit rendering.
-const measurable = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 test('docks the composer when VoiceOver is already enabled at entry', async () => {
   jest
@@ -91,9 +80,7 @@ test('uses the parent safe content width for open Duo and splits safely across a
   const dimensions = jest
     .spyOn(require('react-native'), 'useWindowDimensions')
     .mockReturnValue({ width: 951, height: 669, scale: 3, fontScale: 1 });
-  const measurement = jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, 0, 867, 635));
+  const measurement = mockMeasureInWindow(callback => callback(0, 0, 867, 635));
   try {
     await render(
       <NavigationGeometryProvider>
@@ -147,11 +134,9 @@ test.each([402, 951])(
       .spyOn(require('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width, height: 669, scale: 3, fontScale: 1 });
     let hostHeight = 635;
-    const measure = jest
-      .spyOn(measurable.prototype, 'measureInWindow')
-      .mockImplementation(callback =>
-        callback(0, 0, width === 951 ? 867 : width, hostHeight),
-      );
+    const measure = mockMeasureInWindow(callback =>
+      callback(0, 0, width === 951 ? 867 : width, hostHeight),
+    );
     try {
       await render(
         <NavigationGeometryProvider>
