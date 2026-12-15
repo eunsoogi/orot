@@ -220,21 +220,23 @@ test.each([
 test.each(['text-root', 'nested-text'] as const)(
   'checks verbatim fallback prose in the %s answer shape',
   async shape => {
-    const answer = 'Synthetic first line.\nSynthetic second line.';
+    const fallbackProse = 'Synthetic first line.\nSynthetic second line.';
     const id = 'rag-conversation-answer-body';
     await render(
       shape === 'text-root' ? (
-        <Text testID={id}>{answer}</Text>
+        <Text testID={id}>{fallbackProse}</Text>
       ) : (
         <View testID={id}>
-          <Text>{answer}</Text>
+          <Text>{fallbackProse}</Text>
         </View>
       ),
     );
-    expectExactAnswerBody(answer);
-    expect(() => expectExactAnswerBody(answer.replace('\n', ' '))).toThrow();
+    expectExactAnswerBody(fallbackProse);
     expect(() =>
-      expectExactAnswerBody(answer.split('\n').reverse().join('\n')),
+      expectExactAnswerBody(fallbackProse.replace('\n', ' ')),
+    ).toThrow();
+    expect(() =>
+      expectExactAnswerBody(fallbackProse.split('\n').reverse().join('\n')),
     ).toThrow();
   },
 );
