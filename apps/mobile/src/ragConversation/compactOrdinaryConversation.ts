@@ -66,9 +66,9 @@ function compactDialogue(
 const compactFrameDescription =
   'Optional A2UI 1.0 presentation. Use [] when plain prose is best. Otherwise return an ordered array of JSON message strings, with version 1.0 and the same surfaceId orot:response:draft; create the surface before updating it. Use the basic catalog at https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Preserve the accepted answer verbatim and in reading order. Keep only app-supported frames, components and data bindings. An action must match the app-supplied action scope; never invent permissions, values or actions. If unsure, return [].';
 
-function compactOrdinaryTask(
+export function compactOrdinaryTask(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: '74' | '76',
+  taskVersion: '74' | '76' | '87',
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...base,

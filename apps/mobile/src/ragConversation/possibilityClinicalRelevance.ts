@@ -121,7 +121,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedClinicalPolicy = ['73', '75', '77', '78'].includes(taskVersion);
+  const mixedPolicy = ['73', '75', '77', '78', '86'].includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -153,8 +153,7 @@ export function withPossibilityClinicalRelevance(
         presence === 'all' ? [item] : [],
       );
       const hasMixedAdministrativeAlias =
-        mixedClinicalPolicy &&
-        classified.some(({ presence }) => presence === 'some');
+        mixedPolicy && classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
         administrative.length === input.evidence.items.length
@@ -189,7 +188,7 @@ export function withPossibilityClinicalRelevance(
           message: possibilityAdministrativeCitation,
         };
       if (
-        mixedClinicalPolicy &&
+        mixedPolicy &&
         isObject(value.answer) &&
         !('literature' in value) &&
         !('localClaims' in value)
@@ -238,7 +237,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '77' | '78',
+  taskVersion: '75' | '77' | '78' | '86',
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');

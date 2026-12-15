@@ -15,7 +15,7 @@ type NativeToolDenial =
 export type NativeToolDenialObserver = (outcome: NativeToolDenial) => void;
 
 /** Observe only an already-denied branch, without returning any provider fields. */
-function reportNativeToolDenial<T>(context: RuntimeContext<T>, outcome: NativeToolDenial) {
+export function reportNativeToolDenial<T>(context: RuntimeContext<T>, outcome: NativeToolDenial) {
   if (context.signal.aborted) return;
   try {
     context.options.onNativeToolDenial?.(outcome);
