@@ -1,6 +1,8 @@
 import { useContext } from 'react';
 import type { ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import {
   useNavigationContentInset,
@@ -40,6 +42,7 @@ export function ConversationComposer({
   trailingAction,
   status = '',
   preflightError = '',
+  retryAnswer = false,
   cancelling = false,
   steeringControls,
   onSteer,
@@ -66,6 +69,7 @@ export function ConversationComposer({
   readonly trailingAction?: ReactNode;
   readonly status?: string;
   readonly preflightError?: string;
+  readonly retryAnswer?: boolean;
   readonly photo?: Omit<
     ConversationPhotoAttachmentProps,
     'compact' | 'disabled' | 'children'
@@ -175,6 +179,15 @@ export function ConversationComposer({
         >
           {preflightError}
         </Text>
+      ) : null}
+      {retryAnswer && !busy && (!photo || photo.status === 'empty') ? (
+        <AppButton
+          variant="text"
+          size="compact"
+          title={t('assistantAppearance.retry')}
+          disabled={disabled || stopping || !value.trim()}
+          onPress={onSend}
+        />
       ) : null}
       <ComposerField
         occupied={Boolean(

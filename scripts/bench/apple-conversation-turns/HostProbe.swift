@@ -26,6 +26,9 @@ final class HostRequestRecord: @unchecked Sendable {
     private(set) var endedAt: Double?
     private(set) var usage: SDKSession.Usage?
     private(set) var failure: String?
+    private var category: String?
+    private var previousOutputAt: Double?
+    private var longestGapMs = 0.0
 
     init(index: Int, bridgeRequestId: String?, session: HostSessionInputs, prompt: String, schema: GenerationSchema?, prior: SDKSession.Usage) {
         self.index = index
@@ -36,20 +39,36 @@ final class HostRequestRecord: @unchecked Sendable {
         self.prior = prior
     }
 
-    func snapshot(_ usage: SDKSession.Usage) {
+    func snapshot(_ usage: SDKSession.Usage, changed: Bool) {
         lock.lock(); defer { lock.unlock() }
-        if firstAt == nil {
-            firstAt = HostProbe.now()
-        }
+        guard endedAt == nil else { return }
         self.usage = usage
+        guard changed else { return }
+        let now = HostProbe.now()
+        if let previousOutputAt {
+            longestGapMs = max(longestGapMs, now - previousOutputAt)
+        } else {
+            firstAt = now
+        }
+        previousOutputAt = now
     }
 
     func end(_ usage: SDKSession.Usage, error: Error?) {
         lock.lock(); defer { lock.unlock() }
         guard endedAt == nil else { return }
-        endedAt = HostProbe.now()
+        let now = HostProbe.now()
+        endedAt = now
+        // Include terminal silence, also for a request that only emitted once.
+        if let previousOutputAt {
+            longestGapMs = max(longestGapMs, now - previousOutputAt)
+        }
         self.usage = usage
         if let error {
+            if error is AppleNativeToolGeneration.ResultDelivered {
+                category = "result_delivered"
+            } else {
+                category = error is CancellationError ? "cancelled" : appleFoundationModelsFailureCategory(error)
+            }
             failure = error is CancellationError ? "cancelled" : String(describing: type(of: error))
         }
     }
@@ -66,18 +85,20 @@ final class HostRequestRecord: @unchecked Sendable {
             "index": index, "sessionId": session.id, "route": session.route,
             "toolCount": session.tools.count, "startedAt": startedAt,
         ]
-        let (firstAt, endedAt, usage, failure) = lock.withLock {
-            (self.firstAt, self.endedAt, self.usage, self.failure)
+        let (firstAt, endedAt, usage, failure, category, gap) = lock.withLock {
+            (self.firstAt, self.endedAt, self.usage, self.failure, self.category, self.longestGapMs)
         }
         if let bridgeRequestId {
             value["bridgeRequestId"] = bridgeRequestId
         }
         if let firstAt {
             value["firstTokenAt"] = firstAt
+            value["longestGapMs"] = Int(gap.rounded())
         }
         if let endedAt {
             value["endedAt"] = endedAt
         }
+        if let category { value["failureCategory"] = category }
         if let failure {
             value["failure"] = failure
         }

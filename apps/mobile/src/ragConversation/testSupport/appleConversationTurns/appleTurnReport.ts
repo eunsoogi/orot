@@ -86,6 +86,8 @@ export function measureTurn(input: {
         firstTokenMs: ms(generation.startedAt, generation.firstTokenAt),
         totalMs: ms(generation.startedAt, generation.endedAt),
         failure: generation.failure,
+        failureCategory: generation.failureCategory,
+        longestGapMs: generation.longestGapMs,
       })),
   }));
   const sum = (pick: (usage: NonNullable<HostGeneration['usage']>) => number) =>

@@ -28,6 +28,7 @@ import {
   beganAppleNativeStream,
   refusedAppleHandoff,
 } from './nativeHandoff';
+import { lookupAnswerStream } from './lookupAnswerStream';
 import { textUpdate } from './streamTextUpdate';
 import { AppleToolLifetime } from './toolLifetime';
 import { APPLE_PCC_PROVIDER_CAPABILITIES, APPLE_PROVIDER_CAPABILITIES } from './capabilities';
@@ -125,7 +126,11 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         yield refusedAppleHandoff();
         return;
       }
-      for await (const packet of started.value) {
+      const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
+      const packets = watch
+        ? lookupAnswerStream(started.value, cancel, options.signal)
+        : started.value;
+      for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
         const result = this.streamPacket(packet);
         if (result.text !== undefined) {
@@ -140,7 +145,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         }
         if (result.response) {
           if (options.signal?.aborted) throw abortError();
-          if (result.response.text !== text) {
+          if (!watch && result.response.text !== text) {
             const update = textUpdate(text, result.response.text);
             if (update) yield providerSuccess(update);
           }

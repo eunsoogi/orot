@@ -27,6 +27,20 @@ export function conversationFailureReporter(
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    if (kind === 'provider_answer_stalled') {
+      // Discard the whole pending row, including its tools and any reviewed opening.
+      return restoreFailedPrompt(
+        find,
+        update,
+        id,
+        request.question,
+        request.userMessageId,
+        failureCopy,
+        false,
+        request.restorePromptToComposer,
+        'lookupRetry',
+      );
+    }
     if (interruptedVisit) {
       const { messages } = find(id);
       const response = interruptedVisit.at(-1);
@@ -156,6 +170,7 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
+  errorSurface?: ConversationSession['errorSurface'],
 ) {
   const session = find(id);
   const hasDifferentDraft =
@@ -171,6 +186,7 @@ export function restoreFailedPrompt(
         : message,
     ),
     ...(error === undefined ? {} : { error }),
+    ...(errorSurface ? { errorSurface } : {}),
     ...(idle ? { busy: false } : {}),
   });
 }

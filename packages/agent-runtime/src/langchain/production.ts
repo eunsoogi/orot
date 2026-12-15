@@ -27,6 +27,7 @@ export async function invokeProductionRequest(
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
   analysisContextWindow?: number,
+  watchLookupAnswer?: true,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
   const observed: LanguageModelProvider = {
@@ -50,6 +51,7 @@ export async function invokeProductionRequest(
             wire = restoreApprovedPlainTextIdentity(request, wire);
             const iterator = provider.stream!(wire, {
               ...options,
+              ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             })[Symbol.asyncIterator]();
             const stop = () => {

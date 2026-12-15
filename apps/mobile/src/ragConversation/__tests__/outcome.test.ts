@@ -29,6 +29,7 @@ test.each([
   ['unsupported_input', 'provider_configuration'],
   ['safety_refusal', 'provider_refused'],
   ['internal_error', 'provider_internal'],
+  ['response_stalled', 'provider_answer_stalled'],
   ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(

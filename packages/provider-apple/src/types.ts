@@ -34,6 +34,8 @@ export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
+  /** Ephemeral observation only. Never included in the request or its identity. */
+  readonly watchLookupAnswer?: true;
 }
 
 export type AppleNativeStreamPacket =

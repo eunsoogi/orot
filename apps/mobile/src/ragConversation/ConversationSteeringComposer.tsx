@@ -13,6 +13,7 @@ export function ConversationSteeringComposer({
   store,
   isEntryCurrent,
   renderTrailingAction,
+  attachmentBusy,
   ...props
 }: Omit<
   ComponentProps<typeof ConversationComposer>,
@@ -21,10 +22,12 @@ export function ConversationSteeringComposer({
   session: ConversationSession;
   store: ConversationSessions;
   isEntryCurrent?: () => boolean;
+  attachmentBusy?: boolean;
   renderTrailingAction?: (
     photoOwned: boolean,
   ) => ComponentProps<typeof ConversationComposer>['trailingAction'];
 }) {
+  const question = session.messages.at(-1);
   return (
     <ConversationDirectPhotoComposer
       key={session.id}
@@ -34,6 +37,14 @@ export function ConversationSteeringComposer({
       renderTrailingAction={renderTrailingAction}
       composer={{
         ...props,
+        retryAnswer:
+          !attachmentBusy &&
+          session.errorSurface === 'lookupRetry' &&
+          !!session.error &&
+          props.preflightError === session.error &&
+          question?.role === 'user' &&
+          !!question.failed &&
+          question.content === session.draft.trim(),
         value: session.draft,
         busy: session.busy || Boolean(session.preparingSend),
         onSteer: session.preparingSend

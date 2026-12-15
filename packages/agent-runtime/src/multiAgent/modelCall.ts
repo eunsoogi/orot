@@ -47,6 +47,7 @@ type LanguageModelTextEvent = Extract<
 >;
 
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
+  readonly watchLookupAnswer?: true;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
 
@@ -76,6 +77,7 @@ async function collectStream(
     },
     onTextEvent?.projectOwnedTransport,
     analysisContextWindow,
+    onTextEvent?.watchLookupAnswer,
   );
   const result = await observeAdapter(operation, signal);
   return result.status === 'cancelled' ? { ...result, providerStop } : result;

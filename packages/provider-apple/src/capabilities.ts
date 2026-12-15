@@ -13,6 +13,7 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   requestControls: ['maxOutputTokens', 'temperature'],
   structuredOutputStreaming: true,
   processing: 'on-device',
+  lookupAnswerWatchdog: true,
 };
 
 /** Private Cloud Compute runs the same native interface but processes the
@@ -20,4 +21,5 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
 export const APPLE_PCC_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...APPLE_PROVIDER_CAPABILITIES,
   processing: 'remote',
+  lookupAnswerWatchdog: undefined,
 };
