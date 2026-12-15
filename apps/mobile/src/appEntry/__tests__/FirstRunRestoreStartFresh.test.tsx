@@ -11,7 +11,7 @@ import {
   press,
   renderGate,
   setup,
-} from '../firstRunRestoreGateTestSupport';
+} from '../testSupport/firstRunRestoreGateTestSupport';
 import { CHECKING_SLOW_MS } from '../useCheckingPhase';
 
 jest.mock(

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { AppState, Text } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { AssistantAppearanceProvider } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { GatedReminderDeliveryHost } from '../../assistantAppearance/GatedReminderDeliveryHost';
 import { appearanceStore } from '../../assistantAppearance/appearanceStore';

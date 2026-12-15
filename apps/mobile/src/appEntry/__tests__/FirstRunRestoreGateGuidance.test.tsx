@@ -14,7 +14,7 @@ import {
   press,
   renderGate,
   setup,
-} from '../firstRunRestoreGateTestSupport';
+} from '../testSupport/firstRunRestoreGateTestSupport';
 
 jest.mock(
   '../../layout/SafeAreaLayout',
