@@ -52,12 +52,18 @@ export async function buildTaskRequest<TResult>(
       effectiveInput.research?.canRequestEvidence === false;
     // Narrow-window opt-in writers use the same portable JSON contract on
     // every model. Exact decoding, evidence binding and validation stay local.
+    const exactClosedInstructions = compactFinal
+      ? contract.closedPortableResultInstructions?.(effectiveInput)
+      : undefined;
     const portableInstructions =
-      compact && (nativeResearch || compactFinal)
+      exactClosedInstructions ??
+      (compact && (nativeResearch || compactFinal)
         ? contract.compactPortableResultInstructions
-        : undefined;
+        : undefined);
     const closedPortable =
-      compactFinal && !!portableInstructions && contract.portableFinalEmbedsCitationIds;
+      compactFinal &&
+      !!portableInstructions &&
+      (exactClosedInstructions !== undefined || contract.portableFinalEmbedsCitationIds);
     const nativeResponseFormat = provider.capabilities.structuredOutput && !portableInstructions;
     const taskMessages = buildTaskMessages(
       contract,

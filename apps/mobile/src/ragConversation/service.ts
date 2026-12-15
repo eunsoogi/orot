@@ -1,6 +1,7 @@
 import {
   routedPortableResearchVersion,
   routedStagedNativeVersion,
+  routedStagedNarrowVersion,
   withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
@@ -127,18 +128,25 @@ export async function runRagConversationTurn(
     // Ordinary chat never selects or reads the report-specific context envelope.
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
-    // Use staged reads only on the already negotiated local 8K route. Unknown
-    // or smaller admitted windows and receipts keep their established profiles.
-    const freshStagedNative =
+    // The same scout preflights each exact read and final request in the
+    // selected window. A 4K profile cannot borrow the 8K native admission.
+    const selectedWindow = analysisBudget?.contextWindowTokens;
+    const stagedVersion =
       !validPhoto &&
       !!options.proveCanonicalHealthPromptEvidence &&
       analysisBudget?.contextProfile === 'analysis_8k' &&
-      analysisBudget.nativeContextAdmission === true &&
-      analysisBudget.contextWindowTokens === 8192 &&
+      selectedWindow !== undefined &&
       !execution.remoteProcessing &&
       provider.capabilities.toolCalling &&
-      (provider.capabilities.contextWindowTokens ?? Infinity) >= 8192 &&
-      !actions?.length;
+      (provider.capabilities.contextWindowTokens ?? Infinity) >= selectedWindow &&
+      !actions?.length
+        ? selectedWindow === 4096
+          ? routedStagedNarrowVersion
+          : selectedWindow === 8192 &&
+              analysisBudget.nativeContextAdmission === true
+            ? routedStagedNativeVersion
+            : undefined
+        : undefined;
     const conversationTask = bindPossibilityClinicalRelevance(
       conversationTaskForRequest(options),
       options.resolveLocalEvidenceIdentity,
@@ -166,10 +174,8 @@ export async function runRagConversationTurn(
                 conversationTask,
                 { context },
                 analysisBudget,
-                freshStagedNative
-                  ? routedStagedNativeVersion
-                  : routedPortableResearchVersion,
-                freshStagedNative
+                stagedVersion ?? routedPortableResearchVersion,
+                stagedVersion
                   ? options.proveCanonicalHealthPromptEvidence
                   : undefined,
               )

@@ -4,7 +4,7 @@ import { withCanonicalHealthPromptWitness } from '../../providers/canonicalHealt
 import {
   withRoutedPossibilityAnalysisTask,
   routedPossibilityTaskVersion,
-  routedStagedNativeVersion,
+  usesStagedRoutedPossibility,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import {
@@ -15,7 +15,7 @@ import { coldStagedHealthPromptWitness } from './coldStagedHealthPromptWitness';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 
-/** Reconstruct the same recorded task, with a fresh projection witness only for v82. */
+/** Reconstruct the same recorded task, with a fresh projection witness only for staged profiles. */
 export function restoreColdRoutedPossibilityTask(
   options: MultiAgentWorkflowOptions<GroundedRagAnswer>,
   context: JsonValue,
@@ -23,10 +23,9 @@ export function restoreColdRoutedPossibilityTask(
   version: NonNullable<ReturnType<typeof routedPossibilityTaskVersion>>,
   registry: LocalEvidenceReferenceRegistry,
 ) {
-  const recoveredStage =
-    version === routedStagedNativeVersion
-      ? coldStagedHealthPromptWitness(registry)
-      : undefined;
+  const recoveredStage = usesStagedRoutedPossibility(version)
+    ? coldStagedHealthPromptWitness(registry)
+    : undefined;
   const budgeted = routedPossibilityBudget(options, context, selected);
   const task = withRoutedPossibilityAnalysisTask(
     budgeted.task,

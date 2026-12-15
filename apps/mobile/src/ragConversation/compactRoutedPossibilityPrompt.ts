@@ -11,12 +11,21 @@ import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
 export const routedStagedNativeVersion = '82';
+export const routedStagedNarrowVersion = '83';
+
+export function usesStagedRoutedPossibility(version: string): boolean {
+  return (
+    version === routedStagedNativeVersion ||
+    version === routedStagedNarrowVersion
+  );
+}
 
 /** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
 type RoutedPossibilityTaskVersion =
   | typeof routedPossibilityAnalysisVersion
   | typeof routedPortableResearchVersion
-  | typeof routedStagedNativeVersion;
+  | typeof routedStagedNativeVersion
+  | typeof routedStagedNarrowVersion;
 
 /** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
 export function routedPossibilityTaskVersion(
@@ -24,7 +33,8 @@ export function routedPossibilityTaskVersion(
 ): RoutedPossibilityTaskVersion | undefined {
   return version === routedPossibilityAnalysisVersion ||
     version === routedPortableResearchVersion ||
-    version === routedStagedNativeVersion
+    version === routedStagedNativeVersion ||
+    version === routedStagedNarrowVersion
     ? version
     : undefined;
 }
@@ -43,6 +53,11 @@ export function routedPossibilityAnalysisBaseVersion(identity: {
 
 const compactRoutedPossibilityPrompt =
   'Korean. Cite exact support or contradictions. Distinguish observed/reported/possible. No diagnosis, odds or medication changes. History is context; retained AI uses prior_output. Ask rather than infer. Follow data tools; keep periods, units and event status. Unknown is not zero. No required document, photo or recording. Public queries never include private facts. Cite public findings separately; exact abstract spans, citations and localClaims, else qualitative. No inferred paper metadata or content. Optional web failure permits local answers; no repeats.';
+
+// Preserve the complete report envelope without repeating its machine schema
+// beside the exact source rows. Final decoding and evidence binding are unchanged.
+const narrowFinalResult =
+  'JSON only: {"type":"result","value":{"answerKind":"grounded","answer":{"observations":"...","explanations":"...","evidence":"...","unknowns":"...","nextSteps":"..."}},"citations":["used evidenceId strings"]}. Include all five nonempty Korean body sections, no headings. Clarification or safety refusal: answerKind="conversation", answer is a string, citations=[]. Earlier output: answerKind="prior_output", answer is a string, citations link to its artifacts.';
 
 /** Fresh analysis rendering only. These replace prose, not schemas, tool identity or dispatch. */
 const compactRoutedPossibilityToolDescriptions = Object.freeze({
@@ -87,21 +102,31 @@ export function withRoutedPossibilityAnalysisTask<T>(
     !requestsRoutedPossibilityReport(input)
   )
     return task;
+  const staged = usesStagedRoutedPossibility(version);
   return {
     ...task,
     taskVersion: version,
     ...(version !== routedPossibilityAnalysisVersion
       ? { portableResearchPlanner: true as const }
       : {}),
-    ...(version === routedStagedNativeVersion
-      ? { stagedNativeAnalysis: true as const }
+    ...(staged ? { stagedNativeAnalysis: true as const } : {}),
+    ...(version === routedStagedNarrowVersion && ownsHealth
+      ? {
+          closedPortableResultInstructions(request: TaskResponderInput) {
+            // Only canonical health has an exact compact projection. Other
+            // records and mixed inputs keep the complete guided contract.
+            return request.evidence.items.length &&
+              request.evidence.items.every(ownsHealth)
+              ? narrowFinalResult
+              : undefined;
+          },
+        }
       : {}),
     analysisClinicalVersion: task.taskVersion,
     systemPrompt: compactRoutedPossibilityPrompt,
-    nativeToolDescriptions:
-      version === routedStagedNativeVersion
-        ? compactNativeCatalogDescriptions
-        : compactRoutedPossibilityToolDescriptions,
+    nativeToolDescriptions: staged
+      ? compactNativeCatalogDescriptions
+      : compactRoutedPossibilityToolDescriptions,
     createMessages(request: TaskResponderInput) {
       return task.createMessages(request).map(message => {
         if (
@@ -123,7 +148,7 @@ export function withRoutedPossibilityAnalysisTask<T>(
         delete retained.temporalRequirements;
         delete retained.reportRelevance;
         if (
-          version === routedStagedNativeVersion &&
+          staged &&
           ownsHealth &&
           Array.isArray(retained.evidence)
         ) {
