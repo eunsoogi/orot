@@ -7,7 +7,7 @@ import {
   input as classificationInput,
   makeProvider,
   workflowResponse,
-} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   getGenericPassword,

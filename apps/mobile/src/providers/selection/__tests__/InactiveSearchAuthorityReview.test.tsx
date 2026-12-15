@@ -8,7 +8,7 @@ import {
 } from 'react-native-keychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { openMigrationSqlite } from '../../../../../../packages/storage/__tests__/migrationSqliteDatabase';
-import { apple } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { resolveSelectedAiProvider } from '../../../aiFeatures/integration/provider';
 import {
   createConsentAuthority,

@@ -4,7 +4,7 @@ import { classifyCalendarEvents } from '../../../medicalAppointments/classificat
 import {
   event,
   input,
-} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import type { ApiKeyProviderDescriptor } from '../apiKeyProviderTypes';
