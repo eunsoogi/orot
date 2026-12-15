@@ -5,7 +5,7 @@ import { createConversationSessions } from '../../../ragConversation/conversatio
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionReader } from '../conversationSessionReader';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('attaches all saved pages in chronological order and rejects a mid-read deletion', async () => {
   await withMigratedDatabase(async connection => {

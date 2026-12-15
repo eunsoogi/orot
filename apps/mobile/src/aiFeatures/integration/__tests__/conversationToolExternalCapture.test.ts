@@ -8,7 +8,7 @@ import { createResearchInputTracker } from '../researchInputTracker';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { bindLiveConversationToolSources } from '../bindLiveConversationToolSources';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('actual public search adapters bind their returned identities to exact retained research rows', async () => {

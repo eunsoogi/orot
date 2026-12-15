@@ -5,8 +5,8 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreConversationSessionPage } from '../conversationSessionRestoration';
 import { fingerprint } from '../evidenceUtils';
-import { localData, memoryRecord } from '../featureServiceFixtures';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test('reopens a saved conversation with fresh source aliases and rejects it after source deletion', async () => {
   await withReopenableDatabase(async connection => {

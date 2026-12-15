@@ -5,7 +5,7 @@ import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('parallel calls with the same public identity retain their own source and deletion lease', async () => {
   await withMigratedDatabase(async db => {

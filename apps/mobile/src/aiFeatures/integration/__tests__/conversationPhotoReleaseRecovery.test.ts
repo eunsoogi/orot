@@ -4,7 +4,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createConversationPhotoImport } from '../../../ragConversation/conversationPhotoImport';
 import { medicalDocumentFileDeletion } from '../../../medicalDocuments/medicalDocumentNativeBridge';
 import { createConversationPhotoPreparation } from '../conversationPhotoPreparation';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('failed unsent release fences the photo and retains failed cleanup for retry', async () => {

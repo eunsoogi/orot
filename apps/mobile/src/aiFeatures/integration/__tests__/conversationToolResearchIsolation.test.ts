@@ -4,7 +4,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createPublicWebEvidence } from '../publicWebEvidence';
 import { retainPublicWebResults } from '../researchRetention';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('identical public tool call ids in separate conversations retain separate research results', async () => {

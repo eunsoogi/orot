@@ -6,7 +6,7 @@ import { createConversationSessionOptions } from '../conversationSessionOptions'
 import { createResearchInputTracker } from '../researchInputTracker';
 import { restoreConversationToolTurns } from '../restoreConversationToolTurns';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('identical calls in different sessions keep their source across replay, reopen and deletion', async () => {
   await withReopenableDatabase(async db => {

@@ -5,7 +5,7 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -17,7 +17,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('retains and reopens a conversation referencing a summary, then removes it with the source', async () => {
   await withReopenableDatabase(async connection => {

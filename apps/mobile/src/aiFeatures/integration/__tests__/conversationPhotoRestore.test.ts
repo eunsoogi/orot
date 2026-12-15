@@ -2,7 +2,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';

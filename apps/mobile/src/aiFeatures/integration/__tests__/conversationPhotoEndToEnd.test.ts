@@ -9,7 +9,7 @@ import { createConversationPhotoInputValidator } from '../conversationPhotoInput
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';

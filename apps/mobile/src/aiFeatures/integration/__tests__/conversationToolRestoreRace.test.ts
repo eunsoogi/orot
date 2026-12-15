@@ -3,7 +3,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test.each([1, 2, 3, 'abort-final'])(
   'tool read boundary %s fences session removal or cancellation',

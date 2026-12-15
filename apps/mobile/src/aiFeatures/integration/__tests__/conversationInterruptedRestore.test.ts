@@ -3,7 +3,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('a reopened request restores its question as interrupted without starting a provider', async () => {
   await withReopenableDatabase(async connection => {

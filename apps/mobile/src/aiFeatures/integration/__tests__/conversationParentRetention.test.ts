@@ -3,7 +3,7 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -13,7 +13,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('a new conversation can retain a prior generated answer and follows its deletion', async () => {
   await withMigratedDatabase(async connection => {

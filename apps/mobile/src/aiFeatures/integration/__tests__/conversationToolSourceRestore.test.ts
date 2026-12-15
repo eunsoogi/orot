@@ -1,12 +1,12 @@
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData, memoryRecord } from '../featureServiceFixtures';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 
 test('restored tool references resolve to the same source as the retained citation', async () => {
