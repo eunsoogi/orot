@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -34,15 +36,8 @@ import {
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => false),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 const native =

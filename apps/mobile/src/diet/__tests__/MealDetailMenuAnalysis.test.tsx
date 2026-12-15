@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import type { MealMenuRecognition } from '@orot/domain';
 import {
   fireEvent,
@@ -20,14 +22,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({ value: { name: '별' } }),

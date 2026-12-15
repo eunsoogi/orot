@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/memoryDatabase';
 import {
   commitMealDeletion,
@@ -15,11 +16,6 @@ import {
   lookupFixture,
   lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 test('scanDay pre-filters registered and excluded asset IDs before native decoding', async () => {
   const f = await lookupFixture();

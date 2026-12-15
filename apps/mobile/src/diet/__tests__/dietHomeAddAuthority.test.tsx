@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import { deferred } from '../../../test-support/deferred';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -16,10 +17,6 @@ jest.mock('../../storage/nativeProtectedData', () => ({
 jest.mock('../dietPrompts', () => ({
   ...jest.requireActual('../dietPrompts'),
   chooseAddPhotoSource: jest.fn(async () => 'album'),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 async function harness() {

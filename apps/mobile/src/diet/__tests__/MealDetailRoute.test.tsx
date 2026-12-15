@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealPrompts';
 import '../../../test-support/mocks/safeArea';
 import { AccessibilityInfo } from 'react-native';
 import {
@@ -16,20 +19,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let mealId: string;

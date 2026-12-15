@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -17,14 +19,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 /** Synthetic meal only: ids, hashes and times are made up for tests. */
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

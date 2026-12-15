@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/safeArea';
 import { emptyMealNutrients } from '@orot/domain';
 import {
@@ -23,13 +25,6 @@ import {
   DietProviders,
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 jest.mock('../localMealFoodSearch', () => ({
   searchLocalMealFoods: jest.fn(),
 }));
