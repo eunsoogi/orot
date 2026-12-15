@@ -49,6 +49,7 @@ async function activeRequest(tx: SqlExecutor, lease: Lease) {
 export function createConversationPreviewStorage(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrent?: () => boolean,
 ) {
   return {
     async invalidatePreview(lease: Lease) {
@@ -176,6 +177,6 @@ export function createConversationPreviewStorage(
       });
       return written;
     },
-    ...createConversationPreviewReader(database, ensure),
+    ...createConversationPreviewReader(database, ensure, isCurrent),
   };
 }

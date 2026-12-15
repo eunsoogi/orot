@@ -14,6 +14,11 @@ RCT_EXTERN_METHOD(generateEncounterPage : (NSDictionary *)payload requestId : (N
                           RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(startStream : (NSDictionary *)payload requestId : (NSString *)requestId)
 RCT_EXTERN_METHOD(cancel : (NSString *)requestId)
+RCT_EXTERN_METHOD(getImageInputSupport : (NSString *)route resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(analyzeImages : (NSDictionary *)payload requestId : (NSString *)
+                      requestId resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end
 
 @interface RCT_EXTERN_MODULE (OrotProviderDiagnostics, NSObject)

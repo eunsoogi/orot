@@ -175,6 +175,18 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(isCurrent : (NSDictionary *)claim) {
     return @([self check:claim inspect:nil]);
 }
 
+// Active SQLite write transactions verify transcript revision on the same handle;
+// check native receipt ownership and protection without a nested read fence.
+RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(isProtectionCurrent : (NSDictionary *)claim) {
+    NSString *operation = claim[@"operation"];
+    if (![operation isKindOfClass:NSString.class])
+        return @(NO);
+    std::lock_guard lock(_operationsLock);
+    OrotAppleTranscriptEntry *entry = _operations[operation];
+    return @(entry && [entry->receipt isEqualToDictionary:claim] && entry->owner &&
+             entry->owner->isOpen() && protection.load() == entry->epoch);
+}
+
 RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (__unused RCTPromiseRejectBlock)reject) {
     NSMutableArray *segments = [NSMutableArray array];
@@ -184,18 +196,7 @@ RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index reso
             inspect:^BOOL(OrotAppleTranscriptEntry *entry, sqlite3 *db) {
               if (!entry->permits.canRead(index))
                   return NO;
-              if (!orot::apple_transcript::pageRows(
-                      db, utf8(entry->receipt[@"source"]), index * pageWidth,
-                      [&](std::string_view row) {
-                          NSData *bytes = [NSData dataWithBytes:row.data() length:row.size()];
-                          id segment = [NSJSONSerialization JSONObjectWithData:bytes
-                                                                       options:0
-                                                                         error:nullptr];
-                          if (![segment isKindOfClass:NSDictionary.class])
-                              return false;
-                          [segments addObject:segment];
-                          return true;
-                      }))
+              if (!readPageSegments(db, entry->receipt[@"source"], index, segments))
                   return NO;
               return mainProtection() && entry->permits.didRead(index, segments.count);
             }];
@@ -208,7 +209,6 @@ RCT_EXPORT_METHOD(readPage : (NSDictionary *)claim index : (NSInteger)index reso
         [segments removeLastObject];
     resolve(@{@"receipt" : claim, @"page" : @{@"segments" : segments, @"done" : @(done)}});
 }
-
 + (BOOL)validateModelReceipt:(NSDictionary *)claim
                         page:(NSInteger)page
                      consume:(BOOL)consume

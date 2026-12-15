@@ -12,6 +12,7 @@ import { bindRemoteEncounterPageAuthority } from './remoteEncounterPageAuthority
 import { encounterPageModel } from './encounterPageModel';
 import { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 import { openLocalTranscriptPages } from './localTranscriptPages';
+import { apiKeyProviderDescriptor } from '../providers/apiKey/apiKeyProviderRegistry';
 
 /** A remote long review keeps only a live owner, not reusable payload approval. */
 export async function admitRemoteLongEncounter(input: {
@@ -26,10 +27,13 @@ export async function admitRemoteLongEncounter(input: {
 }) {
   const { choice, sourceId, lifetime, signal, resolve, consent } = input;
   const pcc = choice.providerId === APPLE_PCC_PROVIDER_ID;
+  // A registered API-key vendor uses the same exact selected-model page
+  // execution as PCC: one bounded request per page with its own consent check.
+  const apiKey = !pcc && Boolean(apiKeyProviderDescriptor(choice.providerId));
   // Resolve at Start so the bridge may be installed after the service loads.
   // An installed bridge can lack its canonical store or protection at this Start.
-  const plan = !pcc && selectedChatGPTAccountId(choice);
-  if (!pcc && !plan) return 'unsupported' as const;
+  const plan = !pcc && !apiKey && selectedChatGPTAccountId(choice);
+  if (!pcc && !apiKey && !plan) return 'unsupported' as const;
   const bridge =
     plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
   const nativePlan = plan

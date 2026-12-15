@@ -7,6 +7,7 @@ import type {
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
 import type { AppleNativeRequest } from './schema';
+import type { AppleImageRequest, AppleImageRoute } from './imageInput';
 import {
   takeDailyAppleRequest,
   isDailyAppleRequest,
@@ -38,7 +39,11 @@ interface NativeAppleModule {
   ): Promise<LanguageModelResponse>;
   startStream(request: AppleNativeRequest, requestId: string): void;
   cancel(requestId: string): void;
+  getImageInputSupport?(route: AppleImageRoute): Promise<string>;
+  analyzeImages?(request: AppleImageRequest, id: string): Promise<unknown>;
 }
+/** Photo-only calls for `imageInput.ts`, which owns admission and fences. */
+export const appleImageNative = () => nativeModule;
 
 interface NativeAppleEvent {
   readonly requestId: string;
@@ -63,7 +68,6 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       if (!nativeModule) throw bridgeUnavailable();
       return nativeModule.getAvailability();
     },
-
     async generate(request, requestId, analysisContextWindow) {
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
@@ -91,7 +95,6 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       }
       return nativeModule.generate(wire, requestId);
     },
-
     stream(request, requestId, analysisContextWindow) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
@@ -101,7 +104,6 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         return singleError(error);
       }
     },
-
     cancel(requestId) {
       nativeModule?.cancel(requestId);
     },

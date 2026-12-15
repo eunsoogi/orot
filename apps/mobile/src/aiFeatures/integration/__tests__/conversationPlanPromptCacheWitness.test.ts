@@ -4,14 +4,20 @@ import {
   type ChatGPTPlanNativeEvent,
   type ChatGPTPlanRequest,
 } from '@orot/provider-openai';
+import { runMigrations } from '@orot/storage';
 import { NativeModules } from 'react-native';
+import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { runRagConversationTurn } from '../../../ragConversation/service';
+import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 import { createRagConversationService } from '../ragConversationService';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
-test('repeated compatible Conversation requests report only accepted Plan terminal cache usage', async () => {
+test('repeated compatible Conversation requests report only accepted Plan terminal cache usage separately from restore', async () => {
   const prior = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
   NativeModules.OrotProviderDiagnostics = { enabled: true, report };
@@ -121,6 +127,7 @@ test('repeated compatible Conversation requests report only accepted Plan termin
   const external = jest.fn(async () => {
     throw new Error('Unexpected external search');
   });
+  const registry = new LocalEvidenceReferenceRegistry();
   const send = createRagConversationService({
     selectedAi: async () => ({
       ...selected,
@@ -131,10 +138,13 @@ test('repeated compatible Conversation requests report only accepted Plan termin
     queryConsent: { authorize: async () => 'denied' },
     externalEvidence: { search: external },
     loadLocalData: async () => localData([]).data,
-    registry: new LocalEvidenceReferenceRegistry(),
+    registry,
     ragRunner: runRagConversationTurn,
   });
+  const connection = openSqliteTestDatabase(':memory:');
   try {
+    await runMigrations(connection.database);
+    const storage = createConversationArtifactStorage(connection.database);
     for (const expected of cases) {
       report.mockClear();
       const result = await send('고마워요.', [], new AbortController().signal, {
@@ -152,6 +162,69 @@ test('repeated compatible Conversation requests report only accepted Plan termin
       ).toEqual([
         ['rag', 'chatgpt_prompt_cache_' + expected.state, 'completed'],
       ]);
+      if (expected.state === 'reported_positive') {
+        // Reopening saved SQLite history is display-only and must not emit
+        // provider requests, prompt-cache diagnostics, or model send context.
+        const createdAt = '2026-11-26T09:15:41.000Z';
+        await storage.createSession(
+          'saved-cache-separation',
+          await storage.currentGeneration(),
+        );
+        await storage.append({
+          id: 'saved-turn-1',
+          sessionId: 'saved-cache-separation',
+          createdAt,
+          providerId: provider.id,
+          modelId: model.slug,
+          status: 'complete',
+          question: '고마워요.',
+          answer: result.status === 'answer' ? result.answer : '',
+          sources: [],
+          citations: [],
+        });
+        report.mockClear();
+        const requestsBeforeRestore = requests.length;
+        const store = createConversationSessions(
+          createConversationSessionOptions({
+            loadLocalData: async () => ({
+              ...localData([]).data,
+              openConversationArtifactStorage: async () => storage,
+            }),
+            registry,
+          }),
+        );
+        try {
+          const reopenedId = await store.attachExisting(
+            'saved-cache-separation',
+            0,
+            createdAt,
+          );
+          const reopened = store
+            .getSnapshot()
+            .sessions.find(value => value.id === reopenedId)!;
+          expect(reopened.restoreFailed).toBe(false);
+          expect(reopened.messages).toEqual([]);
+          const transcript = savedHistoryTranscript(
+            reopened.savedHistoryDisplay ?? [],
+            reopened.messages,
+          );
+          expect(transcript).toHaveLength(2);
+          expect(transcript[1]).toMatchObject({
+            role: 'assistant',
+            content: expect.stringContaining('천만에요!'),
+            restoredHistory: true,
+            savedHistoryDisplayOnly: true,
+          });
+          expect(requests).toHaveLength(requestsBeforeRestore);
+          expect(
+            report.mock.calls.filter(([, stage]) =>
+              stage.startsWith('chatgpt_prompt_cache_'),
+            ),
+          ).toEqual([]);
+        } finally {
+          store.dispose();
+        }
+      }
     }
     expect(terminalCounts).toEqual(
       cases.map(expected => expected.observedCount),
@@ -165,6 +238,7 @@ test('repeated compatible Conversation requests report only accepted Plan termin
     expect(external).not.toHaveBeenCalled();
     expect(bridge.cancelResponse).not.toHaveBeenCalled();
   } finally {
+    connection.close();
     NativeModules.OrotProviderDiagnostics = prior;
   }
 });

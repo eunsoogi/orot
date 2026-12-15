@@ -163,16 +163,9 @@ test.each(['plan', 'plan-no-bridge', 'unsupported'] as const)(
         );
         release(false);
       }
-      if (lane !== 'unsupported') {
-        expect(await screen.findByText(reviewCopy.unavailable)).toBeTruthy();
-        expect(
-          screen.queryByText(reviewCopy['transcript-too-long']),
-        ).toBeNull();
-      } else {
-        expect(
-          await screen.findByText(reviewCopy['transcript-too-long']),
-        ).toBeTruthy();
-      }
+      // Neither a missing issuer nor an unknown selection is a length limit.
+      expect(await screen.findByText(reviewCopy.unavailable)).toBeTruthy();
+      expect(screen.queryByText(reviewCopy['transcript-too-long'])).toBeNull();
       if (lane !== 'plan') expect(probe).not.toHaveBeenCalled();
       expect(screen.queryByTestId('encounter-save')).toBeNull();
       expect(review.prepare).not.toHaveBeenCalled();

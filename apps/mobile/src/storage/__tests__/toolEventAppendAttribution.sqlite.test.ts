@@ -1,6 +1,6 @@
 import { NativeModules } from 'react-native';
 import { runMigrations } from '@orot/storage';
-import type { projectConversationToolEvent } from '@orot/agent-runtime';
+import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -14,7 +14,8 @@ import {
   toolAppendPhases,
 } from '../testSupport/toolAppendAttributionFixture';
 
-type Project = typeof projectConversationToolEvent;
+// Measure the incoming projection before setup, excluding later reads of stored events.
+type Project = typeof inspectConversationToolEvent;
 let mockObserveProjection:
   ((actual: () => ReturnType<Project>) => ReturnType<Project>) | undefined;
 jest.mock('@orot/agent-runtime', () => {
@@ -23,12 +24,12 @@ jest.mock('@orot/agent-runtime', () => {
   );
   return {
     ...original,
-    projectConversationToolEvent: (...args: Parameters<Project>) =>
+    inspectConversationToolEvent: (...args: Parameters<Project>) =>
       mockObserveProjection
         ? mockObserveProjection(() =>
-            original.projectConversationToolEvent(...args),
+            original.inspectConversationToolEvent(...args),
           )
-        : original.projectConversationToolEvent(...args),
+        : original.inspectConversationToolEvent(...args),
   };
 });
 

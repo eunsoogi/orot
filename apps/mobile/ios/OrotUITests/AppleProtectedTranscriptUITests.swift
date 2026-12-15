@@ -101,10 +101,24 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
         XCTAssertEqual(records.first?["concept"] as? String, "encounter_plan")
         XCTAssertEqual(records.first?["text"] as? String, "추적 방문 계획")
         XCTAssertEqual(records.first?["status"] as? String, "reviewed")
-        XCTAssertEqual(records.first?["sources"] as? [String], [source])
+        // Keep all four provenance links: recording, r2 segment, and the candidate's text/audio evidence.
+        let revised = source + ":segment:8:r2"
+        let sources = try XCTUnwrap(records.first?["sources"] as? [String])
+        XCTAssertEqual(sources.count, 4)
+        XCTAssertEqual(Set(sources).count, sources.count)
+        XCTAssertEqual(Array(sources.prefix(2)), [source, revised])
+        let owner = "%3A" + source.replacingOccurrences(of: ":", with: "%253A") + "%3A"
+        let links = Array(sources.dropFirst(2))
+        let suffixes = links.map { $0.components(separatedBy: ":candidate-0:evidence:0:").last }
+        XCTAssertEqual(suffixes, ["text", "audio"])
+        XCTAssertTrue(links.allSatisfy { $0.hasPrefix("encounter:") && $0.contains(owner) })
+        XCTAssertEqual(Set(links.map { $0.components(separatedBy: ":evidence:").first }).count, 1)
+        XCTAssertEqual(sources.filter { $0.contains(":segment:") }, [revised])
         let evidence = try XCTUnwrap(after["spans"] as? [[String: Any]])
-        XCTAssertFalse(evidence.isEmpty)
-        XCTAssertTrue(evidence.allSatisfy { $0["segment"] as? String == source + ":segment:8:r2" })
+        XCTAssertEqual(evidence.count, 2)
+        XCTAssertTrue(evidence.allSatisfy { $0["segment"] as? String == revised })
+        let kinds = evidence.compactMap { ($0["locator"] as? [String: Any])?["kind"] as? String }
+        XCTAssertEqual(Set(kinds), ["text_range", "audio_time_range"])
     }
 
     @MainActor

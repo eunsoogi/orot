@@ -94,6 +94,15 @@ jobs:
         if: ${{ needs.selection.outputs.typecheck == 'true' }}
         run: scripts/ci/run-command.sh install artifacts/typecheck/install.log -- pnpm install --frozen-lockfile
 
+      - name: Cache TypeScript incremental build info
+        if: ${{ needs.selection.outputs.typecheck == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/tsbuildinfo
+          key: tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.EXPECTED_NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'apps/mobile/tsconfig.json', 'packages/*/tsconfig.json', 'apps/mobile/**/*.ts', 'apps/mobile/**/*.tsx', 'packages/*/src/**/*.ts') }}
+          restore-keys: |
+            tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.EXPECTED_NODE_VERSION }}-
+
       - name: Type check workspace
         if: ${{ needs.selection.outputs.typecheck == 'true' }}
         run: scripts/ci/run-command.sh typecheck artifacts/typecheck/typecheck.log -- pnpm typecheck

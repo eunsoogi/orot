@@ -17,6 +17,10 @@ import {
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createDailyReportService } from '../dailyReportService';
+import {
+  dailyQuoteRangeReply,
+  expectDailyQuoteExchange,
+} from '../testSupport/dailyDocumentQuoteExchange';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -32,14 +36,12 @@ const final: LanguageModelResponse = {
   finishReason: 'complete',
   toolCalls: [],
 };
-
 const noAdmission = [
   'pcc',
   'arbitrary-model',
   'wrong-option-model',
   'wrong-option-provider',
 ] as const;
-
 test.each([
   'local',
   'health-only',
@@ -98,21 +100,8 @@ test.each([
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
         }
-        if (request.responseFormat?.name === 'DailyDocumentQuoteRanges') {
-          const quote = request.messages.at(-1);
-          if (quote?.role !== 'user' || typeof quote.content !== 'string')
-            throw new Error('Missing authorized document quote offer.');
-          const { text } = JSON.parse(quote.content) as { text: string };
-          const start = text.lastIndexOf(tail);
-          if (start < 0) throw new Error('Missing exact approved quote.');
-          return {
-            ...final,
-            text: '',
-            structuredOutput: {
-              ranges: [{ start, end: start + tail.length }],
-            },
-          };
-        }
+        if (request.responseFormat?.name === 'DailyDocumentQuoteRanges')
+          return dailyQuoteRangeReply(request, tail, final);
         if (requests.length === 3)
           return {
             ...final,
@@ -211,28 +200,7 @@ test.each([
         expect(openNativeDailyDocumentOwner).toHaveBeenCalledWith(
           expect.objectContaining({ runId }),
         );
-        expect(requests).toHaveLength(3);
-        expect(JSON.stringify(requests[0])).not.toContain(preview);
-        expect(JSON.stringify(requests[0])).not.toContain(tail);
-        expect(requests[1]?.tools?.map(t => t.name)).toEqual([
-          'local-health-context',
-        ]);
-        expect(requests[1]?.responseFormat?.name).toBe(
-          'DailyDocumentQuoteRanges',
-        );
-        expect(requests[1]?.messages).toContainEqual({
-          role: 'tool',
-          toolCallId: 'synthetic-native-call',
-          result: { index: selectedIndex, quoteSelectionPending: true },
-        });
-        expect(JSON.stringify(requests[1])).toContain(preview);
-        expect(JSON.stringify(requests[1])).toContain(tail);
-        expect(JSON.stringify(requests[2])).toContain('exactExcerptQuotes');
-        expect(JSON.stringify(requests[2])).toContain(tail);
-        expect(JSON.stringify(requests[2])).not.toContain(preview);
-        expect(
-          requests[2]?.messages.some(message => message.role === 'tool'),
-        ).toBe(false);
+        expectDailyQuoteExchange({ requests, selectedIndex, preview, tail });
         expect(persisted.heads).toHaveLength(1);
         if (result.status !== 'completed')
           throw new Error('Missing saved report.');

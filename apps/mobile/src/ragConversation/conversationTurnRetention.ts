@@ -1,8 +1,8 @@
+import { recordConversationToolEvent } from './recordConversationToolEvent';
 import { savedPossibilityDisplayStamp } from './savedPossibilityDisplayStamp';
 import { materializeConversationAnswer } from './materializeConversationAnswer';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import { conversationDailyReportMemoryAdmission } from './conversationDailyReportMemoryAdmission';
-import { observeToolRetention } from './conversationToolRetentionDiagnostic';
 import { conversationLocalClarification } from './conversationLocalClarification';
 import { createConversationDeliveryRetention } from './conversationDeliveryRetention';
 import { createConversationOpeningRetention } from './conversationOpeningRetention';
@@ -140,54 +140,9 @@ export function createConversationTurnRetention(
           },
         ).catch(() => {}); // Notification delivery cannot turn a saved checkpoint into a failed write.
     },
-    async recordToolEvent(
+    recordToolEvent: (
       event: import('@orot/agent-runtime').ConversationToolEvent,
-    ) {
-      if (!input.storage.appendToolEvent)
-        return observeToolRetention('tool_event_adapter', async () => {
-          throw new Error('Tool event storage is unavailable.');
-        });
-      let captured;
-      const discard = () =>
-        observeToolRetention('tool_event_discard', async () => {
-          await input.storage.discardToolEvent?.({
-            sessionId: input.sessionId,
-            messageId: input.turnId,
-            sessionVersion: input.sessionVersion ?? 0,
-            operationRunId: event.operationRunId,
-            callId: event.callId,
-          });
-        });
-      try {
-        captured = await observeToolRetention('tool_event_capture', async () =>
-          input.captureToolSources
-            ? input.captureToolSources(event, input.sessionId)
-            : { event, dependencies: [] },
-        );
-      } catch (error) {
-        // Drop the incomplete record rather than misreporting the real tool outcome.
-        await discard();
-        throw error;
-      }
-      try {
-        await observeToolRetention('tool_event_write', () =>
-          input.storage.appendToolEvent!({
-            sessionId: input.sessionId,
-            messageId: input.turnId,
-            createdAt: input.createdAt,
-            sessionVersion: input.sessionVersion ?? 0,
-            ...captured,
-          }),
-        );
-        if (input.onToolEventStored)
-          await observeToolRetention('tool_event_bind', () =>
-            input.onToolEventStored!(captured.event, input.sessionId),
-          );
-      } catch (error) {
-        if (error instanceof RetainedSourceInvalidError) await discard();
-        throw error;
-      }
-    },
+    ) => recordConversationToolEvent(input, event),
     async save(candidate: Candidate, signal: AbortSignal) {
       if (pending || preparation)
         throw new Error('A previous save is still awaiting retry.');
