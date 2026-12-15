@@ -1,3 +1,4 @@
+import '../testSupport/mockHealthSummaryStorage';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { reference } from '../../../diseaseHypotheses/taskTestSupport';
@@ -8,15 +9,6 @@ import { createChatGPTSelectionOptions } from '../../../providers/selection/opti
 import { SUMMARY_SYMPTOM_COVERAGE_NOTE as note } from '../../../diseaseHypotheses/summaryCoverageNotes';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
-
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: async () =>
-    jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
-      .currentHarnessRecords(),
-}));
 
 const noteOffered = (schema: JsonObject) =>
   Object.hasOwn(

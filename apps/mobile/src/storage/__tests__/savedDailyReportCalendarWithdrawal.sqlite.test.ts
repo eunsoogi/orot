@@ -1,4 +1,5 @@
-import { runMigrations } from '@orot/storage';
+import '../../../test-support/mocks/deviceKeychain';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { prepareReportCalendar } from '../../aiFeatures/integration/dailyReportSystemCalendar';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
@@ -10,11 +11,6 @@ import {
 } from '../testSupport/calendarDailyReportSeed';
 import { openSavedCalendarSources } from '../testSupport/savedCalendarCitations';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (value: string) =>
     require('node:crypto').createHash('sha256').update(value).digest('hex'),
@@ -55,7 +51,7 @@ async function openAfter(how: Case, lookup = true) {
     });
   const connection = openSqliteTestDatabase(':memory:');
   const database = connection.database;
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   const seeded = await seedCalendarDailyReport(database);
   await storeCalendarAccess(database, 'fullAccess');
   if (how === 'first read denied') mockCalendar.revoke();

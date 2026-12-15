@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
@@ -17,7 +18,6 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 
-jest.mock('../conversationExecutionNative');
 const originalPhase = AppState.currentState;
 const originalPlatform = Platform.OS;
 const sheetId = 'conversation-daily-report-source-sheet';

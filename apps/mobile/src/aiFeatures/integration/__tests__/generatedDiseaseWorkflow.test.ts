@@ -2,8 +2,7 @@ import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -23,9 +22,8 @@ test.each([
 ] as const)(
   '%s workflow searches a prior answer and saves its actual generated lineage',
   async mode => {
-    const connection = openSqliteTestDatabase(':memory:');
+    const connection = await openMigratedMemoryDatabase();
     try {
-      await runMigrations(connection.database);
       const conversations = createConversationArtifactStorage(
         connection.database,
       );
