@@ -1,5 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import {
+  AppState,
+  DeviceEventEmitter,
+  type AppStateStatus,
+} from 'react-native';
+import { savedHealthPattern } from '../../storage/testSupport/savedHealthPatternFixture';
+import { presentSavedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
+import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
@@ -34,7 +41,7 @@ function Detail({
   );
 }
 
-function harness() {
+function harness(list: () => Promise<GeneratedReportRow[]> = jest.fn()) {
   // AppState fans out to the report-access guard and the browser trip observer.
   const listeners = new Set<(status: AppStateStatus) => void>();
   const previous = AppState.currentState;
@@ -54,7 +61,7 @@ function harness() {
     [GeneratedReportRow, AbortSignal]
   >();
   jest.mocked(openGeneratedReportReader).mockResolvedValue({
-    list: jest.fn(),
+    list,
     read,
     readBookmarkedDiseasePossibilities: jest.fn(),
   });
@@ -175,3 +182,64 @@ test('a route that loses ownership while suspended cannot renew on a later activ
     fixture.restore();
   }
 });
+
+test.each(['list', 'detail'] as const)(
+  'keeps the saved pattern %s mounted at each transition without a new read',
+  async surface => {
+    const pattern = { ...row, kind: 'health_pattern' as const };
+    const list = jest.fn(async () => [pattern]);
+    const fixture = harness(list);
+    const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+    fixture.read.mockResolvedValue({
+      paragraphs: [],
+      healthPattern: savedHealthPattern,
+    });
+    const view = await render(
+      <NavigationMotionContext.Provider value={true}>
+        {surface === 'list' ? (
+          <GeneratedReportBrowser
+            destination
+            ownership={ownership}
+            onOpenDestination={jest.fn()}
+          />
+        ) : (
+          <GeneratedReportDetailDestination
+            active
+            row={pattern}
+            ownership={ownership}
+          />
+        )}
+      </NavigationMotionContext.Provider>,
+    );
+    try {
+      const text =
+        surface === 'list'
+          ? '건강 패턴 찾기'
+          : presentSavedHealthPattern(savedHealthPattern)!.statement;
+      const shown = await screen.findByText(text);
+      const check = () => {
+        expect(screen.getByText(text)).toBe(shown);
+        expect(shown).toBeVisible();
+        expect(fixture.read).toHaveBeenCalledTimes(surface === 'list' ? 0 : 1);
+        expect(list).toHaveBeenCalledTimes(surface === 'list' ? 1 : 0);
+      };
+      const away = ['inactive', 'active', 'inactive', 'background'] as const;
+      for (const next of [...away, false, true, 'active'] as const) {
+        if (typeof next === 'boolean') {
+          await act(() => {
+            DeviceEventEmitter.emit('ConversationExecutionChanged', {
+              kind: 'protectedData',
+              available: next,
+            });
+          });
+        } else {
+          await fixture.phase(next);
+        }
+        check();
+      }
+    } finally {
+      await view.unmount();
+      fixture.restore();
+    }
+  },
+);

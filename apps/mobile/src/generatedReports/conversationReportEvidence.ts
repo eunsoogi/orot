@@ -1,3 +1,8 @@
+import {
+  readConversationMaterialLease,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
+import { readSavedPatternDetail } from './readSavedPatternDetail';
 import { t } from '../i18n';
 import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
@@ -49,7 +54,8 @@ export async function readConversationReportEvidence(
     selected?.() !== false &&
     (!admission || admission.isCurrentDatabase(database));
   if (
-    row.kind !== 'possibilities' ||
+    row.origin !== 'conversation' ||
+    !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
     !current()
@@ -61,26 +67,17 @@ export async function readConversationReportEvidence(
   );
   await storage.currentGeneration();
   if (!current()) return null;
-  const lease = await database.execute(
-    `SELECT a.session_id, s.version,
-       CASE WHEN json_valid(a.result_json) THEN json_type(a.result_json, '$.possibilityOriginal') END AS typed_original
-       FROM conversation_artifacts a
-       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ? AND a.created_at = ?`,
-    [row.id, row.createdAt],
-  );
-  const sessionId = lease.rows[0]?.session_id;
-  const sessionVersion = lease.rows[0]?.version;
-  if (
-    typeof sessionId !== 'string' ||
-    typeof sessionVersion !== 'number' ||
-    !Number.isSafeInteger(sessionVersion) ||
-    sessionVersion < 0 ||
-    !current()
-  )
-    return null;
-  const typed = lease.rows[0]?.typed_original != null;
+  const lease = await readConversationMaterialLease(database, row);
+  if (!lease || !current()) return null;
+  const { sessionId, sessionVersion, typed } = lease;
+  if (row.kind === 'health_pattern')
+    return readSavedPatternDetail(
+      storage,
+      row,
+      sessionId,
+      sessionVersion,
+      current,
+    );
   const proof = typed
     ? (retainedDisplayOwner(database, signal, admission) ??
       holdSelectedPossibilityAdmission(database, signal, admission))

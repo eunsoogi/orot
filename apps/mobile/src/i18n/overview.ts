@@ -7,7 +7,7 @@ import { generatedMaterialTitles } from './generatedMaterialTitles';
 export const overviewKo = {
   ...overviewBloodPressureKo,
   ...overviewMetricStatesKo,
-  'healthPatterns.title': '건강 패턴 찾기',
+  'healthPatterns.title': generatedMaterialTitles.health_pattern,
   'healthPatterns.metric.asleep': '수면 시간',
   'healthPatterns.metric.deepSleep': '깊은 수면 시간',
   'healthPatterns.metric.remSleep': '렘 수면 시간',
