@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/hiddenSymbols';
+import '../../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -17,10 +19,6 @@ import type {
   ProviderSelectionPresentation,
 } from '../types';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 // View-only boundary: SQLite grant activation and credential races have dedicated service tests.
 jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
   saveModelSettingsConsent: async (input: {
@@ -28,7 +26,6 @@ jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
     selection: unknown;
   }) => input.store.save(input.selection),
 }));
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../../navigation/useNavigationContentInset', () => ({
   useNavigationContentInset: () => ({ paddingBottom: 91 }),
   useNavigationOcclusion: () => {

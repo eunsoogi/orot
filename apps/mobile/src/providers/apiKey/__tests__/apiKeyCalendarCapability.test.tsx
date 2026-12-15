@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -38,10 +39,6 @@ jest.mock('react-native-keychain', () => ({
       ...args,
     ),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../../voiceSettings/VoiceSettingsPanel', () => ({
   VoiceSettingsPanel: () => null,
 }));

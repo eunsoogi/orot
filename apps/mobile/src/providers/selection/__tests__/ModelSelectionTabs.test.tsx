@@ -1,4 +1,5 @@
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
   saveModelSettingsConsent: async (input: {
     store: { save(value: unknown): Promise<void> };
@@ -10,11 +11,6 @@ import { StyleSheet } from 'react-native';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { createAppleSelectionOption } from '../options';
 import { providerSelectionText } from '../text';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../../voiceSettings/VoiceSettingsPanel', () => ({
   VoiceSettingsPanel: () => {

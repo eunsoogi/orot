@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -13,10 +14,6 @@ import { providerSelectionText } from '../text';
 import type { ProviderSelectionOption } from '../types';
 
 // Keep this boundary synthetic: the native auth session and real provider account stay outside this component test.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../openai', () => ({
   cancelOpenAISignIn: jest.fn(),

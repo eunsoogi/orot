@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -22,10 +23,6 @@ import type {
 } from '../types';
 
 // Unit tests have no native window; Detox covers real device insets and hit targets.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../openai', () => ({
   cancelOpenAISignIn: jest.fn(),

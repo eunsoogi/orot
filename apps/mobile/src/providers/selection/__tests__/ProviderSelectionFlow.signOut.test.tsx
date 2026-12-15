@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -16,11 +17,6 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../types';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../openai', () => ({
   cancelOpenAISignIn: jest.fn(),

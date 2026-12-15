@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   ACCESSIBLE,
@@ -21,10 +22,6 @@ import { createSettingsConsentStorage } from '../../../storage/settingsConsentSt
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'AccessibleWhenUnlockedThisDeviceOnly',

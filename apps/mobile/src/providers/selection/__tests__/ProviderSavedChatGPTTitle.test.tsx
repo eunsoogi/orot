@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -9,11 +10,6 @@ import { createAppleSelectionOption } from '../options';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
 import { readChatGPTConsentCredential } from '../../chatGPTConsentIdentity';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('../../chatGPTConsentIdentity', () => ({
   chatGPTCredentialMutation: {
