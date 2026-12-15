@@ -16,6 +16,10 @@ import {
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { diseaseRunnerWithConversation } from '../diseaseConversationEvidence';
 
+// The reviewed period uses the device time zone, so the label date does too.
+const attached = new Intl.DateTimeFormat('en-CA', {
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+}).format(new Date(period.fromInclusive));
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 type Workflow = Parameters<
   Parameters<typeof diseaseRunnerWithConversation>[0]
@@ -82,7 +86,9 @@ test.each([
       ).conversationPhotoContext;
       expect(context).toEqual([
         expect.stringMatching(
-          /^대화 사진 · 첨부일 2026-12-07 \(첨부일이며 검사일이 아님\)/,
+          new RegExp(
+            `^대화 사진 · 첨부일 ${attached} \\(첨부일이며 검사일이 아님\\)`,
+          ),
         ),
       ]);
       expect(context[0]).toContain(observation);

@@ -25,6 +25,10 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { savedConversationCitations } from '../savedVisitQuestionConversationSources';
 import { lacksSourceSpan } from '../savedVisitQuestionValidation';
 
+// The reviewed period uses the device time zone, so the label date does too.
+const attached = new Intl.DateTimeFormat('en-CA', {
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+}).format(new Date(period.fromInclusive));
 type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
 const now = () => period.toExclusive;
 const request = (signal: AbortSignal, limit = 6): EvidenceSearchRequest => ({
@@ -91,7 +95,9 @@ test.each([
       expect(items).toHaveLength(1);
       expect(items[0]!.content).toContain(observation);
       expect(items[0]!.content).toMatch(
-        /^대화 사진 · 첨부일 2026-12-07 \(첨부일이며 검사일이 아님\).*진단/,
+        new RegExp(
+          `^대화 사진 · 첨부일 ${attached} \\(첨부일이며 검사일이 아님\\).*진단`,
+        ),
       );
       expect(JSON.stringify(items)).not.toContain(jpeg.slice(0, 40));
       const source = [...metadata.values()][0]!.conversationSource!;
@@ -100,7 +106,7 @@ test.each([
         id: `${photoId('1')}#1`,
         revision: 'sent-jpeg-v1',
         occurredAt: period.fromInclusive,
-        label: '대화 사진 · 첨부일 2026-12-07',
+        label: `대화 사진 · 첨부일 ${attached}`,
         observation,
       });
       expect(conversation.notices()).toEqual([]);
