@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/localStorage';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
@@ -11,9 +12,6 @@ import {
   saveOverviewMetricSelection,
 } from './metricSelection';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   useNavigationRouteScrollSuspension: () => undefined,
 }));

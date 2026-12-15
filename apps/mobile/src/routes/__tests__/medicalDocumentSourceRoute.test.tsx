@@ -1,11 +1,8 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RecordsRoute } from '../RecordsRoute';
 import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('opens saved medical document text and provenance in measured detail panels', async () => {
   const source = {

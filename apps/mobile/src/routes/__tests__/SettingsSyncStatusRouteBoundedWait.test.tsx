@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
@@ -16,9 +17,6 @@ import type { HealthKitSampleChangesResult } from '../../healthkit/types';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/useNavigationContentInset', () => ({
   ...jest.requireActual<
     typeof import('../../navigation/useNavigationContentInset')

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
@@ -8,10 +9,6 @@ import {
 } from '@testing-library/react-native';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('Settings lists data sources as its last destination', async () => {
   const onOpenDataSources = jest.fn();

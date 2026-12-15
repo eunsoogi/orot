@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -6,9 +7,6 @@ import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { HealthKitAutoSyncFeature } from '../../healthkit/autoSyncCheckpoint';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/useNavigationContentInset', () => ({
   ...jest.requireActual<
     typeof import('../../navigation/useNavigationContentInset')

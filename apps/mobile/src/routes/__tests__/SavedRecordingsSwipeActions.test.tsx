@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   act,
@@ -33,9 +34,6 @@ jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
     cancel: jest.fn(),
     state: null,
   }),
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
 }));
 
 const setRecording = mockNativeModulePerTest('RecordingModule');

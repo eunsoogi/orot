@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -12,10 +13,6 @@ import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import type { SettingsHealthSyncRequest } from '../../healthkit/autoSyncLocal';
 import { createSettingsPermissionContinuation } from '../settingsPermissionContinuation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const success = {
   status: 'complete' as const,

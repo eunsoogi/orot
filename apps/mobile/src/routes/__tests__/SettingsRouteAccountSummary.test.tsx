@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen, within } from '@testing-library/react-native';
 import { t } from '../../i18n';
@@ -12,9 +13,6 @@ jest.mock('@react-navigation/native', () =>
     () => mockFocused,
   ),
 );
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function SummaryProbe({
   options,

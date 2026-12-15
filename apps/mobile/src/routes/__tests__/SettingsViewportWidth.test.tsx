@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
@@ -9,9 +10,6 @@ import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from '../SettingsNotificationsRoute';
 import { SettingsRoute } from '../SettingsRoute';
 
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
 
 const originalDimensions = {

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import { installNativeModule } from '../../../test-support/installNativeModule';
@@ -13,10 +14,6 @@ import { t } from '../../i18n';
 import { settingsListColors } from '../settingsListColors';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('shows the installed application version supplied by native metadata', async () => {
   const restoreMetadata = installNativeModule('OrotAppMetadata', {
