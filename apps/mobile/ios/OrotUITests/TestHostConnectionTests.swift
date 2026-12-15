@@ -159,7 +159,7 @@ final class TestHostConnectionTests: OrotFailFastTestCase {
         defer { app.terminate() }
 
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         try recordInitialObservationSnapshot(app)
     }
 

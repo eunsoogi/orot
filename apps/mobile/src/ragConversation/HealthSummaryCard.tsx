@@ -12,6 +12,7 @@ import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartia
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
+import { appTypography } from '../layout/appTypography';
 
 /** Show only the validated sections and their original source links. */
 export function HealthSummaryCard({
@@ -28,6 +29,7 @@ export function HealthSummaryCard({
   savedReader = false,
   showPeriod = true,
   retryFailed,
+  readerFooter,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
@@ -47,6 +49,12 @@ export function HealthSummaryCard({
    * stored `reference.window` still drives saving, sources, and re-reads.
    */
   showPeriod?: boolean;
+  /**
+   * Reader-only provenance. It joins the save status in one compact metadata
+   * group after the body, like the Memory detail's saved information, so the
+   * end of the body and its origin can be read together at large text.
+   */
+  readerFooter?: ReactNode;
   openArchivedCitation?: (
     citation: import('./savedArchivedCitations').SavedArchivedCitation,
   ) => void;
@@ -102,6 +110,23 @@ export function HealthSummaryCard({
       }
     />
   );
+  const groupedFooter = presentation === 'reader' ? readerFooter : undefined;
+  const saveStatus = (
+    <AppText
+      style={groupedFooter ? styles.metadataStatus : undefined}
+      testID="health-summary-save-status"
+    >
+      {saved?.status === 'saved'
+        ? saved.sourceChanged && !result.archivedSummaryRevision
+          ? t('ragConversation.conversation.healthSummary.sourceChanged')
+          : t('ragConversation.conversation.healthSummary.saved')
+        : saved?.status === 'source_unavailable'
+          ? t('ragConversation.conversation.healthSummary.sourceUnavailable')
+          : saved?.status === 'failed'
+            ? t('ragConversation.conversation.healthSummary.saveFailed')
+            : t('ragConversation.conversation.healthSummary.saveStatusUnknown')}
+    </AppText>
+  );
   return (
     <View
       style={[
@@ -153,19 +178,14 @@ export function HealthSummaryCard({
       {renderSavedSections && result.analysis.hypotheses.length
         ? renderSavedSections(sections)
         : sections}
-      <AppText testID="health-summary-save-status">
-        {saved?.status === 'saved'
-          ? saved.sourceChanged && !result.archivedSummaryRevision
-            ? t('ragConversation.conversation.healthSummary.sourceChanged')
-            : t('ragConversation.conversation.healthSummary.saved')
-          : saved?.status === 'source_unavailable'
-            ? t('ragConversation.conversation.healthSummary.sourceUnavailable')
-            : saved?.status === 'failed'
-              ? t('ragConversation.conversation.healthSummary.saveFailed')
-              : t(
-                  'ragConversation.conversation.healthSummary.saveStatusUnknown',
-                )}
-      </AppText>
+      {groupedFooter ? (
+        <View style={styles.metadata} testID="health-summary-metadata">
+          {saveStatus}
+          {groupedFooter}
+        </View>
+      ) : (
+        saveStatus
+      )}
       {saved && saved.status !== 'saved' && retryFailed ? (
         <AppText accessibilityLiveRegion="polite">
           {t('ragConversation.conversation.healthSummary.retryFailed')}
@@ -199,4 +219,13 @@ const styles = StyleSheet.create({
   },
   title: { fontWeight: '600' },
   retry: { minHeight: 44, justifyContent: 'center' },
+  // One hairline starts the saved information; its rows sit close together.
+  metadata: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: appColors.border,
+    paddingTop: appSpacing.md,
+    gap: appSpacing.xs,
+    minWidth: 0,
+  },
+  metadataStatus: { ...appTypography.subheadStrong, color: appColors.text },
 });

@@ -97,6 +97,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     pairAwaitingActivation,
     message,
     save,
+    clearSaveMessage: () => setMessage(''),
     markPairUnavailable() {
       setPairAwaitingActivation(true);
       setMessage('');

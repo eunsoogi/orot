@@ -1,9 +1,6 @@
 import { render } from '@testing-library/react-native';
 import { conversationModelPhotoInput } from '../../../aiFeatures/integration/conversationModelPhotoInput';
-import {
-  setupPhotoSend,
-  syntheticDirectJPEG,
-} from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import { syntheticDirectJPEG } from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createMealMenuRecognitionConsent } from '../../../diet/mealMenuRecognitionConsent';
 import { DietMenuAnalysisConsent } from '../../../diet/DietMenuAnalysisConsent';
 import {
@@ -11,68 +8,8 @@ import {
   sha256,
 } from '../../../diet/testSupport/mealMenuRecognitionTestSupport';
 import { t } from '../../../i18n';
-import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
-import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
-import type { ApiHttpResponse, ApiKeyProviderId } from '../apiKeyProviderTypes';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
-
-function photoSelection(
-  id: ApiKeyProviderId,
-  reply: ApiHttpResponse | 'offline',
-  supported = true,
-) {
-  const descriptor = apiKeyProviderDescriptor(id)!;
-  const catalog = descriptor.wire.parseModels(
-    id === 'anthropic-api'
-      ? {
-          data: [
-            {
-              id: 'synthetic-photo-model',
-              capabilities: { image_input: { supported } },
-            },
-          ],
-        }
-      : {
-          models: [
-            {
-              name: supported
-                ? 'models/gemini-4-hydrogen'
-                : 'models/gemini-text-only',
-              supportedGenerationMethods: ['generateContent'],
-            },
-          ],
-        },
-  );
-  const model = catalog!.models[0]!;
-  const http = syntheticApiHttp(reply);
-  const provider = createApiKeyLanguageModelProvider({
-    descriptor,
-    catalogModel: model,
-    modelId: model.id,
-    modelDisplayName: model.displayName,
-    requestKey: async () => 'synthetic-key',
-    transport: http.transport,
-  });
-  const { input } = setupPhotoSend();
-  return {
-    descriptor,
-    http,
-    selected: {
-      ...input.selected,
-      provider,
-      modelId: model.id,
-      selection: { providerId: id, modelId: model.id },
-      recipient: descriptor.recipient,
-      option: {
-        ...input.selected.option,
-        provider,
-        modelId: model.id,
-        displayName: model.displayName,
-        recipient: descriptor.recipient,
-      },
-    },
-  };
-}
+import type { ApiHttpResponse } from '../apiKeyProviderTypes';
+import { photoSelection } from '../testSupport/apiKeyPhotoSelection';
 
 const sendCall = () => ({
   jpegBase64s: [syntheticDirectJPEG],

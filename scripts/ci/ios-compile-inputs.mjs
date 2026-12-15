@@ -1,0 +1,152 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, dirname, extname, join, normalize } from 'node:path';
+
+const PROJECT_FILE = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
+const MOBILE_PACKAGE = 'apps/mobile/package.json';
+
+// Dependency, Pods and toolchain manifests change what pnpm, CocoaPods or SwiftPM hand to Xcode,
+// so they count wherever they live (workspace packages, vendored packages and the mobile app).
+export const BUILD_MANIFEST_NAMES = new Set([
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'Podfile',
+  'Podfile.lock',
+  'Package.swift',
+  'Package.resolved',
+  'Gemfile',
+  'Gemfile.lock',
+  '.npmrc',
+  '.nvmrc',
+  '.node-version',
+  '.ruby-version',
+]);
+const EXECUTABLE = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.sh']);
+const RESOLVE_SUFFIXES = [
+  '',
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '/index.ts',
+  '/index.js',
+];
+// Runtime imports only: `import type` and `export type` are erased before Node runs a module.
+const RELATIVE_IMPORT =
+  /(?:\bimport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bexport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+// Scripts name the repository files they read or run, such as hashed build inputs or a Node entry.
+const REPOSITORY_PATH =
+  /(?:^|[\s'"`/=(])((?:apps|packages|scripts|vendor)\/[\w@.+-]+(?:\/[\w@.+-]+)*\.[A-Za-z]+)(?=$|[\s'"`)\],;])/gm;
+const CODEGEN_SPEC = /^(Native.+|.+NativeComponent)\.(js|jsx|ts|tsx)$/;
+
+const toPosix = (path) => path.replaceAll('\\', '/');
+const inside = (path) => !path.startsWith('..') && !path.startsWith('/');
+
+/** Repository files listed as inputs of the app project's script phases, relative to the repository. */
+export function scriptPhaseInputs(projectText) {
+  const inputs = new Set();
+  const projectDir = dirname(dirname(PROJECT_FILE));
+  for (const list of projectText.matchAll(/inputPaths = \(([\s\S]*?)\n\s*\);/g)) {
+    for (const entry of list[1].matchAll(/"\$\(SRCROOT\)\/([^"]+)"/g)) {
+      const path = toPosix(normalize(join(projectDir, entry[1])));
+      if (inside(path)) inputs.add(path);
+    }
+  }
+  return inputs;
+}
+
+/** React Native Codegen parses these specs during `pod install` and compiles the generated code. */
+export function codegenSpecs(root, packageText) {
+  const directory = JSON.parse(packageText).codegenConfig?.jsSrcsDir;
+  if (typeof directory !== 'string' || !directory) return { directory: null, specs: [] };
+  const base = toPosix(normalize(join(dirname(MOBILE_PACKAGE), directory)));
+  const specs = [];
+  const visit = (relative) => {
+    for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
+      const path = relative + '/' + entry.name;
+      if (entry.isDirectory()) visit(path);
+      else if (CODEGEN_SPEC.test(entry.name) && !/\.test\./.test(entry.name)) specs.push(path);
+    }
+  };
+  visit(base);
+  return { directory: base + '/', specs };
+}
+
+function resolveImport(root, from, specifier) {
+  const target = toPosix(normalize(join(dirname(from), specifier)));
+  if (!inside(target)) return [];
+  const found = RESOLVE_SUFFIXES.map((suffix) => target + suffix).find(
+    (path) => existsSync(join(root, path)) && extname(path),
+  );
+  // A deleted or renamed import target stays an input under the importer's spelling.
+  return [found ?? target];
+}
+
+const SHELL_OR_NODE = new Set(['.sh', '.mjs', '.cjs', '.js']);
+
+/**
+ * Follow what script phases actually load. A file is either executed (a shell script, or a module
+ * that Node runs, including TypeScript that Node imports directly) or only read as data, such as the
+ * TypeScript sources the descriptor check transpiles in a sandbox with an explicit require map.
+ * Executed files contribute their relative imports (executed) and the repository paths they name
+ * (data, or executed when a shell script names them). Visits are tracked per mode, so a file first
+ * seen as data and later imported is still followed; every reached path is an input either way.
+ */
+export function scriptPhaseClosure(root, entries) {
+  const inputs = new Set();
+  const executed = new Set();
+  const pending = [...entries].map((path) => [path, SHELL_OR_NODE.has(extname(path))]);
+  while (pending.length) {
+    const [path, runs] = pending.pop();
+    inputs.add(path);
+    if (!runs || executed.has(path)) continue;
+    executed.add(path);
+    if (!EXECUTABLE.has(extname(path)) || !existsSync(join(root, path))) continue;
+    const text = readFileSync(join(root, path), 'utf8');
+    for (const match of text.matchAll(RELATIVE_IMPORT))
+      for (const target of resolveImport(root, path, match[1])) pending.push([target, true]);
+    const shell = extname(path) === '.sh';
+    for (const match of text.matchAll(REPOSITORY_PATH))
+      pending.push([match[1], shell && SHELL_OR_NODE.has(extname(match[1]))]);
+  }
+  return inputs;
+}
+
+export function loadCompileInputs(root) {
+  const entries = scriptPhaseInputs(readFileSync(join(root, PROJECT_FILE), 'utf8'));
+  const codegen = codegenSpecs(root, readFileSync(join(root, MOBILE_PACKAGE), 'utf8'));
+  const scriptInputs = scriptPhaseClosure(root, entries);
+  for (const spec of codegen.specs) scriptInputs.add(spec);
+  return { scriptInputs, codegenDirectory: codegen.directory };
+}
+
+export function isCodegenSpec(path, directory) {
+  return Boolean(directory && path.startsWith(directory) && CODEGEN_SPEC.test(basename(path)));
+}
+
+// Configuration read by the React Native CLI and autolinking (`use_native_modules!` in the Podfile),
+// by pnpm install hooks, or by Expo-style module autolinking, in any project or package directory.
+const BUILD_CONFIG =
+  /^(react-native\.config|\.pnpmfile|app\.config)\.(js|cjs|mjs|ts|cts|mts|json)$/;
+const BUILD_CONFIG_NAMES = new Set(['expo-module.config.json', 'Podfile.properties.json']);
+// Top-level mobile files that only Jest, ESLint, Prettier, TypeScript or the skipped Metro bundle read.
+// Any other file directly in apps/mobile/ is treated as a native build input (fail-safe).
+const MOBILE_ROOT_NON_NATIVE = new Set([
+  'App.tsx',
+  'index.js',
+  'jest.config.js',
+  'tsconfig.json',
+  '.eslintrc.js',
+  '.prettierrc.js',
+  '.gitignore',
+  '.watchmanconfig',
+]);
+
+export function isBuildManifest(path) {
+  const name = basename(path);
+  if (BUILD_MANIFEST_NAMES.has(name) || BUILD_CONFIG_NAMES.has(name)) return true;
+  if (BUILD_CONFIG.test(name) || name.endsWith('.podspec')) return true;
+  return dirname(path) === 'apps/mobile' && !MOBILE_ROOT_NON_NATIVE.has(name);
+}

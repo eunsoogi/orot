@@ -39,7 +39,12 @@ public final class ConversationFilePickerModule: NSObject {
             }
             guard let picker = ConversationFilePicker(draft: draft, completion: { [weak self] outcome in
                 Task { @MainActor in
-                    self?.activePickers.removeValue(forKey: draftKey)
+                    // A cancellation can settle after a replacement picker has claimed the same key.
+                    guard let self, drafts[draftKey] === draft else {
+                        resolve(NSNull())
+                        return
+                    }
+                    activePickers.removeValue(forKey: draftKey)
                     switch outcome {
                     case let .selected(receipt):
                         resolve([

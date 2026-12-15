@@ -27,6 +27,8 @@ env:
   EXPECTED_LINUX_ARCH: x86_64
 
 jobs:
+  duplication:
+    uses: ./.github/workflows/duplication-report.yml
   inventory:
     name: Maintained file inventory
     runs-on: ubuntu-24.04

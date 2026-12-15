@@ -70,8 +70,8 @@ export function evaluateConversationFileTransfer(
   if (!format) {
     return { allowed: false, reason: 'unsupported_format' };
   }
-  // Current ProviderInputType only defines text, image, and audio; a recipient must
-  // explicitly advertise verified document-payload support instead of silent conversion.
+  // Generic input types never grant file access. The selected live provider
+  // must also expose a document transport gated by separate consent.
   if (
     !input.recipientDocumentSupported ||
     input.capabilities.inputTypes.length === 0

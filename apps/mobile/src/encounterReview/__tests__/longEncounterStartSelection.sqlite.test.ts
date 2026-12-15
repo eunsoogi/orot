@@ -143,7 +143,7 @@ test('the page dispatch rechecks the original selection after a successful async
 });
 
 test.each([
-  ['unsupported', 'transcript-too-long'],
+  ['unsupported', 'unavailable'],
   ['plan-no-owner', 'unavailable'],
 ] as const)(
   'long review rejects %s before remote execution',

@@ -8,16 +8,60 @@ import {
 } from './liveResponsesSettingsState';
 import { voiceSettingsStore } from './voiceSettingsStore';
 
-/** Recheck the saved preview on both credential and consent invalidation. */
+/** After revocation, reprove the same saved preview with its new display-only
+ * receipt. Never keep an expired receipt or transfer it to another account. */
 export function useCurrentVoicePairPreview(
-  settings?: RestorableLiveResponsesSettings,
+  settings: RestorableLiveResponsesSettings | undefined,
+  revision: number | null,
 ) {
   const [, invalidate] = useState(0);
-  useEffect(
-    () => settings?.subscribe(() => invalidate(current => current + 1)),
-    [settings],
-  );
-  return settings?.current() ? settings : undefined;
+  const [renewed, setRenewed] = useState<{
+    original: RestorableLiveResponsesSettings;
+    revision: number;
+    latest: RestorableLiveResponsesSettings;
+  }>();
+  const preview =
+    renewed?.original === settings && renewed?.revision === revision
+      ? renewed.latest
+      : settings;
+  useEffect(() => {
+    if (!settings || !preview || revision === null) return;
+    let current = true;
+    let read = 0;
+    const refresh = () => {
+      invalidate(value => value + 1);
+      const request = ++read;
+      if (
+        preview.current() ||
+        !voiceSettingsStore.accountRevisionMatches(revision)
+      )
+        return;
+      loadLiveResponsesSettings(
+        settings.credentialEpoch,
+        'settings-presentation',
+      )
+        .then(latest => {
+          if (
+            !current ||
+            request !== read ||
+            !voiceSettingsStore.accountRevisionMatches(revision) ||
+            !restorableLiveResponsesSettings(latest) ||
+            !latest.current() ||
+            latest.credentialEpoch !== settings.credentialEpoch ||
+            restoredToolModel(latest) !== restoredToolModel(settings)
+          )
+            return;
+          setRenewed({ original: settings, revision, latest });
+        })
+        .catch(() => {});
+    };
+    const stop = preview.subscribe(refresh);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [settings, preview, revision]);
+  return preview?.current() ? preview : undefined;
 }
 
 /** Restoring verified choices only affects form presentation. It cannot create

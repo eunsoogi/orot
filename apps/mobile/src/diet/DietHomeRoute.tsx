@@ -2,7 +2,7 @@ import { DayClassification } from './DayClassification';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
 import { dayNutritionTotals } from '@orot/domain';
-import { useEffect } from 'react';
+import { useDietOverviewAddEffect } from './useDietOverviewAddEffect';
 import { View } from 'react-native';
 import { t } from '../i18n';
 import { DietHomeDayFallback } from './DietHomeEmpty';
@@ -40,6 +40,7 @@ export function DietHomeRoute({
     useDietHomeTabAuthority(active, repository, state);
   const {
     state: day,
+    settledRevision,
     dayCurrent,
     retry,
     photoRecoverySettled,
@@ -110,23 +111,14 @@ export function DietHomeRoute({
       openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
-  useEffect(() => {
-    if (
-      !active ||
-      !canAct() ||
-      leaving ||
-      !session.getState().pendingOverviewAdd
-    )
-      return;
-    // Consume before opening the picker so cancel/back or an effect replay cannot reopen it.
-    session.update({ pendingOverviewAdd: false });
-    onAdd();
-  });
+  useDietOverviewAddEffect(session, active, canAct, leaving, onAdd);
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
     session,
     repository,
     pendingUndo,
     date: input.state.date,
+    settledRevision,
+    meals,
     onFailed: () => setNotice({ message: t('diet.error.saveFailed') }),
   });
   const onUndo = guard(() =>

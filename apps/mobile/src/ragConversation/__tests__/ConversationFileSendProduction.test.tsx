@@ -162,6 +162,19 @@ test('requires Settings selected-file consent, confirms per send, consumes utf8T
       store.getSnapshot().sessions.find(item => item.id === id)?.draft,
     ).toBe('Summarize this note.');
 
+    // A refusal must not overwrite a newer question owned by the same editor.
+    jest
+      .mocked(conversationSelectedFilePorts.confirm)
+      .mockImplementationOnce(async () => {
+        store.setDraft(id, 'Newer question');
+        return false;
+      });
+    await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+    expect(
+      store.getSnapshot().sessions.find(item => item.id === id)?.draft,
+    ).toBe('Newer question');
+    expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
+
     // 3. User approves -> consumes verified UTF-8 text and sends non-empty Anthropic document.
     jest
       .mocked(conversationSelectedFilePorts.confirm)
@@ -178,6 +191,9 @@ test('requires Settings selected-file consent, confirms per send, consumes utf8T
     await act(async () => {});
 
     expect(fileNative.consumeVerifiedConversationFile).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(capturedBody).messages[0].content[1].text).toBe(
+      'Newer question',
+    );
     expect(JSON.parse(capturedBody).messages[0].content[0]).toEqual({
       type: 'document',
       source: {

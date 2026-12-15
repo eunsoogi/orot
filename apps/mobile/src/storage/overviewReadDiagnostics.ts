@@ -37,7 +37,7 @@ export type OverviewReadOutcome =
 
 const sqlite: readonly [RegExp, OverviewReadOutcome][] = [
   [/SQLITE_BUSY|database is busy/i, 'sqlite_busy'],
-  [/SQLITE_LOCKED|database (table )?is locked/i, 'sqlite_locked'],
+  [/SQLITE_LOCKED|database (?:(?:table|schema) )?is locked/i, 'sqlite_locked'],
   [/SQLITE_NOTADB|not a database/i, 'sqlite_notadb'],
   [/SQLITE_IOERR|disk I\/O error/i, 'sqlite_ioerr'],
   [/SQLITE_CORRUPT|malformed/i, 'sqlite_corrupt'],

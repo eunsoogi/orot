@@ -11,3 +11,5 @@ enum MealPhotoFileStoreFailure: Error, Equatable {
     case backupEligibilityUnavailable
     case cleanupFailed
 }
+
+extension MealPhotoFileStoreFailure: ProtectedFileFailure {}

@@ -59,6 +59,15 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     readFileSync('scripts/tests/recording-export-files-host.sh', 'utf8'),
     /scripts\/tests\/HostProtectedFiles\.swift/,
   );
+  // Recording backup eligibility runs the shipping store here behind the same guard.
+  assert.match(runner, /scripts\/tests\/recording-backup-eligibility-host\.sh/);
+  const backupHost = readFileSync('scripts/tests/recording-backup-eligibility-host.sh', 'utf8');
+  assert.match(backupHost, /scripts\/tests\/HostProtectedFiles\.swift/);
+  assert.match(backupHost, /OrotMobile\/RecordingFileStore\.swift/);
+  assert.match(backupHost, /OrotMobile\/RecordingBackupEligibility\.swift/);
+  // A flag that stays excluded runs through a generated readback copy, never a shipping change.
+  assert.match(backupHost, /node scripts\/tests\/extract-recording-backup-stuck-host\.mjs/);
+  assert.match(backupHost, /RecordingBackupEligibilityStuckHostRegression\.swift/);
   const project = readFileSync('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj', 'utf8');
   for (const [suite, methods] of Object.entries(candidates)) {
     const source = readFileSync(`scripts/tests/${suite}.swift`, 'utf8');

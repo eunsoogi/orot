@@ -1,8 +1,8 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Retain per presentation, after the owning sheet dismisses. No production
-/// caller until a recipient supports documents and explicit file consent.
+/// Retain per presentation after the owning sheet dismisses. Selection stages
+/// a local receipt only. Recipient support and consent are checked on send.
 @MainActor
 final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     enum Outcome {

@@ -4,6 +4,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
+import { createScopedOverviewReadRetry } from './useOverviewPendingTabRead';
 import { saveOverviewMetricSelection } from './metricSelection';
 import {
   readonlyOpen,
@@ -50,6 +51,8 @@ test.each([
   'ordinary short',
   'cold short',
   'cold long',
+  'cold persistent',
+  'ordinary long',
   'cold retired',
 ] as const)(
   'the protected chart has one bounded commit wait without granting publish on an old owner (%s)',
@@ -87,7 +90,8 @@ test.each([
         return {
           ...reader,
           async transaction(work: Parameters<SqlDatabase['transaction']>[0]) {
-            writer.postMessage(mode === 'cold long' ? 300 : 35);
+            if (mode !== 'cold persistent')
+              writer.postMessage(mode.endsWith('long') ? 300 : 35);
             try {
               await reader.transaction(work);
             } catch (error) {
@@ -104,9 +108,56 @@ test.each([
         } as unknown as DB;
       });
       const publish = jest.fn();
-      const run = (mode === 'ordinary short' ? read : read.readInitial)(
-        new Date(),
-        new AbortController().signal,
+      const controller = new AbortController();
+      const now = new Date();
+      if (mode === 'cold persistent') {
+        const fail = jest.fn(() => controller.abort());
+        let settle!: () => void;
+        let reject!: (reason: unknown) => void;
+        const settled = new Promise<void>((resolve, error) => {
+          settle = resolve;
+          reject = error;
+        });
+        const load = async (attempt: number) => {
+          try {
+            const result = await read.readInitial(
+              now,
+              controller.signal,
+              publish,
+            );
+            expect(result).toBe('discarded');
+            retries.discard(attempt);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        const retries = createScopedOverviewReadRetry(
+          () => !controller.signal.aborted,
+          { current: undefined },
+          load,
+          () => {},
+          () => {
+            fail();
+            settle();
+          },
+        );
+        try {
+          await Promise.all([load(0), settled]);
+        } finally {
+          retries.cancel();
+        }
+        expect(fail).toHaveBeenCalledTimes(1);
+        expect(errors).toEqual([5, 5, 5]);
+        expect(publish).not.toHaveBeenCalled();
+        expect(open).toHaveBeenCalledTimes(3);
+        expect(closed).toBe(3);
+        writer.postMessage(0);
+        await expect(committed).resolves.toEqual(['committed']);
+        return;
+      }
+      const run = (mode.startsWith('ordinary') ? read : read.readInitial)(
+        now,
+        controller.signal,
         publish,
       );
       if (mode === 'ordinary short' || mode === 'cold short') {
@@ -117,6 +168,10 @@ test.each([
         await expect(run).resolves.toBe('discarded');
         expect(publish).not.toHaveBeenCalled();
         expect(errors).toEqual([]);
+      } else if (mode === 'cold long') {
+        await expect(run).resolves.toBe('discarded');
+        expect(errors).toEqual([5]);
+        expect(publish).not.toHaveBeenCalled();
       } else {
         await expect(run).rejects.toThrow(
           'Protected Overview read unavailable',

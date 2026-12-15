@@ -6,6 +6,7 @@ import React
 
 @objc(AppleFoundationModelsModule)
 public final class AppleFoundationModelsModule: RCTEventEmitter {
+    // Request slots are internal so the image input extension shares cancellation.
     private let lock = NSLock()
     private var requests: [String: AppleFoundationModelsRequestSlot] = [:]
 
@@ -186,8 +187,8 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         }
     #endif
 
-    private func register(_ id: String, _ completion: ((NSDictionary?, NSError?) -> Void)?,
-                          _ event: ((NSDictionary) -> Void)?) -> AppleFoundationModelsRequestSlot?
+    func register(_ id: String, _ completion: ((NSDictionary?, NSError?) -> Void)?,
+                  _ event: ((NSDictionary) -> Void)?) -> AppleFoundationModelsRequestSlot?
     {
         lock.lock(); defer { lock.unlock() }
         guard requests[id] == nil else { return nil }
@@ -196,7 +197,7 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         return slot
     }
 
-    private func attach(_ task: Task<Void, Never>, _ slot: AppleFoundationModelsRequestSlot) {
+    func attach(_ task: Task<Void, Never>, _ slot: AppleFoundationModelsRequestSlot) {
         lock.lock()
         let cancelled = slot.cancelled || slot.finished || requests[slot.id] !== slot
         if !cancelled {
@@ -208,7 +209,7 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         }
     }
 
-    private func isActive(_ slot: AppleFoundationModelsRequestSlot) -> Bool {
+    func isActive(_ slot: AppleFoundationModelsRequestSlot) -> Bool {
         lock.lock(); defer { lock.unlock() }
         return requests[slot.id] === slot && !slot.cancelled && !slot.finished
     }
@@ -220,7 +221,7 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         return true
     }
 
-    private func finish(_ slot: AppleFoundationModelsRequestSlot) -> Bool {
+    func finish(_ slot: AppleFoundationModelsRequestSlot) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard requests[slot.id] === slot, !slot.cancelled, !slot.finished else { return false }
         slot.finished = true

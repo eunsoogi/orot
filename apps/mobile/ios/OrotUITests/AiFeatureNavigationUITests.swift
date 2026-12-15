@@ -29,7 +29,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         let schedule = node(app, "records-open-schedule")
         XCTAssertTrue(UITestConditions.exists(schedule), app.debugDescription)
         XCTAssertEqual(schedule.label, "일정")
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         XCTAssertFalse(node(app, "ai-features-screen").exists)
         XCTAssertFalse(node(app, "external-evidence-search").exists)
         XCTAssertFalse(node(app, "inference-disclosure-sheet").exists)
@@ -67,7 +67,7 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try RoutesVisibleContentUITestConditions.settingsRootAfterProviderBack(in: app)
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openOverviewConversation(app)
         try RoutesVisibleContentUITestConditions.conversationMessage(
             identifier: "rag-conversation-error", expected: "대화 기록이나 선택한 AI를 확인하지 못해 전송하지 않았어요. 다시 보내 주세요.", in: app,
         )
@@ -108,7 +108,9 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
                 }
             })
             let suffix = dark ? "dark" : "light"
-            try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+            // Overview is the single Conversation home (#2752); the retired conversation tab must stay absent.
+            try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-screen"])
+            NavigationUITestConditions.assertRetiredConversationTabAbsent(app)
             try captureAppearance(app, "conversation-empty-\(suffix)")
             try GeneratedRecordsRoutesUITestConditions.inspect(app, suffix: suffix, testCase: self)
             try openSchedule(app)
@@ -205,13 +207,18 @@ final class AiFeatureNavigationUITests: OrotFailFastTestCase {
 
     @MainActor
     private func captureAppearance(_ app: XCUIApplication, _ name: String) throws {
-        // A mounted React scene may still have its detached zero-inset frame during the native push.
-        // Capture only after the actual toolbar and the conversation's safe-area frame are installed.
+        // Capture only after the actual toolbar and the Overview conversation are attached to the content region.
+        // On Duo the root content region starts at the window top (y = 0), so attachment is measured as
+        // the scene filling the region's width inside it, not as a positive top offset.
         if name.hasPrefix("conversation-empty-") {
-            _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation")
+            XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
             let scene = node(app, "rag-conversation-screen")
+            let region = node(app, "navigation-content-region")
             let attached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                scene.exists && scene.frame.minY > app.frame.minY
+                guard scene.exists, region.exists else { return false }
+                let frame = scene.frame, regionFrame = region.frame
+                return !frame.isEmpty && regionFrame.insetBy(dx: -0.5, dy: -0.5).contains(frame)
+                    && abs(frame.width - regionFrame.width) <= 0.5 && frame.intersects(app.frame)
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [attached]), .completed)
         } else {

@@ -51,6 +51,7 @@
 | 대화 미리보기 본문 검증·아티팩트 출처 검증                  | `apps/mobile/src/storage/conversationPreviewRead.ts`, `apps/mobile/src/storage/artifactSourceValidation.ts`                                                                           |
 | HealthKit 레코드 동기화 보조·권한 옵션                      | `apps/mobile/src/healthkit/syncRecordSupport.ts` (`healthKitDeviceMetadata`, `preserveIngestedAt`, `HealthKitSampleChangeAuthorizationOptions`)                                       |
 | 설정 동기화 카드 스타일·음성 이벤트 구독·리마인더 너비 측정 | `apps/mobile/src/routes/settingsSyncCardStyles.ts`, `apps/mobile/src/voiceConversation/voiceNativeEvents.ts`, `apps/mobile/src/appointmentReminders/AppointmentReminderActionRow.tsx` |
+| iOS 보호 파일 디렉터리·단계 삭제 수명주기                   | `apps/mobile/ios/OrotMobile/ProtectedFileDirectory.swift` (`ProtectedFileDirectory`), `apps/mobile/ios/OrotMobile/StagedProtectedFiles.swift` (`StagedProtectedFiles`)                |
 
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.
@@ -143,11 +144,11 @@
 
 ## 7. 자동 검사
 
-이 절은 계획입니다. 중복 검사는 #3264, ESLint 규칙은 #3265에서 추가하며, 아래 설정 파일과 스크립트, 검사 이름은 아직 저장소에 없습니다. 추가하는 PR이 이 절을 실제 동작에 맞게 고칩니다.
+#3264의 1단계는 저장소에 추가된 보고 전용 검사입니다. 2·3단계의 차단 기준과 #3265의 ESLint 규칙은 아직 계획입니다.
 
 | 단계 | 내용                                                                                                                                                                | 실패 조건                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 1    | `Code Quality`에 `Duplication report`를 추가합니다. 제품 코드(TypeScript, Swift, Objective-C)의 복사 묶음을 세고 결과를 artifact로 남깁니다.                        | 실패하지 않음(보고만)                           |
+| 1    | `Code Quality`에 `Duplication report`를 추가합니다. 제품 코드(TypeScript, Swift, Objective-C)의 복사 묶음을 보고하고 결과를 산출물로 남깁니다.                        | 실패하지 않음(보고만)                           |
 | 2    | 변경한 파일이 들어간 새 복사 묶음을 막습니다. 기존 묶음은 기준 파일에 적어 두고, 정리할 때마다 기준 파일에서 지웁니다. 기준 파일에 항목을 더하는 변경은 실패합니다. | 변경 파일에 새 묶음이 있거나 기준 파일이 늘어남 |
 | 3    | 테스트 지원 코드(`test-support/`, `testSupport/`)까지 넓히고, 테스트 본문은 더 느슨한 조건(최소 30줄)으로 봅니다.                                                   | 2단계와 같음                                    |
 

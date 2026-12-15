@@ -5,4 +5,5 @@ import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 export type DietRouteActions = Pick<
   NavigationRouteActions<AppNavigationRoute>,
   'push' | 'replace' | 'onBack' | 'onHome' | 'ownership'
->;
+> &
+  Partial<Pick<NavigationRouteActions<AppNavigationRoute>, 'route'>>;

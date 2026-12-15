@@ -1,3 +1,5 @@
+import { createConversationTurnRetention } from '../conversationTurnRetention';
+import { NativeModules } from 'react-native';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -109,3 +111,93 @@ test.each([
     }
   },
 );
+
+test('a rejected terminal source only retires its own pending start and never binds or replays', async () => {
+  const f = await healthContextFixture();
+  const storage = createConversationArtifactStorage(f.database);
+  const prior = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
+  const bind = jest.fn();
+  const owner = {
+    sessionId: 'session',
+    turnId: 'turn',
+    createdAt: '2026-11-06T00:00:00.000Z',
+    storage,
+  };
+  try {
+    await storage.createSession(
+      owner.sessionId,
+      await storage.currentGeneration(),
+    );
+    const turn = createConversationTurnRetention(owner);
+    await turn.recordToolEvent(event);
+    const reject = (
+      overrides: Partial<typeof owner> = {},
+      sessionVersion = 0,
+      incomingEvent = event,
+    ) =>
+      createConversationTurnRetention({
+        ...owner,
+        ...overrides,
+        sessionVersion,
+        onToolEventStored: bind,
+        captureToolSources: async incoming => ({
+          event: {
+            ...incoming,
+            sources: [
+              {
+                sourceKind: 'personal_record',
+                sourceId: 'x'.repeat(201),
+                sourceRevision: '1',
+                evidenceId: 'item',
+                evidenceRevision: '2',
+              },
+            ],
+          },
+          dependencies: [],
+        }),
+      }).recordToolEvent({ ...incomingEvent, status: 'completed' });
+    const status = async () =>
+      (await storage.readToolTurns(owner.sessionId))[0]?.toolEvents[0]?.status;
+    await expect(reject({ turnId: 'other' })).rejects.toThrow(
+      'different message',
+    );
+    await expect(reject({}, 1)).rejects.toThrow('unavailable');
+    await expect(
+      reject({ createdAt: '2026-11-06T00:00:01.000Z' }),
+    ).rejects.toThrow('Invalid conversation tool identity');
+    expect(await status()).toBe('started');
+    await turn.recordToolEvent({ ...event, status: 'cancelled' });
+    await expect(reject()).rejects.toThrow(
+      'Invalid conversation tool identity',
+    );
+    expect(await status()).toBe('cancelled');
+    const next = { ...event, callId: 'another' };
+    await turn.recordToolEvent(next);
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    await expect(reject({}, 0, next)).rejects.toThrow(
+      'Invalid conversation tool identity',
+    );
+    expect(
+      report.mock.calls
+        .filter(([, stage]) => stage.startsWith('tool_event_'))
+        .map(([, stage, outcome]) => [stage, outcome]),
+    ).toEqual([
+      ['tool_event_capture', 'started'],
+      ['tool_event_capture', 'completed'],
+      ['tool_event_write', 'started'],
+      ['tool_event_write_source_id', 'failed'],
+      ['tool_event_write', 'failed'],
+      ['tool_event_discard', 'started'],
+      ['tool_event_discard', 'completed'],
+    ]);
+    await expect(turn.recordToolEvent(next)).rejects.toThrow('unavailable');
+    expect(bind).not.toHaveBeenCalled();
+    expect(
+      (await storage.readToolTurns(owner.sessionId))[0]?.toolEvents,
+    ).toEqual([{ ...event, status: 'cancelled' }]);
+  } finally {
+    NativeModules.OrotProviderDiagnostics = prior;
+    f.close();
+  }
+});

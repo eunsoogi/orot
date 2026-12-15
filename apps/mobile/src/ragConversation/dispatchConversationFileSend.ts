@@ -46,9 +46,11 @@ export async function dispatchConversationFileSend(input: {
   const current = () => !signal.aborted && isCurrent();
   if (!current()) return { status: 'cancelled' };
 
-  const session = store.getSnapshot().sessions.find(item => item.id === id);
-  const rawDraft = session?.draft ?? '';
+  const session = () =>
+    store.getSnapshot().sessions.find(item => item.id === id);
+  const rawDraft = session()?.draft ?? '';
   const prompt = rawDraft.trim();
+  const question = prompt || selectedLabel;
 
   const authorization = await ports.authorization();
   if (!current()) return { status: 'cancelled' };
@@ -69,10 +71,12 @@ export async function dispatchConversationFileSend(input: {
   let outcome: ConversationSelectedFileOutcome = { status: 'cancelled' };
   let answered = false;
   const sender = async (
-    _question: string,
+    submitted: string,
     _history: readonly unknown[],
     storeSignal?: AbortSignal,
   ) => {
+    // Session preparation may have yielded after the user changed the question.
+    if (submitted !== question) return { status: 'unavailable' as const };
     const stillCurrent = () =>
       current() &&
       !storeSignal?.aborted &&
@@ -111,16 +115,16 @@ export async function dispatchConversationFileSend(input: {
       };
     }
     if (outcome.status === 'unavailable') onConsumed();
-    store.cancel(id);
+    // An old completion must not stop a replacement turn in the same session.
+    if (!storeSignal?.aborted) store.cancel(id);
     return { status: 'unavailable' as const };
   };
+  if (session()?.draft !== rawDraft) return { status: 'cancelled' };
   if (!prompt) store.setDraft(id, selectedLabel);
   await store.send(id, sender);
 
-  // Preserve the user's typed draft if the send was refused, cancelled, or rejected.
-  if (!answered) {
-    const after = store.getSnapshot().sessions.find(item => item.id === id);
-    if (after && after.draft !== rawDraft) store.setDraft(id, rawDraft);
-  }
+  // Restore original whitespace only for this turn, never over newer typing.
+  if (!answered && current() && session()?.draft === question)
+    store.setDraft(id, rawDraft);
   return outcome;
 }

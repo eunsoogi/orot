@@ -131,7 +131,8 @@ export function useConversationFileAttachment(input: {
       );
       if (tokenRef.current !== token || !isCurrent()) {
         if (receipt) {
-          invalidateConversationFileDraft(draftKey).catch(() => {});
+          // A remounted draft may already own another receipt under this key.
+          removeConversationFile(draftKey, receipt.id).catch(() => {});
         }
         return;
       }

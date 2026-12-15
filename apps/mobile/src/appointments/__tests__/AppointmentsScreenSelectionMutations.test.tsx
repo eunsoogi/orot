@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import AppointmentsScreen from '../AppointmentsScreen';
+import { withAppointmentChangeEvents } from '../appointmentChangeEvents';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 
 const now = Date.parse('2026-10-20T12:00:00Z');
@@ -69,7 +70,11 @@ test('keeps an explicitly selected appointment after cancellation', async () => 
     appointment('current', now + 60_000),
     appointment('following', now + 2 * 60_000),
   ]);
-  await render(<AppointmentsScreen repository={store.repository} />);
+  await render(
+    <AppointmentsScreen
+      repository={withAppointmentChangeEvents(store.repository)}
+    />,
+  );
 
   const current = await screen.findByTestId('appointment-select-current');
   await fireEvent.press(current);
@@ -77,6 +82,7 @@ test('keeps an explicitly selected appointment after cancellation', async () => 
   await fireEvent.press(screen.getByTestId('appointment-cancel-current'));
   expect(cancellationAlert).toHaveBeenCalledTimes(1);
   await act(async () => confirmCancellation(cancellationAlert));
+  expect(store.repository.list).toHaveBeenCalledTimes(2);
 
   expect(
     await screen.findByTestId('appointment-next-visit-following'),

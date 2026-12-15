@@ -237,7 +237,7 @@ test('a long saved recording distinguishes missing selection from unsupported tr
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
     await start();
-    await screen.findByText(reviewCopy['transcript-too-long']);
+    await screen.findByText(reviewCopy.unavailable); // not a length limit
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
     await start();
