@@ -168,3 +168,42 @@ test('failed cleanup rolls back the comparison and authored question', async () 
     f.close();
   }
 });
+
+test.each(['pending', 'completed', 'other conversation'])(
+  'a prepared deletion checks the selected conversation at commit (%s)',
+  async change => {
+    const f = await setup(':memory:');
+    try {
+      await save(f);
+      const [row] = await listGeneratedReports(f.db);
+      const remove = await prepareConversationCatalogRemoval(f.db, row!, owner);
+      expect(remove).toBeDefined();
+      if (change === 'pending')
+        await f.storage.startRequest({
+          id: 'later',
+          sessionId: 'selected',
+          sessionVersion: 0,
+          question: 'Another question',
+          createdAt: date,
+        });
+      else
+        await f.save('later', {
+          sessionId: change === 'completed' ? 'selected' : 'foreign',
+        });
+      const allowed = change === 'other conversation';
+      expect(await remove?.()).toBe(allowed);
+      expect(await remove?.()).toBe(false);
+      expect((await f.display(['comparison']))[0]?.status).toBe(
+        allowed ? 'authored' : 'complete',
+      );
+      for (const list of [listGeneratedReports, listRecentMaterial])
+        expect((await list(f.db)).map(item => item.id)).toEqual(
+          allowed ? [] : ['comparison'],
+        );
+      if (change === 'completed')
+        expect((await f.display(['later']))[0]?.status).toBe('complete');
+    } finally {
+      f.close();
+    }
+  },
+);

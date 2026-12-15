@@ -58,17 +58,13 @@ jest.mock(
 );
 
 describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
+  const outcomes = ['commit', 'retire', 'lock', 'foreign', 'stale'];
+  if (kind === 'Pattern') outcomes.push('append');
   test.each([
-    ['catalog', 'commit'],
-    ['recent', 'commit'],
-    ['catalog', 'retire'],
-    ['recent', 'retire'],
-    ['catalog', 'lock'],
-    ['recent', 'lock'],
-    ['catalog', 'foreign'],
-    ['recent', 'foreign'],
-    ['catalog', 'stale'],
-    ['recent', 'stale'],
+    ...outcomes.flatMap(outcome => [
+      ['catalog', outcome] as const,
+      ['recent', outcome] as const,
+    ]),
     ...(kind === 'Possibility'
       ? ([
           ['recent', 'linked'],
@@ -178,8 +174,11 @@ describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
           );
           return;
         }
-        if (outcome === 'lock' || outcome === 'stale') {
-          if (outcome === 'stale')
+        if (outcome === 'lock' || outcome === 'stale' || outcome === 'append') {
+          if (outcome === 'append') {
+            if (!('save' in f)) throw Error('Expected a conversation');
+            await f.save('added', { question: 'Another synthetic question' });
+          } else if (outcome === 'stale')
             await f.database.execute(
               kind !== 'Summary'
                 ? 'UPDATE conversation_artifact_sessions SET version=version+1 WHERE id=(SELECT session_id FROM conversation_artifacts WHERE id=?)'
@@ -192,6 +191,9 @@ describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
             );
           await act(async () => confirm?.());
           await waitFor(() => expect(alert).toHaveBeenCalledTimes(3));
+          expect(alert.mock.calls[2]?.[0]).toBe(
+            generatedReportCopy.catalogRemoveFailed,
+          );
           expect(await f.body()).toEqual(original);
           expect(nav.getSnapshot().currentRoute.name).toBe(
             'generated-report-detail',
