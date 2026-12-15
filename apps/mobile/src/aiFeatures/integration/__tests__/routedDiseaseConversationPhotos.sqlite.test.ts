@@ -87,7 +87,13 @@ test('a Conversation-requested report gets earlier photos once as context it can
     expect(input.conversationPhotoContext![0]).toMatch(/^대화 사진 · 첨부일/);
     expect(input).not.toHaveProperty('attachmentIntent');
     expect(JSON.stringify(input)).not.toContain('photo-reply');
-    expect(run.outcome).toBe(answer);
+    // The report lists the photo it used as an app-written line.
+    expect(run.outcome).toEqual({
+      ...answer,
+      answer: expect.stringMatching(
+        /^검토 보고서\n\n이 결과에 참고한 사진: 대화 사진 · 첨부일 \d{4}-\d{2}-\d{2} 1장$/,
+      ),
+    });
     expect(f.photo.input.confirm).not.toHaveBeenCalled();
   } finally {
     f.close();

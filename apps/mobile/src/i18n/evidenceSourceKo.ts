@@ -20,6 +20,11 @@ export const evidenceSourceKo = {
   'evidenceSource.meal.timeout': '메뉴 확인 시간 초과',
   'evidenceSource.conversationImage': '대화 사진 · 첨부일 {date}',
   'evidenceSource.conversationPhoto': '대화 사진',
+  'evidenceSource.usedConversationPhoto': '{label} {count}장',
+  'evidenceSource.usedConversationPhotos': '이 결과에 참고한 사진: {line}',
+  'evidenceSource.usedConversationPhotosHeading': '참고한 대화 사진',
+  'evidenceSource.usedConversationPhotosNote':
+    '사진은 보이는 모습만 참고했고 진단 근거로 쓰지 않았어요.',
   'evidenceSource.conversationPhotoNotice':
     '사진에서 보이는 모습을 짧게 적은 내용이에요. 진단이나 검사 결과가 아니에요.',
   'evidenceSource.mealRecord': '식단 기록',

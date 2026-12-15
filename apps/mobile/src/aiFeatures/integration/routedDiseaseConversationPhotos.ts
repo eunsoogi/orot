@@ -5,6 +5,7 @@ import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { runRagConversationTurn } from '../../ragConversation/service';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { runWithDiseaseConversationPhotos } from './diseaseConversationEvidence';
+import { t } from '../../i18n';
 
 type Runner = typeof runRagConversationTurn;
 
@@ -37,15 +38,21 @@ export function routedDiseaseConversationPhotos(
       selected,
       signal,
       ...(now ? { now } : {}),
-      run: async (photos, notices) => {
+      run: async (photos, notices, usedPhotos) => {
         const outcome = await main(
           photos.length
             ? { ...options, conversationPhotoContext: photos }
             : options,
           invocation,
         );
+        // The report lists the photos it used as an app-written line too.
         return outcome.status === 'answer'
-          ? notices.reduce(appendConversationAppNotice, outcome)
+          ? [
+              ...usedPhotos.map(line =>
+                t('evidenceSource.usedConversationPhotos', { line }),
+              ),
+              ...notices,
+            ].reduce(appendConversationAppNotice, outcome)
           : outcome;
       },
       stale: outcome =>

@@ -47,13 +47,26 @@ function keepAppLines(model: readonly string[], notices: readonly string[]) {
   return [...kept.slice(0, MISSING_DATA_LIMIT - app.length), ...app];
 }
 
-/** Append app-written lines to the first possibility, within the saved limit. */
+/** One line per attachment label of the photos sent, in the order used,
+ * with the photo count. Labels carry the attachment date, not an exam date. */
+export function usedPhotoLines(presentation: PhotoPresentation) {
+  const counts = new Map<string, number>();
+  for (const source of presentation.sources)
+    counts.set(source.label, (counts.get(source.label) ?? 0) + 1);
+  return [...counts].map(([label, count]) =>
+    t('evidenceSource.usedConversationPhoto', { label, count }),
+  );
+}
+
+/** Append app-written lines to the first possibility, within the saved limit,
+ * and list the photos used on the result itself. */
 export function withDiseaseNotices(
   outcome: DiseaseHypothesisRunOutcome,
   notices: readonly string[],
+  usedPhotos: readonly string[] = [],
 ): DiseaseHypothesisRunOutcome {
   if (
-    !notices.length ||
+    (!notices.length && !usedPhotos.length) ||
     outcome.status !== 'workflow' ||
     outcome.result.status !== 'result'
   )
@@ -64,8 +77,9 @@ export function withDiseaseNotices(
       ...outcome.result,
       value: {
         ...outcome.result.value,
+        ...(usedPhotos.length ? { conversationPhotos: usedPhotos } : {}),
         hypotheses: outcome.result.value.hypotheses.map((item, index) =>
-          index === 0
+          index === 0 && notices.length
             ? {
                 ...item,
                 missingData: keepAppLines(item.missingData, notices),
@@ -95,6 +109,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
   readonly run: (
     photos: readonly string[],
     notices: readonly string[],
+    usedPhotos: readonly string[],
   ) => Promise<T>;
   readonly stale: (value: T) => T;
 }): Promise<T> {
@@ -123,10 +138,14 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     isCurrent: () => !signal.aborted,
     includes: () => true,
     generate: async (observations, _signal, presentation, live) => {
-      const value = await input.run(photoLines(observations, presentation), [
-        ...(presentation.omission ? [presentation.omission] : []),
-        ...mealLine,
-      ]);
+      const value = await input.run(
+        photoLines(observations, presentation),
+        [
+          ...(presentation.omission ? [presentation.omission] : []),
+          ...mealLine,
+        ],
+        usedPhotoLines(presentation),
+      );
       made = { value, used: observations.length > 0, live };
       return value;
     },
@@ -139,7 +158,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
       ? made.value
       : input.stale(made.value);
   // The image step retired before generation: continue without images.
-  return input.run([], mealLine);
+  return input.run([], mealLine, []);
 }
 
 function photoLines(
@@ -171,7 +190,7 @@ export function diseaseRunnerWithConversation(
       selected,
       signal,
       ...(now ? { now } : {}),
-      run: async (photos, notices) =>
+      run: async (photos, notices, usedPhotos) =>
         withDiseaseNotices(
           await runner(
             photos.length
@@ -190,6 +209,7 @@ export function diseaseRunnerWithConversation(
             ...rest,
           ),
           notices,
+          usedPhotos,
         ),
       stale: value =>
         value.status !== 'workflow'

@@ -13,6 +13,7 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
+import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import { ConversationSources } from '../ragConversation/ConversationSources';
 import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNarrative';
@@ -131,6 +132,7 @@ export function GeneratedReportContent({
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
+      <ConversationPhotosUsed lines={detail.analysis?.conversationPhotos} />
       {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
